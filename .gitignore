@@ -1,0 +1,42 @@
+# python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+build/
+dist/
+# tool caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.hypothesis/
+.coverage
+htmlcov/
+# env and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# runtime data (never commit)
+data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.db
+files/
+backups/
+models/
+*.gguf
+# node
+node_modules/
+web/dist/
+# editors / os
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+# local scratch
+scratch/
+_incoming/
+.import_linter_cache/

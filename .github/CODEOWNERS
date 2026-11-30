@@ -1,0 +1,33 @@
+# Replace the @placeholders with real GitHub handles BEFORE enabling "Require review from Code Owners".
+# Nikhil owns everything not listed (default).
+*                                   @NikhilMamilla
+/src/saakshya/contracts/            @NikhilMamilla
+/src/saakshya/store/                @NikhilMamilla
+/src/saakshya/orchestrator/         @NikhilMamilla
+/docker/ /.github/ /pyproject.toml /uv.lock /Makefile /.importlinter @NikhilMamilla
+/config/app.yaml                    @NikhilMamilla
+/synthetic/ /tests/integration/ /tests/chaos/ /tests/contracts/ /docs/architecture/ @NikhilMamilla
+
+/src/saakshya/ingestion/            @hxlatte
+/src/saakshya/agents/intake/        @hxlatte
+/tests/ingestion/                   @hxlatte
+
+/src/saakshya/kernel/finance/       @Sai-Sathwik2718
+/src/saakshya/kernel/recon/         @Sai-Sathwik2718
+/src/saakshya/agents/cash_flow/     @Sai-Sathwik2718
+/src/saakshya/agents/fraud/         @Sai-Sathwik2718
+/benchmarks/                        @Sai-Sathwik2718
+
+/src/saakshya/llm/                  @Saket146
+/src/saakshya/kernel/policy/        @Saket146
+/src/saakshya/agents/policy/        @Saket146
+/src/saakshya/agents/structuring/   @Saket146
+/src/saakshya/agents/challenger/    @Saket146
+/src/saakshya/agents/cam_writer/    @Saket146
+/config/policy/                     @Saket146
+
+/src/saakshya/api/routers/          @Rishith1705
+/src/saakshya/kernel/scoring/       @Rishith1705
+/src/saakshya/agents/credit_risk/   @Rishith1705
+/config/scoring/                    @Rishith1705
+/web/                               @Rishith1705

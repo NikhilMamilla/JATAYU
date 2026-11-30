@@ -1,0 +1,32 @@
+# Saakshya dev image. One image for everyone: same Python, same tesseract, same locked packages.
+# UNTESTED in the authoring sandbox (no Docker daemon there). Nikhil: first `make build` is the real test.
+# Before first commit, pin the base image by digest:  docker pull python:3.12-slim-bookworm && docker inspect --format='{{index .RepoDigests 0}}' python:3.12-slim-bookworm
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+
+ENV PYTHONHASHSEED=0 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    TZ=UTC \
+    LANG=C.UTF-8 \
+    HOME=/tmp \
+    SAAKSHYA_IN_DEV_CONTAINER=1 \
+    PYTHONPATH=/workspace/src:/workspace \
+    UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_LINK_MODE=copy \
+    VIRTUAL_ENV=/opt/venv \
+    PATH=/opt/venv/bin:$PATH
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng git make ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+RUN pip install --no-cache-dir uv==0.11.32
+
+WORKDIR /workspace
+# Dependencies layer: rebuilt only when pyproject.toml or uv.lock change.
+COPY pyproject.toml uv.lock .python-version ./
+RUN uv sync --frozen --no-install-project \
+ && chmod -R a+rX /opt/venv \
+ && rm -rf /tmp/.cache
+
+CMD ["bash"]

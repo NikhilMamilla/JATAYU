@@ -1,0 +1,72 @@
+[importlinter]
+root_package = saakshya
+include_external_packages = True
+
+[importlinter:contract:layers]
+name = Saakshya layers (higher may import lower, never the reverse)
+type = layers
+layers =
+    saakshya.api
+    saakshya.orchestrator
+    saakshya.agents
+    saakshya.ingestion
+    saakshya.store | saakshya.kernel | saakshya.llm
+    saakshya.contracts
+
+[importlinter:contract:agents-independent]
+name = Agents never import each other
+type = independence
+modules =
+    saakshya.agents.intake
+    saakshya.agents.cash_flow
+    saakshya.agents.fraud
+    saakshya.agents.credit_risk
+    saakshya.agents.policy
+    saakshya.agents.structuring
+    saakshya.agents.challenger
+    saakshya.agents.cam_writer
+
+[importlinter:contract:agents-ports-only]
+name = Agents use ports, never concrete store/llm/ingestion/orchestrator/api
+type = forbidden
+source_modules =
+    saakshya.agents
+forbidden_modules =
+    saakshya.store
+    saakshya.llm
+    saakshya.ingestion
+    saakshya.orchestrator
+    saakshya.api
+
+[importlinter:contract:ingestion-ports-only]
+name = Ingestion uses contracts and ports only
+type = forbidden
+source_modules =
+    saakshya.ingestion
+forbidden_modules =
+    saakshya.store
+    saakshya.llm
+    saakshya.kernel
+    saakshya.agents
+    saakshya.orchestrator
+    saakshya.api
+
+[importlinter:contract:kernel-pure]
+name = Kernel and contracts stay pure (no I/O, DB, LLM or framework libraries)
+type = forbidden
+source_modules =
+    saakshya.kernel
+    saakshya.contracts
+forbidden_modules =
+    httpx
+    requests
+    fastapi
+    uvicorn
+    langgraph
+    ollama
+    pypdf
+    pdfplumber
+    pypdfium2
+    pytesseract
+    PIL
+allow_indirect_imports = True

@@ -1,0 +1,48 @@
+# UNTESTED in the authoring sandbox. Run from the repo root: docker compose -f docker/docker-compose.yml ...
+services:
+  dev:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.dev
+    image: saakshya-dev:local
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      SAAKSHYA_IN_DEV_CONTAINER: "1"
+
+  # Development API (FastAPI). Starts once src/saakshya/api/app.py exists (Rishith, Week 1).
+  api:
+    profiles: ["app"]
+    image: saakshya-dev:local
+    working_dir: /workspace
+    volumes:
+      - ..:/workspace
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      SAAKSHYA_IN_DEV_CONTAINER: "1"
+      SAAKSHYA_ENV: dev
+    command: ["uvicorn", "saakshya.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "src"]
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  # Development web UI (Vite). Starts once web/package.json exists (Rishith, Week 1).
+  web:
+    profiles: ["app"]
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.web
+    image: saakshya-web:local
+    working_dir: /workspace/web
+    volumes:
+      - ..:/workspace
+      - web_node_modules:/workspace/web/node_modules
+    user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    environment:
+      VITE_API_PROXY_TARGET: "http://api:8000"
+    ports:
+      - "127.0.0.1:5173:5173"
+
+volumes:
+  web_node_modules:

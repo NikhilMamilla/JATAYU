@@ -1,0 +1,14 @@
+# Saakshya web dev image (React + Vite). UNTESTED in the authoring sandbox (no Docker daemon).
+# Node 26 is the Active LTS line as of 30 Nov 2026 (checked on nodejs.org / endoflife.date).
+# Before first commit pin by digest:  docker pull node:26-bookworm-slim && docker inspect --format='{{index .RepoDigests 0}}' node:26-bookworm-slim
+FROM node:26-bookworm-slim@sha256:0042e17d232a87a2cd485be1da7900fca4d10a4ad11b29e9285da1d2e54798c9
+
+ENV HOME=/tmp \
+    npm_config_cache=/tmp/.npm \
+    npm_config_update_notifier=false \
+    npm_config_fund=false \
+    npm_config_audit=false \
+    CI=true
+
+WORKDIR /workspace/web
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0", "--port", "5173"]

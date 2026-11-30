@@ -1,0 +1,49 @@
+# Saakshya application config. OWNER: Nikhil. Starting values from the approved spec;
+# they will be tuned on the synthetic benchmark. Nothing here is a secret.
+ingestion:
+  upload_chunk_bytes: 5242880        # 5 MB
+  max_file_bytes: 26214400           # 25 MB
+  max_pages: 300
+  parse_timeout_s: 120
+  parse_memory_bytes: 2147483648     # 2 GB
+  ocr_dpi: 300
+  ocr_min_confidence: 70             # integer 0-100
+  max_password_attempts: 3
+  upload_session_ttl_h: 24
+graph:
+  recursion_limit: 60
+  max_reroutes_to_fraud: 2
+  max_challenger_rounds: 2
+  cycle_max_len: 5
+  cycle_max_len_deep: 6
+  cycle_window_days: 90
+  cycle_search_timeout_s: 60
+  reconcile_tolerance_pct: 10
+agents_timeout_s:
+  intake: 600
+  cash_flow: 120
+  fraud: 300
+  credit_risk: 120
+  policy: 30
+  structuring: 30
+  cam_writer: 360
+llm:
+  temperature: 0
+  seed: 42
+  num_ctx: 4096
+  num_ctx_cam: 8192
+  num_predict: 800
+  timeout_small_s: 60
+  timeout_large_s: 180
+  keep_alive: 30m
+  models: {}          # small/large model names + digests are pinned by Saket after the Week-3 benchmark
+sqlite:
+  journal_mode: WAL
+  synchronous: FULL
+  foreign_keys: true
+  busy_timeout_ms: 5000
+worker:
+  heartbeat_s: 10
+  abandoned_after_s: 60
+  sweeper_interval_s: 30
+  max_job_attempts: 5

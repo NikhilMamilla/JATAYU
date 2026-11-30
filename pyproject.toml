@@ -1,0 +1,95 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "saakshya"
+version = "0.0.0"
+description = "Saakshya: evidence-driven multi-agent MSME loan underwriting desk (Team Abhyudaya)"
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+# Exact pins on purpose. Only Nikhil edits this file and uv.lock (see docs/dependency-requests.md).
+dependencies = [
+    "pydantic==2.14.4",
+    "pyyaml==6.0.4",
+    "structlog==26.1.0",
+    "pdfplumber==0.11.11",
+    "pypdf==7.2.0",
+    "pypdfium2==5.15.2",
+    "pytesseract==0.3.13",
+    "pillow==13.0.0",
+    "pandas==3.1.1",
+    "networkx==3.7",
+    "fastapi==0.165.0",
+    "uvicorn==0.55.0",
+    "python-multipart==0.0.34",
+    "httpx==0.29.0",
+    "langgraph==1.2.24",
+    "langgraph-checkpoint-sqlite==3.1.3",
+    "ollama==0.6.3",
+    "bcrypt==5.0.0",
+    "pyjwt==2.15.1",
+]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+    "pytest-cov==7.1.0",
+    "hypothesis==6.170.26",
+    "ruff==0.17.6",
+    "mypy==2.4.1",
+    "import-linter==2.17",
+    "reportlab==5.1.2",
+    "types-PyYAML==6.0.12.20261122",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/saakshya"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers --strict-config --import-mode=importlib -p no:cacheprovider"
+markers = [
+    "unit: fast, isolated tests",
+    "integration: multi-module tests",
+    "slow: slow tests (excluded from make check)",
+    "redteam: adversarial / security tests",
+    "chaos: crash and fault-injection tests",
+]
+
+[tool.coverage.run]
+source = ["src/saakshya"]
+branch = true
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+extend-exclude = ["web", "spikes/*/.gitkeep"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF", "S", "T20"]
+ignore = ["S101", "E501"]  # assert is normal in tests; ruff format owns line length
+
+[tool.ruff.lint.per-file-ignores]
+"scripts/*" = ["T20", "S603", "S607"]
+"spikes/**" = ["T20", "S", "E501", "B", "SIM", "RUF"]
+"tests/**" = ["S", "T20"]
+
+[tool.mypy]
+python_version = "3.12"
+mypy_path = "src"
+explicit_package_bases = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+disallow_untyped_defs = true
+
+[[tool.mypy.overrides]]
+module = ["saakshya.contracts", "saakshya.contracts.*", "saakshya.kernel", "saakshya.kernel.*"]
+strict = true
+
+[[tool.mypy.overrides]]
+module = ["pdfplumber.*", "pytesseract.*", "networkx.*", "reportlab.*", "pypdfium2.*"]
+ignore_missing_imports = true
