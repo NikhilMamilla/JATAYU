@@ -16,6 +16,8 @@ from saakshya.contracts.agent_io import (
     LLMCallRecord,
     LLMResult,
 )
+from saakshya.contracts.audit import AuditEvent, AuditFieldValue, compute_audit_hash
+from saakshya.contracts.cam import CamSentence, CamVersion, Claim, compute_cam_hash
 from saakshya.contracts.codes import (
     CLAIM_CODES,
     FINDING_CODES,
@@ -25,6 +27,7 @@ from saakshya.contracts.codes import (
     CodeKind,
     validate_code,
 )
+from saakshya.contracts.decision import Decision
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
     AgentName,
@@ -47,7 +50,10 @@ from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorCode, ErrorMeta
 from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.findings import Finding, FindingParamValue
 from saakshya.contracts.ids import (
+    CamId,
     CaseId,
+    ClaimId,
+    DecisionId,
     DocId,
     EvidenceId,
     FindingId,
@@ -56,7 +62,9 @@ from saakshya.contracts.ids import (
     MsgId,
     ObjectionId,
     ParsedEvId,
+    ProposalId,
     RunId,
+    SentenceId,
     TxnId,
     make_ev_id,
     parse_ev_id,
@@ -92,6 +100,13 @@ from saakshya.contracts.ports import (
     LLMPort,
     PolicyEnginePort,
 )
+from saakshya.contracts.proposal import (
+    BindingConstraint,
+    LoanProposal,
+    ProposalScenario,
+    compute_proposal_hash,
+)
+from saakshya.contracts.state import CaseState
 from saakshya.contracts.transactions import Transaction
 
 CONTRACT_VERSION = "0.1.0"
@@ -113,16 +128,27 @@ __all__ = [
     "AgentOutput",
     "AgentStatus",
     "AgentWriter",
+    "AuditEvent",
+    "AuditFieldValue",
     "BankStatement",
+    "BindingConstraint",
     "BlockerClass",
     "Budget",
     "BureauReport",
+    "CamId",
+    "CamSentence",
+    "CamVersion",
     "CaseId",
     "CaseReader",
+    "CaseState",
     "CaseStatus",
     "ChannelKind",
+    "Claim",
+    "ClaimId",
     "Clock",
     "CodeKind",
+    "Decision",
+    "DecisionId",
     "DecisionKind",
     "DocId",
     "DocType",
@@ -148,6 +174,7 @@ __all__ = [
     "LLMPort",
     "LLMResult",
     "LoanApplication",
+    "LoanProposal",
     "MessageKind",
     "Metric",
     "MetricId",
@@ -167,15 +194,21 @@ __all__ = [
     "PolicyParamValue",
     "PolicyResult",
     "PolicyRule",
+    "ProposalId",
+    "ProposalScenario",
     "Ratio",
     "Role",
     "RuleKind",
     "RunId",
+    "SentenceId",
     "Severity",
     "Transaction",
     "TxnId",
     "UdyamRecord",
     "UnitAsWritten",
+    "compute_audit_hash",
+    "compute_cam_hash",
+    "compute_proposal_hash",
     "format_inr",
     "make_ev_id",
     "parse_ev_id",

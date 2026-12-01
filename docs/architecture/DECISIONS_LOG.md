@@ -141,3 +141,44 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     architecture mandate, chosen to match the master's prose description with no more surface
     area than the four record types (`Finding`/`Metric`/`Objection`/`AgentMessage`) and the
     parsed-document types actually support today.
+
+## 2026-12-01 — W1-04 proposal, cam, decision, audit, state (step 3)
+
+20. **`LoanProposal.binding_constraint` is `Literal["REQUESTED", "POLICY_CAP",
+    "DSCR_CAPACITY"]`.** Not invented: architecture.md §7 names exactly these three
+    (Structuring: "amount = min(requested, cap, DSCR capacity)"). `ProposalScenario` has no
+    field list anywhere beyond "scenarios (max 3)"; it mirrors `LoanProposal`'s own comparable
+    numeric fields (minus `proposal_id`/`scenarios`/`proposal_hash`, to avoid recursion) —
+    PROVISIONAL, like `LLMCallRecord`/`LLMResult`.
+
+21. **`compute_proposal_hash`/`compute_cam_hash` share one scheme**: sorted-key canonical JSON
+    (`json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=True)`), sha256 hex,
+    excluding the hash field itself regardless of its current value (so the same function both
+    computes and verifies). Tested for determinism, order-independence, and change-sensitivity.
+
+22. **`compute_audit_hash`'s algorithm is fully specified and frozen by a golden test**, as the
+    master requires: `sha256(utf8((prev_hash or "") + canonical_json(event_fields)))`.
+    `event_fields` must already be JSON-primitive (`str | int | bool | None`); this function does
+    not serialise `datetime` itself — callers pass `at` as an ISO-8601 string. Golden hex values
+    are in `tests/contracts/test_audit.py`, computed once in this session and hard-coded; any
+    future change to the algorithm, field order, or separators will break that test by design.
+
+23. **`Decision` enforces only the self-contained half of its master-stated rule.**
+    `reason_text` is required for REJECT/SEND_BACK (enforced here). "APPROVE with any cleared
+    OVERRIDABLE objection also requires `reason_text`" is NOT enforced here: `Decision` carries
+    no objections list, so this model cannot know whether one was cleared. This must be enforced
+    by the writer/store layer (W1-07) using the case's actual objections — not invented as an
+    extra field on `Decision` itself.
+
+24. **`Claim.confidence` reuses `Evidence.confidence_pct`'s 0..100 integer-percent convention.**
+    No type is given for "confidence" anywhere; this keeps one convention for "how sure" across
+    the two places it appears, rather than inventing a second one (e.g. a `Decimal` 0..1 ratio).
+
+25. **`CaseState.policy_hash` is required (not `Optional`), matching the master's literal field
+    list** (no `?` on it, unlike `reversal_of?` elsewhere), even though in practice an
+    early-run state (before the Policy node executes) will not yet have a policy hash. Flagged
+    as friction for W1-09 (orchestrator), not silently resolved by making the field optional
+    without being asked to.
+
+26. **22 of 22 `src/saakshya/contracts/` files from NIKHIL_WEEK01_MASTER.md 7.2 now exist.**
+    `__init__.py`'s `CONTRACT_VERSION` stays `"0.1.0"`; no v1.0 freeze was performed.

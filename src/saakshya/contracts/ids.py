@@ -46,6 +46,21 @@ ObjectionId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
 MsgId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
 """Identifies one `AgentMessage`. Same v0.1 UUID treatment as the other ids."""
 
+ProposalId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `LoanProposal`. Same v0.1 UUID treatment as the other ids."""
+
+ClaimId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Claim`. Same v0.1 UUID treatment as the other ids."""
+
+SentenceId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `CamSentence`. Same v0.1 UUID treatment as the other ids."""
+
+CamId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `CamVersion`. Same v0.1 UUID treatment as the other ids."""
+
+DecisionId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Decision`. Same v0.1 UUID treatment as the other ids."""
+
 _EV_KINDS = "TRFPS"
 _EV_ID_RE = re.compile(
     r"^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\d{3}):r(?P<row>\d{3})$"
