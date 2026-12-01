@@ -3,8 +3,8 @@ Requested by: Sathwik   Date: Tue 1 Dec 2026   Needed by: before contracts v0.1 
 
 Scope: types and ports that `kernel/finance`, `kernel/recon`, the Cash-Flow agent and the Fraud agent need.
 Rules followed: no `float`, no `Any`, no free-text routing, pydantic and the standard library only.
-Status of this document: written before v0.1 exists. Item numbers are stable so they can be referred to as `CCR-003/n`.
-Section 12 (v0.1 gap list) is filled in on Wed 2 Dec evening after reading v0.1.
+Status of this document: **FINAL from the requester's side (Thu 3 Dec 2026)**; Nikhil's decisions pending (section 15). Draft Tue 1 Dec; items 16-18 added Thu 3 Dec while writing the finance design note. Item numbers are stable so they can be referred to as `CCR-003/n`.
+Section 14 (v0.1 gap list) is filled in as soon as contracts v0.1 is published.
 
 **Two decisions are needed from Nikhil first: ISSUE-1 (item 1) and ISSUE-2 (item 2).** Everything else is field-level detail.
 
@@ -271,6 +271,20 @@ Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes
 - **Saket:** (a) confirm the fact codes Policy reads: `DSCR`, `BOUNCE_COUNT`, `ABB`, `CASH_DEPOSIT_SHARE`, `BANK_TO_GST_RATIO` (and that `DSCR_BANK_PROXY` must never satisfy a `DSCR` rule); (b) confirm the `FormulaPort` request shapes in item 9; (c) the intended consequence: a HARD DSCR rule with `DSCR` INCONCLUSIVE evaluates UNKNOWN and therefore blocks. I believe this is correct and want it written in both our notes.
 - **Nikhil:** (a) ISSUE-1 and ISSUE-2 decisions; (b) the narration vocabulary the generator emits (I will test my rules on independent, more varied strings, but need to know what the fixtures contain); (c) whether scenario B will include related-party statements.
 
+## 16. `Metric.params` (added Thu 3 Dec)
+- **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `inward_return_count` for `BOUNCE_COUNT`, `capacity_shortfall_paise`.
+- **Proposed:** `Metric.params: Mapping[str, int | str | bool]` (same rule as `Finding.params`: no floats, no nesting) and `Metric.excluded_ev_ids: tuple[EvidenceRef, ...]` with a parallel `excluded_reasons: tuple[str, ...]` (same length, validator checks it), capped like `Finding.ev_ids` with `params.excluded_truncated`.
+- **Test:** `tests/contracts/test_metric_validators.py::test_excluded_reasons_parallel_to_ids`.
+
+## 17. De-duplication of overlapping statements needs a content key, not the ev id (added Thu 3 Dec)
+- **Problem:** the brief says to de-duplicate overlapping statements "by transaction ev id". The ev id contains the document hash (`ev:{doc_short}:T:...`), so the same real transaction in two statements has **two different ev ids**.
+- **Resolution (kernel side, finance design note section 4):** match on `(txn_date, direction, amount_paise, balance_after_paise, narration_norm, instrument_ref)` within the overlapping dates of two statements with the same `account_no_hash`, as multisets.
+- **Contract need:** only that these fields exist (item 3.1) and that `narration_norm` is produced by one shared normalisation (Hansika), so two copies of a row normalise identically.
+
+## 18. Pro-forma DSCR for debt-free applicants (added Thu 3 Dec; mainly for Saket)
+- A business with no existing debt has debt service 0, so `DSCR` is INCONCLUSIVE (division by zero). A HARD policy rule "DSCR >= 1.25" would then evaluate UNKNOWN and block a debt-free applicant.
+- **Proposal:** the policy DSCR rule is evaluated on a pro-forma DSCR that Structuring computes through `FormulaPort` (`DscrReq` with `principal_repayment_paise` and `finance_cost_paise` including the proposed loan's first-year schedule). No contract change beyond item 9 if Saket agrees; otherwise a `DSCR_PROFORMA` metric code.
+
 ## 13. Who else is affected
 - Nikhil: contract types above, `app.yaml`, generator scenario B (extra statements), contract validators.
 - Hansika: new `Transaction` / `BankStatement` fields her parsers fill (`account_holder_key`, `account_no_hash`, `seq`, `holder_role`, `period_start/end`, `narration_norm`, `channel`, `instrument_ref`).
@@ -289,3 +303,6 @@ _Pending._
 | 1 ISSUE-1 multi-statement graph | | |
 | 2 ISSUE-2 tolerance single source | | |
 | 3-12 | | |
+| 16 `Metric.params` and excluded ids | | |
+| 17 content-key de-duplication (fields only) | | |
+| 18 pro-forma DSCR (with Saket) | | |
