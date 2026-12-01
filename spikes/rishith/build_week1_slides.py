@@ -47,9 +47,24 @@ def render(deck: list[tuple[str, list[str]]]) -> None:
             pdf.drawString(MARGIN, y, line)
             y -= 30
         y -= 10
+        images = [b[len("[IMAGE:") : -1].strip() for b in bullets if b.startswith("[IMAGE:")]
+        bullets = [b for b in bullets if not b.startswith("[IMAGE:")]
+        width_chars = 95
+        if images:  # text in the left half, the image in the right half
+            width_chars = 44  # 44 chars at 15 pt Helvetica stay left of the image (checked with stringWidth)
+            img_w = WIDTH / 2 - MARGIN
+            img_h = img_w * 860 / 1366
+            img_y = y - img_h + 10
+            pdf.drawImage(str(SOURCE.parent / images[0]), WIDTH / 2, img_y, img_w, img_h)
+            pdf.setStrokeColorRGB(0.82, 0.84, 0.86)
+            pdf.rect(WIDTH / 2, img_y, img_w, img_h, stroke=1, fill=0)
+            pdf.setFont("Helvetica", 9)
+            pdf.drawString(
+                WIDTH / 2, img_y - 14, "Headless Chrome 158, 1 Dec 2026: synthetic demo data"
+            )
         pdf.setFont("Helvetica", 15)
         for bullet in bullets:
-            wrapped = textwrap.wrap(bullet, 95) or [""]
+            wrapped = textwrap.wrap(bullet, width_chars) or [""]
             pdf.drawString(MARGIN, y, "•")
             for i, line in enumerate(wrapped):
                 pdf.drawString(MARGIN + 18, y, line)

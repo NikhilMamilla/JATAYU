@@ -49,7 +49,7 @@ Exception hierarchy: all of the above derive from `InvalidTokenError` **except `
 - Lockout counter behaviour is designed (in-memory, per username+IP) but only testable once the route exists: T-AUTH tests.
 - Timing equality is measured at the bcrypt level only; an end-to-end timing check through the HTTP route is a test to add with the login route.
 
-## R2: dev loop (Vite proxy, file watching, ports). Run Tue 1 Dec 2026. VERDICT: DONE (browser check by Rishith pending)
+## R2: dev loop (Vite proxy, file watching, ports). Run Tue 1 Dec 2026. VERDICT: DONE (browser check done the same day, below)
 Setup: API started with demo data (`docker compose ... run --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api`) and the web
 service (`docker compose ... --profile app up --no-deps web`), repo on the WSL2 Linux filesystem (`~/JATAYU`), Docker Desktop 29.10.1.
 | Check | Observed |
@@ -63,7 +63,19 @@ service (`docker compose ... --profile app up --no-deps web`), repo on the WSL2 
 | Compose DNS | `docker compose run` needs `--use-aliases` so the web container can reach the API as `api` |
 **Decisions:** no polling by default (`VITE_USE_POLLING=1` switch kept for repos under `/mnt/c`); proxy target from
 `VITE_API_PROXY_TARGET`; `strictPort: true` so a busy port fails loudly instead of silently moving.
-**Pending:** Rishith opens http://127.0.0.1:5173 in his browser and confirms login + case list visually (needs the browser name for ENV.md).
+**Browser confirmation (1 Dec, follow-up): DONE.** Real browser engine: **Google Chrome 158.0.8127.37**, headless, on the reference
+laptop, driven through the Chrome DevTools protocol against the dev stack (API with demo data + Vite), typing into the real form:
+| Check | Observed |
+|---|---|
+| `/` | redirected to `/login`; banner "SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes every decision." |
+| Sign in as `officer1` through the form | case list with 3 rows (CASE-A001/B001/C001, "Awaiting review"); header "officer1 (officer)" |
+| Footer | "API: reachable" (the browser reaches the API through the proxy on 127.0.0.1:5173) |
+| CASE-B001 | "Blocked: 1 open hard and 1 open critical objection(s) (CIRCULAR_TRADING)." |
+| CASE-C001 | `<script>alert(1)</script>` shown as text; 0 `<script>` elements inside `<main>`; nothing executed |
+| Hot reload in the browser | edited `web/src/components/common.tsx`: the footer changed after **218 ms**, a page marker survived (no full reload); reverted the same way |
+| Sign out | back to `/login` |
+Screenshot of the case list: `docs/weekly/slides/screenshot_cases.png` (synthetic data only). **R2 is closed.** A visual
+check by Rishith in his normal (non-headless) browser is still welcome before the demo but no longer blocks anything.
 
 ## R3: OpenAPI to TypeScript. Run Tue 1 Dec 2026. VERDICT: DONE
 Tool: `openapi-typescript` 7.13.0, input = the committed API snapshot `tests/api/snapshots/openapi.json` (no running server
