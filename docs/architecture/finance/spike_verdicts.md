@@ -52,5 +52,34 @@ The same four properties are also hypothesis-tested in `tests/finance/test_amort
 
 **Still unverified.** Cross-machine repeatability is argued (no float, no clock, exact integer/rational maths) but has only been run inside the pinned container on one machine.
 
-## F2-F5
-Not started (see STATUS.md).
+## F2 Cycle search (run Fri 4 Dec 2026): DONE
+**Question.** Use `networkx.simple_cycles(G, length_bound=k)` or our own bounded DFS for the Fraud agent's circular-trading search? Requirements: correct, deterministic order, stoppable by a deterministic operation budget (agents are synchronous; the orchestrator cannot interrupt them), refuses oversized graphs.
+
+**Method.** `spikes/sathwik/f2_cycles/f2_cycle_search.py` (networkx 3.7, fixed seeds), run in the dev container:
+`docker compose -f docker/docker-compose.yml run --rm dev python spikes/sathwik/f2_cycles/f2_cycle_search.py`
+Own DFS: for each start node in sorted order, depth-first over sorted neighbours that sort after the start node and are not on the path, up to `k` nodes; a cycle is reported when an edge returns to the start, so every cycle is found exactly once, rooted at its smallest node. One operation = one edge examined.
+
+**Results.**
+| Graph | k | cycles | networkx s / MB | DFS s / MB | DFS ops | same set | nx order stable (re-run / other insertion order) | DFS order stable (other insertion order) |
+|---|---|---|---|---|---|---|---|---|
+| sparse 500 nodes / 3000 edges | 5 | 1,804 | 7.59 / 1.5 | 3.32 / 0.2 | 991,738 | yes | yes / **no** | yes |
+| moderate 100 / 2000 | 4 | 41,024 | 3.42 / 3.6 | 11.21 / 3.3 | 4,127,272 | yes | yes / **no** | yes |
+| complete 12 | 5 | 22,484 | 0.30 / 1.7 | 0.67 / 1.8 | 247,456 | yes | yes / **no** | yes |
+| complete 16 | 5 | 116,992 | 1.47 / 9.9 | 4.46 / 9.9 | 1,755,120 | yes | yes / **no** | yes |
+| complete 20 | 5 | 403,636 | 5.12 / 35.0 | 21.10 / 34.9 | 7,669,464 | yes | yes / **no** | yes |
+| complete 12, deep | 6 | 133,364 | 1.64 / 12.4 | 3.64 / 12.3 | 1,467,136 | yes | yes / **no** | yes |
+| planted 4-cycle in 200/600 noise | 5 | 71 | 0.39 / 0.4 | 0.05 / 0.0 | 14,608 | yes (planted `P0>P1>P2>P3` found) | yes / **no** | yes |
+- Correctness: on 200 random 7-node graphs (1,728 cycles of length <= 5 in total) both methods matched a brute-force oracle exactly; 0 mismatches each.
+- Budget: DFS on complete-20 with `max_ops=100,000` stopped at exactly 100,000 ops with 5,266 cycles, `truncated=True`, identical on reversed insertion order; with `max_cycles=5,000` it stopped at 5,000 cycles.
+- **networkx cannot be budgeted:** on a 5-layer x 40-node graph (every cycle has length exactly 5, so none fit `length_bound=4`) a single `next()` call ran **20.1 s** and returned nothing. A synchronous agent has no way to stop it in between. The DFS on the same graph stopped at its 200,000-op budget with `truncated=True`.
+
+**Verdict.**
+1. **Own bounded DFS in `kernel/recon`** (pure Python, sorted adjacency, operation and cycle budgets, optional `should_stop()` poll for the wall-time guard). Reasons: deterministic order whatever the insertion order (networkx's order changed on every graph), a deterministic operation budget (impossible with networkx), and no untyped `networkx` import in the strict-mypy kernel.
+2. networkx stays useful **in tests** as an independent oracle (same cycle SET after canonical rotation).
+3. Speed: the DFS runs at about 3 us per operation on this machine (991,738 ops in 3.3 s). Provisional config (CCR-003 item 11): `cycle_max_ops: 2000000` (about 6-7 s here), `cycle_max_cycles: 10000`, `max_graph_nodes: 5000`, `max_graph_edges: 50000`.
+4. Week-2 optimisations, before tuning budgets: search only inside strongly connected components of size >= 2 (most transaction-graph nodes are on no cycle); filter edges by the 90-day window and amount rules first; keep the path as a set as well as a list.
+
+**Still unverified.** Behaviour on real-shaped transaction graphs (Nikhil's fixtures, not yet published); the SCC optimisation; the timings on other machines (the budget is in operations, so the results are identical everywhere, only the wall time differs).
+
+## F3-F5
+F5 (periods) is implemented as `kernel/finance/periods.py` with tests (`tests/finance/test_periods.py`); its edge-case table is in the recon design note section 8.1. F3 and F4: see STATUS.md.

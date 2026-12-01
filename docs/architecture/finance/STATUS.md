@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: Thu 3 Dec 2026, Checkpoint 1 (work done on 1 Dec, ahead of plan).
+Last updated: Fri 4 Dec 2026 (work done on 1 Dec, ahead of plan).
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -14,10 +14,11 @@ Last updated: Thu 3 Dec 2026, Checkpoint 1 (work done on 1 Dec, ahead of plan).
 | Spike F1 part 2 (inverse grid) | Wed 2 Dec | DONE | 27,000 loans, no failures (`spike_verdicts.md`) |
 | v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | BLOCKED | contracts v0.1 not on any branch at last fetch (only the scaffold `contracts/__init__.py`) |
 | Finance design note | Thu 3 Dec (Checkpoint 1) | DONE (v1.0) | `finance_design.md`: conventions, 15 formulas with hand-worked examples, metric catalogue, missing-data policy, 53-row edge table, test plan, open questions |
-| Recon design note | Fri 4 Dec draft, Sat 5 Dec final | PLANNED | |
-| Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | PLANNED | |
-| Spike F2 cycle search | Fri 4 Dec | PLANNED | |
-| Spikes F3, F4, F5 | Fri-Sun | PLANNED | |
+| Recon design note | Fri 4 Dec draft, Sat 5 Dec final | DRAFT DONE (final Sat) | `docs/architecture/recon/recon_design.md` sections 8.1-8.6 |
+| Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | IN PROGRESS | calculators: monthly flows, turnover classification, cash share DONE (Fri); bounce count, ABB, cash-flow note: Sat |
+| Spike F2 cycle search | Fri 4 Dec | DONE | own budgeted DFS chosen (`spike_verdicts.md` F2) |
+| Spike F5 periods | Fri 4 Dec | DONE | `kernel/finance/periods.py`, T-PER-01..13, P-PER-01..02 |
+| Spikes F3, F4 | Sat-Sun | PLANNED | F4 partially started: narration rules v1 (cash, reversal, loan disbursal, interest) |
 | Benchmark design + scoring function | Sat-Sun | PLANNED | |
 | Agent stubs (after contracts v1.0) | Sun 6 Dec | PLANNED | |
 | Week 1 report | Sun 6 Dec | PLANNED | |
@@ -28,8 +29,10 @@ Last updated: Thu 3 Dec 2026, Checkpoint 1 (work done on 1 Dec, ahead of plan).
 | `src/saakshya/kernel/finance/numeric.py` | DONE | `test_numeric.py` T-NUM-01..28, P-NUM-01..06; `test_registry.py` T-NUM-29..31; 100 % line+branch |
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
-| `src/saakshya/kernel/finance/cashflow.py` | PLANNED (needs contracts v0.1) | |
-| `src/saakshya/kernel/finance/periods.py` | PLANNED (spike F5) | |
+| `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
+| `src/saakshya/kernel/finance/transactions.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
+| `src/saakshya/kernel/finance/narration.py` | PARTIAL (rules v1) | cash, reversal, loan disbursal, interest; T-NAR-01..03, P-NAR-01; bounce/EMI/salary/GST rules pending |
+| `src/saakshya/kernel/finance/periods.py` | DONE | T-PER-01..13, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
 | `src/saakshya/agents/cash_flow/agent.py` | PLANNED (stub after v1.0) | |
 | `src/saakshya/agents/fraud/agent.py` | PLANNED (stub after v1.0) | |
@@ -40,10 +43,10 @@ Last updated: Thu 3 Dec 2026, Checkpoint 1 (work done on 1 Dec, ahead of plan).
 | Spike | Status | Verdict |
 |---|---|---|
 | F1 Decimal and paise | DONE | exact `Fraction` for amortisation (EMI up, principal down); Decimal 4 dp half-even for ratios; inverse grid clean |
-| F2 Cycle search | PLANNED | |
+| F2 Cycle search | DONE | own bounded DFS (deterministic order, op budget); networkx not budgetable (one next() ran 20.1 s), order changes with insertion order |
 | F3 Fuzzy matching | PLANNED | |
 | F4 Narration rules | PLANNED | |
-| F5 Period maths | PLANNED | |
+| F5 Period maths | DONE | periods.py + tests; edge table in recon_design.md 8.1 |
 
 ## Assumptions taken while waiting for answers (section 19 questions)
 | Question | Default taken | Since |
