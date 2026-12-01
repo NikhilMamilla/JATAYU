@@ -40,3 +40,7 @@ Thumbs.db
 scratch/
 _incoming/
 .import_linter_cache/
+
+# Windows metadata (never commit)
+*:Zone.Identifier
+*Zone.Identifier
