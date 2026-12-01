@@ -76,6 +76,30 @@ needed, deterministic), output = `web/src/api/schema.d.ts` (`npm run gen:api`).
 | `extra="forbid"` models | generate normal object types (`additionalProperties: false` adds no index signature), usable as-is |
 | `x-untrusted` marker | **not carried into the TS types** (openapi-typescript ignores unknown `x-` keys); acceptable because React renders all text as text and T-UI-12 tests it; the marker stays in OpenAPI for reviewers |
 | Schema change | renamed `CaseSummary.applicant_label` in a copy of the schema, regenerated: `npm run typecheck` failed with `TS2551 Property 'applicant_label' does not exist ... Did you mean 'applicant_name'?`; regenerating from the real snapshot passed again |
-**Workflow decided:** after any API change: regenerate the API snapshot (pytest with `SAAKSHYA_UPDATE_SNAPSHOTS=1`), then
+**Workflow decided (R3):** after any API change: regenerate the API snapshot (pytest with `SAAKSHYA_UPDATE_SNAPSHOTS=1`), then
 `npm run gen:api`, then `npm run typecheck`; commit snapshot and `schema.d.ts` together. A CI freshness check (regenerate and
 `git diff --exit-code`) is a Week 2 idea for Nikhil.
+
+## R4: scorecard sanity. Run Tue 1 Dec 2026. VERDICT: DONE (rerun on Nikhil's fixtures v0 when they exist)
+Script: `spikes/rishith/r4_scorecard_sanity.py` (12 hand-made SYNTHETIC profiles) against `config/scoring/scorecard_v1.yaml`
+v1.0.0 (hash `83aef9d3e0fd36a7...`). Observed output:
+| Profile | Card | Points | Weight % | Raw | Grade | Expected | Caps |
+|---|---|---|---|---|---|---|---|
+| P01 strong, established | standard | 100 | 100 | A | **A** | A | - |
+| P02 good, one late payment | standard | 74 | 100 | B | **B** | B | - |
+| P03 average trader | standard | 53 | 100 | C | **C** | C | - |
+| P04 weak, stressed | standard | 38 | 100 | D | **D** | D | - |
+| P05 very weak, past default | standard | 4 | 100 | E | **E** | E | - |
+| P06 thin-file, strong cash flow | thin_file | 100 | 100 | A | **B** | B (capped) | CAP_THIN_FILE |
+| P07 thin-file, average | thin_file | 59 | 100 | C | **C** | C | - |
+| P08 thin-file, new and weak | thin_file | 11 | 100 | E | **E** | E | - |
+| P09 strong but critical fraud | standard | 95 | 100 | A | **E** | E | CAP_CRITICAL_FRAUD |
+| P10 good with one high fraud finding | standard | 81 | 100 | A | **D** | D | CAP_HIGH_FRAUD |
+| P11 strong but KYC mismatch | standard | 97 | 100 | A | **E** | E | CAP_KYC_MISMATCH |
+| P12 missing bureau score, DSCR, GST ratio | standard | 62 | 70 | C | **C** | INCONCLUSIVE | - |
+Distribution: A 1, B 2, C 3, D 2, E 4: spread across all grades, not "all C". 11 of 12 matched the expectation.
+Monotonicity: confirmed separately by the hypothesis property tests T-SCR-70..73.
+**Surprise:** P12 is graded C although 30 % of the points have no data, because 70 % present is exactly the threshold (inclusive).
+The grade is conservative (missing factors score 0), but whether to grade at all is a policy question.
+**Proposed band/threshold changes for review (not applied):** raise `min_scored_weight_pct` to 80, or require `BUREAU_SCORE`
+on the standard card. Decision: Nikhil and Saket (scorecard_design.md section 12).

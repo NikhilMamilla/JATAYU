@@ -30,10 +30,14 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
 | Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check by Rishith pending |
 | Spike R3: OpenAPI to TypeScript | DONE (1 Dec) | `spike_verdicts.md`; schema change breaks typecheck as intended |
-| Scorecard design note | PLANNED (Fri 4 Dec) | |
-| Scorecard loader + validation tests | PLANNED (Sat 5 Dec) | |
-| Scorecard engine + `scorecard_v1.yaml` (synthetic) | PLANNED (Sun 6 Dec) | |
-| Spike R4: scorecard sanity | PLANNED | |
+| Scorecard design note (factors, cut-offs, knock-outs, thin-file, missing data, hash, validation, 29-row edge table) | DONE (1 Dec) | `docs/architecture/scoring/scorecard_design.md` |
+| Strict YAML loader (duplicate keys, floats, dates, tags refused) | DONE (1 Dec) | `kernel/scoring/safe_yaml.py`; T-SCR-01..06 |
+| Scorecard loader + validation | DONE (1 Dec) | `kernel/scoring/{schema,loader,hashing}.py`; T-SCR-10..19 |
+| Scorecard engine | DONE (1 Dec) | `kernel/scoring/engine.py`; T-SCR-40..55; property tests T-SCR-70..74 (hypothesis) |
+| `scorecard_v1.yaml` (synthetic, standard + thin-file) | DONE (1 Dec) | `config/scoring/`; validated by the loader; hash `83aef9d3e0fd36a7...` |
+| Scoring tests | DONE (1 Dec) | `tests/scoring/`: 130 passed, 0 failed, 0 skipped; coverage `kernel.scoring` 96% (branch); mypy strict clean; no-float test green; `make check` 248 passed |
+| `ScoreResult` -> contracts `RiskAssessment` adapter | PLANNED (after contracts v1.0, Sun 6 Dec) | CCR-004 item 1 |
+| Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
 | Credit-Risk design note | PLANNED | |
 | Credit-Risk agent stub | PLANNED (after contracts v1.0, Sun 6 Dec) | |
 | SETUP guide | PLANNED | Day-1 friction notes in `spikes/rishith/ENV.md` |

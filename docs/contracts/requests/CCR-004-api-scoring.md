@@ -325,9 +325,9 @@ api:
   idempotency_ttl_h: 24             # how long a stored idempotent response is replayed
   bcrypt_cost: 13                   # spike R1 (1 Dec): 374 ms per check on Rishith's laptop; tests use 4
 scoring:
-  min_scored_weight_pct: 70         # below this share of scorecard weight present -> INCONCLUSIVE, no grade
   bureau_stale_days: 90             # placeholder, synthetic assumption; reviewed with Saket
-  thin_file_min_history_months: 6   # bureau history shorter than this -> thin-file scorecard
+# CHANGED 1 Dec: min_scored_weight_pct (70) and thin_file_min_history_months (6) are NOT requested in app.yaml any more.
+# They change grades, so they now live inside config/scoring/scorecard_v1.yaml and are covered by the scorecard hash (D14).
 ```
 Environment: `SAAKSHYA_AUTH_SECRET` and `SAAKSHYA_DEMO_DATA` are **already in `.env.example`** (checked 1 Dec); nothing more needed there.
 Non-contract request in the same spirit: `.github/CODEOWNERS` lists `/src/saakshya/api/routers/` for me but not
