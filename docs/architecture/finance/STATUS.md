@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: Fri 4 Dec 2026 (work done on 1 Dec, ahead of plan).
+Last updated: Sat 5 Dec 2026, Checkpoint 2 (work done on 1 Dec, ahead of plan).
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -14,12 +14,13 @@ Last updated: Fri 4 Dec 2026 (work done on 1 Dec, ahead of plan).
 | Spike F1 part 2 (inverse grid) | Wed 2 Dec | DONE | 27,000 loans, no failures (`spike_verdicts.md`) |
 | v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | BLOCKED | contracts v0.1 not on any branch at last fetch (only the scaffold `contracts/__init__.py`) |
 | Finance design note | Thu 3 Dec (Checkpoint 1) | DONE (v1.0) | `finance_design.md`: conventions, 15 formulas with hand-worked examples, metric catalogue, missing-data policy, 53-row edge table, test plan, open questions |
-| Recon design note | Fri 4 Dec draft, Sat 5 Dec final | DRAFT DONE (final Sat) | `docs/architecture/recon/recon_design.md` sections 8.1-8.6 |
-| Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | IN PROGRESS | calculators: monthly flows, turnover classification, cash share DONE (Fri); bounce count, ABB, cash-flow note: Sat |
+| Recon design note | Fri 4 Dec draft, Sat 5 Dec final | DONE (final v1.0) | `docs/architecture/recon/recon_design.md` 8.1-8.9 (thresholds tuned Week 2 on dev seeds) |
+| Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | DONE | `cashflow_design.md` v1.0; calculators: monthly flows, turnover classification, cash share, bounce count, ABB, overlap de-duplication |
 | Spike F2 cycle search | Fri 4 Dec | DONE | own budgeted DFS chosen (`spike_verdicts.md` F2) |
 | Spike F5 periods | Fri 4 Dec | DONE | `kernel/finance/periods.py`, T-PER-01..13, P-PER-01..02 |
 | Spikes F3, F4 | Sat-Sun | PLANNED | F4 partially started: narration rules v1 (cash, reversal, loan disbursal, interest) |
-| Benchmark design + scoring function | Sat-Sun | PLANNED | |
+| Benchmark design | Sat 5 Dec | DONE | `docs/architecture/benchmarks/benchmark_design.md` v1.0 |
+| Benchmark scoring function | Sun 6 Dec | PLANNED | |
 | Agent stubs (after contracts v1.0) | Sun 6 Dec | PLANNED | |
 | Week 1 report | Sun 6 Dec | PLANNED | |
 
@@ -31,12 +32,15 @@ Last updated: Fri 4 Dec 2026 (work done on 1 Dec, ahead of plan).
 | `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
 | `src/saakshya/kernel/finance/transactions.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
-| `src/saakshya/kernel/finance/narration.py` | PARTIAL (rules v1) | cash, reversal, loan disbursal, interest; T-NAR-01..03, P-NAR-01; bounce/EMI/salary/GST rules pending |
+| `src/saakshya/kernel/finance/narration.py` | PARTIAL (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces; T-NAR-01..05, P-NAR-01; EMI/salary/GST rules pending (F4) |
+| `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
+| `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |
+| `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
 | `src/saakshya/kernel/finance/periods.py` | DONE | T-PER-01..13, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
 | `src/saakshya/agents/cash_flow/agent.py` | PLANNED (stub after v1.0) | |
 | `src/saakshya/agents/fraud/agent.py` | PLANNED (stub after v1.0) | |
-| `benchmarks/accuracy/scoring.py` | PLANNED | |
+| `benchmarks/accuracy/scoring.py` | PLANNED (Sun 6 Dec; design done) | |
 | `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
 
 ## Spikes
@@ -64,6 +68,17 @@ Last updated: Fri 4 Dec 2026 (work done on 1 Dec, ahead of plan).
 | finance design note, all required sections | DONE: `finance_design.md` v1.0 |
 | CCR-003 final | DONE from requester side; decisions on ISSUE-1/ISSUE-2 pending with Nikhil |
 | `make check` green | DONE |
+
+## Checkpoint 2 (Sat 5 Dec) evidence
+| Required | Status |
+|---|---|
+| cash-flow design note | DONE: `cashflow_design.md` v1.0 (steps, PARTIAL rules, failure ladder, re-check loop + termination) |
+| recon design note | DONE: `recon_design.md` final v1.0 |
+| first calculators with tests green: monthly totals, cash share, bounce count, ABB | DONE: 300 tests in `make check`, 100 % line+branch on all 11 kernel/finance modules |
+| F2 verdict | DONE (Fri) |
+| benchmark scoring design | DONE: `benchmark_design.md` v1.0 |
+
+Note: the draft name `inward_return_count` was renamed to `received_return_count` because bank wording "I/W RTN" means the holder's OWN cheque bounced (finance_design.md 2.10).
 
 ## Corrections to the brief
 | Item | Correction | Where |

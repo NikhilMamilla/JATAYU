@@ -132,10 +132,14 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 - False friends (T-CASH-03): `CASHEW TRADERS`, `CASHFREE PAYMENTS` are not cash.
 
 ### 2.10 `BOUNCE_COUNT` v1
-- **Definition:** number of the **applicant's own** outgoing payments (cheques, ECS/NACH mandates) returned unpaid in the last `bounce_lookback_months` (6) full months ending at the latest covered month. Returns of cheques the applicant **received** (inward returns) are counted separately in `params.inward_return_count`: they say something about the applicant's customers, not the applicant.
-- **Rules:** a return event is a transaction whose narration matches the return rule (`CHQ RET`, `CHEQUE RETURN`, `RETURNED`, `RTN`, `ECS RTN`, `NACH RTN`, `ACH RETURN`, `BOUNCE`, `INSUFF`, `INSUFFICIENT FUNDS`, `FUNDS INSUFFICIENT`). The return debit, the reversal credit and the return-charges debit of one instrument are **one event**: grouped by `instrument_ref`, else by `(txn_date, amount)`. Direction tells outward vs inward: an outward return reverses the applicant's earlier debit (or is a NACH/ECS debit return); an inward return debits back a cheque the applicant deposited.
-- **Worked example (T-BNC-01):** Jan: `NACH RTN INSUFF BAL` plus `RETURN CHGS 590` same day, same mandate -> 1 event. Mar: `CHQ RET 000123 INSUFFICIENT FUNDS` -> 1 event. Apr: inward return of a customer's cheque -> not counted (inward 1). **BOUNCE_COUNT = 2**, `inward_return_count = 1`.
-- False friends (T-BNC-03): `RETURN GIFTS PVT LTD`, `TAX RETURN FILING FEES` are not bounces.
+(Updated Sat 5 Dec to match the implementation, `kernel/finance/bounces.py`.)
+- **Definition:** number of the **applicant's own** payments (cheques it issued, ECS/NACH/SI mandates) returned unpaid in the last `bounce_lookback_months` (6) **full** months covered. Returns of cheques the applicant **received and deposited** are counted separately in `params.received_return_count`: they say something about the applicant's customers.
+- **Bank wording trap:** in Indian narrations "I/W RTN" (inward clearing return) is the holder's OWN cheque bouncing, and "O/W RTN" (outward clearing return) is a DEPOSITED cheque bouncing. The code therefore uses the names OWN_PAYMENT and RECEIVED_CHEQUE, never "inward/outward". (The earlier draft's `inward_return_count` would have meant the opposite to a banker and is renamed.)
+- **Return legs:** a narration is a return if it has a strong word (`BOUNCED`, `DISHONOURED`, `INSUFFICIENT FUNDS/BALANCE`, `FUNDS INSUFFICIENT`, `EXCEEDS ARRANGEMENT`), or a charges phrase (`RETURN CHGS`, `RTN CHG`, `BOUNCE CHARGES`), or a return word (`RTN`, `RET`, `RETURN`, `RETURNED`) **together with** an instrument word (`CHQ`, `CHEQUE`, `NACH`, `ECS`, `ACH`, `CLG`, `MANDATE`, `SI`, `I/W`, `O/W`, `INSUFF`, `FUNDS`, `DRAWER`).
+- **Events:** legs of one instrument form one event: grouped by (statement, `instrument_ref`), else by (statement, date, amount); a charges leg without a reference joins an event of the same statement and day, or is its own event (a bank only charges for a real return).
+- **Kind:** RECEIVED_CHEQUE if any leg says `O/W ... RET`, `OUTWARD ... RTN` or `DEP RET`; else OWN_PAYMENT. An event with no explicit wording either way counts as OWN_PAYMENT (conservative) and is also counted in `params.ambiguous_count` so the CAM can say how many were inferred.
+- **Window and status:** the last 6 full months; fewer full months or a gap/partial month inside the window -> PARTIAL; no full month -> INCONCLUSIVE.
+- **Worked example (T-BNC-01):** statement Jan-Jun 2026. 10 Jan: `NACH RTN INSUFF BAL` plus `RETURN CHGS 590` same day -> 1 event (OWN, explicit). 3 Mar: `CHQ RET 000123 INSUFFICIENT FUNDS` -> 1 event (OWN, ambiguous: no I/W wording). 7 Apr: `O/W CHQ RET 4471 FUNDS INSUFFICIENT` -> RECEIVED. Decoys `TAX RETURN FILING FEES`, `RETURN GIFTS PVT LTD` -> no event. **BOUNCE_COUNT = 2**, `received_return_count = 1`, `ambiguous_count = 1`.
 
 ### 2.11 `EMI_OUTFLOW` v1 (code Week 2)
 - **Definition:** a series of recurring debits that look like loan instalments: (a) the same narration family (normalised narration with digits and reference numbers removed) or the same canonical counterparty; (b) at least `emi_min_occurrences` (3) occurrences in distinct, consecutive calendar months; (c) each amount within `emi_amount_tolerance_bp` (200 = 2 %) of the series median; (d) day of month within `emi_day_tolerance_days` (3) of the series median day, with day 29-31 clamped to the month's last day; and (e) at least one occurrence matching the EMI rule (`EMI`, `LOAN`, `NACH`, `ECS`, `ACH DR`, `SI `) or `channel == ECS_NACH`. Condition (e) keeps regular supplier and rent payments out.
@@ -231,7 +235,7 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 26 | EMI amount changes beyond 2 % (rate reset) | tolerance | two series | T-EMI-06 |
 | 27 | Only 2 EMI occurrences | min occurrences | not detected | T-EMI-07 |
 | 28 | Bounce with charges leg same day | instrument grouping | one event | T-BNC-01 |
-| 29 | Inward cheque return | direction rule | not in BOUNCE_COUNT; `inward_return_count` | T-BNC-02 |
+| 29 | Return of a cheque the applicant deposited (O/W RTN) | wording rule | not in BOUNCE_COUNT; `received_return_count` | T-BNC-01 |
 | 30 | Narration contains RETURN in a name | word-boundary rule | not a bounce | T-BNC-03 |
 | 31 | Hostile narration (very long, NUL, newline, unicode lookalike letters) | normalisation + word boundaries | no crash, no false match | T-CLS-09 |
 | 32 | Fewer months than required | MONTHS_COVERED | range metrics PARTIAL | T-MC-02 |
@@ -258,7 +262,7 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 53 | Credit with only a POSSIBLE match to a promoter | match level | stays BUSINESS; Fraud reports POSSIBLE_SAME_PARTY | T-CLS-10 |
 
 ## 6. Test plan
-Implemented and passing (as of 2 Dec): T-NUM-01..31, P-NUM-01..06, T-AMT-01..08, P-AMT-01..06, T-REG-01..07, T-GUARD-01..03 (164 tests in `make check`; 100 % line and branch coverage on `kernel/finance`).
+Implemented and passing (as of Sat 5 Dec): T-NUM-01..31, P-NUM-01..06, T-AMT-01..08, P-AMT-01..06, T-REG-01..07, T-GUARD-01..03, T-PER-01..13, P-PER-01..02, T-NAR-01..05, P-NAR-01, T-CLS-01..10, T-FLOW-05..13, T-CASH-01..04, P-CF-01..04, T-BNC-01..06, P-BNC-01, T-ABB-01..12, T-DEDUP-01..04 (300 tests in `make check`; 100 % line and branch coverage on all 11 `kernel/finance` modules).
 Planned (golden values are the worked examples above; every module also gets the property tests):
 | Prefix | Function | When |
 |---|---|---|

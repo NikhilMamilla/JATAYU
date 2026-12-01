@@ -1,5 +1,5 @@
 # kernel/recon and Fraud agent design note
-Owner: Sathwik. Status: **DRAFT (Fri 4 Dec 2026)**; final due Sat 5 Dec. Code for the detectors is Week 2.
+Owner: Sathwik. Status: **FINAL v1.0 (Sat 5 Dec 2026)**; draft Fri 4 Dec. Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
 Sources: architecture v0.3 (sections 7, 9 items 4-7), CCR-003 (ISSUE-1, ISSUE-2, items 4, 6, 8, 10, 11), finance design note, spikes F2 and F5.
 Parameters in `backticks` are `app.yaml` keys requested in CCR-003 item 11; their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
 
@@ -57,7 +57,7 @@ Implemented in `kernel/finance/narration.py` (rules v1, Fri 4 Dec): normalisatio
 To add (spike F4, Sat 5 Dec / Week 2), with the same test discipline (at least 60 positive and 60 negative strings in total):
 | Rule | Examples (positive) | False friends (negative) |
 |---|---|---|
-| BOUNCE / RETURN | `CHQ RET 000123 INSUFF FUNDS`, `NACH RTN`, `ECS RETURN`, `ACH DR RETURN`, `RETURN CHGS` | `RETURN GIFTS PVT LTD`, `TAX RETURN FILING`, `RETURNABLE DEPOSIT` |
+| BOUNCE / RETURN (**DONE Sat 5 Dec**) | `CHQ RET 000123 INSUFF FUNDS`, `NACH RTN`, `ECS RETURN`, `ACH DR RETURN`, `RETURN CHGS`, `I/W CHQ RTN`, `O/W RTN`, `CHEQUE BOUNCED`, `DISHONOURED` | `RETURN GIFTS PVT LTD`, `TAX RETURN FILING`, `RETURNABLE DEPOSIT`, `RETAIL SALES`, `RTGS`, `BOUNCY CASTLE`, `RET SHOP` |
 | EMI / LOAN REPAYMENT | `NACH DR HDFC LOAN`, `EMI 5/36`, `ECS LOAN A/C`, `SI LOAN` | `EMILY STORES`, `PREMIUM`, `CHEMICALS` |
 | SALARY | `SALARY NOV`, `SAL CR`, `PAYROLL` | `SALARYPRO SOFTWARE` |
 | GST PAYMENT | `GST PMT CPIN`, `GSTN CHALLAN` | `AGASTYA TRADERS` |
@@ -153,5 +153,22 @@ A candidate that fails any rule is dropped (ordinary trade networks contain cycl
 - Both agents are idempotent (deterministic ids; a replay writes nothing new), report `status` honestly (`ok`, `inconclusive`, `failed`), and never raise through `run`: exceptions become `AgentError`s.
 - LLM: none needed. The optional plain-language explanation of a finding is **skipped in Week 2** (default answer to question 4 of the brief); if added later, numbers come only from placeholders and no finding depends on it.
 
-## Still to finalise (Sat 5 Dec)
-Severity thresholds above are first proposals to be checked against Nikhil's fixture labels (development seeds only); F3 party-matching thresholds; F4 rule lists; the full T-REC test list with ids for every detector.
+## 8.7 Changes from the draft (Sat 5 Dec)
+- Returned payments: the bounce rules are implemented (`narration.is_return`, `kernel/finance/bounces.py`) with the OWN_PAYMENT / RECEIVED_CHEQUE naming, because bank wording "I/W RTN" means the holder's own cheque and "O/W RTN" a deposited cheque (finance design 2.10). The table in 8.2 is updated accordingly: BOUNCE/RETURN is done; EMI, SALARY and GST PAYMENT remain for F4.
+- Duplicate rows from overlapping statements are removed before any detector runs (`kernel/finance/dedupe.py`), so a transfer printed twice can never look like a round-trip pair.
+
+## 8.8 Complete detector test list (code Week 2)
+| Detector | Ids | Covers |
+|---|---|---|
+| Alignment and reconciliation | T-REC-01..05 | within, outside (MEDIUM / HIGH), exact-tolerance boundary +-1 paise, unit anomaly suppression, missing filing, no aligned window (6 vs 12 months) |
+| Round-tripping | T-REC-10..16 | two pairs, below share, amount tolerance boundary, window boundary, benign refund, POSSIBLE cap, regular supplier noise |
+| Window dressing | T-REC-20..23 | spike + outflow, spike without outflow, share boundary, month-end salary noise |
+| Related party | T-REC-30..33 | EXACT link INFO, share above 2500 bp, escalation with round-trip, POSSIBLE only |
+| Reversal pattern | T-REC-40..43 | pattern found, below count, share boundary, single refund noise |
+| Integrity pass-through | T-REC-50 | Intake findings referenced by id, never re-detected |
+| Cycle search | T-CYC-01..07, P-CYC-01..02 | planted cycle, single statement, V1-V3 rejects, budget truncation + replay, oversized graph, insertion order, oracle |
+| Party matching | T-PTY-01..06 | suffix/honorific/UPI handle variants EXACT, typo POSSIBLE, different firms DIFFERENT, determinism, no silent merge |
+| Re-check loop | T-LOOP-01 | at most 2 re-checks, no identical repeat |
+
+## 8.9 Values still provisional (tuned in Week 2 on development seeds 1-20 only)
+Severity thresholds (8.3, 8.4); party-matching thresholds 9500 / 8500 bp until spike F3; cycle budgets until real fixture graphs are measured; narration rule lists until spike F4.
