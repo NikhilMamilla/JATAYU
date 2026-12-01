@@ -16,6 +16,7 @@ from saakshya.contracts.codes import (
     CodeKind,
     validate_code,
 )
+from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
     AgentName,
     AgentStatus,
@@ -33,6 +34,7 @@ from saakshya.contracts.enums import (
     Severity,
 )
 from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorCode, ErrorMeta
+from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.ids import (
     CaseId,
     DocId,
@@ -64,9 +66,12 @@ __all__ = [
     "DecisionKind",
     "DocId",
     "DocType",
+    "Document",
     "ErrorCode",
     "ErrorMeta",
+    "Evidence",
     "EvidenceId",
+    "EvidenceKind",
     "ExtractionSource",
     "FactBasis",
     "JobId",
