@@ -9,7 +9,13 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | v0.1 gap list | PLANNED (Wed 2 Dec, after contracts v0.1) | section 10 of CCR-004 |
 | Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
 | API design note | PLANNED (Thu 3 Dec) | |
-| API skeleton (health, login, me, cases, review, decision, audit) | PLANNED | checkpoint 1 Thu 3 Dec / checkpoint 2 Sat 5 Dec |
+| API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; `tests/api/` 27 test functions / 36 cases (T-API-01..27) passing; `make check` green |
+| `/api/v1/health`, `/api/v1/ready`, OpenAPI + `/docs` in dev only | DONE (1 Dec) | live container: health 200, ready 503 E-SYS-002 (no services yet, by design), openapi/docs 200 |
+| OpenAPI snapshot + no-disbursal wording test | DONE (1 Dec) | `tests/api/snapshots/openapi.json`, T-API-26/27 |
+| Dev services (3 synthetic cases, dev users) | PLANNED (next) | |
+| Login, me, logout (bcrypt + JWT per R1) | PLANNED (next, checkpoint 1) | |
+| Cases list/detail, review packet, decision, answer, audit endpoints | PLANNED | checkpoint 2 Sat 5 Dec / Sun 6 Dec |
+| Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md` |
 | Web design note | PLANNED (Thu 3 Dec) | |
 | React shell (login, case list via proxy) | PLANNED | |
 | Spike R2: dev loop / Vite proxy | PLANNED | |

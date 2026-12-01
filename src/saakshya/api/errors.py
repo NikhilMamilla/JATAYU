@@ -1,0 +1,146 @@
+"""The error envelope and the exception handlers that make EVERY error use it.
+
+Owner: Rishith.
+Shape: {"error": {"code", "message", "retryable", "request_id", "details"}}.
+The code table below is LOCAL until the contracts error catalogue exists (CCR-004 item 5); then it is
+replaced by the catalogue and these numbers follow Nikhil's allocation.
+No raw exception text, stack trace, secret or document content ever reaches a response.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from dataclasses import dataclass
+from types import MappingProxyType
+from typing import Final
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from saakshya.api.schemas import ErrorBody, ErrorEnvelope
+
+
+@dataclass(frozen=True)
+class ErrorSpec:
+    http_status: int
+    retryable: bool
+    message: str
+
+
+API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
+    {
+        "E-AUTH-001": ErrorSpec(401, False, "Invalid username or password."),
+        "E-AUTH-002": ErrorSpec(401, False, "Your session has expired. Please sign in again."),
+        "E-AUTH-003": ErrorSpec(403, False, "Your role is not allowed to do this."),
+        "E-AUTH-004": ErrorSpec(401, False, "You are not signed in."),
+        "E-AUTH-005": ErrorSpec(429, True, "Too many failed sign-in attempts. Try again later."),
+        "E-AUTH-006": ErrorSpec(403, False, "This account is disabled."),
+        "E-API-001": ErrorSpec(413, False, "The request is too large."),
+        "E-API-002": ErrorSpec(422, False, "The request is not valid."),
+        "E-API-003": ErrorSpec(
+            409, False, "This request key was already used for a different request."
+        ),
+        "E-API-004": ErrorSpec(429, True, "Too many requests. Try again later."),
+        "E-API-005": ErrorSpec(404, False, "Not found."),
+        "E-API-006": ErrorSpec(405, False, "This method is not allowed here."),
+        "E-API-007": ErrorSpec(428, False, "An Idempotency-Key header is required."),
+        "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
+        "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
+    }
+)
+
+_STATUS_TO_CODE: Final[Mapping[int, str]] = MappingProxyType(
+    {
+        401: "E-AUTH-004",
+        403: "E-AUTH-003",
+        404: "E-API-005",
+        405: "E-API-006",
+        413: "E-API-001",
+        429: "E-API-004",
+    }
+)
+_MAX_DETAIL_FIELDS: Final = 20
+_MAX_LOC_PART_CHARS: Final = 40
+
+
+class ApiError(Exception):
+    """Raise from a router or dependency to return a catalogue error. Unknown codes fail loudly."""
+
+    def __init__(self, code: str, details: Mapping[str, str] | None = None) -> None:
+        if code not in API_ERRORS:
+            raise KeyError(f"unknown API error code {code}")
+        super().__init__(code)
+        self.code = code
+        self.details: dict[str, str] = dict(details or {})
+
+
+def error_response(
+    code: str,
+    request_id: str,
+    details: Mapping[str, str] | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    """Build the envelope response for a catalogue code."""
+    spec = API_ERRORS[code]
+    body = ErrorEnvelope(
+        error=ErrorBody(
+            code=code,
+            message=spec.message,
+            retryable=spec.retryable,
+            request_id=request_id,
+            details=dict(details or {}),
+        )
+    )
+    return JSONResponse(
+        status_code=spec.http_status, content=body.model_dump(), headers=dict(headers or {})
+    )
+
+
+def _request_id(request: Request) -> str:
+    rid = getattr(request.state, "request_id", None)
+    return rid if isinstance(rid, str) else "unknown"
+
+
+def _code_for_status(status: int) -> str:
+    if status in _STATUS_TO_CODE:
+        return _STATUS_TO_CODE[status]
+    return "E-SYS-001" if status >= 500 else "E-API-002"
+
+
+def _validation_fields(exc: RequestValidationError) -> str:
+    """Field locations only (e.g. "body.reason_text"); never the submitted values."""
+    parts: list[str] = []
+    for err in exc.errors()[:_MAX_DETAIL_FIELDS]:
+        loc = err.get("loc", ())
+        parts.append(".".join(str(p)[:_MAX_LOC_PART_CHARS] for p in loc))
+    return ",".join(parts)
+
+
+async def _handle_api_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, ApiError)
+    return error_response(exc.code, _request_id(request), exc.details)
+
+
+async def _handle_http_exception(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, StarletteHTTPException)
+    allow = (exc.headers or {}).get("Allow")
+    return error_response(
+        _code_for_status(exc.status_code),
+        _request_id(request),
+        headers={"Allow": allow} if allow else None,
+    )
+
+
+async def _handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)
+    return error_response("E-API-002", _request_id(request), {"fields": _validation_fields(exc)})
+
+
+def register_exception_handlers(app: FastAPI) -> None:
+    """Route every handled error type through the envelope. Unhandled exceptions are caught by the
+    request-context middleware in app.py, so they also get the envelope and the request id header."""
+    app.add_exception_handler(ApiError, _handle_api_error)
+    app.add_exception_handler(StarletteHTTPException, _handle_http_exception)
+    app.add_exception_handler(RequestValidationError, _handle_validation_error)
