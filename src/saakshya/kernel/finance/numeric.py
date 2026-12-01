@@ -71,6 +71,7 @@ class InconclusiveReason(StrEnum):
     NEGATIVE_INPUT = "NEGATIVE_INPUT"
     OVERFLOW = "OVERFLOW"
     NON_FINITE = "NON_FINITE"
+    OUT_OF_RANGE = "OUT_OF_RANGE"
 
 
 @dataclass(frozen=True, slots=True)
@@ -162,6 +163,25 @@ def ensure_signed_paise(value: int | None, name: str = "value") -> int | Inconcl
     if abs(paise) > MAX_PAISE:
         return Inconclusive(InconclusiveReason.OVERFLOW, name)
     return paise
+
+
+def ensure_int_in_range(value: int | None, name: str, low: int, high: int) -> int | Inconclusive:
+    """Validate a bounded integer input such as a rate in bps or a tenure in months.
+
+    Returns the value, or Inconclusive: MISSING_INPUT (None), NEGATIVE_INPUT (below 0 when
+    ``low >= 0``), OUT_OF_RANGE (outside ``low..high``). Raises FinanceInputError if the value is
+    not an int or if ``low > high``.
+    """
+    if _require_int(low, "low") > _require_int(high, "high"):
+        raise FinanceInputError("low must be <= high")
+    if value is None:
+        return Inconclusive(InconclusiveReason.MISSING_INPUT, name)
+    number = _require_int(value, name)
+    if number < 0 <= low:
+        return Inconclusive(InconclusiveReason.NEGATIVE_INPUT, name)
+    if not low <= number <= high:
+        return Inconclusive(InconclusiveReason.OUT_OF_RANGE, name)
+    return number
 
 
 # ---------------------------------------------------------------------------- division

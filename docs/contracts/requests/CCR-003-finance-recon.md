@@ -278,7 +278,9 @@ Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes
 - Rishith: none directly (Credit Risk may read the same metric codes).
 
 ## 14. v0.1 gap list
-_To be written Wed 2 Dec evening, after reading contracts v0.1._
+_BLOCKED: contracts v0.1 was not published on any branch at the last fetch. Written as soon as v0.1 lands._
+
+Already implemented on the kernel side (no contract needed): `EMI_AMORT` v1 and `MAX_PRINCIPAL_FOR_EMI` v1 with a local `FormulaResult` (`kernel/finance/registry.py`); the adapter to the contract `FormulaResult` follows v0.1.
 
 ## 15. Nikhil's decision (accepted / changed / rejected) and date
 _Pending._

@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: Tue 1 Dec 2026.
+Last updated: Wed 2 Dec 2026 (work done on 1 Dec, ahead of plan).
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -8,11 +8,12 @@ Last updated: Tue 1 Dec 2026.
 | Phase A: repo, branch, `make doctor`, `make check` | Tue 1 Dec | DONE | branch `feat/sathwik-finance-fraud`; doctor "ALL PINNED PACKAGES MATCH", `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`; check: ruff/mypy/import-linter green, 3 passed |
 | `spikes/sathwik/ENV.md` (machine + Docker GPU test) | Tue 1 Dec | DONE | GPU test works in Docker (RTX 3050 Ti, 4 GB VRAM) |
 | CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00 | DONE (draft sent; awaiting Nikhil's decisions) | `docs/contracts/requests/CCR-003-finance-recon.md` |
-| `kernel/finance/numeric.py` | Wed 2 Dec | DONE (1 Dec) | 102 finance tests passed; 100 % line and branch coverage on `numeric.py` (166 stmts, 50 branches) |
+| `kernel/finance/numeric.py` | Wed 2 Dec | DONE | 100 % line and branch coverage (178 stmts, 58 branches) |
 | Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
-| `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | PLANNED | |
-| v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | PLANNED | waits for contracts v0.1 |
-| Finance design note | Thu 3 Dec (Checkpoint 1) | PLANNED | |
+| `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | DONE | 161 finance tests passed; 100 % line+branch on numeric, amortisation, registry |
+| Spike F1 part 2 (inverse grid) | Wed 2 Dec | DONE | 27,000 loans, no failures (`spike_verdicts.md`) |
+| v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | BLOCKED | contracts v0.1 not on any branch at last fetch (only the scaffold `contracts/__init__.py`) |
+| Finance design note | Thu 3 Dec (Checkpoint 1) | IN PROGRESS | sections 1 and 2.1-2.3 written (`finance_design.md`) |
 | Recon design note | Fri 4 Dec draft, Sat 5 Dec final | PLANNED | |
 | Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | PLANNED | |
 | Spike F2 cycle search | Fri 4 Dec | PLANNED | |
@@ -24,9 +25,9 @@ Last updated: Tue 1 Dec 2026.
 ## Modules
 | File | Status | Evidence |
 |---|---|---|
-| `src/saakshya/kernel/finance/numeric.py` | DONE | `tests/finance/test_numeric.py` (T-NUM-01..28, P-NUM-01..06), 100 % line+branch |
-| `src/saakshya/kernel/finance/amortisation.py` | PLANNED | |
-| `src/saakshya/kernel/finance/registry.py` | PLANNED | |
+| `src/saakshya/kernel/finance/numeric.py` | DONE | `test_numeric.py` T-NUM-01..28, P-NUM-01..06; `test_registry.py` T-NUM-29..31; 100 % line+branch |
+| `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
+| `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
 | `src/saakshya/kernel/finance/cashflow.py` | PLANNED (needs contracts v0.1) | |
 | `src/saakshya/kernel/finance/periods.py` | PLANNED (spike F5) | |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
@@ -38,7 +39,7 @@ Last updated: Tue 1 Dec 2026.
 ## Spikes
 | Spike | Status | Verdict |
 |---|---|---|
-| F1 Decimal and paise | part 1 DONE, part 2 PLANNED (Wed 2 Dec) | float and 50-digit Decimal both wrong at exact paise boundaries; amortisation uses exact `Fraction` |
+| F1 Decimal and paise | DONE | exact `Fraction` for amortisation (EMI up, principal down); Decimal 4 dp half-even for ratios; inverse grid clean |
 | F2 Cycle search | PLANNED | |
 | F3 Fuzzy matching | PLANNED | |
 | F4 Narration rules | PLANNED | |
@@ -52,6 +53,12 @@ Last updated: Tue 1 Dec 2026.
 | GST vs bank tolerance | 10 % (1000 bp), spec default | 1 Dec |
 | Optional LLM explanation in Fraud agent | skip until deterministic detectors are done | 1 Dec |
 | Ratio rounding mode | ROUND_HALF_EVEN, 4 decimal places (provisional; F1 part 1 found no reason to change it) | 1 Dec |
+
+## Corrections to the brief
+| Item | Correction | Where |
+|---|---|---|
+| F1 inverse check | brief says `MAX_PRINCIPAL_FOR_EMI(EMI_AMORT(P)) <= P`; it is reversed (result is >= P). Structuring relies on `EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E` | finance_design.md 2.3 |
+| F1 Decimal precision | 50-digit Decimal is not exact enough for EMI ceilings; exact Fraction used | spike_verdicts.md F1 |
 
 ## Skipped tests
 None.
