@@ -1,0 +1,22 @@
+// T-UI-02: every error code has a friendly message (the Record type enforces it at compile time;
+// this test also guards against an empty message and checks unknown codes stay safe).
+import { describe, expect, it } from "vitest";
+
+import { ERROR_MESSAGES, friendlyMessage, isKnownCode } from "./errors";
+
+describe("error message table (T-UI-02)", () => {
+  it("has a non-empty message for every code", () => {
+    const codes = Object.keys(ERROR_MESSAGES);
+    expect(codes.length).toBe(23); // 21 API catalogue codes + 2 client codes
+    for (const code of codes) {
+      expect(code).toMatch(/^E-[A-Z]{3,4}-\d{3}$/);
+      expect(friendlyMessage(code).length).toBeGreaterThan(10);
+    }
+  });
+
+  it("gives a safe generic message for an unknown code", () => {
+    expect(isKnownCode("E-NEW-999")).toBe(false);
+    expect(friendlyMessage("E-NEW-999")).toBe("Something unexpected happened.");
+    expect(friendlyMessage("__proto__")).toBe("Something unexpected happened.");
+  });
+});

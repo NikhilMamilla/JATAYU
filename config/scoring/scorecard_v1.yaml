@@ -1,0 +1,232 @@
+# Synthetic scorecard for the Saakshya proof of concept. Not a real institution's model.
+# Every band, point value and cut-off below is a SYNTHETIC ASSUMPTION for the PoC, to be reviewed by Nikhil and Saket
+# (scorecard design note: docs/architecture/scoring/scorecard_design.md). Validated by kernel/scoring at load;
+# an invalid file stops the Credit-Risk worker. Rules: no floating-point numbers (quote decimals, max 4 places),
+# no duplicate keys, bands [from, to) contiguous from null to null, each card totals exactly 100 points.
+# Money is integer paise (1 lakh rupees = 10,000,000 paise). Shares are basis points (100 bp = 1 %).
+
+scorecard_id: SAAKSHYA_MSME
+version: "1.0.0"
+synthetic: true
+description: "Synthetic MSME working-capital scorecard (standard + thin-file) for the Saakshya PoC. Not a real lender's model."
+min_scored_weight_pct: 70          # below this share of points with data present: INCONCLUSIVE, no grade
+thin_file_min_history_months: 6    # bureau history shorter than this (or no bureau): thin-file card
+
+grades:                            # best first; a score gets the first grade whose min_points it reaches
+  - {grade: A, min_points: 80}
+  - {grade: B, min_points: 65}
+  - {grade: C, min_points: 50}
+  - {grade: D, min_points: 35}
+  - {grade: E, min_points: 0}
+
+knockouts:
+  - code: CAP_KYC_MISMATCH
+    fact: KYC_MATCH
+    op: eq
+    value: 0
+    cap: E
+    if_missing: inconclusive
+    rationale: "Rule KYC-01: a PAN or name mismatch versus KYC is critical; identity must be known before grading."
+  - code: CAP_CRITICAL_FRAUD
+    fact: FRAUD_CRITICAL_COUNT
+    op: gte
+    value: 1
+    cap: E
+    if_missing: inconclusive
+    rationale: "Any open critical fraud finding (e.g. circular trading) makes points meaningless."
+  - code: CAP_HIGH_FRAUD
+    fact: FRAUD_HIGH_COUNT
+    op: gte
+    value: 1
+    cap: D
+    if_missing: inconclusive
+    rationale: "An open high-severity fraud finding limits the grade to D until resolved."
+
+standard:
+  id: standard
+  best_grade: A
+  factors:
+    - id: BUREAU_SCORE_F
+      fact: BUREAU_SCORE
+      max_points: 20
+      direction: higher_is_better
+      rationale: "Bureau score summarises repayment behaviour across all lenders; highest single weight."
+      bands:
+        - {label: BS_LT_600, from: null, to: 600, points: 0}
+        - {label: BS_600_649, from: 600, to: 650, points: 5}
+        - {label: BS_650_699, from: 650, to: 700, points: 10}
+        - {label: BS_700_749, from: 700, to: 750, points: 15}
+        - {label: BS_GE_750, from: 750, to: null, points: 20}
+    - id: DPD30_12M_F
+      fact: BUREAU_DPD30_12M
+      max_points: 15
+      direction: lower_is_better
+      rationale: "Recent 30+ day delinquencies are the strongest short-term warning in bureau behaviour."
+      bands:
+        - {label: DPD30_0, from: null, to: 1, points: 15}
+        - {label: DPD30_1, from: 1, to: 2, points: 8}
+        - {label: DPD30_2_3, from: 2, to: 4, points: 3}
+        - {label: DPD30_GE_4, from: 4, to: null, points: 0}
+    - id: DPD90_24M_F
+      fact: BUREAU_DPD90_24M
+      max_points: 10
+      direction: lower_is_better
+      rationale: "Any 90+ day delinquency in two years indicates a serious past default."
+      bands:
+        - {label: DPD90_0, from: null, to: 1, points: 10}
+        - {label: DPD90_GE_1, from: 1, to: null, points: 0}
+    - id: UTILISATION_F
+      fact: BUREAU_UTILISATION_BP
+      max_points: 5
+      direction: lower_is_better
+      rationale: "High revolving utilisation suggests liquidity stress."
+      bands:
+        - {label: UTIL_LT_30, from: null, to: 3000, points: 5}
+        - {label: UTIL_30_59, from: 3000, to: 6000, points: 3}
+        - {label: UTIL_60_89, from: 6000, to: 9000, points: 1}
+        - {label: UTIL_GE_90, from: 9000, to: null, points: 0}
+    - id: ENQUIRIES_F
+      fact: BUREAU_ENQUIRIES_6M
+      max_points: 5
+      direction: lower_is_better
+      rationale: "Many recent enquiries can mean credit-hungry behaviour."
+      bands:
+        - {label: ENQ_0_2, from: null, to: 3, points: 5}
+        - {label: ENQ_3_5, from: 3, to: 6, points: 3}
+        - {label: ENQ_GE_6, from: 6, to: null, points: 0}
+    - id: VINTAGE_F
+      fact: VINTAGE_MONTHS
+      max_points: 10
+      direction: higher_is_better
+      rationale: "Older businesses have survived more cycles; under a year is high risk."
+      bands:
+        - {label: VIN_LT_12, from: null, to: 12, points: 0}
+        - {label: VIN_12_35, from: 12, to: 36, points: 4}
+        - {label: VIN_36_59, from: 36, to: 60, points: 7}
+        - {label: VIN_GE_60, from: 60, to: null, points: 10}
+    - id: ABB_F
+      fact: ABB
+      max_points: 10
+      direction: higher_is_better
+      rationale: "Average bank balance is the cash cushion; bands in paise for small MSMEs (synthetic)."
+      bands:
+        - {label: ABB_LT_1L, from: null, to: 10000000, points: 0}
+        - {label: ABB_1L_5L, from: 10000000, to: 50000000, points: 4}
+        - {label: ABB_5L_20L, from: 50000000, to: 200000000, points: 7}
+        - {label: ABB_GE_20L, from: 200000000, to: null, points: 10}
+    - id: BOUNCE_F
+      fact: BOUNCE_COUNT
+      max_points: 10
+      direction: lower_is_better
+      rationale: "Cheque and mandate bounces in six months show payment discipline."
+      bands:
+        - {label: BNC_0, from: null, to: 1, points: 10}
+        - {label: BNC_1_2, from: 1, to: 3, points: 5}
+        - {label: BNC_3_5, from: 3, to: 6, points: 2}
+        - {label: BNC_GE_6, from: 6, to: null, points: 0}
+    - id: CASH_SHARE_F
+      fact: CASH_DEPOSIT_SHARE
+      max_points: 5
+      direction: lower_is_better
+      rationale: "A high share of cash credits is harder to verify."
+      bands:
+        - {label: CASH_LT_20, from: null, to: 2000, points: 5}
+        - {label: CASH_20_39, from: 2000, to: 4000, points: 3}
+        - {label: CASH_40_59, from: 4000, to: 6000, points: 1}
+        - {label: CASH_GE_60, from: 6000, to: null, points: 0}
+    - id: DSCR_F
+      fact: DSCR
+      max_points: 5
+      direction: higher_is_better
+      rationale: "Debt service coverage from financial statements (never the bank proxy)."
+      bands:
+        - {label: DSCR_LT_1_00, from: null, to: "1.00", points: 0}
+        - {label: DSCR_1_00_1_24, from: "1.00", to: "1.25", points: 2}
+        - {label: DSCR_1_25_1_49, from: "1.25", to: "1.50", points: 4}
+        - {label: DSCR_GE_1_50, from: "1.50", to: null, points: 5}
+    - id: BANK_GST_F
+      fact: BANK_TO_GST_RATIO
+      max_points: 5
+      direction: banded
+      rationale: "Bank credits should be close to GST turnover; far below or far above both raise questions."
+      bands:
+        - {label: BG_LT_0_70, from: null, to: "0.70", points: 0}
+        - {label: BG_0_70_0_84, from: "0.70", to: "0.85", points: 3}
+        - {label: BG_0_85_1_14, from: "0.85", to: "1.15", points: 5}
+        - {label: BG_1_15_1_29, from: "1.15", to: "1.30", points: 3}
+        - {label: BG_GE_1_30, from: "1.30", to: null, points: 0}
+
+thin_file:
+  id: thin_file
+  best_grade: B                     # thin-file applicants can never reach A
+  factors:
+    - id: TF_VINTAGE_F
+      fact: VINTAGE_MONTHS
+      max_points: 20
+      direction: higher_is_better
+      rationale: "Without bureau history, survival time carries more weight."
+      bands:
+        - {label: TF_VIN_LT_12, from: null, to: 12, points: 0}
+        - {label: TF_VIN_12_35, from: 12, to: 36, points: 8}
+        - {label: TF_VIN_36_59, from: 36, to: 60, points: 14}
+        - {label: TF_VIN_GE_60, from: 60, to: null, points: 20}
+    - id: TF_ABB_F
+      fact: ABB
+      max_points: 20
+      direction: higher_is_better
+      rationale: "Cash cushion is the main repayment evidence for thin-file applicants."
+      bands:
+        - {label: TF_ABB_LT_1L, from: null, to: 10000000, points: 0}
+        - {label: TF_ABB_1L_5L, from: 10000000, to: 50000000, points: 8}
+        - {label: TF_ABB_5L_20L, from: 50000000, to: 200000000, points: 14}
+        - {label: TF_ABB_GE_20L, from: 200000000, to: null, points: 20}
+    - id: TF_BOUNCE_F
+      fact: BOUNCE_COUNT
+      max_points: 20
+      direction: lower_is_better
+      rationale: "Payment discipline on the bank statement replaces bureau behaviour."
+      bands:
+        - {label: TF_BNC_0, from: null, to: 1, points: 20}
+        - {label: TF_BNC_1_2, from: 1, to: 3, points: 10}
+        - {label: TF_BNC_3_5, from: 3, to: 6, points: 4}
+        - {label: TF_BNC_GE_6, from: 6, to: null, points: 0}
+    - id: TF_CASH_SHARE_F
+      fact: CASH_DEPOSIT_SHARE
+      max_points: 10
+      direction: lower_is_better
+      rationale: "Verifiable (non-cash) turnover matters more without a bureau record."
+      bands:
+        - {label: TF_CASH_LT_20, from: null, to: 2000, points: 10}
+        - {label: TF_CASH_20_39, from: 2000, to: 4000, points: 6}
+        - {label: TF_CASH_40_59, from: 4000, to: 6000, points: 2}
+        - {label: TF_CASH_GE_60, from: 6000, to: null, points: 0}
+    - id: TF_MONTHS_COVERED_F
+      fact: MONTHS_COVERED
+      max_points: 10
+      direction: higher_is_better
+      rationale: "Longer statement coverage makes the cash-flow evidence more reliable."
+      bands:
+        - {label: TF_MC_LT_6, from: null, to: 6, points: 0}
+        - {label: TF_MC_6_11, from: 6, to: 12, points: 5}
+        - {label: TF_MC_GE_12, from: 12, to: null, points: 10}
+    - id: TF_DSCR_F
+      fact: DSCR
+      max_points: 10
+      direction: higher_is_better
+      rationale: "Debt service coverage from financial statements."
+      bands:
+        - {label: TF_DSCR_LT_1_00, from: null, to: "1.00", points: 0}
+        - {label: TF_DSCR_1_00_1_24, from: "1.00", to: "1.25", points: 4}
+        - {label: TF_DSCR_1_25_1_49, from: "1.25", to: "1.50", points: 7}
+        - {label: TF_DSCR_GE_1_50, from: "1.50", to: null, points: 10}
+    - id: TF_BANK_GST_F
+      fact: BANK_TO_GST_RATIO
+      max_points: 10
+      direction: banded
+      rationale: "Consistency between bank credits and GST turnover."
+      bands:
+        - {label: TF_BG_LT_0_70, from: null, to: "0.70", points: 0}
+        - {label: TF_BG_0_70_0_84, from: "0.70", to: "0.85", points: 6}
+        - {label: TF_BG_0_85_1_14, from: "0.85", to: "1.15", points: 10}
+        - {label: TF_BG_1_15_1_29, from: "1.15", to: "1.30", points: 6}
+        - {label: TF_BG_GE_1_30, from: "1.30", to: null, points: 0}
