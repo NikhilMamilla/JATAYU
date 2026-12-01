@@ -42,10 +42,13 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | BLOCKED (needs contracts `AgentOutput`; v0.1 not published on 1 Dec) | design section 6 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
-| SETUP guide | PLANNED | Day-1 friction notes in `spikes/rishith/ENV.md` |
-| Demo script outline | PLANNED | |
-| Week-1 slides | PLANNED | |
-| Week-1 report | PLANNED (Sun 6 Dec) | |
+| SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
+| Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
+| `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
+| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot and member lines PENDING |
+| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
+| R2 browser confirmation | PENDING (needs Rishith's browser) | |
+| Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
 
 ## Assumptions recorded (section 19 questions not yet answered)
 - Browser for testing: not yet confirmed.
