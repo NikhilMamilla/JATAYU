@@ -147,6 +147,18 @@ class DecisionKind(StrEnum):
     SEND_BACK = "SEND_BACK"
 
 
+class ChannelKind(StrEnum):
+    """Payment channel for a bank transaction. master.md 7.2 #6."""
+
+    UPI = "UPI"
+    NEFT = "NEFT"
+    RTGS = "RTGS"
+    IMPS = "IMPS"
+    CHEQUE = "CHEQUE"
+    CASH = "CASH"
+    OTHER = "OTHER"
+
+
 class Role(StrEnum):
     """Human-user role for authorization."""
 

@@ -36,3 +36,18 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
    instruction, v0.1 does not wait for it: `parsed.py` is implemented from the master spec as
    given, with every model's docstring marked "PROVISIONAL until CCR-001 and Hansika's parsers
    are reviewed." Expect field changes in W1-05 once CCR-001 arrives.
+
+6. **`transactions.py`'s `Transaction` implements the master spec verbatim, not CCR-003's richer
+   proposal.** Compared field-by-field against `kernel/finance/_temp_types.BankTxn`/
+   `StatementMeta` and CCR-003 item 3.1 (Sathwik's), per Nikhil's explicit instruction. CCR-003
+   proposes a materially different shape: `amount_paise` + `direction` (CR/DR) instead of the
+   master's `debit_paise`/`credit_paise` split; `statement_id`/`account_holder_key`/
+   `account_no_hash` instead of `case_id`/`doc_id` directly on the row; `seq` (intra-day order),
+   `value_date`, raw `narration` alongside `narration_norm`, `counterparty_raw`, and
+   `instrument_ref`, none of which exist in the master's `Transaction`; a 10-value `channel`
+   literal (adds `ECS_NACH`, `CARD`, `INTERNAL`) vs. the master's 7-value enum; and no `txn_id`
+   field at all (CCR-003 identifies rows by `ev_id` + `seq`). CCR-003's own §15 ("Nikhil's
+   decision") is still marked "_Pending._" for every item, so none of this is pre-applied.
+   `TxnId` was added to `ids.py` (not in the master's explicit ids.py list, #1) because
+   `Transaction` needs it and nothing else defines it; given the same UUID treatment as
+   `CaseId`/`DocId`/`RunId`/`JobId`.

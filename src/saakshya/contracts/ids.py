@@ -29,6 +29,11 @@ RunId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
 JobId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
 """Identifies one row in the worker job queue. Producer: store/jobs. Consumer: worker, sweeper."""
 
+TxnId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Transaction`. Not in master.md 7.2 #1's explicit list, but required by
+Transaction (#6) and given the same v0.1 UUID treatment as CaseId/DocId/RunId/JobId — logged in
+DECISIONS_LOG 2026-12-01."""
+
 _EV_KINDS = "TRFPS"
 _EV_ID_RE = re.compile(
     r"^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\d{3}):r(?P<row>\d{3})$"

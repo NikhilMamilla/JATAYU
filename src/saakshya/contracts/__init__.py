@@ -22,6 +22,7 @@ from saakshya.contracts.enums import (
     AgentStatus,
     BlockerClass,
     CaseStatus,
+    ChannelKind,
     DecisionKind,
     DocType,
     ExtractionSource,
@@ -42,10 +43,22 @@ from saakshya.contracts.ids import (
     JobId,
     ParsedEvId,
     RunId,
+    TxnId,
     make_ev_id,
     parse_ev_id,
 )
 from saakshya.contracts.money import Money, Paise, ParsedAmount, Ratio, UnitAsWritten, format_inr
+from saakshya.contracts.parsed import (
+    BankStatement,
+    BureauReport,
+    FinancialStatements,
+    GstReturn,
+    ItrReturn,
+    KycPack,
+    LoanApplication,
+    UdyamRecord,
+)
+from saakshya.contracts.transactions import Transaction
 
 CONTRACT_VERSION = "0.1.0"
 
@@ -59,9 +72,12 @@ __all__ = [
     "RULE_CODES",
     "AgentName",
     "AgentStatus",
+    "BankStatement",
     "BlockerClass",
+    "BureauReport",
     "CaseId",
     "CaseStatus",
+    "ChannelKind",
     "CodeKind",
     "DecisionKind",
     "DocId",
@@ -74,7 +90,12 @@ __all__ = [
     "EvidenceKind",
     "ExtractionSource",
     "FactBasis",
+    "FinancialStatements",
+    "GstReturn",
+    "ItrReturn",
     "JobId",
+    "KycPack",
+    "LoanApplication",
     "MessageKind",
     "MetricStatus",
     "Money",
@@ -87,6 +108,9 @@ __all__ = [
     "RuleKind",
     "RunId",
     "Severity",
+    "Transaction",
+    "TxnId",
+    "UdyamRecord",
     "UnitAsWritten",
     "format_inr",
     "make_ev_id",
