@@ -34,6 +34,18 @@ TxnId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
 Transaction (#6) and given the same v0.1 UUID treatment as CaseId/DocId/RunId/JobId — logged in
 DECISIONS_LOG 2026-12-01."""
 
+MetricId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Metric`. Same v0.1 UUID treatment as the other ids (DECISIONS_LOG 2026-12-01)."""
+
+FindingId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Finding`. Same v0.1 UUID treatment as the other ids."""
+
+ObjectionId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `Objection`. Same v0.1 UUID treatment as the other ids."""
+
+MsgId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+"""Identifies one `AgentMessage`. Same v0.1 UUID treatment as the other ids."""
+
 _EV_KINDS = "TRFPS"
 _EV_ID_RE = re.compile(
     r"^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\d{3}):r(?P<row>\d{3})$"

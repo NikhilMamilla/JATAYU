@@ -37,18 +37,26 @@ from saakshya.contracts.enums import (
 )
 from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorCode, ErrorMeta
 from saakshya.contracts.evidence import Evidence, EvidenceKind
+from saakshya.contracts.findings import Finding, FindingParamValue
 from saakshya.contracts.ids import (
     CaseId,
     DocId,
     EvidenceId,
+    FindingId,
     JobId,
+    MetricId,
+    MsgId,
+    ObjectionId,
     ParsedEvId,
     RunId,
     TxnId,
     make_ev_id,
     parse_ev_id,
 )
+from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.metrics import Metric, MetricUnit
 from saakshya.contracts.money import Money, Paise, ParsedAmount, Ratio, UnitAsWritten, format_inr
+from saakshya.contracts.objections import Objection
 from saakshya.contracts.parsed import (
     BankStatement,
     BureauReport,
@@ -58,6 +66,13 @@ from saakshya.contracts.parsed import (
     KycPack,
     LoanApplication,
     UdyamRecord,
+)
+from saakshya.contracts.policy import (
+    PolicyBundle,
+    PolicyOutcome,
+    PolicyParamValue,
+    PolicyResult,
+    PolicyRule,
 )
 from saakshya.contracts.ports import Clock, EvidenceResolver
 from saakshya.contracts.transactions import Transaction
@@ -74,6 +89,7 @@ __all__ = [
     "RULE_CODES",
     "AgentError",
     "AgentInput",
+    "AgentMessage",
     "AgentName",
     "AgentStatus",
     "BankStatement",
@@ -98,6 +114,9 @@ __all__ = [
     "ExtractionSource",
     "FactBasis",
     "FinancialStatements",
+    "Finding",
+    "FindingId",
+    "FindingParamValue",
     "GstReturn",
     "ItrReturn",
     "JobId",
@@ -105,12 +124,23 @@ __all__ = [
     "LLMCallRecord",
     "LoanApplication",
     "MessageKind",
+    "Metric",
+    "MetricId",
     "MetricStatus",
+    "MetricUnit",
     "Money",
+    "MsgId",
+    "Objection",
+    "ObjectionId",
     "ObjectionStatus",
     "Paise",
     "ParsedAmount",
     "ParsedEvId",
+    "PolicyBundle",
+    "PolicyOutcome",
+    "PolicyParamValue",
+    "PolicyResult",
+    "PolicyRule",
     "Ratio",
     "Role",
     "RuleKind",

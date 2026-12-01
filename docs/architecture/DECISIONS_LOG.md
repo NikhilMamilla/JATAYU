@@ -75,3 +75,34 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
    is given anywhere beyond the type's name (master.md 7.2 #12). Fields chosen from the project's
    own stated goals only (pinned model digest for deterministic replay, token/duration
    accounting): `prompt_id`, `model_digest`, `tokens_in`, `tokens_out`, `duration_ms`.
+
+## 2026-12-01 — W1-04 build-order correction (Nikhil's decision)
+
+10. **The agent_io/ports sequencing conflict (entry 7) is resolved by reordering, not by
+    stubbing.** New order for the remainder of v0.1: (1) `metrics.py`, `findings.py`,
+    `objections.py`, `messages.py`, `policy.py` — these depend only on `ids`/`enums`/`money`/
+    `evidence`/`codes`, already built; (2) finish `agent_io.py`/`ports.py` completely
+    (`AgentOutput`, `AgentContext`, and every Protocol); (3) `proposal.py`, `cam.py`,
+    `decision.py`, `audit.py`, `state.py`. No placeholder types were used at any point.
+
+11. **`Finding.status` reuses `ObjectionStatus` (OPEN/CLEARED/SUPERSEDED).** The master lists a
+    `status` field on `Finding` (7.2 #9) but names no dedicated enum for it; a finding can be
+    superseded by a re-run the same way an objection can, so the existing enum was reused rather
+    than inventing a new one with no specified values.
+
+12. **Registry enforcement is asymmetric by design, not an oversight.** `Metric.code` and
+    `Finding.code` are validated against `METRIC_CODES`/`FINDING_CODES` (non-empty starter
+    lists, architecture.md 7.1: "codes are validated against a registry module"). `Objection.code`
+    and `PolicyRule.rule_id` are NOT validated the same way: `OBJECTION_CODES` has only one
+    structural entry and `RULE_CODES` is empty, so the same enforcement would reject every real
+    objection/rule until Saket's CCR. `OBJECTION_CODES` is instead used only inside `Objection`'s
+    own validator, to decide the `ev_ids` exemption — its intended use per `codes.py`'s own
+    docstring.
+
+13. **`Objection.answered_by` is a plain `str`, not `Role`.** The master names no type for this
+    field; `Role` is a vocabulary of roles (officer/analyst/admin), not an individual's identity,
+    so it would not actually identify who answered.
+
+14. **`Metric.period` is a plain `str` label** (e.g. `"2026-11"`, `"FY2026-27"`), not CCR-003
+    item 7's richer `Period` type (kind/start/end/label) — that CCR is not pre-applied. Revisit
+    once a `Period` contract is actually decided.
