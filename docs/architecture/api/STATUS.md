@@ -7,7 +7,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Web image: node/npm versions recorded | DONE | node v26.13.1, npm 11.20.0 (`spikes/rishith/ENV.md`) |
 | CCR-004 (contracts for API, UI, scoring) | DONE (submitted, awaiting Nikhil's decision) | `docs/contracts/requests/CCR-004-api-scoring.md` |
 | v0.1 gap list | PLANNED (Wed 2 Dec, after contracts v0.1) | section 10 of CCR-004 |
-| Spike R1: auth behaviours (bcrypt, PyJWT) | PLANNED (Wed 2 Dec) | |
+| Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
 | API design note | PLANNED (Thu 3 Dec) | |
 | API skeleton (health, login, me, cases, review, decision, audit) | PLANNED | checkpoint 1 Thu 3 Dec / checkpoint 2 Sat 5 Dec |
 | Web design note | PLANNED (Thu 3 Dec) | |

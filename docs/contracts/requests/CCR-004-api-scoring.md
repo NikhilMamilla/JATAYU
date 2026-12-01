@@ -311,7 +311,7 @@ api:
   page_size_default: 20
   page_size_max: 100
   idempotency_ttl_h: 24             # how long a stored idempotent response is replayed
-  bcrypt_cost: 12                   # placeholder; spike R1 measures the cost for ~250-400 ms and updates this
+  bcrypt_cost: 13                   # spike R1 (1 Dec): 374 ms per check on Rishith's laptop; tests use 4
 scoring:
   min_scored_weight_pct: 70         # below this share of scorecard weight present -> INCONCLUSIVE, no grade
   bureau_stale_days: 90             # placeholder, synthetic assumption; reviewed with Saket
