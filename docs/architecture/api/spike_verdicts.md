@@ -103,3 +103,17 @@ Monotonicity: confirmed separately by the hypothesis property tests T-SCR-70..73
 The grade is conservative (missing factors score 0), but whether to grade at all is a policy question.
 **Proposed band/threshold changes for review (not applied):** raise `min_scored_weight_pct` to 80, or require `BUREAU_SCORE`
 on the standard card. Decision: Nikhil and Saket (scorecard_design.md section 12).
+
+### R4 extension (1 Dec, follow-up): Nikhil's fixtures v0 do NOT exist yet on any branch (checked `git fetch` 1 Dec 16:49 UTC),
+so the rerun on fixtures is still pending; instead 6 edge profiles were added to the same script. Observed:
+| Profile | Card | Points | Weight % | Grade | Expected | Note |
+|---|---|---|---|---|---|---|
+| P13 debt-free, strong (DSCR missing) | standard | 92 | 95 | **A** | A or B | debt-free applicants lose only the 5 DSCR points (CCR-003/18 question answered for scoring) |
+| P14 strong but bank credits 1.35x GST | standard | 92 | 100 | **A** | A | **surprise 2:** inflated credits cost only 5 points; the grade stays A unless the Fraud agent raises a HIGH `GST_BANK_MISMATCH` (then CAP_HIGH_FRAUD -> D) |
+| P15 bureau history exactly 6 months | standard | 71 | 100 | **B** | standard card | thin-file boundary behaves as designed (6 = standard) |
+| P16 bureau only, no bank statements | standard | 65 | 65 | **INCONCLUSIVE** | INCONCLUSIVE | `INSUFFICIENT_DATA` |
+| P17 thin-file strong + one HIGH fraud finding | thin_file | 100 | 100 | **D** | D | both caps listed (CAP_THIN_FILE, CAP_HIGH_FRAUD) |
+| P18 strong but KYC check could not run | standard | 100 | 100 | **INCONCLUSIVE** | INCONCLUSIVE | `MISSING_KYC_MATCH`: fail closed |
+Distribution over all 18: A 3, B 3, C 3, D 3, E 4, INCONCLUSIVE 2.
+**Questions added for review:** (a) should Sathwik's `GST_BANK_MISMATCH` above tolerance be at least HIGH so P14-like cases are
+capped, or should the scorecard weight `BANK_TO_GST_RATIO` more? (b) P12 threshold question as above. Bands unchanged until decided.

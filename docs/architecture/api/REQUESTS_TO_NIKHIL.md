@@ -39,3 +39,21 @@ Status: OPEN.
 ## 3. `config/app.yaml`: `api:` and `scoring:` sections
 Reason and values: CCR-004 item 7 (`bcrypt_cost: 13` from spike R1). Until they exist, the same values are defaults in
 `ApiSettings` (`src/saakshya/api/deps.py`), so nothing is blocked. Status: OPEN.
+
+## 4. `Makefile` and `.github/workflows/ci.yml`: run the web checks (review note R-4, 1 Dec)
+Reason: `make check` and CI run only the Python checks. The web typecheck and the 47 vitest tests (T-UI-01..14, including the
+no-disbursal scan of `web/src`) run only when someone remembers to run them, so a broken UI could merge with CI green.
+Proposed `Makefile` target (host section, next to `web-shell`):
+```make
+web-check:
+	$(COMPOSE) run --rm --no-deps --entrypoint sh web -c "npm ci && npm run typecheck && npm test"
+```
+(add `web-check` to `.PHONY`). Proposed CI step (after the Python checks, same runner, web image built by `make build`):
+```yaml
+      - name: Web typecheck and tests
+        run: make web-check
+```
+Note for a fresh machine or runner: the `web_node_modules` volume is created root-owned, so the first run may need
+`docker compose -f docker/docker-compose.yml run --rm --no-deps --user root --entrypoint chown web 1000:1000 /workspace/web/node_modules`
+(`web/README.md`); a Dockerfile-level fix (create `/workspace/web/node_modules` owned by the dev user) would remove that step.
+Status: OPEN.

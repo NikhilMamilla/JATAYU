@@ -6,6 +6,7 @@
   "description": "Saakshya credit officer UI (decision support only; synthetic data in the PoC)",
   "scripts": {
     "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
     "gen:api": "openapi-typescript ../tests/api/snapshots/openapi.json -o src/api/schema.d.ts"

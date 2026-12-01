@@ -3,6 +3,9 @@
 Regenerate after a deliberate change:
     docker compose -f docker/docker-compose.yml run --rm -e SAAKSHYA_UPDATE_SNAPSHOTS=1 dev pytest tests/api
 then review the diff of tests/api/snapshots/openapi.json before committing.
+
+Run tests only inside the dev container (Python 3.12): on Python 3.13 the snapshot differs because the 422 reason
+phrase changed ("Unprocessable Entity" became "Unprocessable Content"), so a host run gives a false failure.
 """
 
 from __future__ import annotations

@@ -42,12 +42,42 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | BLOCKED (needs contracts `AgentOutput`; v0.1 not published on 1 Dec) | design section 6 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
-| SETUP guide | PLANNED | Day-1 friction notes in `spikes/rishith/ENV.md` |
-| Demo script outline | PLANNED | |
-| Week-1 slides | PLANNED | |
-| Week-1 report | PLANNED (Sun 6 Dec) | |
+| SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
+| Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
+| `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
+| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot and member lines PENDING |
+| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
+| R2 browser confirmation | PENDING (needs Rishith's browser) | |
+| Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
 
 ## Assumptions recorded (section 19 questions not yet answered)
 - Browser for testing: not yet confirmed.
 - UI theme: default clean neutral light theme with high contrast, until Rishith says otherwise.
 - Ports 5173 and 8000: free on this machine (checked 1 Dec, nothing listening).
+
+## Decisions still owed by Nikhil: defaults in use (ASSUMPTION until he answers)
+| Item | ASSUMPTION used |
+|---|---|
+| Lifecycle function signatures (sync/async; one `get_review_packet` or several reads) | keep the dev-services `Services` interface; wire in Week 2 |
+| Owner of lockout counters | API in-memory for the PoC |
+| Writer of login/logout audit events | a store function `record_audit` called by the API |
+| New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
+| Analysts may start a run | yes |
+| Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1-#4 OPEN; workarounds documented |
+
+## Known limitations recorded from review
+- R-1: 5 failed logins lock a (username, client IP) pair for 15 minutes (`E-AUTH-005`); a presenter who mistypes can lock
+  themselves out. Recovery in dev: restart the API (also generates new dev passwords). To be written into
+  `docs/demo/DEMO_SCRIPT.md` and the SETUP troubleshooting table (PLANNED, Wed 2 Dec).
+- R-2: `web/package.json` has no `build` script (PLANNED, low priority, Thu 3 Dec).
+- R-3: run tests only inside the dev container (Python 3.12); on Python 3.13 the OpenAPI snapshot test fails because the
+  422 reason phrase changed. Noted in `tests/api/test_openapi_contract.py`; SETUP troubleshooting (PLANNED).
+- R-4: web checks are not in `make check` or CI: request #4 to Nikhil.
+- The decision probes test the DEV stand-in for the store: they prove the API contract, not the real approval guarantee
+  (that comes from Nikhil's store transaction when the lifecycle is wired in Week 2). STUB labels stay.
+
+## Review log
+| Date | Event | Commit |
+|---|---|---|
+| 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
+| 2026-12-01 | PR #4 merged into `integration` by Nikhil (`a0e904e`); branch synced with `git merge origin/integration` (brings Sathwik's PR #3); `make check` and web checks rerun green | `bb317d2` (sync merge) |

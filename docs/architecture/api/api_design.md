@@ -155,7 +155,7 @@ Nikhil's lifecycle functions and repositories implements this protocol; routers 
 | 4 | Password > 72 bytes | byte length | 401 E-AUTH-001, not a crash | AUTH_LOGIN_FAILED | T-AUTH-04 |
 | 5 | Empty / malformed login body | pydantic | 422 E-API-002 (field names only) | - | T-AUTH-05 |
 | 6 | Brute force on one account | counter per username+IP | 429 E-AUTH-005 for 15 min | AUTH_LOCKED_OUT | T-AUTH-06/07 |
-| 7 | Lockout used to block a real user from elsewhere | key includes IP | other IPs unaffected | - | T-AUTH-09 (per user), design |
+| 7 | Lockout used to block a real user from elsewhere | key includes IP | other IPs unaffected | - | design only: NOT tested (the test client always uses one IP); T-AUTH-09 tests other users only |
 | 8 | Missing / malformed Authorization | bearer parse | 401 E-AUTH-004 | - | T-AUTH-12, T-API-30 |
 | 9 | Expired token | PyJWT exp, leeway 0 | 401 E-AUTH-002 | - | T-AUTH-13 |
 | 10 | `alg: none` token | algorithms=["HS256"] | 401 E-AUTH-004 | - | T-AUTH-14 |
@@ -198,7 +198,9 @@ Nikhil's lifecycle functions and repositories implements this protocol; routers 
 Run: `make test-module M=api` (or `docker compose -f docker/docker-compose.yml run --rm dev pytest tests/api`).
 Files: `test_app_skeleton.py` (T-API-01..25), `test_openapi_contract.py` (T-API-26/27), `test_auth.py` (T-AUTH-01..24),
 `test_cases.py` (T-API-30..42), `test_decisions.py` (T-API-50..62), `test_audit.py` (T-API-70..73).
-Result on 1 Dec: all passing (counts in STATUS.md). Not yet covered: end-to-end login timing through HTTP; a real concurrency race
+Result on 1 Dec: 114 passed in `tests/api` (coverage `saakshya.api` 96%), part of `make check` 323 passed. Re-checked against the
+code on 1 Dec (review follow-up): the catalogue, auth design, envelope, idempotency and security rows describe what exists;
+the only claim without a test is failure row 7 (per-IP lockout). Not yet covered: end-to-end login timing through HTTP; a real concurrency race
 (store-level, Nikhil); the adapter to Nikhil's lifecycle functions (Week 2).
 
 ## 11. Open questions for Nikhil
@@ -207,5 +209,8 @@ Result on 1 Dec: all passing (counts in STATUS.md). Not yet covered: end-to-end 
 3. Who writes login/logout audit events: a store function the API calls (assumed: `record_audit`) or a lifecycle function?
 4. New codes `E-API-008` (state conflict) and `E-DEC-005` (objection not answerable): accept into the catalogue?
 5. Compose: pass `SAAKSHYA_AUTH_SECRET` and `SAAKSHYA_DEMO_DATA` to the `api` service (REQUESTS_TO_NIKHIL #1). Until then,
-   demo mode starts with `docker compose -f docker/docker-compose.yml run --rm --service-ports -e SAAKSHYA_DEMO_DATA=1 api`.
+   demo mode starts with `docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api`
+   (`--use-aliases` so the web container can reach it as `api`; `docs/setup/SETUP.md` section 7).
+7. Review note R-1: 5 failures lock a (username, IP) pair for 15 minutes; documented with the dev recovery (restart the API) in
+   SETUP and DEMO_SCRIPT. Should the store-backed limiter (Stage 3) offer an admin unlock instead?
 6. Should `start_run` be allowed for analysts (assumed yes: they prepare cases) or only officers?
