@@ -38,8 +38,10 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Scoring tests | DONE (1 Dec) | `tests/scoring/`: 130 passed, 0 failed, 0 skipped; coverage `kernel.scoring` 96% (branch); mypy strict clean; no-float test green; `make check` 248 passed |
 | `ScoreResult` -> contracts `RiskAssessment` adapter | PLANNED (after contracts v1.0, Sun 6 Dec) | CCR-004 item 1 |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
-| Credit-Risk design note | PLANNED | |
-| Credit-Risk agent stub | PLANNED (after contracts v1.0, Sun 6 Dec) | |
+| Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
+| PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
+| Credit-Risk agent stub | BLOCKED (needs contracts `AgentOutput`; v0.1 not published on 1 Dec) | design section 6 |
+| Real Credit-Risk agent | PLANNED (Week 2) | |
 | SETUP guide | PLANNED | Day-1 friction notes in `spikes/rishith/ENV.md` |
 | Demo script outline | PLANNED | |
 | Week-1 slides | PLANNED | |
