@@ -15,6 +15,7 @@ Proposed text under `services.api`:
       SAAKSHYA_ENV: dev
 ```
 (`SAAKSHYA_ENV: dev` in `environment` still wins over `.env`.) Status: OPEN.
+Workaround used until then (verified 1 Dec): `docker compose -f docker/docker-compose.yml run --rm --service-ports -e SAAKSHYA_DEMO_DATA=1 api`.
 
 ## 2. `.github/CODEOWNERS`: lines for Rishith's files outside `api/routers/`
 Reason: CODEOWNERS maps only `/src/saakshya/api/routers/` to Rishith, and that line also covers Hansika's

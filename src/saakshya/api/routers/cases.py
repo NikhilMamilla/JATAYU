@@ -1,0 +1,136 @@
+"""Case list, detail, review packet, case creation and run start. Owner: Rishith.
+
+Thin router: reads go to `Services` read methods, writes go to `Services` (Nikhil's lifecycle functions in
+Week 2). Writes require an Idempotency-Key; a repeat with the same body returns the original result.
+"""
+
+from __future__ import annotations
+
+from typing import Annotated
+
+from fastapi import APIRouter, Path, Query, status
+
+from saakshya.api.auth import AnyRoleDep
+from saakshya.api.deps import (
+    AuditEntry,
+    IdempotencyKeyDep,
+    IdempotencyStoreDep,
+    RequestIdDep,
+    ServicesDep,
+    SettingsDep,
+)
+from saakshya.api.errors import ApiError, error_responses
+from saakshya.api.schemas import (
+    AuditAction,
+    CaseDetail,
+    CaseListResponse,
+    CaseStatus,
+    CreateCaseRequest,
+    ReviewPacket,
+    RunStarted,
+)
+
+router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
+CaseIdPath = Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{1,64}$")]
+_ERRORS = error_responses(401, 403, 404, 409, 422, 428, 503)
+
+
+def page_window(page: int, page_size: int | None, default: int, maximum: int) -> tuple[int, int]:
+    """(offset, limit) for 1-based pages. A page size above the configured maximum is a validation error."""
+    size = default if page_size is None else page_size
+    if size > maximum:
+        raise ApiError("E-API-002", {"fields": "query.page_size"})
+    return (page - 1) * size, size
+
+
+@router.get("", response_model=CaseListResponse, responses=_ERRORS)
+def list_cases(
+    user: AnyRoleDep,
+    services: ServicesDep,
+    settings: SettingsDep,
+    status_filter: Annotated[CaseStatus | None, Query(alias="status")] = None,
+    page: Annotated[int, Query(ge=1, le=100_000)] = 1,
+    page_size: Annotated[int | None, Query(ge=1)] = None,
+) -> CaseListResponse:
+    offset, limit = page_window(page, page_size, settings.page_size_default, settings.page_size_max)
+    items, total = services.list_cases(status_filter, offset, limit)
+    return CaseListResponse(
+        items=items,
+        page=page,
+        page_size=limit,
+        total=total,
+        synthetic=any(item.synthetic for item in items),
+    )
+
+
+@router.get("/{case_id}", response_model=CaseDetail, responses=_ERRORS)
+def get_case(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> CaseDetail:
+    case = services.get_case(case_id)
+    if case is None:
+        raise ApiError("E-API-005")
+    return case
+
+
+@router.get("/{case_id}/review", response_model=ReviewPacket, responses=_ERRORS)
+def get_review_packet(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> ReviewPacket:
+    """Everything the officer approves, with the four binding values. 409 when no packet exists yet."""
+    packet = services.get_review_packet(case_id)
+    if packet is not None:
+        return packet
+    case = services.get_case(case_id)
+    if case is None:
+        raise ApiError("E-API-005")
+    raise ApiError("E-API-008", {"status": case.status.value})
+
+
+@router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)
+def create_case(
+    body: CreateCaseRequest,
+    user: AnyRoleDep,
+    services: ServicesDep,
+    idem_key: IdempotencyKeyDep,
+    idem: IdempotencyStoreDep,
+    request_id: RequestIdDep,
+) -> CaseDetail:
+    def action() -> CaseDetail:
+        case = services.create_case(user, body)
+        services.record_audit(
+            AuditEntry(AuditAction.CASE_CREATED, request_id, user.user_id, case.case_id)
+        )
+        return case
+
+    fingerprint = idem.fingerprint("POST /cases", body.model_dump_json())
+    return idem.run(f"{user.user_id}:create_case", idem_key, fingerprint, "E-API-003", action)
+
+
+@router.post(
+    "/{case_id}/runs",
+    response_model=RunStarted,
+    status_code=status.HTTP_202_ACCEPTED,
+    responses=_ERRORS,
+)
+def start_run(
+    case_id: CaseIdPath,
+    user: AnyRoleDep,
+    services: ServicesDep,
+    idem_key: IdempotencyKeyDep,
+    idem: IdempotencyStoreDep,
+    request_id: RequestIdDep,
+) -> RunStarted:
+    def action() -> RunStarted:
+        run = services.start_run(user, case_id)
+        services.record_audit(
+            AuditEntry(
+                AuditAction.RUN_STARTED,
+                request_id,
+                user.user_id,
+                case_id,
+                subject_ref=f"run:{run.run_no}",
+            )
+        )
+        return run
+
+    fingerprint = idem.fingerprint("POST /cases/runs", case_id)
+    return idem.run(
+        f"{user.user_id}:start_run:{case_id}", idem_key, fingerprint, "E-API-003", action
+    )

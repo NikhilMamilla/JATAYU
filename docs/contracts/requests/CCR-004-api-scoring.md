@@ -276,6 +276,8 @@ plus `ERROR_CATALOGUE: Mapping[str, ErrorSpec]` and a test that every code is un
 | `E-API-005` | 404 | no | resource not found (or not visible to this user) |
 | `E-API-006` | 405 | no | method not allowed |
 | `E-API-007` | 428 | no | `Idempotency-Key` header missing on a write |
+| `E-API-008` | 409 | no | action not allowed in the case's current state (added 1 Dec while building the API skeleton) |
+| `E-DEC-005` | 409 | no | objection cannot be answered: HARD class or not OPEN (added 1 Dec; D8) |
 | `E-SYS-001` | 500 | yes | unexpected server error (generic; no detail leaked) |
 | `E-SYS-002` | 503 | yes | a dependency (store/worker) is not ready |
 

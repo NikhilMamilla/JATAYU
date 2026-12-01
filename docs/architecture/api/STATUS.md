@@ -8,14 +8,20 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | CCR-004 (contracts for API, UI, scoring) | DONE: FINAL from requester side (1 Dec), awaiting Nikhil's decisions | `docs/contracts/requests/CCR-004-api-scoring.md`; aligned with Sathwik's CCR-003 (section 11) |
 | v0.1 gap list | BLOCKED (contracts v0.1 not published on any branch, 1 Dec) | section 10 of CCR-004; checklist ready |
 | Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
-| API design note | PLANNED (Thu 3 Dec) | |
-| API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; `tests/api/` 27 test functions / 36 cases (T-API-01..27) passing; `make check` green |
-| `/api/v1/health`, `/api/v1/ready`, OpenAPI + `/docs` in dev only | DONE (1 Dec) | live container: health 200, ready 503 E-SYS-002 (no services yet, by design), openapi/docs 200 |
+| API design note | DONE (1 Dec) | `docs/architecture/api/api_design.md`: catalogue, auth, envelope, idempotency, security, 44-row failure table, test plan, open questions |
+| API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; T-API-01..27 |
+| `/api/v1/health`, `/api/v1/ready`, OpenAPI + `/docs` in dev only | DONE (1 Dec) | live container checked |
 | OpenAPI snapshot + no-disbursal wording test | DONE (1 Dec) | `tests/api/snapshots/openapi.json`, T-API-26/27 |
-| Dev services (3 synthetic cases, dev users) | PLANNED (next) | |
-| Login, me, logout (bcrypt + JWT per R1) | PLANNED (next, checkpoint 1) | |
-| Cases list/detail, review packet, decision, answer, audit endpoints | PLANNED | checkpoint 2 Sat 5 Dec / Sun 6 Dec |
-| Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md` |
+| Login, me, logout (bcrypt cost 13, HS256, lockout, jti revocation, role re-read per request) | DONE (1 Dec) | `api/auth.py`, `api/routers/auth.py`; T-AUTH-01..24; live container: login + /auth/me OK |
+| Dev services: 3 synthetic cases (A clean, B circular trading, C hidden instruction), random dev passwords | STUB (DEV ONLY, by design) | `api/dev_services.py`; mimics E-DEC-001/002 for demo only; replaced by the lifecycle adapter in Week 2 |
+| Cases list/detail, review packet | DONE on dev services (1 Dec) | `api/routers/cases.py`; T-API-30..37, 42; live container: 3 cases listed |
+| Create case, start run | STUB-backed (1 Dec) | T-API-38..41; no worker in dev, run stays ANALYSING |
+| Answer objection, decision (binding values, blocking, idempotency) | STUB-backed (1 Dec) | `api/routers/decisions.py`; T-API-50..62 |
+| Audit list, audit verify | DONE on dev chain (1 Dec) | `api/routers/audit.py`; T-API-70..73 |
+| API tests (1 Dec) | DONE | `tests/api/`: 114 passed, 0 failed, 0 skipped; coverage `saakshya.api` 96% (branch); `make check` 117 passed |
+| Real wiring to Nikhil's lifecycle functions and store | PLANNED (Week 2) | needs lifecycle signatures (api_design.md section 11) |
+| General rate limiting (E-API-004), refresh tokens, CSP for static UI | PLANNED | api_design.md section 6 |
+| Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md`; compose workaround documented |
 | Web design note | PLANNED (Thu 3 Dec) | |
 | React shell (login, case list via proxy) | PLANNED | |
 | Spike R2: dev loop / Vite proxy | PLANNED | |

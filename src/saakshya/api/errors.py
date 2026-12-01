@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Final
+from typing import Any, Final
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -46,6 +46,18 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-API-005": ErrorSpec(404, False, "Not found."),
         "E-API-006": ErrorSpec(405, False, "This method is not allowed here."),
         "E-API-007": ErrorSpec(428, False, "An Idempotency-Key header is required."),
+        "E-API-008": ErrorSpec(
+            409, False, "This action is not allowed in the case's current state."
+        ),
+        "E-DEC-001": ErrorSpec(
+            409, False, "The case changed since you opened it. Reload and review again."
+        ),
+        "E-DEC-002": ErrorSpec(409, False, "Open blocking objections must be resolved first."),
+        "E-DEC-003": ErrorSpec(403, False, "Only an officer or admin can decide."),
+        "E-DEC-004": ErrorSpec(
+            409, False, "This decision key was already used for a different decision."
+        ),
+        "E-DEC-005": ErrorSpec(409, False, "This objection cannot be answered."),
         "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
         "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
     }
@@ -63,6 +75,11 @@ _STATUS_TO_CODE: Final[Mapping[int, str]] = MappingProxyType(
 )
 _MAX_DETAIL_FIELDS: Final = 20
 _MAX_LOC_PART_CHARS: Final = 40
+
+
+def error_responses(*statuses: int) -> dict[int | str, dict[str, Any]]:
+    """OpenAPI `responses=` entries: each listed status documents the error envelope."""
+    return {status: {"model": ErrorEnvelope} for status in statuses}
 
 
 class ApiError(Exception):

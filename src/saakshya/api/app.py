@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import importlib
 import re
+import secrets
+import sys
 from collections.abc import Iterable
+from datetime import timedelta
 from typing import Final
 from uuid import uuid4
 
@@ -20,9 +23,11 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from saakshya.api.deps import ApiSettings, Services
+from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, TokenService
+from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.errors import error_response, register_exception_handlers
-from saakshya.api.routers import health
+from saakshya.api.routers import audit, cases, decisions, health
+from saakshya.api.routers import auth as auth_router
 
 log = structlog.get_logger(__name__)
 
@@ -144,13 +149,48 @@ def include_optional_routers(app: FastAPI, module_names: Iterable[str]) -> list[
     return included
 
 
-def create_app(services: Services | None = None, settings: ApiSettings | None = None) -> FastAPI:
-    """Build the API. `services=None` means no backing services yet: /ready answers 503.
+def _auth_secret(settings: ApiSettings) -> bytes:
+    """The token signing secret. Outside dev it MUST come from SAAKSHYA_AUTH_SECRET (refuse to start).
+    In dev, a missing secret is replaced by a random one (tokens die on restart); the secret is never logged."""
+    if settings.auth_secret is not None:
+        return settings.auth_secret.get_secret_value().encode()
+    if not settings.is_dev:
+        raise RuntimeError("SAAKSHYA_AUTH_SECRET is required when SAAKSHYA_ENV is not dev")
+    log.warning("auth_secret_generated_for_dev", note="tokens are invalidated on every restart")
+    return secrets.token_bytes(48)
 
-    Raises ValueError (via ApiSettings) if demo data is requested outside dev.
+
+def _announce_dev_credentials(credentials: dict[str, str]) -> None:
+    """DEV ONLY: show the generated passwords once on the terminal. Never logged, never stored."""
+    lines = ["", "=" * 64, "DEV ONLY - synthetic demo users (passwords change on every start):"]
+    lines += [f"  {username:<10} {password}" for username, password in credentials.items()]
+    lines += ["=" * 64, ""]
+    sys.stderr.write("\n".join(lines) + "\n")
+    sys.stderr.flush()
+
+
+def create_app(
+    services: Services | None = None,
+    settings: ApiSettings | None = None,
+    clock: Clock | None = None,
+) -> FastAPI:
+    """Build the API.
+
+    - `services=None` and demo data off: no backing services yet; /ready and data endpoints answer 503.
+    - `services=None` and SAAKSHYA_DEMO_DATA=1 (dev only): DEV ONLY in-memory services with 3 synthetic cases.
+    Raises ValueError (via ApiSettings) for demo data outside dev, RuntimeError for a missing secret outside dev.
     OpenAPI and /docs are served only when SAAKSHYA_ENV=dev.
     """
     settings = settings if settings is not None else ApiSettings.from_env()
+    clock = clock if clock is not None else SystemClock()
+    secret = _auth_secret(settings)
+    hasher = PasswordHasher(settings.bcrypt_cost)
+    if services is None and settings.demo_data:
+        from saakshya.api.dev_services import DevServices  # DEV ONLY; never imported otherwise
+
+        services, credentials = DevServices.with_demo_data(hasher, clock)
+        _announce_dev_credentials(credentials)
+
     app = FastAPI(
         title="Saakshya API",
         version="0.1.0",
@@ -161,15 +201,28 @@ def create_app(services: Services | None = None, settings: ApiSettings | None = 
     )
     app.state.settings = settings
     app.state.services = services
+    app.state.clock = clock
+    app.state.auth = AuthComponents(
+        hasher=hasher,
+        tokens=TokenService(secret, timedelta(minutes=settings.access_token_minutes), clock),
+        limiter=LoginLimiter(
+            settings.login_max_failures, timedelta(minutes=settings.login_lockout_minutes), clock
+        ),
+    )
+    app.state.idempotency = IdempotencyStore(
+        timedelta(hours=settings.idempotency_ttl_hours), settings.idempotency_max_entries, clock
+    )
 
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware, settings=settings)
-    app.include_router(health.router)
+    for router_module in (health, auth_router, cases, decisions, audit):
+        app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
 
     log.info(
         "api_created",
         env=settings.env,
+        demo_data=settings.demo_data,
         services_configured=services is not None,
         optional_routers=optional,
         optional_routers_missing=[m for m in OPTIONAL_ROUTER_MODULES if m not in optional],

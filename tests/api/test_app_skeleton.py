@@ -10,7 +10,7 @@ import pytest
 from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel, ConfigDict, ValidationError
-from tests.api.helpers import SMALL_LIMIT, ReadyServices, dev_settings
+from tests.api.helpers import SMALL_LIMIT, TEST_SECRET, ReadyServices, dev_settings
 
 from saakshya.api.app import SECURITY_HEADERS, create_app, include_optional_routers
 from saakshya.api.deps import ApiSettings
@@ -230,7 +230,9 @@ def test_t_api_18_docs_and_openapi_only_in_dev(make_client: Callable[..., TestCl
     dev = make_client(settings=dev_settings())
     assert dev.get("/openapi.json").status_code == 200
     assert dev.get("/docs").status_code == 200
-    prod = make_client(settings=ApiSettings(env="production"))
+    prod = make_client(
+        settings=ApiSettings(env="production", auth_secret=TEST_SECRET, bcrypt_cost=4)
+    )
     _assert_envelope(prod.get("/openapi.json"), 404, "E-API-005")
     _assert_envelope(prod.get("/docs"), 404, "E-API-005")
 
