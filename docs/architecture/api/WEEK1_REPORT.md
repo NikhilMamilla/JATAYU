@@ -22,10 +22,10 @@ Not real yet: store/lifecycle wiring, decision screen, evidence viewer, uploads,
 ## 3. Tests (1 Dec, all inside the containers)
 | Suite | Written | Executed | Passed | Failed | Skipped | Coverage |
 |---|---|---|---|---|---|---|
-| `tests/api` | 114 | 114 | 114 | 0 | 0 | `saakshya.api` 96 % |
+| `tests/api` | 115 | 115 | 115 | 0 | 0 | `saakshya.api` 96 % |
 | `tests/scoring` | 130 | 130 | 130 | 0 | 0 | `kernel.scoring` 96 % |
 | `tests/credit_risk` | 75 | 75 | 75 | 0 | 0 | `identity.py` 99 % |
-| `make check` (all repo tests) | 323 | 323 | 323 | 0 | 0 | |
+| `make check` (all repo tests, after syncing with `integration`, incl. Sathwik's finance tests) | 484 | 484 | 484 | 0 | 0 | |
 | web vitest (8 files) | 47 | 47 | 47 | 0 | 0 | not measured |
 Also: ruff, ruff format, mypy (strict for kernel), import-linter (5 contracts kept), `tsc --strict`, `npm audit` 0 vulnerabilities.
 
@@ -59,12 +59,13 @@ screen (2 days), evidence viewer with Hansika's endpoint (1 day), real Credit-Ri
 - RISK: web checks not in CI until request #4 is applied.
 
 ## 9. Integration status
-Compatible with contracts: **none yet** (no contracts published). PR with 8 commits approved by Nikhil, not merged as of 1 Dec.
+Compatible with contracts: **none yet** (no contracts published). PR #4 (8 commits) merged into `integration` by Nikhil on 1 Dec
+(`a0e904e`); branch synced with `integration` the same day (`bb317d2`), all checks green afterwards.
 Lifecycle functions: not available yet.
 
 ## 10. Git status (1 Dec)
-Branch `feat/rishith-api-ui-risk`. Pushed and in review: `b9663db`..`2a30987` (8 commits). Local, not pushed (waiting for the merge):
-`cab0eba` and the commits listed by `git log --oneline origin/feat/rishith-api-ui-risk..HEAD`.
+Branch `feat/rishith-api-ui-risk`. Merged: PR #4 (`b9663db`..`2a30987`). Next PR (batch A): `cab0eba`..HEAD
+(`git log --oneline origin/integration..HEAD`), pushed by Rishith, base `integration`.
 
 ## 11. `make doctor`
 `python 3.12.16`, `uv 0.11.32`, `tesseract 5.3.0`, `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`,
