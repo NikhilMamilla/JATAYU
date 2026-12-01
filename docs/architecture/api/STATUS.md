@@ -51,3 +51,29 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 - Browser for testing: not yet confirmed.
 - UI theme: default clean neutral light theme with high contrast, until Rishith says otherwise.
 - Ports 5173 and 8000: free on this machine (checked 1 Dec, nothing listening).
+
+## Decisions still owed by Nikhil: defaults in use (ASSUMPTION until he answers)
+| Item | ASSUMPTION used |
+|---|---|
+| Lifecycle function signatures (sync/async; one `get_review_packet` or several reads) | keep the dev-services `Services` interface; wire in Week 2 |
+| Owner of lockout counters | API in-memory for the PoC |
+| Writer of login/logout audit events | a store function `record_audit` called by the API |
+| New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
+| Analysts may start a run | yes |
+| Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1-#4 OPEN; workarounds documented |
+
+## Known limitations recorded from review
+- R-1: 5 failed logins lock a (username, client IP) pair for 15 minutes (`E-AUTH-005`); a presenter who mistypes can lock
+  themselves out. Recovery in dev: restart the API (also generates new dev passwords). To be written into
+  `docs/demo/DEMO_SCRIPT.md` and the SETUP troubleshooting table (PLANNED, Wed 2 Dec).
+- R-2: `web/package.json` has no `build` script (PLANNED, low priority, Thu 3 Dec).
+- R-3: run tests only inside the dev container (Python 3.12); on Python 3.13 the OpenAPI snapshot test fails because the
+  422 reason phrase changed. Noted in `tests/api/test_openapi_contract.py`; SETUP troubleshooting (PLANNED).
+- R-4: web checks are not in `make check` or CI: request #4 to Nikhil.
+- The decision probes test the DEV stand-in for the store: they prove the API contract, not the real approval guarantee
+  (that comes from Nikhil's store transaction when the lifecycle is wired in Week 2). STUB labels stay.
+
+## Review log
+| Date | Event | Commit |
+|---|---|---|
+| 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded; not yet merged at the time of writing | `2a30987` (head reviewed) |
