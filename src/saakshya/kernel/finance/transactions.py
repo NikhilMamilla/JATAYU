@@ -59,6 +59,37 @@ class BankTxn:
         return self.amount_paise if self.is_credit else -self.amount_paise
 
 
+HolderRole = Literal["APPLICANT", "PROMOTER", "RELATED_ENTITY", "OTHER"]
+
+
+@dataclass(frozen=True, slots=True)
+class StatementMeta:
+    """One bank statement's header (CCR-003 item 3.2): whose account, which stated period."""
+
+    statement_id: str
+    account_no_hash: str
+    period_start: date
+    period_end: date
+    doc_ev_id: str
+    opening_balance_paise: int | None = None
+    holder_role: HolderRole = "APPLICANT"
+
+    def __post_init__(self) -> None:
+        if self.period_start > self.period_end:
+            raise FinanceInputError("statement period_start is after period_end")
+        opening = self.opening_balance_paise
+        if opening is not None and (
+            isinstance(opening, bool) or not isinstance(opening, int) or abs(opening) > MAX_PAISE
+        ):
+            raise FinanceInputError("opening_balance_paise must be an int with abs <= MAX_PAISE")
+        if not self.statement_id or not self.account_no_hash or not self.doc_ev_id:
+            raise FinanceInputError("statement ids must not be empty")
+
+    @property
+    def bounds(self) -> tuple[date, date]:
+        return self.period_start, self.period_end
+
+
 def canonical_order(txns: Iterable[BankTxn]) -> tuple[BankTxn, ...]:
     """Sort by (date, statement, seq, ev id) and reject duplicate ev ids.
 

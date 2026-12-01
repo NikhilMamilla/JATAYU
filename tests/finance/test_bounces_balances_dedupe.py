@@ -1,0 +1,420 @@
+"""Tests for bounces (T-BNC-xx), ABB (T-ABB-xx), de-duplication (T-DEDUP-xx) and the return rules.
+
+Golden values are the worked examples of finance_design.md 2.10, 2.13 and section 4, by hand.
+"""
+
+from __future__ import annotations
+
+import random
+from datetime import date, timedelta
+
+import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
+
+from saakshya.kernel.finance import narration as n
+from saakshya.kernel.finance.balances import average_daily_balance
+from saakshya.kernel.finance.bounces import ReturnKind, bounce_count, bounce_events
+from saakshya.kernel.finance.dedupe import dedupe_overlapping
+from saakshya.kernel.finance.numeric import (
+    MAX_PAISE,
+    FinanceInputError,
+    Inconclusive,
+    InconclusiveReason,
+)
+from saakshya.kernel.finance.transactions import BankTxn, StatementMeta
+
+pytestmark = pytest.mark.unit
+RS = 100
+_ids = iter(range(10**9))
+
+
+def tx(
+    when: date,
+    direction: str,
+    paise: int,
+    text: str = "",
+    *,
+    stmt: str = "S1",
+    bal: int | None = None,
+    ref: str | None = None,
+    seq: int | None = None,
+    ev: str | None = None,
+) -> BankTxn:
+    k = next(_ids)
+    return BankTxn(
+        ev_id=ev or f"ev:{k:06d}",
+        statement_id=stmt,
+        seq=k if seq is None else seq,
+        txn_date=when,
+        direction=direction,  # type: ignore[arg-type]
+        amount_paise=paise,
+        narration_norm=text,
+        balance_after_paise=bal,
+        instrument_ref=ref,
+    )
+
+
+def meta(
+    sid: str,
+    start: date,
+    end: date,
+    *,
+    acct: str = "ACC1",
+    opening: int | None = None,
+    doc: str | None = None,
+    role: str = "APPLICANT",
+) -> StatementMeta:
+    return StatementMeta(sid, acct, start, end, doc or f"ev:{sid}", opening, role)  # type: ignore[arg-type]
+
+
+# ------------------------------------------------------------------------------ return rules
+
+RETURN_CASES = [
+    ("CHQ RET 000123 INSUFF FUNDS", True),
+    ("NACH RTN INSUFF BAL", True),
+    ("ECS RETURN UMRN 7781", True),
+    ("ACH DR RETURN", True),
+    ("RETURN CHGS 590", True),
+    ("I/W CHQ RTN 000451", True),
+    ("O/W RTN 4471", True),
+    ("CHEQUE BOUNCED", True),
+    ("CHQ DISHONOURED", True),
+    ("INSUFFICIENT BALANCE", True),
+    ("RETURN GIFTS PVT LTD", False),
+    ("TAX RETURN FILING FEES", False),
+    ("RETURNABLE DEPOSIT", False),
+    ("RETAIL SALES", False),
+    ("RTGS TO SUPPLIER", False),
+    ("BOUNCY CASTLE RENTALS", False),
+    ("RET SHOP PURCHASE", False),
+]
+
+
+@pytest.mark.parametrize(("text", "expected"), RETURN_CASES)
+def test_t_nar_04_return_rule_and_false_friends(text: str, expected: bool) -> None:
+    assert n.is_return(text) is expected
+
+
+def test_t_nar_05_return_kind_wording() -> None:
+    assert n.matches(n.RECEIVED_CHEQUE_RETURN, "O/W CHQ RET 4471")
+    assert n.matches(n.RECEIVED_CHEQUE_RETURN, "CHQ DEP RET 991")
+    assert n.matches(n.OWN_PAYMENT_RETURN, "I/W CHQ RTN 451")
+    assert n.matches(n.OWN_PAYMENT_RETURN, "NACH RTN")
+    assert not n.matches(n.RECEIVED_CHEQUE_RETURN, "I/W CHQ RTN 451")
+
+
+# ------------------------------------------------------------------------------ bounces
+
+H1 = {"S1": (date(2026, 1, 1), date(2026, 6, 30))}
+
+
+def _design_bounces() -> list[BankTxn]:
+    # finance_design.md 2.10: Jan NACH return + its charges (1 event, own, explicit);
+    # Mar cheque return without I/W wording (1 event, own, ambiguous);
+    # Apr O/W return of a cheque the applicant deposited (received, not counted); two decoys.
+    return [
+        tx(date(2026, 1, 10), "DR", 25_000 * RS, "NACH RTN INSUFF BAL"),
+        tx(date(2026, 1, 10), "DR", 590 * RS, "RETURN CHGS 590"),
+        tx(date(2026, 3, 3), "DR", 50_000 * RS, "CHQ RET 000123 INSUFFICIENT FUNDS", ref="000123"),
+        tx(date(2026, 4, 7), "DR", 20_000 * RS, "O/W CHQ RET 4471 FUNDS INSUFFICIENT"),
+        tx(date(2026, 5, 2), "DR", 1_500 * RS, "TAX RETURN FILING FEES"),
+        tx(date(2026, 5, 9), "CR", 9_000 * RS, "RETURN GIFTS PVT LTD"),
+    ]
+
+
+def test_t_bnc_01_design_note_example() -> None:
+    result = bounce_count(_design_bounces(), H1, 6)
+    assert result.count == 2
+    assert (result.received_count, result.ambiguous_count) == (1, 1)
+    assert len(result.events) == 3
+    assert len(result.events[0].ev_ids) == 2  # NACH return + charges = one event
+    assert result.events[0].kind is ReturnKind.OWN_PAYMENT and result.events[0].explicit
+    assert result.events[2].kind is ReturnKind.RECEIVED_CHEQUE
+    assert (result.status, result.months_used) == ("OK", 6)
+    assert result.window is not None and result.window.label == "2026-01-01..2026-06-30"
+
+
+def test_t_bnc_02_only_the_last_six_full_months_count() -> None:
+    periods = {"S1": (date(2026, 1, 1), date(2026, 8, 31))}
+    txns = [
+        tx(date(2026, 1, 5), "DR", 100, "NACH RTN"),  # outside the Mar-Aug window
+        tx(date(2026, 3, 1), "DR", 100, "NACH RTN"),  # first day of the window
+    ]
+    result = bounce_count(txns, periods, 6)
+    assert result.count == 1
+    assert result.window is not None and result.window.label == "2026-03-01..2026-08-31"
+
+
+def test_t_bnc_04_partial_and_inconclusive_windows() -> None:
+    short = bounce_count([], {"S1": (date(2026, 1, 1), date(2026, 3, 31))}, 6)
+    assert (short.count, short.status, short.months_used) == (0, "PARTIAL", 3)
+    gap = {"S1": (date(2026, 1, 1), date(2026, 2, 28)), "S2": (date(2026, 4, 1), date(2026, 7, 31))}
+    assert bounce_count([], gap, 6).status == "PARTIAL"  # March is a gap inside the window
+    none = bounce_count([], {"S1": (date(2026, 1, 5), date(2026, 1, 31))}, 6)
+    assert none.status == "INCONCLUSIVE"
+    assert none.count == Inconclusive(InconclusiveReason.MISSING_INPUT, "full_months")
+
+
+def test_t_bnc_05_grouping_rules() -> None:
+    d = date(2026, 2, 3)
+    charge_alone = [tx(d, "DR", 590, "RETURN CHGS")]
+    (event,) = bounce_events(charge_alone)
+    assert event.kind is ReturnKind.OWN_PAYMENT and not event.explicit
+    by_ref = [
+        tx(d, "DR", 100, "I/W CHQ RTN", ref="77"),
+        tx(date(2026, 2, 4), "DR", 5, "RET CHG", ref="77"),
+    ]
+    assert len(bounce_events(by_ref)) == 1  # charge with the same reference joins the event
+    other_statement = [tx(d, "DR", 100, "NACH RTN"), tx(d, "DR", 590, "RETURN CHGS", stmt="S2")]
+    assert len(bounce_events(other_statement)) == 2  # charges never cross statements
+    two_returns = [tx(d, "DR", 100, "NACH RTN"), tx(d, "DR", 200, "NACH RTN")]
+    assert len(bounce_events(two_returns)) == 2  # different amounts, no reference: two events
+
+
+def test_t_bnc_06_programmer_errors() -> None:
+    with pytest.raises(FinanceInputError):
+        bounce_count([], H1, 0)
+    with pytest.raises(FinanceInputError):
+        bounce_count([tx(date(2026, 2, 1), "DR", 1, stmt="NOPE")], H1, 6)
+    out_of_period = tx(date(2026, 7, 2), "DR", 1, "NACH RTN")  # S1 ends 30 Jun
+    assert bounce_count([out_of_period], H1, 6).count == 0
+
+
+@settings(max_examples=100, deadline=None, database=None)
+@given(st.integers(min_value=0, max_value=2**32))
+def test_p_bnc_01_shuffle_invariance(seed: int) -> None:
+    txns = list(_design_bounces_fixed)
+    random.Random(seed).shuffle(txns)
+    assert bounce_count(txns, H1, 6) == bounce_count(_design_bounces_fixed, H1, 6)
+
+
+_design_bounces_fixed = _design_bounces()
+
+
+# ------------------------------------------------------------------------------ ABB
+
+
+def test_t_abb_01_design_note_example() -> None:
+    # 1-5 Jun, opening Rs 10,000; 2 Jun +5,000 (15,000) then -2,000 (13,000); 4 Jun -8,000 (5,000).
+    # Daily closings 10,000 13,000 13,000 5,000 5,000 -> 46,000 / 5 = Rs 9,200.
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 5), opening=10_000 * RS)
+    txns = [
+        tx(date(2026, 6, 2), "CR", 5_000 * RS, bal=15_000 * RS, seq=1),
+        tx(date(2026, 6, 2), "DR", 2_000 * RS, bal=13_000 * RS, seq=2),
+        tx(date(2026, 6, 4), "DR", 8_000 * RS, bal=5_000 * RS, seq=3),
+    ]
+    result = average_daily_balance([s], txns)
+    assert result.value == 920_000
+    assert (result.covered_days, result.excluded_days, result.status, result.source) == (
+        5,
+        0,
+        "OK",
+        "STATED",
+    )
+
+
+def test_t_abb_02_window_dressing_spike_barely_moves_abb() -> None:
+    # Rs 10,000 for 29 days, Rs 5,00,000 on day 30: (290,000 + 500,000) / 30 = 26,333.33 rupees
+    # = 2,633,333.33 paise -> 2,633,333. (The month-end method would say Rs 5,00,000.)
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 30), opening=10_000 * RS)
+    spike = tx(date(2026, 6, 30), "CR", 4_90_000 * RS, bal=5_00_000 * RS)
+    assert average_daily_balance([s], [spike]).value == 2_633_333
+
+
+def test_t_abb_03_half_up_rounding() -> None:
+    two_days = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=1)
+    assert average_daily_balance([two_days], [tx(date(2026, 6, 2), "CR", 1, bal=2)]).value == 2
+    three = meta("S1", date(2026, 6, 1), date(2026, 6, 3), opening=1)
+    assert average_daily_balance([three], [tx(date(2026, 6, 3), "CR", 1, bal=2)]).value == 1
+
+
+def test_t_abb_04_overdraft_is_negative_and_rounds_away_from_zero() -> None:
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=-2)
+    assert average_daily_balance([s], [tx(date(2026, 6, 2), "DR", 1, bal=-3)]).value == -3  # -2.5
+
+
+def test_t_abb_05_leap_february() -> None:
+    s = meta("S1", date(2028, 2, 1), date(2028, 2, 29), opening=100)
+    result = average_daily_balance([s], [])
+    assert (result.value, result.covered_days) == (100, 29)
+
+
+def test_t_abb_06_derived_balances() -> None:
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=1000)
+    result = average_daily_balance([s], [tx(date(2026, 6, 2), "CR", 500)])  # no printed balance
+    assert (result.value, result.source) == (1250, "DERIVED")  # (1000 + 1500) / 2
+
+
+def test_t_abb_07_missing_opening_balance() -> None:
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 2))
+    no_balance = average_daily_balance([s], [tx(date(2026, 6, 2), "CR", 500)])
+    assert no_balance.value == Inconclusive(
+        InconclusiveReason.MISSING_INPUT, "opening_balance_paise"
+    )
+    assert no_balance.status == "INCONCLUSIVE"
+    # Opening derived from the first row: 1300 - 300 = 1000; days 1000, 1300 -> 1150.
+    derived = average_daily_balance([s], [tx(date(2026, 6, 2), "CR", 300, bal=1300)])
+    assert derived.value == 1150
+    assert average_daily_balance([s], []).status == "INCONCLUSIVE"  # no rows, no opening
+
+
+def test_t_abb_08_inconsistent_stated_balance_is_used_as_printed() -> None:
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=1000)
+    result = average_daily_balance([s], [tx(date(2026, 6, 2), "CR", 500, bal=9_999)])
+    assert result.value == 5500  # (1000 + 9999) / 2 = 5499.5 -> 5500; Intake flags BALANCE_BREAK
+
+
+def test_t_abb_09_last_seq_of_the_day_closes_it() -> None:
+    s = meta("S1", date(2026, 6, 1), date(2026, 6, 1), opening=0)
+    rows = [
+        tx(date(2026, 6, 1), "CR", 10, bal=10, seq=1),
+        tx(date(2026, 6, 1), "CR", 20, bal=30, seq=2),
+        tx(date(2026, 6, 1), "DR", 5, bal=25, seq=3),
+    ]
+    assert average_daily_balance([s], list(reversed(rows))).value == 25
+
+
+def test_t_abb_10_several_accounts_and_gaps() -> None:
+    a = meta("SA", date(2026, 6, 1), date(2026, 6, 4), acct="A", opening=100)
+    b = meta("SB", date(2026, 6, 3), date(2026, 6, 6), acct="B", opening=50)
+    combined = average_daily_balance([a, b], [])
+    assert (combined.value, combined.covered_days, combined.excluded_days, combined.status) == (
+        150,
+        2,
+        4,
+        "PARTIAL",
+    )
+    only_a = average_daily_balance([a, b], [], account_no_hash="A")
+    assert (only_a.value, only_a.status) == (100, "OK")
+    gap = [
+        meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=100),
+        meta("S2", date(2026, 6, 5), date(2026, 6, 6), opening=100),
+    ]
+    assert average_daily_balance(gap, []).excluded_days == 2
+
+
+def test_t_abb_11_overlapping_statements_prefer_first_document() -> None:
+    first = meta("A", date(2026, 6, 1), date(2026, 6, 3), opening=100, doc="ev:1")
+    second = meta("B", date(2026, 6, 2), date(2026, 6, 4), opening=999, doc="ev:2")
+    # Days 1-3 from A (100 each), day 4 from B (999): 1299 / 4 = 324.75 -> 325.
+    assert average_daily_balance([second, first], []).value == 325
+
+
+def test_t_abb_12_failures() -> None:
+    promoter = meta("P", date(2026, 6, 1), date(2026, 6, 2), opening=5, role="PROMOTER")
+    assert average_daily_balance([promoter], []).status == "INCONCLUSIVE"
+    a = meta("SA", date(2026, 6, 1), date(2026, 6, 2), acct="A", opening=1)
+    b = meta("SB", date(2026, 7, 1), date(2026, 7, 2), acct="B", opening=1)
+    disjoint = average_daily_balance([a, b], [])
+    assert disjoint.value == Inconclusive(InconclusiveReason.MISSING_INPUT, "common_days")
+    with pytest.raises(FinanceInputError):
+        average_daily_balance([a], [tx(date(2026, 6, 1), "CR", 1, stmt="NOPE")])
+    huge = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=MAX_PAISE)
+    over = average_daily_balance([huge], [tx(date(2026, 6, 2), "CR", 1)])
+    assert over.value == Inconclusive(InconclusiveReason.OVERFLOW, "balance")
+    with pytest.raises(FinanceInputError):
+        meta("S1", date(2026, 6, 2), date(2026, 6, 1))
+    with pytest.raises(FinanceInputError):
+        meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=True)  # type: ignore[arg-type]
+    with pytest.raises(FinanceInputError):
+        StatementMeta("", "A", date(2026, 6, 1), date(2026, 6, 2), "ev:1")
+
+
+# ------------------------------------------------------------------------------ de-duplication
+
+
+def _overlap_case() -> tuple[list[StatementMeta], list[BankTxn]]:
+    s_a = meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc="ev:A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc="ev:B")
+    june = {
+        "when": date(2026, 6, 10),
+        "direction": "CR",
+        "paise": 5000,
+        "text": "NEFT X",
+        "bal": 9000,
+    }
+    rows = [
+        tx(date(2026, 4, 2), "CR", 100, "NEFT A", stmt="SA", ev="ev:A:apr"),
+        tx(**june, stmt="SA", ev="ev:A:jun"),  # type: ignore[arg-type]
+        tx(**june, stmt="SB", ev="ev:B:jun"),  # type: ignore[arg-type]
+        tx(date(2026, 7, 3), "DR", 70, "RTGS", stmt="SB", ev="ev:B:jul"),
+    ]
+    return [s_a, s_b], rows
+
+
+def test_t_dedup_01_row_in_two_overlapping_statements_is_counted_once() -> None:
+    statements, rows = _overlap_case()
+    result = dedupe_overlapping(statements, rows)
+    assert [t.ev_id for t in result.kept] == ["ev:A:apr", "ev:A:jun", "ev:B:jul"]
+    assert dict(result.dropped) == {"ev:B:jun": "ev:A:jun"}
+
+
+def test_t_dedup_02_identical_rows_use_max_not_sum() -> None:
+    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc="ev:A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), doc="ev:B")
+    d = date(2026, 6, 5)
+    a_rows = [tx(d, "DR", 300, "UPI TEA", stmt="SA"), tx(d, "DR", 300, "UPI TEA", stmt="SA")]
+    b_rows = [tx(d, "DR", 300, "UPI TEA", stmt="SB") for _ in range(3)]
+    result = dedupe_overlapping([s_a, s_b], a_rows + b_rows)
+    assert len(result.kept) == 3  # max(2, 3) = 3
+    assert len(result.dropped) == 2
+
+
+def test_t_dedup_03_other_accounts_and_uncovered_dates_are_kept() -> None:
+    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 15), acct="A", doc="ev:A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), acct="B", doc="ev:B")
+    s_c = meta("SC", date(2026, 6, 1), date(2026, 6, 30), acct="A", doc="ev:C")
+    d = date(2026, 6, 5)
+    rows = [
+        tx(d, "CR", 1, "X", stmt="SA"),
+        tx(d, "CR", 1, "X", stmt="SB"),  # same content, other account: kept
+        tx(date(2026, 6, 20), "CR", 1, "X", stmt="SC"),  # date not covered by SA: kept
+    ]
+    assert len(dedupe_overlapping([s_a, s_b, s_c], rows).kept) == 3
+
+
+def test_t_dedup_04_document_order_decides_which_copy_is_kept() -> None:
+    statements, rows = _overlap_case()
+    swapped = [
+        meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc="ev:Z"),
+        meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc="ev:0"),
+    ]
+    assert dict(dedupe_overlapping(swapped, rows).dropped) == {"ev:A:jun": "ev:B:jun"}
+    with pytest.raises(FinanceInputError, match="duplicate statement_id"):
+        dedupe_overlapping([statements[0], statements[0]], rows)
+    with pytest.raises(FinanceInputError, match="unknown statement_id"):
+        dedupe_overlapping([statements[0]], rows)
+
+
+@settings(max_examples=150, deadline=None, database=None)
+@given(
+    st.lists(
+        st.tuples(
+            st.integers(min_value=0, max_value=40),
+            st.sampled_from(["SA", "SB", "SC"]),
+            st.integers(min_value=1, max_value=3),
+        ),
+        max_size=30,
+    ),
+    st.integers(min_value=0, max_value=2**32),
+)
+def test_p_cf_04_dedupe_is_idempotent_and_order_independent(
+    specs: list[tuple[int, str, int]], seed: int
+) -> None:
+    statements = [
+        meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc="ev:A"),
+        meta("SB", date(2026, 6, 15), date(2026, 7, 15), doc="ev:B"),
+        meta("SC", date(2026, 6, 1), date(2026, 7, 31), acct="OTHER", doc="ev:C"),
+    ]
+    rows = [
+        BankTxn(f"ev:{i:03d}", sid, i, date(2026, 6, 1) + timedelta(days=off), "CR", amt, "X")
+        for i, (off, sid, amt) in enumerate(specs)
+    ]
+    first = dedupe_overlapping(statements, rows)
+    shuffled = list(rows)
+    random.Random(seed).shuffle(shuffled)
+    assert dedupe_overlapping(statements, shuffled) == first
+    again = dedupe_overlapping(statements, first.kept)
+    assert again.kept == first.kept and not again.dropped
+    assert len(first.kept) + len(first.dropped) == len(rows)

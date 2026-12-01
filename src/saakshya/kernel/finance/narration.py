@@ -2,8 +2,13 @@
 
 Owner: Sathwik
 Allowed imports: the standard library (``re``, ``unicodedata``).
-Status: RULES v1, PARTIAL (Fri 4 Dec 2026): cash, reversal/refund, loan disbursal, interest.
-Bounce/return, EMI and salary rules follow (Sat 5 Dec / spike F4).
+Status: RULES v1, PARTIAL: cash, reversal/refund, loan disbursal, interest (Fri 4 Dec 2026);
+returned payments / bounces (Sat 5 Dec). EMI, salary and GST-payment rules follow (spike F4).
+
+Bank wording trap (returns): "I/W RTN" (inward clearing return) means a cheque the account holder
+ISSUED came back unpaid: the holder's own bounce. "O/W RTN" (outward clearing return) means a
+cheque the holder DEPOSITED came back: the payer's bounce. The rules below name the classes
+OWN_PAYMENT and RECEIVED_CHEQUE to avoid the inward/outward confusion.
 
 Rules
 - Patterns run on a NORMALISED narration: uppercase, every control or non-printable character
@@ -59,6 +64,41 @@ LOAN_DISBURSAL: Final = _rule(r"\b(?:LOAN\s+DISB[A-Z]*|DISBURSAL|DISBURSEMENT|DI
 INTEREST_CREDIT: Final = _rule(
     r"\b(?:INT\.?\s*PD|INT\s+PAID|INTEREST\s+(?:CREDIT|PAID|CR)|SB\s+INT|CR\s+INT)\b"
 )
+
+
+# ---- returned payments (bounces). A return needs a strong word (BOUNCE, DISHONOURED, INSUFFICIENT
+# FUNDS), or a charges phrase, or a RETURN-type word TOGETHER with a payment-instrument word, so
+# that "TAX RETURN FILING" or "RETURN GIFTS PVT LTD" are not bounces.
+RETURN_STRONG: Final = _rule(
+    r"\b(?:BOUNCED?|BOUNCES|DISHONOU?RED|INSUFF(?:ICIENT)?\s*(?:FUNDS?|BAL(?:ANCE)?)"
+    r"|FUNDS\s+INSUFFICIENT|EXCEEDS\s+ARRANGEMENT)\b"
+)
+RETURN_WORD: Final = _rule(r"\b(?:RTN|RET|RETD|RETURN|RETURNED)\b")
+RETURN_CONTEXT: Final = _rule(
+    r"(?:\b(?:CHQ|CHEQUE|NACH|ECS|ACH|CLG|CLEARING|MANDATE|SI|DRAWER|INSUFF[A-Z]*|FUNDS)\b"
+    r"|\b[IO]/?W\b)"
+)
+RETURN_CHARGES: Final = _rule(
+    r"\b(?:RTN|RET|RETURN|BOUNCE|DISHONOU?R)\s*(?:CHG|CHGS|CHRG|CHRGS|CHARGES?)\b"
+)
+RECEIVED_CHEQUE_RETURN: Final = _rule(
+    r"(?:\b(?:O/?W|OUTWARD)\s*(?:CLG\s*)?(?:CHQ\s*)?(?:RTN|RET|RETURN)\b"
+    r"|\b(?:CHQ\s+)?DEP(?:OSIT)?\s+(?:RTN|RET|RETURN)\b)"
+)
+OWN_PAYMENT_RETURN: Final = _rule(
+    r"(?:\b(?:I/?W|INWARD)\s*(?:CLG\s*)?(?:CHQ\s*)?(?:RTN|RET|RETURN)\b"
+    r"|\b(?:NACH|ECS|ACH|SI|MANDATE)\b)"
+)
+
+
+def is_return(narration: str) -> bool:
+    """True if the narration describes a returned (bounced) payment or its charges."""
+    text = normalise_narration(narration)
+    return bool(
+        RETURN_STRONG.search(text)
+        or RETURN_CHARGES.search(text)
+        or (RETURN_WORD.search(text) and RETURN_CONTEXT.search(text))
+    )
 
 
 def matches(rule: re.Pattern[str], narration: str) -> bool:
