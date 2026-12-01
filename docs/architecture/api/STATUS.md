@@ -5,8 +5,8 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 |---|---|---|
 | Environment: images build, `make doctor` matches team lock hash | DONE | `spikes/rishith/ENV.md`; hash `1c059808...8975e` |
 | Web image: node/npm versions recorded | DONE | node v26.13.1, npm 11.20.0 (`spikes/rishith/ENV.md`) |
-| CCR-004 (contracts for API, UI, scoring) | DONE (submitted, awaiting Nikhil's decision) | `docs/contracts/requests/CCR-004-api-scoring.md` |
-| v0.1 gap list | PLANNED (Wed 2 Dec, after contracts v0.1) | section 10 of CCR-004 |
+| CCR-004 (contracts for API, UI, scoring) | DONE: FINAL from requester side (1 Dec), awaiting Nikhil's decisions | `docs/contracts/requests/CCR-004-api-scoring.md`; aligned with Sathwik's CCR-003 (section 11) |
+| v0.1 gap list | BLOCKED (contracts v0.1 not published on any branch, 1 Dec) | section 10 of CCR-004; checklist ready |
 | Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
 | API design note | PLANNED (Thu 3 Dec) | |
 | API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; `tests/api/` 27 test functions / 36 cases (T-API-01..27) passing; `make check` green |

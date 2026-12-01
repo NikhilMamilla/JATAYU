@@ -1,9 +1,11 @@
 # CCR-004: API, UI and Credit-Risk scoring needs from contracts v0.1/v1.0
 Requested by: Rishith   Date: Tue 1 Dec 2026   Needed by: input to v0.1 (Wed 2 Dec 18:00); must be settled by the v1.0 freeze (Sun 6 Dec)
 
-Status: SUBMITTED. Written before contracts v0.1 exists (`src/saakshya/contracts/` is still empty on 1 Dec),
-so every item is checked against `docs/architecture/saakshya_architecture.md` v0.3 (sections 5.5, 5.6, 5.8, 8, 9, 10).
-A short v0.1 gap list (section 10 below) will be added on Wed 2 Dec evening after reading v0.1.
+Status: **FINAL from the requester's side (Tue 1 Dec 2026)**; Nikhil's decisions pending (decision table at the end).
+Item numbers are stable so they can be referred to as `CCR-004/n`.
+Written before contracts v0.1 exists (`src/saakshya/contracts/` was still empty on every branch at the last fetch, 1 Dec),
+so every item is checked against `docs/architecture/saakshya_architecture.md` v0.3 (sections 5.5, 5.6, 5.8, 8, 9, 10)
+and cross-checked against Sathwik's CCR-003 (section 11). The v0.1 gap list (section 10) is BLOCKED until v0.1 is published.
 
 Conventions used in every proposal below (from the architecture):
 pydantic only; `model_config = ConfigDict(frozen=True, extra="forbid")`; no `float`, no `Any`; money = `int` paise;
@@ -25,6 +27,7 @@ for `tests/contracts/` (Nikhil's folder; he decides whether to adopt them) plus 
 | 7 | Config keys in `config/app.yaml` (not a contract; listed here so it is reviewed once) | config | SHOULD (Thu 3 Dec) |
 | 8 | Interface needs from Nikhil, Sathwik, Hansika, Saket | information | MUST before Week 2 |
 | 9 | `UntrustedText` marker type for document-derived text | new type alias | SHOULD (v1.0) |
+| 11 | Alignment with CCR-003 (Sathwik): metric value type, evidence rule exception for identity findings, `params` | alignment | MUST (v1.0) |
 
 ---------------------------------------------------------------------
 
@@ -114,9 +117,11 @@ INCONCLUSIVE raises; T-CCR4-05 JSON schema snapshot (contracts semver rule, sect
 
 ## 2. Metric unit `BOOL` for `KYC_MATCH` and `UDYAM_VALID`
 ### What
-Add `MetricUnit.BOOL`. Validator on `Metric`: if `unit == BOOL` then `value in {"0", "1"}` (still a Decimal-string, so the Metric type stays
-single-typed). Status follows the normal rules: if the agent could not check (no KYC pack, no Udyam record) the metric is written with
-`status = INCONCLUSIVE` and no value is guessed (FC-4); Policy's UNKNOWN=fail-on-hard rule then applies.
+Add `MetricUnit.BOOL`. Validator on `Metric`: if `unit == BOOL` then `value` is the **int** `0` or `1` (aligned with CCR-003/5,
+which proposes `Metric.value: int | DecimalStr | None`; `bool` itself is rejected so `True` cannot slip in as `1`).
+Status follows the normal rules: if the agent could not check (no KYC pack, no Udyam record) the metric is written with
+`status = INCONCLUSIVE`, `value = None` and an `inconclusive_reason` (CCR-003/5, e.g. `MISSING_INPUT`); no value is guessed
+(FC-4); Policy's UNKNOWN=fail-on-hard rule then applies.
 Writer: **the Credit-Risk agent** (agent 4: "bureau/KYC identity checks", section 7). Readers: Policy (hard rules), CAM claim builder, UI.
 
 ### Why not `COUNT` 0/1
@@ -129,26 +134,31 @@ A count of 1 and "true" are different facts; with COUNT a later reader could sum
 Is a non-`kernel/finance` formula-id namespace acceptable, or should these be `INFERRED`? (I prefer CALCULATED: they are deterministic.)
 
 ### Tests
-T-CCR4-06 BOOL metric with value "2", "0.0", "true" rejected; "0"/"1" accepted; T-CCR4-07 INCONCLUSIVE BOOL metric with a value is rejected.
+T-CCR4-06 BOOL metric with value `2`, `-1`, `"1"`, `"0.0"`, `True` rejected; `0`/`1` accepted; T-CCR4-07 INCONCLUSIVE BOOL
+metric with a value, or without `inconclusive_reason`, is rejected.
 
 ---------------------------------------------------------------------
 
 ## 3. Finding codes raised by the Credit-Risk agent
 Add to the finding-code registry for `AgentName.CREDIT_RISK` (section 5.7: the write facade only accepts codes in the agent's registry):
 
-| Code | Severity | Evidence required | Meaning | Proposed objection class (Saket's Challenger maps it) |
-|---|---|---|---|---|
-| `KYC_IDENTITY_MISMATCH` | CRITICAL | >= 2 F-kind ev_ids from >= 2 different documents (both names/PANs) | rule KYC-01: PAN or name differs between application / KYC / Udyam / bureau | HARD (identity failure cannot be answered away) **[for Nikhil: D8 lists HARD causes; propose adding this]** |
-| `KYC_IDENTITY_POSSIBLE` | MEDIUM | >= 2 F-kind ev_ids, >= 2 documents | small name differences (initials, suffix, spelling) | OVERRIDABLE |
-| `UDYAM_INVALID` | HIGH | >= 1 F-kind ev_id | Udyam number format / name / PAN check failed; the failing check is in `Finding.code_detail` | OVERRIDABLE |
-| `BUREAU_MISSING_THIN_FILE` | INFO | may be empty (absence) | no bureau report or too little history; thin-file scorecard used | none (stated in CAM) |
-| `BUREAU_STALE` | LOW if age <= 2x limit, else MEDIUM | >= 1 F-kind ev_id (report date) | report older than `scoring.bureau_stale_days` | OVERRIDABLE |
-| `RISK_INCONCLUSIVE` | HIGH | may be empty | too much scorecard weight missing; no grade issued | handled by Policy, see below |
+| Code | Basis (5.4) | Severity | Evidence required | Required `params` (CCR-003/6 shape) | Meaning | Proposed objection class (Saket's Challenger maps it) |
+|---|---|---|---|---|---|---|
+| `KYC_IDENTITY_MISMATCH` | CONTRADICTION | CRITICAL | >= 2 F-kind ev_ids from >= 2 different documents (both names/PANs) | `field` str (`PAN`/`NAME`/`GSTIN_PAN`/`DOI`), `doc_pair` str (e.g. `APPLICATION>KYC`) | rule KYC-01: PAN or name differs between application / KYC / Udyam / bureau | HARD (identity failure cannot be answered away) **[for Nikhil: D8 lists HARD causes; propose adding this]** |
+| `KYC_IDENTITY_POSSIBLE` | INFERRED | MEDIUM | >= 2 F-kind ev_ids, >= 2 documents | `field` str, `doc_pair` str, `match_level` str = `POSSIBLE` | small name differences (initials, suffix, spelling) | OVERRIDABLE |
+| `UDYAM_INVALID` | CONTRADICTION | HIGH | >= 1 F-kind ev_id | `failed_check` str (`FORMAT`/`NAME`/`PAN`/`CLASS`) | Udyam number format / name / PAN check failed | OVERRIDABLE |
+| `BUREAU_MISSING_THIN_FILE` | MISSING | INFO | none: `no_txn_reason="MISSING_DOCUMENT"` (or `INSUFFICIENT_HISTORY`) | `history_months` int (0 if no report) | no bureau report or too little history; thin-file scorecard used | none (stated in CAM) |
+| `BUREAU_STALE` | CONTRADICTION | LOW if age <= 2x limit, else MEDIUM | >= 1 F-kind ev_id (report date) | `report_age_days` int, `limit_days` int | report older than `scoring.bureau_stale_days` | OVERRIDABLE |
+| `RISK_INCONCLUSIVE` | MISSING | HIGH | none: `no_txn_reason="INSUFFICIENT_DATA"` | `scored_weight_pct` int, `min_scored_weight_pct` int | too much scorecard weight missing; no grade issued | handled by Policy, see below |
+
+None of these codes uses basis `RISK_INDICATOR`, so CCR-003/8's rule ("a RISK_INDICATOR finding must cite at least one kind-T id")
+does not apply to them; see section 11 for the exact validator wording that keeps both CCRs compatible.
 
 Needed in the contract:
 - `Finding` must allow F-kind (field) evidence, not only T-kind transaction ids (the fraud findings use T; identity findings cite fields).
 - A validator hook or registry metadata `min_ev_ids` / `min_distinct_docs` per code so `KYC_IDENTITY_MISMATCH` without evidence of both sides is rejected at write (EV-1). If Nikhil prefers to keep this out of contracts, I enforce it in `agents/credit_risk` tests only.
-- `Finding.code_detail: str | None` (a short machine code such as `UDYAM_PAN_MISMATCH`, pattern `^[A-Z][A-Z0-9_]{1,39}$`) so routing never reads prose.
+- Machine-readable detail goes in `Finding.params` (CCR-003/6: `Mapping[str, int | str | bool]`, required keys per code, as in the table), so routing never reads prose. (The earlier draft asked for a separate `Finding.code_detail`; **withdrawn** in favour of CCR-003/6, one mechanism for everyone.)
+- `no_txn_reason` values I need in addition to CCR-003's: `INSUFFICIENT_HISTORY`, `INSUFFICIENT_DATA`.
 - **`RISK_INCONCLUSIVE` blocking**: proposal for Saket - a Policy hard rule "risk grade available" whose UNKNOWN result fails (existing UNKNOWN=fail-on-hard rule), so an ungraded case is blocked by policy, not by a new objection type. Structuring cannot price without a grade anyway.
 - Confirm the `Severity` enum is exactly `INFO, LOW, MEDIUM, HIGH, CRITICAL`.
 
@@ -330,8 +340,12 @@ Non-contract request in the same spirit: `.github/CODEOWNERS` lists `/src/saaksh
   `verify_audit_chain`; the `users` repository methods: `get_by_username`, `get_by_id`, `record_login_success`,
   `record_login_failure`, and whether lockout state lives in the store (Stage 3) or API memory (PoC); whether lifecycle functions
   are sync or async; the read path for the review packet (one `get_review_packet` or several repository reads).
-- **Sathwik**: metric codes, units and quantisation for `ABB`, `MONTHLY_TURNOVER`, `BOUNCE_COUNT`, `CASH_DEPOSIT_SHARE`,
-  `MONTHS_COVERED`, `DSCR`, `BANK_TO_GST_RATIO`; the `period` label format; which can be INCONCLUSIVE and when.
+- **Sathwik**: mostly **answered by CCR-003/5 and /7** (units, quantisation, writers, `Period` model; see section 11).
+  Still open: (a) `MONTHLY_TURNOVER` exists only per MONTH; the scorecard needs one value over the statement range. Will there be a
+  RANGE-period average, or should the scorecard read `TOTAL_INFLOW` (RANGE) and `MONTHS_COVERED`? (I will not average metrics
+  myself: FC-3, one formula module.) (b) `BANK_TO_GST_RATIO` per "aligned window": which window does the scorecard read when several
+  exist (proposal: the one covering the most months, ties to the latest)? (c) CCR-003/18: a debt-free applicant gets `DSCR`
+  INCONCLUSIVE; the scorecard will treat that as MISSING (0 points, counts toward missing weight) unless a `DSCR_PROFORMA` code exists.
 - **Hansika**: `BureauReport` fields: bureau score (and how "no history" is represented), report date, DPD bucket counts for
   12 and 24 months, utilisation (bp), enquiries in 6 months, account count, name and PAN as printed; `KycPack`: name, PAN,
   date of birth/incorporation; `UdyamRecord`: registration number, name, PAN, enterprise class, date of incorporation;
@@ -364,11 +378,52 @@ Inline in sections 1 to 6 and 9 above.
 - **Nikhil**: all contract types; lifecycle signatures; store users/audit; config keys; CODEOWNERS.
 - **Saket**: Policy reads `RiskAssessment`/`KYC_MATCH`/`UDYAM_VALID`; pricing by grade; Challenger maps my finding codes; CAM shows
   the factor breakdown, thin-file and structure-only-check limitations.
-- **Sathwik**: metric codes/units my scorecard reads (no change to his types requested, only confirmation).
+- **Sathwik**: metric codes/units my scorecard reads (aligned with his CCR-003; three open questions in item 8); the evidence-rule
+  wording in section 11 touches his CCR-003/8 validator.
 - **Hansika**: bureau/KYC/Udyam/application fields and F-kind evidence; her routers use the same error envelope and `UntrustedText`.
 
-## 10. v0.1 gap list (to be written Wed 2 Dec evening, after contracts v0.1 lands)
-_Pending._
+## 11. Alignment with CCR-003 (Sathwik, finance/recon/fraud), checked Tue 1 Dec 2026
+Read from `origin/feat/sathwik-finance-fraud` (`docs/contracts/requests/CCR-003-finance-recon.md`). Where both CCRs touch the same
+type, this CCR now follows CCR-003 so Nikhil does not have to choose between two proposals.
+
+| Topic | CCR-003 says | CCR-004 now says | Conflict? |
+|---|---|---|---|
+| `Metric.value` type | `int \| DecimalStr \| None`; `None` only with INCONCLUSIVE + `inconclusive_reason` (/5) | BOOL metrics use int `0`/`1`; INCONCLUSIVE BOOL has `None` + reason (item 2, changed) | none after change |
+| Metric units | `PAISE`, `BPS`, `RATIO`, `COUNT`, `MONTHS` (/5) | adds `BOOL` only | additive |
+| Ratio quantisation | 4 dp, ROUND_HALF_EVEN (/5) | scorecard bands on ratios compare quantised Decimals; band edges in the YAML use at most 4 dp | none |
+| Scorecard inputs | `ABB` PAISE, `CASH_DEPOSIT_SHARE` BPS, `BOUNCE_COUNT` COUNT (6 months), `MONTHS_COVERED` MONTHS, `DSCR` RATIO (FY, financials only), `BANK_TO_GST_RATIO` RATIO (written by **Fraud**, not Cash-Flow) | scorecard reads exactly these; never `DSCR_BANK_PROXY` as `DSCR` | none; 3 open questions in item 8 |
+| `Finding.params` | `Mapping[str, int \| str \| bool]`, required keys per code (/6) | used for identity/Udyam detail; `code_detail` withdrawn (item 3) | none after change |
+| Severity order | `INFO < LOW < MEDIUM < HIGH < CRITICAL` (/6, to confirm) | same | none |
+| Evidence rule | RISK_INDICATOR needs >= 1 T id; document-only codes need >= 1 F id; MISSING needs `no_txn_reason` (/8) | my codes are CONTRADICTION / INFERRED (>= 1 F id) or MISSING (`no_txn_reason`) | **wording needed**, below |
+| `Finding.ev_ids` cap 60 (/8) | | identity findings cite 2 to 6 ids | none |
+| `KycPack` | adds `RelatedPerson` list (/3.6) | needs name, PAN, DOB/DOI fields + F ids (item 8, Hansika) | additive |
+| `Period` model (/7) | | `RiskAssessment` has no period; `BureauReport.report_date` is a `date` | none |
+
+**Proposed validator wording for Nikhil (covers both CCRs):** "A `Finding` with basis `RISK_INDICATOR` must cite at least one kind-T
+id, except the document-comparison codes listed in CCR-003/8. A `Finding` with basis `CONTRADICTION` or `INFERRED` must cite at least
+one kind-T or kind-F id. A `Finding` with basis `MISSING` must carry `no_txn_reason` and may have no ev_ids."
+Test (proposed, `tests/contracts/`): T-CCR4-16 `KYC_IDENTITY_MISMATCH` with only F ids is accepted; the same finding with basis
+RISK_INDICATOR and no T id is rejected; `RISK_INCONCLUSIVE` without `no_txn_reason` is rejected.
+
+---------------------------------------------------------------------
+
+## 10. v0.1 gap list
+_BLOCKED: contracts v0.1 was not published on any branch at the last fetch (Tue 1 Dec; `src/saakshya/contracts/` holds only the
+scaffold `__init__.py`). Written as soon as v0.1 lands (planned Wed 2 Dec 18:00)._
+Checklist to run against v0.1 when it lands: every type/field/enum value in items 1-6 and 9; the validators T-CCR4-01..16;
+the CCR-003 alignment rows in section 11.
 
 ## Nikhil's decision (accepted / changed / rejected) and date
 _Pending._
+| Item | Decision | Date |
+|---|---|---|
+| 1 `RiskAssessment`, `RiskFactorResult`, `RiskGrade`, `AgentOutput.risk_assessment`, `CaseReader.get_risk_assessment` | | |
+| 2 `MetricUnit.BOOL` (int 0/1) and the CALCULATED formula-id question | | |
+| 3 Credit-Risk finding codes, `params` keys, `KYC_IDENTITY_MISMATCH` as HARD (D8) | | |
+| 4 Review-packet fields, `DecisionRequest` / `Decision` split, auth types | | |
+| 5 Error catalogue shape and codes | | |
+| 6 `AuditAction` enum and typed audit fields | | |
+| 7 `config/app.yaml` keys (not a contract) | | |
+| 8 Interface answers (lifecycle, users repo, metric questions, bureau/KYC fields, pricing keys) | | |
+| 9 `UntrustedText` | | |
+| 11 Evidence-rule wording shared with CCR-003/8 | | |
