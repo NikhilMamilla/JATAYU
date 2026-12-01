@@ -24,7 +24,7 @@ Last updated: 1 Dec 2026. All work recorded here was done on 1 Dec 2026, ahead o
 | Benchmark scoring function | Sun 6 Dec | DONE | `benchmarks/accuracy/scoring.py`, T-SCORE-01..15, 100 % line+branch |
 | Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | BLOCKED | contracts v0.1/v1.0 not published on any branch at last fetch (1 Dec 2026) |
 | Agent stubs (after contracts v1.0) | Sun 6 Dec | BLOCKED | need contract `AgentOutput`; agent harness (`orchestrator/harness.py`) also not published |
-| Week 1 report | Sun 6 Dec | DONE | `WEEK1_REPORT.md` |
+| Week 1 report | Sun 6 Dec | DRAFT | `WEEK1_REPORT.md`; final after the v0.1 gap list, contract adaptation and agent stubs (all BLOCKED on contracts) |
 
 ## Modules
 | File | Status | Evidence |
@@ -33,7 +33,7 @@ Last updated: 1 Dec 2026. All work recorded here was done on 1 Dec 2026, ahead o
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
-| `src/saakshya/kernel/finance/_temp_types.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
+| `src/saakshya/kernel/finance/_temp_types.py` | TEMP | `BankTxn`, `StatementMeta` per CCR-003 item 3.1; first line `# TEMP`; deleted when the contract `Transaction` lands (Nikhil, 1 Dec 2026) |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
 | `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
 | `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |
@@ -103,3 +103,4 @@ None.
 |---|---|---|
 | 1 Dec 2026 | PR #3 (commits 7ee85d7..d9ea511) reviewed by Nikhil: approved to merge into `integration`; corrections F-1 (real dates) and F-2 (CCR-003 section order) requested | - |
 | 1 Dec 2026 | F-1 fixed (59 done/run/added/updated labels in 23 files set to 1 Dec 2026; due dates kept) and F-2 fixed (CCR-003 sections now 1-18 in order, none renumbered) | this commit: `docs(finance): use real dates and order CCR-003 sections` |
+| 1 Dec 2026 | Nikhil's answers: (1) after PR #3 is merged, sync with `integration` and send all later commits as ONE PR into `integration`; (2) rename `transactions.py` to `_temp_types.py` with a TEMP first line; (3) keep the name `monthly_flows`; mark WEEK1_REPORT as DRAFT; no new work today. CCR-003 decisions promised for the morning of 2 Dec; contracts v0.1 due 18:00, 2 Dec | `fb25e51` (rename) and the DRAFT/naming commit |

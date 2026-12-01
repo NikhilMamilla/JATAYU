@@ -267,7 +267,7 @@ Planned (golden values are the worked examples above; every module also gets the
 | Prefix | Function | When |
 |---|---|---|
 | T-CLS-01..10 | `classify_credits` | Fri 4 / Sat 5 Dec |
-| T-FLOW-01..11 | `monthly_totals` (inflow, outflow, net, turnover) | Fri 4 Dec |
+| T-FLOW-01..11 | `monthly_flows` (inflow, outflow, net, turnover) | Fri 4 Dec |
 | T-RC-01..03 | `total_inflow_adjusted` | Sat 5 Dec |
 | T-CASH-01..04 | `cash_deposit_share` | Fri 4 Dec |
 | T-BNC-01..05 | `bounce_events` / count | Sat 5 Dec |

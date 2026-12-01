@@ -1,4 +1,9 @@
-# Week 1 report: Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
+# Week 1 report (DRAFT): Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
+**Status: DRAFT.** Three Week 1 items are NOT done, because they need contracts that are not published yet:
+1. the contracts v0.1 gap list (CCR-003 section 14): waits for contracts v0.1 (due 18:00, 2 Dec);
+2. the adaptation of the temporary types (`kernel/finance/_temp_types.py`) and the local `FormulaResult` to the contract types: waits for contracts v1.0;
+3. the Cash-Flow and Fraud agent stubs: wait for the contract `AgentOutput` and the agent harness.
+Nikhil's CCR-003 decisions are also pending. The report becomes final when these are done.
 Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); all work so far was done on 1 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written 1 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
 
@@ -21,7 +26,7 @@ All numbers below come from real runs inside the pinned dev container; nothing p
 | `kernel/finance/amortisation.py` | `EMI_AMORT`, `MAX_PRINCIPAL_FOR_EMI` in exact rational maths (EMI rounded up, principal down) |
 | `kernel/finance/registry.py` | formula catalogue and `calc()` (skeleton until contracts define `FormulaPort`) |
 | `kernel/finance/periods.py` | calendar months, Indian FY and quarters (QRMP), coverage (full / partial / gap months) |
-| `kernel/finance/_temp_types.py` | `BankTxn`, `StatementMeta` (local stand-ins following CCR-003), canonical ordering |
+| `kernel/finance/_temp_types.py` | TEMP: `BankTxn`, `StatementMeta` (stand-ins following CCR-003), canonical ordering; deleted when the contract `Transaction` lands |
 | `kernel/finance/narration.py` | rules v1: cash, reversal, loan disbursal, interest, returns/bounces, EMI (SIP/insurance veto), salary, GST payment |
 | `kernel/finance/cashflow.py` | credit classification (rules 1-6 with reason codes), monthly and range flows, cash deposit share |
 | `kernel/finance/bounces.py` | return events and `BOUNCE_COUNT` (own vs received cheques, ambiguous count) |
@@ -88,7 +93,7 @@ Compatible with contracts: **none yet** (v0.1 not published). Kernel code compil
 
 ## 10. Git status
 Branch `feat/sathwik-finance-fraud`; working tree clean after the last commit. Commits this week (oldest first):
-`7ee85d7` docs CCR-003 + status + env; `d8e89ec` numeric core + guard + F1 part 1; `951e16e` EMI formulas + registry + F1 part 2; `d9ea511` finance design note + CCR-003 final; `66f732e` periods + first calculators; `441c0fd` F2 verdict + recon draft; `07f5f38` bounce count, ABB, de-duplication; `8bed059` cash-flow and benchmark designs, recon final; `d2ec3d6` scoring function + F3 + F4; plus the commit containing this report. Every changed file is inside Sathwik's owned paths. Commits up to `d9ea511` are on GitHub; later ones are local.
+`7ee85d7` docs CCR-003 + status + env; `d8e89ec` numeric core + guard + F1 part 1; `951e16e` EMI formulas + registry + F1 part 2; `d9ea511` finance design note + CCR-003 final; `66f732e` periods + first calculators; `441c0fd` F2 verdict + recon draft; `07f5f38` bounce count, ABB, de-duplication; `8bed059` cash-flow and benchmark designs, recon final; `d2ec3d6` scoring function + F3 + F4; `8bcf101` this report + F3/F4 verdicts; `7dbcbbf` review fixes F-1/F-2 (real dates, CCR-003 order); `fb25e51` rename to `_temp_types.py`; plus the commit that marks this report DRAFT. Every changed file is inside Sathwik's owned paths. PR #3 (`7ee85d7`..`d9ea511`) is open into `integration`; after Nikhil merges it, all later commits go to `integration` as ONE pull request (Nikhil's decision, 1 Dec 2026). No later commit has been pushed yet.
 
 ## 11. `make doctor` output (1 Dec 2026)
 ```
