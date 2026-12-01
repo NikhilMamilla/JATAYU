@@ -1,7 +1,7 @@
 # Spike verdicts (Sathwik)
 Each entry: question, method, results, verdict, what is still unverified. Results are pasted from real runs.
 
-## F1 Decimal and paise (part 1 run Tue 1 Dec 2026; part 2 run Wed 2 Dec 2026): DONE
+## F1 Decimal and paise (parts 1 and 2 run 1 Dec 2026): DONE
 **Question.** Is float acceptable for money maths? Do ints + Decimal give exact, repeatable results? What do they cost? Which rounding rules follow?
 
 **Method.** `spikes/sathwik/f1_decimal/f1_part1_float_vs_exact.py` (seed 20261201), run in the dev container:
@@ -26,7 +26,7 @@ EMI formula in all variants: `EMI = P r (1+r)^n / ((1+r)^n - 1)`, `r = rate_bps 
 2. **Change from the brief:** a 50-digit Decimal is NOT exact enough for "round up to the paise" at exact boundaries (E2b: 33 % wrong by 1 paise). The amortisation formulas (`EMI_AMORT`, `MAX_PRINCIPAL_FOR_EMI`) will compute in **exact rational arithmetic** (`fractions.Fraction`, standard library, no float) and round **once**, at the end: EMI rounds UP (ceiling), principal capacity rounds DOWN (floor). Cost is at most about 0.2 ms per call, negligible for Structuring.
 3. Decimal (50-digit local context) stays the representation for ratios and for `safe_div`; ratios are quantised once to 4 dp with ROUND_HALF_EVEN (as implemented in `numeric.py`).
 
-### Part 2 (run Wed 2 Dec 2026): inverse accuracy of the kernel functions
+### Part 2 (run 1 Dec 2026): inverse accuracy of the kernel functions
 **Correction to the brief.** The brief states the inverse check as `MAX_PRINCIPAL_FOR_EMI(EMI_AMORT(P)) <= P`. That inequality is reversed: because the EMI is rounded UP, it can always carry **at least** P. The property Structuring needs is the other composition, "the loan offered for an EMI capacity never needs more than that capacity". The checks used (derivations in `finance_design.md` section 2.3):
 - G1 `EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E`
 - G2 `EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) >= E - 1`
@@ -52,7 +52,7 @@ The same four properties are also hypothesis-tested in `tests/finance/test_amort
 
 **Still unverified.** Cross-machine repeatability is argued (no float, no clock, exact integer/rational maths) but has only been run inside the pinned container on one machine.
 
-## F2 Cycle search (run Fri 4 Dec 2026): DONE
+## F2 Cycle search (run 1 Dec 2026): DONE
 **Question.** Use `networkx.simple_cycles(G, length_bound=k)` or our own bounded DFS for the Fraud agent's circular-trading search? Requirements: correct, deterministic order, stoppable by a deterministic operation budget (agents are synchronous; the orchestrator cannot interrupt them), refuses oversized graphs.
 
 **Method.** `spikes/sathwik/f2_cycles/f2_cycle_search.py` (networkx 3.7, fixed seeds), run in the dev container:
@@ -81,7 +81,7 @@ Own DFS: for each start node in sorted order, depth-first over sorted neighbours
 
 **Still unverified.** Behaviour on real-shaped transaction graphs (Nikhil's fixtures, not yet published); the SCC optimisation; the timings on other machines (the budget is in operations, so the results are identical everywhere, only the wall time differs).
 
-## F3 Fuzzy party matching (run Sun 6 Dec 2026): DONE
+## F3 Fuzzy party matching (run 1 Dec 2026): DONE
 **Question.** With the standard library only, how should counterparty names be canonicalised and scored, and which thresholds give EXACT (merge in the graph) and POSSIBLE (report only)?
 
 **Method.** `spikes/sathwik/f3_party_match/f3_party_match.py`: 109 hand-written **synthetic** name pairs (56 same party: suffixes, honorifics, word order, typos, spellings, UPI handles, references; 53 different parties with similar names, including "same name, different firm type"). Score = max(difflib matching ratio, token Jaccard) on canonical names, integer basis points (no float). Two canonicalisations compared:
@@ -109,7 +109,7 @@ High-scoring different parties under v2: `ARUNA`/`KARUNA TEXTILES` 9629, `SHAKTI
 
 **Still unverified.** Real bank counterparty strings; the generator's name variants; 109 pairs written by the same person who wrote the matcher (optimistic).
 
-## F4 Narration rules (run Sun 6 Dec 2026): DONE
+## F4 Narration rules (run 1 Dec 2026): DONE
 **Question.** Precision and recall of the rule lists, including false-friend traps.
 
 **Method.** `spikes/sathwik/f4_narration/f4_narration_rules.py` evaluates the kernel rules (`kernel/finance/narration.py`) on a hand-written synthetic corpus of **73 positive and 71 negative strings** over 7 rules. New rules added for this spike: EMI (with a veto for SIP / mutual fund / insurance / LIC mandates), SALARY, GST_PAYMENT.
@@ -130,5 +130,5 @@ False matches: `REV SEMINAR` (REVERSAL: "REV" is also short for reverend/revenue
 
 **Still unverified / caveat.** The corpus and the rules were written by the same person, so these numbers are optimistic; the honest test is the generator's narration vocabulary (requested from Nikhil, CCR-003 item 12) and, later, real statements. Tested on synthetic text only.
 
-## F5 Period maths: DONE (Fri 4 Dec)
+## F5 Period maths: DONE (1 Dec 2026)
 Implemented as `kernel/finance/periods.py` with tests (`tests/finance/test_periods.py`, T-PER-01..13, P-PER-01..02); edge-case table in the recon design note section 8.1.

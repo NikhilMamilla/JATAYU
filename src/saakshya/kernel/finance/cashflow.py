@@ -2,8 +2,8 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.*``.
-Status: PARTIAL (Fri 4 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
-``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Bounce count and ABB: Sat 5 Dec.
+Status: PARTIAL (1 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
+``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
 Rule 7 (EX_RETURNED_PAYMENT) arrives with bounce detection.
 
 Every function sorts its input with ``canonical_order`` first, so the input order never changes

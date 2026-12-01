@@ -1,5 +1,5 @@
 # kernel/recon and Fraud agent design note
-Owner: Sathwik. Status: **FINAL v1.0 (Sat 5 Dec 2026)**; draft Fri 4 Dec. Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
+Owner: Sathwik. Status: **FINAL v1.0 (1 Dec 2026)**; the draft was written earlier the same day. Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
 Sources: architecture v0.3 (sections 7, 9 items 4-7), CCR-003 (ISSUE-1, ISSUE-2, items 4, 6, 8, 10, 11), finance design note, spikes F2 and F5.
 Parameters in `backticks` are `app.yaml` keys requested in CCR-003 item 11; their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
 
@@ -53,11 +53,11 @@ Each GST period inside the bank coverage without a filed return -> `MISSING_FILI
 Kernel type `ReconResult(pair, period: Period, left_paise, right_paise, diff_bp, status, direction, ev_ids)`; one finding per OUTSIDE result (after unit-anomaly suppression); WITHIN results become `BANK_TO_GST_RATIO`-style metrics only.
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
-Implemented in `kernel/finance/narration.py` (rules v1, Fri 4 Dec): normalisation, CASH_DEPOSIT, REVERSAL, LOAN_DISBURSAL, INTEREST_CREDIT, each with positive, negative and false-friend tests (`test_narration.py`: CASHEW TRADERS, CASHFREE, CDMA, REVENUE, REVATHI, INTERESTING, PRINT PD; Cyrillic and full-width look-alikes; NUL, newline and zero-width tricks; 100,000-character input).
-To add (spike F4, Sat 5 Dec / Week 2), with the same test discipline (at least 60 positive and 60 negative strings in total):
+Implemented in `kernel/finance/narration.py` (rules v1, 1 Dec 2026): normalisation, CASH_DEPOSIT, REVERSAL, LOAN_DISBURSAL, INTEREST_CREDIT, each with positive, negative and false-friend tests (`test_narration.py`: CASHEW TRADERS, CASHFREE, CDMA, REVENUE, REVATHI, INTERESTING, PRINT PD; Cyrillic and full-width look-alikes; NUL, newline and zero-width tricks; 100,000-character input).
+Added by spike F4 (1 Dec 2026; see `spike_verdicts.md` F4), with the same test discipline (at least 60 positive and 60 negative strings in total):
 | Rule | Examples (positive) | False friends (negative) |
 |---|---|---|
-| BOUNCE / RETURN (**DONE Sat 5 Dec**) | `CHQ RET 000123 INSUFF FUNDS`, `NACH RTN`, `ECS RETURN`, `ACH DR RETURN`, `RETURN CHGS`, `I/W CHQ RTN`, `O/W RTN`, `CHEQUE BOUNCED`, `DISHONOURED` | `RETURN GIFTS PVT LTD`, `TAX RETURN FILING`, `RETURNABLE DEPOSIT`, `RETAIL SALES`, `RTGS`, `BOUNCY CASTLE`, `RET SHOP` |
+| BOUNCE / RETURN (**DONE 1 Dec 2026**) | `CHQ RET 000123 INSUFF FUNDS`, `NACH RTN`, `ECS RETURN`, `ACH DR RETURN`, `RETURN CHGS`, `I/W CHQ RTN`, `O/W RTN`, `CHEQUE BOUNCED`, `DISHONOURED` | `RETURN GIFTS PVT LTD`, `TAX RETURN FILING`, `RETURNABLE DEPOSIT`, `RETAIL SALES`, `RTGS`, `BOUNCY CASTLE`, `RET SHOP` |
 | EMI / LOAN REPAYMENT | `NACH DR HDFC LOAN`, `EMI 5/36`, `ECS LOAN A/C`, `SI LOAN` | `EMILY STORES`, `PREMIUM`, `CHEMICALS` |
 | SALARY | `SALARY NOV`, `SAL CR`, `PAYROLL` | `SALARYPRO SOFTWARE` |
 | GST PAYMENT | `GST PMT CPIN`, `GSTN CHALLAN` | `AGASTYA TRADERS` |
@@ -142,7 +142,7 @@ A candidate that fails any rule is dropped (ordinary trade networks contain cycl
 
 ## 8.5 Counterparty matching
 - Two layers: Intake's `party_key` (light normalisation) and `canonical_party_name()` (pure): uppercase; strip punctuation; drop honorifics (MR, MRS, MS, SHRI, SMT, DR, M/S); drop legal suffixes **for matching only** (PVT, PRIVATE, LTD, LIMITED, LLP, ENTERPRISES, TRADERS, CO, COMPANY, AND SONS); expand a short abbreviation list (INDS -> INDUSTRIES, INTL -> INTERNATIONAL, CORPN -> CORPORATION); strip UPI handle domains (`@okhdfcbank`) and long digit runs (references); collapse spaces; sort tokens.
-- Similarity, standard library only: `max(difflib.SequenceMatcher ratio, token Jaccard)` on canonical names, in basis points (integer arithmetic on the matcher's counts, no float). **Levels after spike F3 (Sun 6 Dec):** EXACT = identical canonical names; POSSIBLE = score >= `recon.party_possible_score_bp` (8500); else DIFFERENT. F3 changed two things from this draft: firm-type words (TRADERS, ENTERPRISES, TRADING) are **kept** (dropping them merged 3 different-firm pairs), SRI/SHRI/SREE/SHREE become one token and singular == plural; and "score >= 9500" is no longer EXACT (ARUNA vs KARUNA scored 9629). See `spike_verdicts.md` F3 and CCR-003 item 19.
+- Similarity, standard library only: `max(difflib.SequenceMatcher ratio, token Jaccard)` on canonical names, in basis points (integer arithmetic on the matcher's counts, no float). **Levels after spike F3 (1 Dec 2026):** EXACT = identical canonical names; POSSIBLE = score >= `recon.party_possible_score_bp` (8500); else DIFFERENT. F3 changed two things from this draft: firm-type words (TRADERS, ENTERPRISES, TRADING) are **kept** (dropping them merged 3 different-firm pairs), SRI/SHRI/SREE/SHREE become one token and singular == plural; and "score >= 9500" is no longer EXACT (ARUNA vs KARUNA scored 9629). See `spike_verdicts.md` F3 and CCR-003 item 19.
 - Graphs merge **only EXACT**. POSSIBLE links become `POSSIBLE_SAME_PARTY` findings (LOW) and may form separate "possible" cycles, capped at MEDIUM. Never merged silently.
 - Deterministic: same inputs, same scores, on every machine (difflib is pure Python; candidate pairs are compared in sorted order).
 
@@ -153,7 +153,7 @@ A candidate that fails any rule is dropped (ordinary trade networks contain cycl
 - Both agents are idempotent (deterministic ids; a replay writes nothing new), report `status` honestly (`ok`, `inconclusive`, `failed`), and never raise through `run`: exceptions become `AgentError`s.
 - LLM: none needed. The optional plain-language explanation of a finding is **skipped in Week 2** (default answer to question 4 of the brief); if added later, numbers come only from placeholders and no finding depends on it.
 
-## 8.7 Changes from the draft (Sat 5 Dec)
+## 8.7 Changes from the draft (1 Dec 2026)
 - Returned payments: the bounce rules are implemented (`narration.is_return`, `kernel/finance/bounces.py`) with the OWN_PAYMENT / RECEIVED_CHEQUE naming, because bank wording "I/W RTN" means the holder's own cheque and "O/W RTN" a deposited cheque (finance design 2.10). The table in 8.2 is updated accordingly: BOUNCE/RETURN is done; EMI, SALARY and GST PAYMENT remain for F4.
 - Duplicate rows from overlapping statements are removed before any detector runs (`kernel/finance/dedupe.py`), so a transfer printed twice can never look like a round-trip pair.
 

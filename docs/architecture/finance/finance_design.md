@@ -1,5 +1,5 @@
 # kernel/finance design note
-Owner: Sathwik. Status: **v1.0 for Checkpoint 1 (Thu 3 Dec 2026)**. Sections 1 and 2.1-2.3 match implemented code; sections 2.4 onwards are the specification for code due Fri 4 to Sat 5 Dec (calculators) and Week 2 (EMI detection, spike ratio, DSCR).
+Owner: Sathwik. Status: **v1.0 for Checkpoint 1 (due Thu 3 Dec): met early, 1 Dec 2026**. Sections 1 and 2.1-2.3 match implemented code; sections 2.4 onwards are the specification for code due Fri 4 to Sat 5 Dec (calculators) and Week 2 (EMI detection, spike ratio, DSCR).
 Sources: architecture v0.3 (FC-1..FC-4, sections 5.4-5.6, 7), CCR-003, spike F1 (`spike_verdicts.md`).
 Every worked example below was computed by hand and becomes a golden test (test id in brackets).
 
@@ -132,7 +132,7 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 - False friends (T-CASH-03): `CASHEW TRADERS`, `CASHFREE PAYMENTS` are not cash.
 
 ### 2.10 `BOUNCE_COUNT` v1
-(Updated Sat 5 Dec to match the implementation, `kernel/finance/bounces.py`.)
+(Updated 1 Dec 2026 to match the implementation, `kernel/finance/bounces.py`.)
 - **Definition:** number of the **applicant's own** payments (cheques it issued, ECS/NACH/SI mandates) returned unpaid in the last `bounce_lookback_months` (6) **full** months covered. Returns of cheques the applicant **received and deposited** are counted separately in `params.received_return_count`: they say something about the applicant's customers.
 - **Bank wording trap:** in Indian narrations "I/W RTN" (inward clearing return) is the holder's OWN cheque bouncing, and "O/W RTN" (outward clearing return) is a DEPOSITED cheque bouncing. The code therefore uses the names OWN_PAYMENT and RECEIVED_CHEQUE, never "inward/outward". (The earlier draft's `inward_return_count` would have meant the opposite to a banker and is renamed.)
 - **Return legs:** a narration is a return if it has a strong word (`BOUNCED`, `DISHONOURED`, `INSUFFICIENT FUNDS/BALANCE`, `FUNDS INSUFFICIENT`, `EXCEEDS ARRANGEMENT`), or a charges phrase (`RETURN CHGS`, `RTN CHG`, `BOUNCE CHARGES`), or a return word (`RTN`, `RET`, `RETURN`, `RETURNED`) **together with** an instrument word (`CHQ`, `CHEQUE`, `NACH`, `ECS`, `ACH`, `CLG`, `MANDATE`, `SI`, `I/W`, `O/W`, `INSUFF`, `FUNDS`, `DRAWER`).
@@ -165,7 +165,7 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 - **Worked example (T-SPK-01):** June credits Rs 10,00,000, of which 28-30 June Rs 4,50,000 -> **4500 bp**.
 
 ### 2.15 Reconciliation ratios (`BANK_TO_GST_RATIO`, `ITR_TO_GST_RATIO`, `FS_TO_GST_RATIO`)
-Written by the Fraud agent; the full rules (period alignment, legitimate gaps, direction, unit anomaly) are in the recon design note (Fri 4 Dec). The finance side fixes the arithmetic:
+Written by the Fraud agent; the full rules (period alignment, legitimate gaps, direction, unit anomaly) are in the recon design note (`recon_design.md`, written 1 Dec 2026). The finance side fixes the arithmetic:
 - `X_TO_GST_RATIO = X / GST`, 4 dp half-even; `GST = 0` -> `INCONCLUSIVE`.
 - Mismatch size: `abs(left - right) / max(left, right)` in bp, half-even.
 - Bank credits are tax-inclusive, so the GST side used against the bank is the invoice value: taxable + zero-rated + nil/exempt + non-GST outward + IGST + CGST + SGST + cess (whatever the return provides; missing parts are listed in params).
@@ -262,7 +262,7 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 53 | Credit with only a POSSIBLE match to a promoter | match level | stays BUSINESS; Fraud reports POSSIBLE_SAME_PARTY | T-CLS-10 |
 
 ## 6. Test plan
-Implemented and passing (as of Sat 5 Dec): T-NUM-01..31, P-NUM-01..06, T-AMT-01..08, P-AMT-01..06, T-REG-01..07, T-GUARD-01..03, T-PER-01..13, P-PER-01..02, T-NAR-01..05, P-NAR-01, T-CLS-01..10, T-FLOW-05..13, T-CASH-01..04, P-CF-01..04, T-BNC-01..06, P-BNC-01, T-ABB-01..12, T-DEDUP-01..04 (300 tests in `make check`; 100 % line and branch coverage on all 11 `kernel/finance` modules).
+Implemented and passing (as of 1 Dec 2026): T-NUM-01..31, P-NUM-01..06, T-AMT-01..08, P-AMT-01..06, T-REG-01..07, T-GUARD-01..03, T-PER-01..13, P-PER-01..02, T-NAR-01..05, P-NAR-01, T-CLS-01..10, T-FLOW-05..13, T-CASH-01..04, P-CF-01..04, T-BNC-01..06, P-BNC-01, T-ABB-01..12, T-DEDUP-01..04 (300 tests in `make check`; 100 % line and branch coverage on all 11 `kernel/finance` modules).
 Planned (golden values are the worked examples above; every module also gets the property tests):
 | Prefix | Function | When |
 |---|---|---|
@@ -280,7 +280,7 @@ Planned (golden values are the worked examples above; every module also gets the
 | P-CF-01 | shuffled input gives identical output | every calculator |
 | P-CF-02 | monthly values sum to the range value | flows |
 | P-CF-03 | running a calculator twice gives the same result (idempotence) | every calculator |
-| P-CF-04 | de-duplication is order-independent and deterministic; per content key the kept count is between the largest single-statement count and the total. (It is deliberately NOT idempotent on its own output: the max rule would treat the kept copies as duplicates. It is always applied to raw statements. Found by the property test, Sun 6 Dec.) | dedup |
+| P-CF-04 | de-duplication is order-independent and deterministic; per content key the kept count is between the largest single-statement count and the total. (It is deliberately NOT idempotent on its own output: the max rule would treat the kept copies as duplicates. It is always applied to raw statements. Found by the property test, 1 Dec 2026.) | dedup |
 
 ## 7. Open questions
 | Id | For | Question | My proposal |

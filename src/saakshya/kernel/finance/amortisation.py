@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library (``fractions``) and ``kernel.finance.numeric``.
-Status: IMPLEMENTED (Week 1, Wed 2 Dec 2026). Called by Saket's Structuring agent via FormulaPort.
+Status: IMPLEMENTED (1 Dec 2026). Called by Saket's Structuring agent via FormulaPort.
 
 Maths (reducing-balance loan, monthly instalments, annual rate in basis points)
     r   = rate_bps / 10000 / 12 = rate_bps / 120000          (monthly rate, exact rational)

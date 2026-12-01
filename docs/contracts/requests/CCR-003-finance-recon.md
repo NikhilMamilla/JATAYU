@@ -3,7 +3,7 @@ Requested by: Sathwik   Date: Tue 1 Dec 2026   Needed by: before contracts v0.1 
 
 Scope: types and ports that `kernel/finance`, `kernel/recon`, the Cash-Flow agent and the Fraud agent need.
 Rules followed: no `float`, no `Any`, no free-text routing, pydantic and the standard library only.
-Status of this document: **FINAL from the requester's side (Thu 3 Dec 2026)**; Nikhil's decisions pending (section 15). Draft Tue 1 Dec; items 16-18 added Thu 3 Dec while writing the finance design note. Item numbers are stable so they can be referred to as `CCR-003/n`.
+Status of this document: **FINAL from the requester's side (1 Dec 2026)**; Nikhil's decisions pending (section 15). Draft and items 16-19 written 1 Dec 2026 (items 16-18 while writing the finance design note, item 19 after spike F3). Item numbers are stable so they can be referred to as `CCR-003/n`.
 Section 14 (v0.1 gap list) is filled in as soon as contracts v0.1 is published.
 
 **Two decisions are needed from Nikhil first: ISSUE-1 (item 1) and ISSUE-2 (item 2).** Everything else is field-level detail.
@@ -132,7 +132,7 @@ PartyMatch(left_key: str, right_key: str, score_bp: int  # 0..10000
 
 ## 5. Metric codes
 Proposed units: `PAISE` (int), `BPS` (int, a share 0..10000 or a tolerance), `RATIO` (Decimal string, unbounded), `COUNT` (int), `MONTHS` (int).
-Ratios are quantised to **4 decimal places**, rounding mode `ROUND_HALF_EVEN` (provisional, confirmed by spike F1 and written in the finance design note on Thu 3 Dec).
+Ratios are quantised to **4 decimal places**, rounding mode `ROUND_HALF_EVEN` (provisional, confirmed by spike F1 and written in the finance design note on 1 Dec 2026).
 
 | Code | Unit | Quantisation | Period | Writer | Notes |
 |---|---|---|---|---|---|
@@ -252,7 +252,7 @@ recon:
   window_dress_inflow_share_bp: 4000
   party_exact_score_bp: 9500
   party_possible_score_bp: 8500
-  cycle_max_ops: 2000000                # deterministic edge-expansion budget; value set by spike F2 (Fri 4 Dec)
+  cycle_max_ops: 2000000                # deterministic edge-expansion budget; value from spike F2 (run 1 Dec 2026)
   cycle_max_cycles: 10000               # value set by spike F2
   max_graph_nodes: 5000                 # value set by spike F2
   max_graph_edges: 50000                # value set by spike F2
@@ -266,26 +266,12 @@ cashflow:
 ```
 Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes `CASH_DEPOSIT_SHARE` as a metric, and "how much cash is too much" is a lending-policy limit, so it belongs in Saket's policy file, not in detection config.
 
-**Item 19 (added Sun 6 Dec after spike F3):** drop `recon.party_exact_score_bp`. EXACT now means "identical canonical names", not "score >= 9500": in F3 a different-party pair scored 9629 (`ARUNA` vs `KARUNA TEXTILES`), so a score alone is not safe for merging graph nodes. `recon.party_possible_score_bp: 8500` stays. `PartyMatch.method` gains the value `CANONICAL_EQUAL`. Firm-type words (TRADERS, ENTERPRISES) are kept in canonical names (dropping them merged 3 different-firm pairs in F3).
+**Item 19 (added 1 Dec 2026 after spike F3):** drop `recon.party_exact_score_bp`. EXACT now means "identical canonical names", not "score >= 9500": in F3 a different-party pair scored 9629 (`ARUNA` vs `KARUNA TEXTILES`), so a score alone is not safe for merging graph nodes. `recon.party_possible_score_bp: 8500` stays. `PartyMatch.method` gains the value `CANONICAL_EQUAL`. Firm-type words (TRADERS, ENTERPRISES) are kept in canonical names (dropping them merged 3 different-firm pairs in F3).
 
 ## 12. Interface needs from others
 - **Hansika:** (a) exactly what `party_key` normalisation she applies (I apply a second canonicalisation on top and must not undo hers); (b) whether her parsers fill `channel`, `instrument_ref`, `reversal_of`, `value_date`, `seq`; (c) if she derives any EMI/bounce/cash flags, the rule list (so we do not have two conflicting rule sets); (d) GST/ITR/financial field names and how she labels periods (QRMP quarters especially).
 - **Saket:** (a) confirm the fact codes Policy reads: `DSCR`, `BOUNCE_COUNT`, `ABB`, `CASH_DEPOSIT_SHARE`, `BANK_TO_GST_RATIO` (and that `DSCR_BANK_PROXY` must never satisfy a `DSCR` rule); (b) confirm the `FormulaPort` request shapes in item 9; (c) the intended consequence: a HARD DSCR rule with `DSCR` INCONCLUSIVE evaluates UNKNOWN and therefore blocks. I believe this is correct and want it written in both our notes.
 - **Nikhil:** (a) ISSUE-1 and ISSUE-2 decisions; (b) the narration vocabulary the generator emits (I will test my rules on independent, more varied strings, but need to know what the fixtures contain); (c) whether scenario B will include related-party statements.
-
-## 16. `Metric.params` (added Thu 3 Dec)
-- **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `inward_return_count` for `BOUNCE_COUNT`, `capacity_shortfall_paise`.
-- **Proposed:** `Metric.params: Mapping[str, int | str | bool]` (same rule as `Finding.params`: no floats, no nesting) and `Metric.excluded_ev_ids: tuple[EvidenceRef, ...]` with a parallel `excluded_reasons: tuple[str, ...]` (same length, validator checks it), capped like `Finding.ev_ids` with `params.excluded_truncated`.
-- **Test:** `tests/contracts/test_metric_validators.py::test_excluded_reasons_parallel_to_ids`.
-
-## 17. De-duplication of overlapping statements needs a content key, not the ev id (added Thu 3 Dec)
-- **Problem:** the brief says to de-duplicate overlapping statements "by transaction ev id". The ev id contains the document hash (`ev:{doc_short}:T:...`), so the same real transaction in two statements has **two different ev ids**.
-- **Resolution (kernel side, finance design note section 4):** match on `(txn_date, direction, amount_paise, balance_after_paise, narration_norm, instrument_ref)` within the overlapping dates of two statements with the same `account_no_hash`, as multisets.
-- **Contract need:** only that these fields exist (item 3.1) and that `narration_norm` is produced by one shared normalisation (Hansika), so two copies of a row normalise identically.
-
-## 18. Pro-forma DSCR for debt-free applicants (added Thu 3 Dec; mainly for Saket)
-- A business with no existing debt has debt service 0, so `DSCR` is INCONCLUSIVE (division by zero). A HARD policy rule "DSCR >= 1.25" would then evaluate UNKNOWN and block a debt-free applicant.
-- **Proposal:** the policy DSCR rule is evaluated on a pro-forma DSCR that Structuring computes through `FormulaPort` (`DscrReq` with `principal_repayment_paise` and `finance_cost_paise` including the proposed loan's first-year schedule). No contract change beyond item 9 if Saket agrees; otherwise a `DSCR_PROFORMA` metric code.
 
 ## 13. Who else is affected
 - Nikhil: contract types above, `app.yaml`, generator scenario B (extra statements), contract validators.
@@ -309,3 +295,17 @@ _Pending._
 | 17 content-key de-duplication (fields only) | | |
 | 18 pro-forma DSCR (with Saket) | | |
 | 19 EXACT party match = identical canonical names | | |
+
+## 16. `Metric.params` (added 1 Dec 2026)
+- **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `inward_return_count` for `BOUNCE_COUNT`, `capacity_shortfall_paise`.
+- **Proposed:** `Metric.params: Mapping[str, int | str | bool]` (same rule as `Finding.params`: no floats, no nesting) and `Metric.excluded_ev_ids: tuple[EvidenceRef, ...]` with a parallel `excluded_reasons: tuple[str, ...]` (same length, validator checks it), capped like `Finding.ev_ids` with `params.excluded_truncated`.
+- **Test:** `tests/contracts/test_metric_validators.py::test_excluded_reasons_parallel_to_ids`.
+
+## 17. De-duplication of overlapping statements needs a content key, not the ev id (added 1 Dec 2026)
+- **Problem:** the brief says to de-duplicate overlapping statements "by transaction ev id". The ev id contains the document hash (`ev:{doc_short}:T:...`), so the same real transaction in two statements has **two different ev ids**.
+- **Resolution (kernel side, finance design note section 4):** match on `(txn_date, direction, amount_paise, balance_after_paise, narration_norm, instrument_ref)` within the overlapping dates of two statements with the same `account_no_hash`, as multisets.
+- **Contract need:** only that these fields exist (item 3.1) and that `narration_norm` is produced by one shared normalisation (Hansika), so two copies of a row normalise identically.
+
+## 18. Pro-forma DSCR for debt-free applicants (added 1 Dec 2026; mainly for Saket)
+- A business with no existing debt has debt service 0, so `DSCR` is INCONCLUSIVE (division by zero). A HARD policy rule "DSCR >= 1.25" would then evaluate UNKNOWN and block a debt-free applicant.
+- **Proposal:** the policy DSCR rule is evaluated on a pro-forma DSCR that Structuring computes through `FormulaPort` (`DscrReq` with `principal_repayment_paise` and `finance_cost_paise` including the proposed loan's first-year schedule). No contract change beyond item 9 if Saket agrees; otherwise a `DSCR_PROFORMA` metric code.

@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
+Last updated: 1 Dec 2026. All work recorded here was done on 1 Dec 2026, ahead of the plan dates in the Due column.
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -9,7 +9,7 @@ Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
 | `spikes/sathwik/ENV.md` (machine + Docker GPU test) | Tue 1 Dec | DONE | GPU test works in Docker (RTX 3050 Ti, 4 GB VRAM) |
 | CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE (final from requester side; Nikhil's decisions PENDING) | `docs/contracts/requests/CCR-003-finance-recon.md`, items 1-19 |
 | `kernel/finance/numeric.py` | Wed 2 Dec | DONE | 100 % line and branch coverage (178 stmts, 58 branches) |
-| Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
+| Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec 2026) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
 | `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | DONE | 161 finance tests passed; 100 % line+branch on numeric, amortisation, registry |
 | Spike F1 part 2 (inverse grid) | Wed 2 Dec | DONE | 27,000 loans, no failures (`spike_verdicts.md`) |
 | v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | BLOCKED | contracts v0.1 not on any branch at last fetch (only the scaffold `contracts/__init__.py`) |
@@ -22,7 +22,7 @@ Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
 | Spike F4 narration rules | Sun 6 Dec | DONE | 73 positive / 71 negative strings, 7 rules; 2 false matches recorded (`spike_verdicts.md` F4) |
 | Benchmark design | Sat 5 Dec | DONE | `docs/architecture/benchmarks/benchmark_design.md` v1.0 |
 | Benchmark scoring function | Sun 6 Dec | DONE | `benchmarks/accuracy/scoring.py`, T-SCORE-01..15, 100 % line+branch |
-| Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | BLOCKED | contracts v0.1/v1.0 not published on any branch at last fetch (Sun 6 Dec) |
+| Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | BLOCKED | contracts v0.1/v1.0 not published on any branch at last fetch (1 Dec 2026) |
 | Agent stubs (after contracts v1.0) | Sun 6 Dec | BLOCKED | need contract `AgentOutput`; agent harness (`orchestrator/harness.py`) also not published |
 | Week 1 report | Sun 6 Dec | DONE | `WEEK1_REPORT.md` |
 
@@ -63,7 +63,7 @@ Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
 | Optional LLM explanation in Fraud agent | skip until deterministic detectors are done | 1 Dec |
 | Ratio rounding mode | ROUND_HALF_EVEN, 4 decimal places (provisional; F1 part 1 found no reason to change it) | 1 Dec |
 
-## Checkpoint 1 (Thu 3 Dec) evidence
+## Checkpoint 1 (due Thu 3 Dec): met early, 1 Dec 2026
 | Required | Status |
 |---|---|
 | formula skeleton + Decimal/paise tests green (numeric core + EMI + inverse) | DONE: 164 tests pass in `make check`, 100 % line+branch on kernel/finance |
@@ -71,7 +71,7 @@ Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
 | CCR-003 final | DONE from requester side; decisions on ISSUE-1/ISSUE-2 pending with Nikhil |
 | `make check` green | DONE |
 
-## Checkpoint 2 (Sat 5 Dec) evidence
+## Checkpoint 2 (due Sat 5 Dec): met early, 1 Dec 2026
 | Required | Status |
 |---|---|
 | cash-flow design note | DONE: `cashflow_design.md` v1.0 (steps, PARTIAL rules, failure ladder, re-check loop + termination) |
@@ -93,7 +93,13 @@ Note: the draft name `inward_return_count` was renamed to `received_return_count
 ## Findings from property tests
 | Date | Test | Finding | Action |
 |---|---|---|---|
-| Sun 6 Dec | P-CF-04 | the de-duplication max rule is not idempotent on its own output (intermittent failure: A has a row once, B twice) | property corrected to the true invariants; design note updated; the function is only ever applied to raw statements |
+| 1 Dec 2026 | P-CF-04 | the de-duplication max rule is not idempotent on its own output (intermittent failure: A has a row once, B twice) | property corrected to the true invariants; design note updated; the function is only ever applied to raw statements |
 
 ## Skipped tests
 None.
+
+## Review log
+| Date | Event | Commit |
+|---|---|---|
+| 1 Dec 2026 | PR #3 (commits 7ee85d7..d9ea511) reviewed by Nikhil: approved to merge into `integration`; corrections F-1 (real dates) and F-2 (CCR-003 section order) requested | - |
+| 1 Dec 2026 | F-1 fixed (59 done/run/added/updated labels in 23 files set to 1 Dec 2026; due dates kept) and F-2 fixed (CCR-003 sections now 1-18 in order, none renumbered) | this commit: `docs(finance): use real dates and order CCR-003 sections` |

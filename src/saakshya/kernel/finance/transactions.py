@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.numeric``.
-Status: LOCAL STAND-IN (Fri 4 Dec 2026). Fields follow CCR-003 item 3.1. When contracts v0.1
+Status: LOCAL STAND-IN (1 Dec 2026). Fields follow CCR-003 item 3.1. When contracts v0.1
 defines ``Transaction``, a thin adapter builds ``BankTxn`` from it (or this type is replaced);
 the calculators do not change.
 

@@ -1,5 +1,5 @@
 # Week 1 report: Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
-Period: Tue 1 to Sun 6 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written Sun 6 Dec 2026.
+Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); all work so far was done on 1 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written 1 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
 
 ## 1. Completed
@@ -35,7 +35,7 @@ Not implemented yet (by plan): EMI detection, month-end spike ratio, DSCR family
 |---|---|
 | Written and executed in `make check` | **345** (327 finance, 15 benchmarks, 3 scaffold) |
 | Passed | 345 |
-| Failed | 0 (one intermittent failure found and fixed on Sun 6 Dec, see section 6) |
+| Failed | 0 (one intermittent failure found and fixed on 1 Dec 2026, see section 6) |
 | Skipped | 0 |
 | Coverage | **100 % line and branch** on all 11 `kernel/finance` modules (857 statements, 254 branches) and on `benchmarks/accuracy/scoring.py` (233 statements, 56 branches) |
 | Stability | full unit suite green 6 times in a row after the fix |
@@ -58,7 +58,7 @@ Types of tests: hand-derived golden values (every worked example in the design n
 
 ## 6. Edge cases addressed (highlights)
 Exact-paise EMI boundaries; zero/missing denominators -> INCONCLUSIVE, never 0 or infinity; overdraft (negative) balances; missing opening balance (derived) or no balances at all (INCONCLUSIVE); inconsistent printed balances used as printed (Intake reports BALANCE_BREAK); leap days; statements starting mid-month; gap months never bridged; overlapping statements counted once while genuinely identical same-day payments are kept; "I/W RTN" vs "O/W RTN" bank wording (own vs received cheque bounces); SIP/insurance mandates not mistaken for EMIs; false friends (CASHEW, EMILY, RETURN GIFTS, REVENUE, SALARYPRO); hostile narration text; hold-out seeds refused by the benchmark.
-Found by a property test on Sun 6 Dec: the de-duplication max rule is not idempotent on its own output (intermittent failure). The test now states the true invariants; the design note says so; the function is only ever applied to raw statements.
+Found by a property test on 1 Dec 2026: the de-duplication max rule is not idempotent on its own output (intermittent failure). The test now states the true invariants; the design note says so; the function is only ever applied to raw statements.
 Corrections to the brief (STATUS.md): the inverse EMI check was stated the wrong way round; 50-digit Decimal is not exact enough; de-duplication by ev id cannot work; dropping firm-type words merges different firms.
 
 ## 7. Remaining work and Week 2 estimate
@@ -76,7 +76,7 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 ## 8. Risks and blockers
 | Risk / blocker | Impact | Mitigation |
 |---|---|---|
-| **Contracts v0.1/v1.0 not published** (as of Sun 6 Dec) | v0.1 gap list, contract adapter and agent stubs blocked | calculators built on local stand-ins that follow CCR-003; thin adapter planned |
+| **Contracts v0.1/v1.0 not published** (as of 1 Dec 2026) | v0.1 gap list, contract adapter and agent stubs blocked | calculators built on local stand-ins that follow CCR-003; thin adapter planned |
 | No fixtures / labels yet | detectors cannot be tuned; benchmark cannot run | design and tests use hand-built cases; tuning only on dev seeds when they arrive |
 | ISSUE-1 undecided | circular-trading detection may be limited to 2-hop | limitation finding designed; do not build multi-hop on data that cannot contain cycles |
 | Same-author test corpora (F3, F4) | optimistic precision/recall | re-measure on the generator's names and narrations |
@@ -90,7 +90,7 @@ Compatible with contracts: **none yet** (v0.1 not published). Kernel code compil
 Branch `feat/sathwik-finance-fraud`; working tree clean after the last commit. Commits this week (oldest first):
 `7ee85d7` docs CCR-003 + status + env; `d8e89ec` numeric core + guard + F1 part 1; `951e16e` EMI formulas + registry + F1 part 2; `d9ea511` finance design note + CCR-003 final; `66f732e` periods + first calculators; `441c0fd` F2 verdict + recon draft; `07f5f38` bounce count, ABB, de-duplication; `8bed059` cash-flow and benchmark designs, recon final; `d2ec3d6` scoring function + F3 + F4; plus the commit containing this report. Every changed file is inside Sathwik's owned paths. Commits up to `d9ea511` are on GitHub; later ones are local.
 
-## 11. `make doctor` output (Sun 6 Dec 2026)
+## 11. `make doctor` output (1 Dec 2026)
 ```
 == Saakshya toolchain doctor ==
 in dev container : True

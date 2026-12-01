@@ -421,7 +421,7 @@ def test_p_cf_04_dedupe_is_idempotent_and_order_independent(
     # (identical rows inside one statement are never merged) and at most the total.
     # NOTE: the max rule is deliberately NOT idempotent on its own output (A has a row once, B
     # twice: 2 are kept; re-running on those 2 would treat them as copies). It is always applied
-    # to raw statements, never to its own result. Found by this property test on Sun 6 Dec.
+    # to raw statements, never to its own result. Found by this property test on 1 Dec 2026.
     account = {"SA": "ACC1", "SB": "ACC1", "SC": "OTHER"}
     for acct in ("ACC1", "OTHER"):
         keys = {(t.txn_date, t.amount_paise) for t in rows if account[t.statement_id] == acct}

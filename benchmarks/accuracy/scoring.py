@@ -1,7 +1,7 @@
 """benchmarks.accuracy.scoring: honest recall / precision / evidence scoring of seeded-fraud cases.
 
 Owner: Sathwik
-Status: IMPLEMENTED (Sun 6 Dec 2026). Design: docs/architecture/benchmarks/benchmark_design.md.
+Status: IMPLEMENTED (1 Dec 2026). Design: docs/architecture/benchmarks/benchmark_design.md.
 Plain dataclasses for now; after contracts v1.0 a thin adapter maps contract Findings/Metrics in.
 
 Rules (design sections 2-5)

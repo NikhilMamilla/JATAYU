@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.*``.
-Status: IMPLEMENTED (Sat 5 Dec 2026), rules version 1.
+Status: IMPLEMENTED (1 Dec 2026), rules version 1.
 
 Definitions
 - A return leg is a transaction whose narration matches ``narration.is_return``.

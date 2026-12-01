@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.*``.
-Status: IMPLEMENTED (Sat 5 Dec 2026). Rule: finance_design.md section 4, CCR-003 item 17.
+Status: IMPLEMENTED (1 Dec 2026). Rule: finance_design.md section 4, CCR-003 item 17.
 
 Why not de-duplicate by ev id: an ev id contains the document hash, so the same real transaction
 printed in two statements has two different ev ids. Rows are matched on their content instead:

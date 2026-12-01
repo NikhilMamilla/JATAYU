@@ -2,9 +2,9 @@
 
 Owner: Sathwik
 Allowed imports: the standard library (``re``, ``unicodedata``).
-Status: RULES v1, PARTIAL: cash, reversal/refund, loan disbursal, interest (Fri 4 Dec 2026);
-returned payments / bounces (Sat 5 Dec); EMI (with SIP/insurance veto), salary, GST payment
-(Sun 6 Dec, spike F4). Precision/recall on the F4 corpus: docs/architecture/finance/spike_verdicts.md.
+Status: RULES v1, PARTIAL: cash, reversal/refund, loan disbursal, interest;
+returned payments / bounces; EMI (with SIP/insurance veto), salary, GST payment
+(spike F4). All rules written 1 Dec 2026. Precision/recall on the F4 corpus: docs/architecture/finance/spike_verdicts.md.
 
 Bank wording trap (returns): "I/W RTN" (inward clearing return) means a cheque the account holder
 ISSUED came back unpaid: the holder's own bounce. "O/W RTN" (outward clearing return) means a

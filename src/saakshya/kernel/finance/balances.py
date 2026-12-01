@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.*``.
-Status: IMPLEMENTED (Sat 5 Dec 2026), formula ABB v1.
+Status: IMPLEMENTED (1 Dec 2026), formula ABB v1.
 
 Definition
 - Daily closing balance = balance after the day's last transaction (highest seq); a day without

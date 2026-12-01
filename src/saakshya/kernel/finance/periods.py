@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library (``calendar``, ``datetime``, ``dataclasses``).
-Status: IMPLEMENTED (spike F5, Fri 4 Dec 2026). ``Period`` is a LOCAL stand-in for the contract
+Status: IMPLEMENTED (spike F5, 1 Dec 2026). ``Period`` is a LOCAL stand-in for the contract
 ``Period`` proposed in CCR-003 item 7; after contracts v0.1 a thin adapter maps between them.
 
 Conventions

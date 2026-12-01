@@ -1,5 +1,5 @@
 # Cash-Flow agent design note
-Owner: Sathwik. Status: **v1.0 for Checkpoint 2 (Sat 5 Dec 2026)**. The agent itself is a stub until contracts v1.0 (Sun 6 Dec) and is built in Week 2; the kernel calculators it calls are implemented (status column below).
+Owner: Sathwik. Status: **v1.0 for Checkpoint 2 (due Sat 5 Dec): met early, 1 Dec 2026**. The agent itself is a stub until contracts v1.0 (Sun 6 Dec) and is built in Week 2; the kernel calculators it calls are implemented (status column below).
 Formula definitions are NOT repeated here: they are in `finance_design.md` (section numbers given). Agent 2 in the architecture: deterministic, 2-minute budget, no LLM for numbers.
 
 ## 1. Inputs (through `AgentContext` ports only)
@@ -57,7 +57,7 @@ Catalogue (units, quantisation, period, inputs): `finance_design.md` section 3.
 |---|---|---|
 | `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW`, `MONTHLY_TURNOVER` | 2.8 | DONE |
 | `CASH_DEPOSIT_SHARE` | 2.9 | DONE |
-| `BOUNCE_COUNT` | 2.10 (updated Sat 5 Dec: own vs received, ambiguous) | DONE |
+| `BOUNCE_COUNT` | 2.10 (updated 1 Dec 2026: own vs received, ambiguous) | DONE |
 | `MONTHS_COVERED` | 2.12 | DONE (`coverage_of`) |
 | `ABB` | 2.13 | DONE |
 | `EMI_OUTFLOW` | 2.11 | Week 2 |

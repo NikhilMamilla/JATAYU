@@ -1,5 +1,5 @@
 # Benchmark harness design (accuracy and consistency)
-Owner: Sathwik. Status: **v1.0 design (Sat 5 Dec 2026)**. The scoring function is implemented on Sun 6 Dec (`benchmarks/accuracy/scoring.py`); full runs are Week 4.
+Owner: Sathwik. Status: **v1.0 design (1 Dec 2026)**. The scoring function is implemented (1 Dec 2026) (`benchmarks/accuracy/scoring.py`); full runs are Week 4.
 Targets in the deck (recall >= 90 %, precision >= 85 %, 100 % of numbers match recalculation, 100 % of claims cited, consistency >= 95 % over 5 runs) are **proposed targets, not results**. Nothing in code, docs or slides may state them as achieved until a run shows it.
 
 ## 1. Inputs
@@ -38,7 +38,7 @@ Severity order: INFO < LOW < MEDIUM < HIGH < CRITICAL.
 ## 6. Consistency (5-run check, Week 4)
 Run the same case 5 times (fresh run ids, same inputs); compare finding codes + severities + cited ids and metric values. Deterministic parts must be identical in 5/5 runs; LLM-written text is compared only for claim ids and placeholder values, not wording. Report the share of cases identical across all 5 runs. README in `benchmarks/consistency/`.
 
-## 7. Tests for the scoring function (T-SCORE-xx, Sun 6 Dec)
+## 7. Tests for the scoring function (T-SCORE-xx, implemented 1 Dec 2026)
 | Id | Case | Expected |
 |---|---|---|
 | T-SCORE-01 | perfect match | recall 100 %, precision 100 % |

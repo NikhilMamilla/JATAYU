@@ -11,7 +11,7 @@ Experiments
   E2 EMI with float vs EMI with 50-digit Decimal, both rounded UP to the paise, 100,000 random loans
   E3 repeatability: the Decimal EMI list computed twice, once in shuffled order -> same SHA-256?
   E4 cost of Decimal (1 + r) ** n for n up to 360 at 50 digits
-Part 2 (Wed 2 Dec, needs kernel emi_amort / max_principal_for_emi): inverse-formula grid.
+Part 2 (f1_part2_inverse_grid.py, run 1 Dec 2026; uses kernel emi_amort / max_principal_for_emi): inverse-formula grid.
 """
 
 from __future__ import annotations
