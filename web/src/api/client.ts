@@ -1,0 +1,158 @@
+// Typed fetch wrapper for the Saakshya API.
+// - Only same-origin paths under /api/v1/ (the Vite proxy forwards them); never an absolute URL.
+// - Attaches the bearer token in a header (never in the URL) and a fresh X-Request-ID per call.
+// - Maps the error envelope to ApiError; anything else becomes E-NET-001 / E-NET-002.
+// - On E-AUTH-002/E-AUTH-004 (session gone) it calls onUnauthorized so the app signs out.
+// - Never retries anything automatically: a write is only repeated by the user, with the same idempotency key.
+import { ApiError } from "../errors";
+import type {
+  CaseDetail,
+  CaseListResponse,
+  CaseStatus,
+  DecisionRequestBody,
+  DecisionView,
+  HealthResponse,
+  ObjectionView,
+  ReviewPacket,
+  TokenResponse,
+  UserView,
+} from "./types";
+
+export interface ClientOptions {
+  getToken: () => string | null;
+  onUnauthorized: () => void;
+  fetchImpl?: typeof fetch;
+  newRequestId?: () => string;
+}
+
+interface RequestOptions {
+  body?: unknown;
+  idempotencyKey?: string;
+  query?: Record<string, string | number | undefined>;
+}
+
+const SESSION_GONE = new Set(["E-AUTH-002", "E-AUTH-004"]);
+
+function isEnvelope(value: unknown): value is {
+  error: { code: string; retryable: boolean; request_id: string; details?: Record<string, string> };
+} {
+  if (typeof value !== "object" || value === null || !("error" in value)) return false;
+  const error = (value as { error: unknown }).error;
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    typeof (error as { code?: unknown }).code === "string" &&
+    typeof (error as { retryable?: unknown }).retryable === "boolean"
+  );
+}
+
+export class ApiClient {
+  private readonly options: ClientOptions;
+
+  constructor(options: ClientOptions) {
+    this.options = options;
+  }
+
+  async request<T>(method: "GET" | "POST", path: string, options: RequestOptions = {}): Promise<T> {
+    if (!path.startsWith("/api/v1/")) {
+      throw new Error("ApiClient only calls same-origin /api/v1/ paths");
+    }
+    const requestId = (this.options.newRequestId ?? (() => crypto.randomUUID()))();
+    const headers: Record<string, string> = { Accept: "application/json", "X-Request-ID": requestId };
+    const token = this.options.getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
+
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(options.query ?? {})) {
+      if (value !== undefined) params.set(key, String(value));
+    }
+    const queryString = params.toString();
+    const url = queryString ? `${path}?${queryString}` : path;
+
+    let response: Response;
+    try {
+      response = await (this.options.fetchImpl ?? fetch)(url, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        credentials: "same-origin",
+        cache: "no-store",
+      });
+    } catch {
+      throw new ApiError("E-NET-001", 0, true, requestId);
+    }
+
+    if (response.status === 204) return undefined as T;
+    let parsed: unknown = undefined;
+    try {
+      parsed = JSON.parse(await response.text());
+    } catch {
+      parsed = undefined;
+    }
+    if (response.ok) {
+      if (parsed === undefined) throw new ApiError("E-NET-002", response.status, false, requestId);
+      return parsed as T;
+    }
+    const serverRequestId = response.headers.get("X-Request-ID") ?? requestId;
+    const error = isEnvelope(parsed)
+      ? new ApiError(
+          parsed.error.code,
+          response.status,
+          parsed.error.retryable,
+          parsed.error.request_id,
+          parsed.error.details ?? {},
+        )
+      : new ApiError("E-NET-002", response.status, false, serverRequestId);
+    if (SESSION_GONE.has(error.code)) this.options.onUnauthorized();
+    throw error;
+  }
+
+  health(): Promise<HealthResponse> {
+    return this.request("GET", "/api/v1/health");
+  }
+
+  login(username: string, password: string): Promise<TokenResponse> {
+    return this.request("POST", "/api/v1/auth/login", { body: { username, password } });
+  }
+
+  me(): Promise<UserView> {
+    return this.request("GET", "/api/v1/auth/me");
+  }
+
+  logout(): Promise<void> {
+    return this.request("POST", "/api/v1/auth/logout");
+  }
+
+  listCases(filter: { status?: CaseStatus; page?: number; pageSize?: number } = {}): Promise<CaseListResponse> {
+    return this.request("GET", "/api/v1/cases", {
+      query: { status: filter.status, page: filter.page, page_size: filter.pageSize },
+    });
+  }
+
+  getCase(caseId: string): Promise<CaseDetail> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}`);
+  }
+
+  getReview(caseId: string): Promise<ReviewPacket> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
+  }
+
+  answerObjection(
+    caseId: string,
+    objectionId: string,
+    answerText: string,
+    idempotencyKey: string,
+  ): Promise<ObjectionView> {
+    const path = `/api/v1/cases/${encodeURIComponent(caseId)}/objections/${encodeURIComponent(objectionId)}/answer`;
+    return this.request("POST", path, { body: { answer_text: answerText }, idempotencyKey });
+  }
+
+  submitDecision(caseId: string, body: DecisionRequestBody, idempotencyKey: string): Promise<DecisionView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/decision`, {
+      body,
+      idempotencyKey,
+    });
+  }
+}

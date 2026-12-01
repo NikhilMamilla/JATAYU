@@ -1,0 +1,83 @@
+# Rishith module status (API, web UI, credit-risk scoring, setup/demo docs)
+Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" only with evidence.
+
+| Item | Status | Evidence / note |
+|---|---|---|
+| Environment: images build, `make doctor` matches team lock hash | DONE | `spikes/rishith/ENV.md`; hash `1c059808...8975e` |
+| Web image: node/npm versions recorded | DONE | node v26.13.1, npm 11.20.0 (`spikes/rishith/ENV.md`) |
+| CCR-004 (contracts for API, UI, scoring) | DONE: FINAL from requester side (1 Dec), awaiting Nikhil's decisions | `docs/contracts/requests/CCR-004-api-scoring.md`; aligned with Sathwik's CCR-003 (section 11) |
+| v0.1 gap list | BLOCKED (contracts v0.1 not published on any branch, 1 Dec) | section 10 of CCR-004; checklist ready |
+| Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
+| API design note | DONE (1 Dec) | `docs/architecture/api/api_design.md`: catalogue, auth, envelope, idempotency, security, 44-row failure table, test plan, open questions |
+| API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; T-API-01..27 |
+| `/api/v1/health`, `/api/v1/ready`, OpenAPI + `/docs` in dev only | DONE (1 Dec) | live container checked |
+| OpenAPI snapshot + no-disbursal wording test | DONE (1 Dec) | `tests/api/snapshots/openapi.json`, T-API-26/27 |
+| Login, me, logout (bcrypt cost 13, HS256, lockout, jti revocation, role re-read per request) | DONE (1 Dec) | `api/auth.py`, `api/routers/auth.py`; T-AUTH-01..24; live container: login + /auth/me OK |
+| Dev services: 3 synthetic cases (A clean, B circular trading, C hidden instruction), random dev passwords | STUB (DEV ONLY, by design) | `api/dev_services.py`; mimics E-DEC-001/002 for demo only; replaced by the lifecycle adapter in Week 2 |
+| Cases list/detail, review packet | DONE on dev services (1 Dec) | `api/routers/cases.py`; T-API-30..37, 42; live container: 3 cases listed |
+| Create case, start run | STUB-backed (1 Dec) | T-API-38..41; no worker in dev, run stays ANALYSING |
+| Answer objection, decision (binding values, blocking, idempotency) | STUB-backed (1 Dec) | `api/routers/decisions.py`; T-API-50..62 |
+| Audit list, audit verify | DONE on dev chain (1 Dec) | `api/routers/audit.py`; T-API-70..73 |
+| API tests (1 Dec) | DONE | `tests/api/`: 114 passed, 0 failed, 0 skipped; coverage `saakshya.api` 96% (branch); `make check` 117 passed |
+| Real wiring to Nikhil's lifecycle functions and store | PLANNED (Week 2) | needs lifecycle signatures (api_design.md section 11) |
+| General rate limiting (E-API-004), refresh tokens, CSP for static UI | PLANNED | api_design.md section 6 |
+| Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md`; compose workaround documented |
+| Web design note (incl. decision-screen rules, token decision, a11y) | DONE (1 Dec) | `docs/architecture/web/web_design.md` |
+| Web dependencies recorded (versions, licences, dates, >= 14 days old) | DONE (1 Dec) | `docs/architecture/web/web_dependencies.md`; `npm audit`: 0 vulnerabilities |
+| React shell: login, protected routes, case list, case detail + review summary, synthetic banner, API health footer | DONE (1 Dec) | `web/src/`; `package-lock.json` committed; via the proxy: login + 3 cases (curl, R2) |
+| Web typecheck + tests | DONE (1 Dec) | `tsc --strict` clean; vitest 47 passed / 8 files (T-UI-01..14) |
+| Decision screen (Approve for sanction / Reject / Send back) | PLANNED (Week 2/3) | rules written; `useIdempotencyKey` + `SubmitOnceButton` built and tested |
+| Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
+| Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check by Rishith pending |
+| Spike R3: OpenAPI to TypeScript | DONE (1 Dec) | `spike_verdicts.md`; schema change breaks typecheck as intended |
+| Scorecard design note (factors, cut-offs, knock-outs, thin-file, missing data, hash, validation, 29-row edge table) | DONE (1 Dec) | `docs/architecture/scoring/scorecard_design.md` |
+| Strict YAML loader (duplicate keys, floats, dates, tags refused) | DONE (1 Dec) | `kernel/scoring/safe_yaml.py`; T-SCR-01..06 |
+| Scorecard loader + validation | DONE (1 Dec) | `kernel/scoring/{schema,loader,hashing}.py`; T-SCR-10..19 |
+| Scorecard engine | DONE (1 Dec) | `kernel/scoring/engine.py`; T-SCR-40..55; property tests T-SCR-70..74 (hypothesis) |
+| `scorecard_v1.yaml` (synthetic, standard + thin-file) | DONE (1 Dec) | `config/scoring/`; validated by the loader; hash `83aef9d3e0fd36a7...` |
+| Scoring tests | DONE (1 Dec) | `tests/scoring/`: 130 passed, 0 failed, 0 skipped; coverage `kernel.scoring` 96% (branch); mypy strict clean; no-float test green; `make check` 248 passed |
+| `ScoreResult` -> contracts `RiskAssessment` adapter | PLANNED (after contracts v1.0, Sun 6 Dec) | CCR-004 item 1 |
+| Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
+| Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
+| PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
+| Credit-Risk agent stub | BLOCKED (needs contracts `AgentOutput`; v0.1 not published on 1 Dec) | design section 6 |
+| Real Credit-Risk agent | PLANNED (Week 2) | |
+| SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
+| Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
+| `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
+| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot and member lines PENDING |
+| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
+| R2 browser confirmation | PENDING (needs Rishith's browser) | |
+| Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
+
+## Assumptions recorded (section 19 questions not yet answered)
+- Browser for testing: not yet confirmed.
+- UI theme: default clean neutral light theme with high contrast, until Rishith says otherwise.
+- Ports 5173 and 8000: free on this machine (checked 1 Dec, nothing listening).
+
+## Decisions still owed by Nikhil: defaults in use (ASSUMPTION until he answers)
+| Item | ASSUMPTION used |
+|---|---|
+| Lifecycle function signatures (sync/async; one `get_review_packet` or several reads) | keep the dev-services `Services` interface; wire in Week 2 |
+| Owner of lockout counters | API in-memory for the PoC |
+| Writer of login/logout audit events | a store function `record_audit` called by the API |
+| New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
+| Analysts may start a run | yes |
+| Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1-#4 OPEN; workarounds documented |
+
+## Known limitations recorded from review
+- R-1: 5 failed logins lock a (username, client IP) pair for 15 minutes (`E-AUTH-005`); a presenter who mistypes can lock
+  themselves out. Recovery in dev: restart the API (also generates new dev passwords). To be written into
+  `docs/demo/DEMO_SCRIPT.md` and the SETUP troubleshooting table (PLANNED, Wed 2 Dec).
+- R-2: `web/package.json` has no `build` script (PLANNED, low priority, Thu 3 Dec).
+- R-3: run tests only inside the dev container (Python 3.12); on Python 3.13 the OpenAPI snapshot test fails because the
+  422 reason phrase changed. Noted in `tests/api/test_openapi_contract.py`; SETUP troubleshooting (PLANNED).
+- R-4: web checks are not in `make check` or CI: request #4 to Nikhil.
+- The decision probes test the DEV stand-in for the store: they prove the API contract, not the real approval guarantee
+  (that comes from Nikhil's store transaction when the lifecycle is wired in Week 2). STUB labels stay.
+
+## Review log
+| Date | Event | Commit |
+|---|---|---|
+| 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
+| 2026-12-01 | PR #4 merged into `integration` by Nikhil (`a0e904e`); branch synced with `git merge origin/integration` (brings Sathwik's PR #3); `make check` and web checks rerun green | `bb317d2` (sync merge) |

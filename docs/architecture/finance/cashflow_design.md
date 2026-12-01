@@ -1,0 +1,89 @@
+# Cash-Flow agent design note
+Owner: Sathwik. Status: **v1.0 for Checkpoint 2 (due Sat 5 Dec): met early, 1 Dec 2026**. The agent itself is a stub until contracts v1.0 (Sun 6 Dec) and is built in Week 2; the kernel calculators it calls are implemented (status column below).
+Formula definitions are NOT repeated here: they are in `finance_design.md` (section numbers given). Agent 2 in the architecture: deterministic, 2-minute budget, no LLM for numbers.
+
+## 1. Inputs (through `AgentContext` ports only)
+| Input | Port | Used for |
+|---|---|---|
+| Applicant bank statements (header + transactions) | `CaseReader` | every bank metric |
+| Related-party statements | `CaseReader` | **ignored** here (Fraud's graph only) |
+| Financial statements (latest full FY) | `CaseReader` | `DSCR` |
+| KYC related persons (party keys) | `CaseReader` | `EX_PROMOTER_CAPITAL` |
+| Intake findings (`BALANCE_BREAK`) | `CaseReader` | linked to `ABB` |
+| `REQUEST_RECHECK` messages to `cash_flow` in this run | graph state via `AgentInput` | `TOTAL_INFLOW_ADJ` |
+| Config (`cashflow.*`) | `AgentInput` / config | required months, lookback, EMI tolerances |
+| Clock | `Clock` | wall-time guard only; never inside a formula |
+
+## 2. Steps (one run)
+| # | Step | Kernel function | Status |
+|---|---|---|---|
+| 1 | Map contract types to kernel types (`BankTxn`, `StatementMeta`) | adapter (after contracts v0.1) | PLANNED |
+| 2 | Drop second copies from overlapping statements of one account | `dedupe.dedupe_overlapping` | DONE |
+| 3 | Coverage: full / partial / gap months, `MONTHS_COVERED` | `periods.coverage_of` | DONE |
+| 4 | Classify every credit (turnover vs excluded, with reason codes) | `cashflow.classify_credits` | DONE (rules 1-6; rule 7 below) |
+| 5 | Monthly and range flows: `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW`, `MONTHLY_TURNOVER` | `cashflow.monthly_flows`, `range_flows` | DONE |
+| 6 | `CASH_DEPOSIT_SHARE` | `cashflow.cash_deposit_share` | DONE |
+| 7 | `BOUNCE_COUNT` (+ received-cheque and ambiguous counts) | `bounces.bounce_count` | DONE |
+| 8 | `ABB` per applicant account and combined | `balances.average_daily_balance` | DONE |
+| 9 | `EMI_OUTFLOW` (recurring-debit detection) | `emi` module | Week 2 |
+| 10 | `MONTH_END_SPIKE_RATIO` | `cashflow` | Week 2 |
+| 11 | `DSCR` (financials) and `DSCR_BANK_PROXY` | `dscr` module | Week 2 |
+| 12 | If a re-check message is present: `TOTAL_INFLOW_ADJ` | `cashflow` | Week 2 (rules fixed below) |
+| 13 | Build all metrics in memory, then write them through the writer | agent | Week 2 |
+Rule 7 of the classification (`EX_RETURNED_PAYMENT`: the credit leg that gives back the applicant's own failed payment) is applied after step 7: credits that belong to an OWN_PAYMENT bounce event are reclassified. Implemented with the agent in Week 2.
+
+## 3. Classification of credits (reason codes)
+From `finance_design.md` 2.7, implemented as `CreditClass`. First match wins:
+`EX_OUT_OF_PERIOD` -> `EX_OWN_TRANSFER` -> `EX_REVERSAL` -> `EX_LOAN_DISBURSAL` -> `EX_INTEREST` -> `EX_PROMOTER_CAPITAL` -> (`EX_RETURNED_PAYMENT`) -> `BUSINESS`.
+Every excluded credit is written with its reason code (CCR-003 item 16: `Metric.excluded_ev_ids` + `excluded_reasons`); nothing disappears silently. Out-of-period debits are listed by `cashflow.out_of_period`.
+
+## 4. Period handling and PARTIAL rules
+| Situation | Metric status |
+|---|---|
+| `MONTHS_COVERED >= cashflow.required_months` (12) and no gap month | OK |
+| fewer full months than required | every RANGE bank metric PARTIAL, `params.months_covered` set |
+| gap month inside the range | PARTIAL, `params.gap_months` listed; ABB never carries a balance across the gap |
+| month only partly covered (statement starts or ends mid-month) | that month's MONTH metrics PARTIAL; not counted in `MONTHS_COVERED` |
+| several applicant accounts with different coverage | combined ABB over common days only, PARTIAL if any day excluded |
+| fewer than `bounce_lookback_months` (6) full months | `BOUNCE_COUNT` PARTIAL |
+| no full month at all | `BOUNCE_COUNT` INCONCLUSIVE |
+| no bank statement | no bank metrics written; agent status `inconclusive` + MISSING item |
+| no financial statements | `DSCR` INCONCLUSIVE (`NO_FINANCIALS`); proxy still written, labelled |
+Months are calendar months of `txn_date`; dates are inclusive; financial years run April to March (`periods.py`).
+
+## 5. Metrics written
+Catalogue (units, quantisation, period, inputs): `finance_design.md` section 3.
+| Code | Definition | Kernel status |
+|---|---|---|
+| `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW`, `MONTHLY_TURNOVER` | 2.8 | DONE |
+| `CASH_DEPOSIT_SHARE` | 2.9 | DONE |
+| `BOUNCE_COUNT` | 2.10 (updated 1 Dec 2026: own vs received, ambiguous) | DONE |
+| `MONTHS_COVERED` | 2.12 | DONE (`coverage_of`) |
+| `ABB` | 2.13 | DONE |
+| `EMI_OUTFLOW` | 2.11 | Week 2 |
+| `MONTH_END_SPIKE_RATIO` | 2.14 | Week 2 |
+| `DSCR`, `DSCR_BANK_PROXY` | 2.4, 2.6 | Week 2 |
+| `TOTAL_INFLOW_ADJ` | 2.8 | Week 2 |
+Metric ids are deterministic: a hash of `(case_id, run_no, code, period label, account or "*", formula_id, formula_version)`, so a replay writes the same ids and the store ignores the duplicate (idempotent).
+
+## 6. Failure ladder (a deterministic agent has no LLM to fall back from)
+| Rung | Meaning here | Examples |
+|---|---|---|
+| Retry | **Not done by the agent.** The same input always gives the same output, so retrying a calculation is pointless. Transient port/read errors are retried by the orchestrator. | store busy |
+| Fallback | a **simpler deterministic path**, always labelled | opening balance missing -> derived from the first row (`balance_source=DERIVED`); printed balance missing -> running balance; no financials -> `DSCR_BANK_PROXY` (separate code, never satisfies a `DSCR` rule) |
+| INCONCLUSIVE | the metric cannot be computed honestly; written with a reason, the agent continues with the others | business credits 0 -> `CASH_DEPOSIT_SHARE`; no opening balance and no printed balances -> `ABB`; debt service 0 -> `DSCR` |
+| Fail closed | a contract violation or programmer error (`FinanceInputError`: unknown statement id, duplicate ev id, invalid amount) | caught in `run`, turned into an `AgentError`; **no metric of the run is written** (all metrics are built in memory first); status `failed` |
+`run` never raises. Logs carry ids only (case, run, metric codes, counts), never narrations, names or amounts.
+
+## 7. The re-check loop (Cash-Flow side)
+- **Trigger:** a message `REQUEST_RECHECK`, `code="RECHECK_INFLOW_EXCLUDING"`, from `fraud` to `cash_flow`, `ev_ids` = credit transactions Fraud flagged as round-trip, circular or reversal credits (recon design 8.6).
+- **Action:** `TOTAL_INFLOW_ADJ = business credits - those credits`. The ids are a **set** (duplicates ignored); an empty set gives `TOTAL_INFLOW_ADJ = MONTHLY_TURNOVER` summed over the range.
+- **Validation (fail closed):** an id that is unknown in this case, or is a debit, makes `TOTAL_INFLOW_ADJ` INCONCLUSIVE (`RECHECK_BAD_EVIDENCE`) with an `AgentError`; it is never silently skipped. The 60-id display cap must not apply to this message (CCR-003 item 10).
+- **Output:** the metric lists the excluded ids (`excluded_ev_ids`, reason `EX_FRAUD_FLAGGED`), so Fraud can see which set has already been applied.
+- **Termination:** (1) the orchestrator caps re-routes at `graph.max_reroutes_to_fraud` (2); (2) Fraud only sends a new request if its exclusion set is a **strict superset** of the set already applied. Exclusion sets are subsets of a finite set of credits and strictly grow, so the loop ends even without the cap; with the cap it runs at most twice. Cash-Flow's part is a pure function of the message, so recomputation with the same set gives the same metric id and value (no loop on equal input). Test T-LOOP-01 (fake orchestrator, 10 rounds: at most 2 re-checks; an identical request is never emitted).
+
+## 8. Budget
+2-minute agent budget (`agents_timeout_s.cash_flow`). Every calculator is O(n log n) in the number of transactions (sorting) plus O(days) for ABB; no unbounded loops, so no operation budget is needed (unlike the cycle search). Measured cost on real-size fixtures: Week 2, once fixtures exist.
+
+## 9. Tests for the agent (Week 2)
+T-CFA-01 stub output validates against `AgentOutput`; T-CFA-02 golden case from fixtures (development seeds) gives the expected metric values; T-CFA-03 replay writes nothing new; T-CFA-04 a `FinanceInputError` gives status `failed`, no metrics written, `run` does not raise; T-CFA-05 no statements -> `inconclusive` + MISSING; T-LOOP-01 re-check loop termination; T-CFA-06 logs contain no narration or amount (log capture).

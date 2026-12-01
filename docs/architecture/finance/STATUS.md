@@ -1,0 +1,107 @@
+# Finance / Recon / Fraud / Benchmarks: STATUS
+Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
+Last updated: 1 Dec 2026. All work recorded here was done on 1 Dec 2026, ahead of the plan dates in the Due column.
+
+## Week 1 items
+| Item | Due | Status | Evidence |
+|---|---|---|---|
+| Phase A: repo, branch, `make doctor`, `make check` | Tue 1 Dec | DONE | branch `feat/sathwik-finance-fraud`; doctor "ALL PINNED PACKAGES MATCH", `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`; check: ruff/mypy/import-linter green, 3 passed |
+| `spikes/sathwik/ENV.md` (machine + Docker GPU test) | Tue 1 Dec | DONE | GPU test works in Docker (RTX 3050 Ti, 4 GB VRAM) |
+| CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE (final from requester side; Nikhil's decisions PENDING) | `docs/contracts/requests/CCR-003-finance-recon.md`, items 1-19 |
+| `kernel/finance/numeric.py` | Wed 2 Dec | DONE | 100 % line and branch coverage (178 stmts, 58 branches) |
+| Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec 2026) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
+| `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | DONE | 161 finance tests passed; 100 % line+branch on numeric, amortisation, registry |
+| Spike F1 part 2 (inverse grid) | Wed 2 Dec | DONE | 27,000 loans, no failures (`spike_verdicts.md`) |
+| v0.1 gap list (CCR-003 section 14) | Wed 2 Dec evening | BLOCKED | contracts v0.1 not on any branch at last fetch (only the scaffold `contracts/__init__.py`) |
+| Finance design note | Thu 3 Dec (Checkpoint 1) | DONE (v1.0) | `finance_design.md`: conventions, 15 formulas with hand-worked examples, metric catalogue, missing-data policy, 53-row edge table, test plan, open questions |
+| Recon design note | Fri 4 Dec draft, Sat 5 Dec final | DONE (final v1.0) | `docs/architecture/recon/recon_design.md` 8.1-8.9 (thresholds tuned Week 2 on dev seeds) |
+| Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | DONE | `cashflow_design.md` v1.0; calculators: monthly flows, turnover classification, cash share, bounce count, ABB, overlap de-duplication |
+| Spike F2 cycle search | Fri 4 Dec | DONE | own budgeted DFS chosen (`spike_verdicts.md` F2) |
+| Spike F5 periods | Fri 4 Dec | DONE | `kernel/finance/periods.py`, T-PER-01..13, P-PER-01..02 |
+| Spike F3 party matching | Sun 6 Dec | DONE | 109 labelled pairs; v2 canonicalisation; EXACT = identical canonical names (`spike_verdicts.md` F3) |
+| Spike F4 narration rules | Sun 6 Dec | DONE | 73 positive / 71 negative strings, 7 rules; 2 false matches recorded (`spike_verdicts.md` F4) |
+| Benchmark design | Sat 5 Dec | DONE | `docs/architecture/benchmarks/benchmark_design.md` v1.0 |
+| Benchmark scoring function | Sun 6 Dec | DONE | `benchmarks/accuracy/scoring.py`, T-SCORE-01..15, 100 % line+branch |
+| Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | BLOCKED | contracts v0.1/v1.0 not published on any branch at last fetch (1 Dec 2026) |
+| Agent stubs (after contracts v1.0) | Sun 6 Dec | BLOCKED | need contract `AgentOutput`; agent harness (`orchestrator/harness.py`) also not published |
+| Week 1 report | Sun 6 Dec | DRAFT | `WEEK1_REPORT.md`; final after the v0.1 gap list, contract adaptation and agent stubs (all BLOCKED on contracts) |
+
+## Modules
+| File | Status | Evidence |
+|---|---|---|
+| `src/saakshya/kernel/finance/numeric.py` | DONE | `test_numeric.py` T-NUM-01..28, P-NUM-01..06; `test_registry.py` T-NUM-29..31; 100 % line+branch |
+| `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
+| `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
+| `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
+| `src/saakshya/kernel/finance/_temp_types.py` | TEMP | `BankTxn`, `StatementMeta` per CCR-003 item 3.1; first line `# TEMP`; deleted when the contract `Transaction` lands (Nikhil, 1 Dec 2026) |
+| `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
+| `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
+| `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |
+| `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
+| `src/saakshya/kernel/finance/periods.py` | DONE | T-PER-01..13, P-PER-01..02; 100 % line+branch |
+| `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
+| `src/saakshya/agents/cash_flow/agent.py` | BLOCKED (stub needs contracts v1.0) | |
+| `src/saakshya/agents/fraud/agent.py` | BLOCKED (stub needs contracts v1.0) | |
+| `benchmarks/accuracy/scoring.py` | DONE | T-SCORE-01..15; 100 % line+branch; hold-out seeds refused without permission |
+| `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
+
+## Spikes
+| Spike | Status | Verdict |
+|---|---|---|
+| F1 Decimal and paise | DONE | exact `Fraction` for amortisation (EMI up, principal down); Decimal 4 dp half-even for ratios; inverse grid clean |
+| F2 Cycle search | DONE | own bounded DFS (deterministic order, op budget); networkx not budgetable (one next() ran 20.1 s), order changes with insertion order |
+| F3 Fuzzy matching | DONE | v2 canonical names (firm-type words kept); EXACT = identical canonical; POSSIBLE >= 8500 bp (91 % recall) |
+| F4 Narration rules | DONE | 7 rules; 0 misses, 2 false matches on 144 strings (same-author corpus: optimistic) |
+| F5 Period maths | DONE | periods.py + tests; edge table in recon_design.md 8.1 |
+
+## Assumptions taken while waiting for answers (section 19 questions)
+| Question | Default taken | Since |
+|---|---|---|
+| ABB definition | mean of daily closing balances, last balance carried forward | 1 Dec |
+| DSCR definition | (PAT + depreciation + finance cost) / (finance cost + current maturities of long-term debt), latest full FY | 1 Dec |
+| GST vs bank tolerance | 10 % (1000 bp), spec default | 1 Dec |
+| Optional LLM explanation in Fraud agent | skip until deterministic detectors are done | 1 Dec |
+| Ratio rounding mode | ROUND_HALF_EVEN, 4 decimal places (provisional; F1 part 1 found no reason to change it) | 1 Dec |
+
+## Checkpoint 1 (due Thu 3 Dec): met early, 1 Dec 2026
+| Required | Status |
+|---|---|
+| formula skeleton + Decimal/paise tests green (numeric core + EMI + inverse) | DONE: 164 tests pass in `make check`, 100 % line+branch on kernel/finance |
+| finance design note, all required sections | DONE: `finance_design.md` v1.0 |
+| CCR-003 final | DONE from requester side; decisions on ISSUE-1/ISSUE-2 pending with Nikhil |
+| `make check` green | DONE |
+
+## Checkpoint 2 (due Sat 5 Dec): met early, 1 Dec 2026
+| Required | Status |
+|---|---|
+| cash-flow design note | DONE: `cashflow_design.md` v1.0 (steps, PARTIAL rules, failure ladder, re-check loop + termination) |
+| recon design note | DONE: `recon_design.md` final v1.0 |
+| first calculators with tests green: monthly totals, cash share, bounce count, ABB | DONE: 300 tests in `make check`, 100 % line+branch on all 11 kernel/finance modules |
+| F2 verdict | DONE (Fri) |
+| benchmark scoring design | DONE: `benchmark_design.md` v1.0 |
+
+Note: the draft name `inward_return_count` was renamed to `received_return_count` because bank wording "I/W RTN" means the holder's OWN cheque bounced (finance_design.md 2.10).
+
+## Corrections to the brief
+| Item | Correction | Where |
+|---|---|---|
+| F1 inverse check | brief says `MAX_PRINCIPAL_FOR_EMI(EMI_AMORT(P)) <= P`; it is reversed (result is >= P). Structuring relies on `EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E` | finance_design.md 2.3 |
+| F1 Decimal precision | 50-digit Decimal is not exact enough for EMI ceilings; exact Fraction used | spike_verdicts.md F1 |
+| F3 party matching | brief proposes dropping firm-type words (TRADERS, ENTERPRISES) for matching; that merged 3 different-firm pairs, so they are kept | spike_verdicts.md F3; CCR-003 item 19 |
+| De-duplication of overlapping statements | brief says "dedupe by transaction ev id", but ev ids contain the document hash, so the same transaction in two statements has two ids; a content key is used | finance_design.md section 4; CCR-003 item 17 |
+
+## Findings from property tests
+| Date | Test | Finding | Action |
+|---|---|---|---|
+| 1 Dec 2026 | P-CF-04 | the de-duplication max rule is not idempotent on its own output (intermittent failure: A has a row once, B twice) | property corrected to the true invariants; design note updated; the function is only ever applied to raw statements |
+
+## Skipped tests
+None.
+
+## Review log
+| Date | Event | Commit |
+|---|---|---|
+| 1 Dec 2026 | PR #3 (commits 7ee85d7..d9ea511) reviewed by Nikhil: approved to merge into `integration`; corrections F-1 (real dates) and F-2 (CCR-003 section order) requested | - |
+| 1 Dec 2026 | F-1 fixed (59 done/run/added/updated labels in 23 files set to 1 Dec 2026; due dates kept) and F-2 fixed (CCR-003 sections now 1-18 in order, none renumbered) | this commit: `docs(finance): use real dates and order CCR-003 sections` |
+| 1 Dec 2026 | Nikhil's answers: (1) after PR #3 is merged, sync with `integration` and send all later commits as ONE PR into `integration`; (2) rename `transactions.py` to `_temp_types.py` with a TEMP first line; (3) keep the name `monthly_flows`; mark WEEK1_REPORT as DRAFT; no new work today. CCR-003 decisions promised for the morning of 2 Dec; contracts v0.1 due 18:00, 2 Dec | `fb25e51` (rename) and the DRAFT/naming commit |
+| 1 Dec 2026 | PR #3 merged into `integration` (495bafe). Branch synced with `integration` (merge 5f1c403, no conflicts; brought in PR #4 from Rishith). After the sync: make check 665 passed; finance 327 passed; benchmarks 15 passed; 100 % line and branch coverage on kernel/finance and benchmarks/accuracy/scoring.py | 5f1c403 and this commit |
