@@ -1,0 +1,107 @@
+// T-UI-03..08: the API client.
+import { describe, expect, it, vi } from "vitest";
+
+import { ApiError } from "../errors";
+import { ApiClient } from "./client";
+
+function json(status: number, body: unknown, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", ...headers },
+  });
+}
+
+function envelope(code: string, retryable = false) {
+  return { error: { code, message: "m", retryable, request_id: "srv-req-123", details: { fields: "x" } } };
+}
+
+function make(fetchImpl: typeof fetch, token: string | null = "tok-abc") {
+  const onUnauthorized = vi.fn();
+  const client = new ApiClient({ getToken: () => token, onUnauthorized, fetchImpl, newRequestId: () => "req-0001" });
+  return { client, onUnauthorized };
+}
+
+describe("ApiClient", () => {
+  it("T-UI-03 attaches token in the Authorization header, never in the URL", async () => {
+    const fetchImpl = vi.fn(async () => json(200, { items: [], page: 1, page_size: 20, total: 0, synthetic: true }));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await client.listCases({ page: 2 });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    const headers = init.headers as Record<string, string>;
+    expect(url).toBe("/api/v1/cases?page=2");
+    expect(url).not.toContain("tok-abc");
+    expect(headers.Authorization).toBe("Bearer tok-abc");
+    expect(headers["X-Request-ID"]).toBe("req-0001");
+    expect(init.credentials).toBe("same-origin");
+  });
+
+  it("T-UI-04 maps the error envelope to a typed ApiError", async () => {
+    const fetchImpl = vi.fn(async () => json(409, envelope("E-DEC-001")));
+    const { client, onUnauthorized } = make(fetchImpl as unknown as typeof fetch);
+    const error = await client.getCase("CASE-A001").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({
+      code: "E-DEC-001",
+      status: 409,
+      retryable: false,
+      requestId: "srv-req-123",
+      details: { fields: "x" },
+    });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it.each(["E-AUTH-002", "E-AUTH-004"])("T-UI-05 %s signs the user out", async (code) => {
+    const fetchImpl = vi.fn(async () => json(401, envelope(code)));
+    const { client, onUnauthorized } = make(fetchImpl as unknown as typeof fetch);
+    await expect(client.me()).rejects.toMatchObject({ code });
+    expect(onUnauthorized).toHaveBeenCalledOnce();
+  });
+
+  it("T-UI-05b a failed login (E-AUTH-001) does not trigger sign-out handling", async () => {
+    const fetchImpl = vi.fn(async () => json(401, envelope("E-AUTH-001")));
+    const { client, onUnauthorized } = make(fetchImpl as unknown as typeof fetch, null);
+    await expect(client.login("officer1", "wrong")).rejects.toMatchObject({ code: "E-AUTH-001" });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("T-UI-06 network failure becomes E-NET-001; non-envelope error becomes E-NET-002", async () => {
+    const down = vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    });
+    await expect(make(down as unknown as typeof fetch).client.health()).rejects.toMatchObject({ code: "E-NET-001" });
+    const proxyPage = vi.fn(async () => new Response("<html>Bad Gateway</html>", { status: 502 }));
+    await expect(make(proxyPage as unknown as typeof fetch).client.health()).rejects.toMatchObject({
+      code: "E-NET-002",
+      status: 502,
+    });
+  });
+
+  it("T-UI-07 never retries: one fetch per call, even for retryable server errors", async () => {
+    const fetchImpl = vi.fn(async () => json(503, envelope("E-SYS-002", true)));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    const body = {
+      kind: "APPROVE" as const,
+      case_version: 3,
+      run_no: 1,
+      proposal_hash: "a".repeat(64),
+      cam_hash: "b".repeat(64),
+      reason_text: "",
+    };
+    await expect(client.submitDecision("CASE-A001", body, "key-0123456789abcdef")).rejects.toMatchObject({
+      code: "E-SYS-002",
+      retryable: true,
+    });
+    expect(fetchImpl).toHaveBeenCalledOnce();
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-0123456789abcdef");
+  });
+
+  it("T-UI-08 refuses absolute or foreign URLs and encodes path ids", async () => {
+    const fetchImpl = vi.fn(async () => json(200, {}));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await expect(client.request("GET", "https://evil.example/api/v1/cases")).rejects.toThrow(/same-origin/);
+    await client.getCase("../../auth/me");
+    const [url] = fetchImpl.mock.calls[0] as unknown as [string];
+    expect(url).toBe("/api/v1/cases/..%2F..%2Fauth%2Fme");
+  });
+});
