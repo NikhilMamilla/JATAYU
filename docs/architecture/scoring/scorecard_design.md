@@ -144,3 +144,5 @@ and give the same answer twice (T-SCR-74).
 2. Knock-out caps (E for KYC mismatch / critical fraud, D for high fraud): accepted as caps, or should Policy block instead?
 3. Absolute ABB bands assume small MSMEs; once Structuring's EMI exists, a scale-free ratio may be better (but Credit Risk runs first).
 4. Which `BANK_TO_GST_RATIO` window to read when several exist (CCR-004 item 8b).
+5. R4 extension (P14): bank credits 1.35x GST turnover still grade A (the ratio factor is only 5 points). Either Sathwik's
+   `GST_BANK_MISMATCH` above tolerance is at least HIGH (then CAP_HIGH_FRAUD applies), or the factor needs more weight.

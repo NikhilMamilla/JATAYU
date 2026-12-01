@@ -219,6 +219,106 @@ PROFILES: list[tuple[str, str, dict[str, int | Decimal]]] = [
             "CASH_DEPOSIT_SHARE": 1500,
         },
     ),
+    # ---- extension added 1 Dec (no fixtures v0 from Nikhil yet): edge profiles that test policy questions
+    (
+        "P13 debt-free, strong (DSCR missing, CCR-003/18)",
+        "A or B",
+        {
+            "BUREAU_HISTORY_MONTHS": 84,
+            "BUREAU_SCORE": 770,
+            "BUREAU_DPD30_12M": 0,
+            "BUREAU_DPD90_24M": 0,
+            "BUREAU_UTILISATION_BP": 500,
+            "BUREAU_ENQUIRIES_6M": 0,
+            "VINTAGE_MONTHS": 96,
+            "ABB": 180_000_000,
+            "BOUNCE_COUNT": 0,
+            "CASH_DEPOSIT_SHARE": 600,
+            "BANK_TO_GST_RATIO": D("1.01"),
+        },
+    ),
+    (
+        "P14 strong but bank credits 1.35x GST (inflated)",
+        "A (ratio scores 0)",
+        {
+            "BUREAU_HISTORY_MONTHS": 72,
+            "BUREAU_SCORE": 765,
+            "BUREAU_DPD30_12M": 0,
+            "BUREAU_DPD90_24M": 0,
+            "BUREAU_UTILISATION_BP": 2000,
+            "BUREAU_ENQUIRIES_6M": 1,
+            "VINTAGE_MONTHS": 80,
+            "ABB": 150_000_000,
+            "BOUNCE_COUNT": 0,
+            "CASH_DEPOSIT_SHARE": 900,
+            "DSCR": D("1.60"),
+            "BANK_TO_GST_RATIO": D("1.35"),
+        },
+    ),
+    (
+        "P15 bureau history exactly 6 months (boundary)",
+        "standard card",
+        {
+            "BUREAU_HISTORY_MONTHS": 6,
+            "BUREAU_SCORE": 700,
+            "BUREAU_DPD30_12M": 0,
+            "BUREAU_DPD90_24M": 0,
+            "BUREAU_UTILISATION_BP": 4000,
+            "BUREAU_ENQUIRIES_6M": 3,
+            "VINTAGE_MONTHS": 30,
+            "ABB": 40_000_000,
+            "BOUNCE_COUNT": 1,
+            "CASH_DEPOSIT_SHARE": 2500,
+            "DSCR": D("1.30"),
+            "BANK_TO_GST_RATIO": D("0.95"),
+        },
+    ),
+    (
+        "P16 bureau only, no bank statements",
+        "INCONCLUSIVE",
+        {
+            "BUREAU_HISTORY_MONTHS": 60,
+            "BUREAU_SCORE": 760,
+            "BUREAU_DPD30_12M": 0,
+            "BUREAU_DPD90_24M": 0,
+            "BUREAU_UTILISATION_BP": 2000,
+            "BUREAU_ENQUIRIES_6M": 1,
+            "VINTAGE_MONTHS": 70,
+        },
+    ),
+    (
+        "P17 thin-file strong with one HIGH fraud finding",
+        "D (knock-out)",
+        {
+            "VINTAGE_MONTHS": 65,
+            "ABB": 210_000_000,
+            "BOUNCE_COUNT": 0,
+            "CASH_DEPOSIT_SHARE": 800,
+            "MONTHS_COVERED": 12,
+            "DSCR": D("1.55"),
+            "BANK_TO_GST_RATIO": D("1.00"),
+            "FRAUD_HIGH_COUNT": 1,
+        },
+    ),
+    (
+        "P18 strong but KYC check could not run",
+        "INCONCLUSIVE",
+        {
+            "BUREAU_HISTORY_MONTHS": 72,
+            "BUREAU_SCORE": 780,
+            "BUREAU_DPD30_12M": 0,
+            "BUREAU_DPD90_24M": 0,
+            "BUREAU_UTILISATION_BP": 1500,
+            "BUREAU_ENQUIRIES_6M": 0,
+            "VINTAGE_MONTHS": 90,
+            "ABB": 220_000_000,
+            "BOUNCE_COUNT": 0,
+            "CASH_DEPOSIT_SHARE": 700,
+            "DSCR": D("1.70"),
+            "BANK_TO_GST_RATIO": D("1.00"),
+            "KYC_MATCH": None,
+        },
+    ),
 ]
 
 
@@ -234,7 +334,11 @@ def main() -> None:
     )
     grades: Counter[str] = Counter()
     for name, expected, values in PROFILES:
-        facts = {k: Fact(v) for k, v in {**BASE_CLEAN, **values}.items()}
+        merged = {
+            **BASE_CLEAN,
+            **values,
+        }  # a value of None removes the fact (e.g. a check that could not run)
+        facts = {k: Fact(v) for k, v in merged.items() if v is not None}
         r = score(loaded, facts)
         grades[r.grade] += 1
         caps = ",".join(c.cap_code for c in r.caps) or "-"
