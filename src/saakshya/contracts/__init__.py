@@ -7,7 +7,15 @@ Status: v0.1 IN PROGRESS. v1.0 freeze target Sun 6 Dec (W1-06).
 
 from __future__ import annotations
 
-from saakshya.contracts.agent_io import AgentError, AgentInput, Budget, LLMCallRecord
+from saakshya.contracts.agent_io import (
+    AgentContext,
+    AgentError,
+    AgentInput,
+    AgentOutput,
+    Budget,
+    LLMCallRecord,
+    LLMResult,
+)
 from saakshya.contracts.codes import (
     CLAIM_CODES,
     FINDING_CODES,
@@ -74,7 +82,16 @@ from saakshya.contracts.policy import (
     PolicyResult,
     PolicyRule,
 )
-from saakshya.contracts.ports import Clock, EvidenceResolver
+from saakshya.contracts.ports import (
+    AgentFn,
+    AgentWriter,
+    CaseReader,
+    Clock,
+    EvidenceResolver,
+    FormulaPort,
+    LLMPort,
+    PolicyEnginePort,
+)
 from saakshya.contracts.transactions import Transaction
 
 CONTRACT_VERSION = "0.1.0"
@@ -87,16 +104,21 @@ __all__ = [
     "METRIC_CODES",
     "OBJECTION_CODES",
     "RULE_CODES",
+    "AgentContext",
     "AgentError",
+    "AgentFn",
     "AgentInput",
     "AgentMessage",
     "AgentName",
+    "AgentOutput",
     "AgentStatus",
+    "AgentWriter",
     "BankStatement",
     "BlockerClass",
     "Budget",
     "BureauReport",
     "CaseId",
+    "CaseReader",
     "CaseStatus",
     "ChannelKind",
     "Clock",
@@ -117,11 +139,14 @@ __all__ = [
     "Finding",
     "FindingId",
     "FindingParamValue",
+    "FormulaPort",
     "GstReturn",
     "ItrReturn",
     "JobId",
     "KycPack",
     "LLMCallRecord",
+    "LLMPort",
+    "LLMResult",
     "LoanApplication",
     "MessageKind",
     "Metric",
@@ -137,6 +162,7 @@ __all__ = [
     "ParsedAmount",
     "ParsedEvId",
     "PolicyBundle",
+    "PolicyEnginePort",
     "PolicyOutcome",
     "PolicyParamValue",
     "PolicyResult",

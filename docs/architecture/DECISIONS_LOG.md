@@ -106,3 +106,38 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 14. **`Metric.period` is a plain `str` label** (e.g. `"2026-11"`, `"FY2026-27"`), not CCR-003
     item 7's richer `Period` type (kind/start/end/label) — that CCR is not pre-applied. Revisit
     once a `Period` contract is actually decided.
+
+## 2026-12-01 — W1-04 agent_io/ports completed
+
+15. **A second, narrower sequencing conflict found and resolved: `CaseReader.proposals()`.**
+    `LoanProposal` (proposal.py) does not exist yet — it is step 3, after agent_io/ports in the
+    reordered build. Every other read `CaseReader` names (`documents`, `transactions`, every
+    `parsed.py` type, `metrics`, `findings`, `objections`) is implemented. `proposals()` is
+    deferred, to be added once `proposal.py` exists, rather than invented with a placeholder
+    return type.
+
+16. **The `AgentContext`/`AgentFn` circular import is broken one-directionally, not with mutual
+    `TYPE_CHECKING` guards.** `agent_io.py`'s `AgentContext` needs `ports.py`'s Protocols
+    (`CaseReader`, `AgentWriter`, `Clock`, `LLMPort`, `EvidenceResolver`, `FormulaPort`,
+    `PolicyEnginePort`) only as type annotations — never introspected at runtime (it is a plain
+    `dataclass`, not a pydantic model) — so `agent_io.py` imports them under `TYPE_CHECKING`
+    only. `ports.py`'s `AgentFn` genuinely needs `agent_io.AgentContext`/`AgentInput`/
+    `AgentOutput` as a real `Callable[...]` alias, so `ports.py` imports `agent_io` directly.
+    One real edge, one type-only edge: no cycle, confirmed by `mypy --strict` (78 files) and
+    `lint-imports`.
+
+17. **`AgentContext` is a stdlib `dataclass`, not a pydantic `BaseModel`.** It aggregates
+    `Protocol` instances, which are structural/behavioural, not data to validate or serialise —
+    the same pattern `kernel/finance/_temp_types.py` uses for its own aggregate types.
+    "pydantic and the standard library only" permits this.
+
+18. **`LLMResult`'s field list is a minimal, PROVISIONAL best effort** (`text`, `call:
+    LLMCallRecord`), same reasoning as `LLMCallRecord` itself (entry 9): no field list is given
+    anywhere beyond the method's name and return type.
+
+19. **Every other `ports.py` method signature not given verbatim by the master (all of
+    `CaseReader`, `AgentWriter`, `PolicyEnginePort.evaluate`'s `facts` type,
+    `FormulaPort.compute`'s `inputs` type) is this module's own minimal design**, not an
+    architecture mandate, chosen to match the master's prose description with no more surface
+    area than the four record types (`Finding`/`Metric`/`Objection`/`AgentMessage`) and the
+    parsed-document types actually support today.

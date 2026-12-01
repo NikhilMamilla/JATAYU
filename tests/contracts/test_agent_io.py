@@ -4,8 +4,15 @@ from __future__ import annotations
 
 import pytest
 
-from saakshya.contracts.agent_io import AgentError, AgentInput, Budget, LLMCallRecord
-from saakshya.contracts.enums import AgentName
+from saakshya.contracts.agent_io import (
+    AgentError,
+    AgentInput,
+    AgentOutput,
+    Budget,
+    LLMCallRecord,
+    LLMResult,
+)
+from saakshya.contracts.enums import AgentName, AgentStatus
 
 pytestmark = pytest.mark.unit
 
@@ -91,6 +98,45 @@ def test_agent_input_rejects_unknown_field() -> None:
                 "policy_hash": _POLICY_HASH,
                 "budget": _budget().model_dump(),
                 "attempt": 1,
+                "extra": 1,
+            }
+        )
+
+
+def test_llm_result_round_trip() -> None:
+    call = LLMCallRecord(
+        prompt_id="cam_sentence_v1",
+        model_digest="sha256:" + "b" * 64,
+        tokens_in=10,
+        tokens_out=5,
+        duration_ms=200,
+    )
+    original = LLMResult(text="hello", call=call)
+    restored = LLMResult.model_validate_json(original.model_dump_json())
+    assert restored == original
+
+
+def test_agent_output_round_trip() -> None:
+    original = AgentOutput(
+        case_id=_CASE_ID,
+        run_id=_RUN_ID,
+        agent=AgentName.CASH_FLOW,
+        status=AgentStatus.OK,
+        duration_ms=120,
+    )
+    restored = AgentOutput.model_validate_json(original.model_dump_json())
+    assert restored == original
+
+
+def test_agent_output_rejects_unknown_field() -> None:
+    with pytest.raises(ValueError):
+        AgentOutput.model_validate(
+            {
+                "case_id": _CASE_ID,
+                "run_id": _RUN_ID,
+                "agent": AgentName.CASH_FLOW,
+                "status": AgentStatus.OK,
+                "duration_ms": 0,
                 "extra": 1,
             }
         )
