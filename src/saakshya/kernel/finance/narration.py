@@ -3,7 +3,8 @@
 Owner: Sathwik
 Allowed imports: the standard library (``re``, ``unicodedata``).
 Status: RULES v1, PARTIAL: cash, reversal/refund, loan disbursal, interest (Fri 4 Dec 2026);
-returned payments / bounces (Sat 5 Dec). EMI, salary and GST-payment rules follow (spike F4).
+returned payments / bounces (Sat 5 Dec); EMI (with SIP/insurance veto), salary, GST payment
+(Sun 6 Dec, spike F4). Precision/recall on the F4 corpus: docs/architecture/finance/spike_verdicts.md.
 
 Bank wording trap (returns): "I/W RTN" (inward clearing return) means a cheque the account holder
 ISSUED came back unpaid: the holder's own bounce. "O/W RTN" (outward clearing return) means a
@@ -89,6 +90,28 @@ OWN_PAYMENT_RETURN: Final = _rule(
     r"(?:\b(?:I/?W|INWARD)\s*(?:CLG\s*)?(?:CHQ\s*)?(?:RTN|RET|RETURN)\b"
     r"|\b(?:NACH|ECS|ACH|SI|MANDATE)\b)"
 )
+
+
+# ---- loan instalments (EMI). Mandate debits are also used for SIPs and insurance premiums, so an
+# investment/insurance word vetoes the match.
+EMI_DEBIT: Final = _rule(
+    r"\b(?:EMI|LOAN\s+(?:REPAY[A-Z]*|INST[A-Z]*|EMI|A/C|AC)|(?:NACH|ACH|ECS)\s*(?:DR|DEBIT)"
+    r"|SI\s+LOAN|INSTAL{1,2}MENT|TERM\s+LOAN)\b"
+)
+EMI_VETO: Final = _rule(
+    r"\b(?:SIP|MF|MUTUAL\s+FUNDS?|LIC|INSURANCE|PREMIUM|BSE\s*STAR|NPS|PPF|RD\s+INST[A-Z]*)\b"
+)
+SALARY: Final = _rule(
+    r"\b(?:SALARY|SALARIES|PAYROLL|WAGES|SAL\s+(?:CR|CREDIT|FOR|ADV|JAN|FEB|MAR|APR|MAY|JUN"
+    r"|JUL|AUG|SEP|OCT|NOV|DEC)|STIPEND)\b"
+)
+GST_PAYMENT: Final = _rule(r"\b(?:GST\s*(?:PMT|PAYMENT|CHALLAN|TAX|DEP)|GSTN|CPIN|CBIC\s+GST)\b")
+
+
+def is_emi(narration: str) -> bool:
+    """True if the narration looks like a loan instalment and not a SIP/insurance mandate."""
+    text = normalise_narration(narration)
+    return bool(EMI_DEBIT.search(text)) and not EMI_VETO.search(text)
 
 
 def is_return(narration: str) -> bool:

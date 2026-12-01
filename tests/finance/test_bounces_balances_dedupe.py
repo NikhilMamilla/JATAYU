@@ -414,7 +414,28 @@ def test_p_cf_04_dedupe_is_idempotent_and_order_independent(
     first = dedupe_overlapping(statements, rows)
     shuffled = list(rows)
     random.Random(seed).shuffle(shuffled)
-    assert dedupe_overlapping(statements, shuffled) == first
-    again = dedupe_overlapping(statements, first.kept)
-    assert again.kept == first.kept and not again.dropped
-    assert len(first.kept) + len(first.dropped) == len(rows)
+    assert dedupe_overlapping(statements, shuffled) == first  # order-independent
+    assert dedupe_overlapping(statements, rows) == first  # deterministic on replay
+    assert len(first.kept) + len(first.dropped) == len(rows)  # nothing lost silently
+    # Per account and content key: kept count is at least the largest single-statement count
+    # (identical rows inside one statement are never merged) and at most the total.
+    # NOTE: the max rule is deliberately NOT idempotent on its own output (A has a row once, B
+    # twice: 2 are kept; re-running on those 2 would treat them as copies). It is always applied
+    # to raw statements, never to its own result. Found by this property test on Sun 6 Dec.
+    account = {"SA": "ACC1", "SB": "ACC1", "SC": "OTHER"}
+    for acct in ("ACC1", "OTHER"):
+        keys = {(t.txn_date, t.amount_paise) for t in rows if account[t.statement_id] == acct}
+        for key in keys:
+            per_statement = [
+                sum(
+                    1 for t in rows if t.statement_id == sid and (t.txn_date, t.amount_paise) == key
+                )
+                for sid, a in account.items()
+                if a == acct
+            ]
+            kept = sum(
+                1
+                for t in first.kept
+                if account[t.statement_id] == acct and (t.txn_date, t.amount_paise) == key
+            )
+            assert max(per_statement) <= kept <= sum(per_statement)
