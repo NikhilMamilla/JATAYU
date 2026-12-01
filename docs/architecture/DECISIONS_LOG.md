@@ -51,3 +51,27 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
    `TxnId` was added to `ids.py` (not in the master's explicit ids.py list, #1) because
    `Transaction` needs it and nothing else defines it; given the same UUID treatment as
    `CaseId`/`DocId`/`RunId`/`JobId`.
+
+7. **`agent_io.py`/`ports.py` are only partially implemented in this layer — a real sequencing
+   conflict, flagged rather than silently resolved.** The approved build order is "leaf files,
+   then evidence/documents/transactions, then agent_io/ports, then the rest" — placing agent_io/
+   ports *before* `metrics.py`, `findings.py`, `objections.py`, `messages.py`, `policy.py`.
+   But architecture.md 5.8's `AgentOutput` needs `findings[]: Finding`, `metrics[]: Metric`,
+   `objections[]: Objection`, `messages[]: AgentMessage`, and `ports.py`'s `CaseReader`/
+   `AgentWriter`/`PolicyEnginePort`/`FormulaPort` need those same types in their method
+   signatures — none of which exist yet in this order. Implemented now, with no forward
+   dependency: `agent_io.py`'s `Budget`, `AgentError`, `LLMCallRecord`, `AgentInput`; `ports.py`'s
+   `Clock` and `EvidenceResolver` (the latter needs only `Evidence`, already built). Deferred:
+   `AgentOutput`, `AgentContext`, `CaseReader`, `AgentWriter`, `LLMPort`, `PolicyEnginePort`,
+   `FormulaPort`, `AgentFn` — these need "the rest" to exist first, or the approved order needs
+   Nikhil's explicit override.
+
+8. **`max_wall_s` on `Budget` is `int` seconds, not `float`.** `test_no_float.py` forbids
+   `float` anywhere in `contracts/`/`kernel/`, not only in explicitly-money-named fields
+   (architecture.md 5.6's rule is blanket, matching existing config convention, e.g.
+   `config/app.yaml`'s `*_timeout_s: int` keys).
+
+9. **`LLMCallRecord`'s field list is a minimal, PROVISIONAL best effort.** No field list for it
+   is given anywhere beyond the type's name (master.md 7.2 #12). Fields chosen from the project's
+   own stated goals only (pinned model digest for deterministic replay, token/duration
+   accounting): `prompt_id`, `model_digest`, `tokens_in`, `tokens_out`, `duration_ms`.

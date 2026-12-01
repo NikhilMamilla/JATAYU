@@ -7,6 +7,7 @@ Status: v0.1 IN PROGRESS. v1.0 freeze target Sun 6 Dec (W1-06).
 
 from __future__ import annotations
 
+from saakshya.contracts.agent_io import AgentError, AgentInput, Budget, LLMCallRecord
 from saakshya.contracts.codes import (
     CLAIM_CODES,
     FINDING_CODES,
@@ -58,6 +59,7 @@ from saakshya.contracts.parsed import (
     LoanApplication,
     UdyamRecord,
 )
+from saakshya.contracts.ports import Clock, EvidenceResolver
 from saakshya.contracts.transactions import Transaction
 
 CONTRACT_VERSION = "0.1.0"
@@ -70,14 +72,18 @@ __all__ = [
     "METRIC_CODES",
     "OBJECTION_CODES",
     "RULE_CODES",
+    "AgentError",
+    "AgentInput",
     "AgentName",
     "AgentStatus",
     "BankStatement",
     "BlockerClass",
+    "Budget",
     "BureauReport",
     "CaseId",
     "CaseStatus",
     "ChannelKind",
+    "Clock",
     "CodeKind",
     "DecisionKind",
     "DocId",
@@ -88,6 +94,7 @@ __all__ = [
     "Evidence",
     "EvidenceId",
     "EvidenceKind",
+    "EvidenceResolver",
     "ExtractionSource",
     "FactBasis",
     "FinancialStatements",
@@ -95,6 +102,7 @@ __all__ = [
     "ItrReturn",
     "JobId",
     "KycPack",
+    "LLMCallRecord",
     "LoanApplication",
     "MessageKind",
     "MetricStatus",
