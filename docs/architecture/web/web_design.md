@@ -62,7 +62,7 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
 
-## 6. Accessibility basics (built)
+## 6. Accessibility basics (built; not yet checked with a screen reader or a contrast tool)
 Semantic headings per page; every input has a `<label>`; visible focus ring (`:focus-visible`, 3 px); status chips carry words, not
 just colour; text/background contrast from a dark-on-light palette; `aria-live` regions for loading, errors and the API status;
 tables use `<caption>` and `scope="col"`; everything is reachable with the keyboard (native links and buttons only).
@@ -76,7 +76,8 @@ financial figure.
 Vite listens on `0.0.0.0:5173` in the container (published to `127.0.0.1:5173`) and proxies `/api` to `VITE_API_PROXY_TARGET`
 (`http://api:8000` in compose). File watching works through the bind mount **without polling** when the repo lives on the WSL2 Linux
 filesystem; `VITE_USE_POLLING=1` is the switch for machines where it does not (e.g. a repo under `/mnt/c`). API types are generated
-from the API's OpenAPI snapshot (`npm run gen:api`, spike R3).
+from the API's OpenAPI snapshot (`npm run gen:api`, spike R3). `npm run build` (review note R-2) type-checks and writes `web/dist/`
+(git-ignored; checked 1 Dec: 32 modules, 273 kB JS); serving a static build is not part of Week 1.
 
 ## 9. Tests (vitest, `npm run test`)
 T-UI-01 formatInr table; T-UI-02 error table complete; T-UI-03..08 client (token header only, envelope mapping, sign-out on expired
