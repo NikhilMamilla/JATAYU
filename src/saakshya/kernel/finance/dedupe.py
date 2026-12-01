@@ -20,8 +20,8 @@ from dataclasses import dataclass
 from datetime import date
 from types import MappingProxyType
 
+from saakshya.kernel.finance._temp_types import BankTxn, StatementMeta, canonical_order
 from saakshya.kernel.finance.numeric import FinanceInputError
-from saakshya.kernel.finance.transactions import BankTxn, StatementMeta, canonical_order
 
 ContentKey = tuple[date, str, int, int | None, str, str | None]
 

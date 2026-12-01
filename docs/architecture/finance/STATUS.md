@@ -33,7 +33,7 @@ Last updated: 1 Dec 2026. All work recorded here was done on 1 Dec 2026, ahead o
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
-| `src/saakshya/kernel/finance/transactions.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
+| `src/saakshya/kernel/finance/_temp_types.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
 | `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
 | `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |

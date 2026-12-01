@@ -28,6 +28,7 @@ from enum import StrEnum
 from typing import Final, Literal
 
 from saakshya.kernel.finance import narration
+from saakshya.kernel.finance._temp_types import BankTxn, canonical_order
 from saakshya.kernel.finance.numeric import (
     FinanceInputError,
     Inconclusive,
@@ -35,7 +36,6 @@ from saakshya.kernel.finance.numeric import (
     ensure_int_in_range,
 )
 from saakshya.kernel.finance.periods import Period, coverage_of, range_period
-from saakshya.kernel.finance.transactions import BankTxn, canonical_order
 
 BOUNCE_VERSION: Final = 1
 MAX_LOOKBACK_MONTHS: Final = 60

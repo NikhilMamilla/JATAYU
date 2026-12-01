@@ -13,6 +13,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from saakshya.kernel.finance import narration as n
+from saakshya.kernel.finance._temp_types import BankTxn, StatementMeta
 from saakshya.kernel.finance.balances import average_daily_balance
 from saakshya.kernel.finance.bounces import ReturnKind, bounce_count, bounce_events
 from saakshya.kernel.finance.dedupe import dedupe_overlapping
@@ -22,7 +23,6 @@ from saakshya.kernel.finance.numeric import (
     Inconclusive,
     InconclusiveReason,
 )
-from saakshya.kernel.finance.transactions import BankTxn, StatementMeta
 
 pytestmark = pytest.mark.unit
 RS = 100

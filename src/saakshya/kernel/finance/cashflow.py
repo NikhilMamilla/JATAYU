@@ -21,9 +21,9 @@ from types import MappingProxyType
 from typing import Final
 
 from saakshya.kernel.finance import narration
+from saakshya.kernel.finance._temp_types import BankTxn, canonical_order
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, share_bps
 from saakshya.kernel.finance.periods import Period, coverage_of, month_period_of
-from saakshya.kernel.finance.transactions import BankTxn, canonical_order
 
 CLASSIFY_VERSION: Final = 1
 REVERSAL_LOOKBACK_DAYS: Final = 30

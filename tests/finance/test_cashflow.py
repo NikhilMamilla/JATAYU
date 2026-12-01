@@ -12,6 +12,7 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
+from saakshya.kernel.finance._temp_types import BankTxn
 from saakshya.kernel.finance.cashflow import (
     CreditClass,
     cash_deposit_share,
@@ -27,7 +28,6 @@ from saakshya.kernel.finance.numeric import (
     InconclusiveReason,
 )
 from saakshya.kernel.finance.periods import month_period, range_period
-from saakshya.kernel.finance.transactions import BankTxn
 
 pytestmark = pytest.mark.unit
 

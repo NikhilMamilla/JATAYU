@@ -21,7 +21,7 @@ All numbers below come from real runs inside the pinned dev container; nothing p
 | `kernel/finance/amortisation.py` | `EMI_AMORT`, `MAX_PRINCIPAL_FOR_EMI` in exact rational maths (EMI rounded up, principal down) |
 | `kernel/finance/registry.py` | formula catalogue and `calc()` (skeleton until contracts define `FormulaPort`) |
 | `kernel/finance/periods.py` | calendar months, Indian FY and quarters (QRMP), coverage (full / partial / gap months) |
-| `kernel/finance/transactions.py` | `BankTxn`, `StatementMeta` (local stand-ins following CCR-003), canonical ordering |
+| `kernel/finance/_temp_types.py` | `BankTxn`, `StatementMeta` (local stand-ins following CCR-003), canonical ordering |
 | `kernel/finance/narration.py` | rules v1: cash, reversal, loan disbursal, interest, returns/bounces, EMI (SIP/insurance veto), salary, GST payment |
 | `kernel/finance/cashflow.py` | credit classification (rules 1-6 with reason codes), monthly and range flows, cash deposit share |
 | `kernel/finance/bounces.py` | return events and `BOUNCE_COUNT` (own vs received cheques, ambiguous count) |

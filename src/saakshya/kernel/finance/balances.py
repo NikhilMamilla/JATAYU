@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, Literal
 
+from saakshya.kernel.finance._temp_types import BankTxn, StatementMeta, canonical_order
 from saakshya.kernel.finance.dedupe import index_statements
 from saakshya.kernel.finance.numeric import (
     MAX_PAISE,
@@ -38,7 +39,6 @@ from saakshya.kernel.finance.numeric import (
     InconclusiveReason,
     div_round_half_up,
 )
-from saakshya.kernel.finance.transactions import BankTxn, StatementMeta, canonical_order
 
 ABB_VERSION: Final = 1
 BalanceSource = Literal["STATED", "DERIVED"]

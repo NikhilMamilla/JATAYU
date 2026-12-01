@@ -1,10 +1,11 @@
-"""kernel.finance.transactions: the kernel's view of one bank-statement row.
+# TEMP: delete when contracts.transaction is used (decision by Nikhil, 1 Dec 2026).
+"""kernel.finance._temp_types: the kernel's view of one bank-statement row.
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.numeric``.
-Status: LOCAL STAND-IN (1 Dec 2026). Fields follow CCR-003 item 3.1. When contracts v0.1
-defines ``Transaction``, a thin adapter builds ``BankTxn`` from it (or this type is replaced);
-the calculators do not change.
+Status: TEMPORARY (1 Dec 2026). Fields follow CCR-003 item 3.1. When contracts v0.1
+defines ``Transaction``, this module is deleted and the calculators use the contract type
+(decision by Nikhil, 1 Dec 2026).
 
 Contract-level validation (amount > 0, INR only, known direction) happens upstream in the
 contract validators; a violation reaching the kernel is a programmer error (FinanceInputError).
