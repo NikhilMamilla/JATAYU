@@ -1,13 +1,13 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: Sat 5 Dec 2026, Checkpoint 2 (work done on 1 Dec, ahead of plan).
+Last updated: Sun 6 Dec 2026, end of Week 1 (work done on 1 Dec, ahead of plan).
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
 |---|---|---|---|
 | Phase A: repo, branch, `make doctor`, `make check` | Tue 1 Dec | DONE | branch `feat/sathwik-finance-fraud`; doctor "ALL PINNED PACKAGES MATCH", `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`; check: ruff/mypy/import-linter green, 3 passed |
 | `spikes/sathwik/ENV.md` (machine + Docker GPU test) | Tue 1 Dec | DONE | GPU test works in Docker (RTX 3050 Ti, 4 GB VRAM) |
-| CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE (final from requester side; Nikhil's decisions PENDING) | `docs/contracts/requests/CCR-003-finance-recon.md`, items 1-18 |
+| CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE (final from requester side; Nikhil's decisions PENDING) | `docs/contracts/requests/CCR-003-finance-recon.md`, items 1-19 |
 | `kernel/finance/numeric.py` | Wed 2 Dec | DONE | 100 % line and branch coverage (178 stmts, 58 branches) |
 | Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
 | `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | DONE | 161 finance tests passed; 100 % line+branch on numeric, amortisation, registry |
@@ -18,11 +18,13 @@ Last updated: Sat 5 Dec 2026, Checkpoint 2 (work done on 1 Dec, ahead of plan).
 | Cash-Flow design note + first calculators | Sat 5 Dec (Checkpoint 2) | DONE | `cashflow_design.md` v1.0; calculators: monthly flows, turnover classification, cash share, bounce count, ABB, overlap de-duplication |
 | Spike F2 cycle search | Fri 4 Dec | DONE | own budgeted DFS chosen (`spike_verdicts.md` F2) |
 | Spike F5 periods | Fri 4 Dec | DONE | `kernel/finance/periods.py`, T-PER-01..13, P-PER-01..02 |
-| Spikes F3, F4 | Sat-Sun | PLANNED | F4 partially started: narration rules v1 (cash, reversal, loan disbursal, interest) |
+| Spike F3 party matching | Sun 6 Dec | DONE | 109 labelled pairs; v2 canonicalisation; EXACT = identical canonical names (`spike_verdicts.md` F3) |
+| Spike F4 narration rules | Sun 6 Dec | DONE | 73 positive / 71 negative strings, 7 rules; 2 false matches recorded (`spike_verdicts.md` F4) |
 | Benchmark design | Sat 5 Dec | DONE | `docs/architecture/benchmarks/benchmark_design.md` v1.0 |
-| Benchmark scoring function | Sun 6 Dec | PLANNED | |
-| Agent stubs (after contracts v1.0) | Sun 6 Dec | PLANNED | |
-| Week 1 report | Sun 6 Dec | PLANNED | |
+| Benchmark scoring function | Sun 6 Dec | DONE | `benchmarks/accuracy/scoring.py`, T-SCORE-01..15, 100 % line+branch |
+| Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | BLOCKED | contracts v0.1/v1.0 not published on any branch at last fetch (Sun 6 Dec) |
+| Agent stubs (after contracts v1.0) | Sun 6 Dec | BLOCKED | need contract `AgentOutput`; agent harness (`orchestrator/harness.py`) also not published |
+| Week 1 report | Sun 6 Dec | DONE | `WEEK1_REPORT.md` |
 
 ## Modules
 | File | Status | Evidence |
@@ -32,15 +34,15 @@ Last updated: Sat 5 Dec 2026, Checkpoint 2 (work done on 1 Dec, ahead of plan).
 | `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
 | `src/saakshya/kernel/finance/transactions.py` | DONE (local stand-in) | `BankTxn` per CCR-003 item 3.1; adapter to contract `Transaction` after v0.1 |
-| `src/saakshya/kernel/finance/narration.py` | PARTIAL (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces; T-NAR-01..05, P-NAR-01; EMI/salary/GST rules pending (F4) |
+| `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
 | `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
 | `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |
 | `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
 | `src/saakshya/kernel/finance/periods.py` | DONE | T-PER-01..13, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
-| `src/saakshya/agents/cash_flow/agent.py` | PLANNED (stub after v1.0) | |
-| `src/saakshya/agents/fraud/agent.py` | PLANNED (stub after v1.0) | |
-| `benchmarks/accuracy/scoring.py` | PLANNED (Sun 6 Dec; design done) | |
+| `src/saakshya/agents/cash_flow/agent.py` | BLOCKED (stub needs contracts v1.0) | |
+| `src/saakshya/agents/fraud/agent.py` | BLOCKED (stub needs contracts v1.0) | |
+| `benchmarks/accuracy/scoring.py` | DONE | T-SCORE-01..15; 100 % line+branch; hold-out seeds refused without permission |
 | `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
 
 ## Spikes
@@ -48,8 +50,8 @@ Last updated: Sat 5 Dec 2026, Checkpoint 2 (work done on 1 Dec, ahead of plan).
 |---|---|---|
 | F1 Decimal and paise | DONE | exact `Fraction` for amortisation (EMI up, principal down); Decimal 4 dp half-even for ratios; inverse grid clean |
 | F2 Cycle search | DONE | own bounded DFS (deterministic order, op budget); networkx not budgetable (one next() ran 20.1 s), order changes with insertion order |
-| F3 Fuzzy matching | PLANNED | |
-| F4 Narration rules | PLANNED | |
+| F3 Fuzzy matching | DONE | v2 canonical names (firm-type words kept); EXACT = identical canonical; POSSIBLE >= 8500 bp (91 % recall) |
+| F4 Narration rules | DONE | 7 rules; 0 misses, 2 false matches on 144 strings (same-author corpus: optimistic) |
 | F5 Period maths | DONE | periods.py + tests; edge table in recon_design.md 8.1 |
 
 ## Assumptions taken while waiting for answers (section 19 questions)
@@ -85,7 +87,13 @@ Note: the draft name `inward_return_count` was renamed to `received_return_count
 |---|---|---|
 | F1 inverse check | brief says `MAX_PRINCIPAL_FOR_EMI(EMI_AMORT(P)) <= P`; it is reversed (result is >= P). Structuring relies on `EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E` | finance_design.md 2.3 |
 | F1 Decimal precision | 50-digit Decimal is not exact enough for EMI ceilings; exact Fraction used | spike_verdicts.md F1 |
+| F3 party matching | brief proposes dropping firm-type words (TRADERS, ENTERPRISES) for matching; that merged 3 different-firm pairs, so they are kept | spike_verdicts.md F3; CCR-003 item 19 |
 | De-duplication of overlapping statements | brief says "dedupe by transaction ev id", but ev ids contain the document hash, so the same transaction in two statements has two ids; a content key is used | finance_design.md section 4; CCR-003 item 17 |
+
+## Findings from property tests
+| Date | Test | Finding | Action |
+|---|---|---|---|
+| Sun 6 Dec | P-CF-04 | the de-duplication max rule is not idempotent on its own output (intermittent failure: A has a row once, B twice) | property corrected to the true invariants; design note updated; the function is only ever applied to raw statements |
 
 ## Skipped tests
 None.

@@ -280,7 +280,7 @@ Planned (golden values are the worked examples above; every module also gets the
 | P-CF-01 | shuffled input gives identical output | every calculator |
 | P-CF-02 | monthly values sum to the range value | flows |
 | P-CF-03 | running a calculator twice gives the same result (idempotence) | every calculator |
-| P-CF-04 | de-duplication is idempotent and order-independent | dedup |
+| P-CF-04 | de-duplication is order-independent and deterministic; per content key the kept count is between the largest single-statement count and the total. (It is deliberately NOT idempotent on its own output: the max rule would treat the kept copies as duplicates. It is always applied to raw statements. Found by the property test, Sun 6 Dec.) | dedup |
 
 ## 7. Open questions
 | Id | For | Question | My proposal |

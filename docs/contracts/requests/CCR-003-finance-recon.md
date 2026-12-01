@@ -266,6 +266,8 @@ cashflow:
 ```
 Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes `CASH_DEPOSIT_SHARE` as a metric, and "how much cash is too much" is a lending-policy limit, so it belongs in Saket's policy file, not in detection config.
 
+**Item 19 (added Sun 6 Dec after spike F3):** drop `recon.party_exact_score_bp`. EXACT now means "identical canonical names", not "score >= 9500": in F3 a different-party pair scored 9629 (`ARUNA` vs `KARUNA TEXTILES`), so a score alone is not safe for merging graph nodes. `recon.party_possible_score_bp: 8500` stays. `PartyMatch.method` gains the value `CANONICAL_EQUAL`. Firm-type words (TRADERS, ENTERPRISES) are kept in canonical names (dropping them merged 3 different-firm pairs in F3).
+
 ## 12. Interface needs from others
 - **Hansika:** (a) exactly what `party_key` normalisation she applies (I apply a second canonicalisation on top and must not undo hers); (b) whether her parsers fill `channel`, `instrument_ref`, `reversal_of`, `value_date`, `seq`; (c) if she derives any EMI/bounce/cash flags, the rule list (so we do not have two conflicting rule sets); (d) GST/ITR/financial field names and how she labels periods (QRMP quarters especially).
 - **Saket:** (a) confirm the fact codes Policy reads: `DSCR`, `BOUNCE_COUNT`, `ABB`, `CASH_DEPOSIT_SHARE`, `BANK_TO_GST_RATIO` (and that `DSCR_BANK_PROXY` must never satisfy a `DSCR` rule); (b) confirm the `FormulaPort` request shapes in item 9; (c) the intended consequence: a HARD DSCR rule with `DSCR` INCONCLUSIVE evaluates UNKNOWN and therefore blocks. I believe this is correct and want it written in both our notes.
@@ -306,3 +308,4 @@ _Pending._
 | 16 `Metric.params` and excluded ids | | |
 | 17 content-key de-duplication (fields only) | | |
 | 18 pro-forma DSCR (with Saket) | | |
+| 19 EXACT party match = identical canonical names | | |

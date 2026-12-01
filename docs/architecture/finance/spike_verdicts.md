@@ -81,5 +81,54 @@ Own DFS: for each start node in sorted order, depth-first over sorted neighbours
 
 **Still unverified.** Behaviour on real-shaped transaction graphs (Nikhil's fixtures, not yet published); the SCC optimisation; the timings on other machines (the budget is in operations, so the results are identical everywhere, only the wall time differs).
 
-## F3-F5
-F5 (periods) is implemented as `kernel/finance/periods.py` with tests (`tests/finance/test_periods.py`); its edge-case table is in the recon design note section 8.1. F3 and F4: see STATUS.md.
+## F3 Fuzzy party matching (run Sun 6 Dec 2026): DONE
+**Question.** With the standard library only, how should counterparty names be canonicalised and scored, and which thresholds give EXACT (merge in the graph) and POSSIBLE (report only)?
+
+**Method.** `spikes/sathwik/f3_party_match/f3_party_match.py`: 109 hand-written **synthetic** name pairs (56 same party: suffixes, honorifics, word order, typos, spellings, UPI handles, references; 53 different parties with similar names, including "same name, different firm type"). Score = max(difflib matching ratio, token Jaccard) on canonical names, integer basis points (no float). Two canonicalisations compared:
+- v1 (the brief's proposal): drop honorifics, legal words AND firm-type words (TRADERS, ENTERPRISES, TRADING), abbreviations expanded, references/UPI domains/IFSC removed, tokens sorted.
+- v2: keep firm-type words; drop only legal-form words (PVT, LTD, LLP, CO, COMPANY, THE, AND); one spelling for SRI/SHRI/SREE/SHREE; singular == plural (simple suffix rule).
+
+**Results.**
+| Measure | v1 | v2 |
+|---|---|---|
+| Different firms with IDENTICAL canonical names (wrong merge) | **3** (`SRI LAKSHMI ENTERPRISES`/`SRI LAKSHMI TRADERS`, `SHREE GANESH TRADERS`/`SHREE GANESH ENTERPRISES`, `GUPTA TRADERS`/`GUPTA TRADING CO`) | **0** |
+| Same party with identical canonical names | 21/56 | 31/56 |
+| Score >= 9500: TP / FP | 41 / 4 | 44 / 1 |
+| Score >= 9000: TP / FP | 46 / 10 | 49 / 8 |
+| Score >= 8500: TP / FP (precision, recall) | 48 / 17 (73.8 %, 85.7 %) | 51 / 16 (76.1 %, 91.0 %) |
+| Deterministic (second pass identical) | yes | yes |
+v2 misses even as POSSIBLE (< 8500): `ravikumar@okhdfcbank` vs `RAVI KUMAR` (joined name in a UPI handle, 5263), `KAVYA MEDICALS` vs `KAVYA MEDICALS AND GENERAL STORES` (6500), `NAVEEN KUMAR REDDY` vs `NAVEEN REDDY` (8000), `ASHOK SPARES` vs `ASHOK SPARE PARTS` (8148), `VIJAYA DAIRY` vs `VIJAYA DAIRY FARM` (8275).
+High-scoring different parties under v2: `ARUNA`/`KARUNA TEXTILES` 9629, `SHAKTI`/`SHANTI TEXTILES` 9285, `RAJESH`/`RAKESH SHARMA` 9230, `PATEL`/`PATIL MOTORS` 9090.
+
+**Verdict.**
+1. Use **v2** canonicalisation. **Correction to the brief:** dropping firm-type words (TRADERS, ENTERPRISES) "for matching only" merges different firms with identical canonical names; they are kept.
+2. **EXACT = identical canonical names** (not "score >= 9500"): a high score alone is not safe to merge (ARUNA vs KARUNA scores 9629). Only EXACT merges graph nodes. On this set: 0 wrong merges.
+3. **POSSIBLE = score >= 8500** (`recon.party_possible_score_bp: 8500` stays): 91 % recall; the 16 different-party pairs it lets through only produce LOW `POSSIBLE_SAME_PARTY` findings and capped "possible" cycles, never merges. Recall is preferred here because name variants are exactly how circular trading hides (architecture failure mode 6).
+4. CCR-003 item 19 records the config change (`recon.party_exact_score_bp` is no longer needed).
+5. Week 2: compare de-spaced strings too (fixes `RAVIKUMAR` vs `RAVI KUMAR`); measure on the generator's names.
+
+**Still unverified.** Real bank counterparty strings; the generator's name variants; 109 pairs written by the same person who wrote the matcher (optimistic).
+
+## F4 Narration rules (run Sun 6 Dec 2026): DONE
+**Question.** Precision and recall of the rule lists, including false-friend traps.
+
+**Method.** `spikes/sathwik/f4_narration/f4_narration_rules.py` evaluates the kernel rules (`kernel/finance/narration.py`) on a hand-written synthetic corpus of **73 positive and 71 negative strings** over 7 rules. New rules added for this spike: EMI (with a veto for SIP / mutual fund / insurance / LIC mandates), SALARY, GST_PAYMENT.
+
+**Results.**
+| Rule | TP | FN | FP | TN |
+|---|---|---|---|---|
+| CASH | 10 | 0 | 0 | 10 |
+| BOUNCE (return) | 12 | 0 | 0 | 10 |
+| EMI | 11 | 0 | 0 | 11 |
+| SALARY | 10 | 0 | 0 | 10 |
+| REVERSAL | 10 | 0 | 1 | 9 |
+| GST_PAYMENT | 10 | 0 | 0 | 10 |
+| LOAN_DISBURSAL | 10 | 0 | 1 | 9 |
+False matches: `REV SEMINAR` (REVERSAL: "REV" is also short for reverend/revenue) and `PRE DISBURSAL DOC FEE` (LOAN_DISBURSAL). Both are contained by how the rules are used: a REVERSAL narration excludes a credit only when a matching earlier debit exists, and LOAN_DISBURSAL is applied to credits only (a fee is a debit).
+
+**Verdict.** Rules v1 adopted, unchanged after the run (not tuned to the two failures, to avoid overfitting a small corpus). Known ambiguities recorded: "REV" abbreviation, NACH mandates used for SIPs/insurance (handled by the veto), "I/W" vs "O/W" return wording (finance design 2.10).
+
+**Still unverified / caveat.** The corpus and the rules were written by the same person, so these numbers are optimistic; the honest test is the generator's narration vocabulary (requested from Nikhil, CCR-003 item 12) and, later, real statements. Tested on synthetic text only.
+
+## F5 Period maths: DONE (Fri 4 Dec)
+Implemented as `kernel/finance/periods.py` with tests (`tests/finance/test_periods.py`, T-PER-01..13, P-PER-01..02); edge-case table in the recon design note section 8.1.
