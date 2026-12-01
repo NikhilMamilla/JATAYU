@@ -31,7 +31,13 @@ Open http://127.0.0.1:5173 and sign in with `officer1` and the password printed 
 The footer shows "API: reachable" when the proxy path works. Stop with Ctrl+C in both terminals.
 If hot reload does not pick up edits (repo under `/mnt/c`, for example), add `-e VITE_USE_POLLING=1` to the web command.
 
+## Production build check
+`docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm web run build` type-checks and writes
+`web/dist/` (git-ignored, never committed). Serving the build is not part of Week 1.
+
 ## Rules
+- Run the Python tests only inside the dev container (Python 3.12); on a host Python 3.13 the OpenAPI snapshot test fails
+  because the 422 reason phrase changed.
 - Exact versions only; every dependency is recorded in `docs/architecture/web/web_dependencies.md` before it is added.
 - Never `npm install <pkg>` to try something; never commit `node_modules` or `dist`; `package-lock.json` IS committed.
 - No `dangerouslySetInnerHTML`, no third-party scripts/fonts/CDNs, no `any` without a comment.
