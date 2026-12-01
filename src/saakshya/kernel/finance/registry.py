@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library and ``kernel.finance.*``.
-Status: SKELETON (Wed 2 Dec 2026). ``calc`` works for the formulas implemented so far, with a
+Status: SKELETON (1 Dec 2026). ``calc`` works for the formulas implemented so far, with a
 LOCAL ``FormulaResult`` stand-in. When contracts v0.1 defines ``FormulaPort`` / ``FormulaResult``
 (CCR-003 item 9), a thin adapter maps this result onto the contract type; formula ids and
 versions stay as they are here.
