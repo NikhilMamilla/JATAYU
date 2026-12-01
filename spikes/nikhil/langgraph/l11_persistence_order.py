@@ -73,8 +73,15 @@ def log(path: str, event: str, **fields) -> None:
 class ProbeSaver(AsyncSqliteSaver):
     """AsyncSqliteSaver that records the two calls that race in issue #8039."""
 
-    def __init__(self, conn, timeline: str, *, writes_delay: float = 0.0,
-                 put_delay: float = 0.0, crash_on_open_write: bool = False) -> None:
+    def __init__(
+        self,
+        conn,
+        timeline: str,
+        *,
+        writes_delay: float = 0.0,
+        put_delay: float = 0.0,
+        crash_on_open_write: bool = False,
+    ) -> None:
         super().__init__(conn)
         self._timeline = timeline
         self._writes_delay = writes_delay
@@ -95,8 +102,7 @@ class ProbeSaver(AsyncSqliteSaver):
 
     async def aput(self, config, checkpoint, metadata, new_versions):
         open_now = sorted(self._open)
-        log(self._timeline, "put:enter", step=(metadata or {}).get("step"),
-            open_writes=open_now)
+        log(self._timeline, "put:enter", step=(metadata or {}).get("step"), open_writes=open_now)
         if self._crash_on_open_write and open_now:
             log(self._timeline, "put:crash", open_writes=open_now)
             os.kill(os.getpid(), signal.SIGKILL)  # no commit, no cleanup
@@ -126,6 +132,7 @@ def build(workdir: str, saver):
         def _node(state: dict) -> dict:
             record_effect(workdir, name)  # the side effect that must not duplicate
             return {"sent": state["sent"] + 1, "log": [name]}
+
         return _node
 
     def cont(state: dict) -> str:
@@ -141,13 +148,24 @@ def build(workdir: str, saver):
     return g.compile(checkpointer=saver)
 
 
-async def drive(workdir: str, *, timeline: str, writes_delay: float = 0.0,
-                put_delay: float = 0.0, crash_on_open_write: bool = False,
-                resume: bool = False) -> int:
+async def drive(
+    workdir: str,
+    *,
+    timeline: str,
+    writes_delay: float = 0.0,
+    put_delay: float = 0.0,
+    crash_on_open_write: bool = False,
+    resume: bool = False,
+) -> int:
     conn = await aiosqlite.connect(os.path.join(workdir, "state.db"))
     try:
-        saver = ProbeSaver(conn, timeline, writes_delay=writes_delay,
-                           put_delay=put_delay, crash_on_open_write=crash_on_open_write)
+        saver = ProbeSaver(
+            conn,
+            timeline,
+            writes_delay=writes_delay,
+            put_delay=put_delay,
+            crash_on_open_write=crash_on_open_write,
+        )
         # 3.1.3 exposes only the sync setup(); it talks to aiosqlite's own thread,
         # so it must not be invoked on the event-loop thread.
         if inspect.iscoroutinefunction(saver.setup):
@@ -156,8 +174,7 @@ async def drive(workdir: str, *, timeline: str, writes_delay: float = 0.0,
             await asyncio.get_running_loop().run_in_executor(None, saver.setup)
         graph = build(workdir, saver)
         cfg = {"configurable": {"thread_id": "t1"}}
-        await graph.ainvoke(None if resume else {"sent": 0, "log": []}, cfg,
-                            durability="sync")
+        await graph.ainvoke(None if resume else {"sent": 0, "log": []}, cfg, durability="sync")
     finally:
         await conn.close()
     return 0
@@ -209,14 +226,15 @@ def db_snapshot(workdir: str) -> dict:
         return {"exists": False}
     con = sqlite3.connect(db)
     try:
-        tables = {r[0] for r in con.execute(
-            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        tables = {
+            r[0]
+            for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()
+        }
         out: dict = {"exists": True, "tables": sorted(tables)}
         if "checkpoints" in tables:
             out["checkpoints"] = con.execute("SELECT count(*) FROM checkpoints").fetchone()[0]
         if "checkpoint_writes" in tables:
-            out["write_rows"] = con.execute(
-                "SELECT count(*) FROM checkpoint_writes").fetchone()[0]
+            out["write_rows"] = con.execute("SELECT count(*) FROM checkpoint_writes").fetchone()[0]
         out["integrity"] = con.execute("PRAGMA integrity_check").fetchone()[0]
         return out
     finally:
@@ -226,7 +244,10 @@ def db_snapshot(workdir: str) -> dict:
 def run_child(workdir: str, **kwargs) -> subprocess.CompletedProcess:
     return subprocess.run(
         [sys.executable, os.path.abspath(__file__), "--child", workdir, json.dumps(kwargs)],
-        capture_output=True, text=True, timeout=300, cwd=HERE,
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=HERE,
     )
 
 
@@ -257,8 +278,7 @@ def probe_crash(workdir: str, mode: str, trial: int) -> dict:
     tl = os.path.join(d, "timeline.jsonl")
     wd, pd = DELAYS[mode]
 
-    start = run_child(d, timeline=tl, writes_delay=wd, put_delay=pd,
-                      crash_on_open_write=True)
+    start = run_child(d, timeline=tl, writes_delay=wd, put_delay=pd, crash_on_open_write=True)
     at_crash = db_snapshot(d)
     effects_crash = count_effects(d)
     o = ordering(read_timeline(tl))
@@ -290,18 +310,40 @@ def main() -> int:
         return 0
 
     workdir = os.environ.get("SPIKE_WORKDIR", tempfile.mkdtemp(prefix="spike-l11-"))
-    print(json.dumps({"experiment": "L11", "steps": STEPS, "durability": "sync",
-                      "channels": "ordinary (not DeltaChannel)", "workdir": workdir}),
-          flush=True)
+    print(
+        json.dumps(
+            {
+                "experiment": "L11",
+                "steps": STEPS,
+                "durability": "sync",
+                "channels": "ordinary (not DeltaChannel)",
+                "workdir": workdir,
+            }
+        ),
+        flush=True,
+    )
 
     print("\n--- A. ordering probe: does put ever begin while a write is open? ---")
     order_results = {}
     for mode in MODES:
         r = probe_ordering(workdir, mode)
         order_results[mode] = r
-        print("L11_ORDER " + json.dumps({k: r[k] for k in
-              ("mode", "rc", "order_enforced", "put_entered_with_open_write", "effects")}),
-              flush=True)
+        print(
+            "L11_ORDER "
+            + json.dumps(
+                {
+                    k: r[k]
+                    for k in (
+                        "mode",
+                        "rc",
+                        "order_enforced",
+                        "put_entered_with_open_write",
+                        "effects",
+                    )
+                }
+            ),
+            flush=True,
+        )
         if r["rc"] != 0:
             print("   STDERR " + r["stderr"], flush=True)
         print("   " + r["timeline"], flush=True)
@@ -312,23 +354,47 @@ def main() -> int:
         for trial in range(1, TRIALS + 1):
             r = probe_crash(workdir, mode, trial)
             crash_results.append(r)
-            print("L11_CRASH " + json.dumps({k: r[k] for k in
-                  ("mode", "trial", "crashed_at_boundary", "put_entered_with_open_write",
-                   "db_at_crash", "effects_at_crash", "effects_after_resume",
-                   "re_executed", "exactly_once")}), flush=True)
+            print(
+                "L11_CRASH "
+                + json.dumps(
+                    {
+                        k: r[k]
+                        for k in (
+                            "mode",
+                            "trial",
+                            "crashed_at_boundary",
+                            "put_entered_with_open_write",
+                            "db_at_crash",
+                            "effects_at_crash",
+                            "effects_after_resume",
+                            "re_executed",
+                            "exactly_once",
+                        )
+                    }
+                ),
+                flush=True,
+            )
 
-    by_mode = {m: {"runs": TRIALS,
-                   "crashed": [r["trial"] for r in crash_results
-                               if r["mode"] == m and r["crashed_at_boundary"]],
-                   "duplicate_effect": [r["trial"] for r in crash_results
-                                        if r["mode"] == m and r["re_executed"]],
-                   "exactly_once": [r["trial"] for r in crash_results
-                                    if r["mode"] == m and r["exactly_once"]]}
-               for m in MODES}
+    by_mode = {
+        m: {
+            "runs": TRIALS,
+            "crashed": [
+                r["trial"] for r in crash_results if r["mode"] == m and r["crashed_at_boundary"]
+            ],
+            "duplicate_effect": [
+                r["trial"] for r in crash_results if r["mode"] == m and r["re_executed"]
+            ],
+            "exactly_once": [
+                r["trial"] for r in crash_results if r["mode"] == m and r["exactly_once"]
+            ],
+        }
+        for m in MODES
+    }
     summary = {
         "order_enforced_all_modes": all(r["order_enforced"] for r in order_results.values()),
-        "put_with_open_write_by_mode": {m: r["put_entered_with_open_write"]
-                                        for m, r in order_results.items()},
+        "put_with_open_write_by_mode": {
+            m: r["put_entered_with_open_write"] for m, r in order_results.items()
+        },
         "by_mode": by_mode,
         "any_duplicate_effect": any(r["re_executed"] for r in crash_results),
     }

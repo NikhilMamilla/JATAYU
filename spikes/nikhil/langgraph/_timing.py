@@ -24,14 +24,21 @@ def main() -> int:
     print(f"sys.executable={sys.executable}")
     timed("python -c pass", [sys.executable, "-c", "pass"])
     timed("python -c import langgraph", [sys.executable, "-c", "import langgraph"])
-    timed("worker --help (bind mount)", [sys.executable, os.path.join(HERE, "_worker.py"), "--help"], cwd=HERE)
+    timed(
+        "worker --help (bind mount)",
+        [sys.executable, os.path.join(HERE, "_worker.py"), "--help"],
+        cwd=HERE,
+    )
 
     # same code copied to container-local /tmp
     local = "/tmp/spike_copy"
     os.makedirs(local, exist_ok=True)
     for name in os.listdir(HERE):
         if name.endswith(".py"):
-            with open(os.path.join(HERE, name), "rb") as src, open(os.path.join(local, name), "wb") as dst:
+            with (
+                open(os.path.join(HERE, name), "rb") as src,
+                open(os.path.join(local, name), "wb") as dst,
+            ):
                 dst.write(src.read())
     timed("worker --help (/tmp copy)", [sys.executable, "_worker.py", "--help"], cwd=local)
     timed("worker --help (/tmp, again)", [sys.executable, "_worker.py", "--help"], cwd=local)

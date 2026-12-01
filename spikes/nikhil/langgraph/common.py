@@ -111,6 +111,7 @@ def build_graph(
                 time.sleep(sleep_s)
             record_result(effects_db, name, f"{name}-ok")
             return {"current_node": name, "steps": [name]}
+
         return _fn
 
     def human_review(state: SpikeState) -> dict[str, Any]:

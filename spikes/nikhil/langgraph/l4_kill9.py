@@ -62,15 +62,34 @@ def run_once(index: int, durability: str, workdir: str, seed: int) -> dict:
     thread = f"l4-{index}-{uuid.uuid4().hex[:6]}"
     graph_db = f"{workdir}/l4.{thread}.graph.sqlite"
     effects_db = f"{workdir}/l4.{thread}.effects.sqlite"
-    base = ["--db-graph", graph_db, "--db-effects", effects_db, "--thread", thread,
-            "--durability", durability]
+    base = [
+        "--db-graph",
+        graph_db,
+        "--db-effects",
+        effects_db,
+        "--thread",
+        thread,
+        "--durability",
+        durability,
+    ]
     t0 = time.time()
 
     # ---------- run and SIGKILL mid-node ----------
     proc = subprocess.Popen(
-        [sys.executable, os.path.join(HERE, "_worker.py"), *base, "--mode", "run",
-         "--fraud-sleep", str(FRAUD_SLEEP), "--marker"],
-        stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, cwd=HERE,
+        [
+            sys.executable,
+            os.path.join(HERE, "_worker.py"),
+            *base,
+            "--mode",
+            "run",
+            "--fraud-sleep",
+            str(FRAUD_SLEEP),
+            "--marker",
+        ],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        cwd=HERE,
     )
     seen = read_until(proc, "ENTER:fraud")
     entered = any("ENTER:fraud" in s for s in seen)
@@ -83,9 +102,19 @@ def run_once(index: int, durability: str, workdir: str, seed: int) -> dict:
     # ---------- one recovery process: resume to the gate, then complete ----------
     t1 = time.time()
     rec = subprocess.run(
-        [sys.executable, os.path.join(HERE, "_worker.py"), *base, "--mode", "recover",
-         "--value", "APPROVE"],
-        capture_output=True, text=True, timeout=300, cwd=HERE,
+        [
+            sys.executable,
+            os.path.join(HERE, "_worker.py"),
+            *base,
+            "--mode",
+            "recover",
+            "--value",
+            "APPROVE",
+        ],
+        capture_output=True,
+        text=True,
+        timeout=300,
+        cwd=HERE,
     )
     t_recover = round(time.time() - t1, 2)
 
@@ -129,8 +158,21 @@ def run_once(index: int, durability: str, workdir: str, seed: int) -> dict:
         "failed_checks": [k for k, v in checks.items() if not v],
         "stderr": (rec.stderr[-300:] if rec.returncode != 0 else ""),
     }
-    emit("L4_RUN", {k: r[k] for k in ("run", "PASS", "kill_delay_s", "fraud_attempts",
-                                      "re_executed", "timing_s", "failed_checks")})
+    emit(
+        "L4_RUN",
+        {
+            k: r[k]
+            for k in (
+                "run",
+                "PASS",
+                "kill_delay_s",
+                "fraud_attempts",
+                "re_executed",
+                "timing_s",
+                "failed_checks",
+            )
+        },
+    )
     return r
 
 
@@ -143,14 +185,27 @@ def main() -> int:
     args = ap.parse_args()
 
     workdir = os.environ.get("SPIKE_WORKDIR", tempfile.mkdtemp(prefix="spike-l4-"))
-    print(json.dumps({"experiment": "L4", "runs": args.runs, "durability": args.durability,
-                      "fraud_sleep_s": FRAUD_SLEEP, "parallel": args.parallel,
-                      "workdir": workdir}), flush=True)
+    print(
+        json.dumps(
+            {
+                "experiment": "L4",
+                "runs": args.runs,
+                "durability": args.durability,
+                "fraud_sleep_s": FRAUD_SLEEP,
+                "parallel": args.parallel,
+                "workdir": workdir,
+            }
+        ),
+        flush=True,
+    )
 
     t0 = time.time()
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:
-        results = list(pool.map(lambda i: run_once(i, args.durability, workdir, args.seed),
-                                range(1, args.runs + 1)))
+        results = list(
+            pool.map(
+                lambda i: run_once(i, args.durability, workdir, args.seed), range(1, args.runs + 1)
+            )
+        )
 
     passed = sum(1 for r in results if r["PASS"])
     summary = {
@@ -159,10 +214,10 @@ def main() -> int:
         "passed": passed,
         "failed": args.runs - passed,
         "re_executed_node_count": sum(1 for r in results if r["re_executed"]),
-        "integrity_failures": [r["run"] for r in results
-                               if "sqlite_integrity_ok" in r["failed_checks"]],
-        "gate_failures": [r["run"] for r in results
-                          if "recovered_to_gate" in r["failed_checks"]],
+        "integrity_failures": [
+            r["run"] for r in results if "sqlite_integrity_ok" in r["failed_checks"]
+        ],
+        "gate_failures": [r["run"] for r in results if "recovered_to_gate" in r["failed_checks"]],
         "wall_s": round(time.time() - t0, 1),
         "PASS": passed == args.runs,
     }

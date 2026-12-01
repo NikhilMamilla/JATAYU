@@ -17,8 +17,6 @@ import os
 import tempfile
 import uuid
 
-from langgraph.types import Command
-
 from common import (
     effects_summary,
     init_effects,
@@ -26,6 +24,7 @@ from common import (
     open_graph,
     thread_config,
 )
+from langgraph.types import Command
 
 WORKDIR = os.environ.get("SPIKE_WORKDIR", tempfile.mkdtemp(prefix="spike-l1l2-"))
 

@@ -28,14 +28,19 @@ def main() -> int:
     args = ap.parse_args()
 
     workdir = os.environ.get("SPIKE_WORKDIR", tempfile.mkdtemp(prefix="spike-l5-"))
-    print(json.dumps({"experiment": "L5", "runs_per_durability": args.runs, "workdir": workdir}),
-          flush=True)
+    print(
+        json.dumps({"experiment": "L5", "runs_per_durability": args.runs, "workdir": workdir}),
+        flush=True,
+    )
 
     summary: dict[str, dict] = {}
     for durability in [m.strip() for m in args.modes.split(",") if m.strip()]:
         with ThreadPoolExecutor(max_workers=args.parallel) as pool:
             results = list(
-                pool.map(partial(run_once, durability=durability, workdir=workdir, seed=args.seed), range(1, args.runs + 1))
+                pool.map(
+                    partial(run_once, durability=durability, workdir=workdir, seed=args.seed),
+                    range(1, args.runs + 1),
+                )
             )
         passed = sum(1 for r in results if r["PASS"])
         summary[durability] = {
@@ -45,9 +50,7 @@ def main() -> int:
             "integrity_failures": [
                 r["run"] for r in results if "sqlite_integrity_ok" in r["failed_checks"]
             ],
-            "lost_state": [
-                r["run"] for r in results if "recovered_to_gate" in r["failed_checks"]
-            ],
+            "lost_state": [r["run"] for r in results if "recovered_to_gate" in r["failed_checks"]],
         }
         print("L5_MODE " + json.dumps({durability: summary[durability]}), flush=True)
 

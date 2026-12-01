@@ -76,11 +76,12 @@ def main() -> int:
         "B_completed": (b_state or {}).get("next") == [],
         "B_final_steps_correct": (b_state or {}).get("steps")
         == ["intake", "cash_flow", "fraud", "human_review", "finalize"],
-        "B_did_not_replay_earlier_nodes": all(attempts.get(n) == 1 for n in ("intake", "cash_flow", "fraud")),
-        "human_review_executed_twice_by_design": attempts.get("human_review") == 2,
-        "single_result_row_per_node": sorted(results) == sorted(
-            ["intake", "cash_flow", "fraud", "human_review", "finalize"]
+        "B_did_not_replay_earlier_nodes": all(
+            attempts.get(n) == 1 for n in ("intake", "cash_flow", "fraud")
         ),
+        "human_review_executed_twice_by_design": attempts.get("human_review") == 2,
+        "single_result_row_per_node": sorted(results)
+        == sorted(["intake", "cash_flow", "fraud", "human_review", "finalize"]),
         "finalize_attempts": attempts.get("finalize") == 1,
         "sqlite_integrity_ok": integrity == "ok",
     }

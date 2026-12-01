@@ -243,10 +243,16 @@ async def main() -> int:
         + json.dumps(
             {
                 "L6a_timeout_works": results["L6"]["a_node_timeout_async"]["passed_by_design"],
-                "L6b_our_wrapper_works": results["L6"]["b_run_with_budget_async"]["passed_by_design"],
-                "L6c_sync_thread_keeps_running": results["L6"]["c_sync_thread_timeout"]["thread_kept_running"],
+                "L6b_our_wrapper_works": results["L6"]["b_run_with_budget_async"][
+                    "passed_by_design"
+                ],
+                "L6c_sync_thread_keeps_running": results["L6"]["c_sync_thread_timeout"][
+                    "thread_kept_running"
+                ],
                 "L7a_transient_retried": results["L7"]["a_retry_on_transient"]["passed_by_design"],
-                "L7b_valueerror_not_retried": results["L7"]["b_valueerror_not_retried"]["not_retried"],
+                "L7b_valueerror_not_retried": results["L7"]["b_valueerror_not_retried"][
+                    "not_retried"
+                ],
                 "L8_recursion_bounded": results["L8"]["passed_by_design"],
             }
         )

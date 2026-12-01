@@ -78,7 +78,11 @@ async def l9() -> dict:
 
     db = f"{WORKDIR}/l9.{uuid.uuid4().hex[:6]}.sqlite"
     cfg = {"configurable": {"thread_id": "l9"}}
-    model = Inner(m=MetricModel(metric_id="DSCR", value=Decimal("1.41"), unit=Unit.RATIO, period=dt.date(2026, 11, 30)))
+    model = Inner(
+        m=MetricModel(
+            metric_id="DSCR", value=Decimal("1.41"), unit=Unit.RATIO, period=dt.date(2026, 11, 30)
+        )
+    )
 
     async with AsyncSqliteSaver.from_conn_string(db) as saver:
         app = g.compile(checkpointer=saver)
@@ -93,11 +97,11 @@ async def l9() -> dict:
             "after_reload_metric": describe(restored_metric),
             "after_reload_snapshot": describe(restored_snapshot),
             "exact_equality_after_reload": exact_roundtrip,
-            "decimal_preserved": isinstance(
-                getattr(restored_metric, "m", None), MetricModel
-            ),
+            "decimal_preserved": isinstance(getattr(restored_metric, "m", None), MetricModel),
             "model_dump_json_after_reload": (
-                restored_metric.model_dump_json() if isinstance(restored_metric, BaseModel) else None
+                restored_metric.model_dump_json()
+                if isinstance(restored_metric, BaseModel)
+                else None
             ),
             "next": list(snap.next or ()),
         }
@@ -130,7 +134,12 @@ async def l10() -> dict:
                 await app.ainvoke(Command(resume=tag), cfg)
                 return {"who": tag, "outcome": "completed"}
             except BaseException as e:  # noqa: BLE001
-                return {"who": tag, "outcome": "exception", "type": type(e).__name__, "msg": str(e)[:160]}
+                return {
+                    "who": tag,
+                    "outcome": "exception",
+                    "type": type(e).__name__,
+                    "msg": str(e)[:160],
+                }
 
         out["concurrent_resume_same_process"] = await asyncio.gather(
             resume("A"), resume("B"), return_exceptions=False
