@@ -12,14 +12,14 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Final
+from typing import Any, Final, cast
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from saakshya.api.schemas import ErrorBody, ErrorEnvelope
+from saakshya.api.schemas import ErrorBody, ErrorCode, ErrorEnvelope
 
 
 @dataclass(frozen=True)
@@ -103,7 +103,7 @@ def error_response(
     spec = API_ERRORS[code]
     body = ErrorEnvelope(
         error=ErrorBody(
-            code=code,
+            code=cast("ErrorCode", code),  # membership in API_ERRORS checked above (T-API-28)
             message=spec.message,
             retryable=spec.retryable,
             request_id=request_id,

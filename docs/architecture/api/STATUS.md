@@ -22,10 +22,14 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Real wiring to Nikhil's lifecycle functions and store | PLANNED (Week 2) | needs lifecycle signatures (api_design.md section 11) |
 | General rate limiting (E-API-004), refresh tokens, CSP for static UI | PLANNED | api_design.md section 6 |
 | Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md`; compose workaround documented |
-| Web design note | PLANNED (Thu 3 Dec) | |
-| React shell (login, case list via proxy) | PLANNED | |
-| Spike R2: dev loop / Vite proxy | PLANNED | |
-| Spike R3: OpenAPI to TypeScript | PLANNED | |
+| Web design note (incl. decision-screen rules, token decision, a11y) | DONE (1 Dec) | `docs/architecture/web/web_design.md` |
+| Web dependencies recorded (versions, licences, dates, >= 14 days old) | DONE (1 Dec) | `docs/architecture/web/web_dependencies.md`; `npm audit`: 0 vulnerabilities |
+| React shell: login, protected routes, case list, case detail + review summary, synthetic banner, API health footer | DONE (1 Dec) | `web/src/`; `package-lock.json` committed; via the proxy: login + 3 cases (curl, R2) |
+| Web typecheck + tests | DONE (1 Dec) | `tsc --strict` clean; vitest 47 passed / 8 files (T-UI-01..14) |
+| Decision screen (Approve for sanction / Reject / Send back) | PLANNED (Week 2/3) | rules written; `useIdempotencyKey` + `SubmitOnceButton` built and tested |
+| Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
+| Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check by Rishith pending |
+| Spike R3: OpenAPI to TypeScript | DONE (1 Dec) | `spike_verdicts.md`; schema change breaks typecheck as intended |
 | Scorecard design note | PLANNED (Fri 4 Dec) | |
 | Scorecard loader + validation tests | PLANNED (Sat 5 Dec) | |
 | Scorecard engine + `scorecard_v1.yaml` (synthetic) | PLANNED (Sun 6 Dec) | |

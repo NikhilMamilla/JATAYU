@@ -48,3 +48,34 @@ Exception hierarchy: all of the above derive from `InvalidTokenError` **except `
 ### Still open (do not block the skeleton)
 - Lockout counter behaviour is designed (in-memory, per username+IP) but only testable once the route exists: T-AUTH tests.
 - Timing equality is measured at the bcrypt level only; an end-to-end timing check through the HTTP route is a test to add with the login route.
+
+## R2: dev loop (Vite proxy, file watching, ports). Run Tue 1 Dec 2026. VERDICT: DONE (browser check by Rishith pending)
+Setup: API started with demo data (`docker compose ... run --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api`) and the web
+service (`docker compose ... --profile app up --no-deps web`), repo on the WSL2 Linux filesystem (`~/JATAYU`), Docker Desktop 29.10.1.
+| Check | Observed |
+|---|---|
+| Vite start | `VITE v8.3.8 ready in 437 ms`; first answer on `127.0.0.1:5173` 2.4 s after `up` (container start included) |
+| `/` on 127.0.0.1:5173 | index.html served (title "Saakshya - credit officer desk (synthetic data)") |
+| Proxy `/api/v1/health` via 5173 | `{"status":"ok"}` 200; API security headers and `X-Request-ID` pass through unchanged |
+| Login + case list via the proxy | token issued; `/api/v1/cases` returned the 3 synthetic cases |
+| File watching through the bind mount, **no polling** | edited `src/components/common.tsx`: the served module changed within 2 s and Vite logged `hmr update`; reverted the same way |
+| `node_modules` in the named volume | works (104 top-level entries); the volume is created **root-owned**, so a one-time `chown` to the dev user is needed before `npm ci` (in `web/README.md`) |
+| Compose DNS | `docker compose run` needs `--use-aliases` so the web container can reach the API as `api` |
+**Decisions:** no polling by default (`VITE_USE_POLLING=1` switch kept for repos under `/mnt/c`); proxy target from
+`VITE_API_PROXY_TARGET`; `strictPort: true` so a busy port fails loudly instead of silently moving.
+**Pending:** Rishith opens http://127.0.0.1:5173 in his browser and confirms login + case list visually (needs the browser name for ENV.md).
+
+## R3: OpenAPI to TypeScript. Run Tue 1 Dec 2026. VERDICT: DONE
+Tool: `openapi-typescript` 7.13.0, input = the committed API snapshot `tests/api/snapshots/openapi.json` (no running server
+needed, deterministic), output = `web/src/api/schema.d.ts` (`npm run gen:api`).
+| Question | Observed |
+|---|---|
+| Enums | become string unions (e.g. `status: "DRAFT" \| "ANALYSING" \| ...`); the error-code enum lets `errors.ts` be checked for completeness by the compiler |
+| Decimal-as-string / nullable | `value_text: string \| null` |
+| Integer paise | `number` (safe: the API caps amounts at 10^15 paise, below 2^53) |
+| `extra="forbid"` models | generate normal object types (`additionalProperties: false` adds no index signature), usable as-is |
+| `x-untrusted` marker | **not carried into the TS types** (openapi-typescript ignores unknown `x-` keys); acceptable because React renders all text as text and T-UI-12 tests it; the marker stays in OpenAPI for reviewers |
+| Schema change | renamed `CaseSummary.applicant_label` in a copy of the schema, regenerated: `npm run typecheck` failed with `TS2551 Property 'applicant_label' does not exist ... Did you mean 'applicant_name'?`; regenerating from the real snapshot passed again |
+**Workflow decided:** after any API change: regenerate the API snapshot (pytest with `SAAKSHYA_UPDATE_SNAPSHOTS=1`), then
+`npm run gen:api`, then `npm run typecheck`; commit snapshot and `schema.d.ts` together. A CI freshness check (regenerate and
+`git diff --exit-code`) is a Week 2 idea for Nikhil.

@@ -38,6 +38,15 @@ def test_t_api_26_openapi_matches_snapshot() -> None:
     )
 
 
+def test_t_api_28_error_code_enum_matches_catalogue() -> None:
+    from typing import get_args
+
+    from saakshya.api.errors import API_ERRORS
+    from saakshya.api.schemas import ErrorCode
+
+    assert set(get_args(ErrorCode)) == set(API_ERRORS)
+
+
 def test_t_api_27_no_disbursal_wording_in_openapi() -> None:
     match = FORBIDDEN_WORDS.search(_current_openapi())
     assert match is None, (

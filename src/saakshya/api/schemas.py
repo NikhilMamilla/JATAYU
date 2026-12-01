@@ -106,10 +106,37 @@ class ReadyResponse(ApiModel):
 
 
 # ---------------------------------------------------------------- errors
+ErrorCode = Literal[
+    "E-AUTH-001",
+    "E-AUTH-002",
+    "E-AUTH-003",
+    "E-AUTH-004",
+    "E-AUTH-005",
+    "E-AUTH-006",
+    "E-API-001",
+    "E-API-002",
+    "E-API-003",
+    "E-API-004",
+    "E-API-005",
+    "E-API-006",
+    "E-API-007",
+    "E-API-008",
+    "E-DEC-001",
+    "E-DEC-002",
+    "E-DEC-003",
+    "E-DEC-004",
+    "E-DEC-005",
+    "E-SYS-001",
+    "E-SYS-002",
+]
+"""Every code the API can return. Published as an enum in OpenAPI so the UI's message table is checked by the
+TypeScript compiler. Must equal the keys of `errors.API_ERRORS` (test T-API-28)."""
+
+
 class ErrorBody(ApiModel):
     """The single error shape. `details` carries only safe, structured hints (never raw exception text)."""
 
-    code: str = Field(pattern=r"^E-[A-Z]{2,4}-\d{3}$")
+    code: ErrorCode
     message: str = Field(max_length=200)
     retryable: bool
     request_id: str
