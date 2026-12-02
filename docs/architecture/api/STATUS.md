@@ -36,7 +36,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Scorecard engine | DONE (1 Dec) | `kernel/scoring/engine.py`; T-SCR-40..55; property tests T-SCR-70..74 (hypothesis) |
 | `scorecard_v1.yaml` (synthetic, standard + thin-file) | DONE (1 Dec) | `config/scoring/`; validated by the loader; hash `83aef9d3e0fd36a7...` |
 | Scoring tests | DONE (1 Dec) | `tests/scoring/`: 130 passed, 0 failed, 0 skipped; coverage `kernel.scoring` 96% (branch); mypy strict clean; no-float test green; `make check` 248 passed |
-| `ScoreResult` -> contracts `RiskAssessment` adapter | PLANNED (after contracts v1.0, Sun 6 Dec) | CCR-004 item 1 |
+| `ScoreResult` -> contracts `RiskAssessment` adapter | DONE (2 Dec, against contracts 0.2.2) | `kernel/scoring/adapter.py`; T-SCR-90..98 (grades A-E, INCONCLUSIVE, caps + finding ids, JSON round trip, hash pinned / mismatch refused, contract validators); recheck at the v1.0 freeze |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
 | Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
