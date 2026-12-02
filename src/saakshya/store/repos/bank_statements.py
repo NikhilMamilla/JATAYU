@@ -18,7 +18,7 @@ def insert_bank_statement(
     *,
     at: datetime,
 ) -> bool:
-    """Idempotent on `statement_id`. Must run inside the caller's transaction."""
+    """Idempotent on `(case_id, statement_id)`. Must run inside the caller's transaction."""
     return insert_blob(
         conn,
         "bank_statements",

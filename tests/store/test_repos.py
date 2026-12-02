@@ -128,6 +128,55 @@ def test_evidence_round_trip(conn: sqlite3.Connection, clock: FakeClock) -> None
     assert evidence.evidence_exists(conn, _EV_ID, "CASE-OTHER") is False
 
 
+def test_evidence_resolves_in_two_cases_sharing_the_same_file(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """The same synthetic file (same sha256, so the same content-hash-derived `ev_id`)
+    uploaded to two different cases must resolve in both — the primary key is
+    `(case_id, ev_id)`, not `ev_id` alone."""
+    other_case_id = "CASE-TEST02"
+    with db.transaction(conn):
+        cases.insert_case(
+            conn,
+            case_id=other_case_id,
+            applicant_name="Other Trader",
+            created_by="user-1",
+            synthetic=True,
+            at=clock.now(),
+        )
+    _make_case(conn, clock)
+    _make_document_and_evidence(conn, clock)
+
+    other_document = Document(
+        doc_id="DOC-TEST02",
+        case_id=other_case_id,
+        sha256=_SHA,
+        doc_type=DocType.BANK_STATEMENT,
+        page_count=3,
+        size_bytes=1024,
+    )
+    with db.transaction(conn):
+        documents.insert_document(conn, other_document, at=clock.now())
+        inserted = evidence.insert_evidence(
+            conn,
+            Evidence(
+                ev_id=_EV_ID,
+                case_id=other_case_id,
+                doc_id=other_document.doc_id,
+                page=1,
+                row=1,
+                kind="T",
+                extraction_source=ExtractionSource.PDF_TEXT,
+                text_excerpt="01-04-2026 opening balance",
+                created_run_no=1,
+            ),
+        )
+
+    assert inserted is True
+    assert evidence.evidence_exists(conn, _EV_ID, _CASE_ID)
+    assert evidence.evidence_exists(conn, _EV_ID, other_case_id)
+
+
 def test_metric_round_trip(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _make_case(conn, clock)
     _make_document_and_evidence(conn, clock)

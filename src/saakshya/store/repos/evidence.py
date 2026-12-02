@@ -13,8 +13,9 @@ from saakshya.contracts.ids import CaseId, EvidenceId
 
 
 def insert_evidence(conn: sqlite3.Connection, evidence: Evidence) -> bool:
-    """`INSERT OR IGNORE` semantics (master.md 8.2): idempotent on `ev_id`. Returns `True` if a
-    new row was inserted. Must run inside the caller's transaction."""
+    """`INSERT OR IGNORE` semantics (master.md 8.2): idempotent on `(case_id, ev_id)`, so the
+    same content-hash-derived `ev_id` in two different cases is not dropped. Returns `True` if
+    a new row was inserted. Must run inside the caller's transaction."""
     cursor = conn.execute(
         "INSERT OR IGNORE INTO evidence "
         "(ev_id, case_id, doc_id, page, row, kind, extraction_source, confidence_pct, "
