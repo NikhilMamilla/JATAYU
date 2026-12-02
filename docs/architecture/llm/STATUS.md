@@ -8,9 +8,9 @@ Machine: CPU only (no GPU on this laptop, by decision of 2 Dec). GPU work moves 
 | CCR-002 (gap list against 0.2.2) | DONE, awaiting Nikhil | `docs/contracts/requests/CCR-002-llm-policy-cam.md` |
 | REQUESTS_TO_NIKHIL | DONE | `REQUESTS_TO_NIKHIL.md` |
 | Ollama in Docker on CPU (S1) | DONE | image `ollama/ollama:0.40.19` (digest verified), `qwen3:4b` loaded, `ollama ps` = 100% CPU, port unpublished; verdict file |
-| S2 structured output, small tier, 10 trials | RUNNING / see verdict | `spike_ollama_verdict.md` |
-| S4 failure behaviour (CPU) | PLANNED next | `spikes/saket/ollama/s4_failures.py` written, not run |
-| S3 determinism (CPU only; GPU pending Sathwik) | PLANNED Sat | script written, not run |
+| S2 structured output, small tier, 10 trials | DONE (CPU) | `spike_ollama_verdict.md` |
+| S4 failure behaviour (CPU) | DONE | exact classes in verdict |
+| S3 determinism (CPU only; GPU pending Sathwik) | DONE (2 distinct in 10) | verdict |
 | S5 injection smoke test | PLANNED if time | helpers tested offline |
 | S6 speed and memory | CUT from Saket's week; moved to Week 3 on Sathwik's GPU | Nikhil's update |
 | Large tier (7-8B) | not run on CPU; Week 3 on GPU | RAM 7.6 GiB |
