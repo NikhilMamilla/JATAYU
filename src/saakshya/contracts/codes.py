@@ -22,21 +22,37 @@ METRIC_CODES: frozenset[str] = frozenset(
         "ABB",
         "TOTAL_INFLOW",
         "TOTAL_OUTFLOW",
+        "TOTAL_INFLOW_ADJ",
+        "NET_INFLOW",
+        "MONTHLY_TURNOVER",
+        "AVG_MONTHLY_TURNOVER",
         "CASH_DEPOSIT_SHARE",
         "EMI_OUTFLOW",
         "BOUNCE_COUNT",
+        "MONTH_END_SPIKE_RATIO",
+        "MONTHS_COVERED",
         "DSCR",
-        "MONTHLY_TURNOVER",
+        "DSCR_BANK_PROXY",
+        "DSCR_PROFORMA",
         "GST_TURNOVER",
         "BANK_TO_GST_RATIO",
+        "ITR_TO_GST_RATIO",
+        "FS_TO_GST_RATIO",
+        "KYC_MATCH",
+        "UDYAM_VALID",
     }
 )
-"""Starter list (master.md 7.2 #8). Sathwik extends through a CCR."""
+"""CCR-003 section 5's full table plus `AVG_MONTHLY_TURNOVER`/`DSCR_PROFORMA` (decisions A5) and
+CCR-004 item 2's `KYC_MATCH`/`UDYAM_VALID` BOOL metrics (decisions B2). Sathwik/Rishith extend
+further through a CCR."""
 
 FINDING_CODES: frozenset[str] = frozenset(
     {
         "CIRCULAR_TRADING",
         "GST_BANK_MISMATCH",
+        "GST_1_3B_MISMATCH",
+        "ITR_MISMATCH",
+        "FS_MISMATCH",
         "WINDOW_DRESSING",
         "ROUND_TRIPPING",
         "RELATED_PARTY",
@@ -46,9 +62,19 @@ FINDING_CODES: frozenset[str] = frozenset(
         "TAMPER_METADATA",
         "UNIT_ANOMALY",
         "MISSING_FILING",
+        "CYCLE_SEARCH_TRUNCATED",
+        "MULTIHOP_NOT_ASSESSABLE",
+        "POSSIBLE_SAME_PARTY",
+        "KYC_IDENTITY_MISMATCH",
+        "KYC_IDENTITY_POSSIBLE",
+        "UDYAM_INVALID",
+        "BUREAU_MISSING_THIN_FILE",
+        "BUREAU_STALE",
+        "RISK_INCONCLUSIVE",
     }
 )
-"""Starter list (master.md 7.2 #9). Sathwik extends through a CCR."""
+"""Starter list (master.md 7.2 #9) plus CCR-003 section 6 and CCR-004 section 3's codes
+(decisions A6, B3, v0.2). Sathwik/Rishith extend further through a CCR."""
 
 CLAIM_CODES: frozenset[str] = frozenset()
 """No starter list specified anywhere; open for CCR (CAM Writer owner: Saket)."""

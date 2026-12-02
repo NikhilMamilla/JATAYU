@@ -4,8 +4,10 @@ Owner: Rishith.
 - Selected only when SAAKSHYA_ENV=dev and SAAKSHYA_DEMO_DATA=1 (ApiSettings refuses demo data outside dev).
 - Every payload says `synthetic: true`. Names, amounts, ids and evidence ids are invented.
 - Dev users get RANDOM passwords at every start; they are written once to the terminal (stderr), never stored.
-- The decision checks below MIMIC Nikhil's store invariant (E-DEC-001 stale binding values, E-DEC-002 open
-  blocking objections) for demo purposes only. The authoritative rules live in the store's transaction (HA-3).
+- The decision checks below MIMIC Nikhil's store invariant (`store.decisions.finalize_decision`, contracts 0.2.2:
+  E-DEC-001 stale binding values, E-DEC-002 any open objection, E-DEC-006 failing/unknown HARD policy,
+  E-DEC-007 reason_text after a cleared OVERRIDABLE objection) for demo purposes only. The authoritative rules
+  live in the store's transaction (HA-3); Week 2 calls `store.lifecycle.submit_decision` instead of this mimic.
 - The audit "chain" here is a simple in-memory sha256 chain so /audit and /audit/verify have something to show.
 Week 2 replaces this module with an adapter over the lifecycle functions; it is never used in production.
 """
@@ -396,15 +398,8 @@ class DevServices:
             and not body.reason_text.strip()
         ):
             raise ApiError("E-API-002", {"fields": "body.reason_text"})
-        blocking = _blocking(case.packet.objections)
-        if body.kind == DecisionKind.APPROVE and blocking.blocked:
-            raise ApiError(
-                "E-DEC-002",
-                {
-                    "open_hard": str(blocking.open_hard),
-                    "open_critical": str(blocking.open_critical),
-                },
-            )
+        if body.kind == DecisionKind.APPROVE:
+            self._approve_blockers(case.packet, body)
         now = self.clock.now()
         decision = DecisionView(
             decision_id=f"DEC-{len(self.decisions) + 1:04d}",
@@ -423,6 +418,36 @@ class DevServices:
         self.decisions.append(decision)
         self._set_status(case, decision.resulting_status)
         return decision
+
+    @staticmethod
+    def _approve_blockers(packet: _Packet, body: DecisionRequestBody) -> None:
+        """DEV mimic of `store.decisions.finalize_decision` step 4, same order and codes (contracts 0.2.2):
+        any OPEN objection -> E-DEC-002; a FAIL or UNKNOWN HARD policy result -> E-DEC-006; a cleared
+        (answered) OVERRIDABLE objection and no reason_text -> E-DEC-007."""
+        blocking = _blocking(packet.objections)
+        if blocking.blocked:
+            raise ApiError(
+                "E-DEC-002",
+                {
+                    "open_objections": str(blocking.open_objections),
+                    "open_hard": str(blocking.open_hard),
+                    "open_critical": str(blocking.open_critical),
+                },
+            )
+        hard_failed = [
+            r.rule_id
+            for r in packet.policy_results
+            if r.rule_kind == "HARD" and r.outcome in (PolicyOutcome.FAIL, PolicyOutcome.UNKNOWN)
+        ]
+        if hard_failed:
+            raise ApiError("E-DEC-006", {"rules": ",".join(sorted(hard_failed))})
+        cleared_overridable = any(
+            o.status in (ObjectionStatus.ANSWERED, ObjectionStatus.CLEARED)
+            and o.blocker_class == BlockerClass.OVERRIDABLE
+            for o in packet.objections
+        )
+        if cleared_overridable and not body.reason_text.strip():
+            raise ApiError("E-DEC-007", {"fields": "body.reason_text"})
 
     def _case_or_404(self, case_id: str) -> _Case:
         case = self.cases.get(case_id)
@@ -466,15 +491,16 @@ class DevServices:
 
 
 def _blocking(objections: list[ObjectionView]) -> BlockingSummary:
+    """Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN."""
     open_ = [o for o in objections if o.status == ObjectionStatus.OPEN]
     hard = [o for o in open_ if o.blocker_class == BlockerClass.HARD]
     critical = [o for o in open_ if o.severity == Severity.CRITICAL]
-    reasons = sorted({o.code for o in hard + critical})
     return BlockingSummary(
-        blocked=bool(hard or critical),
+        blocked=bool(open_),
+        open_objections=len(open_),
         open_hard=len(hard),
         open_critical=len(critical),
-        reasons=reasons,
+        reasons=sorted({o.code for o in open_}),
     )
 
 
@@ -576,18 +602,9 @@ def _case_a(now: datetime) -> _Case:
             ],
             [],
         ),
-        objections=[
-            ObjectionView(
-                objection_id=f"{cid}-O1",
-                code="BUREAU_STALE",
-                severity=Severity.LOW,
-                blocker_class=BlockerClass.OVERRIDABLE,
-                status=ObjectionStatus.OPEN,
-                owner_agent="credit_risk",
-                text="Bureau report is 95 days old (synthetic).",
-                ev_ids=["ev:A1B2C5:F:p001:r001"],
-            )
-        ],
+        # Clean case: no objections. Under the store's rule (contracts 0.2.2) ANY open objection blocks
+        # APPROVE, so the earlier LOW "bureau stale" objection would have made the clean demo case unapprovable.
+        objections=[],
         policy_results=[
             PolicyResultView(
                 rule_id="POL-DSCR-MIN",

@@ -7,7 +7,7 @@ import { ERROR_MESSAGES, friendlyMessage, isKnownCode } from "./errors";
 describe("error message table (T-UI-02)", () => {
   it("has a non-empty message for every code", () => {
     const codes = Object.keys(ERROR_MESSAGES);
-    expect(codes.length).toBe(23); // 21 API catalogue codes + 2 client codes
+    expect(codes.length).toBe(25); // 23 API catalogue codes (contracts 0.2.2) + 2 client codes
     for (const code of codes) {
       expect(code).toMatch(/^E-[A-Z]{3,4}-\d{3}$/);
       expect(friendlyMessage(code).length).toBeGreaterThan(10);

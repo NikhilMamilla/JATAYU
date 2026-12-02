@@ -26,9 +26,11 @@ from datetime import datetime
 from typing import Protocol
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, LLMResult
+from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.documents import Document
 from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
+from saakshya.contracts.formulas import FormulaRequest, FormulaResult
 from saakshya.contracts.ids import CaseId, EvidenceId
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
@@ -44,6 +46,8 @@ from saakshya.contracts.parsed import (
     UdyamRecord,
 )
 from saakshya.contracts.policy import PolicyBundle, PolicyResult
+from saakshya.contracts.proposal import LoanProposal
+from saakshya.contracts.risk import RiskAssessment
 from saakshya.contracts.transactions import Transaction
 
 
@@ -94,10 +98,27 @@ class CaseReader(Protocol):
 
     def objections(self) -> tuple[Objection, ...]: ...
 
+    def get_risk_assessment(self, case_id: CaseId, run_no: int) -> RiskAssessment | None: ...
+
 
 class AgentWriter(Protocol):
     """Typed, idempotent write facade. Rejects a record whose `agent` differs from the writer's
-    own, and an unknown code. architecture.md 5.7."""
+    own, and an unknown code. architecture.md 5.7. `write_risk_assessment` (decisions E2) stamps
+    `case_id`/`run_no`/`agent` and rejects a `RiskAssessment` whose `agent` is not
+    `CREDIT_RISK` — automatic, since `RiskAssessment` itself fixes that field.
+
+    `write_objection` (v0.2.1) rejects an objection whose `raised_by` is not the writer's bound
+    agent, the same rule `write_finding`/`write_metric` apply via their own `agent` field.
+
+    `write_policy_results`/`write_proposal`/`write_cam_version` (v0.2.1): added because none of
+    `PolicyResult`, `LoanProposal`, `CamVersion` had any write path through this protocol before
+    — a real gap, not an oversight (see `agent_writer.py`'s module docstring, 2026-12-02 session).
+    Binding rule, enforced by the implementation, not by these types themselves (none of the
+    three carries a producer-agent field the way `Finding`/`Metric` do): `write_policy_results`
+    only from a writer bound to `POLICY`; `write_proposal` only from `STRUCTURING`;
+    `write_cam_version` only from `CAM_WRITER`. `write_policy_results` takes every rule result
+    for one evaluation together (`PolicyResult` carries no `case_id`/`run_no` of its own, unlike
+    `LoanProposal`/`CamVersion`, which already carry both)."""
 
     def write_finding(self, finding: Finding) -> None: ...
 
@@ -106,6 +127,14 @@ class AgentWriter(Protocol):
     def write_objection(self, objection: Objection) -> None: ...
 
     def write_message(self, message: AgentMessage) -> None: ...
+
+    def write_risk_assessment(self, risk_assessment: RiskAssessment) -> None: ...
+
+    def write_policy_results(self, results: tuple[PolicyResult, ...]) -> None: ...
+
+    def write_proposal(self, proposal: LoanProposal) -> None: ...
+
+    def write_cam_version(self, cam_version: CamVersion) -> None: ...
 
 
 class LLMPort(Protocol):
@@ -130,10 +159,12 @@ class PolicyEnginePort(Protocol):
 
 
 class FormulaPort(Protocol):
-    """Pure numeric formula evaluation. master.md 7.2 #20: `compute(formula_id, inputs) ->
-    Metric`."""
+    """Pure numeric formula evaluation. Supersedes the master's `compute(formula_id, inputs) ->
+    Metric` (DECISIONS_LOG 2026-12-01) with CCR-003 item 9's typed shape (decisions A9,
+    formulas.py): no evidence requirement — the caller cites the evidence of its own inputs in
+    its own records."""
 
-    def compute(self, formula_id: str, inputs: Mapping[str, int | str]) -> Metric: ...
+    def calc(self, request: FormulaRequest) -> FormulaResult: ...
 
 
 AgentFn = Callable[[AgentContext, AgentInput], AgentOutput]

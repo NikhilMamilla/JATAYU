@@ -29,6 +29,7 @@ def _claim(**overrides: object) -> Claim:
 def _sentence(**overrides: object) -> CamSentence:
     fields: dict[str, object] = {
         "sentence_id": _SENTENCE_ID,
+        "section": "FINANCIAL_ANALYSIS",
         "claim_ids": (_CLAIM_ID,),
         "template": "DSCR_SENTENCE",
         "rendered_text": "DSCR is adequate at 1.41.",
@@ -45,6 +46,7 @@ def _cam_version(**overrides: object) -> CamVersion:
         "version_no": 1,
         "sentences": (_sentence(),),
         "deleted_count": 0,
+        "limitations": ("thin-file bureau history",),
         "cam_hash": "0" * 64,
     }
     fields.update(overrides)
@@ -90,3 +92,13 @@ def test_compute_cam_hash_changes_when_a_field_changes() -> None:
     a = compute_cam_hash(_cam_version())
     b = compute_cam_hash(_cam_version(deleted_count=1))
     assert a != b
+
+
+def test_compute_cam_hash_changes_when_limitations_change() -> None:
+    a = compute_cam_hash(_cam_version(limitations=()))
+    b = compute_cam_hash(_cam_version(limitations=("thin-file",)))
+    assert a != b
+
+
+def test_cam_sentence_has_no_status_field() -> None:
+    assert "status" not in _sentence().model_dump()

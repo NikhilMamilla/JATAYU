@@ -20,6 +20,9 @@ services:
     volumes:
       - ..:/workspace
     user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+    env_file:
+      - path: ../.env
+        required: false
     environment:
       SAAKSHYA_IN_DEV_CONTAINER: "1"
       SAAKSHYA_ENV: dev

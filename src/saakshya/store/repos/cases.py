@@ -1,0 +1,116 @@
+"""The `cases` and `runs` repositories: case read-model rows and run rows.
+
+Owner: Nikhil. Allowed imports: contracts, stdlib only.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from datetime import datetime
+
+from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.enums import CaseStatus
+from saakshya.contracts.ids import CaseId, RunId
+
+
+def insert_case(
+    conn: sqlite3.Connection,
+    *,
+    case_id: CaseId,
+    applicant_name: str,
+    created_by: str,
+    synthetic: bool,
+    at: datetime,
+) -> CaseRecord:
+    """Insert a new case in `DRAFT` status with `case_version = 1`. Must run inside the
+    caller's transaction."""
+    conn.execute(
+        "INSERT INTO cases "
+        "(case_id, applicant_name, status, case_version, current_run_no, policy_hash, "
+        "created_by, synthetic, created_at, updated_at) "
+        "VALUES (?, ?, ?, 1, NULL, NULL, ?, ?, ?, ?)",
+        (
+            case_id,
+            applicant_name,
+            CaseStatus.DRAFT.value,
+            created_by,
+            int(synthetic),
+            at.isoformat(),
+            at.isoformat(),
+        ),
+    )
+    record = get_case(conn, case_id)
+    if record is None:  # pragma: no cover - defensive, cannot happen after a successful insert
+        raise RuntimeError(f"case {case_id!r} not found immediately after insert")
+    return record
+
+
+def get_case(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
+    row = conn.execute("SELECT * FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+    if row is None:
+        return None
+    return _row_to_record(row)
+
+
+def list_cases(
+    conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
+) -> tuple[CaseRecord, ...]:
+    rows = conn.execute(
+        "SELECT * FROM cases ORDER BY created_at DESC LIMIT ? OFFSET ?", (limit, offset)
+    ).fetchall()
+    return tuple(_row_to_record(row) for row in rows)
+
+
+def update_case_status(
+    conn: sqlite3.Connection,
+    *,
+    case_id: CaseId,
+    status: CaseStatus,
+    current_run_no: int | None,
+    at: datetime,
+) -> CaseRecord:
+    """Set `status`/`current_run_no`, bump `case_version`, and stamp `updated_at`. Must run
+    inside the caller's transaction."""
+    conn.execute(
+        "UPDATE cases SET status = ?, current_run_no = ?, case_version = case_version + 1, "
+        "updated_at = ? WHERE case_id = ?",
+        (status.value, current_run_no, at.isoformat(), case_id),
+    )
+    record = get_case(conn, case_id)
+    if record is None:
+        raise ValueError(f"no such case: {case_id!r}")
+    return record
+
+
+def _row_to_record(row: sqlite3.Row) -> CaseRecord:
+    return CaseRecord(
+        case_id=row["case_id"],
+        status=CaseStatus(row["status"]),
+        case_version=row["case_version"],
+        current_run_no=row["current_run_no"],
+        created_at=datetime.fromisoformat(row["created_at"]),
+        updated_at=datetime.fromisoformat(row["updated_at"]),
+        synthetic=bool(row["synthetic"]),
+    )
+
+
+def insert_run(
+    conn: sqlite3.Connection,
+    *,
+    run_id: RunId,
+    case_id: CaseId,
+    run_no: int,
+    status: str,
+    policy_hash: str | None,
+    at: datetime,
+) -> None:
+    conn.execute(
+        "INSERT INTO runs (run_id, case_id, run_no, status, started_at, finished_at, "
+        "policy_hash, model_digest) VALUES (?, ?, ?, ?, ?, NULL, ?, NULL)",
+        (run_id, case_id, run_no, status, at.isoformat(), policy_hash),
+    )
+
+
+def latest_run_no(conn: sqlite3.Connection, case_id: CaseId) -> int | None:
+    row = conn.execute("SELECT MAX(run_no) AS v FROM runs WHERE case_id = ?", (case_id,)).fetchone()
+    return row["v"] if row is not None and row["v"] is not None else None

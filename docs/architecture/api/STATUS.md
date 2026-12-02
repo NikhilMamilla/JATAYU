@@ -80,5 +80,6 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Date | Event | Commit |
 |---|---|---|
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
+| 2026-12-02 | contracts 0.2.2 + store merged into `integration` (PR #13, `a449ae8`); synced (fast-forward). Per Nikhil: API mirrors E-DEC-006/007 (and E-DEC-002 = any open objection), decision router maps `store.decisions` refusals to catalogue codes, DEV mimic follows the store's order; `Objection.raised_by` needs no change (the API builds no contract `Objection`) | this PR |
 | 2026-12-02 | contracts v0.1 merged into `integration` (PR #7, `2bcf6c5`); branch synced on Nikhil's request (`c8fd3c4`), `make check` 798 passed; gap list written | `c8fd3c4` (sync merge) |
 | 2026-12-01 | PR #4 merged into `integration` by Nikhil (`a0e904e`); branch synced with `git merge origin/integration` (brings Sathwik's PR #3); `make check` and web checks rerun green | `bb317d2` (sync merge) |

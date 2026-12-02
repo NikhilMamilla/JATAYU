@@ -21,6 +21,8 @@ def _objection(**overrides: object) -> Objection:
         "severity": "HIGH",
         "blocker_class": BlockerClass.OVERRIDABLE,
         "owner_agent": AgentName.FRAUD,
+        "raised_by": AgentName.CHALLENGER,
+        "summary": "GST turnover and bank credits disagree beyond tolerance.",
         "status": ObjectionStatus.OPEN,
         "ev_ids": (_EV_ID,),
     }
@@ -54,6 +56,47 @@ def test_hard_objection_can_be_superseded() -> None:
     assert o.status == ObjectionStatus.SUPERSEDED
 
 
-def test_overridable_objection_can_be_cleared() -> None:
-    o = _objection(blocker_class=BlockerClass.OVERRIDABLE, status=ObjectionStatus.CLEARED)
+def test_overridable_objection_can_be_cleared_with_an_answer() -> None:
+    o = _objection(
+        blocker_class=BlockerClass.OVERRIDABLE,
+        status=ObjectionStatus.CLEARED,
+        answer_text="Reviewed and accepted the variance.",
+        answered_by="officer-1",
+        answered_at="2026-12-02T10:00:00Z",
+    )
     assert o.status == ObjectionStatus.CLEARED
+
+
+def test_cleared_without_an_answer_is_rejected() -> None:
+    with pytest.raises(ValueError, match="requires answer_text"):
+        _objection(blocker_class=BlockerClass.OVERRIDABLE, status=ObjectionStatus.CLEARED)
+
+
+def test_cleared_with_partial_answer_is_rejected() -> None:
+    with pytest.raises(ValueError, match="requires answer_text"):
+        _objection(
+            blocker_class=BlockerClass.OVERRIDABLE,
+            status=ObjectionStatus.CLEARED,
+            answer_text="ok",
+        )
+
+
+def test_raised_by_is_required_and_may_differ_from_owner_agent() -> None:
+    o = _objection(raised_by=AgentName.CHALLENGER, owner_agent=AgentName.FRAUD)
+    assert o.raised_by == AgentName.CHALLENGER
+    assert o.owner_agent == AgentName.FRAUD
+
+
+def test_raised_by_missing_is_rejected() -> None:
+    fields = {
+        "objection_id": _OBJECTION_ID,
+        "code": "AGENT_FAILED",
+        "severity": "HIGH",
+        "blocker_class": BlockerClass.OVERRIDABLE,
+        "owner_agent": AgentName.FRAUD,
+        "summary": "x",
+        "status": ObjectionStatus.OPEN,
+        "ev_ids": (),
+    }
+    with pytest.raises(ValueError):
+        Objection.model_validate(fields)

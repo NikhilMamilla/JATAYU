@@ -12,7 +12,9 @@ from saakshya.contracts.agent_io import (
     LLMCallRecord,
     LLMResult,
 )
-from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis
+from saakshya.contracts.ids import make_ev_id
+from saakshya.contracts.risk import RiskAssessment, RiskFactorResult, RiskFactorStatus, RiskGrade
 
 pytestmark = pytest.mark.unit
 
@@ -126,6 +128,58 @@ def test_agent_output_round_trip() -> None:
     )
     restored = AgentOutput.model_validate_json(original.model_dump_json())
     assert restored == original
+
+
+def _risk_assessment() -> RiskAssessment:
+    factor = RiskFactorResult(
+        factor_code="BUREAU_SCORE",
+        fact_code="BUREAU_SCORE",
+        observed_text="720",
+        band_label="GOOD",
+        points=20,
+        max_points=20,
+        status=RiskFactorStatus.OK,
+        ev_ids=(make_ev_id("a" * 64, "F", 0, 0),),
+    )
+    return RiskAssessment(
+        case_id=_CASE_ID,
+        run_no=1,
+        agent=AgentName.CREDIT_RISK,
+        grade=RiskGrade.B,
+        score_points=20,
+        max_points=20,
+        scored_weight_pct=100,
+        thin_file=False,
+        scorecard_id="standard",
+        scorecard_version="1.0.0",
+        scorecard_hash="b" * 64,
+        factors=(factor,),
+        basis=FactBasis.CALCULATED,
+    )
+
+
+def test_agent_output_accepts_risk_assessment_for_credit_risk() -> None:
+    output = AgentOutput(
+        case_id=_CASE_ID,
+        run_id=_RUN_ID,
+        agent=AgentName.CREDIT_RISK,
+        status=AgentStatus.OK,
+        duration_ms=120,
+        risk_assessment=_risk_assessment(),
+    )
+    assert output.risk_assessment is not None
+
+
+def test_agent_output_rejects_risk_assessment_from_non_credit_risk_agent() -> None:
+    with pytest.raises(ValueError, match="CREDIT_RISK"):
+        AgentOutput(
+            case_id=_CASE_ID,
+            run_id=_RUN_ID,
+            agent=AgentName.FRAUD,
+            status=AgentStatus.OK,
+            duration_ms=120,
+            risk_assessment=_risk_assessment(),
+        )
 
 
 def test_agent_output_rejects_unknown_field() -> None:

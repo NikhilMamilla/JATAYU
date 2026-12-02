@@ -6,7 +6,9 @@ Owner: Nikhil. Allowed imports: pydantic and the standard library only.
 "amount=min(requested, cap, DSCR capacity)") — not invented. `ProposalScenario` has no field
 list anywhere; it carries the same comparable numeric outputs as `LoanProposal` itself (minus
 `proposal_id`/`scenarios`/`proposal_hash`, to avoid unbounded recursion), logged in
-DECISIONS_LOG 2026-12-01 as a minimal, PROVISIONAL design.
+DECISIONS_LOG 2026-12-01 as a minimal, PROVISIONAL design. `ProposalScenario.label` and
+`LoanProposal.risk_grade` complete CCR-004 item 4 (decisions E5); both are included in
+`compute_proposal_hash`'s golden test.
 """
 
 from __future__ import annotations
@@ -19,6 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from saakshya.contracts.ids import CaseId, ProposalId
 from saakshya.contracts.money import Paise
+from saakshya.contracts.risk import RiskGrade
 
 BindingConstraint = Literal["REQUESTED", "POLICY_CAP", "DSCR_CAPACITY"]
 
@@ -30,6 +33,7 @@ class ProposalScenario(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: str = "0.1.0"
+    label: str = Field(min_length=1, max_length=40)
     amount_paise: Paise
     tenure_months: int = Field(ge=1)
     emi_paise: Paise
@@ -53,6 +57,7 @@ class LoanProposal(BaseModel):
     emi_paise: Paise
     rate_bps: int = Field(ge=0)
     binding_constraint: BindingConstraint
+    risk_grade: RiskGrade
     scenarios: tuple[ProposalScenario, ...] = Field(default=(), max_length=3)
     proposal_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 

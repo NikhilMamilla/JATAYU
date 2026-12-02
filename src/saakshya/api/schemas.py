@@ -126,11 +126,14 @@ ErrorCode = Literal[
     "E-DEC-003",
     "E-DEC-004",
     "E-DEC-005",
+    "E-DEC-006",
+    "E-DEC-007",
     "E-SYS-001",
     "E-SYS-002",
 ]
 """Every code the API can return. Published as an enum in OpenAPI so the UI's message table is checked by the
-TypeScript compiler. Must equal the keys of `errors.API_ERRORS` (test T-API-28)."""
+TypeScript compiler. Must equal the keys of `errors.API_ERRORS` (test T-API-28) and of the contracts
+`ERROR_CATALOGUE` (test T-API-29)."""
 
 
 class ErrorBody(ApiModel):
@@ -291,9 +294,11 @@ class FindingView(ApiModel):
 
 
 class BlockingSummary(ApiModel):
-    """Computed by the services layer (the store in Week 2), never by the API or the UI."""
+    """Computed by the services layer (the store in Week 2), never by the API or the UI.
+    Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN."""
 
     blocked: bool
+    open_objections: int = Field(ge=0)
     open_hard: int = Field(ge=0)
     open_critical: int = Field(ge=0)
     reasons: list[str]

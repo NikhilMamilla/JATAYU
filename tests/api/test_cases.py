@@ -86,6 +86,7 @@ def test_t_api_35_review_packet_carries_binding_values_and_blocking(h: Harness) 
     assert a["blocking"]["blocked"] is False
     assert b["blocking"] == {
         "blocked": True,
+        "open_objections": 1,
         "open_hard": 1,
         "open_critical": 1,
         "reasons": ["CIRCULAR_TRADING"],

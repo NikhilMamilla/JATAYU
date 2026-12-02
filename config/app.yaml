@@ -10,6 +10,8 @@ ingestion:
   ocr_min_confidence: 70             # integer 0-100
   max_password_attempts: 3
   upload_session_ttl_h: 24
+  max_statements_per_case: 6
+  max_txns_per_statement: 20000
 graph:
   recursion_limit: 60
   max_reroutes_to_fraud: 2
@@ -18,7 +20,38 @@ graph:
   cycle_max_len_deep: 6
   cycle_window_days: 90
   cycle_search_timeout_s: 60
-  reconcile_tolerance_pct: 10
+recon:
+  tolerance_bp: 1000                    # 10 %, replaces graph.reconcile_tolerance_pct
+  unit_anomaly_band_bp: 500             # ratio within 5 % of 100 / 1,000 / 1e5 / 1e7 -> UNIT_ANOMALY
+  round_trip_window_days: 30
+  round_trip_amount_tolerance_bp: 1000
+  round_trip_min_pairs: 2
+  round_trip_min_share_bp: 500          # or total above 5 % of turnover
+  window_dress_last_days: 3
+  window_dress_inflow_share_bp: 4000
+  party_possible_score_bp: 8500
+  cycle_max_ops: 2000000                # deterministic edge-expansion budget; value from spike F2 (1 Dec 2026)
+  cycle_max_cycles: 10000               # value set by spike F2
+  max_graph_nodes: 5000                 # value set by spike F2
+  max_graph_edges: 50000                # value set by spike F2
+  finding_ev_ids_cap: 60
+cashflow:
+  required_months: 12                   # fewer -> PARTIAL
+  bounce_lookback_months: 6
+  emi_min_occurrences: 3
+  emi_day_tolerance_days: 3
+  emi_amount_tolerance_bp: 200
+api:
+  max_json_body_bytes: 1048576      # 1 MB; uploads are the chunked endpoint with its own limits
+  access_token_minutes: 60
+  login_max_failures: 5             # per username+IP
+  login_lockout_minutes: 15
+  page_size_default: 20
+  page_size_max: 100
+  idempotency_ttl_h: 24             # how long a stored idempotent response is replayed
+  bcrypt_cost: 13                   # spike R1 (1 Dec): 374 ms per check; tests use 4
+scoring:
+  bureau_stale_days: 90             # placeholder, synthetic assumption; reviewed with Saket
 agents_timeout_s:
   intake: 600
   cash_flow: 120
