@@ -13,8 +13,8 @@ below already exists and is tested: `contracts.ports`, `contracts.agent_io`,
 ```python
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput
 
-def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
-    ...
+
+def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput: ...
 ```
 
 This is `contracts.ports.AgentFn`. An agent module exports `run` with exactly this signature.
@@ -50,8 +50,12 @@ from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 writer = StoreAgentWriter(
-    conn, clock, StoreEvidenceResolver(conn),
-    case_id=case_id, run_no=run_no, agent=AgentName.CASH_FLOW,
+    conn,
+    clock,
+    StoreEvidenceResolver(conn),
+    case_id=case_id,
+    run_no=run_no,
+    agent=AgentName.CASH_FLOW,
 )
 reader = StoreCaseReader(conn, case_id=case_id, run_no=run_no)
 ```
@@ -136,12 +140,25 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
 
 # Test (see tests/store/test_agent_writer.py and test_case_reader.py for the conn/clock fixtures):
 def test_run_flags_missing_transactions(conn, clock):
-    writer = StoreAgentWriter(conn, clock, StoreEvidenceResolver(conn),
-                               case_id=case_id, run_no=1, agent=AgentName.CASH_FLOW)
+    writer = StoreAgentWriter(
+        conn,
+        clock,
+        StoreEvidenceResolver(conn),
+        case_id=case_id,
+        run_no=1,
+        agent=AgentName.CASH_FLOW,
+    )
     reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
-    ctx = AgentContext(case=reader, out=writer, clock=clock, budget=budget,
-                        llm=None, resolver=StoreEvidenceResolver(conn),
-                        formulas=fake_formula_port, policy=fake_policy_port)
+    ctx = AgentContext(
+        case=reader,
+        out=writer,
+        clock=clock,
+        budget=budget,
+        llm=None,
+        resolver=StoreEvidenceResolver(conn),
+        formulas=fake_formula_port,
+        policy=fake_policy_port,
+    )
     output = run(ctx, agent_input)
     assert output.status == AgentStatus.OK
     assert len(output.findings) == 1
