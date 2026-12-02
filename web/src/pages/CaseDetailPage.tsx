@@ -121,7 +121,7 @@ function ReviewSummary({ packet, onEvidence }: { packet: ReviewPacket; onEvidenc
 
       <div className={blocking.blocked ? "error" : "ok"} role="status">
         {blocking.blocked
-          ? `Blocked: ${blocking.open_hard} open hard and ${blocking.open_critical} open critical objection(s) (${blocking.reasons.join(", ")}).`
+          ? `Blocked: ${blocking.open_objections} open objection(s) (${blocking.reasons.join(", ")}); ${blocking.open_hard} hard, ${blocking.open_critical} critical.`
           : "No open blocking objections."}
       </div>
 

@@ -315,6 +315,7 @@ export interface components {
         /**
          * BlockingSummary
          * @description Computed by the services layer (the store in Week 2), never by the API or the UI.
+         *     Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN.
          */
         BlockingSummary: {
             /** Blocked */
@@ -323,6 +324,8 @@ export interface components {
             open_critical: number;
             /** Open Hard */
             open_hard: number;
+            /** Open Objections */
+            open_objections: number;
             /** Reasons */
             reasons: string[];
         };
@@ -495,7 +498,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-SYS-001" | "E-SYS-002";
+            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002";
             /** Details */
             details?: {
                 [key: string]: string;

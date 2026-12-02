@@ -2,8 +2,8 @@
 
 Owner: Rishith.
 Shape: {"error": {"code", "message", "retryable", "request_id", "details"}}.
-The code table below is LOCAL until the contracts error catalogue exists (CCR-004 item 5); then it is
-replaced by the catalogue and these numbers follow Nikhil's allocation.
+The code table below MIRRORS `saakshya.contracts.errors.ERROR_CATALOGUE` (contracts 0.2.2): same codes,
+HTTP statuses and retryable flags (test T-API-29 fails on any drift); only the user-facing sentences are local.
 No raw exception text, stack trace, secret or document content ever reaches a response.
 """
 
@@ -52,12 +52,18 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-DEC-001": ErrorSpec(
             409, False, "The case changed since you opened it. Reload and review again."
         ),
-        "E-DEC-002": ErrorSpec(409, False, "Open blocking objections must be resolved first."),
+        "E-DEC-002": ErrorSpec(409, False, "An open objection blocks approval."),
         "E-DEC-003": ErrorSpec(403, False, "Only an officer or admin can decide."),
         "E-DEC-004": ErrorSpec(
             409, False, "This decision key was already used for a different decision."
         ),
         "E-DEC-005": ErrorSpec(409, False, "This objection cannot be answered."),
+        "E-DEC-006": ErrorSpec(
+            409, False, "A failing or unknown hard policy rule blocks approval."
+        ),
+        "E-DEC-007": ErrorSpec(
+            409, False, "Approving after an answered objection requires a written reason."
+        ),
         "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
         "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
     }

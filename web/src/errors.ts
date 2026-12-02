@@ -25,10 +25,12 @@ export const ERROR_MESSAGES: Record<AnyErrorCode, string> = {
   "E-API-008": "This action is not possible in the case's current state.",
   "E-DEC-001":
     "The case changed after you opened it. The latest version has been loaded; review it again before deciding.",
-  "E-DEC-002": "There are open blocking objections. Resolve them before approving.",
+  "E-DEC-002": "There is an open objection. Answer or resolve it before approving.",
   "E-DEC-003": "Only an officer or administrator can decide.",
   "E-DEC-004": "This decision was already submitted with different content.",
   "E-DEC-005": "This objection cannot be answered. Hard objections can only lead to reject or send back.",
+  "E-DEC-006": "A hard policy rule failed or could not be checked. The case cannot be approved; reject or send it back.",
+  "E-DEC-007": "An objection was answered on this case. Write a reason before approving.",
   "E-SYS-001": "Something went wrong on the server. Try again; if it repeats, report the request id.",
   "E-SYS-002": "The service is starting or unavailable. Try again shortly.",
   "E-NET-001": "The server cannot be reached. Check that the API is running.",

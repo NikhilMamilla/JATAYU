@@ -193,7 +193,7 @@
       },
       "BlockingSummary": {
         "additionalProperties": false,
-        "description": "Computed by the services layer (the store in Week 2), never by the API or the UI.",
+        "description": "Computed by the services layer (the store in Week 2), never by the API or the UI.\nSame meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN.",
         "properties": {
           "blocked": {
             "title": "Blocked",
@@ -209,6 +209,11 @@
             "title": "Open Hard",
             "type": "integer"
           },
+          "open_objections": {
+            "minimum": 0.0,
+            "title": "Open Objections",
+            "type": "integer"
+          },
           "reasons": {
             "items": {
               "type": "string"
@@ -219,6 +224,7 @@
         },
         "required": [
           "blocked",
+          "open_objections",
           "open_hard",
           "open_critical",
           "reasons"
@@ -680,6 +686,8 @@
               "E-DEC-003",
               "E-DEC-004",
               "E-DEC-005",
+              "E-DEC-006",
+              "E-DEC-007",
               "E-SYS-001",
               "E-SYS-002"
             ],
