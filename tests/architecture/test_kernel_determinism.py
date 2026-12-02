@@ -58,8 +58,9 @@ def _violations(tree: ast.AST) -> list[str]:
             elif isinstance(func, ast.Attribute):
                 if func.attr == "getenv" and "os" in _attribute_chain_names(func):
                     problems.append(f"line {node.lineno}: call to os.getenv(...)")
-                elif func.attr in _FORBIDDEN_DATETIME_ATTRS and "datetime" in _attribute_chain_names(
-                    func
+                elif (
+                    func.attr in _FORBIDDEN_DATETIME_ATTRS
+                    and "datetime" in _attribute_chain_names(func)
                 ):
                     problems.append(f"line {node.lineno}: call to datetime.{func.attr}(...)")
                 elif func.attr.startswith("read_") or func.attr.startswith("write_"):
