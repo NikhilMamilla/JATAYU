@@ -4,18 +4,19 @@ Owner: Nikhil. Allowed imports: contracts, stdlib only.
 
 One instance is bound to exactly one `(case_id, run_no, agent)` — the context of a single
 agent's call, created by whatever constructs `AgentContext` (the orchestrator, W1-09; a test, in
-the meantime). It stamps that `case_id`/`run_no` onto every record (`Finding`/`Metric`/
-`Objection`/`AgentMessage` do not carry `case_id`, and `Finding`/`Metric`/`Objection` do not carry
-`run_no` either — see each repo module's docstring) and rejects a record whose own producer
-field disagrees with the writer's bound `agent`:
+the meantime). It stamps that `case_id`/`run_no` onto every record that does not already carry
+both itself, and rejects a record whose own producer disagrees with the writer's bound `agent`:
 
 - `Finding.agent`, `Metric.agent` — checked directly.
 - `AgentMessage.frm` — the sending agent is this writer's natural "producer" field.
+- `Objection.raised_by` (v0.2.1) — checked directly, same as `Finding`/`Metric`; distinct from
+  `owner_agent`, who must act on it.
 - `RiskAssessment.agent` — already pinned to `CREDIT_RISK` by the contract's own validator
   (automatic); this writer additionally requires the bound agent to be `CREDIT_RISK`.
-- `Objection` carries no producer-agent field at all (only `owner_agent`, who must act on it,
-  which is not necessarily who raised it) — flagged here, not invented: this writer does not
-  reject an objection on agent grounds, only on evidence and run_no.
+- `write_policy_results`/`write_proposal`/`write_cam_version` (v0.2.1) — `PolicyResult`,
+  `LoanProposal`, `CamVersion` carry no producer-agent field of their own, so the binding rule
+  is enforced here instead: `write_policy_results` only from a writer bound to `POLICY`,
+  `write_proposal` only from `STRUCTURING`, `write_cam_version` only from `CAM_WRITER`.
 
 Every `ev_id` a record cites is checked against the bound `EvidenceResolver` before the write
 (EV-3, architecture.md 5.5): an unknown or cross-case id is rejected, never silently dropped.
@@ -24,22 +25,37 @@ time (e.g. `Finding._code_is_registered`); this writer does not re-check it.
 
 Each `write_*` call is its own transaction and is idempotent: writing the same record twice
 (same deterministic id) is a no-op the second time, never a duplicate or an error.
+`write_policy_results` writes every result in its tuple inside one transaction (one evaluation,
+written together) — `PolicyResult` carries no `case_id`/`run_no` of its own, unlike
+`LoanProposal`/`CamVersion`, which do and are checked against the writer's bound values.
 """
 
 from __future__ import annotations
 
 import sqlite3
 
+from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.enums import AgentName
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import CaseId, EvidenceId
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
+from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.ports import Clock, EvidenceResolver
+from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskAssessment
 from saakshya.store import db
-from saakshya.store.repos import findings, messages, metrics, objections, risk_assessments
+from saakshya.store.repos import (
+    cam_versions,
+    findings,
+    messages,
+    metrics,
+    objections,
+    policy_results,
+    proposals,
+    risk_assessments,
+)
 
 
 class ForeignAgentError(ValueError):
@@ -108,6 +124,10 @@ class StoreAgentWriter:
             metrics.insert_metric(self._conn, self._case_id, metric, at=self._clock.now())
 
     def write_objection(self, objection: Objection) -> None:
+        if objection.raised_by != self._agent:
+            raise ForeignAgentError(
+                f"objection.raised_by={objection.raised_by!r} does not match writer's agent {self._agent!r}"
+            )
         self._check_ev_ids(objection.ev_ids)
         with db.transaction(self._conn):
             objections.insert_objection(
@@ -140,3 +160,38 @@ class StoreAgentWriter:
             risk_assessments.insert_risk_assessment(
                 self._conn, risk_assessment, at=self._clock.now()
             )
+
+    def write_policy_results(self, results: tuple[PolicyResult, ...]) -> None:
+        if self._agent != AgentName.POLICY:
+            raise ForeignAgentError(
+                f"write_policy_results called on a writer bound to {self._agent!r}, not POLICY"
+            )
+        for result in results:
+            self._check_ev_ids(result.input_ev_ids)
+        with db.transaction(self._conn):
+            for result in results:
+                policy_results.insert_policy_result(
+                    self._conn, self._case_id, self._run_no, result, at=self._clock.now()
+                )
+
+    def write_proposal(self, proposal: LoanProposal) -> None:
+        if self._agent != AgentName.STRUCTURING:
+            raise ForeignAgentError(
+                f"write_proposal called on a writer bound to {self._agent!r}, not STRUCTURING"
+            )
+        if proposal.case_id != self._case_id or proposal.run_no != self._run_no:
+            raise WrongRunError("proposal.case_id/run_no does not match the writer's bound run")
+        with db.transaction(self._conn):
+            proposals.insert_proposal(self._conn, proposal, at=self._clock.now())
+
+    def write_cam_version(self, cam_version: CamVersion) -> None:
+        if self._agent != AgentName.CAM_WRITER:
+            raise ForeignAgentError(
+                f"write_cam_version called on a writer bound to {self._agent!r}, not CAM_WRITER"
+            )
+        if cam_version.case_id != self._case_id or cam_version.run_no != self._run_no:
+            raise WrongRunError("cam_version.case_id/run_no does not match the writer's bound run")
+        all_ev_ids = tuple(ev for sentence in cam_version.sentences for ev in sentence.ev_ids)
+        self._check_ev_ids(all_ev_ids)
+        with db.transaction(self._conn):
+            cam_versions.insert_cam_version(self._conn, cam_version, at=self._clock.now())

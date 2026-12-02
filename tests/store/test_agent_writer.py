@@ -8,15 +8,39 @@ import sqlite3
 import pytest
 from tests.store.conftest import FakeClock
 
+from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.documents import Document
-from saakshya.contracts.enums import AgentName, DocType, ExtractionSource, FactBasis, Severity
+from saakshya.contracts.enums import (
+    AgentName,
+    BlockerClass,
+    DocType,
+    ExtractionSource,
+    FactBasis,
+    ObjectionStatus,
+    RuleKind,
+    Severity,
+)
 from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.objections import Objection
+from saakshya.contracts.policy import PolicyResult
+from saakshya.contracts.proposal import LoanProposal
+from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db
 from saakshya.store.agent_writer import ForeignAgentError, StoreAgentWriter, UnknownEvidenceError
-from saakshya.store.repos import cases, documents, evidence, findings, messages
+from saakshya.store.repos import (
+    cam_versions,
+    cases,
+    documents,
+    evidence,
+    findings,
+    messages,
+    objections,
+    policy_results,
+    proposals,
+)
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 pytestmark = pytest.mark.unit
@@ -147,3 +171,150 @@ def test_write_message_succeeds_for_matching_sender(
     )
     writer.write_message(message)
     assert len(messages.list_messages(conn, _CASE_ID, 1)) == 1
+
+
+def _objection(raised_by: AgentName) -> Objection:
+    return Objection(
+        objection_id="OBJ-W1",
+        code="AGENT_FAILED",
+        severity=Severity.MEDIUM,
+        blocker_class=BlockerClass.OVERRIDABLE,
+        owner_agent=AgentName.FRAUD,
+        raised_by=raised_by,
+        summary="test objection",
+        status=ObjectionStatus.OPEN,
+    )
+
+
+def test_write_objection_succeeds_for_matching_raised_by(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    writer.write_objection(_objection(AgentName.CHALLENGER))
+    assert len(objections.list_objections(conn, _CASE_ID, 1)) == 1
+
+
+def test_write_objection_rejects_foreign_raised_by(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    with pytest.raises(ForeignAgentError):
+        writer.write_objection(_objection(AgentName.FRAUD))
+
+
+def _policy_result(rule_id: str = "RULE-1", ev_ids: tuple[str, ...] = ()) -> PolicyResult:
+    return PolicyResult(
+        rule_id=rule_id,
+        outcome="PASS",
+        kind=RuleKind.HARD,
+        input_ev_ids=ev_ids,
+        value_shown="1",
+        threshold_shown="0",
+    )
+
+
+def test_write_policy_results_succeeds_for_policy_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1", (_EV_ID,)), _policy_result("RULE-2")))
+    assert len(policy_results.list_policy_results(conn, _CASE_ID, 1)) == 2
+
+
+def test_write_policy_results_rejects_non_policy_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.FRAUD)
+    with pytest.raises(ForeignAgentError):
+        writer.write_policy_results((_policy_result(),))
+
+
+def test_write_policy_results_rejects_unknown_ev_id(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    unknown_ev = make_ev_id(_SHA, "T", 9, 9)
+    with pytest.raises(UnknownEvidenceError):
+        writer.write_policy_results((_policy_result(ev_ids=(unknown_ev,)),))
+
+
+def _proposal() -> LoanProposal:
+    return LoanProposal(
+        proposal_id="PROP-1",
+        case_id=_CASE_ID,
+        run_no=1,
+        amount_paise=10_00_00_00,
+        tenure_months=12,
+        emi_paise=1_00_000,
+        rate_bps=1200,
+        binding_constraint="REQUESTED",
+        risk_grade=RiskGrade.B,
+        proposal_hash="f" * 64,
+    )
+
+
+def test_write_proposal_succeeds_for_structuring_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.STRUCTURING)
+    writer.write_proposal(_proposal())
+    assert proposals.latest_proposal(conn, _CASE_ID, 1) == _proposal()
+
+
+def test_write_proposal_rejects_non_structuring_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.FRAUD)
+    with pytest.raises(ForeignAgentError):
+        writer.write_proposal(_proposal())
+
+
+def test_write_proposal_rejects_wrong_run(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    writer = _writer(conn, clock, agent=AgentName.STRUCTURING, run_no=2)
+    with pytest.raises(Exception, match="case_id/run_no"):
+        writer.write_proposal(_proposal())
+
+
+def _cam_version(ev_ids: tuple[str, ...] = ()) -> CamVersion:
+    sentence = CamSentence(
+        sentence_id="SENT-1",
+        section="summary",
+        claim_ids=("CLAIM-1",),
+        template="x",
+        rendered_text="x",
+        ev_ids=ev_ids,
+    )
+    return CamVersion(
+        cam_id="CAM-1",
+        case_id=_CASE_ID,
+        run_no=1,
+        version_no=1,
+        sentences=(sentence,),
+        deleted_count=0,
+        cam_hash="a" * 64,
+    )
+
+
+def test_write_cam_version_succeeds_for_cam_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.CAM_WRITER)
+    writer.write_cam_version(_cam_version((_EV_ID,)))
+    assert cam_versions.latest_cam_version(conn, _CASE_ID, 1) == _cam_version((_EV_ID,))
+
+
+def test_write_cam_version_rejects_non_cam_writer(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.FRAUD)
+    with pytest.raises(ForeignAgentError):
+        writer.write_cam_version(_cam_version())
+
+
+def test_write_cam_version_rejects_unknown_ev_id(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.CAM_WRITER)
+    unknown_ev = make_ev_id(_SHA, "T", 9, 9)
+    with pytest.raises(UnknownEvidenceError):
+        writer.write_cam_version(_cam_version((unknown_ev,)))
