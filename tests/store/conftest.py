@@ -24,6 +24,9 @@ class FakeClock:
         self._now = self._now + timedelta(seconds=1)
         return value
 
+    def advance(self, seconds: int) -> None:
+        self._now = self._now + timedelta(seconds=seconds)
+
 
 @pytest.fixture
 def conn() -> Iterator[sqlite3.Connection]:

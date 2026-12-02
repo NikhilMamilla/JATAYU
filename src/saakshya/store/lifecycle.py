@@ -154,6 +154,12 @@ def start_run(
     return record
 
 
+class PolicyHashMismatchError(ValueError):
+    """Raised when `begin_run` is called with a `policy_hash` that differs from the one
+    already pinned for this run (failure_modes.md row 5) — fail closed rather than silently
+    re-pin and evaluate against a different policy bundle than the run started with."""
+
+
 def begin_run(
     conn: sqlite3.Connection,
     clock: Clock,
@@ -164,12 +170,28 @@ def begin_run(
     request_id: str,
 ) -> CaseRecord:
     """The orchestrator's first act on a claimed job (W1-09): pin this run's `policy_hash`
-    (D14), mark the run `RUNNING`, and move the case to `CaseStatus.RUNNING`."""
+    (D14) the first time it is called for this run, mark the run `RUNNING`, and move the case
+    to `CaseStatus.RUNNING`. Idempotent on the same `policy_hash`; raises
+    `PolicyHashMismatchError` on a different one — a run is pinned to exactly one policy
+    bundle hash for its whole lifetime, never silently re-pinned."""
     at = clock.now()
     with db.transaction(conn):
-        cases.update_run_status(
-            conn, case_id=case_id, run_no=run_no, status="RUNNING", at=at, policy_hash=policy_hash
-        )
+        existing = cases.get_run(conn, case_id, run_no)
+        if existing is not None and existing.policy_hash is not None:
+            if existing.policy_hash != policy_hash:
+                raise PolicyHashMismatchError(
+                    f"run {run_no} of case {case_id!r} is pinned to policy_hash "
+                    f"{existing.policy_hash!r}, not {policy_hash!r}"
+                )
+        else:
+            cases.update_run_status(
+                conn,
+                case_id=case_id,
+                run_no=run_no,
+                status="RUNNING",
+                at=at,
+                policy_hash=policy_hash,
+            )
         record = cases.update_case_status(
             conn, case_id=case_id, status=CaseStatus.RUNNING, current_run_no=run_no, at=at
         )
