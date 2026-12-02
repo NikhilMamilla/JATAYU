@@ -8,15 +8,27 @@
 /config/app.yaml                    @NikhilMamilla
 /synthetic/ /tests/integration/ /tests/chaos/ /tests/contracts/ /docs/architecture/ @NikhilMamilla
 
+/src/saakshya/api/dev_services.py   @Rishith1705
+/docs/architecture/api/ /docs/architecture/web/ /docs/architecture/scoring/ @Rishith1705
+
 /src/saakshya/ingestion/            @hxlatte
 /src/saakshya/agents/intake/        @hxlatte
 /tests/ingestion/                   @hxlatte
+/spikes/hansika/                    @hxlatte
 
 /src/saakshya/kernel/finance/       @Sai-Sathwik2718
 /src/saakshya/kernel/recon/         @Sai-Sathwik2718
 /src/saakshya/agents/cash_flow/     @Sai-Sathwik2718
 /src/saakshya/agents/fraud/         @Sai-Sathwik2718
 /benchmarks/                        @Sai-Sathwik2718
+/tests/finance/                     @Sai-Sathwik2718
+/tests/recon/                       @Sai-Sathwik2718
+/tests/fraud/                       @Sai-Sathwik2718
+/tests/benchmarks/                  @Sai-Sathwik2718
+/docs/architecture/finance/         @Sai-Sathwik2718
+/docs/architecture/recon/           @Sai-Sathwik2718
+/docs/architecture/benchmarks/      @Sai-Sathwik2718
+/spikes/sathwik/                    @Sai-Sathwik2718
 
 /src/saakshya/llm/                  @Saket146
 /src/saakshya/kernel/policy/        @Saket146
@@ -25,9 +37,30 @@
 /src/saakshya/agents/challenger/    @Saket146
 /src/saakshya/agents/cam_writer/    @Saket146
 /config/policy/                     @Saket146
+/tests/llm/                         @Saket146
+/tests/policy/                      @Saket146
+/tests/structuring/                 @Saket146
+/tests/challenger/                  @Saket146
+/tests/cam/                         @Saket146
+/spikes/saket/                      @Saket146
 
 /src/saakshya/api/routers/          @Rishith1705
+/src/saakshya/api/app.py            @Rishith1705
+/src/saakshya/api/auth.py           @Rishith1705
+/src/saakshya/api/deps.py           @Rishith1705
+/src/saakshya/api/schemas.py        @Rishith1705
+/src/saakshya/api/errors.py         @Rishith1705
 /src/saakshya/kernel/scoring/       @Rishith1705
 /src/saakshya/agents/credit_risk/   @Rishith1705
 /config/scoring/                    @Rishith1705
 /web/                               @Rishith1705
+/tests/api/                         @Rishith1705
+/tests/scoring/                     @Rishith1705
+/tests/credit_risk/                 @Rishith1705
+/docs/setup/                        @Rishith1705
+/docs/demo/                         @Rishith1705
+/docs/weekly/slides/                @Rishith1705
+/spikes/rishith/                    @Rishith1705
+
+/src/saakshya/api/routers/uploads.py  @hxlatte
+/src/saakshya/api/routers/evidence.py @hxlatte
