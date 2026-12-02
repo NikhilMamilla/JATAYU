@@ -49,6 +49,8 @@ def test_error_catalogue_has_every_ccr004_code() -> None:
         "E-DEC-003",
         "E-DEC-004",
         "E-DEC-005",
+        "E-DEC-006",
+        "E-DEC-007",
         "E-AUTH-001",
         "E-AUTH-002",
         "E-AUTH-003",
