@@ -257,3 +257,20 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 
 36. **`CONTRACT_VERSION = "0.2.2"`.** No v1.0 freeze performed. See
     `docs/contracts/CHANGELOG.md` for the full entry.
+
+## 2026-12-02 — D9 finalized: KEEP LangGraph
+
+37. **D9 (orchestration engine) is finalized as KEEP LangGraph, per ADR 0003.** The Week-1 spike
+    (Spike L, W1-03, and its Spike L11 follow-up on upstream issue #8039) found LangGraph durable
+    enough to keep, subject to four mandatory conditions carried forward into the W1-09
+    orchestrator build:
+    1. Checkpoint durability is `"sync"` for the worker.
+    2. Writes are idempotent, enforced at the persistence/store boundary — a replayed node must
+       never create a duplicate business record; idempotency is keyed on a stable identifier at
+       the store write itself, never assumed from checkpoint state.
+    3. Timeouts are ours, not the framework's: per-node `timeout=` bounds async nodes only; sync
+       work goes through `run_with_budget`.
+    4. One active job per `(case_id, run_no)` is enforced by the store (the job table's partial
+       unique index) — mandatory, not optional.
+    `docs/architecture/saakshya_architecture.md`'s D9 entry is updated to match. ADR 0003's status
+    moves from "proposed" to finalized by this entry.
