@@ -7,6 +7,9 @@ here only to decide the ev_ids exemption, not as a blanket code validator — mo
 objection codes are open for CCR and would otherwise always fail (DECISIONS_LOG 2026-12-01).
 `answered_by` is a plain identifier (`str`), not `Role`: the master names no type and `Role` is a
 vocabulary of roles, not an identity — a design choice, not an architecture requirement.
+
+`summary` and the CLEARED-requires-an-answer validator complete CCR-004 item 4 (decisions
+B4/E3): the UI must show what the objection says, and routing still never reads it.
 """
 
 from __future__ import annotations
@@ -19,13 +22,15 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from saakshya.contracts.codes import OBJECTION_CODES
 from saakshya.contracts.enums import AgentName, BlockerClass, ObjectionStatus, Severity
 from saakshya.contracts.ids import EvidenceId, ObjectionId
+from saakshya.contracts.text import UntrustedText
 
 
 class Objection(BaseModel):
     """One objection raised by the Challenger. Producer: Challenger. Consumer: owning agent
     (re-run), human review. An objection without `ev_ids` is invalid unless its code is in the
     small structural set (`OBJECTION_CODES`, e.g. `AGENT_FAILED`). A HARD objection can never be
-    `CLEARED` (only `OPEN` or `SUPERSEDED` by a re-run that no longer raises it)."""
+    `CLEARED` (only `OPEN` or `SUPERSEDED` by a re-run that no longer raises it). `CLEARED`
+    requires `answer_text`, `answered_by` and `answered_at` (decisions E3)."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -35,6 +40,7 @@ class Objection(BaseModel):
     severity: Severity
     blocker_class: BlockerClass
     owner_agent: AgentName
+    summary: UntrustedText = Field(min_length=1, max_length=500)
     status: ObjectionStatus
     ev_ids: tuple[EvidenceId, ...] = ()
     answer_text: str | None = None
@@ -54,4 +60,14 @@ class Objection(BaseModel):
     def _hard_objection_never_cleared(self) -> Self:
         if self.blocker_class == BlockerClass.HARD and self.status == ObjectionStatus.CLEARED:
             raise ValueError("a HARD objection can never reach status CLEARED")
+        return self
+
+    @model_validator(mode="after")
+    def _cleared_requires_an_answer(self) -> Self:
+        if self.status == ObjectionStatus.CLEARED and (
+            not self.answer_text or not self.answered_by or self.answered_at is None
+        ):
+            raise ValueError(
+                "a CLEARED objection requires answer_text, answered_by and answered_at"
+            )
         return self
