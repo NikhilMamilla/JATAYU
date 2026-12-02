@@ -2,5 +2,265 @@
 
 Owner: Nikhil ONLY (everyone else proposes changes through a CCR)
 Allowed imports: pydantic and the standard library only
-Status: SCAFFOLD (empty). v0.1 types due Wed 2 Dec, v1.0 freeze Sun 6 Dec.
+Status: v0.1 IN PROGRESS. v1.0 freeze target Sun 6 Dec (W1-06).
 """
+
+from __future__ import annotations
+
+from saakshya.contracts.agent_io import (
+    AgentContext,
+    AgentError,
+    AgentInput,
+    AgentOutput,
+    Budget,
+    LLMCallRecord,
+    LLMResult,
+)
+from saakshya.contracts.audit import (
+    ActorKind,
+    AuditAction,
+    AuditEvent,
+    AuditFieldValue,
+    compute_audit_hash,
+)
+from saakshya.contracts.cam import CamSentence, CamVersion, Claim, compute_cam_hash
+from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.codes import (
+    CLAIM_CODES,
+    FINDING_CODES,
+    METRIC_CODES,
+    OBJECTION_CODES,
+    RULE_CODES,
+    CodeKind,
+    validate_code,
+)
+from saakshya.contracts.decision import Decision, DecisionRequest
+from saakshya.contracts.documents import Document
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    BlockerClass,
+    CaseStatus,
+    ChannelKind,
+    DecisionKind,
+    DocType,
+    ExtractionSource,
+    FactBasis,
+    MessageKind,
+    MetricStatus,
+    ObjectionStatus,
+    Role,
+    RuleKind,
+    Severity,
+)
+from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorSpec
+from saakshya.contracts.evidence import Evidence, EvidenceKind
+from saakshya.contracts.findings import Finding, FindingParamValue
+from saakshya.contracts.formulas import (
+    BpsToRatioReq,
+    DscrEmiCapacityReq,
+    DscrReq,
+    EmiAmortReq,
+    FormulaRequest,
+    FormulaResult,
+    MaxPrincipalReq,
+    SafeDivReq,
+)
+from saakshya.contracts.ids import (
+    CamId,
+    CaseId,
+    ClaimId,
+    DecisionId,
+    DocId,
+    EvidenceId,
+    FindingId,
+    JobId,
+    MetricId,
+    MsgId,
+    ObjectionId,
+    ParsedEvId,
+    ProposalId,
+    RunId,
+    SentenceId,
+    make_ev_id,
+    parse_ev_id,
+)
+from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.metrics import Metric, MetricUnit
+from saakshya.contracts.money import Money, Paise, ParsedAmount, Ratio, UnitAsWritten, format_inr
+from saakshya.contracts.objections import Objection
+from saakshya.contracts.parsed import (
+    BankStatement,
+    BureauReport,
+    FinancialStatements,
+    GstReturn,
+    ItrReturn,
+    KycPack,
+    LoanApplication,
+    RelatedPerson,
+    UdyamRecord,
+)
+from saakshya.contracts.period import Period, PeriodKind
+from saakshya.contracts.policy import (
+    PolicyBundle,
+    PolicyOutcome,
+    PolicyParamValue,
+    PolicyResult,
+    PolicyRule,
+)
+from saakshya.contracts.ports import (
+    AgentFn,
+    AgentWriter,
+    CaseReader,
+    Clock,
+    EvidenceResolver,
+    FormulaPort,
+    LLMPort,
+    PolicyEnginePort,
+)
+from saakshya.contracts.proposal import (
+    BindingConstraint,
+    LoanProposal,
+    ProposalScenario,
+    compute_proposal_hash,
+)
+from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.contracts.risk import (
+    RiskAssessment,
+    RiskCap,
+    RiskFactorResult,
+    RiskFactorStatus,
+    RiskGrade,
+    risk_grade_rank,
+)
+from saakshya.contracts.state import CaseState
+from saakshya.contracts.text import UntrustedText
+from saakshya.contracts.transactions import Transaction
+
+CONTRACT_VERSION = "0.2.2"
+
+__all__ = [
+    "CLAIM_CODES",
+    "CONTRACT_VERSION",
+    "ERROR_CATALOGUE",
+    "FINDING_CODES",
+    "METRIC_CODES",
+    "OBJECTION_CODES",
+    "RULE_CODES",
+    "ActorKind",
+    "AgentContext",
+    "AgentError",
+    "AgentFn",
+    "AgentInput",
+    "AgentMessage",
+    "AgentName",
+    "AgentOutput",
+    "AgentStatus",
+    "AgentWriter",
+    "AuditAction",
+    "AuditEvent",
+    "AuditFieldValue",
+    "BankStatement",
+    "BindingConstraint",
+    "BlockerClass",
+    "BlockingSummary",
+    "BpsToRatioReq",
+    "Budget",
+    "BureauReport",
+    "CamId",
+    "CamSentence",
+    "CamVersion",
+    "CaseId",
+    "CaseReader",
+    "CaseRecord",
+    "CaseState",
+    "CaseStatus",
+    "ChannelKind",
+    "Claim",
+    "ClaimId",
+    "Clock",
+    "CodeKind",
+    "Decision",
+    "DecisionId",
+    "DecisionKind",
+    "DecisionRequest",
+    "DocId",
+    "DocType",
+    "Document",
+    "DscrEmiCapacityReq",
+    "DscrReq",
+    "EmiAmortReq",
+    "ErrorSpec",
+    "Evidence",
+    "EvidenceId",
+    "EvidenceKind",
+    "EvidenceResolver",
+    "ExtractionSource",
+    "FactBasis",
+    "FinancialStatements",
+    "Finding",
+    "FindingId",
+    "FindingParamValue",
+    "FormulaPort",
+    "FormulaRequest",
+    "FormulaResult",
+    "GstReturn",
+    "ItrReturn",
+    "JobId",
+    "KycPack",
+    "LLMCallRecord",
+    "LLMPort",
+    "LLMResult",
+    "LoanApplication",
+    "LoanProposal",
+    "MaxPrincipalReq",
+    "MessageKind",
+    "Metric",
+    "MetricId",
+    "MetricStatus",
+    "MetricUnit",
+    "Money",
+    "MsgId",
+    "Objection",
+    "ObjectionId",
+    "ObjectionStatus",
+    "Paise",
+    "ParsedAmount",
+    "ParsedEvId",
+    "Period",
+    "PeriodKind",
+    "PolicyBundle",
+    "PolicyEnginePort",
+    "PolicyOutcome",
+    "PolicyParamValue",
+    "PolicyResult",
+    "PolicyRule",
+    "ProposalId",
+    "ProposalScenario",
+    "Ratio",
+    "RelatedPerson",
+    "ReviewPacket",
+    "RiskAssessment",
+    "RiskCap",
+    "RiskFactorResult",
+    "RiskFactorStatus",
+    "RiskGrade",
+    "Role",
+    "RuleKind",
+    "RunId",
+    "SafeDivReq",
+    "SentenceId",
+    "Severity",
+    "Transaction",
+    "UdyamRecord",
+    "UnitAsWritten",
+    "UntrustedText",
+    "compute_audit_hash",
+    "compute_cam_hash",
+    "compute_proposal_hash",
+    "format_inr",
+    "make_ev_id",
+    "parse_ev_id",
+    "risk_grade_rank",
+    "validate_code",
+]

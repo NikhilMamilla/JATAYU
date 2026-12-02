@@ -1,0 +1,142 @@
+# Saakshya setup guide (for a student who has never seen the project)
+Owner: Rishith. Version: draft v1, Tue 1 Dec 2026. Every command below was run on a fresh clone on that date
+(Windows 11 + WSL2 Ubuntu 26.04, Docker Desktop 29.10.1); the friction found is in section 11.
+**Supported route for the whole team: Windows + WSL2 + Ubuntu terminal + Docker Desktop (WSL2 backend).**
+PowerShell / cmd are **not** supported for project commands. macOS and Linux work the same way from a normal terminal.
+
+## 0. Validation record
+| Date | Who / where | Result |
+|---|---|---|
+| 2026-12-01 | Rishith, fresh clone in a new folder `~/jatayu-fresh` (branch head `2a30987`) on the reference laptop | sections 2, 5, 6, 7 passed: build, doctor (team hash), `make check` 323 passed, web `npm ci` + typecheck + 47 tests, API + UI up, health through the proxy, login, 3 cases, `/docs` 200; lockout and restart recovery checked |
+| pending | one teammate on their own machine (Nikhil coordinates) | not yet done |
+**Friction found on 1 Dec and fixed in this document:** (1) the API needs about 10 s before sign-in works (section 7 now says to
+wait); (2) two clones on one machine share the compose project name `docker` and therefore containers and the `node_modules`
+volume (troubleshooting row added); (3) the exact port-conflict error text (troubleshooting row uses the real message);
+(4) earlier on Day 1: Docker Desktop's distro as WSL default, Docker not started, git push password refused, `compose run`
+swallowing script input, ruff formatting Markdown code blocks (all in section 11).
+**Not validated yet:** a truly new machine (on the reference laptop Docker images were already cached, so `make build` took
+5 s instead of several minutes) and section 4 (token creation) by someone new.
+
+## 1. What you need first
+| Need | How to check (in the Ubuntu terminal) | Notes |
+|---|---|---|
+| WSL2 with Ubuntu | `wsl -l -v` in Windows shows `Ubuntu ... 2` | open the **Ubuntu** app; `wsl` alone may start Docker's own distro |
+| Docker Desktop, WSL2 backend, **Ubuntu integration ON** | `docker info --format '{{.ServerVersion}}'` prints a version | Docker Desktop > Settings > Resources > WSL integration > Ubuntu |
+| Git and make | `git --version` and `make --version` | `sudo apt update && sudo apt install -y make git` |
+| A GitHub account with access to the repo | you accepted the collaborator invite | pushing needs a token (section 4) |
+Nothing else goes on your laptop: Python, Node, npm, Tesseract and every tool run inside Docker.
+
+## 2. Get the code (into the Linux filesystem, not `/mnt/c`)
+```bash
+cd ~
+git clone https://github.com/NikhilMamilla/JATAYU.git
+cd JATAYU
+git checkout feat/<your-name>-<area>      # e.g. feat/rishith-api-ui-risk
+git config core.fileMode false
+```
+Keep the clone under `~` (for example `~/JATAYU`). Under `/mnt/c/...` everything is much slower and hot reload of the UI may
+not notice file changes.
+
+## 3. Branches
+| Branch | Who | Rule |
+|---|---|---|
+| `main` | Nikhil only | protected; never push |
+| `integration` | Nikhil merges | every pull request targets this branch |
+| `feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam`, `feat/rishith-api-ui-risk` | one owner each | work and push only on your own |
+
+## 4. Git identity and pushing (once per machine)
+```bash
+git config --global user.name "<your GitHub username>"
+git config --global user.email "<an email on your GitHub account>"
+git config --global credential.helper store      # or: 'cache --timeout=36000' to keep it in memory only
+```
+GitHub does **not** accept your account password for `git push`. Create a **classic** personal access token
+(github.com > Settings > Developer settings > Personal access tokens > Tokens (classic), scope `repo`, expiry 30-60 days) and paste
+it as the password the first time you push. Never put the token in a file in the repo or in a chat.
+```bash
+git push -u origin feat/<your-name>-<area>
+```
+
+## 5. Build and check the toolchain
+```bash
+make build      # builds the Python dev image and the Node web image (first run: several minutes)
+make doctor     # versions + uv.lock hash; must end with "ALL PINNED PACKAGES MATCH"
+make check      # ruff + mypy + import-linter + unit tests; must be green before every commit
+```
+`make doctor` must show `uv.lock sha256 : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`.
+A different hash is a blocker: tell Nikhil, do not "fix" it.
+
+## 6. The web project (first time on a machine)
+```bash
+# The node_modules volume is created by Docker as root; give it to your user once:
+docker compose -f docker/docker-compose.yml run --rm --no-deps --user root --entrypoint chown web "$(id -u):$(id -g)" /workspace/web/node_modules
+# Install exactly what web/package-lock.json says, then check:
+docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm web ci
+docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm web run typecheck
+docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm web run test
+```
+
+## 7. Run the app (API with the three synthetic demo cases + UI)
+Two Ubuntu terminals, both in `~/JATAYU`:
+```bash
+# Terminal 1: the API with DEV ONLY demo data. It prints three dev users and one-time passwords.
+docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api
+# Terminal 2: the UI dev server
+docker compose -f docker/docker-compose.yml --profile app up --no-deps web
+```
+| URL | What |
+|---|---|
+| http://127.0.0.1:5173 | the UI (sign in as `officer1`, `analyst1` or `admin1` with the password printed in terminal 1) |
+| http://127.0.0.1:8000/docs | the API documentation (dev only) |
+| http://127.0.0.1:8000/api/v1/health | `{"status":"ok"}` |
+**Wait until terminal 1 prints `Application startup complete`** (about 10 seconds: the API hashes the dev passwords with
+bcrypt cost 13 at start) before signing in; earlier, the UI shows "API: unreachable".
+Passwords change at every API start; nothing is stored.
+**Do not mistype a password 5 times**: 5 failures lock that username from your machine for 15 minutes (`E-AUTH-005`).
+Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. The footer of the UI says "API: reachable" when the proxy works.
+Stop with Ctrl+C in both terminals, then `docker compose -f docker/docker-compose.yml --profile app down`.
+`make up` starts the same two services but **without** demo data until Nikhil applies request #1 (compose env); until then
+use the two commands above.
+
+## 8. Commands without `make`
+Every make target forwards to Docker; the long form is:
+```bash
+docker compose -f docker/docker-compose.yml build dev web                 # make build
+docker compose -f docker/docker-compose.yml run --rm dev make doctor      # make doctor
+docker compose -f docker/docker-compose.yml run --rm dev make check       # make check
+docker compose -f docker/docker-compose.yml run --rm dev make test-module M=api   # one module's tests
+docker compose -f docker/docker-compose.yml run --rm web bash             # make web-shell
+```
+
+## 9. Everyday workflow
+1. `git status` and `git branch --show-current` (your own branch).
+2. Work only in the folders you own (`.github/CODEOWNERS`, `CONTRIBUTING.md`).
+3. `make check` (and the web checks in section 6 if you touched `web/`), then commit with `type(scope): message`.
+4. Push your branch; open a pull request with **base: integration** (never `main`). Nikhil reviews and merges.
+5. Do not push while your previous pull request is still open (new commits join that PR).
+
+## 10. Rules that save time
+- Run tests **only inside the dev container** (Python 3.12). On a host Python 3.13 the API's OpenAPI snapshot test fails
+  because the 422 reason phrase changed ("Unprocessable Entity" became "Unprocessable Content").
+- Never `pip install` or `npm install <package>`; dependencies are requested (Python: `docs/dependency-requests.md`).
+- Never commit `.env`, tokens, passwords, `node_modules` or `web/dist`.
+
+## 11. Troubleshooting
+| Symptom | Cause | Fix |
+|---|---|---|
+| `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` | Docker Desktop is not running | start Docker Desktop, wait until it says running, retry |
+| `The command 'docker' could not be found in this WSL 2 distro` | Ubuntu integration off, or Docker still starting | Settings > Resources > WSL integration > Ubuntu ON; or wait 10-20 s |
+| `wsl` opens a shell that has no bash / `execvpe(bash) failed` | Docker Desktop's own distro is the WSL default | open the Ubuntu app, or `wsl -d Ubuntu` |
+| `Password authentication is not supported for Git operations` on push | GitHub refuses account passwords | use a classic token (section 4) |
+| `make doctor` hash differs from the team value | line endings or an edited `uv.lock` | `git status`; `git checkout -- uv.lock`; keep `core.autocrlf` off inside WSL; tell Nikhil if it persists |
+| `Bind for 127.0.0.1:8000 failed: port is already allocated` (or 5173) | another API/UI or old container is running | `docker compose -f docker/docker-compose.yml --profile app down`; `docker ps` and stop the old one |
+| `npm ci` fails with `EACCES` in `node_modules` | the volume is root-owned | run the `chown` command in section 6 once |
+| Files created in the container belong to root | `DEV_UID`/`DEV_GID` not set | always use `make` (it sets them) or export `DEV_UID=$(id -u) DEV_GID=$(id -g)` |
+| UI does not reload after edits / everything is slow | repo under `/mnt/c` | clone into `~`; or add `-e VITE_USE_POLLING=1` to the web command |
+| UI footer "API: unreachable (E-NET-002)" | the web container cannot resolve `api` | start the API with `--use-aliases` (section 7) |
+| Sign-in says "Too many failed sign-in attempts" (`E-AUTH-005`) | 5 wrong passwords lock that username from that machine for 15 minutes | wait 15 minutes, or (dev) stop and restart the API: lockouts reset and **new** passwords are printed |
+| A script stops after the first `docker compose run` | `compose run` reads the rest of the script from stdin | add `-T` and `< /dev/null` to `compose run` in scripts |
+| `make check` fails on a Markdown file you edited | ruff also formats ```python blocks inside `.md` | `docker compose -f docker/docker-compose.yml run --rm dev ruff format <file>` |
+| Two clones of the repo interfere (shared `node_modules`, stopping each other's containers) | both use the compose project name `docker` (the compose file's folder) | run one clone's stack at a time, or add `-p <name>` to every compose command in the second clone |
+| UI shows "API: unreachable" right after starting | the API is still starting | wait for `Application startup complete` in terminal 1, reload the page |
+| GPU not visible to Ollama (Saket, Sathwik) | NVIDIA container toolkit missing | use `docker-compose.gpu.yml` (Nikhil's); fallback: run Ollama natively and set `OLLAMA_BASE_URL=http://host.docker.internal:11434` (architecture 15.6) |

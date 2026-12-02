@@ -1,7 +1,8 @@
 name: ci
 on:
-  pull_request:
   push:
+    branches: [main, integration]
+  pull_request:
     branches: [main, integration]
 permissions:
   contents: read
@@ -23,3 +24,7 @@ jobs:
         run: docker compose -f docker/docker-compose.yml run --rm dev python scripts/doctor.py --check
       - name: Lint, types, architecture, unit tests
         run: docker compose -f docker/docker-compose.yml run --rm dev make check
+      - name: Build web image
+        run: docker compose -f docker/docker-compose.yml build web
+      - name: Web typecheck and tests
+        run: make web-check
