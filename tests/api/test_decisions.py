@@ -7,7 +7,7 @@ import uuid
 import pytest
 from tests.api.helpers import Harness
 
-from saakshya.api.schemas import AuditAction
+from saakshya.api.schemas import AuditAction, PolicyOutcome
 
 CASES = "/api/v1/cases"
 
@@ -90,7 +90,11 @@ def test_t_api_54_open_hard_objection_blocks_approval_but_not_rejection(h: Harne
     binding = _binding(h, "CASE-B001", headers)
     blocked = _decide(h, "CASE-B001", headers, kind="APPROVE", **binding)
     assert _err(blocked)["code"] == "E-DEC-002"
-    assert _err(blocked)["details"] == {"open_hard": "1", "open_critical": "1"}
+    assert _err(blocked)["details"] == {
+        "open_objections": "1",
+        "open_hard": "1",
+        "open_critical": "1",
+    }
     no_reason = _decide(
         h, "CASE-B001", {**headers, "Idempotency-Key": str(uuid.uuid4())}, kind="REJECT", **binding
     )
@@ -140,9 +144,84 @@ def test_t_api_56_answering_overridable_objection_unblocks_but_makes_old_view_st
     fresh = _binding(h, "CASE-C001", headers)
     assert fresh["case_version"] == old["case_version"] + 1  # type: ignore[operator]
     ok = _decide(
-        h, "CASE-C001", {**headers, "Idempotency-Key": str(uuid.uuid4())}, kind="APPROVE", **fresh
+        h,
+        "CASE-C001",
+        {**headers, "Idempotency-Key": str(uuid.uuid4())},
+        kind="APPROVE",
+        reason_text="Hidden text ignored; figures verified against the bank's own statement.",
+        **fresh,
     )
     assert ok.status_code == 200  # type: ignore[attr-defined]
+
+
+def _answer_c(h: Harness, headers: dict[str, str]) -> None:
+    answer = h.client.post(
+        f"{CASES}/CASE-C001/objections/CASE-C001-O1/answer",
+        json={"answer_text": "Hidden text ignored; original statement verified with the bank."},
+        headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert answer.status_code == 200, answer.text
+
+
+def test_t_api_63_approve_after_cleared_overridable_needs_reason_e_dec_007(h: Harness) -> None:
+    headers = h.as_user("officer1")
+    _answer_c(h, headers)
+    binding = _binding(h, "CASE-C001", headers)
+    for reason in ("", "   "):
+        resp = _decide(
+            h,
+            "CASE-C001",
+            {**headers, "Idempotency-Key": str(uuid.uuid4())},
+            kind="APPROVE",
+            reason_text=reason,
+            **binding,
+        )
+        assert resp.status_code == 409  # type: ignore[attr-defined]
+        assert _err(resp)["code"] == "E-DEC-007"
+    refused, _ = h.services.list_audit("CASE-C001", AuditAction.DECISION_REFUSED, 0, 10)
+    assert {e.error_code for e in refused} == {"E-DEC-007"}
+
+
+@pytest.mark.parametrize("outcome", ["FAIL", "UNKNOWN"])
+def test_t_api_64_failing_or_unknown_hard_policy_blocks_approval_e_dec_006(
+    h: Harness, outcome: str
+) -> None:
+    # Case A has no objections; make its HARD DSCR rule FAIL or UNKNOWN (a re-run's result in real life).
+    packet = h.services.cases["CASE-A001"].packet
+    assert packet is not None
+    packet.policy_results[0] = packet.policy_results[0].model_copy(
+        update={"outcome": PolicyOutcome(outcome)}
+    )
+    headers = h.as_user("officer1")
+    resp = _decide(h, "CASE-A001", headers, kind="APPROVE", **_binding(h, "CASE-A001", headers))
+    assert resp.status_code == 409  # type: ignore[attr-defined]
+    assert _err(resp)["code"] == "E-DEC-006"
+    assert _err(resp)["details"] == {"rules": "POL-DSCR-MIN"}
+
+
+def test_t_api_65_open_objection_is_checked_before_policy(h: Harness) -> None:
+    # Case B has an open objection AND a failing HARD rule: the store reports E-DEC-002 first.
+    headers = h.as_user("officer1")
+    resp = _decide(h, "CASE-B001", headers, kind="APPROVE", **_binding(h, "CASE-B001", headers))
+    assert _err(resp)["code"] == "E-DEC-002"
+
+
+def test_t_api_66_hard_policy_failure_does_not_block_reject(h: Harness) -> None:
+    packet = h.services.cases["CASE-A001"].packet
+    assert packet is not None
+    packet.policy_results[0] = packet.policy_results[0].model_copy(
+        update={"outcome": PolicyOutcome.FAIL}
+    )
+    headers = h.as_user("officer1")
+    resp = _decide(
+        h,
+        "CASE-A001",
+        headers,
+        kind="REJECT",
+        reason_text="DSCR below the hard minimum.",
+        **_binding(h, "CASE-A001", headers),
+    )
+    assert resp.status_code == 200  # type: ignore[attr-defined]
 
 
 @pytest.mark.parametrize("text", ["", "too short"])

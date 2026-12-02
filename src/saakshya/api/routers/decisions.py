@@ -5,11 +5,14 @@ The decider's identity always comes from the token: the request body has no user
 Binding values (case_version, run_no, proposal_hash, cam_hash) are passed through untouched; the services
 layer rejects a mismatch with E-DEC-001. There is no endpoint that moves money: APPROVE means
 "approve for sanction", which produces a DRAFT sanction record only.
+
+The approval rules are NOT re-implemented here. The services layer (Week 2: `store.lifecycle.submit_decision`)
+decides; this router only translates the store's typed refusals into catalogue codes (`STORE_DECISION_ERRORS`).
 """
 
 from __future__ import annotations
 
-from typing import Annotated
+from typing import Annotated, Final
 
 from fastapi import APIRouter, Path
 
@@ -21,7 +24,7 @@ from saakshya.api.deps import (
     RequestIdDep,
     ServicesDep,
 )
-from saakshya.api.errors import error_responses
+from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.schemas import (
     AnswerObjectionRequest,
     AuditAction,
@@ -29,6 +32,24 @@ from saakshya.api.schemas import (
     DecisionView,
     ObjectionView,
 )
+from saakshya.store.decisions import (
+    IdempotencyConflictError,
+    OpenCriticalObjectionError,
+    PolicyBlockedError,
+    ReasonTextRequiredError,
+    RoleNotAllowedError,
+    StaleApprovalError,
+)
+
+STORE_DECISION_ERRORS: Final[dict[type[Exception], str]] = {
+    StaleApprovalError: "E-DEC-001",
+    OpenCriticalObjectionError: "E-DEC-002",
+    RoleNotAllowedError: "E-DEC-003",
+    IdempotencyConflictError: "E-DEC-004",
+    PolicyBlockedError: "E-DEC-006",
+    ReasonTextRequiredError: "E-DEC-007",
+}
+"""`store.decisions` refusal type -> catalogue code (same mapping as the store's own `_ERROR_TYPES`)."""
 
 router = APIRouter(prefix="/api/v1/cases", tags=["decisions"])
 IdPath = Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{1,64}$")]
@@ -80,7 +101,10 @@ def submit_decision(
     """APPROVE (for sanction, draft only), REJECT or SEND_BACK. The services layer audits accept and refuse."""
 
     def action() -> DecisionView:
-        return services.submit_decision(user, case_id, body, idem_key, request_id)
+        try:
+            return services.submit_decision(user, case_id, body, idem_key, request_id)
+        except tuple(STORE_DECISION_ERRORS) as refusal:
+            raise ApiError(STORE_DECISION_ERRORS[type(refusal)]) from refusal
 
     fingerprint = idem.fingerprint("POST decision", case_id, body.model_dump_json())
     return idem.run(

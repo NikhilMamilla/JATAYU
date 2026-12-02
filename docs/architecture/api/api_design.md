@@ -98,10 +98,15 @@ The **decision body** has no user field: the decider is the authenticated caller
 | E-API-007 | 428 | no | Idempotency-Key header missing |
 | E-API-008 | 409 | no | action not allowed in the case's current state (**new**, added to CCR-004) |
 | E-DEC-001 | 409 | no | stale binding values |
-| E-DEC-002 | 409 | no | open blocking objection |
+| E-DEC-002 | 409 | no | an OPEN objection (any severity) blocks APPROVE (contracts 0.2.2) |
 | E-DEC-003 | 403 | no | wrong role (store) |
 | E-DEC-004 | 409 | no | decision key reused with a different decision |
-| E-DEC-005 | 409 | no | objection cannot be answered (HARD, or not OPEN) (**new**, added to CCR-004) |
+| E-DEC-005 | 409 | no | objection cannot be answered (HARD, or not OPEN) (accepted into the catalogue) |
+| E-DEC-006 | 409 | no | a FAIL or UNKNOWN HARD policy result blocks APPROVE (contracts 0.2.2) |
+| E-DEC-007 | 409 | no | APPROVE after a cleared OVERRIDABLE objection requires `reason_text` (contracts 0.2.2) |
+Since contracts 0.2.2 this table **mirrors** `contracts.errors.ERROR_CATALOGUE` (same codes, statuses, retryable flags;
+test T-API-29). Store refusals (`store.decisions.*Error`) are mapped to these codes in the decision router
+(`STORE_DECISION_ERRORS`, T-API-80/81); the API never re-implements the store's checks.
 | E-SYS-001 | 500 | yes | unexpected server error |
 | E-SYS-002 | 503 | yes | services not configured or not ready |
 
@@ -170,7 +175,10 @@ Nikhil's lifecycle functions and repositories implements this protocol; routers 
 | 19 | Analyst tries to decide or answer | require_role | 403 E-AUTH-003 | - | T-API-52 |
 | 20 | Body names a different decider | extra="forbid" | 422 E-API-002 | - | T-API-51 |
 | 21 | Officer approves on a stale screen (any of 4 binding values) | services compare | 409 E-DEC-001 + field names | DECISION_REFUSED | T-API-53 |
-| 22 | Approve with an open HARD or CRITICAL objection | blocking summary | 409 E-DEC-002 + counts | DECISION_REFUSED | T-API-54, T-API-56 |
+| 22 | Approve with any OPEN objection | blocking summary | 409 E-DEC-002 + counts | DECISION_REFUSED | T-API-54, T-API-56, T-API-65 |
+| 22b | Approve with a FAIL/UNKNOWN HARD policy result (no open objection) | policy results | 409 E-DEC-006 + rule ids | DECISION_REFUSED | T-API-64 |
+| 22c | Approve after an answered OVERRIDABLE objection, no reason | answered objections | 409 E-DEC-007 | DECISION_REFUSED | T-API-63 |
+| 22d | The real store refuses (any `store.decisions` error) | router mapping | catalogue code, store message never shown | store audits | T-API-80/81 |
 | 23 | Officer tries to answer a HARD objection | class check | 409 E-DEC-005 | - | T-API-55 |
 | 24 | Answer makes earlier screens stale | case_version++ | later approve on old view -> E-DEC-001 | OBJECTION_ANSWERED | T-API-56 |
 | 25 | Reject / send back without a reason | services check | 422 E-API-002 | DECISION_REFUSED | T-API-54 |
