@@ -1,16 +1,51 @@
-"""ID tests: make_ev_id determinism, parse/make inverse, and rejection of invalid EvidenceIds."""
+"""ID tests: entity-id pattern, make_ev_id determinism, parse/make inverse, and rejection of
+invalid EvidenceIds."""
 
 from __future__ import annotations
 
 import pytest
 from hypothesis import given
 from hypothesis import strategies as st
+from pydantic import TypeAdapter
 
-from saakshya.contracts.ids import ParsedEvId, make_ev_id, parse_ev_id
+from saakshya.contracts.ids import CaseId, ParsedEvId, make_ev_id, parse_ev_id
 
 pytestmark = pytest.mark.unit
 
 _SHA = "a" * 64
+
+_case_id_adapter: TypeAdapter[str] = TypeAdapter(CaseId)
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "CASE-A001",
+        "f47ac10b-58cc-4372-a567-0e02b2c3d479",  # UUID still matches
+        "run_2026.01-x",
+    ],
+)
+def test_entity_id_accepts_readable_and_uuid_forms(value: str) -> None:
+    assert _case_id_adapter.validate_python(value) == value
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        "",
+        "ab",
+        " x1",
+        "x y",
+        "../etc",
+        "a/b",
+        "-abc",
+        "x" * 65,
+        "café-1",  # non-ASCII
+    ],
+)
+def test_entity_id_rejects_invalid_forms(value: str) -> None:
+    with pytest.raises(ValueError):
+        _case_id_adapter.validate_python(value)
 
 
 def test_make_ev_id_is_deterministic() -> None:

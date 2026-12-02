@@ -16,6 +16,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
    UUID was chosen as the simplest standard option requiring no new registry or sequence
    generator. This is a v0.1 proposal, not an architecture decision; revisit if a human-readable
    or prefixed form is wanted before v1.0 freeze.
+   **Superseded 2026-12-02 — see entry 27.**
 
 3. **`errors.py`'s `ERROR_CATALOGUE` is populated only with the four `E-DEC-*` codes the master
    prompt actually names** (stale approval, open critical objection, role not allowed, duplicate
@@ -182,3 +183,13 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 
 26. **22 of 22 `src/saakshya/contracts/` files from NIKHIL_WEEK01_MASTER.md 7.2 now exist.**
     `__init__.py`'s `CONTRACT_VERSION` stays `"0.1.0"`; no v1.0 freeze was performed.
+
+## 2026-12-02 — W1-04 entity ids made readable (supersedes entry 2)
+
+27. **`CaseId`/`DocId`/`RunId`/`JobId`/`TxnId`/`MetricId`/`FindingId`/`ObjectionId`/`MsgId`/
+    `ProposalId`/`ClaimId`/`SentenceId`/`CamId`/`DecisionId` now share one readable, path-safe
+    pattern (`^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$`) instead of the UUID4 pattern from entry 2.**
+    Demo cases and fixtures need readable, deterministic ids (`CASE-A001`), and the API and UI
+    already use ids in that form — the UUID choice did not match what the rest of the system
+    was already doing. UUID strings still match the new pattern, so no existing valid id breaks.
+    `EvidenceId` is unaffected (architecture-mandated, exact format).

@@ -2,10 +2,9 @@
 
 Owner: Nikhil. Allowed imports: pydantic and the standard library only.
 
-`CaseId`/`DocId`/`RunId`/`JobId` format is a Nikhil v0.1 design choice (the master prompt and
-architecture doc specify only "strings with regex validation", not an exact format): standard
-UUID4 string form, lowercase. `EvidenceId` is architecture-mandated and exact
-(architecture.md 5.5, master.md 7.2 #1).
+`CaseId`/`DocId`/`RunId`/`JobId` and the other v0.1 entity ids below use a shared readable,
+path-safe string id; demo cases look like CASE-A001. `EvidenceId` is architecture-mandated and
+exact (architecture.md 5.5, master.md 7.2 #1) and is unaffected by this choice.
 """
 
 from __future__ import annotations
@@ -15,51 +14,51 @@ from typing import Annotated, NamedTuple
 
 from pydantic import StringConstraints
 
-_UUID_PATTERN = r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+_ID_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$"
 
-CaseId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+CaseId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one loan case. Producer: case-creation path (store). Consumer: everyone."""
 
-DocId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+DocId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one uploaded document. Producer: ingestion/upload. Consumer: evidence, parsed docs, agents."""
 
-RunId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+RunId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one orchestrator run (attempt) of a case. Producer: orchestrator. Consumer: everyone."""
 
-JobId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+JobId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one row in the worker job queue. Producer: store/jobs. Consumer: worker, sweeper."""
 
-TxnId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
+TxnId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one `Transaction`. Not in master.md 7.2 #1's explicit list, but required by
-Transaction (#6) and given the same v0.1 UUID treatment as CaseId/DocId/RunId/JobId — logged in
+Transaction (#6) and given the same v0.1 id treatment as CaseId/DocId/RunId/JobId — logged in
 DECISIONS_LOG 2026-12-01."""
 
-MetricId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `Metric`. Same v0.1 UUID treatment as the other ids (DECISIONS_LOG 2026-12-01)."""
+MetricId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `Metric`. Same v0.1 id treatment as the other ids (DECISIONS_LOG 2026-12-01)."""
 
-FindingId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `Finding`. Same v0.1 UUID treatment as the other ids."""
+FindingId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `Finding`. Same v0.1 id treatment as the other ids."""
 
-ObjectionId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `Objection`. Same v0.1 UUID treatment as the other ids."""
+ObjectionId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `Objection`. Same v0.1 id treatment as the other ids."""
 
-MsgId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `AgentMessage`. Same v0.1 UUID treatment as the other ids."""
+MsgId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `AgentMessage`. Same v0.1 id treatment as the other ids."""
 
-ProposalId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `LoanProposal`. Same v0.1 UUID treatment as the other ids."""
+ProposalId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `LoanProposal`. Same v0.1 id treatment as the other ids."""
 
-ClaimId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `Claim`. Same v0.1 UUID treatment as the other ids."""
+ClaimId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `Claim`. Same v0.1 id treatment as the other ids."""
 
-SentenceId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `CamSentence`. Same v0.1 UUID treatment as the other ids."""
+SentenceId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `CamSentence`. Same v0.1 id treatment as the other ids."""
 
-CamId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `CamVersion`. Same v0.1 UUID treatment as the other ids."""
+CamId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `CamVersion`. Same v0.1 id treatment as the other ids."""
 
-DecisionId = Annotated[str, StringConstraints(pattern=_UUID_PATTERN)]
-"""Identifies one `Decision`. Same v0.1 UUID treatment as the other ids."""
+DecisionId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one `Decision`. Same v0.1 id treatment as the other ids."""
 
 _EV_KINDS = "TRFPS"
 _EV_ID_RE = re.compile(
