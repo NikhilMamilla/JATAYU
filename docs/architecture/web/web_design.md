@@ -54,7 +54,9 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 6. **Single submit** (`SubmitOnceButton`, R-UI-02): the button disables on the first click until the request settles.
 7. After **E-DEC-001** (stale): automatically reload the review packet, show what changed (which of the four values, using the
    error's `details.fields`), reset the idempotency key, and ask the officer to review again. Never resubmit automatically.
-8. Reject and Send back require a written reason (the server also enforces it).
+8. Reject and Send back require a written reason (the server also enforces it). **Approve also requires a reason when
+   any OVERRIDABLE objection on the case was answered** (contracts 0.2.2, E-DEC-007); a failing or unknown HARD policy
+   rule makes approval impossible (E-DEC-006), so the screen offers only Reject / Send back and says why.
 9. Wording: "Approve for sanction", "Reject", "Send back", and "Sanction (draft)" for the result. **Never** any word that suggests
    moving money (a web test scans `web/src` for it, T-UI-14).
 10. **Provenance:** every CAM sentence shows its evidence chips (`ev:...`); clicking opens the evidence view (placeholder in Week 1,
