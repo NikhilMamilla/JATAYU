@@ -68,3 +68,18 @@ One decision changes an approved decision: **CCR-004 item 3 adds `KYC_IDENTITY_M
 | Fri 4 Dec 18:00 | **Contracts v0.2** (everything marked C above). Changelog in `docs/contracts/CHANGELOG.md`. |
 | Sat 5 Dec | Members sync, adapt, report any remaining mismatch as a new CCR. |
 | Sun 6 Dec 12:00 | **v1.0 freeze** with schema snapshots. After this, any change is a CCR plus a version bump. |
+
+## E. Amendments (Wed 2 Dec 2026, after Rishith's v0.1 gap list in CCR-004 section 10)
+
+These override anything above that they contradict. Each one corrects a point where the v0.1 contracts, read in full, showed that a decision above was incomplete or wrong.
+
+1. **Case read model (corrects B4).** `CaseState` is the orchestrator's graph state (ids and counters only) and does NOT gain `case_version`, `current_run_no`, `created_at`, `updated_at` or `synthetic`. Instead add a new contract type `CaseRecord` (`case_id`, `status: CaseStatus`, `case_version`, `current_run_no`, `created_at`, `updated_at`, `synthetic`) returned by the store's `get_status` and `list_cases`, and embedded in `ReviewPacket`. File: `case.py`.
+2. **`AgentWriter.write_risk_assessment` (completes B1).** Add it on the port next to `CaseReader.get_risk_assessment`; the writer stamps `case_id`, `run_no`, `agent` and rejects a `RiskAssessment` whose `agent` is not `CREDIT_RISK`.
+3. **`Objection.summary` (completes B4).** Add `summary: UntrustedText` (1 to 500 characters): the UI must show what the objection says, and routing still never reads it. Add the validator "CLEARED by an answer requires `answer_text`, `answered_by` and `answered_at`".
+4. **`PolicyResult` (corrects B4).** Keep the existing `value_shown`; do NOT add `observed_text`. Add only `threshold_shown`.
+5. **`ProposalScenario` gets a `label`** (short code string). `LoanProposal` keeps `proposal_hash`, `scenarios`, `rate_bps`, `binding_constraint` and gains `risk_grade`; both hash functions include the new fields and their golden tests are re-frozen.
+6. **`CamSentence.status` is dropped** (Rishith's note: `deleted_count` already carries the count). `CamSentence` gains `section` only; `CamVersion` gains `limitations`.
+7. **Audit actor convention (settles B6).** A failed login by an unknown user is written with `actor_kind = SYSTEM`, `actor_user_id = None` and `subject_ref` = the first 16 hex of `sha256(username)`. No `"anonymous"` string anywhere.
+8. **`MONTHS` unit is confirmed (A5)**; months never travel as `COUNT`.
+9. **Priority order for Rishith's top asks:** (1) KYC, Udyam, bureau and application fields on `parsed.py` (Hansika's CCR-001 is the owner; if CCR-001 has not arrived by Fri 4 Dec 12:00, Nikhil adds the fields from CCR-004 item 8 himself as provisional so Rishith and Saket are not blocked); (2) `RiskAssessment`, its port methods, the six finding codes, `BOOL` and the two metric codes; (3) `CaseRecord` and `Objection.summary`; (4) error codes and `AuditAction`.
+10. **`UserPublic` and `AuthenticatedUser` stay out of contracts** (already decided). The users types live in `store` (Nikhil) and `api/schemas.py` (Rishith).
