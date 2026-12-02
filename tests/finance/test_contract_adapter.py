@@ -1,4 +1,8 @@
-"""Tests for kernel/finance/contract_adapter.py (T-ADP-xx): contracts v0.1 -> kernel types."""
+"""Tests for kernel/finance/contract_adapter.py and kernel/finance/rows.py (T-ADP-xx).
+
+Contracts v0.2.2: the calculators take the contract Transaction / BankStatement directly; the
+adapter checks what the contract validators do not check across rows and statements.
+"""
 
 from __future__ import annotations
 
@@ -6,134 +10,146 @@ from datetime import date
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
-from saakshya.contracts.enums import ChannelKind
 from saakshya.contracts.parsed import BankStatement
 from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance import contract_adapter as ca
-from saakshya.kernel.finance._temp_types import canonical_order
 from saakshya.kernel.finance.balances import average_daily_balance
-from saakshya.kernel.finance.numeric import FinanceInputError
+from saakshya.kernel.finance.numeric import FinanceInputError, InconclusiveReason
+from saakshya.kernel.finance.rows import (
+    is_credit,
+    narration_text,
+    signed_paise,
+    statement_bounds,
+)
 
 pytestmark = pytest.mark.unit
 
-CASE = "CASE-A001"
-DOC = "DOC-BANK-001"
+ACCT = "b" * 64
+HOLDER = "HOLDER-APPLICANT"
 
 
-def txn(page: int, row: int, **overrides: Any) -> Transaction:
+def txn(row: int, **overrides: Any) -> Transaction:
     fields: dict[str, Any] = {
-        "txn_id": f"TXN-{page:03d}-{row:03d}",
-        "ev_id": f"ev:ABC123:T:p{page:03d}:r{row:03d}",
-        "case_id": CASE,
-        "doc_id": DOC,
-        "date": date(2026, 4, 3),
+        "ev_id": f"ev:ABC123:T:p001:r{row:03d}",
+        "statement_id": "STMT-1",
+        "account_holder_key": HOLDER,
+        "account_no_hash": ACCT,
+        "seq": row,
+        "txn_date": date(2026, 4, 3),
+        "direction": "CR",
+        "amount_paise": 200_000,
+        "balance_after_paise": 300_000,
         "narration": "  neft cr   acme traders ",
-        "debit_paise": 0,
-        "credit_paise": 200_000,
-        "balance_paise": 300_000,
-        "party_key": "ACME TRADERS",
-        "channel": ChannelKind.NEFT,
     }
     fields.update(overrides)
     return Transaction.model_validate(fields)
 
 
-def statement(*txns: Transaction, **overrides: Any) -> BankStatement:
+def statement(*rows: Transaction, **overrides: Any) -> BankStatement:
     fields: dict[str, Any] = {
-        "case_id": CASE,
-        "doc_id": DOC,
-        "account_identifier": "1234 5678-9012",
+        "statement_id": "STMT-1",
+        "doc_ev_id": "ev:ABC123:P:p001:r000",
+        "account_holder_key": HOLDER,
+        "account_no_hash": ACCT,
+        "holder_role": "APPLICANT",
+        "account_type": "CURRENT",
         "period_start": date(2026, 4, 1),
         "period_end": date(2026, 4, 4),
         "opening_balance_paise": 100_000,
-        "closing_balance_paise": 300_000,
-        "transactions": txns,
-        "balance_check_ok": True,
+        "transactions": rows,
     }
     fields.update(overrides)
     return BankStatement.model_validate(fields)
 
 
-def test_t_adp_01_credit_row_maps_every_field() -> None:
-    out = ca.bank_txn(txn(1, 2), DOC)
-    assert out.ev_id == "ev:ABC123:T:p001:r002"
-    assert out.statement_id == DOC
-    assert (out.direction, out.amount_paise, out.signed_paise) == ("CR", 200_000, 200_000)
-    assert out.txn_date == date(2026, 4, 3)
-    assert out.narration_norm == "NEFT CR ACME TRADERS"
-    assert out.party_key == "ACME TRADERS"
-    assert out.channel == "NEFT"
-    assert out.balance_after_paise == 300_000
-    assert out.reversal_of is None
-    assert out.instrument_ref is None
+def test_t_adp_01_row_helpers() -> None:
+    credit, debit = txn(1), txn(2, direction="DR", amount_paise=50_000)
+    assert (is_credit(credit), signed_paise(credit)) == (True, 200_000)
+    assert (is_credit(debit), signed_paise(debit)) == (False, -50_000)
+    assert narration_text(credit) == "NEFT CR ACME TRADERS"
+    assert statement_bounds(statement()) == (date(2026, 4, 1), date(2026, 4, 4))
 
 
-def test_t_adp_02_debit_row_and_empty_party_key() -> None:
-    out = ca.bank_txn(
-        txn(1, 3, debit_paise=50_000, credit_paise=0, party_key="", channel=ChannelKind.CASH),
-        DOC,
+def test_t_adp_02_kernel_normalises_the_raw_narration_not_narration_norm() -> None:
+    # narration_norm defaults to "" and no parser fills it yet: the rules must still see the text.
+    assert narration_text(txn(1, narration="cash dep branch 42", narration_norm="")) == (
+        "CASH DEP BRANCH 42"
     )
-    assert (out.direction, out.amount_paise, out.signed_paise) == ("DR", 50_000, -50_000)
-    assert out.party_key is None
-    assert out.channel == "CASH"
+    assert (
+        narration_text(txn(1, narration="cash dep", narration_norm="SOMETHING ELSE")) == "CASH DEP"
+    )
 
 
-def test_t_adp_03_seq_is_printed_order_across_pages() -> None:
-    rows = [txn(2, 0), txn(1, 999), txn(1, 5)]
-    ordered = canonical_order(ca.bank_txn(t, DOC) for t in rows)
-    assert [t.seq for t in ordered] == [1005, 1999, 2000]
-    assert [t.ev_id[-9:] for t in ordered] == ["p001:r005", "p001:r999", "p002:r000"]
+def test_t_adp_03_case_rows_flattens_in_canonical_order() -> None:
+    late = statement(
+        txn(5, statement_id="STMT-2", txn_date=date(2026, 4, 1)),
+        statement_id="STMT-2",
+        doc_ev_id="ev:ABC124:P:p001:r000",
+    )
+    early = statement(txn(1, txn_date=date(2026, 4, 2)), txn(2, txn_date=date(2026, 4, 2)))
+    rows = ca.case_rows([late, early])
+    assert [s.statement_id for s in rows.statements] == ["STMT-1", "STMT-2"]
+    assert [(t.statement_id, t.seq) for t in rows.txns] == [
+        ("STMT-2", 5),
+        ("STMT-1", 1),
+        ("STMT-1", 2),
+    ]
+    assert ca.case_rows([]) == ca.CaseRows((), ())
 
 
-def test_t_adp_04_doc_id_mismatch_fails_closed() -> None:
-    with pytest.raises(FinanceInputError, match="doc_id"):
-        ca.bank_txn(txn(1, 2, doc_id="DOC-OTHER"), DOC)
+def test_t_adp_04_statement_id_mismatch_fails_closed() -> None:
+    with pytest.raises(FinanceInputError, match="statement_id"):
+        ca.case_rows([statement(txn(1, statement_id="STMT-OTHER"))])
 
 
-def test_t_adp_05_non_transaction_evidence_kind_fails_closed() -> None:
+def test_t_adp_05_holder_key_mismatch_fails_closed() -> None:
+    with pytest.raises(FinanceInputError, match="account_holder_key"):
+        ca.case_rows([statement(txn(1, account_holder_key="SOMEONE-ELSE"))])
+
+
+def test_t_adp_06_non_transaction_evidence_kind_fails_closed() -> None:
     with pytest.raises(FinanceInputError, match="kind T"):
-        ca.bank_txn(txn(1, 2, ev_id="ev:ABC123:R:p001:r002"), DOC)
+        ca.case_rows([statement(txn(1, ev_id="ev:ABC123:R:p001:r001"))])
 
 
-def test_t_adp_06_account_key_is_a_canonical_hash() -> None:
-    key = ca.account_key("1234 5678-9012")
-    assert key == ca.account_key("123456789012") == ca.account_key("1234-5678 9012")
-    assert len(key) == 64 and all(c in "0123456789abcdef" for c in key)
-    assert "123456789012" not in key
-    assert ca.account_key("ab12") == ca.account_key("AB12")
-    assert ca.account_key("123456789012") != ca.account_key("123456789013")
-    with pytest.raises(FinanceInputError):
-        ca.account_key(" - ")
+def test_t_adp_07_duplicates_across_statements_fail_closed() -> None:
+    with pytest.raises(FinanceInputError, match="duplicate bank statement_id"):
+        ca.case_rows([statement(), statement()])
+    other = statement(
+        txn(1, statement_id="STMT-2"), statement_id="STMT-2", doc_ev_id="ev:ABC124:P:p001:r000"
+    )
+    with pytest.raises(FinanceInputError, match="duplicate ev_id"):
+        ca.case_rows([statement(txn(1)), other])  # same ev id in two statements
 
 
-def test_t_adp_07_statement_meta() -> None:
-    meta = ca.statement_meta(statement())
-    assert meta.statement_id == meta.doc_ev_id == DOC
-    assert meta.account_no_hash == ca.account_key("123456789012")
-    assert meta.bounds == (date(2026, 4, 1), date(2026, 4, 4))
-    assert meta.opening_balance_paise == 100_000
-    assert meta.holder_role == "APPLICANT"
+def test_t_adp_08_contract_checks_inside_one_statement() -> None:
+    # Not repeated in the adapter: the contract itself rejects these.
+    with pytest.raises(ValidationError, match="seq"):
+        statement(txn(2), txn(1))
+    with pytest.raises(ValidationError, match="account_no_hash"):
+        statement(txn(1, account_no_hash="c" * 64))
+    with pytest.raises(ValidationError, match="CC/OD"):
+        statement(opening_balance_paise=-1)
+    assert statement(account_type="OD", opening_balance_paise=-1).opening_balance_paise == -1
 
 
-def test_t_adp_08_reversed_period_fails_closed() -> None:
-    with pytest.raises(FinanceInputError):
-        ca.statement_meta(statement(period_start=date(2026, 4, 5)))
+def test_t_adp_09_metric_reason_mapping_is_total_and_never_guesses() -> None:
+    assert set(ca.METRIC_REASON) == set(InconclusiveReason)
+    assert ca.METRIC_REASON[InconclusiveReason.MISSING_INPUT] == "MISSING_INPUT"
+    assert ca.METRIC_REASON[InconclusiveReason.ZERO_DENOMINATOR] == "ZERO_DENOMINATOR"
+    unmapped = {r for r, m in ca.METRIC_REASON.items() if m is None}
+    assert unmapped == {
+        InconclusiveReason.NEGATIVE_INPUT,
+        InconclusiveReason.OVERFLOW,
+        InconclusiveReason.NON_FINITE,
+        InconclusiveReason.OUT_OF_RANGE,
+    }
 
 
-def test_t_adp_09_from_statements_sorts_and_rejects_duplicates() -> None:
-    second = statement(txn(1, 1, doc_id="DOC-BANK-000"), doc_id="DOC-BANK-000")
-    metas, txns = ca.from_statements([statement(txn(1, 2)), second])
-    assert [m.statement_id for m in metas] == ["DOC-BANK-000", DOC]
-    assert [t.statement_id for t in txns] == ["DOC-BANK-000", DOC]
-    with pytest.raises(FinanceInputError, match="duplicate"):
-        ca.from_statements([statement(), statement()])
-    assert ca.from_statements([]) == ((), ())
-
-
-def test_t_adp_10_adapted_rows_feed_a_calculator() -> None:
+def test_t_adp_10_contract_rows_feed_a_calculator() -> None:
     # opening 1,000.00; credit of 2,000.00 on 3 Apr -> closing 1,000 / 1,000 / 3,000 / 3,000
-    metas, txns = ca.from_statements([statement(txn(1, 2))])
-    result = average_daily_balance(metas, txns)
-    assert result.value == 200_000
-    assert result.covered_days == 4
+    rows = ca.case_rows([statement(txn(1))])
+    result = average_daily_balance(rows.statements, rows.txns)
+    assert (result.value, result.covered_days, result.status) == (200_000, 4, "OK")

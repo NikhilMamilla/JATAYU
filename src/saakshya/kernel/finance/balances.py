@@ -1,7 +1,7 @@
 """kernel.finance.balances: ABB, the average of daily closing balances (finance_design.md 2.13).
 
 Owner: Sathwik
-Allowed imports: the standard library and ``kernel.finance.*``.
+Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: IMPLEMENTED (1 Dec 2026), formula ABB v1.
 
 Definition
@@ -30,7 +30,6 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Final, Literal
 
-from saakshya.kernel.finance._temp_types import BankTxn, StatementMeta, canonical_order
 from saakshya.kernel.finance.dedupe import index_statements
 from saakshya.kernel.finance.numeric import (
     MAX_PAISE,
@@ -38,6 +37,13 @@ from saakshya.kernel.finance.numeric import (
     Inconclusive,
     InconclusiveReason,
     div_round_half_up,
+)
+from saakshya.kernel.finance.rows import (
+    BankStatement,
+    Transaction,
+    canonical_order,
+    signed_paise,
+    statement_bounds,
 )
 
 ABB_VERSION: Final = 1
@@ -53,7 +59,7 @@ class DailySeries:
 
 
 def statement_daily_balances(
-    meta: StatementMeta, txns: Iterable[BankTxn]
+    meta: BankStatement, txns: Iterable[Transaction]
 ) -> DailySeries | Inconclusive:
     """Closing balance for every day of one statement's stated period."""
     own = [
@@ -67,7 +73,7 @@ def statement_daily_balances(
         first = own[0] if own else None
         if first is None or first.balance_after_paise is None:
             return Inconclusive(InconclusiveReason.MISSING_INPUT, "opening_balance_paise")
-        running = first.balance_after_paise - first.signed_paise
+        running = first.balance_after_paise - signed_paise(first)
     source: BalanceSource = "STATED"
     days: list[tuple[date, int]] = []
     index = 0
@@ -76,7 +82,7 @@ def statement_daily_balances(
         while index < len(own) and own[index].txn_date == day:
             txn = own[index]
             if txn.balance_after_paise is None:
-                running += txn.signed_paise
+                running += signed_paise(txn)
                 source = "DERIVED"
             else:
                 running = txn.balance_after_paise
@@ -103,8 +109,8 @@ def _inconclusive(reason: Inconclusive, statement_ids: tuple[str, ...]) -> AbbRe
 
 
 def average_daily_balance(
-    statements: Iterable[StatementMeta],
-    txns: Iterable[BankTxn],
+    statements: Iterable[BankStatement],
+    txns: Iterable[Transaction],
     account_no_hash: str | None = None,
 ) -> AbbResult:
     """ABB for one applicant account (``account_no_hash``) or, if None, all applicant accounts."""
@@ -134,7 +140,7 @@ def average_daily_balance(
         account = per_account.setdefault(meta.account_no_hash, {})
         for day, balance in series.days:
             account.setdefault(day, balance)
-        start, end = spans.get(meta.account_no_hash, meta.bounds)
+        start, end = spans.get(meta.account_no_hash, statement_bounds(meta))
         spans[meta.account_no_hash] = (min(start, meta.period_start), max(end, meta.period_end))
     common = set.intersection(*(set(days) for days in per_account.values()))
     if not common:

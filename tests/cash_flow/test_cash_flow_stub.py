@@ -1,139 +1,84 @@
-"""Tests for the Cash-Flow agent stub (cashflow_design.md section 7: T-CFA-01, -04, -05, -06)."""
+"""Cash-Flow agent stub through the real store (cashflow_design.md section 7: T-CFA-01, -04,
+-05, -06; T-CFA-07 store failure). In-memory SQLite, StoreCaseReader and StoreAgentWriter, as in
+docs/architecture/agent_harness.md, until orchestrator/harness.py (W1-09) exists."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
-from datetime import UTC, date, datetime, timedelta
-from typing import Any, cast
+import sqlite3
+from collections.abc import Iterator
 
 import pytest
+from tests.finance import store_case as sc
+from tests.store.conftest import FakeClock
 
 from saakshya.agents.cash_flow import agent
-from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, Budget
-from saakshya.contracts.enums import AgentName, AgentStatus, ChannelKind
-from saakshya.contracts.parsed import BankStatement, GstReturn
+from saakshya.contracts.agent_io import AgentOutput
+from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.ports import AgentFn
-from saakshya.contracts.transactions import Transaction
+from saakshya.store.db import connect_and_migrate
 
 pytestmark = pytest.mark.unit
-
-CASE = "CASE-A001"
-RUN = "RUN-0001"
-DOC = "DOC-BANK-001"
-SECRET_NARRATION = "SALARY FROM SECRET EMPLOYER"
+ME = AgentName.CASH_FLOW
 
 
-@dataclass
-class FakeCase:
-    statements: tuple[BankStatement, ...] = ()
-    gst: tuple[GstReturn, ...] = ()
-
-    def bank_statements(self) -> tuple[BankStatement, ...]:
-        return self.statements
-
-    def gst_returns(self) -> tuple[GstReturn, ...]:
-        return self.gst
+@pytest.fixture
+def conn() -> Iterator[sqlite3.Connection]:
+    connection = connect_and_migrate(":memory:")
+    try:
+        yield connection
+    finally:
+        connection.close()
 
 
-@dataclass
-class StepClock:
-    """Advances 7 ms per call, so duration_ms is checked without a real clock."""
-
-    t: datetime = field(default_factory=lambda: datetime(2026, 12, 6, tzinfo=UTC))
-
-    def now(self) -> datetime:
-        self.t += timedelta(milliseconds=7)
-        return self.t
+def run(conn: sqlite3.Connection, clock: FakeClock) -> AgentOutput:
+    fn: AgentFn = agent.run  # mypy: the stub has the AgentFn shape
+    return fn(sc.context(conn, clock, ME), sc.agent_input(ME))
 
 
-def ctx(case: FakeCase) -> AgentContext:
-    unused = cast(Any, object())
-    return AgentContext(
-        case=cast(Any, case),
-        out=unused,
-        clock=StepClock(),
-        budget=Budget(max_tokens=0, max_llm_calls=0, max_wall_s=60),
-        llm=None,
-        resolver=unused,
-        formulas=unused,
-        policy=unused,
-    )
-
-
-def agent_input() -> AgentInput:
-    return AgentInput(
-        case_id=CASE,
-        run_id=RUN,
-        run_no=1,
-        agent=AgentName.CASH_FLOW,
-        correlation_id="corr-1",
-        policy_hash="a" * 64,
-        budget=Budget(max_tokens=0, max_llm_calls=0, max_wall_s=60),
-        attempt=1,
-    )
-
-
-def statement(txn_doc_id: str = DOC) -> BankStatement:
-    row = Transaction(
-        txn_id="TXN-001",
-        ev_id="ev:ABC123:T:p001:r001",
-        case_id=CASE,
-        doc_id=txn_doc_id,
-        date=date(2026, 4, 2),
-        narration=SECRET_NARRATION,
-        debit_paise=0,
-        credit_paise=123_457,
-        balance_paise=223_457,
-        party_key="SECRET EMPLOYER",
-        channel=ChannelKind.NEFT,
-    )
-    return BankStatement(
-        case_id=CASE,
-        doc_id=DOC,
-        account_identifier="1234567890",
-        period_start=date(2026, 4, 1),
-        period_end=date(2026, 4, 30),
-        opening_balance_paise=100_000,
-        closing_balance_paise=223_457,
-        transactions=(row,),
-        balance_check_ok=True,
-    )
-
-
-def _assert_writes_nothing(out: AgentOutput) -> None:
-    assert out.metrics == () and out.findings == () and out.objections == ()
-    assert out.messages == () and out.llm_calls == ()
-
-
-def test_t_cfa_01_stub_output_is_contract_valid_and_honest() -> None:
-    fn: AgentFn = agent.run
-    out = fn(ctx(FakeCase((statement(),))), agent_input())
+def test_t_cfa_01_stub_output_is_contract_valid_and_honest(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(),))
+    out = run(conn, clock)
     assert agent.IS_STUB is True
     assert AgentOutput.model_validate_json(out.model_dump_json()) == out
-    assert (out.case_id, out.run_id, out.agent) == (CASE, RUN, AgentName.CASH_FLOW)
-    assert out.status is AgentStatus.INCONCLUSIVE
-    assert out.missing == ("AGENT_STUB",)
-    assert out.errors == ()
-    assert out.duration_ms == 7
-    _assert_writes_nothing(out)
+    assert (out.case_id, out.run_id, out.agent) == (sc.CASE_ID, sc.RUN_ID, ME)
+    assert (out.status, out.missing, out.errors) == (AgentStatus.INCONCLUSIVE, ("AGENT_STUB",), ())
+    assert out.duration_ms == 1000  # FakeClock advances 1 s per read: start and end
+    sc.assert_nothing_written(conn, out)
 
 
-def test_t_cfa_04_input_violation_fails_closed_without_raising() -> None:
-    out = agent.run(ctx(FakeCase((statement(txn_doc_id="DOC-OTHER"),))), agent_input())
+def test_t_cfa_04_input_violation_fails_closed_without_raising(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(row_statement_id="STMT-OTHER"),))
+    out = run(conn, clock)
     assert out.status is AgentStatus.FAILED
-    assert [(e.code, e.retryable) for e in out.errors] == [("FINANCE_INPUT", False)]
-    _assert_writes_nothing(out)
+    assert [(e.code, e.message, e.retryable) for e in out.errors] == [
+        ("FINANCE_INPUT", "FinanceInputError", False)
+    ]
+    sc.assert_nothing_written(conn, out)
 
 
-def test_t_cfa_05_no_statement_is_inconclusive_and_missing() -> None:
-    out = agent.run(ctx(FakeCase()), agent_input())
-    assert out.status is AgentStatus.INCONCLUSIVE
-    assert out.missing == ("BANK_STATEMENT", "AGENT_STUB")
-    _assert_writes_nothing(out)
+def test_t_cfa_05_no_statement_is_inconclusive_and_missing(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(conn, clock)
+    out = run(conn, clock)
+    assert (out.status, out.missing) == (AgentStatus.INCONCLUSIVE, ("BANK_STATEMENT", "AGENT_STUB"))
+    sc.assert_nothing_written(conn, out)
 
 
-def test_t_cfa_06_output_carries_no_narration_or_amount() -> None:
-    for case in (FakeCase((statement(),)), FakeCase((statement(txn_doc_id="DOC-OTHER"),))):
-        dumped = agent.run(ctx(case), agent_input()).model_dump_json()
-        assert "SECRET" not in dumped
-        assert "123457" not in dumped and "1234567890" not in dumped
+def test_t_cfa_06_output_carries_no_narration_or_amount(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(), sc.statement(row_statement_id="X-1")))
+    dumped = run(conn, clock).model_dump_json()  # duplicate statement id: a failure path too
+    assert "SECRET" not in dumped and str(sc.SECRET_AMOUNT) not in dumped
+
+
+def test_t_cfa_07_store_failure_is_reported_not_raised(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(),))
+    ctx = sc.context(conn, clock, ME)
+    conn.close()  # every read now fails inside the store
+    out = agent.run(ctx, sc.agent_input(ME))
+    assert out.status is AgentStatus.FAILED
+    assert [(e.code, e.retryable) for e in out.errors] == [("STUB_INTERNAL", True)]
+    assert out.metrics == () and out.findings == ()

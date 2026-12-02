@@ -1,7 +1,7 @@
 """kernel.finance.cashflow: deterministic cash-flow calculators over bank transactions.
 
 Owner: Sathwik
-Allowed imports: the standard library and ``kernel.finance.*``.
+Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: PARTIAL (1 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
 ``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
 Rule 7 (EX_RETURNED_PAYMENT) arrives with bounce detection.
@@ -20,10 +20,16 @@ from enum import StrEnum
 from types import MappingProxyType
 from typing import Final
 
+from saakshya.contracts.enums import ChannelKind
 from saakshya.kernel.finance import narration
-from saakshya.kernel.finance._temp_types import BankTxn, canonical_order
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, share_bps
-from saakshya.kernel.finance.periods import Period, coverage_of, month_period_of
+from saakshya.kernel.finance.periods import (
+    Period,
+    coverage_of,
+    month_period_of,
+    period_sort_key,
+)
+from saakshya.kernel.finance.rows import Transaction, canonical_order, is_credit, narration_text
 
 CLASSIFY_VERSION: Final = 1
 REVERSAL_LOOKBACK_DAYS: Final = 30
@@ -45,14 +51,14 @@ class CreditClass(StrEnum):
     EX_RETURNED_PAYMENT = "EX_RETURNED_PAYMENT"
 
 
-def _in_own_period(txn: BankTxn, periods: StatementPeriods) -> bool:
+def _in_own_period(txn: Transaction, periods: StatementPeriods) -> bool:
     bounds = periods.get(txn.statement_id)
     if bounds is None:
         raise FinanceInputError("transaction refers to an unknown statement_id")
     return bounds[0] <= txn.txn_date <= bounds[1]
 
 
-def _has_prior_matching_debit(credit: BankTxn, debits: tuple[BankTxn, ...]) -> bool:
+def _has_prior_matching_debit(credit: Transaction, debits: tuple[Transaction, ...]) -> bool:
     earliest = credit.txn_date - timedelta(days=REVERSAL_LOOKBACK_DAYS)
     for debit in debits:
         if debit.statement_id != credit.statement_id or not earliest <= debit.txn_date:
@@ -68,7 +74,7 @@ def _has_prior_matching_debit(credit: BankTxn, debits: tuple[BankTxn, ...]) -> b
 
 
 def classify_credits(
-    txns: Iterable[BankTxn],
+    txns: Iterable[Transaction],
     statement_periods: StatementPeriods,
     applicant_keys: frozenset[str],
     promoter_keys: frozenset[str],
@@ -80,10 +86,10 @@ def classify_credits(
     Returns a read-only mapping ev_id -> class, in canonical transaction order.
     """
     ordered = canonical_order(txns)
-    debits = tuple(t for t in ordered if not t.is_credit)
+    debits = tuple(t for t in ordered if not is_credit(t))
     result: dict[str, CreditClass] = {}
     for txn in ordered:
-        if txn.is_credit:
+        if is_credit(txn):
             result[txn.ev_id] = _classify_one(
                 txn, debits, statement_periods, applicant_keys, promoter_keys
             )
@@ -95,13 +101,13 @@ def classify_credits(
 
 
 def _classify_one(
-    txn: BankTxn,
-    debits: tuple[BankTxn, ...],
+    txn: Transaction,
+    debits: tuple[Transaction, ...],
     periods: StatementPeriods,
     applicant_keys: frozenset[str],
     promoter_keys: frozenset[str],
 ) -> CreditClass:
-    text = txn.narration_norm
+    text = narration_text(txn)
     if not _in_own_period(txn, periods):
         return CreditClass.EX_OUT_OF_PERIOD
     if txn.party_key is not None and txn.party_key in applicant_keys:
@@ -140,14 +146,14 @@ class Flows:
         return self.total_inflow - self.total_outflow
 
 
-def _classes_cover(credits: tuple[BankTxn, ...], classes: Mapping[str, CreditClass]) -> None:
+def _classes_cover(credits: tuple[Transaction, ...], classes: Mapping[str, CreditClass]) -> None:
     missing = [t.ev_id for t in credits if t.ev_id not in classes]
     if missing:
         raise FinanceInputError("credit without a class: run classify_credits on the same input")
 
 
 def monthly_flows(
-    txns: Iterable[BankTxn],
+    txns: Iterable[Transaction],
     statement_periods: StatementPeriods,
     classes: Mapping[str, CreditClass],
 ) -> tuple[Flows, ...]:
@@ -160,10 +166,10 @@ def monthly_flows(
     always by ``out_of_period()``.
     """
     ordered = canonical_order(txns)
-    _classes_cover(tuple(t for t in ordered if t.is_credit), classes)
+    _classes_cover(tuple(t for t in ordered if is_credit(t)), classes)
     coverage = coverage_of(statement_periods.values())
-    months = sorted(coverage.full_months + coverage.partial_months)
-    by_month: dict[str, list[BankTxn]] = {m.label: [] for m in months}
+    months = sorted(coverage.full_months + coverage.partial_months, key=period_sort_key)
+    by_month: dict[str, list[Transaction]] = {m.label: [] for m in months}
     for txn in ordered:
         label = month_period_of(txn.txn_date).label
         if label in by_month:
@@ -173,18 +179,18 @@ def monthly_flows(
 
 def _flows(
     period: Period,
-    txns: Iterable[BankTxn],
+    txns: Iterable[Transaction],
     statement_periods: StatementPeriods,
     classes: Mapping[str, CreditClass],
 ) -> Flows:
-    credits: list[BankTxn] = []
-    debits: list[BankTxn] = []
-    business: list[BankTxn] = []
+    credits: list[Transaction] = []
+    debits: list[Transaction] = []
+    business: list[Transaction] = []
     outside: list[str] = []
     for txn in txns:
         if not _in_own_period(txn, statement_periods):
             outside.append(txn.ev_id)
-        elif txn.is_credit:
+        elif is_credit(txn):
             credits.append(txn)
             if classes[txn.ev_id] is CreditClass.BUSINESS:
                 business.append(txn)
@@ -204,7 +210,7 @@ def _flows(
 
 def range_flows(months: Iterable[Flows], period: Period) -> Flows:
     """Sum monthly flows into one RANGE value (partition property: exact, no rounding)."""
-    items = sorted(months, key=lambda f: f.period)
+    items = sorted(months, key=lambda f: period_sort_key(f.period))
     return Flows(
         period=period,
         total_inflow=sum(f.total_inflow for f in items),
@@ -220,9 +226,11 @@ def range_flows(months: Iterable[Flows], period: Period) -> Flows:
 # ------------------------------------------------------------------------------ cash share
 
 
-def is_cash(txn: BankTxn) -> bool:
+def is_cash(txn: Transaction) -> bool:
     """Cash credit: channel CASH, or the narration matches the cash-deposit rule."""
-    return txn.channel == "CASH" or narration.matches(narration.CASH_DEPOSIT, txn.narration_norm)
+    return txn.channel == ChannelKind.CASH or narration.matches(
+        narration.CASH_DEPOSIT, narration_text(txn)
+    )
 
 
 @dataclass(frozen=True, slots=True)
@@ -236,13 +244,15 @@ class CashShare:
     business_ev_ids: tuple[str, ...]
 
 
-def cash_deposit_share(txns: Iterable[BankTxn], classes: Mapping[str, CreditClass]) -> CashShare:
+def cash_deposit_share(
+    txns: Iterable[Transaction], classes: Mapping[str, CreditClass]
+) -> CashShare:
     """Cash business credits / business credits in basis points (design note 2.9).
 
     Business credits of 0 -> share is Inconclusive(ZERO_DENOMINATOR); never 0 % or 100 %.
     """
     ordered = canonical_order(txns)
-    credits = tuple(t for t in ordered if t.is_credit)
+    credits = tuple(t for t in ordered if is_credit(t))
     _classes_cover(credits, classes)
     business = tuple(t for t in credits if classes[t.ev_id] is CreditClass.BUSINESS)
     cash = tuple(t for t in business if is_cash(t))
@@ -257,7 +267,9 @@ def cash_deposit_share(txns: Iterable[BankTxn], classes: Mapping[str, CreditClas
     )
 
 
-def out_of_period(txns: Iterable[BankTxn], statement_periods: StatementPeriods) -> tuple[str, ...]:
+def out_of_period(
+    txns: Iterable[Transaction], statement_periods: StatementPeriods
+) -> tuple[str, ...]:
     """Ev ids of every transaction dated outside its own statement's stated period.
 
     These are excluded from all flows; the agent lists them so nothing disappears silently.
