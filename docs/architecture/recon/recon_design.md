@@ -1,7 +1,8 @@
 # kernel/recon and Fraud agent design note
-Owner: Sathwik. Status: **FINAL v1.0 (1 Dec 2026)**; the draft was written earlier the same day. Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
+Owner: Sathwik. Status: **FINAL v1.1 (2 Dec 2026)**: v1.0 of 1 Dec aligned with contracts v0.2.2 and the CCR-003 decisions (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A). Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
+Decisions applied: ISSUE-1 accepted (A1: up to 6 statements per case, `MULTIHOP_NOT_ASSESSABLE` with one account); ISSUE-2 accepted (A2: `recon.tolerance_bp: 1000` is the single tolerance); one RANGE `BANK_TO_GST_RATIO` per case (A5); units `BPS` and `MONTHS` (A5, E8); `ingestion.max_statements_per_case: 6` and `ingestion.max_txns_per_statement: 20000` (C1).
 Sources: architecture v0.3 (sections 7, 9 items 4-7), CCR-003 (ISSUE-1, ISSUE-2, items 4, 6, 8, 10, 11), finance design note, spikes F2 and F5.
-Parameters in `backticks` are `app.yaml` keys requested in CCR-003 item 11; their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
+Parameters in `backticks` are `app.yaml` keys (CCR-003 item 11, accepted in decisions A11 and now present in `config/app.yaml`); their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
 
 ## 8.1 Cross-document reconciliation
 
@@ -38,7 +39,7 @@ Period edge cases (spike F5, implemented in `kernel/finance/periods.py`, tests `
 
 ### Tolerance and direction
 - `diff_bp = abs(left - right) / max(left, right)` in basis points (half-even). The denominator is the larger value so the measure is symmetric and never exceeds 10000 bp; `left / right` would treat "half" (5000 bp) and "double" (10000 bp) differently.
-- `WITHIN` if `diff_bp <= recon.tolerance_bp` (1000); `OUTSIDE` otherwise; `INCONCLUSIVE` if either side is missing, zero on both sides, or unaligned.
+- `WITHIN` if `diff_bp <= recon.tolerance_bp` (1000); `OUTSIDE` otherwise; `INCONCLUSIVE` if either side is missing, zero on both sides, or unaligned. `recon.tolerance_bp` is the **only** tolerance (ISSUE-2 accepted, decisions A2): it replaces `graph.reconcile_tolerance_pct`, and the policy rule never restates the number; it reads "no `GST_BANK_MISMATCH` with severity >= MEDIUM" and shows `params.tolerance_bp`. Every mismatch finding therefore carries `params.tolerance_bp` and `params.diff_bp` (unit BPS).
 - Direction for `GST_BANK`: `BANK_BELOW_GST` (declared turnover not seen in the bank: possibly inflated invoices, or receipts in an undisclosed account) or `BANK_ABOVE_GST` (credits not declared: unreported sales or pass-through money). Same finding code `GST_BANK_MISMATCH`, different `params.direction`.
 - Severity (`GST_BANK_MISMATCH`, `ITR_MISMATCH`, `FS_MISMATCH`, `GST_1_3B_MISMATCH`): `OUTSIDE` up to 2 x tolerance -> MEDIUM; beyond 2 x tolerance -> HIGH. `BANK_ABOVE_GST` combined with a round-tripping or circular-trading finding on the same credits -> one level higher (cap CRITICAL).
 - Worked example (T-REC-01): bank Rs 1.08 cr vs GST invoice value Rs 1.18 cr -> 847 bp, WITHIN. (T-REC-02): bank Rs 0.95 cr vs Rs 1.18 cr -> 23/118 = 1949 bp -> OUTSIDE, MEDIUM (<= 2000), `BANK_BELOW_GST`. (T-REC-03): exactly 1000 bp -> WITHIN; one paise more -> OUTSIDE (boundary test with amounts built to the paise).
@@ -50,7 +51,8 @@ If `max/min` is within `recon.unit_anomaly_band_bp` (500 = 5 %) of 100, 1,000, 1
 Each GST period inside the bank coverage without a filed return -> `MISSING_FILING` (basis MISSING, `no_txn_reason="MISSING_DOCUMENT"`, `params.form`, `params.period_label`). Reconciliation for that period is INCONCLUSIVE and says so; bank-only detectors still run.
 
 ### Output
-Kernel type `ReconResult(pair, period: Period, left_paise, right_paise, diff_bp, status, direction, ev_ids)`; one finding per OUTSIDE result (after unit-anomaly suppression); WITHIN results become `BANK_TO_GST_RATIO`-style metrics only.
+Kernel type `ReconResult(pair, period: Period, left_paise, right_paise, diff_bp, status, direction, ev_ids)` (`Period` is the contract type); one finding per OUTSIDE result (after unit-anomaly suppression).
+Ratio metrics (decisions A5): exactly **one `BANK_TO_GST_RATIO` with period kind RANGE per case**, over all aligned months together; this is the value the Credit-Risk scorecard reads. Per-month or per-quarter ratios may be written as well, each with its own `Period`. A ratio whose GST side is 0 is `INCONCLUSIVE` with `inconclusive_reason = ZERO_DENOMINATOR` and `value = None` (never 0); with no aligned window it is `INCONCLUSIVE` with `INSUFFICIENT_PERIOD`. Shares and differences travel in unit `BPS` (never `PERCENT_BP`); a number of months in unit `MONTHS` (never `COUNT`).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
 Implemented in `kernel/finance/narration.py` (rules v1, 1 Dec 2026): normalisation, CASH_DEPOSIT, REVERSAL, LOAN_DISBURSAL, INTEREST_CREDIT, each with positive, negative and false-friend tests (`test_narration.py`: CASHEW TRADERS, CASHFREE, CDMA, REVENUE, REVATHI, INTERESTING, PRINT PD; Cyrillic and full-width look-alikes; NUL, newline and zero-width tricks; 100,000-character input).
@@ -99,7 +101,7 @@ Common rules: every finding cites transaction evidence (kind T) except basis-MIS
 Read Intake's findings (`HIDDEN_TEXT`, `TAMPER_METADATA`, `BALANCE_BREAK`) and reference them (ids) in the Fraud output so the Challenger and the CAM can cite them. **No re-detection.** Test T-REC-50: Intake findings are passed through by id, unchanged.
 
 ### 7 Limitation findings
-- `MULTIHOP_NOT_ASSESSABLE` (basis MISSING) when the case has only one account (ISSUE-1).
+- `MULTIHOP_NOT_ASSESSABLE` (basis MISSING) when the case has only one account. ISSUE-1 is accepted (decisions A1): a case holds the applicant's statements plus those of declared related parties, **at most 6** (`ingestion.max_statements_per_case`). With one account the Fraud agent finds 2-hop round-trips only and **always** emits this finding: never a clean bill.
 - `CYCLE_SEARCH_TRUNCATED` (basis MISSING) when a cycle budget is hit; the Challenger treats it as a blocking uncertainty.
 
 ### Benign look-alikes that must NOT be flagged (explicit false-positive tests)
@@ -117,6 +119,7 @@ Decision from spike F2: **own bounded DFS** (networkx only as a test oracle).
 - Edges: directed payer -> payee, aggregating every transaction between the two inside the case range: `total_paise`, `count`, `first_date`, `last_date`, transaction ev ids (sorted by date, then ev id).
 - One real transfer seen in two statements (A's debit to B and B's credit from A) becomes **one** edge observation: the payer-side row is used when the payer's statement is in the case, otherwise the payee-side row (CCR-003 ISSUE-1 item 5). Legs are linked by amount (exact), date (within 3 days) and parties.
 - With one account in the case the graph is a star; the cycle search is skipped and `MULTIHOP_NOT_ASSESSABLE` is emitted (2-hop round-trips are handled by detector 1).
+- Input bound: at most 6 statements of at most `ingestion.max_txns_per_statement` (20000) rows each, so at most 120,000 transactions per case reach the graph builder; scenario B (Nikhil's generator, Week 2) plants an A>B>C>A cycle inside 90 days across three statements, with the cycle-edge transaction ev ids as labels.
 - Size guard before searching: more than `recon.max_graph_nodes` (5000) nodes or `recon.max_graph_edges` (50000) edges -> INCONCLUSIVE and `CYCLE_SEARCH_TRUNCATED` with `budget_kind="GRAPH_SIZE"`; no search, no hang.
 
 ### Search

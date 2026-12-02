@@ -1,9 +1,10 @@
 """kernel.finance.periods: calendar months, Indian financial years and quarters, coverage maths.
 
 Owner: Sathwik
-Allowed imports: the standard library (``calendar``, ``datetime``, ``dataclasses``).
-Status: IMPLEMENTED (spike F5, 1 Dec 2026). ``Period`` is a LOCAL stand-in for the contract
-``Period`` proposed in CCR-003 item 7; after contracts v0.1 a thin adapter maps between them.
+Allowed imports: the standard library and ``contracts.period``.
+Status: IMPLEMENTED (spike F5, 1 Dec 2026). Since contracts v0.2 (decisions A7) every period is
+the contract ``Period``; this module keeps the helpers (builders, coverage, ``period_days``,
+``contains``, ``period_sort_key``) as decided there.
 
 Conventions
 - All ranges are INCLUSIVE at both ends (``start <= d <= end``).
@@ -13,7 +14,8 @@ Conventions
 - No clock: "today" is never read; every date is passed in.
 
 Failure behaviour: an impossible period (start after end, a MONTH that is not a whole calendar
-month, a bad quarter number) is a programmer error and raises ``FinanceInputError``.
+month) is rejected by the contract ``Period`` validators (``ValueError``); a bad quarter number or
+range passed to a helper here raises ``FinanceInputError``.
 """
 
 from __future__ import annotations
@@ -22,41 +24,34 @@ import calendar
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date, timedelta
-from typing import Final, Literal
+from typing import Final
 
+from saakshya.contracts.period import Period, PeriodKind
 from saakshya.kernel.finance.numeric import FinanceInputError
 
-PeriodKind = Literal["MONTH", "QUARTER", "FY", "RANGE"]
+__all__ = ["Period", "PeriodKind"]  # re-exported: callers keep importing Period from here
+
 FY_START_MONTH: Final = 4
 _ONE_DAY: Final = timedelta(days=1)
 
 
-@dataclass(frozen=True, slots=True, order=True)
-class Period:
-    """An inclusive date range with a kind and a canonical label. Ordered by start, then end."""
+def _period(kind: PeriodKind, start: date, end: date, label: str) -> Period:
+    return Period(kind=kind, start=start, end=end, label=label)
 
-    start: date
-    end: date
-    kind: PeriodKind
-    label: str
 
-    def __post_init__(self) -> None:
-        if self.start > self.end:
-            raise FinanceInputError("period start is after its end")
-        if self.kind == "MONTH" and month_of(self.start) != (self.start, self.end):
-            raise FinanceInputError("a MONTH period must be one whole calendar month")
-        if self.kind == "FY" and fy_bounds(fy_start_year(self.start)) != (self.start, self.end):
-            raise FinanceInputError("an FY period must run 1 April to 31 March")
-        if self.kind == "QUARTER" and fy_quarter_bounds_of(self.start) != (self.start, self.end):
-            raise FinanceInputError("a QUARTER period must be one whole FY quarter")
+def period_days(period: Period) -> int:
+    """Number of days in ``period``, counting both ends."""
+    return (period.end - period.start).days + 1
 
-    @property
-    def days(self) -> int:
-        """Number of days, counting both ends."""
-        return (self.end - self.start).days + 1
 
-    def contains(self, day: date) -> bool:
-        return self.start <= day <= self.end
+def contains(period: Period, day: date) -> bool:
+    """Whether ``day`` lies in ``period`` (both ends inclusive)."""
+    return period.start <= day <= period.end
+
+
+def period_sort_key(period: Period) -> tuple[date, date]:
+    """Sort key: by start, then end (the contract ``Period`` defines no ordering)."""
+    return period.start, period.end
 
 
 # ------------------------------------------------------------------------------ months
@@ -81,7 +76,7 @@ def month_of(day: date) -> tuple[date, date]:
 
 def month_period(year: int, month: int) -> Period:
     start = date(year, month, 1)
-    return Period(start, month_of(start)[1], "MONTH", f"{year:04d}-{month:02d}")
+    return _period("MONTH", start, month_of(start)[1], f"{year:04d}-{month:02d}")
 
 
 def month_period_of(day: date) -> Period:
@@ -110,7 +105,7 @@ def fy_label(start_year: int) -> str:
 
 def fy_period(start_year: int) -> Period:
     start, end = fy_bounds(start_year)
-    return Period(start, end, "FY", fy_label(start_year))
+    return _period("FY", start, end, fy_label(start_year))
 
 
 def fy_period_of(day: date) -> Period:
@@ -139,7 +134,7 @@ def fy_quarter_bounds_of(day: date) -> tuple[date, date]:
 
 def fy_quarter_period(start_year: int, quarter: int) -> Period:
     start, end = fy_quarter_bounds(start_year, quarter)
-    return Period(start, end, "QUARTER", f"{fy_label(start_year)}-Q{quarter}")
+    return _period("QUARTER", start, end, f"{fy_label(start_year)}-Q{quarter}")
 
 
 def fy_quarter_period_of(day: date) -> Period:
@@ -150,7 +145,9 @@ def fy_quarter_period_of(day: date) -> Period:
 
 
 def range_period(start: date, end: date) -> Period:
-    return Period(start, end, "RANGE", f"{start.isoformat()}..{end.isoformat()}")
+    if start > end:
+        raise FinanceInputError("range start is after its end")
+    return _period("RANGE", start, end, f"{start.isoformat()}..{end.isoformat()}")
 
 
 def merge_ranges(ranges: Iterable[tuple[date, date]]) -> tuple[tuple[date, date], ...]:
@@ -209,13 +206,13 @@ def coverage_of(ranges: Iterable[tuple[date, date]]) -> Coverage:
             touched = any(start <= month.end and end >= month.start for start, end in merged)
             (partial if touched else gaps).append(month)
         cursor = next_month_start(cursor)
-    return Coverage(tuple(sorted(full)), tuple(partial), tuple(gaps))
+    return Coverage(tuple(sorted(full, key=period_sort_key)), tuple(partial), tuple(gaps))
 
 
 def last_n_days(month: Period, n: int) -> Period:
     """The last ``n`` days of a MONTH period as a RANGE (n=3, Feb 2028 -> 27..29 Feb)."""
     if month.kind != "MONTH":
         raise FinanceInputError("last_n_days needs a MONTH period")
-    if not 1 <= n <= month.days:
+    if not 1 <= n <= period_days(month):
         raise FinanceInputError("n must be between 1 and the number of days in the month")
     return range_period(month.end - timedelta(days=n - 1), month.end)

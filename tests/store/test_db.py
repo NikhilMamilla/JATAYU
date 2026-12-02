@@ -14,7 +14,7 @@ pytestmark = pytest.mark.unit
 def test_migrate_applies_all_migrations_and_records_version() -> None:
     connection = connect(":memory:")
     version = migrate(connection)
-    assert version == 2
+    assert version == 3
     tables = {
         row["name"]
         for row in connection.execute(
@@ -38,9 +38,9 @@ def test_migrate_is_idempotent() -> None:
     connection = connect(":memory:")
     migrate(connection)
     version_again = migrate(connection)
-    assert version_again == 2
+    assert version_again == 3
     rows = connection.execute("SELECT COUNT(*) AS n FROM schema_version").fetchone()
-    assert rows["n"] == 2
+    assert rows["n"] == 3
 
 
 def test_migrate_refuses_unknown_future_schema_version() -> None:
