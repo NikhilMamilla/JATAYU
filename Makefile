@@ -6,7 +6,7 @@ export DEV_GID := $(shell id -g 2>/dev/null || echo 1000)
 M ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build doctor check lint fmt typecheck arch test test-unit test-module lockcheck shell dev gpu up down web-shell
+.PHONY: help build doctor check lint fmt typecheck arch test test-unit test-module lockcheck shell dev gpu up down web-shell web-check
 
 ifeq ($(SAAKSHYA_IN_DEV_CONTAINER),1)
 # ---------------- inside the dev container: the real commands ----------------
@@ -37,7 +37,7 @@ lockcheck:
 else
 # ---------------- on the host: forward to Docker ----------------
 help:
-	@echo "host targets: build doctor check lint fmt typecheck arch test test-unit test-module M=<name> lockcheck shell up down web-shell"
+	@echo "host targets: build doctor check lint fmt typecheck arch test test-unit test-module M=<name> lockcheck shell up down web-shell web-check"
 build:
 	$(COMPOSE) build dev web
 up:
@@ -46,6 +46,9 @@ down:
 	$(COMPOSE) --profile app down
 web-shell:
 	$(COMPOSE) run --rm web bash
+web-check:
+	$(COMPOSE) run --rm --no-deps --user root --entrypoint chown web "$$(id -u):$$(id -g)" /workspace/web/node_modules
+	$(COMPOSE) run --rm --no-deps --entrypoint sh web -c "npm ci && npm run typecheck && npm test"
 doctor check lint fmt typecheck arch test test-unit lockcheck:
 	$(COMPOSE) run --rm dev make $@
 test-module:

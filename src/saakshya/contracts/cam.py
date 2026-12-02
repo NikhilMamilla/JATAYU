@@ -6,7 +6,12 @@ Owner: Nikhil. Allowed imports: pydantic and the standard library only.
 already established, since the master gives no type for it (DECISIONS_LOG 2026-12-01).
 `claim_code` is NOT validated against `codes.CLAIM_CODES`: that registry is empty (open for
 Saket's CCR), same reasoning as `Objection.code`/`PolicyRule.rule_id` (DECISIONS_LOG entry 12).
-"""
+
+`CamSentence.section` and `CamVersion.limitations` complete CCR-004 item 4 (decisions B4,
+amended E6): no value list for `section` is given anywhere, so it is a plain non-empty `str`,
+same reasoning as `claim_code` above. `CamSentence.status` is NOT added (amendment E6):
+`CamVersion.deleted_count` already carries that count. Both new fields are included in
+`compute_cam_hash`'s golden test."""
 
 from __future__ import annotations
 
@@ -43,6 +48,7 @@ class CamSentence(BaseModel):
 
     schema_version: str = "0.1.0"
     sentence_id: SentenceId
+    section: str = Field(min_length=1)
     claim_ids: tuple[ClaimId, ...] = Field(min_length=1)
     template: str
     rendered_text: str
@@ -62,6 +68,7 @@ class CamVersion(BaseModel):
     version_no: int = Field(ge=1)
     sentences: tuple[CamSentence, ...] = ()
     deleted_count: int = Field(ge=0)
+    limitations: tuple[str, ...] = ()
     cam_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 
 

@@ -16,8 +16,15 @@ from saakshya.contracts.agent_io import (
     LLMCallRecord,
     LLMResult,
 )
-from saakshya.contracts.audit import AuditEvent, AuditFieldValue, compute_audit_hash
+from saakshya.contracts.audit import (
+    ActorKind,
+    AuditAction,
+    AuditEvent,
+    AuditFieldValue,
+    compute_audit_hash,
+)
 from saakshya.contracts.cam import CamSentence, CamVersion, Claim, compute_cam_hash
+from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.codes import (
     CLAIM_CODES,
     FINDING_CODES,
@@ -27,7 +34,7 @@ from saakshya.contracts.codes import (
     CodeKind,
     validate_code,
 )
-from saakshya.contracts.decision import Decision
+from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
     AgentName,
@@ -46,9 +53,19 @@ from saakshya.contracts.enums import (
     RuleKind,
     Severity,
 )
-from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorCode, ErrorMeta
+from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorSpec
 from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.findings import Finding, FindingParamValue
+from saakshya.contracts.formulas import (
+    BpsToRatioReq,
+    DscrEmiCapacityReq,
+    DscrReq,
+    EmiAmortReq,
+    FormulaRequest,
+    FormulaResult,
+    MaxPrincipalReq,
+    SafeDivReq,
+)
 from saakshya.contracts.ids import (
     CamId,
     CaseId,
@@ -65,7 +82,6 @@ from saakshya.contracts.ids import (
     ProposalId,
     RunId,
     SentenceId,
-    TxnId,
     make_ev_id,
     parse_ev_id,
 )
@@ -81,8 +97,10 @@ from saakshya.contracts.parsed import (
     ItrReturn,
     KycPack,
     LoanApplication,
+    RelatedPerson,
     UdyamRecord,
 )
+from saakshya.contracts.period import Period, PeriodKind
 from saakshya.contracts.policy import (
     PolicyBundle,
     PolicyOutcome,
@@ -106,10 +124,20 @@ from saakshya.contracts.proposal import (
     ProposalScenario,
     compute_proposal_hash,
 )
+from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.contracts.risk import (
+    RiskAssessment,
+    RiskCap,
+    RiskFactorResult,
+    RiskFactorStatus,
+    RiskGrade,
+    risk_grade_rank,
+)
 from saakshya.contracts.state import CaseState
+from saakshya.contracts.text import UntrustedText
 from saakshya.contracts.transactions import Transaction
 
-CONTRACT_VERSION = "0.1.0"
+CONTRACT_VERSION = "0.2.0"
 
 __all__ = [
     "CLAIM_CODES",
@@ -119,6 +147,7 @@ __all__ = [
     "METRIC_CODES",
     "OBJECTION_CODES",
     "RULE_CODES",
+    "ActorKind",
     "AgentContext",
     "AgentError",
     "AgentFn",
@@ -128,11 +157,14 @@ __all__ = [
     "AgentOutput",
     "AgentStatus",
     "AgentWriter",
+    "AuditAction",
     "AuditEvent",
     "AuditFieldValue",
     "BankStatement",
     "BindingConstraint",
     "BlockerClass",
+    "BlockingSummary",
+    "BpsToRatioReq",
     "Budget",
     "BureauReport",
     "CamId",
@@ -140,6 +172,7 @@ __all__ = [
     "CamVersion",
     "CaseId",
     "CaseReader",
+    "CaseRecord",
     "CaseState",
     "CaseStatus",
     "ChannelKind",
@@ -150,11 +183,14 @@ __all__ = [
     "Decision",
     "DecisionId",
     "DecisionKind",
+    "DecisionRequest",
     "DocId",
     "DocType",
     "Document",
-    "ErrorCode",
-    "ErrorMeta",
+    "DscrEmiCapacityReq",
+    "DscrReq",
+    "EmiAmortReq",
+    "ErrorSpec",
     "Evidence",
     "EvidenceId",
     "EvidenceKind",
@@ -166,6 +202,8 @@ __all__ = [
     "FindingId",
     "FindingParamValue",
     "FormulaPort",
+    "FormulaRequest",
+    "FormulaResult",
     "GstReturn",
     "ItrReturn",
     "JobId",
@@ -175,6 +213,7 @@ __all__ = [
     "LLMResult",
     "LoanApplication",
     "LoanProposal",
+    "MaxPrincipalReq",
     "MessageKind",
     "Metric",
     "MetricId",
@@ -188,6 +227,8 @@ __all__ = [
     "Paise",
     "ParsedAmount",
     "ParsedEvId",
+    "Period",
+    "PeriodKind",
     "PolicyBundle",
     "PolicyEnginePort",
     "PolicyOutcome",
@@ -197,20 +238,29 @@ __all__ = [
     "ProposalId",
     "ProposalScenario",
     "Ratio",
+    "RelatedPerson",
+    "ReviewPacket",
+    "RiskAssessment",
+    "RiskCap",
+    "RiskFactorResult",
+    "RiskFactorStatus",
+    "RiskGrade",
     "Role",
     "RuleKind",
     "RunId",
+    "SafeDivReq",
     "SentenceId",
     "Severity",
     "Transaction",
-    "TxnId",
     "UdyamRecord",
     "UnitAsWritten",
+    "UntrustedText",
     "compute_audit_hash",
     "compute_cam_hash",
     "compute_proposal_hash",
     "format_inr",
     "make_ev_id",
     "parse_ev_id",
+    "risk_grade_rank",
     "validate_code",
 ]

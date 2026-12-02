@@ -1,4 +1,4 @@
-"""Round-trip and invalid-example tests for transactions.py."""
+"""Round-trip and invalid-example tests for transactions.py (CCR-003 item 3.1)."""
 
 from __future__ import annotations
 
@@ -10,24 +10,23 @@ from saakshya.contracts.transactions import Transaction
 
 pytestmark = pytest.mark.unit
 
-_CASE_ID = "11111111-1111-1111-1111-111111111111"
-_DOC_ID = "22222222-2222-2222-2222-222222222222"
-_TXN_ID = "33333333-3333-3333-3333-333333333333"
 _SHA = "c" * 64
 _EV_ID = make_ev_id(_SHA, "T", 1, 1)
+_ACCOUNT_NO_HASH = "a" * 64
 
 
 def _txn(**overrides: object) -> Transaction:
     fields: dict[str, object] = {
-        "txn_id": _TXN_ID,
         "ev_id": _EV_ID,
-        "case_id": _CASE_ID,
-        "doc_id": _DOC_ID,
-        "date": "2026-11-30",
+        "statement_id": "stmt-1",
+        "account_holder_key": "ACME_TRADERS",
+        "account_no_hash": _ACCOUNT_NO_HASH,
+        "seq": 1,
+        "txn_date": "2026-11-30",
+        "direction": "CR",
+        "amount_paise": 500000,
         "narration": "NEFT CR FROM ABC TRADERS",
-        "debit_paise": 0,
-        "credit_paise": 500000,
-        "balance_paise": 1500000,
+        "narration_norm": "NEFT CR FROM ABC TRADERS",
         "party_key": "ABC_TRADERS",
         "channel": ChannelKind.NEFT,
     }
@@ -41,26 +40,44 @@ def test_transaction_round_trip() -> None:
     assert restored == original
 
 
-def test_transaction_rejects_both_debit_and_credit_nonzero() -> None:
-    with pytest.raises(ValueError):
-        _txn(debit_paise=100, credit_paise=100)
-
-
-def test_transaction_rejects_both_debit_and_credit_zero() -> None:
-    with pytest.raises(ValueError):
-        _txn(debit_paise=0, credit_paise=0)
-
-
-def test_transaction_accepts_debit_only() -> None:
-    txn = _txn(debit_paise=200, credit_paise=0)
-    assert txn.debit_paise == 200
-
-
 def test_transaction_rejects_unknown_field() -> None:
     with pytest.raises(ValueError):
         _txn(extra_field=1)
 
 
-def test_transaction_rejects_negative_paise() -> None:
+def test_transaction_rejects_non_positive_amount() -> None:
     with pytest.raises(ValueError):
-        _txn(debit_paise=-5, credit_paise=0)
+        _txn(amount_paise=0)
+
+
+def test_transaction_rejects_amount_over_max() -> None:
+    with pytest.raises(ValueError):
+        _txn(amount_paise=10**15 + 1)
+
+
+def test_transaction_rejects_unknown_direction() -> None:
+    with pytest.raises(ValueError):
+        _txn(direction="XX")
+
+
+def test_transaction_allows_negative_balance_after() -> None:
+    txn = _txn(balance_after_paise=-500)
+    assert txn.balance_after_paise == -500
+
+
+def test_transaction_rejects_balance_after_over_max_magnitude() -> None:
+    with pytest.raises(ValueError):
+        _txn(balance_after_paise=-(10**15 + 1))
+
+
+def test_transaction_channel_is_optional() -> None:
+    txn = _txn(channel=None)
+    assert txn.channel is None
+
+
+def test_transaction_has_no_txn_id_or_case_id() -> None:
+    txn = _txn()
+    dumped = txn.model_dump()
+    assert "txn_id" not in dumped
+    assert "case_id" not in dumped
+    assert "doc_id" not in dumped

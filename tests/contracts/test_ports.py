@@ -8,9 +8,10 @@ from datetime import UTC, datetime
 import pytest
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, Budget, LLMResult
-from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.enums import AgentStatus
 from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
+from saakshya.contracts.formulas import BpsToRatioReq, FormulaRequest, FormulaResult
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
@@ -113,6 +114,9 @@ class _EmptyCaseReader:
     def objections(self) -> tuple[Objection, ...]:
         return ()
 
+    def get_risk_assessment(self, case_id: object, run_no: int) -> object:
+        return None
+
 
 class _RecordingWriter:
     def __init__(self) -> None:
@@ -130,23 +134,18 @@ class _RecordingWriter:
     def write_message(self, message: object) -> None:
         self.written.append(message)
 
+    def write_risk_assessment(self, risk_assessment: object) -> None:
+        self.written.append(risk_assessment)
+
 
 class _FakeFormulaPort:
-    def compute(self, formula_id: str, inputs: Mapping[str, int | str]) -> Metric:
-        return Metric.model_validate(
-            {
-                "metric_id": "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
-                "code": "DSCR",
-                "value": "1.0",
-                "unit": "RATIO",
-                "formula_id": formula_id,
-                "formula_version": 1,
-                "input_ev_ids": (_EV_ID,),
-                "period": "FY2026-27",
-                "status": "OK",
-                "agent": AgentName.CASH_FLOW,
-                "run_no": 1,
-            }
+    def calc(self, request: FormulaRequest) -> FormulaResult:
+        return FormulaResult(
+            formula_id=request.formula_id,
+            formula_version=1,
+            status="OK",
+            value_text="1.0",
+            unit="RATIO",
         )
 
 
@@ -200,7 +199,7 @@ def test_agent_context_aggregates_every_port() -> None:
     )
     assert ctx.llm is None
     assert ctx.case.metrics() == ()
-    assert ctx.formulas.compute("DSCR_V1", {}).code == "DSCR"
+    assert ctx.formulas.calc(BpsToRatioReq(bps=100)).formula_id == "BPS_TO_RATIO"
 
 
 def test_agent_fn_shape_accepts_a_matching_callable() -> None:

@@ -148,7 +148,8 @@ class DecisionKind(StrEnum):
 
 
 class ChannelKind(StrEnum):
-    """Payment channel for a bank transaction. master.md 7.2 #6."""
+    """Payment channel for a bank transaction. master.md 7.2 #6. `ECS_NACH`, `CARD`, `INTERNAL`
+    added per CCR-003 item 3.1 (decisions A3.1, v0.2)."""
 
     UPI = "UPI"
     NEFT = "NEFT"
@@ -156,6 +157,9 @@ class ChannelKind(StrEnum):
     IMPS = "IMPS"
     CHEQUE = "CHEQUE"
     CASH = "CASH"
+    ECS_NACH = "ECS_NACH"
+    CARD = "CARD"
+    INTERNAL = "INTERNAL"
     OTHER = "OTHER"
 
 
