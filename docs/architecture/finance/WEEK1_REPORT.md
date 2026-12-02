@@ -1,6 +1,6 @@
 # Week 1 report (DRAFT): Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
-**Status: DRAFT.** Three Week 1 items are NOT done, because they need contracts that are not published yet:
-1. the contracts v0.1 gap list (CCR-003 section 14): waits for contracts v0.1 (due 18:00, 2 Dec);
+**Status: DRAFT.** Week 1 items still NOT done:
+1. ~~the contracts v0.1 gap list~~: DONE 2 Dec 2026 (CCR-003 section 14);
 2. the adaptation of the temporary types (`kernel/finance/_temp_types.py`) and the local `FormulaResult` to the contract types: waits for contracts v1.0;
 3. the Cash-Flow and Fraud agent stubs: wait for the contract `AgentOutput` and the agent harness.
 Nikhil's CCR-003 decisions are also pending. The report becomes final when these are done.
