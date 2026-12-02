@@ -19,11 +19,10 @@ after the `with` block has already committed.
 
 Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role, `E-DEC-004`
 idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
-open objection OR a failing/unknown HARD policy result (flagged as a change request — no
-dedicated code distinguishes the two; see the session report). `reason_text` required for
-APPROVE-with-a-cleared-OVERRIDABLE-objection has no catalogue code at all (decisions log entry
-23: this half of the rule is store's job, not the contract's) and is not audited with an error
-code for the same reason — also flagged.
+open objection, `E-DEC-006` a failing or unknown HARD policy result, `E-DEC-007` APPROVE with a
+cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
+rule is store's job, not the contract's). Every refusal, `E-DEC-007` included, is recorded by
+the same `DECISION_REFUSED` audit event below.
 """
 
 from __future__ import annotations
@@ -63,12 +62,16 @@ class StaleApprovalError(ValueError):
 
 
 class OpenCriticalObjectionError(ValueError):
-    """E-DEC-002: an open objection, or a failing/unknown HARD policy result, blocks APPROVE."""
+    """E-DEC-002: an open objection blocks APPROVE."""
+
+
+class PolicyBlockedError(ValueError):
+    """E-DEC-006: a failing or unknown HARD policy result blocks APPROVE."""
 
 
 class ReasonTextRequiredError(ValueError):
-    """No catalogue code (flagged, see module docstring): APPROVE with a cleared OVERRIDABLE
-    objection requires `reason_text`, per decisions log entry 23."""
+    """E-DEC-007: APPROVE with a cleared OVERRIDABLE objection requires `reason_text`, per
+    decisions log entry 23."""
 
 
 _ERROR_TYPES: dict[str, type[ValueError]] = {
@@ -76,6 +79,8 @@ _ERROR_TYPES: dict[str, type[ValueError]] = {
     "E-DEC-002": OpenCriticalObjectionError,
     "E-DEC-003": RoleNotAllowedError,
     "E-DEC-004": IdempotencyConflictError,
+    "E-DEC-006": PolicyBlockedError,
+    "E-DEC-007": ReasonTextRequiredError,
 }
 
 
@@ -102,7 +107,6 @@ def finalize_decision(
     result: Decision | None = None
     refusal_code: str | None = None
     refusal_message: str | None = None
-    reason_text_error: str | None = None
 
     with db.transaction(conn):
         at = clock.now()
@@ -168,7 +172,7 @@ def finalize_decision(
                             refusal_code = "E-DEC-002"
                             refusal_message = "an OPEN objection blocks APPROVE"
                         elif hard_failed:
-                            refusal_code = "E-DEC-002"
+                            refusal_code = "E-DEC-006"
                             refusal_message = (
                                 "a failing or unknown HARD policy result blocks APPROVE"
                             )
@@ -179,12 +183,13 @@ def finalize_decision(
                                 for o in case_objections
                             )
                             if cleared_overridable and not request.reason_text:
-                                reason_text_error = (
+                                refusal_code = "E-DEC-007"
+                                refusal_message = (
                                     "APPROVE with a cleared OVERRIDABLE objection requires "
                                     "reason_text"
                                 )
 
-                    if refusal_code is None and reason_text_error is None:
+                    if refusal_code is None:
                         # 5. Write phase, still inside this same transaction.
                         decision = Decision(
                             decision_id=f"DEC-{uuid.uuid4().hex[:10].upper()}",
@@ -252,7 +257,5 @@ def finalize_decision(
     # Raised only after the `with` block above has already committed (see module docstring).
     if refusal_code is not None:
         raise _ERROR_TYPES[refusal_code](refusal_message)
-    if reason_text_error is not None:
-        raise ReasonTextRequiredError(reason_text_error)
     assert result is not None
     return result

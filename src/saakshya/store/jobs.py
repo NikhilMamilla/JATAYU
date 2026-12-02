@@ -12,6 +12,11 @@ the API/worker process reads `config/app.yaml` once and passes the numbers throu
 in a single statement, so two workers racing for the same row never both succeed (the dev
 image's SQLite is 3.40.1, which supports `RETURNING`, added in 3.35 — master.md 8.1's fallback
 path is not needed here).
+
+`sweep_abandoned` appends one `JOB_REQUEUED` or `JOB_ABANDONED` audit event per job it touches,
+in the same transaction as the status change (`actor_kind=SYSTEM`, no human actor). It has no
+caller-supplied `request_id` (a sweep is not an API request); it synthesises one per job from
+the job's own id so the audit row still carries a non-empty, job-identifying value.
 """
 
 from __future__ import annotations
@@ -21,7 +26,9 @@ import uuid
 from dataclasses import dataclass
 from datetime import datetime
 
+from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.ids import CaseId, JobId
+from saakshya.store import audit_chain
 
 
 class WrongWorkerError(ValueError):
@@ -173,11 +180,23 @@ def sweep_abandoned(
                 "UPDATE jobs SET status = 'ABANDONED', updated_at = ? WHERE job_id = ?",
                 (at.isoformat(), job.job_id),
             )
+            action = AuditAction.JOB_ABANDONED
         else:
             conn.execute(
                 "UPDATE jobs SET status = 'QUEUED', attempt = attempt + 1, locked_by = NULL, "
                 "available_at = ?, updated_at = ? WHERE job_id = ?",
                 (at.isoformat(), at.isoformat(), job.job_id),
             )
+            action = AuditAction.JOB_REQUEUED
+        audit_chain.append_event(
+            conn,
+            action=action,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=job.case_id,
+            run_no=job.run_no,
+            subject_ref=job.job_id,
+            request_id=f"sweep-{job.job_id}",
+            at=at,
+        )
         touched.append(job.job_id)
     return tuple(touched)

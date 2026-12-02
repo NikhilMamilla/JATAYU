@@ -121,6 +121,15 @@ def test_sweep_requeues_a_stale_running_job_with_attempts_remaining(
     assert row["status"] == "QUEUED"
     assert row["attempt"] == 2
     assert row["locked_by"] is None
+    event = conn.execute(
+        "SELECT action, actor_kind, case_id, run_no, subject_ref FROM audit_log "
+        "ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
+    assert event["action"] == "JOB_REQUEUED"
+    assert event["actor_kind"] == "SYSTEM"
+    assert event["case_id"] == _CASE_ID
+    assert event["run_no"] == 1
+    assert event["subject_ref"] == job_id
 
 
 def test_sweep_abandons_a_job_that_exhausted_its_attempts(
@@ -134,6 +143,39 @@ def test_sweep_abandons_a_job_that_exhausted_its_attempts(
         jobs.sweep_abandoned(conn, at=far_future, abandoned_after_s=60, max_attempts=1)
     row = conn.execute("SELECT status FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
     assert row["status"] == "ABANDONED"
+    event = conn.execute(
+        "SELECT action, actor_kind, subject_ref FROM audit_log ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
+    assert event["action"] == "JOB_ABANDONED"
+    assert event["actor_kind"] == "SYSTEM"
+    assert event["subject_ref"] == job_id
+
+
+def test_sweep_writes_one_audit_event_per_touched_job(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    other_case_id = "CASE-JOBS02"
+    with db.transaction(conn):
+        cases.insert_case(
+            conn,
+            case_id=other_case_id,
+            applicant_name="Jobs Co 2",
+            created_by="user-1",
+            synthetic=True,
+            at=clock.now(),
+        )
+        jobs.enqueue(conn, case_id=_CASE_ID, run_no=1, max_attempts=5, at=clock.now())
+        jobs.enqueue(conn, case_id=other_case_id, run_no=1, max_attempts=5, at=clock.now())
+        jobs.claim_next(conn, worker_id="worker-1", at=clock.now())
+        jobs.claim_next(conn, worker_id="worker-2", at=clock.now())
+    far_future = clock.now() + timedelta(seconds=120)
+    with db.transaction(conn):
+        touched = jobs.sweep_abandoned(conn, at=far_future, abandoned_after_s=60, max_attempts=5)
+    assert len(touched) == 2
+    count = conn.execute(
+        "SELECT COUNT(*) AS n FROM audit_log WHERE action = 'JOB_REQUEUED'"
+    ).fetchone()
+    assert count["n"] == 2
 
 
 def test_sweep_leaves_a_healthy_running_job_alone(

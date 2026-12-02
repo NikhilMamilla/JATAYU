@@ -31,6 +31,7 @@ from saakshya.store import db
 from saakshya.store.decisions import (
     IdempotencyConflictError,
     OpenCriticalObjectionError,
+    PolicyBlockedError,
     ReasonTextRequiredError,
     RoleNotAllowedError,
     StaleApprovalError,
@@ -219,6 +220,10 @@ def test_open_critical_objection_blocks_approval(
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(OpenCriticalObjectionError):
         finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    events = conn.execute(
+        "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
+    ).fetchone()
+    assert events["error_code"] == "E-DEC-002"
 
 
 def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeClock) -> None:
@@ -232,8 +237,12 @@ def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeC
     )
     with db.transaction(conn):
         policy_results.insert_policy_result(conn, _CASE_ID, 1, result, at=clock.now())
-    with pytest.raises(OpenCriticalObjectionError):
+    with pytest.raises(PolicyBlockedError):
         finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    events = conn.execute(
+        "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
+    ).fetchone()
+    assert events["error_code"] == "E-DEC-006"
 
 
 def test_overridable_answered_objection_allows_approval_with_reason(
@@ -286,6 +295,12 @@ def test_overridable_answered_objection_without_reason_is_rejected(
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(ReasonTextRequiredError):
         finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    events = conn.execute(
+        "SELECT action, error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1",
+        (_CASE_ID,),
+    ).fetchone()
+    assert events["action"] == "DECISION_REFUSED"
+    assert events["error_code"] == "E-DEC-007"
 
 
 def test_duplicate_idempotency_key_same_payload_returns_cached_result_no_second_audit_event(
