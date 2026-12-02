@@ -26,7 +26,11 @@ def test_policy_rule_round_trip() -> None:
 
 def test_policy_result_round_trip() -> None:
     original = PolicyResult(
-        rule_id="DSCR_MIN", outcome="PASS", kind=RuleKind.HARD, value_shown="1.41"
+        rule_id="DSCR_MIN",
+        outcome="PASS",
+        kind=RuleKind.HARD,
+        value_shown="1.41",
+        threshold_shown="1.25",
     )
     restored = PolicyResult.model_validate_json(original.model_dump_json())
     assert restored == original
@@ -34,7 +38,24 @@ def test_policy_result_round_trip() -> None:
 
 def test_policy_result_rejects_unknown_outcome() -> None:
     with pytest.raises(ValueError):
-        PolicyResult(rule_id="DSCR_MIN", outcome="MAYBE", kind=RuleKind.HARD, value_shown="1.41")
+        PolicyResult(
+            rule_id="DSCR_MIN",
+            outcome="MAYBE",
+            kind=RuleKind.HARD,
+            value_shown="1.41",
+            threshold_shown="1.25",
+        )
+
+
+def test_policy_result_has_no_observed_text_field() -> None:
+    result = PolicyResult(
+        rule_id="DSCR_MIN",
+        outcome="PASS",
+        kind=RuleKind.HARD,
+        value_shown="1.41",
+        threshold_shown="1.25",
+    )
+    assert "observed_text" not in result.model_dump()
 
 
 def test_policy_bundle_round_trip() -> None:

@@ -41,7 +41,8 @@ class PolicyResult(BaseModel):
     """The policy engine's evaluation of one rule for one case. Producer: policy engine
     (`PolicyEnginePort.evaluate`). Consumer: Structuring, the approval invariant. `UNKNOWN` on a
     `HARD` rule is treated as `FAIL` by the policy engine and the approval invariant, not by
-    this type itself."""
+    this type itself. `threshold_shown` completes CCR-004 item 4 (decisions E4): `value_shown`
+    is kept as-is, and no separate `observed_text` is added."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -51,6 +52,7 @@ class PolicyResult(BaseModel):
     kind: RuleKind
     input_ev_ids: tuple[EvidenceId, ...] = ()
     value_shown: str
+    threshold_shown: str
 
 
 class PolicyBundle(BaseModel):
