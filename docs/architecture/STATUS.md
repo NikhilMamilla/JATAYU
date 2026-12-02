@@ -5,7 +5,7 @@ assertion. Where the repo does not show enough to judge a row, that row says so.
 # STATUS.md — Week 1
 
 Snapshot as of the `feat/nikhil-orchestrator` branch (based on `integration` at `826d461`,
-after PRs #16, #17, #18), mid W1-09/W1-10 (Wed 2 Dec night block).
+after PRs #16, #17, #18), end of W1-09/W1-10 (Wed 2 Dec night block).
 
 ## Week-1 tasks (W1-01 .. W1-11)
 
@@ -20,7 +20,7 @@ after PRs #16, #17, #18), mid W1-09/W1-10 (Wed 2 Dec night block).
 | W1-07 | Store, ledger, audit foundations | DONE | `src/saakshya/store/{db.py, migrations/0001-0003, repos/*, agent_writer.py, case_reader.py, audit_chain.py, decisions.py, jobs.py, lifecycle.py}`; schema, repositories, audit hash chain, job queue, the approval invariant, and the W1-09 run-transition helpers (`begin_run`/`reach_human_gate`/`fail_run`, commit `96efc93`) are all built and tested | — |
 | W1-08 | Synthetic data, scenarios, labels | DONE | `synthetic/{generator,scenarios,labels}/`; scenarios A (clean), B (circular, + single-account variant), C (hidden instruction); dev seed 1 fixtures committed; hold-out seeds 1000-1019 documented, not generated (`synthetic/README.md`) | — |
 | W1-09 | Orchestrator graph and lifecycle skeleton | STUB (walking skeleton) | `src/saakshya/orchestrator/{state,registry,stub_agents,guarded,graph,worker,sweeper,lifecycle,ports_stub}.py` (commits `96efc93`, `605a45b`); `tests/orchestrator/` (11 tests): synthetic scenarios A/B/C reach `AWAITING_APPROVAL` through the real graph+store, a forced agent failure routes to the HARD `AGENT_FAILED` objection and never reaches the human gate, a crashed worker's job is requeued by the sweeper and completed by a second worker, a second run gets `run_no + 1`, two cases sharing one file each resolve its evidence independently. See "What is real vs. placeholder" below | `errors.py`/`harness.py` (architecture.md 5.2's file list) not built; no LangGraph checkpointer/interrupt (ADR 0003's still-open items); no objection gate/loop-back; real `AgentInput.policy_hash` pinning needs Saket's `kernel/policy`/`config/policy/` |
-| W1-10 | CI, integration, contract, failure checks | STUB | (this block, in progress) | AST determinism guard over `kernel/`; `failure_modes.md`; contract-snapshot CI job (non-blocking) |
+| W1-10 | CI, integration, contract, failure checks | DONE | AST determinism guard over `kernel/` (`tests/architecture/test_kernel_determinism.py` — already landed via a merged PR before this block, verified against CCR-003 section C item 2, not rebuilt); CI runs `make check` as the blocking gate (`.github/workflows/ci.yml`, unchanged) plus a new non-blocking `Contract JSON-schema snapshots` step (`continue-on-error: true`, commit `1b466bb`); `tests/contracts/test_contract_snapshots.py` + `tests/contracts/snapshots/*.json` (51 models); `docs/architecture/failure_modes.md` + `tests/architecture/test_failure_modes.py` (5 failure modes, commit `2cc2aaf`) | The snapshot job and `make check`'s `test-unit` exclusion become blocking at the v1.0 freeze (W1-06); failure_modes.md row 5 (policy-bundle hash mismatch) needs Saket's `kernel/policy` loader to be fully closed |
 | W1-11 | Checkpoints and Week-1 report | PLANNED | `docs/weekly/week1/` has only `slides/`; no `checkpoint1.md`/`checkpoint2.md`/`doctor_matrix.md`/`WEEK1_REPORT_NIKHIL.md` | Due Thu 3 Dec / Sat 5 Dec / Sun 6 Dec respectively — not this block |
 
 ## W1-09: what is real vs. placeholder
@@ -66,7 +66,7 @@ block beyond what W1-09 itself touches (agents/cash_flow, agents/fraud, agents/c
 ## Not in the files
 
 - A `docs/weekly/week1/doctor_matrix.md` cross-machine lock-hash comparison.
-- `docs/architecture/layering.md`, `failure_modes.md`, `store.md` — still absent (`agent_harness.md` exists).
+- `docs/architecture/layering.md`, `store.md` — still absent (`agent_harness.md`/`failure_modes.md` now exist).
 - ADRs 0004 (SQLite/WAL/no-ORM) and 0005 (evidence IDs/hashing) named in the master's documentation list (section 14) — only 0001–0003 exist.
 - Any Checkpoint 1/2 record.
 - `orchestrator/errors.py`, `orchestrator/harness.py` (architecture.md 5.2's file list).
