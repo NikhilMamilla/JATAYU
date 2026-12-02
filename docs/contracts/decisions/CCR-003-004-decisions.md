@@ -52,7 +52,7 @@ One decision changes an approved decision: **CCR-004 item 3 adds `KYC_IDENTITY_M
 
 ## C. Additional decisions
 
-1. **Limits (config, not contracts):** `ingest.max_statements_per_case: 6`, `ingest.max_txns_per_statement: 20000`.
+1. **Limits (config, not contracts):** `ingestion.max_statements_per_case: 6`, `ingestion.max_txns_per_statement: 20000`.
 2. **Determinism guard (Sathwik's request):** an AST test over `kernel/` that forbids `random`, `time`, `datetime.now`, `uuid`, `os.environ`, file and network I/O. Nikhil owns it.
 3. **Scenario B generator** (Sathwik's request): Nikhil builds it, with the three statements and the labelled cycle, in Week 2.
 4. **Web check:** Nikhil adds a `make web-check` target and a CI step (Rishith's request R-4).
