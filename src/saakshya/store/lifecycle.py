@@ -1,0 +1,290 @@
+"""The synchronous store lifecycle functions named in CCR-003/CCR-004 decisions item B8
+(`docs/contracts/decisions/CCR-003-004-decisions.md`), scoped to Task B (W1-07 part 1):
+
+Implemented here: `create_case`, `register_document`, `start_run`, `get_status`, `list_cases`,
+`get_review_packet`, `answer_objection`, `list_audit`, `verify_audit_chain`, `audit_auth_event`.
+
+Deliberately NOT implemented here (out of scope for this pass; see each function's own
+docstring for the exact gap, not silently filled):
+
+- `submit_decision` — needs `finalize_decision`, the approval invariant (store/decisions.py),
+  which Task B explicitly excludes. `DecisionRequest`/`Decision` exist in contracts already;
+  this file adds no decision-writing path at all yet.
+- `start_run`'s job-queue half — `enqueue()` (store/jobs.py) is also explicitly excluded.
+  `start_run` creates the run row and moves the case to `QUEUED`, but nothing will ever pick
+  that job up until the queue exists.
+
+Owner: Nikhil. Allowed imports: contracts, stdlib only.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+import uuid
+
+from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
+from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.documents import Document
+from saakshya.contracts.enums import CaseStatus, ObjectionStatus
+from saakshya.contracts.ids import CaseId, ObjectionId
+from saakshya.contracts.objections import Objection
+from saakshya.contracts.ports import Clock
+from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.store import audit_chain, db
+from saakshya.store.repos import (
+    audit_log,
+    cam_versions,
+    cases,
+    documents,
+    findings,
+    metrics,
+    objections,
+    policy_results,
+    proposals,
+)
+from saakshya.store.repos.risk_assessments import get_risk_assessment
+
+
+def _new_case_id() -> CaseId:
+    return f"CASE-{uuid.uuid4().hex[:10].upper()}"
+
+
+def create_case(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    applicant_name: str,
+    created_by: str,
+    synthetic: bool = False,
+    request_id: str,
+) -> CaseRecord:
+    """Create a new case in `DRAFT` status, record `CASE_CREATED` in the audit log, and return
+    its `CaseRecord`. The `case_id` is generated here (ids.py: "Producer: case-creation path
+    (store)")."""
+    case_id = _new_case_id()
+    at = clock.now()
+    with db.transaction(conn):
+        record = cases.insert_case(
+            conn,
+            case_id=case_id,
+            applicant_name=applicant_name,
+            created_by=created_by,
+            synthetic=synthetic,
+            at=at,
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.CASE_CREATED,
+            actor_kind=ActorKind.USER,
+            actor_user_id=created_by,
+            case_id=case_id,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def register_document(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    document: Document,
+    *,
+    actor_user_id: str,
+    request_id: str,
+) -> Document:
+    """Persist a `Document` already assigned by ingestion/upload (ids.py: "Producer:
+    ingestion/upload") and record `DOCUMENT_REGISTERED`. Idempotent on `(case_id, sha256)`: a
+    repeat registration of the same file content audits nothing new and returns the existing
+    document unchanged."""
+    at = clock.now()
+    with db.transaction(conn):
+        inserted = documents.insert_document(conn, document, at=at)
+        if inserted:
+            audit_chain.append_event(
+                conn,
+                action=AuditAction.DOCUMENT_REGISTERED,
+                actor_kind=ActorKind.USER,
+                actor_user_id=actor_user_id,
+                case_id=document.case_id,
+                subject_ref=document.doc_id,
+                request_id=request_id,
+                at=at,
+            )
+    return document
+
+
+def start_run(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    *,
+    request_id: str,
+    actor_user_id: str | None = None,
+) -> CaseRecord:
+    """Create the next run row and move the case to `QUEUED`.
+
+    GAP, not invented: this does NOT enqueue a job. `store/jobs.py` (W1-07 part 2) is out of
+    scope for this pass, so nothing will claim this run until that queue exists. A caller that
+    needs the full "start a run" behaviour (enqueue + eventual `RUNNING`) cannot get it from
+    this function yet.
+    """
+    at = clock.now()
+    with db.transaction(conn):
+        existing = cases.get_case(conn, case_id)
+        if existing is None:
+            raise ValueError(f"no such case: {case_id!r}")
+        next_run_no = (cases.latest_run_no(conn, case_id) or 0) + 1
+        run_id = f"RUN-{case_id}-{next_run_no:04d}"
+        cases.insert_run(
+            conn,
+            run_id=run_id,
+            case_id=case_id,
+            run_no=next_run_no,
+            status="QUEUED",
+            policy_hash=None,  # not known until the Policy node runs (W1-09)
+            at=at,
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.QUEUED, current_run_no=next_run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_STARTED,
+            actor_kind=ActorKind.USER if actor_user_id else ActorKind.SYSTEM,
+            actor_user_id=actor_user_id,
+            case_id=case_id,
+            run_no=next_run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def get_status(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
+    return cases.get_case(conn, case_id)
+
+
+def list_cases(
+    conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
+) -> tuple[CaseRecord, ...]:
+    return cases.list_cases(conn, limit=limit, offset=offset)
+
+
+def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket | None:
+    """Build the officer's `ReviewPacket` for a case's current run.
+
+    Returns `None` when there is no current run, or when no `LoanProposal`/`CamVersion` exists
+    yet for it — both are mandatory fields on `ReviewPacket`, and nothing in this repository
+    writes them (Structuring/CAM Writer are W1-09, out of scope here). This is therefore
+    untestable end-to-end until the orchestrator exists; the query itself is complete.
+    """
+    case = cases.get_case(conn, case_id)
+    if case is None or case.current_run_no is None:
+        return None
+    run_no = case.current_run_no
+    proposal = proposals.latest_proposal(conn, case_id, run_no)
+    cam_version = cam_versions.latest_cam_version(conn, case_id, run_no)
+    if proposal is None or cam_version is None:
+        return None
+    case_objections = objections.list_objections(conn, case_id, run_no)
+    open_ids = tuple(o.objection_id for o in case_objections if o.status == ObjectionStatus.OPEN)
+    return ReviewPacket(
+        case=case,
+        proposal=proposal,
+        cam_version=cam_version,
+        objections=case_objections,
+        policy_results=policy_results.list_policy_results(conn, case_id, run_no),
+        metrics=metrics.list_metrics(conn, case_id, run_no),
+        findings=findings.list_findings(conn, case_id, run_no),
+        risk_assessment=get_risk_assessment(conn, case_id, run_no),
+        blocking=BlockingSummary(blocked=bool(open_ids), blocking_objection_ids=open_ids),
+        case_version=case.case_version,
+        run_no=run_no,
+        proposal_hash=proposal.proposal_hash,
+        cam_hash=cam_version.cam_hash,
+    )
+
+
+def answer_objection(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    objection_id: ObjectionId,
+    answer_text: str,
+    answered_by: str,
+    request_id: str,
+) -> Objection:
+    """Clear an OVERRIDABLE objection with a human answer. Raises `ValueError` (via
+    `Objection`'s own validator) if the objection is `blocker_class=HARD` — a HARD objection can
+    never reach `CLEARED` by an answer, only be superseded by a re-run."""
+    at = clock.now()
+    with db.transaction(conn):
+        existing = objections.get_objection(conn, objection_id)
+        if existing is None:
+            raise ValueError(f"no such objection: {objection_id!r}")
+        merged = existing.model_dump(mode="python")
+        merged.update(
+            status=ObjectionStatus.CLEARED,
+            answer_text=answer_text,
+            answered_by=answered_by,
+            answered_at=at,
+        )
+        updated = Objection.model_validate(merged)
+        objections.replace_objection(conn, updated, at=at)
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.OBJECTION_ANSWERED,
+            actor_kind=ActorKind.USER,
+            actor_user_id=answered_by,
+            subject_ref=objection_id,
+            request_id=request_id,
+            at=at,
+        )
+    return updated
+
+
+def list_audit(
+    conn: sqlite3.Connection, case_id: CaseId | None = None, *, limit: int = 100
+) -> tuple[AuditEvent, ...]:
+    if case_id is not None:
+        return audit_log.list_for_case(conn, case_id, limit=limit)
+    return audit_log.list_recent(conn, limit=limit)
+
+
+def verify_audit_chain(conn: sqlite3.Connection) -> int | None:
+    """Delegates to `store.audit_chain.verify_chain`. Read-only: does not itself append an
+    `AUDIT_CHAIN_VERIFIED` event (a caller that wants one on record calls `audit_auth_event`-
+    style logging itself, deliberately kept separate from this pure check)."""
+    return audit_chain.verify_chain(conn)
+
+
+def audit_auth_event(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    action: AuditAction,
+    actor_kind: ActorKind,
+    actor_user_id: str | None,
+    subject_ref: str | None,
+    request_id: str,
+    client_ip: str | None = None,
+    error_code: str | None = None,
+) -> AuditEvent:
+    """The one place that writes an authentication-related audit event (CCR-004 item 6: "the
+    API never writes the table"). A failed login by an unknown user is written with
+    `actor_kind=SYSTEM`, `actor_user_id=None`; the caller is responsible for computing
+    `subject_ref` as the first 16 hex of `sha256(username)` in that case (decisions E7) — this
+    function does not hash anything itself."""
+    at = clock.now()
+    with db.transaction(conn):
+        return audit_chain.append_event(
+            conn,
+            action=action,
+            actor_kind=actor_kind,
+            actor_user_id=actor_user_id,
+            subject_ref=subject_ref,
+            error_code=error_code,
+            request_id=request_id,
+            client_ip=client_ip,
+            at=at,
+        )
