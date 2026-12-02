@@ -1,48 +1,57 @@
-"""Transaction: one bank-statement row, exactly as specified by NIKHIL_WEEK01_MASTER.md 7.2 #6.
+"""Transaction: one bank-statement row, per CCR-003 item 3.1.
 
 Owner: Nikhil. Allowed imports: pydantic and the standard library only.
 
-This is the master prompt's spec verbatim, NOT the richer shape proposed in CCR-003 item 3.1 /
-`kernel/finance/_temp_types.BankTxn` (per Nikhil's explicit instruction: implement the master
-spec; do not pre-apply CCR-003 before his decision). See DECISIONS_LOG 2026-12-01 for the full
-field-by-field comparison between this model and CCR-003's proposal.
+Supersedes the master-prompt-verbatim v0.1 shape (DECISIONS_LOG 2026-12-01 entry 2, superseded by
+entry 27): no `txn_id`/`TxnId` — a transaction is identified by its kind-T `ev_id` plus `seq`
+(decisions A3.1 edit a). `case_id`/`doc_id` are not carried on the row; they live on
+`BankStatement`/`Evidence` (edit c). Cross-row validators (`seq` strictly increasing, `ev_id`
+unique, one `account_no_hash` per statement) live on `BankStatement`, not here (edit d).
 """
 
 from __future__ import annotations
 
 from datetime import date
-from typing import Self
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.contracts.enums import ChannelKind
-from saakshya.contracts.ids import CaseId, DocId, EvidenceId, TxnId
-from saakshya.contracts.money import Paise
+from saakshya.contracts.ids import EvidenceId
+
+_MAX_PAISE = 10**15
+_SHA256_HEX = r"^[0-9a-f]{64}$"
+
+TxnDirection = Literal["CR", "DR"]
 
 
 class Transaction(BaseModel):
     """One bank-statement transaction row. Producer: ingestion (bank-statement parser).
-    Consumer: kernel/finance, Cash-Flow agent, Fraud agent. Exactly one of `debit_paise`/
-    `credit_paise` is non-zero."""
+    Consumer: kernel/finance, Cash-Flow agent, Fraud agent."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: str = "0.1.0"
-    txn_id: TxnId
     ev_id: EvidenceId
-    case_id: CaseId
-    doc_id: DocId
-    date: date
-    narration: str
-    debit_paise: Paise
-    credit_paise: Paise
-    balance_paise: Paise
-    party_key: str
-    channel: ChannelKind
+    statement_id: str = Field(min_length=1)
+    account_holder_key: str = Field(min_length=1)
+    account_no_hash: str = Field(pattern=_SHA256_HEX)
+    seq: int = Field(ge=0)
+    txn_date: date
+    value_date: date | None = None
+    direction: TxnDirection
+    amount_paise: int = Field(gt=0, le=_MAX_PAISE)
+    balance_after_paise: int | None = None
+    narration: str = Field(max_length=512)
+    narration_norm: str = ""
+    counterparty_raw: str | None = Field(default=None, max_length=256)
+    party_key: str | None = None
+    instrument_ref: str | None = Field(default=None, max_length=64)
+    channel: ChannelKind | None = None
     reversal_of: EvidenceId | None = None
 
     @model_validator(mode="after")
-    def _exactly_one_of_debit_credit(self) -> Self:
-        if (self.debit_paise > 0) == (self.credit_paise > 0):
-            raise ValueError("exactly one of debit_paise/credit_paise must be non-zero")
+    def _balance_after_paise_in_range(self) -> Self:
+        if self.balance_after_paise is not None and abs(self.balance_after_paise) > _MAX_PAISE:
+            raise ValueError(f"balance_after_paise magnitude exceeds {_MAX_PAISE}")
         return self

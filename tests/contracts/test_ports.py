@@ -142,7 +142,12 @@ class _FakeFormulaPort:
                 "formula_id": formula_id,
                 "formula_version": 1,
                 "input_ev_ids": (_EV_ID,),
-                "period": "FY2026-27",
+                "period": {
+                    "kind": "FY",
+                    "start": "2026-04-01",
+                    "end": "2027-03-31",
+                    "label": "FY2026-27",
+                },
                 "status": "OK",
                 "agent": AgentName.CASH_FLOW,
                 "run_no": 1,
