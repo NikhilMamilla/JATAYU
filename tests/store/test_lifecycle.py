@@ -1,4 +1,4 @@
-"""Lifecycle happy-path tests, scoped to Task B (no `submit_decision`, no job queue)."""
+"""Lifecycle happy-path tests."""
 
 from __future__ import annotations
 
@@ -8,11 +8,24 @@ import pytest
 from tests.store.conftest import FakeClock
 
 from saakshya.contracts.audit import ActorKind, AuditAction
+from saakshya.contracts.cam import CamSentence, CamVersion
+from saakshya.contracts.decision import DecisionRequest
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import AgentName as _AgentName
-from saakshya.contracts.enums import BlockerClass, DocType, ObjectionStatus, Severity
+from saakshya.contracts.enums import (
+    BlockerClass,
+    CaseStatus,
+    DocType,
+    ObjectionStatus,
+    Role,
+    Severity,
+)
 from saakshya.contracts.objections import Objection
+from saakshya.contracts.proposal import LoanProposal
+from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db, lifecycle
+from saakshya.store.repos import cam_versions, proposals, users
+from saakshya.store.repos import cases as cases_repo
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
@@ -94,6 +107,7 @@ def test_answer_objection_clears_an_overridable_objection(
         severity=Severity.MEDIUM,
         blocker_class=BlockerClass.OVERRIDABLE,
         owner_agent=_AgentName.FRAUD,
+        raised_by=_AgentName.CHALLENGER,
         summary="agent failed, needs review",
         status=ObjectionStatus.OPEN,
     )
@@ -124,6 +138,7 @@ def test_answer_objection_rejects_hard_objection(
         severity=Severity.CRITICAL,
         blocker_class=BlockerClass.HARD,
         owner_agent=_AgentName.FRAUD,
+        raised_by=_AgentName.CHALLENGER,
         summary="hard failure",
         status=ObjectionStatus.OPEN,
     )
@@ -162,3 +177,90 @@ def test_audit_auth_event_records_login(conn: sqlite3.Connection, clock: FakeClo
     )
     assert event.action == AuditAction.AUTH_LOGIN_SUCCEEDED
     assert lifecycle.verify_audit_chain(conn) is None
+
+
+def test_start_run_enqueues_a_job(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Queue Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    row = conn.execute(
+        "SELECT status FROM jobs WHERE case_id = ? AND run_no = 1", (case.case_id,)
+    ).fetchone()
+    assert row is not None
+    assert row["status"] == "QUEUED"
+
+
+def test_submit_decision_calls_finalize_decision(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Submit Co", created_by="user-1", request_id="req-1"
+    )
+    with db.transaction(conn):
+        cases_repo.update_case_status(
+            conn,
+            case_id=case.case_id,
+            status=CaseStatus.AWAITING_APPROVAL,
+            current_run_no=1,
+            at=clock.now(),
+        )
+        proposals.insert_proposal(
+            conn,
+            LoanProposal(
+                proposal_id="PROP-LC1",
+                case_id=case.case_id,
+                run_no=1,
+                amount_paise=5_00_000,
+                tenure_months=6,
+                emi_paise=90_000,
+                rate_bps=1100,
+                binding_constraint="REQUESTED",
+                risk_grade=RiskGrade.A,
+                proposal_hash="d" * 64,
+            ),
+            at=clock.now(),
+        )
+        cam_versions.insert_cam_version(
+            conn,
+            CamVersion(
+                cam_id="CAM-LC1",
+                case_id=case.case_id,
+                run_no=1,
+                version_no=1,
+                sentences=(
+                    CamSentence(
+                        sentence_id="SENT-LC1",
+                        section="summary",
+                        claim_ids=("CLAIM-1",),
+                        template="x",
+                        rendered_text="x",
+                    ),
+                ),
+                deleted_count=0,
+                cam_hash="e" * 64,
+            ),
+            at=clock.now(),
+        )
+        users.insert_user(
+            conn,
+            user_id="officer-lc1",
+            username="officer-lc1",
+            password_hash="x",
+            role=Role.OFFICER,
+            at=clock.now(),
+        )
+    request = DecisionRequest(
+        case_id=case.case_id,
+        kind="APPROVE",
+        case_version=2,
+        run_no=1,
+        proposal_hash="d" * 64,
+        cam_hash="e" * 64,
+        idempotency_key="idem-key-submit-001",
+    )
+    decision = lifecycle.submit_decision(conn, clock, request, "officer-lc1", request_id="req-2")
+    assert decision.kind.value == "APPROVE"
+    updated = lifecycle.get_status(conn, case.case_id)
+    assert updated is not None
+    assert updated.status.value == "APPROVED"

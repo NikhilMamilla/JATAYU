@@ -10,6 +10,12 @@ vocabulary of roles, not an identity — a design choice, not an architecture re
 
 `summary` and the CLEARED-requires-an-answer validator complete CCR-004 item 4 (decisions
 B4/E3): the UI must show what the objection says, and routing still never reads it.
+
+`raised_by` (v0.2.1): the agent that produced this objection, distinct from `owner_agent` (who
+must act on it). Added so `store.agent_writer.StoreAgentWriter.write_objection` can enforce the
+same "writer's bound agent must match the record's own producer field" rule `write_finding`/
+`write_metric`/`write_message` already enforce — `Objection` previously carried no such field
+(flagged as a gap in `store/agent_writer.py`'s v0.2 module docstring; this closes it).
 """
 
 from __future__ import annotations
@@ -40,6 +46,7 @@ class Objection(BaseModel):
     severity: Severity
     blocker_class: BlockerClass
     owner_agent: AgentName
+    raised_by: AgentName
     summary: UntrustedText = Field(min_length=1, max_length=500)
     status: ObjectionStatus
     ev_ids: tuple[EvidenceId, ...] = ()

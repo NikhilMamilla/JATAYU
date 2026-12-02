@@ -8,6 +8,11 @@ module) with CCR-004 item 5's `ErrorSpec` shape (decisions B5, v0.2): codes are 
 (pattern `^E-[A-Z]{2,4}-\\d{3}$`) in a `Mapping[str, ErrorSpec]`, not an enum, so each area owns
 its own prefix without editing a shared enum. `E-DEC-001..004` are confirmed as proposed;
 `E-DEC-005` and every `E-AUTH-*`/`E-API-*`/`E-SYS-*` code are new.
+
+v0.2.2 adds `E-DEC-006` (a failing or unknown HARD policy result blocks APPROVE, previously
+folded into `E-DEC-002`) and `E-DEC-007` (APPROVE with a cleared OVERRIDABLE objection requires
+`reason_text`, previously raised by `store.decisions` with no catalogue code at all). `E-DEC-002`
+now means an OPEN objection only.
 """
 
 from __future__ import annotations
@@ -47,6 +52,8 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-DEC-003", 403, False, "decision.role_not_allowed"),
         _spec("E-DEC-004", 409, False, "decision.idempotency_conflict"),
         _spec("E-DEC-005", 409, False, "decision.objection_not_answerable"),
+        _spec("E-DEC-006", 409, False, "decision.policy_blocked"),
+        _spec("E-DEC-007", 409, False, "decision.reason_text_required"),
         _spec("E-AUTH-001", 401, False, "auth.bad_credentials"),
         _spec("E-AUTH-002", 401, False, "auth.token_expired"),
         _spec("E-AUTH-003", 403, False, "auth.role_not_allowed"),

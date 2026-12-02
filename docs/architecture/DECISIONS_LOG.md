@@ -202,3 +202,58 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     of added/changed/removed types and fields, and the exact v0.1 names that no longer exist
     (`TxnId`, `ErrorCode`, `ErrorMeta`) — each member's gap list should be checked against that
     changelog, not against this log entry.
+
+## 2026-12-02 — W1-07 contracts v0.2.1 (two gaps closed while building the store writer)
+
+29. **`Objection.raised_by: AgentName` added, required.** Building `store.agent_writer.
+    StoreAgentWriter` against v0.2 surfaced that `Objection` is the only `AgentWriter`-written
+    record with no producer-agent field at all (`owner_agent` names who must act on it, not who
+    raised it) — `write_finding`/`write_metric`/`write_message` could each enforce "writer's
+    bound agent matches the record's own producer field", `write_objection` could not. Not
+    invented silently: flagged as a gap in the prior session's `agent_writer.py` module
+    docstring, closed here on explicit instruction. Every existing `Objection(...)` construction
+    in `tests/contracts/test_review.py`, `tests/store/test_lifecycle.py`, and
+    `tests/contracts/test_objections.py`'s own helper was updated to supply it.
+
+30. **`AgentWriter.write_policy_results`/`write_proposal`/`write_cam_version` added.** The v0.2
+    `AgentWriter` protocol (5 methods) had no write path for `PolicyResult`, `LoanProposal`, or
+    `CamVersion` at all — `store/repos/{policy_results,proposals,cam_versions}.py` (prior
+    session) existed only as read paths for `get_review_packet`, with an explicit note that no
+    writer covered them. Closed here on explicit instruction, with a binding rule enforced by
+    `StoreAgentWriter` itself (none of the three types carries a producer-agent field to check
+    automatically, unlike `Finding`/`Metric`): `write_policy_results` only from `POLICY`,
+    `write_proposal` only from `STRUCTURING`, `write_cam_version` only from `CAM_WRITER`.
+
+31. **`ids.RunId`'s docstring corrected, no type change.** It named "orchestrator" as the
+    producer; the orchestrator does not exist yet, and `store.lifecycle.start_run` is what
+    actually generates a run id today. Documentation-only.
+
+32. **`CONTRACT_VERSION = "0.2.1"`.** No v1.0 freeze performed. See
+    `docs/contracts/CHANGELOG.md` for the full entry.
+
+## 2026-12-02 — W1-07 contracts v0.2.2 (job-sweep audit, and splitting E-DEC-002)
+
+33. **`sweep_abandoned` now audits every job it touches.** `store.jobs.sweep_abandoned` silently
+    requeued or abandoned stale `RUNNING` jobs with no audit trail at all — the only state
+    change in the store that bypassed the audit log. Closed by adding
+    `AuditAction.JOB_REQUEUED`/`JOB_ABANDONED` (`actor_kind=SYSTEM`) and writing one such event
+    per touched job inside the same transaction as its status change. The sweep has no
+    caller-supplied `request_id` (it is not an API request); `request_id` is synthesised per job
+    as `f"sweep-{job_id}"` rather than left blank, since `AuditEvent.request_id` is non-empty by
+    contract.
+
+34. **`E-DEC-002` split from a failing/unknown HARD policy result, which gets its own code
+    `E-DEC-006`.** `store/decisions.py`'s v0.2.1 docstring flagged this as a gap: one code was
+    standing in for two distinguishable refusal reasons ("an open objection" vs "a HARD policy
+    result failed or is unknown"), which a client cannot tell apart from the error code alone.
+    `E-DEC-002` now means an OPEN objection only.
+
+35. **APPROVE-with-cleared-OVERRIDABLE-and-no-`reason_text` gets its own code, `E-DEC-007`, and
+    is now audited.** Entry 23 established this half of the master's rule is store's job, not
+    the contract's, because `Decision` cannot see the case's objections; v0.2.1 enforced it but
+    raised with no catalogue code and no audit event at all — the one refusal in
+    `finalize_decision` that left no record. Closed by giving it `E-DEC-007` and routing it
+    through the same `refusal_code`/`DECISION_REFUSED` path every other refusal already uses.
+
+36. **`CONTRACT_VERSION = "0.2.2"`.** No v1.0 freeze performed. See
+    `docs/contracts/CHANGELOG.md` for the full entry.
