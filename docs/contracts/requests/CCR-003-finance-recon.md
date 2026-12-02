@@ -280,6 +280,8 @@ Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes
 - Rishith: none directly (Credit Risk may read the same metric codes).
 
 ## 14. v0.1 gap list
+**Superseded (2 Dec 2026):** the decisions in section 15 and contracts v0.2 to v0.2.2 close these gaps; the kernel and both agent stubs now use the v0.2.2 types directly. Kept as the record of what v0.1 lacked.
+
 Written 2 Dec 2026 against contracts **v0.1** as merged into `integration` (PR #7, `2bcf6c5`; branch synced to `6a3f6d0`). Files read in full: `transactions, parsed, metrics, findings, messages, codes, enums, ids, money, agent_io, ports`. `DECISIONS_LOG.md` entries 6 and 14 record that v0.1 implements the master spec and deliberately does **not** pre-apply CCR-003, so nothing below is "rejected": these are the differences to decide for v1.0.
 Legend: **MISSING** (not in v0.1), **PARTIAL** (exists, a field or rule is missing), **DIFFERENT** (another shape; I adapt unless noted), **OK** (covered). "Blocks" names the Week 2 work that cannot be done honestly without the change.
 
@@ -335,16 +337,42 @@ Legend: **MISSING** (not in v0.1), **PARTIAL** (exists, a field or rule is missi
 6. `FormulaPort` return type (item 9); `instrument_ref`; `ECS_NACH` channel; `counterparty_raw`.
 
 ## 15. Nikhil's decision (accepted / changed / rejected) and date
-_Pending._
-| Item | Decision | Date |
-|---|---|---|
-| 1 ISSUE-1 multi-statement graph | | |
-| 2 ISSUE-2 tolerance single source | | |
-| 3-12 | | |
-| 16 `Metric.params` and excluded ids | | |
-| 17 content-key de-duplication (fields only) | | |
-| 18 pro-forma DSCR (with Saket) | | |
-| 19 EXACT party match = identical canonical names | | |
+Decided **Wed 2 Dec 2026**, recorded in `docs/contracts/decisions/CCR-003-004-decisions.md` (status ACCEPTED; "where this record differs from a CCR, this record wins"). The Decision and Lands-in columns below are copied from its section A unchanged; landed in contracts v0.2 to v0.2.2 (`docs/contracts/CHANGELOG.md`).
+
+| # | Item | Decision (copied) | Lands in |
+|---|---|---|---|
+| 1 | ISSUE-1: multi-statement cases | **ACCEPTED as proposed.** A case holds several `BankStatement`s (applicant plus declared related parties, max 6 per case). The graph is built from all of them. With one account the Fraud agent finds 2-hop round-trips only and always emits `MULTIHOP_NOT_ASSESSABLE` (basis MISSING), never a clean bill. Edge de-duplication: payer side first, payee side otherwise (Fraud agent links the two legs). Scenario B generates applicant A plus related B and C with a planted A>B>C>A cycle inside 90 days; labels list the transaction ev ids on each cycle edge. | C, K, GEN |
+| 2 | ISSUE-2: one tolerance source | **ACCEPTED.** `recon.tolerance_bp: 1000` in `app.yaml` replaces `graph.reconcile_tolerance_pct`. Policy never restates a number: the soft rule is "no `GST_BANK_MISMATCH` finding with severity >= MEDIUM". Saket reads display values from `params.tolerance_bp`. | CFG, K |
+| 3.1 | `Transaction` | **ACCEPTED as in CCR-003 with four edits.** (a) No `txn_id` and no `TxnId`: a transaction is identified by its kind-T `ev_id` (unique per case) plus `seq`. (b) `Finding.txn_ids` is removed; transaction references are the kind-T ids in `ev_ids`. (c) `case_id` and `doc_id` stay off the row (they live on `BankStatement`/`Evidence`). (d) Validators at statement level: `seq` strictly increasing, `ev_id` unique, `account_no_hash` the same on every row of one statement. | C |
+| 3.2 | `BankStatement` | **ACCEPTED.** `balance_check_ok` is **dropped**: the single source of a balance break is Intake's `BALANCE_BREAK` finding. `period_start`/`period_end` are as stated on the document. Negative balances are legal only on `CC`/`OD` account types (validator). | C |
+| 3.3-3.6 | `GstReturn`, `ItrReturn`, `FinancialStatements`, `KycPack`/`RelatedPerson` | **ACCEPTED as in CCR-003.** `current_maturities_ltd_paise = None` gives DSCR INCONCLUSIVE, never a guessed 0. Every optional field Hansika cannot parse stays `None` (nothing is invented). | C |
+| 4 | `PartyMatch` and the POSSIBLE cap | **ACCEPTED.** A `Finding` whose `params["match_level"] == "POSSIBLE"` has severity <= MEDIUM (validator). Graphs merge parties only at EXACT. | C, K |
+| 5 | `Metric` | **ACCEPTED with edits.** `value: int \| DecimalStr \| None`; `None` only when INCONCLUSIVE, then `inconclusive_reason` (enum: `ZERO_DENOMINATOR`, `MISSING_INPUT`, `NO_FINANCIALS`, `INSUFFICIENT_PERIOD`). `related_finding_ids` added. Units: `PAISE`, `BPS`, `RATIO`, `COUNT`, `MONTHS`, `BOOL` (BOOL from CCR-004). The v0.1 names `PERCENT_BP` and `DAYS` are replaced by `BPS` and removed. Ratios: 4 decimal places, ROUND_HALF_EVEN, validated. Full metric code table from CCR-003 section 5 adopted, plus **`AVG_MONTHLY_TURNOVER`** (RANGE, PAISE, sum of `MONTHLY_TURNOVER` over covered months divided by `MONTHS_COVERED`, half-up; answers Rishith's question) and **`DSCR_PROFORMA`** (see item 18). One `BANK_TO_GST_RATIO` of period kind RANGE per case over all aligned months (the scorecard reads that one); per-month or per-quarter ones carry their own period. | C, K |
+| 6 | `Finding` codes and `params` | **ACCEPTED.** `params: Mapping[str, int \| str \| bool]`, per-code required keys in the registry, checked by a validator. Severity order `INFO < LOW < MEDIUM < HIGH < CRITICAL` confirmed. Evidence rule (shared with CCR-004 item 11): RISK_INDICATOR cites >= 1 kind-T id, except the document-comparison codes (`GST_1_3B_MISMATCH`, `ITR_MISMATCH`, `FS_MISMATCH`, `UNIT_ANOMALY`) which cite >= 1 kind-F id; CONTRADICTION or INFERRED cite >= 1 kind-T or kind-F id; MISSING carries `no_txn_reason` and may have no ev ids. | C |
+| 7 | `Period` | **ACCEPTED** (`MONTH`, `QUARTER`, `FY`, `RANGE`; validators and canonical labels in contracts; helpers stay in `kernel/finance/periods.py`). `Metric.period`, `GstReturn.period`, `ItrReturn.period`, `FinancialStatements.period` use it. | C |
+| 8 | Evidence caps | **ACCEPTED with a change.** `Finding.ev_ids` max 60, deterministic selection, with `total_txn_count`, `total_amount_paise`, `ev_ids_truncated` in params. `Metric.excluded_ev_ids` max **500** (not 60) with `excluded_reasons` parallel, plus `params.excluded_truncated` and the excluded count and amount. `AgentMessage.ev_ids` max 5000, all kind T, for `RECHECK_INFLOW_EXCLUDING`. | C |
+| 9 | `FormulaPort` | **ACCEPTED as proposed.** `FormulaPort.calc(request) -> FormulaResult` with the typed discriminated union (`EmiAmortReq`, `MaxPrincipalReq`, `DscrReq`, `DscrEmiCapacityReq`, `SafeDivReq`, `BpsToRatioReq`). This **replaces** the v0.1 `compute(formula_id, inputs) -> Metric`. `INCONCLUSIVE` always has `value_text=None` and a `reason`. Saket aligns his CCR-002 item 10 to these shapes and may request additions by CCR. | C, K |
+| 10 | Re-check message | **ACCEPTED.** `AgentMessage.code` carries `RECHECK_INFLOW_EXCLUDING` (routing reads `code`); `claim_code` is only for CAM claim linkage. Cap per item 8. | C |
+| 11 | `app.yaml` keys | **ACCEPTED.** All keys in CCR-003 section 11, minus `recon.party_exact_score_bp` (item 19). `cashflow.required_months: 12` (fewer gives PARTIAL). Spike F2 values for `cycle_max_*` and `max_graph_*` are used as Sathwik measured them. Nikhil adds them. | CFG |
+| 12 | Interface needs | **ANSWERED.** (a) A HARD rule on a metric that is INCONCLUSIVE evaluates UNKNOWN and therefore fails: written in both notes. (b) `DSCR_BANK_PROXY` can never satisfy a rule written for `DSCR` (policy fact lookup is by exact code). (c) Scenario B includes related-party statements (item 1). | DOC |
+| 16 | `Metric.params` and excluded ids | **ACCEPTED** (cap per item 8). | C |
+| 17 | De-duplication by content key | **ACCEPTED** (fields exist; Hansika's `narration_norm` comes from one shared normaliser). | C, K |
+| 18 | Debt-free applicants | **DECIDED.** `DSCR` stays INCONCLUSIVE when debt service is 0 (never 0, never infinity). The HARD DSCR policy rule evaluates **`DSCR_PROFORMA`**: the DSCR including the proposed loan's first-year service, computed by Structuring through `FormulaPort` (`DscrReq`). So a debt-free applicant is neither blocked by a divide-by-zero nor passed by a guess. Saket confirms the rule wording against architecture section 7. | C, K |
+| 19 | EXACT party match | **ACCEPTED.** EXACT means identical canonical names; `PartyMatch.method` gains `CANONICAL_EQUAL`; firm-type words are kept. | C, K |
+
+Also applying to CCR-003 (copied from the same record):
+- Section C, 1. **Limits (config, not contracts):** `ingestion.max_statements_per_case: 6`, `ingestion.max_txns_per_statement: 20000`.
+- Section C, 2. **Determinism guard (Sathwik's request):** an AST test over `kernel/` that forbids `random`, `time`, `datetime.now`, `uuid`, `os.environ`, file and network I/O. Nikhil owns it.
+- Section C, 3. **Scenario B generator** (Sathwik's request): Nikhil builds it, with the three statements and the labelled cycle, in Week 2.
+- Section E (amendments), 8. **`MONTHS` unit is confirmed (A5)**; months never travel as `COUNT`.
+
+### 15.1 Open needs found while adapting to v0.2.2 (2 Dec 2026; new requests, not decided)
+| # | Need | Why | Ask |
+|---|---|---|---|
+| N1 | Strict integers for paise fields | `Transaction.amount_paise` and `BankStatement.opening_balance_paise` accept `True` and store it as 1 (lax pydantic int); the kernel cannot see this after validation (noted in tests T-FLOW-10 and T-ABB-12) | `StrictInt` (or a validator rejecting `bool`) on every `*_paise` field |
+| N2 | `Metric.inconclusive_reason` for invalid inputs | the kernel reasons `NEGATIVE_INPUT`, `OVERFLOW`, `NON_FINITE`, `OUT_OF_RANGE` have no contract value; until then such metrics are reported in `AgentOutput.missing`, not written (`contract_adapter.METRIC_REASON`) | add `INVALID_INPUT` (or the four values) to `MetricInconclusiveReason` |
+| N3 | Who fills `Transaction.narration_norm` | it defaults to `""` and no parser fills it; the kernel therefore normalises the raw `narration` itself (`rows.narration_text`). Item 17 says one shared normaliser (Hansika) | confirm the producer, or drop the field; the kernel keeps its own normaliser either way |
+| N4 | Cross-row checks inside `BankStatement` | the statement validator does not check that each row's `statement_id` and `account_holder_key` equal the statement's; the kernel checks it (`contract_adapter.case_rows`, T-ADP-04/05) | optional: add both to `_transactions_consistent` |
 
 ## 16. `Metric.params` (added 1 Dec 2026)
 - **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `received_return_count` and `ambiguous_count` for `BOUNCE_COUNT` (renamed from `inward_return_count`, finance design 2.10), `capacity_shortfall_paise`.

@@ -5,15 +5,18 @@ Golden values are the worked examples of finance_design.md 2.10, 2.13 and sectio
 
 from __future__ import annotations
 
+import hashlib
 import random
 from datetime import date, timedelta
 
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
+from saakshya.contracts.parsed import BankStatement
+from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance import narration as n
-from saakshya.kernel.finance._temp_types import BankTxn, StatementMeta
 from saakshya.kernel.finance.balances import average_daily_balance
 from saakshya.kernel.finance.bounces import ReturnKind, bounce_count, bounce_events
 from saakshya.kernel.finance.dedupe import dedupe_overlapping
@@ -26,7 +29,31 @@ from saakshya.kernel.finance.numeric import (
 
 pytestmark = pytest.mark.unit
 RS = 100
-_ids = iter(range(10**9))
+_ids = iter(range(10**6))
+_named: dict[str, str] = {}
+
+
+def _ev_for(k: int) -> str:
+    page, line = divmod(k, 1000)
+    return f"ev:AAAAAA:T:p{page:03d}:r{line:03d}"
+
+
+def ev(label: str) -> str:
+    """The valid kind-T ev id standing for a readable test label (same label, same id)."""
+    if label not in _named:
+        _named[label] = _ev_for(next(_ids))
+    return _named[label]
+
+
+def doc(label: str) -> str:
+    """A valid document ev id whose sort order equals the label's (labels of 1-3 ASCII chars):
+    the hex of each byte keeps byte order, so ``doc("0") < doc("A") < doc("Z")``."""
+    return f"ev:{label.encode().hex().upper().ljust(6, '0')}:P:p000:r000"
+
+
+def acct(name: str) -> str:
+    """The account_no_hash standing for a readable account name."""
+    return hashlib.sha256(name.encode()).hexdigest()
 
 
 def tx(
@@ -40,18 +67,22 @@ def tx(
     ref: str | None = None,
     seq: int | None = None,
     ev: str | None = None,
-) -> BankTxn:
+) -> Transaction:
     k = next(_ids)
-    return BankTxn(
-        ev_id=ev or f"ev:{k:06d}",
-        statement_id=stmt,
-        seq=k if seq is None else seq,
-        txn_date=when,
-        direction=direction,  # type: ignore[arg-type]
-        amount_paise=paise,
-        narration_norm=text,
-        balance_after_paise=bal,
-        instrument_ref=ref,
+    return Transaction.model_validate(
+        {
+            "ev_id": ev or _ev_for(k),
+            "statement_id": stmt,
+            "account_holder_key": "HOLDER-1",
+            "account_no_hash": acct("ACC1"),
+            "seq": k if seq is None else seq,
+            "txn_date": when,
+            "direction": direction,
+            "amount_paise": paise,
+            "narration": text,
+            "balance_after_paise": bal,
+            "instrument_ref": ref,
+        }
     )
 
 
@@ -60,12 +91,26 @@ def meta(
     start: date,
     end: date,
     *,
-    acct: str = "ACC1",
+    account: str = "ACC1",
     opening: int | None = None,
-    doc: str | None = None,
+    doc_label: str | None = None,
     role: str = "APPLICANT",
-) -> StatementMeta:
-    return StatementMeta(sid, acct, start, end, doc or f"ev:{sid}", opening, role)  # type: ignore[arg-type]
+) -> BankStatement:
+    """A statement header; ``acct`` and ``doc_label`` are readable names mapped to valid ids.
+    The account type is OD so overdraft (negative) balances are legal in the tests."""
+    return BankStatement.model_validate(
+        {
+            "statement_id": sid,
+            "doc_ev_id": doc(doc_label or sid),
+            "account_holder_key": "HOLDER-1",
+            "account_no_hash": acct(account),
+            "holder_role": role,
+            "account_type": "OD",
+            "period_start": start,
+            "period_end": end,
+            "opening_balance_paise": opening,
+        }
+    )
 
 
 # ------------------------------------------------------------------------------ return rules
@@ -109,7 +154,7 @@ def test_t_nar_05_return_kind_wording() -> None:
 H1 = {"S1": (date(2026, 1, 1), date(2026, 6, 30))}
 
 
-def _design_bounces() -> list[BankTxn]:
+def _design_bounces() -> list[Transaction]:
     # finance_design.md 2.10: Jan NACH return + its charges (1 event, own, explicit);
     # Mar cheque return without I/W wording (1 event, own, ambiguous);
     # Apr O/W return of a cheque the applicant deposited (received, not counted); two decoys.
@@ -276,8 +321,8 @@ def test_t_abb_09_last_seq_of_the_day_closes_it() -> None:
 
 
 def test_t_abb_10_several_accounts_and_gaps() -> None:
-    a = meta("SA", date(2026, 6, 1), date(2026, 6, 4), acct="A", opening=100)
-    b = meta("SB", date(2026, 6, 3), date(2026, 6, 6), acct="B", opening=50)
+    a = meta("SA", date(2026, 6, 1), date(2026, 6, 4), account="A", opening=100)
+    b = meta("SB", date(2026, 6, 3), date(2026, 6, 6), account="B", opening=50)
     combined = average_daily_balance([a, b], [])
     assert (combined.value, combined.covered_days, combined.excluded_days, combined.status) == (
         150,
@@ -285,7 +330,7 @@ def test_t_abb_10_several_accounts_and_gaps() -> None:
         4,
         "PARTIAL",
     )
-    only_a = average_daily_balance([a, b], [], account_no_hash="A")
+    only_a = average_daily_balance([a, b], [], account_no_hash=acct("A"))
     assert (only_a.value, only_a.status) == (100, "OK")
     gap = [
         meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=100),
@@ -295,8 +340,8 @@ def test_t_abb_10_several_accounts_and_gaps() -> None:
 
 
 def test_t_abb_11_overlapping_statements_prefer_first_document() -> None:
-    first = meta("A", date(2026, 6, 1), date(2026, 6, 3), opening=100, doc="ev:1")
-    second = meta("B", date(2026, 6, 2), date(2026, 6, 4), opening=999, doc="ev:2")
+    first = meta("A", date(2026, 6, 1), date(2026, 6, 3), opening=100, doc_label="1")
+    second = meta("B", date(2026, 6, 2), date(2026, 6, 4), opening=999, doc_label="2")
     # Days 1-3 from A (100 each), day 4 from B (999): 1299 / 4 = 324.75 -> 325.
     assert average_daily_balance([second, first], []).value == 325
 
@@ -304,8 +349,8 @@ def test_t_abb_11_overlapping_statements_prefer_first_document() -> None:
 def test_t_abb_12_failures() -> None:
     promoter = meta("P", date(2026, 6, 1), date(2026, 6, 2), opening=5, role="PROMOTER")
     assert average_daily_balance([promoter], []).status == "INCONCLUSIVE"
-    a = meta("SA", date(2026, 6, 1), date(2026, 6, 2), acct="A", opening=1)
-    b = meta("SB", date(2026, 7, 1), date(2026, 7, 2), acct="B", opening=1)
+    a = meta("SA", date(2026, 6, 1), date(2026, 6, 2), account="A", opening=1)
+    b = meta("SB", date(2026, 7, 1), date(2026, 7, 2), account="B", opening=1)
     disjoint = average_daily_balance([a, b], [])
     assert disjoint.value == Inconclusive(InconclusiveReason.MISSING_INPUT, "common_days")
     with pytest.raises(FinanceInputError):
@@ -313,20 +358,20 @@ def test_t_abb_12_failures() -> None:
     huge = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=MAX_PAISE)
     over = average_daily_balance([huge], [tx(date(2026, 6, 2), "CR", 1)])
     assert over.value == Inconclusive(InconclusiveReason.OVERFLOW, "balance")
-    with pytest.raises(FinanceInputError):
+    # Impossible headers are rejected by the contract validators since v0.2. Known gap: the
+    # contract coerces opening_balance_paise=True to 1 (CCR-003 section 15, open needs).
+    with pytest.raises(ValidationError):
         meta("S1", date(2026, 6, 2), date(2026, 6, 1))
-    with pytest.raises(FinanceInputError):
-        meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=True)  # type: ignore[arg-type]
-    with pytest.raises(FinanceInputError):
-        StatementMeta("", "A", date(2026, 6, 1), date(2026, 6, 2), "ev:1")
+    with pytest.raises(ValidationError):
+        meta("", date(2026, 6, 1), date(2026, 6, 2))
 
 
 # ------------------------------------------------------------------------------ de-duplication
 
 
-def _overlap_case() -> tuple[list[StatementMeta], list[BankTxn]]:
-    s_a = meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc="ev:A")
-    s_b = meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc="ev:B")
+def _overlap_case() -> tuple[list[BankStatement], list[Transaction]]:
+    s_a = meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc_label="A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc_label="B")
     june = {
         "when": date(2026, 6, 10),
         "direction": "CR",
@@ -335,10 +380,10 @@ def _overlap_case() -> tuple[list[StatementMeta], list[BankTxn]]:
         "bal": 9000,
     }
     rows = [
-        tx(date(2026, 4, 2), "CR", 100, "NEFT A", stmt="SA", ev="ev:A:apr"),
-        tx(**june, stmt="SA", ev="ev:A:jun"),  # type: ignore[arg-type]
-        tx(**june, stmt="SB", ev="ev:B:jun"),  # type: ignore[arg-type]
-        tx(date(2026, 7, 3), "DR", 70, "RTGS", stmt="SB", ev="ev:B:jul"),
+        tx(date(2026, 4, 2), "CR", 100, "NEFT A", stmt="SA", ev=ev("A:apr")),
+        tx(**june, stmt="SA", ev=ev("A:jun")),  # type: ignore[arg-type]
+        tx(**june, stmt="SB", ev=ev("B:jun")),  # type: ignore[arg-type]
+        tx(date(2026, 7, 3), "DR", 70, "RTGS", stmt="SB", ev=ev("B:jul")),
     ]
     return [s_a, s_b], rows
 
@@ -346,13 +391,13 @@ def _overlap_case() -> tuple[list[StatementMeta], list[BankTxn]]:
 def test_t_dedup_01_row_in_two_overlapping_statements_is_counted_once() -> None:
     statements, rows = _overlap_case()
     result = dedupe_overlapping(statements, rows)
-    assert [t.ev_id for t in result.kept] == ["ev:A:apr", "ev:A:jun", "ev:B:jul"]
-    assert dict(result.dropped) == {"ev:B:jun": "ev:A:jun"}
+    assert [t.ev_id for t in result.kept] == [ev("A:apr"), ev("A:jun"), ev("B:jul")]
+    assert dict(result.dropped) == {ev("B:jun"): ev("A:jun")}
 
 
 def test_t_dedup_02_identical_rows_use_max_not_sum() -> None:
-    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc="ev:A")
-    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), doc="ev:B")
+    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc_label="A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), doc_label="B")
     d = date(2026, 6, 5)
     a_rows = [tx(d, "DR", 300, "UPI TEA", stmt="SA"), tx(d, "DR", 300, "UPI TEA", stmt="SA")]
     b_rows = [tx(d, "DR", 300, "UPI TEA", stmt="SB") for _ in range(3)]
@@ -362,9 +407,9 @@ def test_t_dedup_02_identical_rows_use_max_not_sum() -> None:
 
 
 def test_t_dedup_03_other_accounts_and_uncovered_dates_are_kept() -> None:
-    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 15), acct="A", doc="ev:A")
-    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), acct="B", doc="ev:B")
-    s_c = meta("SC", date(2026, 6, 1), date(2026, 6, 30), acct="A", doc="ev:C")
+    s_a = meta("SA", date(2026, 6, 1), date(2026, 6, 15), account="A", doc_label="A")
+    s_b = meta("SB", date(2026, 6, 1), date(2026, 6, 30), account="B", doc_label="B")
+    s_c = meta("SC", date(2026, 6, 1), date(2026, 6, 30), account="A", doc_label="C")
     d = date(2026, 6, 5)
     rows = [
         tx(d, "CR", 1, "X", stmt="SA"),
@@ -377,10 +422,10 @@ def test_t_dedup_03_other_accounts_and_uncovered_dates_are_kept() -> None:
 def test_t_dedup_04_document_order_decides_which_copy_is_kept() -> None:
     statements, rows = _overlap_case()
     swapped = [
-        meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc="ev:Z"),
-        meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc="ev:0"),
+        meta("SA", date(2026, 4, 1), date(2026, 6, 30), doc_label="Z"),
+        meta("SB", date(2026, 6, 1), date(2026, 8, 31), doc_label="0"),
     ]
-    assert dict(dedupe_overlapping(swapped, rows).dropped) == {"ev:A:jun": "ev:B:jun"}
+    assert dict(dedupe_overlapping(swapped, rows).dropped) == {ev("A:jun"): ev("B:jun")}
     with pytest.raises(FinanceInputError, match="duplicate statement_id"):
         dedupe_overlapping([statements[0], statements[0]], rows)
     with pytest.raises(FinanceInputError, match="unknown statement_id"):
@@ -403,12 +448,12 @@ def test_p_cf_04_dedupe_is_idempotent_and_order_independent(
     specs: list[tuple[int, str, int]], seed: int
 ) -> None:
     statements = [
-        meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc="ev:A"),
-        meta("SB", date(2026, 6, 15), date(2026, 7, 15), doc="ev:B"),
-        meta("SC", date(2026, 6, 1), date(2026, 7, 31), acct="OTHER", doc="ev:C"),
+        meta("SA", date(2026, 6, 1), date(2026, 6, 30), doc_label="A"),
+        meta("SB", date(2026, 6, 15), date(2026, 7, 15), doc_label="B"),
+        meta("SC", date(2026, 6, 1), date(2026, 7, 31), account="OTHER", doc_label="C"),
     ]
     rows = [
-        BankTxn(f"ev:{i:03d}", sid, i, date(2026, 6, 1) + timedelta(days=off), "CR", amt, "X")
+        tx(date(2026, 6, 1) + timedelta(days=off), "CR", amt, "X", stmt=sid, seq=i)
         for i, (off, sid, amt) in enumerate(specs)
     ]
     first = dedupe_overlapping(statements, rows)

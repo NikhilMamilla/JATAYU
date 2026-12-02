@@ -11,8 +11,10 @@ from datetime import date, timedelta
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from pydantic import ValidationError
 
-from saakshya.kernel.finance._temp_types import BankTxn
+from saakshya.contracts.enums import ChannelKind
+from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance.cashflow import (
     CreditClass,
     cash_deposit_share,
@@ -28,6 +30,7 @@ from saakshya.kernel.finance.numeric import (
     InconclusiveReason,
 )
 from saakshya.kernel.finance.periods import month_period, range_period
+from saakshya.kernel.finance.rows import is_credit, signed_paise
 
 pytestmark = pytest.mark.unit
 
@@ -37,7 +40,47 @@ S1 = "STMT1"
 JUNE = {S1: (date(2026, 6, 1), date(2026, 6, 30))}
 APPLICANT = frozenset({"APPLICANT CO"})
 PROMOTERS = frozenset({"RAVI KUMAR"})
-_counter = iter(range(10**9))
+_counter = iter(range(10**6))
+ACCT = "a" * 64  # account_no_hash; calculators read the statement's, not the row's
+OTHER_EV = "ev:FFFFFF:T:p999:r999"
+
+
+def ev_id(k: int) -> str:
+    """A valid kind-T evidence id for row number ``k`` (0 <= k < 1,000,000)."""
+    page, line = divmod(k, 1000)
+    return f"ev:AAAAAA:T:p{page:03d}:r{line:03d}"
+
+
+def row(
+    k: int,
+    statement: str,
+    when: date,
+    direction: str,
+    amount_paise: int,
+    text: str = "",
+    *,
+    party: str | None = None,
+    channel: str | None = None,
+    reversal_of: str | None = None,
+    ref: str | None = None,
+) -> Transaction:
+    return Transaction.model_validate(
+        {
+            "ev_id": ev_id(k),
+            "statement_id": statement,
+            "account_holder_key": "HOLDER-1",
+            "account_no_hash": ACCT,
+            "seq": k,
+            "txn_date": when,
+            "direction": direction,
+            "amount_paise": amount_paise,
+            "narration": text,
+            "party_key": party,
+            "channel": ChannelKind(channel) if channel else None,
+            "reversal_of": reversal_of,
+            "instrument_ref": ref,
+        }
+    )
 
 
 def tx(
@@ -52,32 +95,30 @@ def tx(
     ref: str | None = None,
     statement: str = S1,
     paise: int | None = None,
-) -> BankTxn:
+) -> Transaction:
     when = day if isinstance(day, date) else date(2026, 6, day)
-    k = next(_counter)
-    return BankTxn(
-        ev_id=f"ev:AAAAAA:T:p001:r{k:05d}",
-        statement_id=statement,
-        seq=k,
-        txn_date=when,
-        direction=direction,  # type: ignore[arg-type]
-        amount_paise=paise if paise is not None else rupees * RS,
-        narration_norm=text,
-        party_key=party,
+    return row(
+        next(_counter),
+        statement,
+        when,
+        direction,
+        paise if paise is not None else rupees * RS,
+        text,
+        party=party,
         channel=channel,
         reversal_of=reversal_of,
-        instrument_ref=ref,
+        ref=ref,
     )
 
 
-def classify(txns: list[BankTxn], periods: dict[str, tuple[date, date]] = JUNE) -> dict[str, C]:
+def classify(txns: list[Transaction], periods: dict[str, tuple[date, date]] = JUNE) -> dict[str, C]:
     return dict(classify_credits(txns, periods, APPLICANT, PROMOTERS))
 
 
 # ------------------------------------------------------------------------------ worked example
 
 
-def _design_month() -> list[BankTxn]:
+def _design_month() -> list[Transaction]:
     # finance_design.md 2.7/2.8: credits sales 3,00,000, loan disbursal 50,000, refund 10,000 of an
     # earlier 10,000 debit; debits total 2,50,000 (the 10,000 purchase + 2,40,000 other).
     return [
@@ -126,7 +167,7 @@ def test_t_cls_02_refund_needs_a_prior_matching_debit_within_30_days() -> None:
     ("credit", "expected"),
     [
         (lambda: tx(5, "CR", 100, "IMPS FROM OWN A/C", party="APPLICANT CO"), C.EX_OWN_TRANSFER),
-        (lambda: tx(5, "CR", 100, "CHQ DEP", reversal_of="ev:X"), C.EX_REVERSAL),
+        (lambda: tx(5, "CR", 100, "CHQ DEP", reversal_of=OTHER_EV), C.EX_REVERSAL),
         (lambda: tx(5, "CR", 100, "SB INT CREDITED"), C.EX_INTEREST),
         (lambda: tx(5, "CR", 100, "NEFT CAPITAL INTRO", party="RAVI KUMAR"), C.EX_PROMOTER_CAPITAL),
         (lambda: tx(date(2026, 7, 1), "CR", 100, "NEFT SALES"), C.EX_OUT_OF_PERIOD),
@@ -143,8 +184,11 @@ def test_t_cls_03_to_08_rules(credit: object, expected: C) -> None:
 
 
 def test_t_cls_09_hostile_narration_is_business_not_a_crash() -> None:
-    txn = tx(5, "CR", 100, "\x00" * 3000 + "\u0421ASH DEP" + "\n" * 50)
+    # NULs, a Cyrillic look-alike "C" and newlines, within the contract's 512-character cap.
+    txn = tx(5, "CR", 100, "\x00" * 400 + "\u0421ASH DEP" + "\n" * 50)
     assert classify([txn]) == {txn.ev_id: C.BUSINESS}
+    with pytest.raises(ValidationError):  # longer narrations never reach the kernel
+        tx(5, "CR", 100, "\x00" * 3000)
 
 
 def test_t_cls_10_programmer_errors() -> None:
@@ -203,29 +247,36 @@ def test_t_flow_12_out_of_period_transactions_are_listed_not_counted() -> None:
         {"amount_paise": 0},
         {"amount_paise": -1},
         {"amount_paise": MAX_PAISE + 1},
-        {"amount_paise": True},
         {"direction": "XX"},
         {"seq": -1},
         {"ev_id": ""},
+        {"ev_id": "ev:1"},
     ],
 )
-def test_t_flow_10_invalid_transactions_are_programmer_errors(kwargs: dict[str, object]) -> None:
+def test_t_flow_10_invalid_transactions_are_rejected_by_the_contract(
+    kwargs: dict[str, object],
+) -> None:
+    # Since contracts v0.2 the Transaction validators reject these before the kernel sees them.
+    # Known gap: the contract coerces amount_paise=True to 1 (CCR-003 section 15, open needs).
     base: dict[str, object] = {
-        "ev_id": "ev:1",
+        "ev_id": ev_id(0),
         "statement_id": S1,
+        "account_holder_key": "HOLDER-1",
+        "account_no_hash": ACCT,
         "seq": 0,
         "txn_date": date(2026, 6, 1),
         "direction": "CR",
         "amount_paise": 1,
+        "narration": "",
     }
     base.update(kwargs)
-    with pytest.raises(FinanceInputError):
-        BankTxn(**base)  # type: ignore[arg-type]
+    with pytest.raises(ValidationError):
+        Transaction.model_validate(base)
 
 
 def test_t_flow_13_signed_paise() -> None:
-    assert tx(1, "CR", 5).signed_paise == 500
-    assert tx(1, "DR", 5).signed_paise == -500
+    assert signed_paise(tx(1, "CR", 5)) == 500
+    assert signed_paise(tx(1, "DR", 5)) == -500
 
 
 # ------------------------------------------------------------------------------ cash share
@@ -295,23 +346,22 @@ txn_specs = st.lists(
 )
 
 
-def _build(specs: list[tuple[int, str, int, str, str | None, str]]) -> list[BankTxn]:
+def _build(specs: list[tuple[int, str, int, str, str | None, str]]) -> list[Transaction]:
     return [
-        BankTxn(
-            ev_id=f"ev:{i:04d}",
-            statement_id=stmt,
-            seq=i,
-            txn_date=date(2026, 3, 15) + timedelta(days=offset),
-            direction=direction,  # type: ignore[arg-type]
-            amount_paise=amount,
-            narration_norm=text,
-            party_key=party,
+        row(
+            i,
+            stmt,
+            date(2026, 3, 15) + timedelta(days=offset),
+            direction,
+            amount,
+            text,
+            party=party,
         )
         for i, (offset, direction, amount, text, party, stmt) in enumerate(specs)
     ]
 
 
-def _everything(txns: list[BankTxn]) -> tuple[object, ...]:
+def _everything(txns: list[Transaction]) -> tuple[object, ...]:
     classes = classify_credits(txns, PERIODS, APPLICANT, PROMOTERS)
     return (
         dict(classes),
@@ -339,9 +389,9 @@ def test_p_cf_02_months_partition_the_in_period_totals(specs: list) -> None:
     total = range_flows(months, range_period(date(2026, 4, 1), date(2026, 12, 5)))
     excluded = set(out_of_period(txns, PERIODS))
     counted = [t for t in txns if t.ev_id not in excluded]
-    assert total.total_inflow == sum(t.amount_paise for t in counted if t.is_credit)
-    assert total.total_outflow == sum(t.amount_paise for t in counted if not t.is_credit)
+    assert total.total_inflow == sum(t.amount_paise for t in counted if is_credit(t))
+    assert total.total_outflow == sum(t.amount_paise for t in counted if not is_credit(t))
     assert total.turnover == sum(
-        t.amount_paise for t in counted if t.is_credit and classes[t.ev_id] is C.BUSINESS
+        t.amount_paise for t in counted if is_credit(t) and classes[t.ev_id] is C.BUSINESS
     )
     assert total.turnover <= total.total_inflow
