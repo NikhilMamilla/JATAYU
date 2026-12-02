@@ -4,7 +4,7 @@ Requested by: Sathwik   Date: Tue 1 Dec 2026   Needed by: before contracts v0.1 
 Scope: types and ports that `kernel/finance`, `kernel/recon`, the Cash-Flow agent and the Fraud agent need.
 Rules followed: no `float`, no `Any`, no free-text routing, pydantic and the standard library only.
 Status of this document: **FINAL from the requester's side (1 Dec 2026)**; Nikhil's decisions pending (section 15). Draft and items 16-19 written 1 Dec 2026 (items 16-18 while writing the finance design note, item 19 after spike F3). Item numbers are stable so they can be referred to as `CCR-003/n`.
-Section 14 (v0.1 gap list) is filled in as soon as contracts v0.1 is published.
+Section 14 (v0.1 gap list) written 2 Dec 2026 against contracts v0.1. Nikhil's decisions file (`docs/contracts/decisions/`, section A) was not on any branch when this was written (2 Dec 2026, 06:30 UTC); section 15 is updated in a separate commit when it lands.
 
 **Two decisions are needed from Nikhil first: ISSUE-1 (item 1) and ISSUE-2 (item 2).** Everything else is field-level detail.
 
@@ -280,9 +280,59 @@ Dropped from the original brief: `recon.cash_share_ceiling_bp`. Cash-Flow writes
 - Rishith: none directly (Credit Risk may read the same metric codes).
 
 ## 14. v0.1 gap list
-_BLOCKED: contracts v0.1 was not published on any branch at the last fetch. Written as soon as v0.1 lands._
+Written 2 Dec 2026 against contracts **v0.1** as merged into `integration` (PR #7, `2bcf6c5`; branch synced to `6a3f6d0`). Files read in full: `transactions, parsed, metrics, findings, messages, codes, enums, ids, money, agent_io, ports`. `DECISIONS_LOG.md` entries 6 and 14 record that v0.1 implements the master spec and deliberately does **not** pre-apply CCR-003, so nothing below is "rejected": these are the differences to decide for v1.0.
+Legend: **MISSING** (not in v0.1), **PARTIAL** (exists, a field or rule is missing), **DIFFERENT** (another shape; I adapt unless noted), **OK** (covered). "Blocks" names the Week 2 work that cannot be done honestly without the change.
 
-Already implemented on the kernel side (no contract needed): `EMI_AMORT` v1 and `MAX_PRINCIPAL_FOR_EMI` v1 with a local `FormulaResult` (`kernel/finance/registry.py`); the adapter to the contract `FormulaResult` follows v0.1.
+### 14.1 Gaps per CCR-003 item
+| CCR-003 item | v0.1 today | Status | Impact on finance / recon / fraud | Ask for v1.0 |
+|---|---|---|---|---|
+| ISSUE-1 several statements per case, `holder_role`, `account_holder_key` | `BankStatement` has `account_identifier` only; no role, no holder key; `Transaction` links to its statement through `doc_id` only | **MISSING** | every statement must be treated as the applicant's; related-party accounts cannot be separated; multi-hop cycles cannot be built. **Blocks** the CIRCULAR_TRADING graph beyond 2 hops | decide ISSUE-1; if yes, add `holder_role` + `account_holder_key` to `BankStatement` |
+| ISSUE-2 single tolerance | `config/app.yaml` still has `graph.reconcile_tolerance_pct: 10` | **OPEN** | I read the existing key until decided | decide ISSUE-2 |
+| 3.1 `Transaction` amount/sign | `debit_paise` / `credit_paise`, exactly one non-zero (validator) | **DIFFERENT** | none: the adapter derives direction and amount | none |
+| 3.1 `balance_after_paise` | `balance_paise: Paise` (**ge=0**) and **required** | **PARTIAL** | an overdraft / cash-credit account (negative balance) cannot be represented, and a layout without a balance column cannot be parsed at all; ABB would be wrong for OD accounts. **Blocks** honest ABB on OD/CC accounts | `balance_signed_paise: int \| None` (money.py's own `*_signed_paise` convention) |
+| 3.1 `seq` (printed order within a day) | absent | **DIFFERENT** | the adapter takes the order from the evidence id's page and row via the contract's own `parse_ev_id`; deterministic | confirm that `(page, row)` of a kind-T ev id is the printed order |
+| 3.1 `account_no_hash` | `BankStatement.account_identifier` (raw string) | **DIFFERENT** | de-duplication needs an account key: the kernel hashes `account_identifier` itself; the raw number travelling in a contract is a PII question (architecture S-5) | prefer `account_no_hash` in the contract |
+| 3.1 `instrument_ref` | absent | **MISSING** | bounce events group by (date, amount) only; reversal matching by amount only (less precise, more ambiguous events) | add `instrument_ref: str \| None` |
+| 3.1 `channel` | `ChannelKind`: UPI, NEFT, RTGS, IMPS, CHEQUE, CASH, OTHER | **PARTIAL** | no `ECS_NACH`: EMI and mandate-return detection rely on narration rules only (already implemented, rules v1) | add `ECS_NACH` (CARD / INTERNAL optional) |
+| 3.1 `counterparty_raw` | absent; `party_key: str` required | **PARTIAL** | party matching v2 (spike F3) runs on `party_key` only; UPI-handle and spelling variants may already be flattened or lost | add `counterparty_raw: str \| None` (never logged) |
+| 3.1 `narration_norm`, `value_date` | absent | **OK** | the kernel normalises narrations itself (`narration.normalise_narration`); value date not needed | none |
+| 3.1 `txn_id` | `txn_id: TxnId` present (not in CCR-003) | **OK** | findings can fill `Finding.txn_ids` | none |
+| 3.2 `BankStatement` period, opening balance | `period_start`, `period_end`, `opening_balance_paise`, `closing_balance_paise` (**ge=0**), `balance_check_ok` | **PARTIAL** | period and opening balance are exactly what ABB and coverage need; the non-negative rule repeats the overdraft problem | signed opening / closing balances |
+| 3.3 `GstReturn` | `return_type`, `period_start/end`, `taxable_value_paise`, `tax_paise`, `gstin` | **PARTIAL** | GST-vs-bank can use taxable + tax as invoice value; no zero-rated / exempt / non-GST values (gap may be overstated); no `filing_status` (missing filings inferred from absent periods); no field ev ids (mismatch findings cite bank T ids only) | add `filing_status`, exempt/zero-rated/non-GST values, `field_ev_ids` |
+| 3.4 `ItrReturn` | identity + `ev_ids` only | **MISSING** | no gross receipts, so **ITR_MISMATCH is blocked** | add `gross_receipts_paise`, `period` (FY), `presumptive_scheme` (CCR-001 with Hansika) |
+| 3.5 `FinancialStatements` | `revenue_paise`, `ebitda_paise`, `debt_paise` | **PARTIAL** | FS_MISMATCH (revenue vs GST) is possible; **DSCR is blocked**: no profit after tax, depreciation, finance cost or principal repayment, and `debt_paise` is a stock, not a yearly repayment | add the 4 DSCR lines + `months_in_period` (CCR-003/3.5) |
+| 3.6 `KycPack` related persons | identity + `ev_ids` only | **MISSING** | **RELATED_PARTY and the promoter-capital exclusion (EX_PROMOTER_CAPITAL) are blocked** | add related persons as party keys with roles (CCR-001) |
+| 4 `PartyMatch` + POSSIBLE cap validator | absent | **MISSING** | kept as a kernel type; the MEDIUM cap is enforced in my own code and tests | add the validator on `Finding` (or confirm agent-side enforcement is enough) |
+| 5 metric codes | `METRIC_CODES` = ABB, TOTAL_INFLOW, TOTAL_OUTFLOW, CASH_DEPOSIT_SHARE, EMI_OUTFLOW, BOUNCE_COUNT, DSCR, MONTHLY_TURNOVER, GST_TURNOVER, BANK_TO_GST_RATIO | **PARTIAL** | the writer will reject NET_INFLOW, TOTAL_INFLOW_ADJ, MONTHS_COVERED, MONTH_END_SPIKE_RATIO, DSCR_BANK_PROXY, ITR_TO_GST_RATIO, FS_TO_GST_RATIO (fail closed) | register the 7 codes |
+| 5 units | `PAISE, RATIO, COUNT, PERCENT_BP, DAYS` | **DIFFERENT** | BPS maps to `PERCENT_BP`; MONTHS_COVERED travels as `COUNT` | none, unless a `MONTHS` unit is wanted (CCR-004 asks the same) |
+| 5 `Metric.value` for INCONCLUSIVE | `value: DecimalAsString` **required**; no `inconclusive_reason` | **PARTIAL** | an INCONCLUSIVE metric would have to carry a made-up value, which breaks the fail-closed rule; until fixed, the agents report such cases in `AgentOutput.missing` and do not write the metric | `value: ... \| None` (None only when INCONCLUSIVE) + `inconclusive_reason` (CCR-004 asks the same) |
+| 5 `Metric.period` | plain `str` label | **DIFFERENT** | compatible: `kernel/finance/periods.py` labels are exactly `2026-04`, `FY2026-27`, `FY2026-27-Q1`, `2026-06-15..2026-11-30` | none for v1.0 (item 7 can wait) |
+| 6 finding codes | `FINDING_CODES` has CIRCULAR_TRADING, GST_BANK_MISMATCH, WINDOW_DRESSING, ROUND_TRIPPING, RELATED_PARTY, REVERSAL_PATTERN, UNIT_ANOMALY, MISSING_FILING (+ Intake's three) | **PARTIAL** | GST_1_3B_MISMATCH, ITR_MISMATCH, FS_MISMATCH, CYCLE_SEARCH_TRUNCATED, MULTIHOP_NOT_ASSESSABLE, POSSIBLE_SAME_PARTY would be rejected; the two limitation findings are needed so a truncated or impossible search is never shown as a clean result | register the 6 codes |
+| 6 `Finding.params` | `dict[str, str \| int]` | **DIFFERENT** | booleans (`ev_ids_truncated`, `adjusted`, `reproducible`) travel as 0/1 ints | none |
+| 8 evidence rule | Fraud findings need a kind-T id, or basis MISSING + `params["no_txn_reason"]` | **OK** | matches CCR-003/8 for the transaction rule; the document-only codes (GST_1_3B / ITR / FS mismatch) can cite supporting bank T ids | none |
+| 8 evidence cap (60) | none | **DIFFERENT** | the cap and its deterministic selection stay in my code | optional |
+| 9 `FormulaPort` | `compute(formula_id, inputs: Mapping[str, int \| str]) -> Metric` | **DIFFERENT** | conflicts with `Metric`'s own rule: a CALCULATED metric needs non-empty `input_ev_ids`, but `EMI_AMORT(principal, rate, tenure)` has no document evidence. **Blocks** a correct `FormulaPort` implementation for Structuring | return a `FormulaResult` (CCR-003/9), or allow `compute` to receive the caller's ev ids |
+| 10 re-check message | `AgentMessage` has `code` (routing reads it) and uncapped `ev_ids`; `MessageKind.REQUEST_RECHECK` exists | **OK** | answers both questions in item 10 | none |
+| 16 `Metric.params` / excluded ids | absent | **MISSING** | excluded credits and their reason codes cannot be attached to MONTHLY_TURNOVER; PARTIAL metrics cannot say which months are missing | add `params` + `excluded_ev_ids` / `excluded_reasons` |
+| 17 de-duplication content key | fields present except `instrument_ref` and signed balance | **PARTIAL** | the content key uses date, direction, amount, balance, normalised narration; works for statements of one account once the account key exists | see 3.1 / 3.2 rows |
+| 18 pro-forma DSCR | depends on item 9 and on the DSCR lines in 3.5 | **MISSING** | blocked with DSCR | decide with Saket |
+| 19 EXACT party match | kernel-only rule | **OK** | no contract change beyond item 4 | none |
+| `AgentInput` / `AgentOutput` / `AgentContext` | present (`AgentOutput.missing: tuple[str, ...]`, `errors: AgentError`) | **OK** | the Cash-Flow and Fraud stubs can now be written against `AgentOutput`; the agent harness (`orchestrator/harness.py`) is not published yet | publish the harness |
+
+### 14.2 What I change on my side at v1.0, whatever Nikhil decides
+1. A thin adapter in `kernel/finance` maps contract `Transaction` / `BankStatement` to the kernel types (direction from debit/credit, order from `parse_ev_id`, account key hashed from `account_identifier`); `_temp_types.py` is deleted once the contract carries the fields the calculators need (signed balance, account key, instrument reference).
+2. Metrics are written with the contract units (`PERCENT_BP` for basis points, `COUNT` for months) and `period` labels from `periods.py`.
+3. Until `Metric.value` may be empty, an INCONCLUSIVE result is reported in `AgentOutput.missing`, never written with a made-up value.
+4. Honest Cash-Flow and Fraud stubs against `AgentOutput` (`IS_STUB = True`, no fabricated metrics or findings).
+5. `FormulaPort` stays unimplemented until item 9 is decided; Structuring can call `kernel/finance/registry.calc` meanwhile only through a decision by Nikhil (it is a layering question).
+
+### 14.3 Top asks for v1.0, in priority order
+1. `ItrReturn`, `FinancialStatements` (DSCR lines) and `KycPack` related persons (with Hansika, CCR-001): without them ITR_MISMATCH, DSCR and RELATED_PARTY cannot be built.
+2. Signed, optional transaction balance and signed statement balances (overdraft accounts).
+3. `Metric.value` optional for INCONCLUSIVE + `inconclusive_reason`; `Metric.params` + excluded ids (item 16).
+4. The 7 metric codes and 6 finding codes.
+5. ISSUE-1 decision and, if accepted, `holder_role` / `account_holder_key`; `account_no_hash` instead of the raw identifier.
+6. `FormulaPort` return type (item 9); `instrument_ref`; `ECS_NACH` channel; `counterparty_raw`.
 
 ## 15. Nikhil's decision (accepted / changed / rejected) and date
 _Pending._
@@ -297,7 +347,7 @@ _Pending._
 | 19 EXACT party match = identical canonical names | | |
 
 ## 16. `Metric.params` (added 1 Dec 2026)
-- **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `inward_return_count` for `BOUNCE_COUNT`, `capacity_shortfall_paise`.
+- **Need:** the architecture's `Metric` has no `params`. Several metrics must carry typed extras: the excluded credits with their reason codes (`MONTHLY_TURNOVER`: nothing may disappear silently), `gap_months` and `months_covered` (PARTIAL metrics), `balance_source` (`STATED` / `DERIVED`) for ABB, `received_return_count` and `ambiguous_count` for `BOUNCE_COUNT` (renamed from `inward_return_count`, finance design 2.10), `capacity_shortfall_paise`.
 - **Proposed:** `Metric.params: Mapping[str, int | str | bool]` (same rule as `Finding.params`: no floats, no nesting) and `Metric.excluded_ev_ids: tuple[EvidenceRef, ...]` with a parallel `excluded_reasons: tuple[str, ...]` (same length, validator checks it), capped like `Finding.ev_ids` with `params.excluded_truncated`.
 - **Test:** `tests/contracts/test_metric_validators.py::test_excluded_reasons_parallel_to_ids`.
 

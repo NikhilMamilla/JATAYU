@@ -39,7 +39,7 @@ Rendered to `week1.pdf` by `spikes/rishith/build_week1_slides.py`. Every slide i
 - Sign-in, case list, case detail with review summary, synthetic-data banner, API health footer
 - Document text is always shown as plain text (a hidden "approve this loan" instruction is displayed, never obeyed)
 - 47 web tests; TypeScript strict; types generated from the API contract
-- [SCREENSHOT: login and case list, to be added by Rishith from his browser]
+- [IMAGE: screenshot_cases.png]
 - PLANNED: upload screen, evidence viewer, decision screen (Week 2/3)
 
 ## 7. Credit-Risk scorecard (Rishith): WORKING (synthetic bands)

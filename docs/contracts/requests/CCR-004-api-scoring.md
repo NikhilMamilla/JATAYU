@@ -5,7 +5,8 @@ Status: **FINAL from the requester's side (Tue 1 Dec 2026)**; Nikhil's decisions
 Item numbers are stable so they can be referred to as `CCR-004/n`.
 Written before contracts v0.1 exists (`src/saakshya/contracts/` was still empty on every branch at the last fetch, 1 Dec),
 so every item is checked against `docs/architecture/saakshya_architecture.md` v0.3 (sections 5.5, 5.6, 5.8, 8, 9, 10)
-and cross-checked against Sathwik's CCR-003 (section 11). The v0.1 gap list (section 10) is BLOCKED until v0.1 is published.
+and cross-checked against Sathwik's CCR-003 (section 11). The v0.1 gap list (section 10) was added on Wed 2 Dec 2026 after
+contracts v0.1 was merged into `integration`.
 
 Conventions used in every proposal below (from the architecture):
 pydantic only; `model_config = ConfigDict(frozen=True, extra="forbid")`; no `float`, no `Any`; money = `int` paise;
@@ -410,10 +411,57 @@ RISK_INDICATOR and no T id is rejected; `RISK_INCONCLUSIVE` without `no_txn_reas
 ---------------------------------------------------------------------
 
 ## 10. v0.1 gap list
-_BLOCKED: contracts v0.1 was not published on any branch at the last fetch (Tue 1 Dec; `src/saakshya/contracts/` holds only the
-scaffold `__init__.py`). Written as soon as v0.1 lands (planned Wed 2 Dec 18:00)._
-Checklist to run against v0.1 when it lands: every type/field/enum value in items 1-6 and 9; the validators T-CCR4-01..16;
-the CCR-003 alignment rows in section 11.
+Written Wed 2 Dec 2026 against contracts **v0.1** as merged into `integration` (PR #7, `2bcf6c5`; files read in full:
+`enums, codes, errors, metrics, findings, objections, decision, audit, state, cam, proposal, agent_io, ports, parsed, policy,
+evidence, ids, messages`). `docs/architecture/DECISIONS_LOG.md` records no decision on CCR-004 yet, so nothing below is "rejected":
+v0.1 simply follows the master spec. Legend: **MISSING** (not in v0.1), **PARTIAL** (exists, a field or rule is missing),
+**DIFFERENT** (exists with another shape; I adapt unless noted), **OK** (covered).
+
+### 10.1 Gaps per CCR-004 item
+| CCR-004 item | v0.1 today | Status | Impact on Rishith's module | Ask for v1.0 |
+|---|---|---|---|---|
+| 1 `RiskAssessment`, `RiskFactorResult`, `RiskGrade` | no such types | **MISSING** | the Credit-Risk agent has no contract type for its main output | add the types (item 1) |
+| 1 `AgentOutput.risk_assessment` | `AgentOutput` has findings/metrics/objections/messages only | **MISSING** | the stub can be built, but the real agent cannot return its grade | add the optional field |
+| 1 `CaseReader.get_risk_assessment`, `AgentWriter.write_risk_assessment` | not on the ports | **MISSING** | Policy/Structuring/CAM cannot read the grade; the agent cannot write it | add both methods |
+| 2 Metric unit `BOOL` | `MetricUnit = PAISE, RATIO, COUNT, PERCENT_BP, DAYS` | **MISSING** | `KYC_MATCH`/`UDYAM_VALID` cannot be written | add `BOOL` (int 0/1) |
+| 2 `KYC_MATCH`, `UDYAM_VALID` in `METRIC_CODES` | not registered (`validate_code` would reject them) | **MISSING** | writer refuses them (fail closed) | register both codes |
+| 2 `Metric.value` for INCONCLUSIVE | `value: DecimalAsString` is required; no `inconclusive_reason` | **PARTIAL** | an INCONCLUSIVE BOOL metric must carry a fake value | `value: ... | None` + `inconclusive_reason` (same as CCR-003/5) |
+| 3 Credit-Risk finding codes | `FINDING_CODES` has none of `KYC_IDENTITY_MISMATCH`, `KYC_IDENTITY_POSSIBLE`, `UDYAM_INVALID`, `BUREAU_MISSING_THIN_FILE`, `BUREAU_STALE`, `RISK_INCONCLUSIVE` | **MISSING** | every Credit-Risk finding would be rejected at construction | register the 6 codes |
+| 3 Evidence rule for identity findings | the T-id rule applies to `agent == FRAUD` only; F-id findings from other agents are allowed | **OK** | identity findings citing F ids validate | none (keep as is) |
+| 3 `min_distinct_docs` for `KYC_IDENTITY_MISMATCH` | no per-code evidence metadata | **MISSING** (optional) | enforced in my own tests instead | optional; fine to leave to agent tests |
+| 3 `Finding.params` | `dict[str, str | int]` (no `bool`) | **DIFFERENT** | my params are str/int only: no change needed | none |
+| 4 case read model (`case_version`, created/updated, `synthetic`, current run) | `CaseState` is the orchestrator's graph state; no type carries the current `case_version` | **MISSING** | the API's case list/detail and the stale-approval check need it; my local `CaseSummary` stays | a `CaseRecord`/`CaseSummary` read model (or a store repository type) |
+| 4 `CaseStatus` values | `DRAFT, UPLOADED, QUEUED, RUNNING, INTERRUPTED, NEEDS_DOCS, AGENT_FAILED, AWAITING_APPROVAL, APPROVED, REJECTED, SENT_BACK` | **DIFFERENT** | my local enum (`ANALYSING`, `AWAITING_REVIEW`, `FAILED`) must switch to these; UI labels and OpenAPI change | none: I adapt at v1.0; ask only for an allowed-actions-per-status table |
+| 4 `LoanProposal` | has `proposal_hash`, `scenarios`, `rate_bps`, `binding_constraint` (REQUESTED / POLICY_CAP / DSCR_CAPACITY) | **PARTIAL** | no `risk_grade` used for pricing; `ProposalScenario` has no label | add `risk_grade`; optional `label` on scenarios |
+| 4 `CamVersion` / `CamSentence` | `cam_hash`, `version_no`, `deleted_count`, sentences with `claim_ids`, `ev_ids`, `rendered_text` | **PARTIAL** | no section heading, no per-sentence status, no `limitations` (thin-file, structure-only GSTIN check) | add `section`, `limitations` (sentence status optional: `deleted_count` covers the count) |
+| 4 `Objection` | `answer_text`, `answered_by`, `answered_at` present; HARD can never be `CLEARED` | **PARTIAL** | no human-readable `text`/summary field (the UI must show what the objection says); no validator that `CLEARED` needs the three answer fields; statuses are OPEN/CLEARED/SUPERSEDED (an answered OVERRIDABLE objection = `CLEARED`) | add `summary`; add the CLEARED -> answer-fields validator |
+| 4 `PolicyResult` | `outcome`, `kind`, `input_ev_ids`, `value_shown` | **PARTIAL** | no threshold text for the UI | optional `threshold_shown` |
+| 4 `Decision` | stored record incl. `officer_id`, binding values, `idem_key`, reason required for REJECT/SEND_BACK | **PARTIAL** | no request type without the officer field, no `decided_by_role`; my API keeps its own body model (officer from the token) | optional: `decided_by_role`; the request split can stay API-local |
+| 4 `Role` | `officer, analyst, admin` | **OK** | matches my local enum | none |
+| 4 `UserPublic` / `AuthenticatedUser` | none | **MISSING** | users stay API-local until the store's users repository exists | decide where the user type lives (store vs contracts) |
+| 5 error catalogue | `ErrorMeta(code, message, http_status, retryable)`; only `E-DEC-001..004` | **PARTIAL** | no `message_key`; no `E-AUTH-*`, `E-API-*`, `E-SYS-*`, `E-API-008`, `E-DEC-005`; my local table (21 codes) stays and must not contradict the 4 shared codes (it does not: same status and retryable) | add the codes and `message_key` |
+| 6 `AuditEvent` | `seq, case_id, actor (required), action (free str), payload_json, prev_hash, hash, at` + frozen `compute_audit_hash` | **PARTIAL** | `action` is free text (no enum); `actor` is required, so a failed login by an unknown user needs a convention (proposal: `"anonymous"`); my typed fields go into `payload_json`; my DEV audit chain should switch to `compute_audit_hash` | add an `AuditAction` enum; confirm the `actor` convention |
+| 8 parsed docs for identity and bureau | `KycPack`, `UdyamRecord`, `BureauReport` carry **only** `case_id, doc_id, ev_ids`; `LoanApplication` has `applicant_identifiers: tuple[str, ...]` | **MISSING** | the Credit-Risk agent cannot run any KYC/Udyam check or bureau factor: no name, PAN, GSTIN, Udyam number, enterprise class, report date, bureau score, DPD buckets, utilisation, enquiries, history months, date of commencement | Hansika's CCR-001 must add these fields (CCR-004 item 8 list); **highest-impact gap for Week 2** |
+| 8 `CaseReader` reads | kyc_packs, udyam_records, bureau_reports, loan_applications, metrics, findings, objections | **OK** (methods) | the agent can read everything once the types have fields | none |
+| 8 lifecycle signatures, users repository | not in contracts (store/orchestrator) | **OPEN** | dev services stay until Week 2 | Nikhil to publish with the store |
+| 9 `UntrustedText` | none | **MISSING** | my API keeps its local `x-untrusted` marker | optional for v1.0 |
+| 11 CCR-003 alignment | v0.1 did not pre-apply CCR-003 (`period` is a plain `str`, no `MONTHS` unit, no `None` value) | **DIFFERENT** | scorecard facts `MONTHS_COVERED`, vintage and history months have no unit (`DAYS` only) | add `MONTHS` (CCR-003/5) or confirm months travel as COUNT |
+| ids | `CaseId` etc. = `^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$`; `EvidenceId` format identical to mine | **DIFFERENT** / **OK** | my API path pattern `^[A-Za-z0-9-]{1,64}$` is stricter than the contract (no `.`/`_`, allows 1-2 chars) | none: I adopt the contract pattern at v1.0 |
+| enums `Severity`, `BlockerClass`, `DecisionKind`, `AgentName`, `FactBasis`, `AgentStatus` | present, same values as my local copies | **OK** | swap local enums for contract imports at v1.0 | none |
+
+### 10.2 What I change on my side at v1.0 (Sun 6 Dec), whatever Nikhil decides
+1. Import `Role`, `Severity`, `BlockerClass`, `DecisionKind`, `CaseStatus` from contracts; remap UI status labels; regenerate OpenAPI + TS types.
+2. Adopt the contract id pattern for path parameters.
+3. Map the API's error table onto `ERROR_CATALOGUE` for the shared `E-DEC-*` codes (same status/retryable already).
+4. DEV audit chain: use `contracts.audit.compute_audit_hash`.
+5. `ScoreResult` -> `RiskAssessment` adapter only if item 1 is accepted; otherwise keep `ScoreResult` local and report it in `AgentOutput.missing`.
+6. Credit-Risk stub against `AgentOutput` (now possible: the type exists in v0.1).
+
+### 10.3 Top asks for v1.0, in priority order
+1. Fields on `KycPack`, `UdyamRecord`, `BureauReport`, `LoanApplication` (with Hansika, CCR-001).
+2. `RiskAssessment` + `AgentOutput.risk_assessment` + reader/writer methods; the 6 finding codes; `BOOL` unit and the 2 metric codes.
+3. A case read model carrying `case_version`; `Objection.summary`.
+4. Error codes `E-AUTH-*`, `E-API-*`, `E-SYS-*`, `E-API-008`, `E-DEC-005`; `AuditAction` enum.
 
 ## Nikhil's decision (accepted / changed / rejected) and date
 _Pending._
