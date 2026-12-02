@@ -11,26 +11,36 @@ from saakshya.store.db import MigrationError, connect, migrate
 pytestmark = pytest.mark.unit
 
 
-def test_migrate_applies_0001_and_records_version() -> None:
+def test_migrate_applies_all_migrations_and_records_version() -> None:
     connection = connect(":memory:")
     version = migrate(connection)
-    assert version == 1
+    assert version == 2
     tables = {
         row["name"]
         for row in connection.execute(
             "SELECT name FROM sqlite_master WHERE type = 'table'"
         ).fetchall()
     }
-    assert {"cases", "runs", "documents", "evidence", "findings", "audit_log"} <= tables
+    assert {
+        "cases",
+        "runs",
+        "documents",
+        "evidence",
+        "findings",
+        "audit_log",
+        "jobs",
+        "decisions",
+        "ledger_drafts",
+    } <= tables
 
 
 def test_migrate_is_idempotent() -> None:
     connection = connect(":memory:")
     migrate(connection)
     version_again = migrate(connection)
-    assert version_again == 1
+    assert version_again == 2
     rows = connection.execute("SELECT COUNT(*) AS n FROM schema_version").fetchone()
-    assert rows["n"] == 1
+    assert rows["n"] == 2
 
 
 def test_migrate_refuses_unknown_future_schema_version() -> None:

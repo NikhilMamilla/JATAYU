@@ -1,18 +1,11 @@
 """The synchronous store lifecycle functions named in CCR-003/CCR-004 decisions item B8
-(`docs/contracts/decisions/CCR-003-004-decisions.md`), scoped to Task B (W1-07 part 1):
+(`docs/contracts/decisions/CCR-003-004-decisions.md`): `create_case`, `register_document`,
+`start_run`, `get_status`, `list_cases`, `get_review_packet`, `answer_objection`,
+`submit_decision`, `list_audit`, `verify_audit_chain`, `audit_auth_event`.
 
-Implemented here: `create_case`, `register_document`, `start_run`, `get_status`, `list_cases`,
-`get_review_packet`, `answer_objection`, `list_audit`, `verify_audit_chain`, `audit_auth_event`.
-
-Deliberately NOT implemented here (out of scope for this pass; see each function's own
-docstring for the exact gap, not silently filled):
-
-- `submit_decision` — needs `finalize_decision`, the approval invariant (store/decisions.py),
-  which Task B explicitly excludes. `DecisionRequest`/`Decision` exist in contracts already;
-  this file adds no decision-writing path at all yet.
-- `start_run`'s job-queue half — `enqueue()` (store/jobs.py) is also explicitly excluded.
-  `start_run` creates the run row and moves the case to `QUEUED`, but nothing will ever pick
-  that job up until the queue exists.
+`start_run` now enqueues a job (`store/jobs.py`, W1-07 part 2); `submit_decision` now calls
+`store.decisions.finalize_decision`, the approval invariant — both were explicitly out of scope
+in the prior session and are complete as of this one.
 
 Owner: Nikhil. Allowed imports: contracts, stdlib only.
 """
@@ -24,13 +17,15 @@ import uuid
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
 from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import CaseStatus, ObjectionStatus
 from saakshya.contracts.ids import CaseId, ObjectionId
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.ports import Clock
 from saakshya.contracts.review import BlockingSummary, ReviewPacket
-from saakshya.store import audit_chain, db
+from saakshya.store import audit_chain, db, jobs
+from saakshya.store import decisions as decisions_core
 from saakshya.store.repos import (
     audit_log,
     cam_versions,
@@ -120,14 +115,10 @@ def start_run(
     *,
     request_id: str,
     actor_user_id: str | None = None,
+    max_job_attempts: int = 5,
 ) -> CaseRecord:
-    """Create the next run row and move the case to `QUEUED`.
-
-    GAP, not invented: this does NOT enqueue a job. `store/jobs.py` (W1-07 part 2) is out of
-    scope for this pass, so nothing will claim this run until that queue exists. A caller that
-    needs the full "start a run" behaviour (enqueue + eventual `RUNNING`) cannot get it from
-    this function yet.
-    """
+    """Create the next run row, enqueue its job (`config/app.yaml`'s `worker.max_job_attempts`,
+    default 5, matching the shipped value), and move the case to `QUEUED`."""
     at = clock.now()
     with db.transaction(conn):
         existing = cases.get_case(conn, case_id)
@@ -143,6 +134,9 @@ def start_run(
             status="QUEUED",
             policy_hash=None,  # not known until the Policy node runs (W1-09)
             at=at,
+        )
+        jobs.enqueue(
+            conn, case_id=case_id, run_no=next_run_no, max_attempts=max_job_attempts, at=at
         )
         record = cases.update_case_status(
             conn, case_id=case_id, status=CaseStatus.QUEUED, current_run_no=next_run_no, at=at
@@ -241,6 +235,21 @@ def answer_objection(
             at=at,
         )
     return updated
+
+
+def submit_decision(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    request: DecisionRequest,
+    actor_user_id: str,
+    *,
+    request_id: str,
+) -> Decision:
+    """Calls `store.decisions.finalize_decision`, the approval invariant. See that module for
+    the full rule set and its error-code mapping."""
+    return decisions_core.finalize_decision(
+        conn, clock, request, actor_user_id=actor_user_id, request_id=request_id
+    )
 
 
 def list_audit(
