@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "formula_id": {
+      "const": "EMI_AMORT",
+      "default": "EMI_AMORT",
+      "title": "Formula Id",
+      "type": "string"
+    },
+    "principal_paise": {
+      "exclusiveMinimum": 0,
+      "title": "Principal Paise",
+      "type": "integer"
+    },
+    "rate_bps": {
+      "minimum": 0,
+      "title": "Rate Bps",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tenure_months": {
+      "minimum": 1,
+      "title": "Tenure Months",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "principal_paise",
+    "rate_bps",
+    "tenure_months"
+  ],
+  "title": "EmiAmortReq",
+  "type": "object"
+}

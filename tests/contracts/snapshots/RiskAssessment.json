@@ -1,0 +1,263 @@
+{
+  "$defs": {
+    "AgentName": {
+      "description": "Which agent produced or owns a record. architecture.md 11; master.md 7.2 #3.",
+      "enum": [
+        "intake",
+        "cash_flow",
+        "fraud",
+        "credit_risk",
+        "policy",
+        "structuring",
+        "challenger",
+        "cam_writer",
+        "orchestrator"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "FactBasis": {
+      "description": "How a record was derived. architecture.md 5.4: a CALCULATED record needs formula_id and\ninput evidence; an LLM-authored record may never carry OBSERVED or CALCULATED.",
+      "enum": [
+        "OBSERVED",
+        "CALCULATED",
+        "INFERRED",
+        "RISK_INDICATOR",
+        "MISSING",
+        "CONTRADICTION",
+        "RECOMMENDATION"
+      ],
+      "title": "FactBasis",
+      "type": "string"
+    },
+    "RiskCap": {
+      "additionalProperties": false,
+      "description": "A knock-out that capped the grade. Producer: the Credit-Risk agent's scoring engine.",
+      "properties": {
+        "cap_code": {
+          "minLength": 1,
+          "title": "Cap Code",
+          "type": "string"
+        },
+        "capped_at": {
+          "$ref": "#/$defs/RiskGrade"
+        },
+        "finding_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cap_code",
+        "capped_at"
+      ],
+      "title": "RiskCap",
+      "type": "object"
+    },
+    "RiskFactorResult": {
+      "additionalProperties": false,
+      "description": "One scorecard factor's contribution. Producer: the Credit-Risk agent's scoring engine.",
+      "properties": {
+        "band_label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band Label"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "fact_code": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+          "title": "Fact Code",
+          "type": "string"
+        },
+        "factor_code": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+          "title": "Factor Code",
+          "type": "string"
+        },
+        "max_points": {
+          "exclusiveMinimum": 0,
+          "title": "Max Points",
+          "type": "integer"
+        },
+        "observed_text": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed Text"
+        },
+        "points": {
+          "minimum": 0,
+          "title": "Points",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RiskFactorStatus"
+        }
+      },
+      "required": [
+        "factor_code",
+        "fact_code",
+        "points",
+        "max_points",
+        "status"
+      ],
+      "title": "RiskFactorResult",
+      "type": "object"
+    },
+    "RiskFactorStatus": {
+      "enum": [
+        "OK",
+        "MISSING"
+      ],
+      "title": "RiskFactorStatus",
+      "type": "string"
+    },
+    "RiskGrade": {
+      "description": "Ordered best to worst; `INCONCLUSIVE` is not a grade.",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "INCONCLUSIVE"
+      ],
+      "title": "RiskGrade",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The Credit-Risk agent's grade for one run. Producer: the Credit-Risk agent. Consumer:\nPolicy, Structuring, the CAM claim builder, the API review packet.",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/AgentName",
+      "default": "credit_risk"
+    },
+    "basis": {
+      "$ref": "#/$defs/FactBasis",
+      "default": "CALCULATED"
+    },
+    "caps_applied": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RiskCap"
+      },
+      "title": "Caps Applied",
+      "type": "array"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "factors": {
+      "items": {
+        "$ref": "#/$defs/RiskFactorResult"
+      },
+      "minItems": 1,
+      "title": "Factors",
+      "type": "array"
+    },
+    "grade": {
+      "$ref": "#/$defs/RiskGrade"
+    },
+    "max_points": {
+      "exclusiveMinimum": 0,
+      "title": "Max Points",
+      "type": "integer"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "score_points": {
+      "minimum": 0,
+      "title": "Score Points",
+      "type": "integer"
+    },
+    "scorecard_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Scorecard Hash",
+      "type": "string"
+    },
+    "scorecard_id": {
+      "minLength": 1,
+      "title": "Scorecard Id",
+      "type": "string"
+    },
+    "scorecard_version": {
+      "minLength": 1,
+      "title": "Scorecard Version",
+      "type": "string"
+    },
+    "scored_weight_pct": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Scored Weight Pct",
+      "type": "integer"
+    },
+    "thin_file": {
+      "title": "Thin File",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "case_id",
+    "run_no",
+    "grade",
+    "score_points",
+    "max_points",
+    "scored_weight_pct",
+    "thin_file",
+    "scorecard_id",
+    "scorecard_version",
+    "scorecard_hash",
+    "factors"
+  ],
+  "title": "RiskAssessment",
+  "type": "object"
+}

@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "RelatedPerson": {
+      "additionalProperties": false,
+      "description": "CCR-003 item 3.6: one related party named in a `KycPack`.",
+      "properties": {
+        "ev_id": {
+          "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+          "title": "Ev Id",
+          "type": "string"
+        },
+        "party_key": {
+          "minLength": 1,
+          "title": "Party Key",
+          "type": "string"
+        },
+        "role": {
+          "enum": [
+            "DIRECTOR",
+            "PROMOTER",
+            "PARTNER",
+            "PROPRIETOR",
+            "GROUP_ENTITY",
+            "GUARANTOR"
+          ],
+          "title": "Role",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "party_key",
+        "role",
+        "ev_id"
+      ],
+      "title": "RelatedPerson",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "CCR-003 item 3.6 (`related_persons`) plus the PROVISIONAL identity fields from CCR-004\ndecisions B8 (name, PAN, date of birth/incorporation). Producer: ingestion (KYC parser).",
+  "properties": {
+    "date_of_birth_or_incorporation": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Date Of Birth Or Incorporation"
+    },
+    "field_ev_ids": {
+      "additionalProperties": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Field Ev Ids",
+      "type": "object"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "pan": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pan"
+    },
+    "related_persons": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/RelatedPerson"
+      },
+      "title": "Related Persons",
+      "type": "array"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "title": "KycPack",
+  "type": "object"
+}

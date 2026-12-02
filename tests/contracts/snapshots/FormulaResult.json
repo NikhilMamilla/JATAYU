@@ -1,0 +1,70 @@
+{
+  "additionalProperties": false,
+  "description": "One `FormulaPort.calc` result. `INCONCLUSIVE` always has `value_text=None` and a\n`reason` \u2014 never 0, never infinity.",
+  "properties": {
+    "formula_id": {
+      "minLength": 1,
+      "title": "Formula Id",
+      "type": "string"
+    },
+    "formula_version": {
+      "minimum": 1,
+      "title": "Formula Version",
+      "type": "integer"
+    },
+    "reason": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "OK",
+        "INCONCLUSIVE"
+      ],
+      "title": "Status",
+      "type": "string"
+    },
+    "unit": {
+      "enum": [
+        "PAISE",
+        "RATIO",
+        "BPS"
+      ],
+      "title": "Unit",
+      "type": "string"
+    },
+    "value_text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Value Text"
+    }
+  },
+  "required": [
+    "formula_id",
+    "formula_version",
+    "status",
+    "unit"
+  ],
+  "title": "FormulaResult",
+  "type": "object"
+}
