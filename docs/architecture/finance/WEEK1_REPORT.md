@@ -1,8 +1,8 @@
 # Week 1 report (DRAFT): Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
 **Status: DRAFT.** Week 1 items still NOT done:
 1. ~~the contracts v0.1 gap list~~: DONE 2 Dec 2026 (CCR-003 section 14);
-2. the adaptation of the temporary types (`kernel/finance/_temp_types.py`) and the local `FormulaResult` to the contract types: waits for contracts v1.0;
-3. the Cash-Flow and Fraud agent stubs: wait for the contract `AgentOutput` and the agent harness.
+2. the adaptation of the temporary types (`kernel/finance/_temp_types.py`) and the local `FormulaResult` to the contract types: adapter DONE against v0.1 on 2 Dec 2026 (`kernel/finance/contract_adapter.py`); deleting `_temp_types.py` and the local `FormulaResult` waits for contracts v1.0;
+3. ~~the Cash-Flow and Fraud agent stubs~~: DONE against v0.1 on 2 Dec 2026 (`agents/*/agent.py`, `IS_STUB = True`); not yet run through the agent harness, which is not published.
 Nikhil's CCR-003 decisions are also pending. The report becomes final when these are done.
 Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); all work so far was done on 1 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written 1 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
@@ -38,11 +38,11 @@ Not implemented yet (by plan): EMI detection, month-end spike ratio, DSCR family
 ## 3. Tests
 | | Count |
 |---|---|
-| Written and executed in `make check` | **345** (327 finance, 15 benchmarks, 3 scaffold) |
-| Passed | 345 |
+| Written and executed in `make check` | **361** (337 finance, 15 benchmarks, 4 Cash-Flow stub, 5 Fraud stub; re-counted 2 Dec 2026) |
+| Passed | 361 |
 | Failed | 0 (one intermittent failure found and fixed on 1 Dec 2026, see section 6) |
 | Skipped | 0 |
-| Coverage | **100 % line and branch** on all 11 `kernel/finance` modules (857 statements, 254 branches) and on `benchmarks/accuracy/scoring.py` (233 statements, 56 branches) |
+| Coverage | **100 % line and branch** on all 12 `kernel/finance` modules (894 statements, 264 branches), both agent stubs (58 statements, 6 branches) and `benchmarks/accuracy/scoring.py` (233 statements, 56 branches) |
 | Stability | full unit suite green 6 times in a row after the fix |
 Types of tests: hand-derived golden values (every worked example in the design notes), boundaries, invalid inputs, hostile narrations (NUL, newline, zero-width, look-alike letters, 100,000 characters), false-friend traps, Hypothesis properties (inverse EMI guarantees, shuffle invariance, partition sums, determinism), an independent month-by-month repayment oracle for EMIs, and static guards (no `float`; no `random`/`time`/`pandas`/`now()` in `kernel/finance` and `kernel/recon`).
 
@@ -81,7 +81,7 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 ## 8. Risks and blockers
 | Risk / blocker | Impact | Mitigation |
 |---|---|---|
-| **Contracts v0.1/v1.0 not published** (as of 1 Dec 2026) | v0.1 gap list, contract adapter and agent stubs blocked | calculators built on local stand-ins that follow CCR-003; thin adapter planned |
+| **Contracts v1.0 not published** (v0.1 merged 2 Dec 2026) | `_temp_types.py` cannot be deleted; several metric and finding codes cannot be written (CCR-003 14.3) | adapter from v0.1 types written (2 Dec); agents report what they cannot do in `AgentOutput.missing`, never a made-up value |
 | No fixtures / labels yet | detectors cannot be tuned; benchmark cannot run | design and tests use hand-built cases; tuning only on dev seeds when they arrive |
 | ISSUE-1 undecided | circular-trading detection may be limited to 2-hop | limitation finding designed; do not build multi-hop on data that cannot contain cycles |
 | Same-author test corpora (F3, F4) | optimistic precision/recall | re-measure on the generator's names and narrations |
@@ -89,7 +89,7 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 | C: drive nearly full (Docker data moved to D:) | builds could fail again | keep C: above about 20 GB |
 
 ## 9. Integration status
-Compatible with contracts: **none yet** (v0.1 not published). Kernel code compiles under mypy strict, keeps every import-linter contract and the no-float rule. Agent harness (`orchestrator/harness.py`) not published, so stubs were not run through it.
+Compatible with contracts: **v0.1** (2 Dec 2026): `kernel/finance/contract_adapter.py` reads contract `Transaction` / `BankStatement`; both agent stubs return a contract-valid `AgentOutput` and have the `AgentFn` signature. Kernel code compiles under mypy strict, keeps every import-linter contract and the no-float rule. Agent harness (`orchestrator/harness.py`) not published, so stubs were not run through it.
 
 ## 10. Git status
 Branch `feat/sathwik-finance-fraud`; working tree clean after the last commit. Commits this week (oldest first):
