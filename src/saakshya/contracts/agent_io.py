@@ -26,9 +26,9 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Self
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.findings import Finding
@@ -36,6 +36,7 @@ from saakshya.contracts.ids import CaseId, RunId
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
+from saakshya.contracts.risk import RiskAssessment
 
 if TYPE_CHECKING:
     from saakshya.contracts.ports import (
@@ -135,6 +136,13 @@ class AgentOutput(BaseModel):
     errors: tuple[AgentError, ...] = ()
     llm_calls: tuple[LLMCallRecord, ...] = ()
     duration_ms: int = Field(ge=0)
+    risk_assessment: RiskAssessment | None = None
+
+    @model_validator(mode="after")
+    def _risk_assessment_only_for_credit_risk(self) -> Self:
+        if self.risk_assessment is not None and self.agent != AgentName.CREDIT_RISK:
+            raise ValueError("risk_assessment is set only when agent is CREDIT_RISK")
+        return self
 
 
 @dataclass(frozen=True)
