@@ -116,6 +116,42 @@ hash mismatch fails closed; idempotency (run twice, same records).
 contract-valid `AgentOutput` with `status=ok` and **no** fabricated findings or assessment; test that it validates and never touches
 `ctx.llm`. **BLOCKED** until `AgentOutput` exists in contracts (v0.1 not published on 1 Dec).
 
+## 8. Fact-building table (against contracts 0.2.2, written Wed 2 Dec 2026)
+Every scorecard fact (`kernel/scoring/schema.py` `KNOWN_FACTS`) and the identity inputs, with the exact contract field it is built
+from. Sources read: `contracts/parsed.py` (PROVISIONAL bureau/KYC/Udyam/application fields, decision B8), `contracts/metrics.py`,
+`contracts/codes.py` `METRIC_CODES`, `contracts/findings.py`, `contracts/ports.py` `CaseReader`. **No field is guessed: a fact without
+a source today is marked NO SOURCE and is listed in CCR-004 section 12 (addendum for Nikhil).** Hansika's parser decisions (Thu noon)
+may rename PROVISIONAL fields; any change there is handled as a change request.
+
+| # | Scorecard fact | Unit | Built from (contract field) | Evidence ids cited | Missing when | Status |
+|---|---|---|---|---|---|---|
+| 1 | `BUREAU_SCORE` | integer | `BureauReport.bureau_score` (`None` = "no history") | `BureauReport.field_ev_ids["bureau_score"]` (key convention: addendum A3) | no `BureauReport`, or `bureau_score is None` | OK (PROVISIONAL field) |
+| 2 | `BUREAU_HISTORY_MONTHS` | months | **NO SOURCE**: `BureauReport` has no history length or oldest-account date | - | always, today | **GAP A1** |
+| 3 | `BUREAU_DPD30_12M` | count | `BureauReport.dpd_12m_count`, **if** it counts 30+ days past due | `field_ev_ids["dpd_12m_count"]` | field `None` | **AMBIGUOUS A2** (threshold not defined) |
+| 4 | `BUREAU_DPD90_24M` | count | `BureauReport.dpd_24m_count`, **if** it counts 90+ days past due | `field_ev_ids["dpd_24m_count"]` | field `None` | **AMBIGUOUS A2** |
+| 5 | `BUREAU_UTILISATION_BP` | bp | `BureauReport.utilisation_bp` (0..10000) | `field_ev_ids["utilisation_bp"]` | field `None` | OK (PROVISIONAL) |
+| 6 | `BUREAU_ENQUIRIES_6M` | count | `BureauReport.enquiries_6m_count` | `field_ev_ids["enquiries_6m_count"]` | field `None` | OK (PROVISIONAL) |
+| 7 | `VINTAGE_MONTHS` | months | `LoanApplication.date_of_commencement` and `ctx.clock.now()` (full calendar months, computed by a pure helper in `kernel/scoring`) | `LoanApplication.field_ev_ids["date_of_commencement"]` | no application, or field `None` | OK (PROVISIONAL); confirm commencement, not incorporation (A8) |
+| 8 | `ABB` | paise | `Metric` code `ABB`, unit `PAISE`, written by `CASH_FLOW` | `Metric.input_ev_ids` | no metric, or `status == INCONCLUSIVE` | OK; one value per run? (A9) |
+| 9 | `BOUNCE_COUNT` | count | `Metric` code `BOUNCE_COUNT`, unit `COUNT` (`CASH_FLOW`) | `Metric.input_ev_ids` | as above | OK (A9) |
+| 10 | `CASH_DEPOSIT_SHARE` | bp | `Metric` code `CASH_DEPOSIT_SHARE`, unit `BPS` (`CASH_FLOW`) | `Metric.input_ev_ids` | as above | OK (A9) |
+| 11 | `MONTHS_COVERED` | months | `Metric` code `MONTHS_COVERED`, unit `MONTHS` (`CASH_FLOW`) | `Metric.input_ev_ids` | as above | OK (A9) |
+| 12 | `DSCR` | ratio (4 dp) | `Metric` code `DSCR`, unit `RATIO` (`CASH_FLOW`); **never** `DSCR_BANK_PROXY`; not `DSCR_PROFORMA` (written by Structuring, which runs after Credit Risk) | `Metric.input_ev_ids` | as above (debt-free applicants: INCONCLUSIVE -> missing, 5 points, R4 P13) | OK (A9) |
+| 13 | `BANK_TO_GST_RATIO` | ratio (4 dp) | `Metric` code `BANK_TO_GST_RATIO`, unit `RATIO`, written by `FRAUD` | `Metric.input_ev_ids` | as above | **AMBIGUOUS A6** (several periods: which one) |
+| 14 | `FRAUD_CRITICAL_COUNT` | count | `CaseReader.findings()` with `agent == FRAUD`, `severity == CRITICAL`, `status == OPEN` | the counted findings' ids (for `RiskCap.finding_ids`) | never missing once the Fraud agent ran; missing if it failed (then INCONCLUSIVE) | OK; scope to confirm (A7) |
+| 15 | `FRAUD_HIGH_COUNT` | count | same, `severity == HIGH` | same | same | OK (A7) |
+| 16 | `KYC_MATCH` | 0/1 | this agent's identity checks (rows 17-20) | the compared fields' ev ids | a required name/PAN missing -> INCONCLUSIVE | OK |
+| 17 | identity: applicant name | text | `LoanApplication.applicant_name`, `KycPack.name`, `UdyamRecord.name`, `BureauReport.name` | each `field_ev_ids["name"]` / `["applicant_name"]` | any `None` -> that comparison skipped, listed | OK (PROVISIONAL); which `KycPack` is the applicant's (A4) |
+| 18 | identity: PAN | text | `LoanApplication.pan`, `KycPack.pan`, `UdyamRecord.pan`, `BureauReport.pan` | `field_ev_ids["pan"]` | as above | OK (PROVISIONAL) |
+| 19 | identity: GSTIN-embedded PAN | text | `LoanApplication.gstin` (structure check, no checksum) | `field_ev_ids["gstin"]` | field `None` | OK (PROVISIONAL) |
+| 20 | identity: dates | date | `KycPack.date_of_birth_or_incorporation`, `UdyamRecord.date_of_incorporation`, `LoanApplication.date_of_commencement` | `field_ev_ids[...]` | any `None` | OK; commencement and incorporation can legitimately differ (A8) |
+| 21 | `UDYAM_VALID` inputs | - | `UdyamRecord.registration_number`, `.name`, `.pan`, `.enterprise_class` | `UdyamRecord.field_ev_ids[...]` | no `UdyamRecord` -> `UDYAM_VALID` INCONCLUSIVE | OK (PROVISIONAL) |
+| 22 | thin-file switch | - | no `BureauReport`, or `bureau_score is None`, or history < 6 months | - | - | **blocked by A1** (today only the first two triggers can work) |
+| 23 | `BUREAU_STALE` | days | `BureauReport.report_date` and `ctx.clock.now()`, limit `scoring.bureau_stale_days` (`config/app.yaml`, 90) | `field_ev_ids["report_date"]` | field `None` | OK (PROVISIONAL) |
+
+**Consequence today:** with A1 open, every applicant with a bureau report would be scored on the standard card even with one month of
+history; the stub (section 6) therefore produces no assessment, and the real agent (Week 2) waits for A1-A3.
+
 ## 7. Open questions
 1. Nikhil: should a POSSIBLE name outcome set `KYC_MATCH` to 1 (current proposal, the officer resolves the objection) or leave it
    INCONCLUSIVE?
