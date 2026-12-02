@@ -44,3 +44,7 @@ _incoming/
 # Windows metadata (never commit)
 *:Zone.Identifier
 *Zone.Identifier
+
+# local working notes
+CLAUDE.md
+docs/ai-context/
