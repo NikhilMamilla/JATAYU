@@ -51,7 +51,7 @@ def render(deck: list[tuple[str, list[str]]]) -> None:
         bullets = [b for b in bullets if not b.startswith("[IMAGE:")]
         width_chars = 95
         if images:  # text in the left half, the image in the right half
-            width_chars = 44  # 44 chars at 15 pt Helvetica stay left of the image (checked with stringWidth)
+            width_chars = 44  # stays left of the image at 15 pt (checked with stringWidth)
             img_w = WIDTH / 2 - MARGIN
             img_h = img_w * 860 / 1366
             img_y = y - img_h + 10
