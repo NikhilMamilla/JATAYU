@@ -6,7 +6,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Environment: images build, `make doctor` matches team lock hash | DONE | `spikes/rishith/ENV.md`; hash `1c059808...8975e` |
 | Web image: node/npm versions recorded | DONE | node v26.13.1, npm 11.20.0 (`spikes/rishith/ENV.md`) |
 | CCR-004 (contracts for API, UI, scoring) | DONE: FINAL from requester side (1 Dec), awaiting Nikhil's decisions | `docs/contracts/requests/CCR-004-api-scoring.md`; aligned with Sathwik's CCR-003 (section 11) |
-| v0.1 gap list | BLOCKED (contracts v0.1 not published on any branch, 1 Dec) | section 10 of CCR-004; checklist ready |
+| v0.1 gap list | DONE (2 Dec) | CCR-004 section 10, against contracts v0.1 (`2bcf6c5`); top gap: KYC/Udyam/Bureau parsed types have no fields |
 | Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
 | API design note | DONE (1 Dec) | `docs/architecture/api/api_design.md`: catalogue, auth, envelope, idempotency, security, 44-row failure table, test plan, open questions |
 | API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; T-API-01..27 |
@@ -80,4 +80,5 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Date | Event | Commit |
 |---|---|---|
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
+| 2026-12-02 | contracts v0.1 merged into `integration` (PR #7, `2bcf6c5`); branch synced on Nikhil's request (`c8fd3c4`), `make check` 798 passed; gap list written | `c8fd3c4` (sync merge) |
 | 2026-12-01 | PR #4 merged into `integration` by Nikhil (`a0e904e`); branch synced with `git merge origin/integration` (brings Sathwik's PR #3); `make check` and web checks rerun green | `bb317d2` (sync merge) |
