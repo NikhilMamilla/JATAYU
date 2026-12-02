@@ -1,0 +1,7 @@
+# Spike-only override (does not touch docker/). Add as a third -f file.
+services:
+  ollama:
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "30m"

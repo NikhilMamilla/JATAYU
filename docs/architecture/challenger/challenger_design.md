@@ -1,0 +1,34 @@
+# Challenger design (Saket). Status: DESIGN only (stub marker exists)
+
+## 1. Proposed definition of CRITICAL (needs Nikhil's approval)
+An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) a CRITICAL-severity Fraud finding with transaction evidence; (c) an agent with status `failed`, or `inconclusive` on a mandatory metric (DSCR, reconciliation); (d) KYC identity mismatch (already HARD by decision B3); (e) confirmed tamper or hidden-instruction signal that affects a cited number. Everything else is at most HIGH.
+
+## 2. Layer 1: deterministic checklist (always runs; stable ids; ids double as objection codes)
+| id | trigger | severity | blocker | route to | must cite | test |
+|---|---|---|---|---|---|---|
+| CHK_POLICY_HARD | any HARD result FAIL/UNKNOWN | CRITICAL | HARD | policy/structuring | rule input ev ids | T-CHL-01 |
+| CHK_CRITICAL_FINDING | open finding severity CRITICAL | CRITICAL | HARD if tamper/KYC, else OVERRIDABLE | fraud | finding ev ids | T-CHL-02 |
+| CHK_AGENT_FAILED | agent status failed | CRITICAL | HARD (code AGENT_FAILED, no ev ids) | that agent | none | T-CHL-03 |
+| CHK_AGENT_INCONCLUSIVE | inconclusive on DSCR or recon | CRITICAL | HARD | that agent | metric ev ids | T-CHL-04 |
+| CHK_GST_MISSING | MISSING_FILING / reconciliation inconclusive | CRITICAL | OVERRIDABLE (arch. section 9 item 5) | fraud/intake | missing-evidence ids | T-CHL-05 |
+| CHK_FALLBACK_USED | any agent status fallback | LOW (visible) | OVERRIDABLE | n/a | llm call ids | T-CHL-06 |
+| CHK_MISSING_MONTHS | metric PARTIAL | MEDIUM | OVERRIDABLE | cash_flow | metric ev ids | T-CHL-07 |
+| CHK_STALE_BUREAU | BUREAU_AGE_DAYS > `challenger.stale_bureau_days` | MEDIUM | OVERRIDABLE | intake | bureau ev ids | T-CHL-08 |
+| CHK_NEAR_LIMIT | HARD rule observed within `challenger.near_limit_pct` of threshold (integer maths on paise/bp, not floats) | MEDIUM | OVERRIDABLE | policy | rule ev ids | T-CHL-09 |
+| CHK_CONTRADICTION | finding with basis CONTRADICTION | HIGH | OVERRIDABLE | fraud | finding ev ids | T-CHL-10 |
+| CHK_BINDING_NOT_REQUESTED | proposal binding constraint is not the requested amount | INFO | OVERRIDABLE | n/a | proposal id evidence | T-CHL-11 |
+
+## 3. Post-CAM checklist (D13, checklist only, no LLM)
+CAM coverage (every claim code needed for the recommendation present and cited); `deleted_count / total_candidate_sentences > cam.max_deleted_ratio_pct` gives `CHK_CAM_INSUFFICIENT_EVIDENCE` (HIGH, OVERRIDABLE); tripwire: any CAM number differing from the metric it cites (impossible by construction); open objections missing from the CAM.
+
+## 4. Layer 2: LLM critique (optional, large model)
+Inputs: claims and evidence ids only, never raw documents. Output schema `ChallengerCritique` = list of `{code, severity, ev_ids[], text}`. Post-processing: drop any objection whose ev_ids are not all in the supplied set (or empty); force `origin=LLM`, severity <= MEDIUM, `OVERRIDABLE`, basis INFERRED (CCR-002 item 5); de-duplicate against checklist objections (same code and ev set); keep at most 5. LLM down: checklist only.
+
+## 5. Loop control
+Max 2 rounds (`graph.max_challenger_rounds`). Unresolved objections stay OPEN, are printed in the CAM, and block approval per Nikhil's invariant (OPEN HARD always; OVERRIDABLE until answered).
+
+## 6. Objection ids
+Deterministic: hash of (case_id, run_no, code, sorted ev_ids, phase). Replays do not duplicate.
+
+## 7. Tests planned
+One per checklist row (trigger and non-trigger); near-limit boundary in integer maths; LLM objection with unknown ev id dropped; severity capped; dedupe; max 5; LLM down; post-CAM ratio boundary; ids stable across replays; hostile critique text.
