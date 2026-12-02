@@ -19,7 +19,7 @@ from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
-from saakshya.contracts.enums import CaseStatus, ObjectionStatus
+from saakshya.contracts.enums import AgentName, BlockerClass, CaseStatus, ObjectionStatus, Severity
 from saakshya.contracts.ids import CaseId, ObjectionId
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.ports import Clock
@@ -148,6 +148,114 @@ def start_run(
             actor_user_id=actor_user_id,
             case_id=case_id,
             run_no=next_run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def begin_run(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    run_no: int,
+    *,
+    policy_hash: str,
+    request_id: str,
+) -> CaseRecord:
+    """The orchestrator's first act on a claimed job (W1-09): pin this run's `policy_hash`
+    (D14), mark the run `RUNNING`, and move the case to `CaseStatus.RUNNING`."""
+    at = clock.now()
+    with db.transaction(conn):
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="RUNNING", at=at, policy_hash=policy_hash
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.RUNNING, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.CASE_STATUS_CHANGED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def reach_human_gate(
+    conn: sqlite3.Connection, clock: Clock, case_id: CaseId, run_no: int, *, request_id: str
+) -> CaseRecord:
+    """The graph's terminal, successful outcome (W1-09 brief): move the case to
+    `AWAITING_APPROVAL` and mark the run `SUCCEEDED`. The orchestrator never creates a ledger
+    draft or calls `finalize_decision` itself — this is as far as a run goes without a human."""
+    at = clock.now()
+    with db.transaction(conn):
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="SUCCEEDED", at=at, finished=True
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.AWAITING_APPROVAL, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_COMPLETED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def fail_run(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    run_no: int,
+    *,
+    failed_agent: AgentName,
+    request_id: str,
+) -> CaseRecord:
+    """A node reported `AgentStatus.FAILED` (architecture.md line 167's `guarded()`): write the
+    HARD `AGENT_FAILED` objection (D8 — a failed agent is never answerable away), mark the run
+    `FAILED`, and move the case to `CaseStatus.AGENT_FAILED`. `objection_id` is derived only
+    from `(case_id, run_no, failed_agent)`, so retried calls for the same run are idempotent
+    (`AgentWriter`/`insert_objection`'s own idempotency on the record's id)."""
+    at = clock.now()
+    with db.transaction(conn):
+        objections.insert_objection(
+            conn,
+            case_id,
+            run_no,
+            Objection(
+                objection_id=f"OBJ-AGENT-FAILED-{case_id}-{run_no}-{failed_agent.value}",
+                code="AGENT_FAILED",
+                severity=Severity.CRITICAL,
+                blocker_class=BlockerClass.HARD,
+                owner_agent=failed_agent,
+                raised_by=AgentName.ORCHESTRATOR,
+                summary=f"{failed_agent.value} agent failed during run {run_no}",
+                status=ObjectionStatus.OPEN,
+            ),
+            at=at,
+        )
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="FAILED", at=at, finished=True
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.AGENT_FAILED, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_FAILED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            subject_ref=failed_agent.value,
             request_id=request_id,
             at=at,
         )

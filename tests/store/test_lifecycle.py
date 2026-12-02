@@ -191,6 +191,70 @@ def test_start_run_enqueues_a_job(conn: sqlite3.Connection, clock: FakeClock) ->
     assert row["status"] == "QUEUED"
 
 
+def test_begin_run_pins_policy_hash_and_sets_running(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Begin Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    updated = lifecycle.begin_run(
+        conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3"
+    )
+    assert updated.status == CaseStatus.RUNNING
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "RUNNING"
+    assert run.policy_hash == "a" * 64
+
+
+def test_reach_human_gate_sets_awaiting_approval_and_finishes_run(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Gate Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    lifecycle.begin_run(conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3")
+    updated = lifecycle.reach_human_gate(conn, clock, case.case_id, 1, request_id="req-4")
+    assert updated.status == CaseStatus.AWAITING_APPROVAL
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "SUCCEEDED"
+    assert run.finished_at is not None
+    events = lifecycle.list_audit(conn, case.case_id)
+    assert events[0].action == AuditAction.RUN_COMPLETED
+
+
+def test_fail_run_writes_hard_objection_and_sets_agent_failed(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Fail Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    lifecycle.begin_run(conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3")
+    updated = lifecycle.fail_run(
+        conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-4"
+    )
+    assert updated.status == CaseStatus.AGENT_FAILED
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "FAILED"
+    objection = objections_repo.get_objection(
+        conn, "OBJ-AGENT-FAILED-" + case.case_id + "-1-cash_flow"
+    )
+    assert objection is not None
+    assert objection.blocker_class == BlockerClass.HARD
+    assert objection.status == ObjectionStatus.OPEN
+    # Idempotent: calling fail_run again for the same run does not duplicate the objection.
+    lifecycle.fail_run(
+        conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-5"
+    )
+    rows = conn.execute("SELECT COUNT(*) AS n FROM objections").fetchone()
+    assert rows["n"] == 1
+
+
 def test_submit_decision_calls_finalize_decision(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
