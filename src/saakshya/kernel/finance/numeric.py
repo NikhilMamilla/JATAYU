@@ -2,7 +2,7 @@
 
 Owner: Sathwik
 Allowed imports: the standard library only (``decimal``, ``dataclasses``, ``enum``, ``contextlib``).
-Status: IMPLEMENTED (Week 1, Tue 1 Dec 2026). Rounding modes are provisional until spike F1's verdict.
+Status: IMPLEMENTED (1 Dec 2026). Rounding modes are provisional until spike F1's verdict.
 
 Conventions
 - Money is ``int`` paise. Accepted magnitude is at most ``MAX_PAISE`` (10**15 paise = Rs 10 lakh crore).

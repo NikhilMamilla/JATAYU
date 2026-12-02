@@ -11,10 +11,10 @@ docker compose -f docker/docker-compose.yml run --rm dev python spikes/sathwik/<
 
 | Spike | Folder | Question | Status |
 |---|---|---|---|
-| F1 Decimal and paise | `f1_decimal/` | Do ints + Decimal give exact, repeatable money maths, and what rounding rules follow? | IN PROGRESS (part 1 on 1 Dec; inverse-formula grid needs `emi_amort`, Wed 2 Dec) |
-| F2 Cycle search | `f2_cycles/` | networkx `simple_cycles(length_bound=)` vs own budgeted DFS | PLANNED (Fri 4 Dec) |
-| F3 Fuzzy matching | `f3_party_match/` | difflib/token-set thresholds for EXACT/POSSIBLE | PLANNED |
-| F4 Narration rules | `f4_narration/` | precision/recall of regex rule lists, false-friend traps | PLANNED |
-| F5 Period maths | `f5_periods/` | Indian FY, quarters, QRMP, partial months | PLANNED (Fri 4 Dec) |
+| F1 Decimal and paise | `f1_decimal/` | Do ints + Decimal give exact, repeatable money maths, and what rounding rules follow? | DONE (parts 1 and 2) |
+| F2 Cycle search | `f2_cycles/` | networkx `simple_cycles(length_bound=)` vs own budgeted DFS | DONE: own DFS |
+| F3 Fuzzy matching | `f3_party_match/` | difflib/token-set thresholds for EXACT/POSSIBLE | DONE: v2 canonical names, EXACT = identical |
+| F4 Narration rules | `f4_narration/` | precision/recall of regex rule lists, false-friend traps | DONE: 144 strings, 7 rules |
+| F5 Period maths | `f5_periods/` | Indian FY, quarters, QRMP, partial months | DONE: `src/saakshya/kernel/finance/periods.py` (no spike folder needed) |
 
 Machine details: [ENV.md](ENV.md).

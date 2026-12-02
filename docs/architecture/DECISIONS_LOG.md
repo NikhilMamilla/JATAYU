@@ -1,0 +1,195 @@
+# Decisions Log
+
+New decisions made during Week 1 that are not already covered by D1–D17 in the approved
+architecture. Approved-decision changes are stop-and-ask; this log is for additions within
+already-delegated authority (`WEEK01_PLAN.md` §8).
+
+## 2026-12-01 — W1-04 contracts v0.1
+
+1. **`MetricStatus` has a single definition, in `contracts/enums.py`.** The master prompt
+   (`NIKHIL_WEEK01_MASTER.md` 7.2) mentions it both in `enums.py` (#3) and `money.py` (#2);
+   `enums.py` wins. `money.py` does not define or re-export it. (Nikhil's explicit instruction.)
+
+2. **`CaseId`/`DocId`/`RunId`/`JobId` format: standard UUID4 string, lowercase.** Neither the
+   architecture doc nor the master prompt specifies an exact format for these four — only
+   "strings with regex validation" — unlike `EvidenceId`, which is exact and architecture-mandated.
+   UUID was chosen as the simplest standard option requiring no new registry or sequence
+   generator. This is a v0.1 proposal, not an architecture decision; revisit if a human-readable
+   or prefixed form is wanted before v1.0 freeze.
+   **Superseded 2026-12-02 — see entry 27.**
+
+3. **`errors.py`'s `ERROR_CATALOGUE` is populated only with the four `E-DEC-*` codes the master
+   prompt actually names** (stale approval, open critical objection, role not allowed, duplicate
+   idempotency key). The other prefixes it lists (`E-UPL-*`, `E-PRS-*`, `E-ORC-*`, `E-STO-*`,
+   `E-LLM-*`, `E-POL-*`) are reserved namespaces with no concrete first member specified anywhere;
+   this was not invented. Add codes under those prefixes, with their owning task, as each area is
+   built (ingestion, orchestrator, store, LLM, policy).
+
+4. **`codes.py`'s `CLAIM_CODES` and `RULE_CODES` registries are empty; `OBJECTION_CODES` has only
+   `AGENT_FAILED`.** No starter list for claim or policy-rule codes exists anywhere in the
+   architecture or master prompt, and `AGENT_FAILED` is the only objection code the master names
+   explicitly (as the one "structural" code allowed without `ev_ids`). `validate_code` therefore
+   returns `False` for every other claim/rule/objection code until the owning teammate (Saket)
+   submits a CCR — fail-closed by design.
+
+5. **`parsed.py` fields are PROVISIONAL pending Hansika's CCR-001.** CCR-001 had not been
+   submitted (`docs/contracts/requests/` is empty) as of drafting. Per Nikhil's explicit
+   instruction, v0.1 does not wait for it: `parsed.py` is implemented from the master spec as
+   given, with every model's docstring marked "PROVISIONAL until CCR-001 and Hansika's parsers
+   are reviewed." Expect field changes in W1-05 once CCR-001 arrives.
+
+6. **`transactions.py`'s `Transaction` implements the master spec verbatim, not CCR-003's richer
+   proposal.** Compared field-by-field against `kernel/finance/_temp_types.BankTxn`/
+   `StatementMeta` and CCR-003 item 3.1 (Sathwik's), per Nikhil's explicit instruction. CCR-003
+   proposes a materially different shape: `amount_paise` + `direction` (CR/DR) instead of the
+   master's `debit_paise`/`credit_paise` split; `statement_id`/`account_holder_key`/
+   `account_no_hash` instead of `case_id`/`doc_id` directly on the row; `seq` (intra-day order),
+   `value_date`, raw `narration` alongside `narration_norm`, `counterparty_raw`, and
+   `instrument_ref`, none of which exist in the master's `Transaction`; a 10-value `channel`
+   literal (adds `ECS_NACH`, `CARD`, `INTERNAL`) vs. the master's 7-value enum; and no `txn_id`
+   field at all (CCR-003 identifies rows by `ev_id` + `seq`). CCR-003's own §15 ("Nikhil's
+   decision") is still marked "_Pending._" for every item, so none of this is pre-applied.
+   `TxnId` was added to `ids.py` (not in the master's explicit ids.py list, #1) because
+   `Transaction` needs it and nothing else defines it; given the same UUID treatment as
+   `CaseId`/`DocId`/`RunId`/`JobId`.
+
+7. **`agent_io.py`/`ports.py` are only partially implemented in this layer — a real sequencing
+   conflict, flagged rather than silently resolved.** The approved build order is "leaf files,
+   then evidence/documents/transactions, then agent_io/ports, then the rest" — placing agent_io/
+   ports *before* `metrics.py`, `findings.py`, `objections.py`, `messages.py`, `policy.py`.
+   But architecture.md 5.8's `AgentOutput` needs `findings[]: Finding`, `metrics[]: Metric`,
+   `objections[]: Objection`, `messages[]: AgentMessage`, and `ports.py`'s `CaseReader`/
+   `AgentWriter`/`PolicyEnginePort`/`FormulaPort` need those same types in their method
+   signatures — none of which exist yet in this order. Implemented now, with no forward
+   dependency: `agent_io.py`'s `Budget`, `AgentError`, `LLMCallRecord`, `AgentInput`; `ports.py`'s
+   `Clock` and `EvidenceResolver` (the latter needs only `Evidence`, already built). Deferred:
+   `AgentOutput`, `AgentContext`, `CaseReader`, `AgentWriter`, `LLMPort`, `PolicyEnginePort`,
+   `FormulaPort`, `AgentFn` — these need "the rest" to exist first, or the approved order needs
+   Nikhil's explicit override.
+
+8. **`max_wall_s` on `Budget` is `int` seconds, not `float`.** `test_no_float.py` forbids
+   `float` anywhere in `contracts/`/`kernel/`, not only in explicitly-money-named fields
+   (architecture.md 5.6's rule is blanket, matching existing config convention, e.g.
+   `config/app.yaml`'s `*_timeout_s: int` keys).
+
+9. **`LLMCallRecord`'s field list is a minimal, PROVISIONAL best effort.** No field list for it
+   is given anywhere beyond the type's name (master.md 7.2 #12). Fields chosen from the project's
+   own stated goals only (pinned model digest for deterministic replay, token/duration
+   accounting): `prompt_id`, `model_digest`, `tokens_in`, `tokens_out`, `duration_ms`.
+
+## 2026-12-01 — W1-04 build-order correction (Nikhil's decision)
+
+10. **The agent_io/ports sequencing conflict (entry 7) is resolved by reordering, not by
+    stubbing.** New order for the remainder of v0.1: (1) `metrics.py`, `findings.py`,
+    `objections.py`, `messages.py`, `policy.py` — these depend only on `ids`/`enums`/`money`/
+    `evidence`/`codes`, already built; (2) finish `agent_io.py`/`ports.py` completely
+    (`AgentOutput`, `AgentContext`, and every Protocol); (3) `proposal.py`, `cam.py`,
+    `decision.py`, `audit.py`, `state.py`. No placeholder types were used at any point.
+
+11. **`Finding.status` reuses `ObjectionStatus` (OPEN/CLEARED/SUPERSEDED).** The master lists a
+    `status` field on `Finding` (7.2 #9) but names no dedicated enum for it; a finding can be
+    superseded by a re-run the same way an objection can, so the existing enum was reused rather
+    than inventing a new one with no specified values.
+
+12. **Registry enforcement is asymmetric by design, not an oversight.** `Metric.code` and
+    `Finding.code` are validated against `METRIC_CODES`/`FINDING_CODES` (non-empty starter
+    lists, architecture.md 7.1: "codes are validated against a registry module"). `Objection.code`
+    and `PolicyRule.rule_id` are NOT validated the same way: `OBJECTION_CODES` has only one
+    structural entry and `RULE_CODES` is empty, so the same enforcement would reject every real
+    objection/rule until Saket's CCR. `OBJECTION_CODES` is instead used only inside `Objection`'s
+    own validator, to decide the `ev_ids` exemption — its intended use per `codes.py`'s own
+    docstring.
+
+13. **`Objection.answered_by` is a plain `str`, not `Role`.** The master names no type for this
+    field; `Role` is a vocabulary of roles (officer/analyst/admin), not an individual's identity,
+    so it would not actually identify who answered.
+
+14. **`Metric.period` is a plain `str` label** (e.g. `"2026-11"`, `"FY2026-27"`), not CCR-003
+    item 7's richer `Period` type (kind/start/end/label) — that CCR is not pre-applied. Revisit
+    once a `Period` contract is actually decided.
+
+## 2026-12-01 — W1-04 agent_io/ports completed
+
+15. **A second, narrower sequencing conflict found and resolved: `CaseReader.proposals()`.**
+    `LoanProposal` (proposal.py) does not exist yet — it is step 3, after agent_io/ports in the
+    reordered build. Every other read `CaseReader` names (`documents`, `transactions`, every
+    `parsed.py` type, `metrics`, `findings`, `objections`) is implemented. `proposals()` is
+    deferred, to be added once `proposal.py` exists, rather than invented with a placeholder
+    return type.
+
+16. **The `AgentContext`/`AgentFn` circular import is broken one-directionally, not with mutual
+    `TYPE_CHECKING` guards.** `agent_io.py`'s `AgentContext` needs `ports.py`'s Protocols
+    (`CaseReader`, `AgentWriter`, `Clock`, `LLMPort`, `EvidenceResolver`, `FormulaPort`,
+    `PolicyEnginePort`) only as type annotations — never introspected at runtime (it is a plain
+    `dataclass`, not a pydantic model) — so `agent_io.py` imports them under `TYPE_CHECKING`
+    only. `ports.py`'s `AgentFn` genuinely needs `agent_io.AgentContext`/`AgentInput`/
+    `AgentOutput` as a real `Callable[...]` alias, so `ports.py` imports `agent_io` directly.
+    One real edge, one type-only edge: no cycle, confirmed by `mypy --strict` (78 files) and
+    `lint-imports`.
+
+17. **`AgentContext` is a stdlib `dataclass`, not a pydantic `BaseModel`.** It aggregates
+    `Protocol` instances, which are structural/behavioural, not data to validate or serialise —
+    the same pattern `kernel/finance/_temp_types.py` uses for its own aggregate types.
+    "pydantic and the standard library only" permits this.
+
+18. **`LLMResult`'s field list is a minimal, PROVISIONAL best effort** (`text`, `call:
+    LLMCallRecord`), same reasoning as `LLMCallRecord` itself (entry 9): no field list is given
+    anywhere beyond the method's name and return type.
+
+19. **Every other `ports.py` method signature not given verbatim by the master (all of
+    `CaseReader`, `AgentWriter`, `PolicyEnginePort.evaluate`'s `facts` type,
+    `FormulaPort.compute`'s `inputs` type) is this module's own minimal design**, not an
+    architecture mandate, chosen to match the master's prose description with no more surface
+    area than the four record types (`Finding`/`Metric`/`Objection`/`AgentMessage`) and the
+    parsed-document types actually support today.
+
+## 2026-12-01 — W1-04 proposal, cam, decision, audit, state (step 3)
+
+20. **`LoanProposal.binding_constraint` is `Literal["REQUESTED", "POLICY_CAP",
+    "DSCR_CAPACITY"]`.** Not invented: architecture.md §7 names exactly these three
+    (Structuring: "amount = min(requested, cap, DSCR capacity)"). `ProposalScenario` has no
+    field list anywhere beyond "scenarios (max 3)"; it mirrors `LoanProposal`'s own comparable
+    numeric fields (minus `proposal_id`/`scenarios`/`proposal_hash`, to avoid recursion) —
+    PROVISIONAL, like `LLMCallRecord`/`LLMResult`.
+
+21. **`compute_proposal_hash`/`compute_cam_hash` share one scheme**: sorted-key canonical JSON
+    (`json.dumps(..., sort_keys=True, separators=(",", ":"), ensure_ascii=True)`), sha256 hex,
+    excluding the hash field itself regardless of its current value (so the same function both
+    computes and verifies). Tested for determinism, order-independence, and change-sensitivity.
+
+22. **`compute_audit_hash`'s algorithm is fully specified and frozen by a golden test**, as the
+    master requires: `sha256(utf8((prev_hash or "") + canonical_json(event_fields)))`.
+    `event_fields` must already be JSON-primitive (`str | int | bool | None`); this function does
+    not serialise `datetime` itself — callers pass `at` as an ISO-8601 string. Golden hex values
+    are in `tests/contracts/test_audit.py`, computed once in this session and hard-coded; any
+    future change to the algorithm, field order, or separators will break that test by design.
+
+23. **`Decision` enforces only the self-contained half of its master-stated rule.**
+    `reason_text` is required for REJECT/SEND_BACK (enforced here). "APPROVE with any cleared
+    OVERRIDABLE objection also requires `reason_text`" is NOT enforced here: `Decision` carries
+    no objections list, so this model cannot know whether one was cleared. This must be enforced
+    by the writer/store layer (W1-07) using the case's actual objections — not invented as an
+    extra field on `Decision` itself.
+
+24. **`Claim.confidence` reuses `Evidence.confidence_pct`'s 0..100 integer-percent convention.**
+    No type is given for "confidence" anywhere; this keeps one convention for "how sure" across
+    the two places it appears, rather than inventing a second one (e.g. a `Decimal` 0..1 ratio).
+
+25. **`CaseState.policy_hash` is required (not `Optional`), matching the master's literal field
+    list** (no `?` on it, unlike `reversal_of?` elsewhere), even though in practice an
+    early-run state (before the Policy node executes) will not yet have a policy hash. Flagged
+    as friction for W1-09 (orchestrator), not silently resolved by making the field optional
+    without being asked to.
+
+26. **22 of 22 `src/saakshya/contracts/` files from NIKHIL_WEEK01_MASTER.md 7.2 now exist.**
+    `__init__.py`'s `CONTRACT_VERSION` stays `"0.1.0"`; no v1.0 freeze was performed.
+
+## 2026-12-02 — W1-04 entity ids made readable (supersedes entry 2)
+
+27. **`CaseId`/`DocId`/`RunId`/`JobId`/`TxnId`/`MetricId`/`FindingId`/`ObjectionId`/`MsgId`/
+    `ProposalId`/`ClaimId`/`SentenceId`/`CamId`/`DecisionId` now share one readable, path-safe
+    pattern (`^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$`) instead of the UUID4 pattern from entry 2.**
+    Demo cases and fixtures need readable, deterministic ids (`CASE-A001`), and the API and UI
+    already use ids in that form — the UUID choice did not match what the rest of the system
+    was already doing. UUID strings still match the new pattern, so no existing valid id breaks.
+    `EvidenceId` is unaffected (architecture-mandated, exact format).
