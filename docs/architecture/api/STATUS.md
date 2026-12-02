@@ -42,7 +42,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec) | `credit_risk_design.md` section 8; 12 facts sourced, 1 NO SOURCE (history months), 2 ambiguous (DPD thresholds), 1 ambiguous (BANK_TO_GST period) |
 | CCR-004 addendum A (A1-A9) for the v1.0 freeze | DONE (2 Dec), due to Nikhil Fri 4 Dec 12:00 | CCR-004 section 12; MUST: A1 history months, A2 DPD thresholds, A3 `field_ev_ids` keys |
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
-| Credit-Risk agent stub | BLOCKED (needs contracts `AgentOutput`; v0.1 not published on 1 Dec) | design section 6 |
+| Credit-Risk agent stub | STUB, DONE (2 Dec, contracts 0.2.2) | `agents/credit_risk/agent.py` (`IS_STUB = True`); T-CR-01..06: AgentOutput schema round trip, nothing fabricated, no port touched (incl. `ctx.llm`); recheck after v1.0 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
 | SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
 | Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |

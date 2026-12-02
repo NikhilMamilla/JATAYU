@@ -114,7 +114,9 @@ hash mismatch fails closed; idempotency (run twice, same records).
 ## 6. Stub (after contracts v1.0, Sun 6 Dec)
 `agents/credit_risk/agent.py` with first line `# STUB: replaced in Week 2 by the real agent`, `IS_STUB = True`, returning a
 contract-valid `AgentOutput` with `status=ok` and **no** fabricated findings or assessment; test that it validates and never touches
-`ctx.llm`. **BLOCKED** until `AgentOutput` exists in contracts (v0.1 not published on 1 Dec).
+`ctx.llm`. **DONE (2 Dec, contracts 0.2.2)**: `agents/credit_risk/agent.py` (`IS_STUB = True`, `run` returns a
+contract-valid `AgentOutput` with `status=ok`, no findings/metrics/assessment, no writes, never reads `ctx`); tests
+`tests/credit_risk/test_stub.py` (T-CR-01..06, every port is a fail-on-touch spy). Re-check after the v1.0 freeze.
 
 ## 8. Fact-building table (against contracts 0.2.2, written Wed 2 Dec 2026)
 Every scorecard fact (`kernel/scoring/schema.py` `KNOWN_FACTS`) and the identity inputs, with the exact contract field it is built
