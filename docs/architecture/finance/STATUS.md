@@ -7,7 +7,7 @@ Last updated: 2 Dec 2026. Work recorded here was done on 1-2 Dec 2026, ahead of 
 |---|---|---|---|
 | Phase A: repo, branch, `make doctor`, `make check` | Tue 1 Dec | DONE | branch `feat/sathwik-finance-fraud`; doctor "ALL PINNED PACKAGES MATCH", `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`; check: ruff/mypy/import-linter green, 3 passed |
 | `spikes/sathwik/ENV.md` (machine + Docker GPU test) | Tue 1 Dec | DONE | GPU test works in Docker (RTX 3050 Ti, 4 GB VRAM) |
-| CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE (final from requester side; Nikhil's decisions PENDING) | `docs/contracts/requests/CCR-003-finance-recon.md`, items 1-19 |
+| CCR-003 (with ISSUE-1, ISSUE-2) | Tue 1 Dec 20:00; final Thu 3 Dec | DONE; DECIDED 2 Dec 2026 (all section-A items accepted or decided) | `docs/contracts/requests/CCR-003-finance-recon.md` items 1-19; decisions copied into section 15; new open needs N1-N4 in 15.1 |
 | `kernel/finance/numeric.py` | Wed 2 Dec | DONE | 100 % line and branch coverage (178 stmts, 58 branches) |
 | Spike F1 part 1 (float vs int/Decimal, `Decimal ** n` cost) | Wed 2 Dec | DONE (1 Dec 2026) | `spike_verdicts.md` F1: exact Fraction chosen for amortisation |
 | `emi_amort`, `max_principal_for_emi` + hand-verified tests | Wed 2 Dec | DONE | 161 finance tests passed; 100 % line+branch on numeric, amortisation, registry |
@@ -22,8 +22,10 @@ Last updated: 2 Dec 2026. Work recorded here was done on 1-2 Dec 2026, ahead of 
 | Spike F4 narration rules | Sun 6 Dec | DONE | 73 positive / 71 negative strings, 7 rules; 2 false matches recorded (`spike_verdicts.md` F4) |
 | Benchmark design | Sat 5 Dec | DONE | `docs/architecture/benchmarks/benchmark_design.md` v1.0 |
 | Benchmark scoring function | Sun 6 Dec | DONE | `benchmarks/accuracy/scoring.py`, T-SCORE-01..15, 100 % line+branch |
-| Adapt local types to contract types (v1.0 freeze) | Sun 6 Dec | PARTIAL (done against v0.1, 2 Dec 2026) | `kernel/finance/contract_adapter.py`, T-ADP-01..10, 100 % line+branch; ABB runs end-to-end on contract rows. `_temp_types.py` stays until v1.0 carries signed balances, an account key and `instrument_ref` (CCR-003 14.2 item 1) |
-| Agent stubs | Sun 6 Dec | DONE against v0.1 (2 Dec 2026) | `agents/cash_flow/agent.py` T-CFA-01, -04, -05, -06; `agents/fraud/agent.py` T-FRA-01..05; `IS_STUB = True`, no metric or finding written; 100 % line+branch. Not yet run through the harness (`orchestrator/harness.py` not published) |
+| Adapt local types to contract types | Sun 6 Dec | DONE (2 Dec 2026, contracts v0.2.2) | calculators take the contract `Transaction` / `BankStatement` / `Period` directly; `_temp_types.py` and the local `FormulaResult` deleted; `rows.py` helpers; `contract_adapter.case_rows` cross-row checks and `METRIC_REASON`; T-ADP-01..10 |
+| Agent stubs | Sun 6 Dec | DONE (2 Dec 2026, contracts v0.2.2) | `agents/cash_flow/agent.py` T-CFA-01, -04..-07; `agents/fraud/agent.py` T-FRA-01..06; `IS_STUB = True`, nothing written, never raise, `ctx.llm` unused; tested through the real `StoreCaseReader` / `StoreAgentWriter` on in-memory SQLite (harness W1-09 not built yet); 100 % line+branch |
+| `FormulaPort.calc` (Saket's Structuring depends on it) | (Week 2 in plan) | DONE (2 Dec 2026) | `registry.calc(request) -> FormulaResult`, `KernelFormulaPort`: EMI_AMORT, MAX_PRINCIPAL_FOR_EMI, DSCR, DSCR_PROFORMA, DSCR_EMI_CAPACITY, SAFE_DIV, BPS_TO_RATIO; T-REG-01..10, T-DSCR-01..03/07/08, T-PRO-01..06, T-CAP-01..05 (hand-verified) |
+| Design notes aligned with the decisions | 2 Dec (Nikhil) | DONE (2 Dec 2026) | `finance_design.md` v1.1, `recon_design.md` v1.1: BPS / MONTHS units, AVG_MONTHLY_TURNOVER, RANGE BANK_TO_GST_RATIO, DSCR_PROFORMA, ISSUE-1/ISSUE-2 accepted, ingestion limits |
 | Week-1 presentation input | Mon 7 Dec (presentation 6/7 Dec) | DONE (2 Dec 2026) | `WEEK1_SLIDES.md` (3 proposed slides + Q&A); owner line added to slide 4 of `docs/weekly/slides/week1_slides.md`; `week1.pdf` not rebuilt (Rishith's build) |
 | Week-1 exit gate: `make doctor` | Mon 7 Dec | DONE (2 Dec 2026) | ALL PINNED PACKAGES MATCH |
 | Week 1 report | Sun 6 Dec | DRAFT | `WEEK1_REPORT.md`; final after contracts v1.0 (removal of `_temp_types.py`), the harness run and Nikhil's CCR-003 decisions |
@@ -33,18 +35,19 @@ Last updated: 2 Dec 2026. Work recorded here was done on 1-2 Dec 2026, ahead of 
 |---|---|---|
 | `src/saakshya/kernel/finance/numeric.py` | DONE | `test_numeric.py` T-NUM-01..28, P-NUM-01..06; `test_registry.py` T-NUM-29..31; 100 % line+branch |
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
-| `src/saakshya/kernel/finance/registry.py` | STUB (skeleton) | EMI_AMORT and MAX_PRINCIPAL_FOR_EMI registered; local `FormulaResult` until contracts v0.1; T-REG-01..07 |
-| `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on local `BankTxn` until contracts v0.1 |
-| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.1) | contract `Transaction` / `BankStatement` -> `BankTxn` / `StatementMeta`; T-ADP-01..10; 100 % line+branch |
-| `src/saakshya/kernel/finance/_temp_types.py` | TEMP | `BankTxn`, `StatementMeta` per CCR-003 item 3.1; first line `# TEMP`; deleted when the contract `Transaction` lands (Nikhil, 1 Dec 2026) |
+| `src/saakshya/kernel/finance/registry.py` | DONE | `FormulaPort` implementation on the contract requests and `FormulaResult`; 7 formulas incl. DSCR_PROFORMA; validated requests never raise; T-REG-01..10, T-DSCR, T-PRO, T-CAP; 100 % line+branch |
+| `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on the contract `Transaction` (v0.2.2) |
+| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.2) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed) and `METRIC_REASON`; T-ADP-01..10; 100 % line+branch |
+| `src/saakshya/kernel/finance/rows.py` | DONE | `is_credit`, `signed_paise`, `narration_text` (kernel normalisation of the raw narration), `statement_bounds`, `canonical_order` over contract rows |
+| `src/saakshya/kernel/finance/_temp_types.py` | DELETED (2 Dec 2026) | replaced by the contract types, as decided by Nikhil on 1 Dec |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
 | `src/saakshya/kernel/finance/bounces.py` | DONE | T-BNC-01..06, P-BNC-01; own vs received returns, ambiguous count; 100 % line+branch |
 | `src/saakshya/kernel/finance/balances.py` | DONE | ABB, T-ABB-01..12; 100 % line+branch |
 | `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
-| `src/saakshya/kernel/finance/periods.py` | DONE | T-PER-01..13, P-PER-01..02; 100 % line+branch |
+| `src/saakshya/kernel/finance/periods.py` | DONE | builds the contract `Period`; T-PER-01..14, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
-| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.1) | T-CFA-01, -04, -05, -06; statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
-| `src/saakshya/agents/fraud/agent.py` | STUB (v0.1) | T-FRA-01..05; as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
+| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.2.2) | T-CFA-01, -04..-07 through the real store; statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
+| `src/saakshya/agents/fraud/agent.py` | STUB (v0.2.2) | T-FRA-01..06 through the real store; as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
 | `benchmarks/accuracy/scoring.py` | DONE | T-SCORE-01..15; 100 % line+branch; hold-out seeds refused without permission |
 | `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
 
@@ -61,8 +64,8 @@ Last updated: 2 Dec 2026. Work recorded here was done on 1-2 Dec 2026, ahead of 
 | Question | Default taken | Since |
 |---|---|---|
 | ABB definition | mean of daily closing balances, last balance carried forward | 1 Dec |
-| DSCR definition | (PAT + depreciation + finance cost) / (finance cost + current maturities of long-term debt), latest full FY | 1 Dec |
-| GST vs bank tolerance | 10 % (1000 bp), spec default | 1 Dec |
+| DSCR definition | (PAT + depreciation + finance cost) / (finance cost + current maturities of long-term debt), latest full FY; debt-free applicants: `DSCR_PROFORMA` (DECIDED, A18) | 1 Dec; 2 Dec |
+| GST vs bank tolerance | DECIDED: `recon.tolerance_bp: 1000` (A2) | 2 Dec |
 | Optional LLM explanation in Fraud agent | skip until deterministic detectors are done | 1 Dec |
 | Ratio rounding mode | ROUND_HALF_EVEN, 4 decimal places (provisional; F1 part 1 found no reason to change it) | 1 Dec |
 
@@ -71,7 +74,7 @@ Last updated: 2 Dec 2026. Work recorded here was done on 1-2 Dec 2026, ahead of 
 |---|---|
 | formula skeleton + Decimal/paise tests green (numeric core + EMI + inverse) | DONE: 164 tests pass in `make check`, 100 % line+branch on kernel/finance |
 | finance design note, all required sections | DONE: `finance_design.md` v1.0 |
-| CCR-003 final | DONE from requester side; decisions on ISSUE-1/ISSUE-2 pending with Nikhil |
+| CCR-003 final | DONE; ISSUE-1 and ISSUE-2 accepted on 2 Dec 2026 (decisions A1, A2) |
 | `make check` green | DONE |
 
 ## Checkpoint 2 (due Sat 5 Dec): met early, 1 Dec 2026
