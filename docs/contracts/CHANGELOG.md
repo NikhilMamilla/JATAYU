@@ -47,3 +47,24 @@ stay out of contracts (decisions C6, E10).
 
 **v0.1 names that no longer exist:** `TxnId`, `ErrorCode`, `ErrorMeta`. Every other v0.1 type
 still exists, with the field changes listed above.
+
+## v0.2.1 (Wed 2 Dec 2026)
+
+`CONTRACT_VERSION = "0.2.1"`. No freeze performed. Closes two gaps found while building the
+store writer against v0.2 (`docs/architecture/DECISIONS_LOG.md`, 2026-12-02 entry).
+
+**Added types/fields:** `Objection.raised_by: AgentName` — the objection's producing agent,
+distinct from `owner_agent` (who must act on it); now required on every `Objection`.
+`AgentWriter` gains `write_policy_results(results: tuple[PolicyResult, ...])`,
+`write_proposal(proposal: LoanProposal)`, `write_cam_version(cam_version: CamVersion)` — none of
+`PolicyResult`/`LoanProposal`/`CamVersion` had any write path through the protocol before.
+Binding rule (enforced by `store.agent_writer.StoreAgentWriter`, not by the types themselves):
+`write_policy_results` only from a writer bound to `POLICY`; `write_proposal` only from
+`STRUCTURING`; `write_cam_version` only from `CAM_WRITER`; `write_objection` now also rejects an
+objection whose `raised_by` is not the writer's bound agent.
+
+**Corrected:** `ids.RunId`'s docstring named "orchestrator" as the producer; it is actually
+`store.lifecycle.start_run` (the orchestrator does not exist yet when a run row is created).
+Documentation-only; no type or validation change.
+
+**Removed:** nothing.

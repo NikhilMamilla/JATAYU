@@ -137,7 +137,7 @@ from saakshya.contracts.state import CaseState
 from saakshya.contracts.text import UntrustedText
 from saakshya.contracts.transactions import Transaction
 
-CONTRACT_VERSION = "0.2.0"
+CONTRACT_VERSION = "0.2.1"
 
 __all__ = [
     "CLAIM_CODES",
