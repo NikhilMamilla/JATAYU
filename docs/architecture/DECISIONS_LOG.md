@@ -193,3 +193,12 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     already use ids in that form — the UUID choice did not match what the rest of the system
     was already doing. UUID strings still match the new pattern, so no existing valid id breaks.
     `EvidenceId` is unaffected (architecture-mandated, exact format).
+
+## 2026-12-02 — W1-05 contracts v0.2
+
+28. **Contracts v0.2 lands, implementing CCR-003/CCR-004 and their amendments in full**
+    (`docs/contracts/decisions/CCR-003-004-decisions.md` sections A-E). `CONTRACT_VERSION =
+    "0.2.0"`. No v1.0 freeze was performed. See `docs/contracts/CHANGELOG.md` for the full list
+    of added/changed/removed types and fields, and the exact v0.1 names that no longer exist
+    (`TxnId`, `ErrorCode`, `ErrorMeta`) — each member's gap list should be checked against that
+    changelog, not against this log entry.
