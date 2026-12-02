@@ -1,22 +1,25 @@
-"""DRAFT LLM port types proposed in CCR-002. Local until Nikhil adds them to `contracts`.
+"""DRAFT LLM port types proposed in CCR-002 item 1-2. Local until Nikhil adds them to `contracts`.
 
 Owner: Saket. Allowed imports: pydantic and the standard library. Status: DRAFT (Week 1).
 
-The v0.2.1 contract `LLMPort` is `generate_text(prompt_id, variables, ev_ids) -> LLMResult(text,
-call)` and `generate_structured(...) -> dict`. CCR-002 item 1 asks to replace that with the shape
-below, because a model failure must come back as a value (`status` + `error_code`) and not as an
-exception, and because structured output needs a schema name, tier and token limit. When the CCR
-is decided this file becomes a thin adapter or disappears.
+Contracts 0.2.2 already have `LLMPort`, `LLMResult(text, call)` and `LLMCallRecord`. They cannot
+represent a failed call (`LLMCallRecord.model_digest` has `min_length=1`, `text` is required), and
+`generate_structured` returns a bare dict. CCR-002 asks for an ADDITIVE change, mirrored here:
+`LLMResult` gains `status`, `parsed_json`, `error_code`; `LLMCallRecord` gains `prompt_version`,
+`prompt_hash`, `status`, `cached`, `error_code`. The method parameters are unchanged (the prompt
+registry fixes tier, schema and max tokens per prompt id); `generate_structured` also takes
+`ev_ids` so the LLM layer can tag document-data blocks.
 
 Rule for every caller: a result never raises for model failures. Check `status` instead.
 """
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from enum import StrEnum
-from typing import Final, Protocol
+from typing import Final, Protocol, Self
 
-from pydantic import BaseModel, ConfigDict, Field, JsonValue
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, model_validator
 
 SCHEMA_VERSION: Final = "0.1.0"
 
@@ -40,56 +43,82 @@ LLM_ERROR_RETRYABLE: Final[dict[str, bool]] = {
 
 
 class ModelTier(StrEnum):
+    """Fixed per prompt in the registry front matter, never chosen by an agent."""
+
     SMALL = "SMALL"
     LARGE = "LARGE"
 
 
 class LLMStatus(StrEnum):
     OK = "OK"
-    FALLBACK = "FALLBACK"  # the caller must use its deterministic fallback
-    FAILED = "FAILED"  # nothing usable; the caller must also use its fallback
+    FALLBACK = "FALLBACK"  # degraded: the caller must use its deterministic fallback
+    FAILED = "FAILED"  # nothing usable: the caller must also use its fallback
 
 
 class _Frozen(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
 
-class LLMRequest(_Frozen):
-    """One request. Prompt text lives in the registry; callers pass only an id and variables."""
+class LLMCallRecord(_Frozen):
+    """One call, for accounting and replay. Ids and sizes only: never prompt or document text."""
 
     schema_version: str = SCHEMA_VERSION
     prompt_id: str = Field(min_length=1)
     prompt_version: int = Field(ge=1)
-    variables: dict[str, str | int] = Field(default_factory=dict)
-    evidence_ids: tuple[str, ...] = ()
-    tier: ModelTier
-    schema_name: str | None = None
-    max_tokens: int = Field(default=800, ge=1, le=4096)
-
-
-class LLMResult(_Frozen):
-    schema_version: str = SCHEMA_VERSION
+    model_digest: str  # "" allowed only when status is FAILED (no model answered)
+    prompt_hash: str
     status: LLMStatus
-    text: str | None = None
-    parsed_json: dict[str, JsonValue] | None = None
-    model_digest: str = ""
-    prompt_hash: str = ""
     cached: bool = False
     tokens_in: int = Field(default=0, ge=0)
     tokens_out: int = Field(default=0, ge=0)
     duration_ms: int = Field(default=0, ge=0)
     error_code: str | None = None
 
+    @model_validator(mode="after")
+    def _digest_present_unless_failed(self) -> Self:
+        if self.status is not LLMStatus.FAILED and not self.model_digest:
+            raise ValueError("model_digest may be empty only when status is FAILED")
+        return self
+
+
+class LLMResult(_Frozen):
+    """Result of one port call. Never raised for model failures; check `status`."""
+
+    schema_version: str = SCHEMA_VERSION
+    status: LLMStatus
+    text: str | None = None
+    parsed_json: dict[str, JsonValue] | None = None
+    error_code: str | None = None
+    call: LLMCallRecord
+
+    @model_validator(mode="after")
+    def _status_matches_payload(self) -> Self:
+        if self.status is LLMStatus.OK:
+            if self.text is None and self.parsed_json is None:
+                raise ValueError("an OK result needs text or parsed_json")
+        elif self.error_code is None:
+            raise ValueError("a FALLBACK or FAILED result needs an error_code")
+        return self
+
 
 class LLMPort(Protocol):
-    """The only way an agent calls an LLM. Never raises for model failures."""
+    """The only way an agent calls an LLM (None for non-LLM agents). Never raises for model
+    failures. Parameters match contracts 0.2.2; `generate_structured` gains `ev_ids` (CCR-002 1)."""
 
-    def generate_text(self, req: LLMRequest) -> LLMResult: ...
+    def generate_text(
+        self, prompt_id: str, variables: Mapping[str, str], ev_ids: tuple[str, ...]
+    ) -> LLMResult: ...
 
-    def generate_structured(self, req: LLMRequest) -> LLMResult: ...
+    def generate_structured(
+        self,
+        prompt_id: str,
+        variables: Mapping[str, str],
+        schema_name: str,
+        ev_ids: tuple[str, ...] = (),
+    ) -> LLMResult: ...
 
 
-class CachedResponse(_Frozen):
+class CachedLLMResponse(_Frozen):
     text: str | None = None
     parsed_json: dict[str, JsonValue] | None = None
     model_digest: str
@@ -98,25 +127,10 @@ class CachedResponse(_Frozen):
     tokens_out: int = Field(ge=0)
 
 
-class LLMCallRecord(_Frozen):
-    """One call log entry. Ids and sizes only: never prompt text, document text or amounts."""
-
-    prompt_id: str
-    prompt_version: int
-    model_digest: str
-    prompt_hash: str
-    status: LLMStatus
-    cached: bool
-    tokens_in: int
-    tokens_out: int
-    duration_ms: int
-    error_code: str | None = None
-
-
 class LLMCachePort(Protocol):
-    def get(self, key: str) -> CachedResponse | None: ...
+    def get(self, key: str) -> CachedLLMResponse | None: ...
 
-    def put(self, key: str, response: CachedResponse) -> None: ...
+    def put(self, key: str, response: CachedLLMResponse) -> None: ...
 
 
 class LLMCallLogPort(Protocol):

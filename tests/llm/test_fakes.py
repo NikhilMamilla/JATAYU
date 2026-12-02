@@ -11,60 +11,66 @@ from saakshya.llm.draft_types import (
     E_LLM_TIMEOUT,
     E_LLM_UNREACHABLE,
     LLM_ERROR_RETRYABLE,
-    CachedResponse,
+    CachedLLMResponse,
     LLMCallRecord,
     LLMPort,
-    LLMRequest,
+    LLMResult,
     LLMStatus,
-    ModelTier,
 )
+from saakshya.llm.fakes import FakeLLM
 
 pytestmark = pytest.mark.unit
 EV = "ev:3A9F1C:T:p004:r017"
+NO_VARS: dict[str, str] = {}
 
 
-def req(prompt_id: str = "cam_reword", **kw: object) -> LLMRequest:
-    return LLMRequest(prompt_id=prompt_id, prompt_version=1, tier=ModelTier.LARGE, **kw)  # type: ignore[arg-type]
+def text(fake: FakeLLM, prompt_id: str = "cam_reword") -> LLMResult:
+    return fake.generate_text(prompt_id, NO_VARS, ())
+
+
+def struct(fake: FakeLLM, prompt_id: str = "cam_reword") -> LLMResult:
+    return fake.generate_structured(prompt_id, NO_VARS, "CamSentenceDrafts", ())
 
 
 def test_t_llm_01_fake_returns_scripted_results_in_order_and_counts_calls() -> None:
-    fake = fakes.FakeLLM([fakes.ok_text("one"), fakes.ok_text("two")])
-    assert fake.generate_text(req()).text == "one"
-    assert fake.generate_structured(req()).text == "two"
+    fake = FakeLLM([fakes.ok_text("one"), fakes.ok_text("two")])
+    assert text(fake).text == "one"
+    assert struct(fake).text == "two"
     assert fake.call_count == 2
-    assert [r.prompt_id for r in fake.requests] == ["cam_reword", "cam_reword"]
+    assert [c.method for c in fake.calls] == ["generate_text", "generate_structured"]
+    assert fake.calls[1].schema_name == "CamSentenceDrafts"
 
 
 def test_t_llm_02_fake_satisfies_the_port_protocol() -> None:
-    port: LLMPort = fakes.FakeLLM()
-    assert port.generate_text(req()).status is LLMStatus.FAILED
+    port: LLMPort = FakeLLM()
+    assert text(port).status is LLMStatus.FAILED  # type: ignore[arg-type]
 
 
 def test_t_llm_03_exhausted_script_behaves_like_a_dead_server() -> None:
-    result = fakes.FakeLLM().generate_text(req())
+    result = text(FakeLLM())
     assert result.status is LLMStatus.FAILED
     assert result.error_code == E_LLM_UNREACHABLE
+    assert result.call.model_digest == ""
 
 
 def test_t_llm_04_scripted_failed_and_fallback_results() -> None:
-    fake = fakes.FakeLLM([fakes.failed(), fakes.fallback()])
-    first, second = fake.generate_text(req()), fake.generate_text(req())
+    fake = FakeLLM([fakes.failed(), fakes.fallback()])
+    first, second = text(fake), text(fake)
     assert (first.status, first.error_code) == (LLMStatus.FAILED, E_LLM_UNREACHABLE)
     assert (second.status, second.error_code) == (LLMStatus.FALLBACK, E_LLM_TIMEOUT)
     assert first.text is None
     assert second.parsed_json is None
+    assert second.call.model_digest != ""
 
 
 def test_t_llm_05_per_prompt_queue_wins_over_global_script() -> None:
-    fake = fakes.FakeLLM(
-        [fakes.ok_text("global")], {"challenger_critique": [fakes.ok_text("mine")]}
-    )
-    assert fake.generate_text(req("challenger_critique")).text == "mine"
-    assert fake.generate_text(req("cam_reword")).text == "global"
+    fake = FakeLLM([fakes.ok_text("global")], {"challenger_critique": [fakes.ok_text("mine")]})
+    assert text(fake, "challenger_critique").text == "mine"
+    assert text(fake, "cam_reword").text == "global"
 
 
 def test_t_llm_06_structured_result_carries_parsed_json() -> None:
-    result = fakes.FakeLLM([fakes.ok_json({"items": [1, 2]})]).generate_structured(req())
+    result = struct(FakeLLM([fakes.ok_json({"items": [1, 2]})]))
     assert result.parsed_json == {"items": [1, 2]}
     assert result.status is LLMStatus.OK
 
@@ -75,21 +81,28 @@ def test_t_llm_07_results_are_immutable() -> None:
         result.text = "y"  # type: ignore[misc]
 
 
-def test_t_llm_08_request_validation() -> None:
-    with pytest.raises(ValueError, match="prompt_id"):
-        req("")
-    with pytest.raises(ValueError, match="max_tokens"):
-        req(max_tokens=0)
-    with pytest.raises(ValueError, match="max_tokens"):
-        req(max_tokens=100000)
-    with pytest.raises(ValueError, match="extra"):
-        req(surprise=1)
+def test_t_llm_08_result_validation_rules() -> None:
+    call = fakes.ok_text("x").call
+    with pytest.raises(ValueError, match="needs text or parsed_json"):
+        LLMResult(status=LLMStatus.OK, call=call)
+    with pytest.raises(ValueError, match="error_code"):
+        LLMResult(status=LLMStatus.FAILED, call=call)
+    with pytest.raises(ValueError, match="model_digest"):
+        LLMCallRecord(
+            prompt_id="p", prompt_version=1, model_digest="", prompt_hash="h", status=LLMStatus.OK
+        )
+    with pytest.raises(ValueError, match="prompt_version"):
+        LLMCallRecord(
+            prompt_id="p", prompt_version=0, model_digest="d", prompt_hash="h", status=LLMStatus.OK
+        )
 
 
 def test_t_llm_09_cache_fake_get_put() -> None:
     cache = fakes.FakeLLMCache()
     assert cache.get("k") is None
-    value = CachedResponse(text="t", model_digest="d", prompt_hash="h", tokens_in=1, tokens_out=2)
+    value = CachedLLMResponse(
+        text="t", model_digest="d", prompt_hash="h", tokens_in=1, tokens_out=2
+    )
     cache.put("k", value)
     assert cache.get("k") == value
     assert (cache.gets, cache.puts) == (2, 1)
@@ -97,10 +110,7 @@ def test_t_llm_09_cache_fake_get_put() -> None:
 
 def test_t_llm_10_call_log_fake_records() -> None:
     log = fakes.FakeLLMCallLog()
-    rec = LLMCallRecord(
-        prompt_id="p", prompt_version=1, model_digest="d", prompt_hash="h",
-        status=LLMStatus.OK, cached=False, tokens_in=1, tokens_out=1, duration_ms=1,
-    )  # fmt: skip
+    rec = fakes.ok_text("x").call
     log.record(rec)
     assert log.calls == [rec]
 
@@ -109,6 +119,18 @@ def test_t_llm_11_error_codes_have_retry_flags() -> None:
     assert set(LLM_ERROR_RETRYABLE) == {f"E-LLM-00{i}" for i in range(1, 8)}
     assert LLM_ERROR_RETRYABLE["E-LLM-001"] is True
     assert LLM_ERROR_RETRYABLE["E-LLM-003"] is False
+
+
+def test_t_llm_12_agent_with_failed_llm_still_has_a_deterministic_path() -> None:
+    """The documented caller pattern: check status, never try/except."""
+
+    def reword(llm: LLMPort) -> str:
+        res = llm.generate_text("cam_reword", {"section": "cash_flow"}, (EV,))
+        return res.text if res.status is LLMStatus.OK and res.text else "TEMPLATE TEXT"
+
+    assert reword(FakeLLM([fakes.ok_text("llm text")])) == "llm text"
+    assert reword(FakeLLM([fakes.failed()])) == "TEMPLATE TEXT"
+    assert reword(FakeLLM([fakes.fallback()])) == "TEMPLATE TEXT"
 
 
 # ------------------------------- cache key -------------------------------
