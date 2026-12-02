@@ -13,7 +13,7 @@
 | Python (dev image) | 3.12.16, uv 0.11.32, tesseract 5.3.0 |
 | `uv.lock` sha256 | `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e` (matches the team value) |
 | `make doctor` | ALL PINNED PACKAGES MATCH |
-| Browser for UI testing | TO CONFIRM (Rishith) |
+| Browser for UI testing | Google Chrome 158.0.8127.37 (also installed: Microsoft Edge 158.0.4370.45); R2 check run in headless Chrome 158 on 1 Dec |
 | GPU | none used for this module |
 
 ## Setup notes (friction found on Day 1; feed into docs/setup/SETUP.md)

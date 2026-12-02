@@ -6,7 +6,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Environment: images build, `make doctor` matches team lock hash | DONE | `spikes/rishith/ENV.md`; hash `1c059808...8975e` |
 | Web image: node/npm versions recorded | DONE | node v26.13.1, npm 11.20.0 (`spikes/rishith/ENV.md`) |
 | CCR-004 (contracts for API, UI, scoring) | DONE: FINAL from requester side (1 Dec), awaiting Nikhil's decisions | `docs/contracts/requests/CCR-004-api-scoring.md`; aligned with Sathwik's CCR-003 (section 11) |
-| v0.1 gap list | BLOCKED (contracts v0.1 not published on any branch, 1 Dec) | section 10 of CCR-004; checklist ready |
+| v0.1 gap list | DONE (2 Dec) | CCR-004 section 10, against contracts v0.1 (`2bcf6c5`); top gap: KYC/Udyam/Bureau parsed types have no fields |
 | Spike R1: auth behaviours (bcrypt, PyJWT) | DONE (1 Dec) | `docs/architecture/api/spike_verdicts.md`, `spikes/rishith/r1_auth_spike.py`; bcrypt cost 13, catch `jwt.PyJWTError` |
 | API design note | DONE (1 Dec) | `docs/architecture/api/api_design.md`: catalogue, auth, envelope, idempotency, security, 44-row failure table, test plan, open questions |
 | API skeleton: app factory, error envelope, request-id / body-limit / security-header middleware, optional Hansika routers | DONE (1 Dec) | `src/saakshya/api/{app,deps,errors,schemas}.py`; T-API-01..27 |
@@ -28,7 +28,7 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Web typecheck + tests | DONE (1 Dec) | `tsc --strict` clean; vitest 47 passed / 8 files (T-UI-01..14) |
 | Decision screen (Approve for sanction / Reject / Send back) | PLANNED (Week 2/3) | rules written; `useIdempotencyKey` + `SubmitOnceButton` built and tested |
 | Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
-| Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check by Rishith pending |
+| Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check done (Chrome 158) |
 | Spike R3: OpenAPI to TypeScript | DONE (1 Dec) | `spike_verdicts.md`; schema change breaks typecheck as intended |
 | Scorecard design note (factors, cut-offs, knock-outs, thin-file, missing data, hash, validation, 29-row edge table) | DONE (1 Dec) | `docs/architecture/scoring/scorecard_design.md` |
 | Strict YAML loader (duplicate keys, floats, dates, tags refused) | DONE (1 Dec) | `kernel/scoring/safe_yaml.py`; T-SCR-01..06 |
@@ -45,13 +45,13 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
 | Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
 | `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
-| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot and member lines PENDING |
+| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot added (headless Chrome 158); member lines PENDING |
 | R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
-| R2 browser confirmation | PENDING (needs Rishith's browser) | |
+| R2 browser confirmation | DONE (1 Dec) | Chrome 158.0.8127.37 headless via DevTools: login, 3 cases, proxy, case B blocked, case C text-only, HMR 218 ms without reload, sign-out; `spike_verdicts.md` |
 | Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
 
 ## Assumptions recorded (section 19 questions not yet answered)
-- Browser for testing: not yet confirmed.
+- Browser for testing: Google Chrome 158.0.8127.37 (Edge 158 also installed), recorded 1 Dec.
 - UI theme: default clean neutral light theme with high contrast, until Rishith says otherwise.
 - Ports 5173 and 8000: free on this machine (checked 1 Dec, nothing listening).
 
@@ -80,4 +80,5 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Date | Event | Commit |
 |---|---|---|
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
+| 2026-12-02 | contracts v0.1 merged into `integration` (PR #7, `2bcf6c5`); branch synced on Nikhil's request (`c8fd3c4`), `make check` 798 passed; gap list written | `c8fd3c4` (sync merge) |
 | 2026-12-01 | PR #4 merged into `integration` by Nikhil (`a0e904e`); branch synced with `git merge origin/integration` (brings Sathwik's PR #3); `make check` and web checks rerun green | `bb317d2` (sync merge) |
