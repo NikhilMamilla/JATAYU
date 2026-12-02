@@ -16,7 +16,13 @@ from saakshya.contracts.agent_io import (
     LLMCallRecord,
     LLMResult,
 )
-from saakshya.contracts.audit import AuditEvent, AuditFieldValue, compute_audit_hash
+from saakshya.contracts.audit import (
+    ActorKind,
+    AuditAction,
+    AuditEvent,
+    AuditFieldValue,
+    compute_audit_hash,
+)
 from saakshya.contracts.cam import CamSentence, CamVersion, Claim, compute_cam_hash
 from saakshya.contracts.codes import (
     CLAIM_CODES,
@@ -27,7 +33,7 @@ from saakshya.contracts.codes import (
     CodeKind,
     validate_code,
 )
-from saakshya.contracts.decision import Decision
+from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
     AgentName,
@@ -46,7 +52,7 @@ from saakshya.contracts.enums import (
     RuleKind,
     Severity,
 )
-from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorCode, ErrorMeta
+from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorSpec
 from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.findings import Finding, FindingParamValue
 from saakshya.contracts.ids import (
@@ -65,7 +71,6 @@ from saakshya.contracts.ids import (
     ProposalId,
     RunId,
     SentenceId,
-    TxnId,
     make_ev_id,
     parse_ev_id,
 )
@@ -81,8 +86,10 @@ from saakshya.contracts.parsed import (
     ItrReturn,
     KycPack,
     LoanApplication,
+    RelatedPerson,
     UdyamRecord,
 )
+from saakshya.contracts.period import Period, PeriodKind
 from saakshya.contracts.policy import (
     PolicyBundle,
     PolicyOutcome,
@@ -119,6 +126,7 @@ __all__ = [
     "METRIC_CODES",
     "OBJECTION_CODES",
     "RULE_CODES",
+    "ActorKind",
     "AgentContext",
     "AgentError",
     "AgentFn",
@@ -128,6 +136,7 @@ __all__ = [
     "AgentOutput",
     "AgentStatus",
     "AgentWriter",
+    "AuditAction",
     "AuditEvent",
     "AuditFieldValue",
     "BankStatement",
@@ -150,11 +159,11 @@ __all__ = [
     "Decision",
     "DecisionId",
     "DecisionKind",
+    "DecisionRequest",
     "DocId",
     "DocType",
     "Document",
-    "ErrorCode",
-    "ErrorMeta",
+    "ErrorSpec",
     "Evidence",
     "EvidenceId",
     "EvidenceKind",
@@ -188,6 +197,8 @@ __all__ = [
     "Paise",
     "ParsedAmount",
     "ParsedEvId",
+    "Period",
+    "PeriodKind",
     "PolicyBundle",
     "PolicyEnginePort",
     "PolicyOutcome",
@@ -197,13 +208,13 @@ __all__ = [
     "ProposalId",
     "ProposalScenario",
     "Ratio",
+    "RelatedPerson",
     "Role",
     "RuleKind",
     "RunId",
     "SentenceId",
     "Severity",
     "Transaction",
-    "TxnId",
     "UdyamRecord",
     "UnitAsWritten",
     "compute_audit_hash",
