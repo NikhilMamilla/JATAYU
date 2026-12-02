@@ -77,6 +77,10 @@ class CaseBundle:
         getattr(self, family_name).append(model)
         self._doc_models[document.doc_id] = model
 
+    def model_for(self, doc_id: str) -> BaseModel | None:
+        """The parsed model a given `doc_id` describes, or `None` if `doc_id` is unknown."""
+        return self._doc_models.get(doc_id)
+
     def all_evidence_ids(self) -> set[str]:
         return {e.ev_id for e in self.evidence}
 

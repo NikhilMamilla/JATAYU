@@ -68,7 +68,7 @@ def monthly_clean_txns(
                 channel=ChannelKind.NEFT,
             )
         )
-        expense = int(monthly_sales_paise * 0.35) + rng.randint(-20_00, 20_00)
+        expense = (monthly_sales_paise * 35) // 100 + rng.randint(-20_00, 20_00)
         txns.append(
             PlannedTxn(
                 txn_date=month_start.replace(day=min(10, _days_in_month(month_start))),
