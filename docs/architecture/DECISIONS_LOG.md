@@ -230,3 +230,30 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 
 32. **`CONTRACT_VERSION = "0.2.1"`.** No v1.0 freeze performed. See
     `docs/contracts/CHANGELOG.md` for the full entry.
+
+## 2026-12-02 — W1-07 contracts v0.2.2 (job-sweep audit, and splitting E-DEC-002)
+
+33. **`sweep_abandoned` now audits every job it touches.** `store.jobs.sweep_abandoned` silently
+    requeued or abandoned stale `RUNNING` jobs with no audit trail at all — the only state
+    change in the store that bypassed the audit log. Closed by adding
+    `AuditAction.JOB_REQUEUED`/`JOB_ABANDONED` (`actor_kind=SYSTEM`) and writing one such event
+    per touched job inside the same transaction as its status change. The sweep has no
+    caller-supplied `request_id` (it is not an API request); `request_id` is synthesised per job
+    as `f"sweep-{job_id}"` rather than left blank, since `AuditEvent.request_id` is non-empty by
+    contract.
+
+34. **`E-DEC-002` split from a failing/unknown HARD policy result, which gets its own code
+    `E-DEC-006`.** `store/decisions.py`'s v0.2.1 docstring flagged this as a gap: one code was
+    standing in for two distinguishable refusal reasons ("an open objection" vs "a HARD policy
+    result failed or is unknown"), which a client cannot tell apart from the error code alone.
+    `E-DEC-002` now means an OPEN objection only.
+
+35. **APPROVE-with-cleared-OVERRIDABLE-and-no-`reason_text` gets its own code, `E-DEC-007`, and
+    is now audited.** Entry 23 established this half of the master's rule is store's job, not
+    the contract's, because `Decision` cannot see the case's objections; v0.2.1 enforced it but
+    raised with no catalogue code and no audit event at all — the one refusal in
+    `finalize_decision` that left no record. Closed by giving it `E-DEC-007` and routing it
+    through the same `refusal_code`/`DECISION_REFUSED` path every other refusal already uses.
+
+36. **`CONTRACT_VERSION = "0.2.2"`.** No v1.0 freeze performed. See
+    `docs/contracts/CHANGELOG.md` for the full entry.
