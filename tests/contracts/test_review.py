@@ -80,6 +80,7 @@ def _objection(status: ObjectionStatus, obj_id: str) -> Objection:
         severity="HIGH",
         blocker_class="OVERRIDABLE",
         owner_agent="fraud",
+        raised_by="challenger",
         summary="x",
         status=status,
         ev_ids=(),

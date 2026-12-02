@@ -137,6 +137,15 @@ class _RecordingWriter:
     def write_risk_assessment(self, risk_assessment: object) -> None:
         self.written.append(risk_assessment)
 
+    def write_policy_results(self, results: tuple[object, ...]) -> None:
+        self.written.append(results)
+
+    def write_proposal(self, proposal: object) -> None:
+        self.written.append(proposal)
+
+    def write_cam_version(self, cam_version: object) -> None:
+        self.written.append(cam_version)
+
 
 class _FakeFormulaPort:
     def calc(self, request: FormulaRequest) -> FormulaResult:

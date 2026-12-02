@@ -94,6 +94,7 @@ def test_answer_objection_clears_an_overridable_objection(
         severity=Severity.MEDIUM,
         blocker_class=BlockerClass.OVERRIDABLE,
         owner_agent=_AgentName.FRAUD,
+        raised_by=_AgentName.CHALLENGER,
         summary="agent failed, needs review",
         status=ObjectionStatus.OPEN,
     )
@@ -124,6 +125,7 @@ def test_answer_objection_rejects_hard_objection(
         severity=Severity.CRITICAL,
         blocker_class=BlockerClass.HARD,
         owner_agent=_AgentName.FRAUD,
+        raised_by=_AgentName.CHALLENGER,
         summary="hard failure",
         status=ObjectionStatus.OPEN,
     )

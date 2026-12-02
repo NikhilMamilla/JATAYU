@@ -23,7 +23,10 @@ DocId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one uploaded document. Producer: ingestion/upload. Consumer: evidence, parsed docs, agents."""
 
 RunId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
-"""Identifies one orchestrator run (attempt) of a case. Producer: orchestrator. Consumer: everyone."""
+"""Identifies one orchestrator run (attempt) of a case. Producer: `store.lifecycle.start_run`
+(corrected v0.2.1 — not the orchestrator itself, which does not yet exist when a run row is
+created; the orchestrator only ever reads/advances a run id that the store already assigned).
+Consumer: everyone."""
 
 JobId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one row in the worker job queue. Producer: store/jobs. Consumer: worker, sweeper."""
