@@ -53,6 +53,9 @@ def build_cam_version(
     version_no: int,
     sentences: Sequence[CamSentence],
     deleted_count: int,
+    total_candidate_sentences: int = 0,
+    fallback_used: bool = False,
+    insufficient_evidence: bool = False,
     limitations: Sequence[str] = (),
 ) -> CamVersion:
     draft = CamVersion(
@@ -62,6 +65,9 @@ def build_cam_version(
         version_no=version_no,
         sentences=tuple(sentences),
         deleted_count=deleted_count,
+        total_candidate_sentences=total_candidate_sentences,
+        fallback_used=fallback_used,
+        insufficient_evidence=insufficient_evidence,
         limitations=tuple(limitations),
         cam_hash=_NO_HASH,
     )
