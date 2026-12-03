@@ -9,8 +9,8 @@
     {
       "kind": "CIRCULAR_TRADING",
       "ev_ids": [
-        "ev:8F0CEF:T:p000:r002",
-        "ev:8F0CEF:T:p000:r005"
+        "ev:8F0CEF:T:p001:r002",
+        "ev:8F0CEF:T:p001:r005"
       ],
       "cycle_edges": [],
       "description": "Only A's own statement is present; A shows a payment out and a matching payment back in, but B's and C's statements are missing so the 3-hop cycle cannot be confirmed. Expected: MULTIHOP_NOT_ASSESSABLE, not a clean pass (CCR-003 item 1)."

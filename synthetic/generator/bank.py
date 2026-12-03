@@ -123,13 +123,13 @@ def build_bank_statement(
         page_count=1,
         size_bytes=4096,
     )
-    doc_ev_id = ev_id(sha256, "P", page=0, row=0)
+    doc_ev_id = ev_id(sha256, "P", page=1, row=0)
     evidence: list[Evidence] = [
         Evidence(
             ev_id=doc_ev_id,
             case_id=case_id,
             doc_id=doc_id,
-            page=0,
+            page=1,
             row=0,
             kind="P",
             extraction_source=ExtractionSource.PDF_TEXT,
@@ -145,13 +145,13 @@ def build_bank_statement(
             running += planned.amount_paise
         else:
             running -= planned.amount_paise
-        txn_ev_id = ev_id(sha256, "T", page=0, row=seq)
+        txn_ev_id = ev_id(sha256, "T", page=1, row=seq)
         evidence.append(
             Evidence(
                 ev_id=txn_ev_id,
                 case_id=case_id,
                 doc_id=doc_id,
-                page=0,
+                page=1,
                 row=seq,
                 kind="T",
                 extraction_source=ExtractionSource.TABLE,
