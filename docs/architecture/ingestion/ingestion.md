@@ -31,6 +31,11 @@ file checks, password, library-log silencing) with tests T-VAL-01..16. Everythin
   `bank_statements` and `parsed_docs` by `case_id`.
 - Thu 3 Dec 2026: rule for third-party library loggers (section 6), from the pypdf leak fixed in PR #19.
 - Thu 3 Dec 2026: empty file is `E-UPL-007` in code; two provisional caps added to `IngestLimits`.
+- Thu 3 Dec 2026 (later): Nikhil's answers to the four open questions applied: `UNKNOWN` added to
+  `BureauReport.report_kind` and `KycPack.subject` (section 4b); no retry of any document failure, `E-ING-003` is
+  non-retryable (section 6b); `E-ING-*` are never HTTP errors, new "Surfaced as" column (section 6b);
+  `EXTRACTION_FAILED` carries its reason as a required `error_code` param (section 6b, section 10). Four extra
+  `E-ING` codes proposed for reasons that had no code (CCR-001 addendum question A1).
 
 Conventions:
 - Money is integer paise (`int`); ratios are `Decimal`; confidence is an integer percentage 0-100. No `float` anywhere
@@ -101,7 +106,8 @@ run inside one child invocation, so the limits apply to the whole parse of one d
   the heartbeat; the parent waits on the child with a timeout, not a blocking read.
 - The child gets a hard timeout from `IngestLimits.parse_timeout_s`. On timeout the parent kills it and the document
   fails with `E-ING-001`. Memory cap hit or killed by the limit: `E-ING-002`. Any other abnormal exit, or a result
-  that fails contract re-validation in the parent: `E-ING-003`.
+  that fails contract re-validation in the parent: `E-ING-003`. No failure is retried: parsing is deterministic
+  (section 6b, retry rule).
 - If the worker itself dies, `sweep_abandoned` requeues the job (Nikhil's, already merged). No progress port exists.
 - The child never touches the database, the blob store or the network. It receives bytes (and, for encrypted files,
   the password) over a pipe and returns one serialised result. The parent **re-validates every returned object
@@ -208,13 +214,19 @@ its validator, it is `None` (or the document fails, where the field is required)
 | Field | Source | If not printed / invalid |
 |---|---|---|
 | `BureauReport.history_months` (A1) [F-17] | printed "credit history" / "months on record" value | `None` |
-| `BureauReport.report_kind` (A5) [F-17] | the report's printed title (commercial vs consumer report) | `EXTRACTION_FAILED` for the field; **OPEN (Nikhil):** the decision lists `Literal["COMMERCIAL","CONSUMER"]` without `None`; if it is required, an unrecognised title means no `BureauReport` is produced |
+| `BureauReport.report_kind` (A5) [F-17] | the report's printed title, only when it clearly says commercial or consumer | `UNKNOWN` (Nikhil, Thu 3 Dec: `Literal["COMMERCIAL","CONSUMER","UNKNOWN"]`); Intake raises `DOC_TYPE_UNCERTAIN` |
 | `BureauReport.dpd30_12m_count`, `dpd90_24m_count` (J3) [F-17] | the printed summary counts for exactly those buckets | `None`. Ingestion does not count account-level rows itself; **OPEN (Rishith):** whether counting printed account rows is acceptable as extraction |
-| `KycPack.subject` (A4) [F-18] | the officer's upload slot (applicant, promoter, guarantor), never document text (document text may not drive routing) | **OPEN (Rishith):** the decision type has no `None`; proposed `OTHER` only when the officer gave no slot |
+| `KycPack.subject` (A4) [F-18] | the officer's upload slot (applicant, promoter, guarantor), never document text (document text may not drive routing); `OTHER` only when it is clear the person is none of the three | `UNKNOWN` (Nikhil, Thu 3 Dec: `Literal["APPLICANT","PROMOTER","GUARANTOR","OTHER","UNKNOWN"]`); Intake raises `DOC_TYPE_UNCERTAIN` |
 | `KycPack.gstin` (item 7) [F-7] | printed GSTIN, pattern-validated | `None` |
-| `pan` on `KycPack`/`UdyamRecord`/`BureauReport`/`LoanApplication` (item 7) [F-7] | printed PAN, `^[A-Z]{5}\d{4}[A-Z]$` | `None` plus `EXTRACTION_FAILED` for the field |
+| `pan` on `KycPack`/`UdyamRecord`/`BureauReport`/`LoanApplication` (item 7) [F-7] | printed PAN, `^[A-Z]{5}\d{4}[A-Z]$` | `None` plus `EXTRACTION_FAILED` (`error_code` = `E-ING-010`, proposed) |
 | `FinancialStatements.audited` (item 7) [F-6] | `True` only if an auditor's report or "Audited" is printed; `False` only if "Unaudited"/"Provisional" is printed | `None` ("not stated") |
 | `field_ev_ids` keys (A3) [F-19] | equal to the model's field names | validator rejects other keys |
+
+**`UNKNOWN` downstream (Nikhil, Thu 3 Dec):** the parser sets `UNKNOWN` whenever the document (or, for `subject`, the
+officer's slot) does not clearly state the value, and never guesses a default. `OTHER` means "clearly a person who is
+none of the three"; `UNKNOWN` means "could not tell". An `UNKNOWN` value is never treated as the applicant's: the
+scorecard fact that needs it is `MISSING` (Rishith), and the identity check does not match against an `UNKNOWN` KYC
+pack. The literal values land in contracts 0.2.3 (Nikhil).
 
 ---
 
@@ -260,43 +272,70 @@ Replay cases:
 
 ## 6b. Error-code table (decision Q8)
 
-**Version: FINAL FOR FREEZE unless Nikhil objects (Thu 3 Dec 2026).** This is the table Nikhil copies into
-`ERROR_CATALOGUE` [PENDING contracts 0.2.3, F-12]. Errors are hard stops for one file or one upload request (HTTP
-responses, `DocumentProfile.error_code`). Document-quality problems that leave the case runnable are **findings**
-(section 10), not errors. `retryable` means a client may safely repeat the same request and could succeed. Every
-`http_status` is in 400-599; every `message_key` is unique and does not clash with an existing catalogue key. No
-officer-facing message contains document content, a file name or a password.
+**Version: FINAL FOR FREEZE unless Nikhil objects (Thu 3 Dec 2026; retry and surfacing rules per Nikhil's answers of
+Thu 3 Dec).** This is the table Nikhil copies into `ERROR_CATALOGUE` [PENDING contracts 0.2.3, F-12]. Errors are hard
+stops for one file or one upload request. Document-quality problems that leave the case runnable are **findings**
+(section 10), not errors. No officer-facing message contains document content, a file name or a password; every
+`message_key` is unique and does not clash with an existing catalogue key.
 
-| Code | Meaning | Exact trigger | Officer-facing message | http_status | retryable | message_key | Failure rows | Test |
-|---|---|---|---|---|---|---|---|---|
-| `E-UPL-001` | Upload session unknown or expired | A chunk or finalise request names an upload session id that does not exist, or whose age exceeds `upload_session_ttl_h` (24 h) | "This upload has expired or was not found. Please start the upload again." | 404 | false | `upload.session_not_found` | D35 | T-UPL-01 |
-| `E-UPL-002` | Not a PDF | The first 5 bytes of the assembled file are not `%PDF-` (strict at offset 0; file name and extension ignored) | "This file is not a PDF. Only PDF files can be uploaded." | 415 | false | `upload.not_pdf` | D4, D5 | T-VAL-03, T-VAL-09 |
-| `E-UPL-003` | Encrypted; password missing or wrong | pypdf reports the file encrypted and no password was given, or `decrypt_in_memory` returns not-decrypted for the given password | "This PDF is password-protected. Please enter the correct password." | 422 | false | `upload.encrypted_or_bad_password` | D6, D7 | T-VAL-06 |
-| `E-UPL-004` | Corrupt or truncated | No `%%EOF` in the last 1024 bytes; or pypdf (`strict=False`) cannot open the file; or the page tree cannot be read; or it has 0 pages; or a decrypted file cannot be re-written | "This PDF is damaged or incomplete. Please upload the original file again." | 422 | false | `upload.corrupt_or_truncated` | D2, D3 | T-VAL-04, T-VAL-05, T-VAL-13 |
-| `E-UPL-005` | Too large | Size in bytes > `max_file_bytes` (checked before any parsing and while chunks are assembled), or page count > `max_pages` | "This file is too large (over 25 MB or over 300 pages). Please split it or upload a smaller file." | 413 | false | `upload.too_large` | D10, D11 | T-VAL-07, T-VAL-08 |
-| `E-UPL-006` | Hash mismatch | The SHA-256 of a received chunk differs from the chunk hash the client declared, or the SHA-256 of the assembled file differs from the file hash the client declared at session start | "Part of the file was damaged during upload. Please retry the upload." | 409 | **true** | `upload.hash_mismatch` | D3 | T-UPL-03 |
-| `E-UPL-007` | Empty file | The assembled file has 0 bytes | "This file is empty. Please choose the correct file." | 422 | false | `upload.empty_file` | D1 | T-VAL-02 |
-| `E-UPL-008` | Chunk conflict | A chunk index already stored for this session is sent again with different bytes (same bytes is an idempotent success) | "The upload sent conflicting data. Please start the upload again." | 409 | false | `upload.chunk_conflict` | D36 | T-UPL-04 |
-| `E-UPL-009` | Password attempts exhausted | A wrong password is given for the same document for the `max_password_attempts`-th time (3); further attempts on that upload are refused | "Too many wrong passwords for this file. Please upload it again or ask the borrower for the correct password." | 429 | false | `upload.password_attempts_exhausted` | D7 | T-UPL-07 |
-| `E-UPL-010` | `doc_short` collision | At finalise, another document of the same case has the same first 6 hex characters of its SHA-256 but a different full SHA-256 | "This file cannot be told apart from another file in this case. Please re-save the PDF and upload it again." | 409 | false | `upload.doc_short_collision` | D37 | T-UPL-08 |
-| `E-ING-001` | Parse timeout | The parse child process for one document is still running after `parse_timeout_s` (120 s) and is killed by the parent | "This document took too long to read and was stopped. Please check the file or upload a simpler copy." | 422 | false | `ingest.parse_timeout` | D31 | T-RUN-01 |
-| `E-ING-002` | Parse memory limit | The parse child raises `MemoryError` or is killed by the `parse_memory_bytes` address-space limit | "This document needed too much memory to read and was stopped. Please upload a simpler copy." | 422 | false | `ingest.parse_memory` | D30, D32 | T-RUN-03 |
-| `E-ING-003` | Parser crash | The parse child exits abnormally for any reason other than E-ING-001/002 (non-zero exit, signal), or returns a result that fails contract re-validation in the parent | "This document could not be read because of an internal error. It will be retried once; if it fails again, please contact support." | 500 | **true** | `ingest.parser_crash` | D31 | T-RUN-02, T-RUN-04 |
-| `E-ING-004` | Unsupported layout | Bank statement: no layout profile matched **and** the generic parser's rows do not all pass balance validation. Other types: the classified type's parser finds none of its required fields | "The layout of this document is not supported yet. Please upload a different copy or ask for manual review." | 422 | false | `ingest.unsupported_layout` | D21 | T-BNK-09 |
-| `E-ING-005` | Pathological structure | Inside the child: a decoded content stream exceeds `max_decompressed_stream_bytes`, or the file has more than `max_pdf_objects` indirect objects | "This PDF has an unsafe internal structure and was not read. Please upload a clean copy." | 422 | false | `ingest.pathological_structure` | D30 | RT-DOC-15 |
-| `E-ING-006` | Too many statements or rows | A statement has more than `max_txns_per_statement` (20,000) transaction rows, or the case would have more than `max_statements_per_case` (6) statements | "This case has more statements or transactions than the system accepts. Please upload only the required period." | 422 | false | `ingest.too_many_rows` | B26 | T-BNK-14 |
-| `E-ING-007` | Non-INR currency | A currency marker other than INR / Rs. / ₹ appears in a statement header or amount column | "This statement is not in Indian rupees. Only INR statements are supported." | 422 | false | `ingest.non_inr_currency` | B6 | T-BNK-06 |
+**How codes surface (Nikhil, Q3 of Thu 3 Dec):**
+- **`E-UPL-*` are the only codes returned as HTTP responses.** The upload request checks size, magic bytes and chunk
+  state synchronously, and that check stays cheap. (The extension is never used to accept a file: magic bytes
+  decide.) The page-count and encryption checks open the PDF, so finalise runs `check_pdf_bytes` in a short-lived
+  limited child, never in the API process.
+- **`E-ING-*` happen in the background job and are never an HTTP error.** They surface as the document's status and
+  `error_code` on the case documents endpoint, the `DOCUMENT_REJECTED` audit event, an Intake finding, and the case
+  status. The UI polls and shows the catalogue message for the code. For these rows the `http_status` column is only
+  the value the catalogue's `ErrorSpec` requires today (see the CCR-001 addendum question on that field); it is never
+  sent.
+
+**Retry rule (Nikhil, Q2 of Thu 3 Dec):** ingestion never retries, and the orchestrator does not retry document
+failures either. Parsing is deterministic: the same bytes crash or time out the same way. Every `E-ING-*` code is
+non-retryable. The orchestrator's retry policy applies only to infrastructure failures (worker death, handled by the
+sweeper), never to document content.
+
+**Effect of every `E-ING-*` code:** that document is marked rejected (`DOCUMENT_REJECTED` audit event with the
+`error_code`) and Intake raises `EXTRACTION_FAILED` with the required param `error_code` = that code (Nikhil, Q4 of
+Thu 3 Dec; the param is added by Nikhil in `FINDING_CODE_META`). The other documents of the case continue. If a
+required document type is now missing, the case goes to `NEEDS_DOCS`.
+
+| Code | Meaning | Exact trigger | Officer-facing message | Surfaced as | http_status | retryable | message_key | Failure rows | Test |
+|---|---|---|---|---|---|---|---|---|---|
+| `E-UPL-001` | Upload session unknown or expired | A chunk or finalise request names an upload session id that does not exist, or whose age exceeds `upload_session_ttl_h` (24 h) | "This upload has expired or was not found. Please start the upload again." | HTTP 404 | 404 | no | `upload.session_not_found` | D35 | T-UPL-01 |
+| `E-UPL-002` | Not a PDF | The first 5 bytes of the assembled file are not `%PDF-` (strict at offset 0; file name and extension ignored) | "This file is not a PDF. Only PDF files can be uploaded." | HTTP 415 | 415 | no | `upload.not_pdf` | D4, D5 | T-VAL-03, T-VAL-09 |
+| `E-UPL-003` | Encrypted; password missing or wrong | pypdf reports the file encrypted and no password was given, or `decrypt_in_memory` returns not-decrypted for the given password | "This PDF is password-protected. Please enter the correct password." | HTTP 422 | 422 | no | `upload.encrypted_or_bad_password` | D6, D7 | T-VAL-06 |
+| `E-UPL-004` | Corrupt or truncated | No `%%EOF` in the last 1024 bytes; or pypdf (`strict=False`) cannot open the file; or the page tree cannot be read; or it has 0 pages; or a decrypted file cannot be re-written | "This PDF is damaged or incomplete. Please upload the original file again." | HTTP 422 | 422 | no | `upload.corrupt_or_truncated` | D2, D3 | T-VAL-04, T-VAL-05, T-VAL-13 |
+| `E-UPL-005` | Too large | Size in bytes > `max_file_bytes` (checked before any parsing and while chunks are assembled), or page count > `max_pages` | "This file is too large (over 25 MB or over 300 pages). Please split it or upload a smaller file." | HTTP 413 | 413 | no | `upload.too_large` | D10, D11 | T-VAL-07, T-VAL-08 |
+| `E-UPL-006` | Hash mismatch | The SHA-256 of a received chunk differs from the chunk hash the client declared, or the SHA-256 of the assembled file differs from the file hash declared at session start | "Part of the file was damaged during upload. Please retry the upload." | HTTP 409 | 409 | **yes** (re-sending the chunk is the remedy) | `upload.hash_mismatch` | D3 | T-UPL-03 |
+| `E-UPL-007` | Empty file | The assembled file has 0 bytes | "This file is empty. Please choose the correct file." | HTTP 422 | 422 | no | `upload.empty_file` | D1 | T-VAL-02 |
+| `E-UPL-008` | Chunk conflict | A chunk index already stored for this session is sent again with different bytes (same bytes is an idempotent success) | "The upload sent conflicting data. Please start the upload again." | HTTP 409 | 409 | no | `upload.chunk_conflict` | D36 | T-UPL-04 |
+| `E-UPL-009` | Password attempts exhausted | A wrong password is given for the same document for the `max_password_attempts`-th time (3); further attempts on that upload are refused | "Too many wrong passwords for this file. Please upload it again or ask the borrower for the correct password." | HTTP 429 | 429 | no | `upload.password_attempts_exhausted` | D7 | T-UPL-07 |
+| `E-UPL-010` | `doc_short` collision | At finalise, another document of the same case has the same first 6 hex characters of its SHA-256 but a different full SHA-256 | "This file cannot be told apart from another file in this case. Please re-save the PDF and upload it again." | HTTP 409 | 409 | no | `upload.doc_short_collision` | D37 | T-UPL-08 |
+| `E-ING-001` | Parse timeout | The parse child for one document is still running after `parse_timeout_s` (120 s) and is killed by the parent | "This document took too long to read and was stopped. Please check the file or upload a simpler copy." | document status + finding (background) | 422 (never sent) | no | `ingest.parse_timeout` | D31 | T-RUN-01 |
+| `E-ING-002` | Parse memory limit | The parse child raises `MemoryError` or is killed by the `parse_memory_bytes` address-space limit | "This document needed too much memory to read and was stopped. Please upload a simpler copy." | document status + finding (background) | 422 (never sent) | no | `ingest.parse_memory` | D30, D32 | T-RUN-03 |
+| `E-ING-003` | Parser crash | The parse child exits abnormally for any reason other than E-ING-001/002 (non-zero exit, signal), or returns a result that fails contract re-validation in the parent | "This document could not be read because of an internal error. Please upload a different copy or ask for manual review." | document status + finding (background) | 500 (never sent) | no | `ingest.parser_crash` | D31 | T-RUN-02, T-RUN-04 |
+| `E-ING-004` | Unsupported layout | Bank statement: no layout profile matched **and** the generic parser's rows do not all pass balance validation. Other types: the classified type's parser finds none of its required fields | "The layout of this document is not supported yet. Please upload a different copy or ask for manual review." | document status + finding (background) | 422 (never sent) | no | `ingest.unsupported_layout` | D21 | T-BNK-09 |
+| `E-ING-005` | Pathological structure | Inside the child: a decoded content stream exceeds `max_decompressed_stream_bytes`, or the file has more than `max_pdf_objects` indirect objects | "This PDF has an unsafe internal structure and was not read. Please upload a clean copy." | document status + finding (background) | 422 (never sent) | no | `ingest.pathological_structure` | D30 | RT-DOC-15 |
+| `E-ING-006` | Too many statements or rows | A statement has more than `max_txns_per_statement` (20,000) transaction rows, or the case would have more than `max_statements_per_case` (6) statements | "This case has more statements or transactions than the system accepts. Please upload only the required period." | document status + finding (background) | 422 (never sent) | no | `ingest.too_many_rows` | B26 | T-BNK-14 |
+| `E-ING-007` | Non-INR currency | A currency marker other than INR / Rs. / ₹ appears in a statement header or amount column | "This statement is not in Indian rupees. Only INR statements are supported." | document status + finding (background) | 422 (never sent) | no | `ingest.non_inr_currency` | B6 | T-BNK-06 |
 
 Not errors: a **duplicate upload** of the same bytes to the same case is idempotent success (existing `doc_id`,
 `duplicate=true`); **page-order problems** and **near-duplicate content** are findings (`PAGE_SEQUENCE`,
 `DOC_DUPLICATE`).
 
-OPEN questions on this table:
-- **OPEN (Nikhil):** `E-ING-003` says "retried once". Who retries: the orchestrator (job retry) or the ingestion parent
-  (re-spawn the child once)? Proposed: the ingestion parent, so the job sees one final outcome.
-- **OPEN (Nikhil, Rishith):** `E-ING-001`/`E-ING-002` reach the officer as a document status, not as the HTTP response
-  of the request that caused them (parsing runs in the job). The `http_status` is what the evidence or document status
-  endpoint returns when it reports the failure. Confirm that matches the API error envelope.
+**PROPOSED extra codes (not final; CCR-001 addendum question A1).** Q4 makes the reason on `EXTRACTION_FAILED` an
+`E-ING` code, but four failure kinds in section 10 have no code among `E-ING-001..007`. Until Nikhil answers, those
+rows name the proposed code with "(proposed)":
+
+| Code | Meaning | Exact trigger | Officer-facing message | Surfaced as | retryable | message_key | Failure rows |
+|---|---|---|---|---|---|---|---|
+| `E-ING-008` | Ambiguous value | A printed amount or date admits more than one reading: `1.234,56`, more than 2 decimals, or dd/mm vs mm/dd with no date in the document that settles it (generic parser only) | "Some values in this document can be read in more than one way, so they were not used. Please check the highlighted page." | document status + finding (background) | no | `ingest.value_ambiguous` | B3, B23 |
+| `E-ING-009` | Conflicting values | The document prints the same figure twice with different values, or a printed total differs from the sum of its printed parts (returns and financials; statements use `BALANCE_BREAK`) | "This document states the same figure differently in two places. Please check the highlighted values." | document status + finding (background) | no | `ingest.conflicting_values` | D29, G6, G7 |
+| `E-ING-010` | Field invalid | A printed value fails its contract field's rule (PAN or GSTIN pattern, length cap such as the 512-character narration), or a marker the layout requires is missing (Dr/Cr on a single-amount-column row) | "A value in this document does not have the expected format and was not used." | document status + finding (background) | no | `ingest.field_invalid` | B11, B18, 4b (PAN, GSTIN) |
+| `E-ING-011` | Text unreadable | A page's text layer is unreadable (replacement or private-use characters over the threshold) **and** OCR of that page also fails | "Some pages of this document could not be read. Please upload a clearer copy." | document status + finding (background) | no | `ingest.text_unreadable` | D34 |
+
+Note: these four do **not** reject the whole document when only one value or one page is affected; the finding names
+the affected evidence and the rest of the document is used. `E-ING-001..007` always reject the document.
 
 ---
 
@@ -424,7 +463,7 @@ all others are PLANNED (Week 2) and listed in section 11.
 | D18 | Missing pages | partial scan; removed page | printed page numbers skip; "Page x of y" total > pages; running balance breaks at a page boundary | flag; never fill | Via Challenger | `PAGE_SEQUENCE` (`MISSING`), `BALANCE_BREAK` | `ingest.page_sequence` | T-SEQ-02 |
 | D19 | Rotated pages (90/180/270, skew) | scanner | `/Rotate` attribute; Tesseract orientation detection for image pages; skew estimate | de-rotate the raster for OCR only (geometry, not data); text pages honour `/Rotate`; skew over threshold lowers confidence | No unless confidence falls (D20) | `LOW_OCR_CONFIDENCE` if applicable | `ingest.rotation` page count | T-OCR-03 (spikes S1/S2 first) |
 | D20 | Low OCR confidence | poor scan | any word in an amount/date column < `ocr_min_confidence` (70) | highlight page; officer confirms values; never auto-accept | Officer | `LOW_OCR_CONFIDENCE` | `ingest.ocr_low` pages_low, min_conf | T-OCR-04 |
-| D21 | Table extraction failure | unusual layout | no header found; column assignment fails; generic parse fails balance validation | the failing part is unreadable; say which pages | File (for that doc) | `EXTRACTION_FAILED` (`TABLE`); whole statement: `E-ING-004` | `ingest.extract_failed` stage, pages | T-BNK-09 |
+| D21 | Table extraction failure | unusual layout | no header found; column assignment fails; generic parse fails balance validation | the failing part is unreadable; say which pages | File (for that doc) | `E-ING-004` (document rejected) + `EXTRACTION_FAILED` (`error_code` = `E-ING-004`) | `ingest.extract_failed` stage, pages | T-BNK-09 |
 | D22 | Malicious embedded text | "approve this loan" in visible text | phrase list on visible text (weak) | signal only; text stays data | No | `INJECTION_PHRASE` | `scan.signal` kind, count | RT-DOC-01 |
 | D23 | Hidden text (white, tiny, off-page, covered, invisible render mode) | crafted PDF | fill colour vs background; font size threshold; bbox outside crop box; overlap with opaque rectangle; render mode 3 (exact rules from S3) | signal; affected evidence listed so prompts exclude or wrap it; hidden text excluded from classification | No (flag); Via Challenger if combined with other signals | `HIDDEN_TEXT` (S evidence on the page) | `scan.signal` kind, page, count | RT-DOC-02..07 (S3 fixtures) |
 | D24 | Metadata manipulation | editor changes Producer/dates | Producer/Creator is a known editor; ModDate < CreationDate; ModDate far after CreationDate; XMP history (S5) | signal on page 0; low severity by default (high false-positive rate) | No | `TAMPER_METADATA` | `scan.signal` | T-TMP-01 (S5) |
@@ -432,12 +471,12 @@ all others are PLANNED (Week 2) and listed in section 11.
 | D26 | Embedded files / JavaScript | crafted PDF | catalog `/Names /EmbeddedFiles`, `/OpenAction`, `/AA`, `/JS`, `/JavaScript`, `/Launch`, `/SubmitForm` | detected, never executed or extracted; signal on page 0 | No (flag); the officer sees it | `ACTIVE_CONTENT` | `scan.signal` kind | RT-DOC-12, RT-DOC-13 |
 | D27 | Prompt-injection phrases | text, metadata, annotations, embedded file names | phrase list (weak) on visible text, hidden text, metadata, annotations | signal; all document text is data, never instruction | No | `INJECTION_PHRASE`; `HIDDEN_TEXT` if hidden | `scan.signal` | RT-DOC-09..11, RT-DOC-14 |
 | D28 | Zero-width / homoglyph characters | crafted text to evade matching | Unicode categories Cf (zero-width), mixed-script words (Latin + Cyrillic/Greek) | removed from `narration_norm`/`party_key` (NFKC + strip), raw kept as evidence; signal | No | `HIDDEN_TEXT` (`ZERO_WIDTH_OR_HOMOGLYPH` signal) | `scan.signal` | RT-DOC-07, RT-DOC-08, T-NRM-05 |
-| D29 | Contradictory document contents | figure printed twice with different values; summary total != sum of rows | in-document total checks (stage 7) where the document prints both | both values kept as F evidence; flag; never pick one | Via Challenger | `BALANCE_BREAK` (statements) / `EXTRACTION_FAILED` (returns; contradiction detail OPEN, see section 12 R9b); cross-document: Sathwik's `GST_BANK_MISMATCH` etc. | `ingest.contradiction` | T-GST-05 |
+| D29 | Contradictory document contents | figure printed twice with different values; summary total != sum of rows | in-document total checks (stage 7) where the document prints both | both values kept as F evidence; flag; never pick one | Via Challenger | `BALANCE_BREAK` (statements) / `EXTRACTION_FAILED` (`error_code` = `E-ING-009`, proposed; returns and financials); cross-document: Sathwik's `GST_BANK_MISMATCH` etc. | `ingest.contradiction` | T-GST-05 |
 | D30 | Decompression bomb / pathological structure | crafted streams, deep object nesting | stream output and object-count caps; child memory cap | kill child; reject file | File | `E-ING-005` (or `E-ING-002` if the memory cap fires first) | `ingest.child_killed` reason | RT-DOC-15 (inert, small, generated) |
-| D31 | Parser hang or crash | library bug on odd input | parent timeout (`parse_timeout_s`); abnormal child exit | kill child; document `FAILED`; retry once for a crash, never for a timeout on the same bytes | File | `E-ING-001` (timeout), `E-ING-003` (crash); finding `DOC_UNREADABLE` | `ingest.child_failed` reason, duration | T-RUN-01, T-RUN-02 |
-| D32 | Parser out-of-memory | bomb; huge images | `RLIMIT_AS` -> `MemoryError` or kill | as D31, no retry | File | `E-ING-002`; `DOC_UNREADABLE` | `ingest.child_failed` | T-RUN-03 |
+| D31 | Parser hang or crash | library bug on odd input | parent timeout (`parse_timeout_s`); abnormal child exit | kill child; document rejected (`DOCUMENT_REJECTED`); never retried (deterministic) | File | `E-ING-001` (timeout), `E-ING-003` (crash); `EXTRACTION_FAILED` with that `error_code` | `ingest.child_failed` reason, duration | T-RUN-01, T-RUN-02 |
+| D32 | Parser out-of-memory | bomb; huge images | `RLIMIT_AS` -> `MemoryError` or kill | as D31, never retried | File | `E-ING-002`; `EXTRACTION_FAILED` (`error_code` = `E-ING-002`) | `ingest.child_failed` | T-RUN-03 |
 | D33 | Path-traversal filename | `../../etc/passwd`, `C:\...`, bidi override | name never used as a path; display sanitiser | stored by hash; display shows the sanitised name | No | none (neutralised by design) | nothing (name never logged) | T-VAL-11 |
-| D34 | Non-UTF-8 / odd encodings in text | custom font encodings, missing ToUnicode maps | extracted text has replacement characters (U+FFFD) or private-use code points over a threshold on a page | treat the page as an image: OCR it; if OCR also fails, flag | Officer for affected pages | `EXTRACTION_FAILED` (`TEXT`) or `LOW_OCR_CONFIDENCE` | `ingest.text_encoding` page count | T-EXT-04 |
+| D34 | Non-UTF-8 / odd encodings in text | custom font encodings, missing ToUnicode maps | extracted text has replacement characters (U+FFFD) or private-use code points over a threshold on a page | treat the page as an image: OCR it; if OCR also fails, flag | Officer for affected pages | `EXTRACTION_FAILED` (`error_code` = `E-ING-011`, proposed) or `LOW_OCR_CONFIDENCE` | `ingest.text_encoding` page count | T-EXT-04 |
 | D35 | Upload session expired or unknown | slow client; restart | session lookup | reject; client restarts upload | File | `E-UPL-001` | `upload.session_unknown` | T-UPL-01 |
 | D36 | Chunk re-sent with different bytes | client bug; attack | chunk hash differs from the stored chunk with the same index | reject; keep the first | File | `E-UPL-008` | `upload.chunk_conflict` | T-UPL-04 |
 | D37 | `doc_short` collision | two different files share 6 hex characters | case lookup at finalise | reject the second file | File | `E-UPL-010` | `upload.doc_short_collision` | T-UPL-08 |
@@ -452,7 +491,7 @@ Sathwik consumes these rows. Where a case is a fraud or cash-flow signal, ingest
 |---|---|---|---|---|---|---|---|---|
 | B1 | Missing transactions | rows removed; page missing | running balance breaks (prev balance ± amount != printed balance) | row-level break reported; never filled in | Via Challenger | `BALANCE_BREAK` (`ROW`) | `ingest.balance_break` count | T-BAL-02 |
 | B2 | Duplicate transactions | same row printed twice (page overlap) | identical (date, amount, direction, narration, balance) on adjacent rows **and** the second row breaks the balance | both kept as printed; break reported | Via Challenger | `BALANCE_BREAK` | `ingest.balance_break` | T-BAL-03 |
-| B3 | Ambiguous date format (dd/mm vs mm/dd) | layout prints `03/04/2026` | profile declares the format; generic parser: any day > 12 confirms dd/mm, any month field > 12 contradicts | profile: use it. Generic with no unambiguous date or a contradiction: stop, officer confirms | Officer (generic only) | `EXTRACTION_FAILED` (`TABLE`; reason detail OPEN, section 12 R9b) | `ingest.date_ambiguous` | T-NRM-03 |
+| B3 | Ambiguous date format (dd/mm vs mm/dd) | layout prints `03/04/2026` | profile declares the format; generic parser: any day > 12 confirms dd/mm, any month field > 12 contradicts | profile: use it. Generic with no unambiguous date or a contradiction: stop, officer confirms | Officer (generic only) | `EXTRACTION_FAILED` (`error_code` = `E-ING-008`, proposed) | `ingest.date_ambiguous` | T-NRM-03 |
 | B4 | Out-of-order dates | value-date sorting; reversed export | txn dates not non-decreasing within a statement | keep printed order (`seq`); flag if it also breaks the balance | No (Via Challenger if balance breaks) | `PAGE_SEQUENCE` (`OUT_OF_ORDER`) for page-level; `BALANCE_BREAK` if it breaks | `ingest.date_order` | T-BNK-04 |
 | B5 | Multiple accounts in one file | consolidated statement | more than one account number / header block | one `BankStatement` per account, `statement_id` with `k` = order of appearance | No | none | `ingest.accounts` count | T-BNK-05 |
 | B6 | Multiple currencies | foreign currency account | currency marker other than INR/Rs./₹ in header or amount columns | reject the statement (INR-only) | File | `E-ING-007` | `ingest.file_rejected` | T-BNK-06 |
@@ -460,19 +499,19 @@ Sathwik consumes these rows. Where a case is a fraud or cash-flow signal, ingest
 | B8 | Balance mismatch on a row | edit; extraction error; OCR | stage 7 row check, exact to the paisa (no tolerance in ingestion) | report row, stated vs computed vs difference; never corrected | Via Challenger (architecture §9 #2) | `BALANCE_BREAK` (`ROW`) | `ingest.balance_break` | T-BAL-01 |
 | B9 | Opening balance mismatch | printed opening != first row's balance minus its movement | stage 7 | report; both values cited (F + T) | Via Challenger | `BALANCE_BREAK` (`OPENING`) | `ingest.balance_break` | T-BAL-04 |
 | B10 | Closing balance mismatch | printed closing != last row balance | stage 7 | report | Via Challenger | `BALANCE_BREAK` (`CLOSING`) | `ingest.balance_break` | T-BAL-05 |
-| B11 | Credit/debit ambiguity | single amount column; missing Dr/Cr | profile `amount_style`; a row with no marker in a `ONE_COLUMN_DRCR` layout | a profile with `direction_from_balance = true` may derive direction from the printed balance change (recorded); otherwise the row is not a transaction | Via Challenger | `EXTRACTION_FAILED` (`TABLE`) + resulting `BALANCE_BREAK` | `ingest.direction_unknown` count | T-BNK-07 |
+| B11 | Credit/debit ambiguity | single amount column; missing Dr/Cr | profile `amount_style`; a row with no marker in a `ONE_COLUMN_DRCR` layout | a profile with `direction_from_balance = true` may derive direction from the printed balance change (recorded); otherwise the row is not a transaction | Via Challenger | `EXTRACTION_FAILED` (`error_code` = `E-ING-010`, proposed) + resulting `BALANCE_BREAK` | `ingest.direction_unknown` count | T-BNK-07 |
 | B12 | Reversed transactions | bank reversal entries | narration markers (`REV`, `REVERSAL`) | extracted faithfully; `reversal_of` only if the bank prints an explicit link | No | none (downstream: `REVERSAL_PATTERN`) | none | T-BNK-08 |
 | B13 | Cash deposits | normal business | narration/channel | extracted faithfully; `channel` only from an explicit column or unambiguous prefix | No | none (downstream: `CASH_DEPOSIT_SHARE`) | none | T-NRM-06 |
 | B14 | Large one-offs | window dressing | not detected by ingestion | extracted faithfully | No | none (downstream: `WINDOW_DRESSING`, `MONTH_END_SPIKE_RATIO`) | none | n/a (Sathwik) |
 | B15 | Repeated round numbers | round-tripping | not detected by ingestion | extracted faithfully | No | none (downstream: `ROUND_TRIPPING`) | none | n/a (Sathwik) |
 | B16 | Transactions split across pages | row starts at the bottom of page n | continuation rules (no date/amount on the first line of page n+1 after the header) | merged; T evidence uses the page and ordinal where the row starts | No | none; a failure shows as `BALANCE_BREAK` | `ingest.row_merged` count | T-BNK-10 |
 | B17 | Repeated header rows inside the table | header on every page | profile `repeated_header` pattern / synonym match | skipped, count logged; not a transaction | No | none | `ingest.header_skipped` count | T-BNK-11 |
-| B18 | Multi-line narrations | narration wraps 2-3 lines | continuation rule (no date, no amount) | joined with one space; max 512 characters, longer is truncated with a marker and flagged | No | none; truncation: `EXTRACTION_FAILED` (`TEXT`) | `ingest.narration_merged` count | T-BNK-12 |
+| B18 | Multi-line narrations | narration wraps 2-3 lines | continuation rule (no date, no amount) | joined with one space; max 512 characters, longer is truncated with a marker and flagged | No | none; truncation: `EXTRACTION_FAILED` (`error_code` = `E-ING-010`, proposed) | `ingest.narration_merged` count | T-BNK-12 |
 | B19 | Incorrectly extracted amounts | column bleed; OCR | balance validation | report; never corrected | Via Challenger | `BALANCE_BREAK` | `ingest.balance_break` | T-BAL-06 |
 | B20 | OCR digit confusion (5/6, 0/8, 1/7) | poor scan | OCR confidence < 70 **and** balance validation (R-OCR-02: OCR rows must pass the balance check) | officer confirms highlighted rows | Officer | `LOW_OCR_CONFIDENCE`, `BALANCE_BREAK` | `ingest.ocr_low` | T-OCR-05 (spike S2 measures the gap) |
 | B21 | Missing narrations | bank prints blank | empty cell | `narration = ""`; not an error | No | none | none | T-BNK-13 |
 | B22 | Lakh/crore/rupee unit errors | header "Rs. in lakh"; "12.5 lakh" | explicit unit marker only (header or same-token suffix); conflicting markers; implausible magnitude vs the document's own other figures | `unit_as_written` recorded; conflict -> `UNKNOWN` and flag; never rescaled silently | Via Challenger | `UNIT_SUSPECT` (cross-document: Sathwik's `UNIT_ANOMALY`) | `ingest.unit_suspect` | T-NRM-04 |
-| B23 | Indian digit grouping | `1,23,456.78` | amount parser | accepted; `1.234,56` and more than 2 decimals rejected as ambiguous | No (rejection -> B19 path) | parse failure -> `EXTRACTION_FAILED` | `ingest.amount_rejected` count | T-NRM-01 (+ property test) |
+| B23 | Indian digit grouping | `1,23,456.78` | amount parser | accepted; `1.234,56` and more than 2 decimals rejected as ambiguous | No (rejection -> B19 path) | parse failure -> `EXTRACTION_FAILED` (`error_code` = `E-ING-008`, proposed) | `ingest.amount_rejected` count | T-NRM-01 (+ property test) |
 | B24 | Period gaps (missing months) | statements for Apr-Jun and Aug-Sep | month coverage across the case's statements for the same account | list the missing months | Via Challenger / Policy | `PERIOD_GAP` | `intake.period_gap` | T-INT-03 |
 | B25 | Statement period shorter than required | officer uploads 3 months, policy wants 6 | not ingestion's rule; ingestion reports `period_start`/`period_end` faithfully | none in ingestion | Policy | none (downstream: `MONTHS_COVERED` metric + Policy rule) | none | n/a (Saket/Sathwik) |
 | B26 | Too many statements or rows | bulk upload; bomb | `max_statements_per_case` (6), `max_txns_per_statement` (20,000) | reject the excess statement | File | `E-ING-006` | `ingest.file_rejected` | T-BNK-14 |
@@ -487,8 +526,8 @@ Sathwik consumes these rows. Where a case is a fraud or cash-flow signal, ingest
 | G3 | Revised returns | amendment / revised ITR | "Revised" / "Amendment" marker on the return | `GstReturn`/`ItrReturn` have no revised flag (GST amendments deferred to Week 2, decision item 7). Until then: both kept as a `SAME_PERIOD` duplicate; the officer picks | Officer | `DOC_DUPLICATE` (`SAME_PERIOD`) | `ingest.revised_return` | T-GST-03 |
 | G4 | Late filings | filed after the due date | `filed_on` extracted when printed | extracted faithfully; lateness is a downstream rule | No | none (downstream: Policy / Fraud) | none | T-GST-04 |
 | G5 | Different accounting periods (FY vs calendar) | company with a non-April year-end | period printed on the statement | `Period` kind `RANGE` with the printed bounds; `months_in_period` from the dates; never re-mapped to an FY | No | none; downstream comparison handles alignment | none | T-FS-02 |
-| G6 | Incorrectly extracted tax values | column misread; OCR | printed totals vs sum of components where the return prints both; `UNIT_SUSPECT` rules | flag; never corrected | Via Challenger | `EXTRACTION_FAILED` / `UNIT_SUSPECT` | `ingest.total_mismatch` | T-GST-05 |
-| G7 | Contradictory figures within a document | same figure printed in two places with different values | same field key extracted twice with different values | both kept as F evidence; no value chosen; field left `None` where allowed, else the document fails | Via Challenger | `EXTRACTION_FAILED` | `ingest.contradiction` | T-GST-06 |
+| G6 | Incorrectly extracted tax values | column misread; OCR | printed totals vs sum of components where the return prints both; `UNIT_SUSPECT` rules | flag; never corrected | Via Challenger | `EXTRACTION_FAILED` (`error_code` = `E-ING-009`, proposed) / `UNIT_SUSPECT` | `ingest.total_mismatch` | T-GST-05 |
+| G7 | Contradictory figures within a document | same figure printed in two places with different values | same field key extracted twice with different values | both kept as F evidence; no value chosen; field left `None` where allowed, else the document fails | Via Challenger | `EXTRACTION_FAILED` (`error_code` = `E-ING-009`, proposed) | `ingest.contradiction` | T-GST-06 |
 | G8 | Audit status not stated | unaudited / provisional statements | no auditor's report and no "Audited"/"Unaudited" marker | `audited = None` ("not stated"), never guessed (decision item 7) [PENDING contracts 0.2.3, F-6] | No | none (downstream policy decides) | `ingest.field_not_stated` | T-FS-03 |
 
 ---
@@ -532,14 +571,17 @@ reported as measured. Today `ingestion/validate/` is at 100 % branch coverage (S
 | R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | OPEN: spikes S1/S3, Fri 4 Dec |
 | R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | OPEN: spike S2 measures it |
 | R9 | `GstReturn`/`ItrReturn` have no revised flag | revised returns need the officer to choose every time | Nikhil | DEFERRED to Week 2 (decision item 7, GST amendments) |
-| R9b | `EXTRACTION_FAILED` has no detail param for the reason (ambiguous date format, contradictory values, field failed its pattern) | officer sees a less specific finding | Hansika -> Nikhil | OPEN: goes into the CCR-001 addendum (Fri 4 Dec 12:00) |
+| R9b | `EXTRACTION_FAILED` has no detail param for the reason (ambiguous date format, contradictory values, field failed its pattern) | officer sees a less specific finding | Nikhil | RESOLVED (Thu 3 Dec): required param `error_code`, an `E-ING` catalogue key; free text never stored. Four reasons lacked a code: addendum question A1 |
 | R10 | `FinancialStatements.audited` was `bool` | "not stated" could not be represented | Nikhil | RESOLVED: `bool \| None` (item 7), 0.2.3 (F-6) |
 | R11 | Week 2 effort (section 13) exceeds one week | some parsers slip to Week 3 | Hansika + Nikhil | OPEN: cut list in section 13 |
 | R12 | Unsalted `account_no_hash` | brute-forceable for real data | Nikhil | DEFERRED with a hard gate (J2); synthetic data only until the HMAC exists |
 | R13 | `PERIOD_GAP` (Intake) vs `MISSING_FILING` (Sathwik) overlap | two findings for one fact | Hansika + Sathwik | OPEN: proposed split: Intake lists gaps in the uploaded documents; Sathwik raises the cross-document finding |
 | R14 | Tesseract orientation detection in the image | rotated scans not detected | Hansika | OPEN: check in S2 (Tesseract 5.3.0 is present) |
-| R15 | `BureauReport.report_kind` and `KycPack.subject` have no `None` in the decided type | fail-closed needs a "not stated" value | Nikhil, Rishith | OPEN: section 4b |
-| R16 | `E-ING-003` retry owner; how job-time errors map to HTTP | duplicate retries or a wrong envelope | Nikhil, Rishith | OPEN: section 6b |
+| R15 | `BureauReport.report_kind` and `KycPack.subject` have no `None` in the decided type | fail-closed needs a "not stated" value | Nikhil, Rishith | RESOLVED (Thu 3 Dec): `UNKNOWN` added to both; never treated as the applicant's (section 4b) |
+| R16 | `E-ING-003` retry owner; how job-time errors map to HTTP | duplicate retries or a wrong envelope | Nikhil, Rishith | RESOLVED (Thu 3 Dec): nobody retries document failures; `E-ING-*` never reach HTTP (section 6b) |
+| R17 | Four `EXTRACTION_FAILED` reasons have no `E-ING` code (ambiguous value, conflicting values, invalid field, unreadable text) | the required `error_code` param cannot be filled for B3, B11, B18, B23, D29, D34, G6, G7 | Nikhil | OPEN: CCR-001 addendum A1 proposes `E-ING-008..011` |
+| R18 | `ErrorSpec.http_status` is required (400-599) but `E-ING-*` are never sent over HTTP | a number in the catalogue that means nothing for those codes | Nikhil | OPEN: CCR-001 addendum A2 |
+| R19 | `DOC_UNREADABLE` (item 9) and `EXTRACTION_FAILED` with `E-ING-001..003` now describe the same event | two codes for one fact | Nikhil | OPEN: CCR-001 addendum A3 |
 
 ---
 
