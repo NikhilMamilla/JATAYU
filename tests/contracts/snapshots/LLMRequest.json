@@ -1,0 +1,84 @@
+{
+  "$defs": {
+    "ModelTier": {
+      "description": "Which model size a request is routed to.",
+      "enum": [
+        "SMALL",
+        "LARGE"
+      ],
+      "title": "ModelTier",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One request to an LLM. Prompt text lives in the `llm` layer's own prompt registry;\ncontracts do not validate `prompt_id` against one (the llm layer owns it, CCR-002 item 8).",
+  "properties": {
+    "evidence_ids": {
+      "default": [],
+      "items": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Evidence Ids",
+      "type": "array"
+    },
+    "max_tokens": {
+      "default": 800,
+      "maximum": 4096,
+      "minimum": 1,
+      "title": "Max Tokens",
+      "type": "integer"
+    },
+    "prompt_id": {
+      "minLength": 1,
+      "title": "Prompt Id",
+      "type": "string"
+    },
+    "prompt_version": {
+      "minimum": 1,
+      "title": "Prompt Version",
+      "type": "integer"
+    },
+    "schema_name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Schema Name"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tier": {
+      "$ref": "#/$defs/ModelTier"
+    },
+    "variables": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          }
+        ]
+      },
+      "title": "Variables",
+      "type": "object"
+    }
+  },
+  "required": [
+    "prompt_id",
+    "prompt_version",
+    "tier"
+  ],
+  "title": "LLMRequest",
+  "type": "object"
+}

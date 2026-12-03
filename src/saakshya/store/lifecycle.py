@@ -30,7 +30,7 @@ from saakshya.contracts.enums import (
 from saakshya.contracts.ids import CaseId, ObjectionId
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.ports import Clock
-from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.contracts.review import BlockingSummary, ReviewPacket, objection_blocks_approval
 from saakshya.store import audit_chain, db, jobs
 from saakshya.store import decisions as decisions_core
 from saakshya.store.repos import (
@@ -397,7 +397,7 @@ def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket
     if proposal is None or cam_version is None:
         return None
     case_objections = objections.list_objections(conn, case_id, run_no)
-    open_ids = tuple(o.objection_id for o in case_objections if o.status == ObjectionStatus.OPEN)
+    blocking_ids = tuple(o.objection_id for o in case_objections if objection_blocks_approval(o))
     return ReviewPacket(
         case=case,
         proposal=proposal,
@@ -407,7 +407,7 @@ def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket
         metrics=metrics.list_metrics(conn, case_id, run_no),
         findings=findings.list_findings(conn, case_id, run_no),
         risk_assessment=get_risk_assessment(conn, case_id, run_no),
-        blocking=BlockingSummary(blocked=bool(open_ids), blocking_objection_ids=open_ids),
+        blocking=BlockingSummary(blocked=bool(blocking_ids), blocking_objection_ids=blocking_ids),
         case_version=case.case_version,
         run_no=run_no,
         proposal_hash=proposal.proposal_hash,

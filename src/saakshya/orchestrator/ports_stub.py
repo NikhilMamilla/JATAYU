@@ -14,7 +14,8 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from saakshya.contracts.formulas import FormulaRequest, FormulaResult
-from saakshya.contracts.policy import PolicyBundle, PolicyResult
+from saakshya.contracts.ids import EvidenceId
+from saakshya.contracts.policy import FactValue, PolicyBundle, PolicyResult, PolicyStage
 
 
 class NotWiredFormulaPort:
@@ -26,7 +27,11 @@ class NotWiredFormulaPort:
 
 class NotWiredPolicyEnginePort:
     def evaluate(
-        self, bundle: PolicyBundle, facts: Mapping[str, str | int | bool]
+        self,
+        bundle: PolicyBundle,
+        facts: Mapping[str, FactValue | None],
+        ev_ids: Mapping[str, tuple[EvidenceId, ...]],
+        stage: PolicyStage | None,
     ) -> tuple[PolicyResult, ...]:
         raise NotImplementedError(
             f"PolicyEnginePort is not wired yet (W1-09); an agent requested {bundle!r}/{facts!r}"

@@ -3,20 +3,18 @@
 Owner: Nikhil. Allowed imports: pydantic and the standard library only.
 
 The master prompt names these Protocols in prose, without exact method signatures (except
-`FormulaPort`, given as `compute(formula_id, inputs) -> Metric`, and `LLMPort`, given as
-`generate_text(prompt_id, variables, ev_ids) -> LLMResult` /
-`generate_structured(prompt_id, variables, schema_name) -> dict`). Every other method signature
+`FormulaPort`, given as `compute(formula_id, inputs) -> Metric`). Every other method signature
 below is this module's own minimal design to match the master's prose description — not an
-architecture mandate — logged in DECISIONS_LOG 2026-12-01.
+architecture mandate — logged in DECISIONS_LOG 2026-12-01. `LLMPort` was replaced in contracts
+0.2.4 (CCR-002 item 1): `generate_text(req: LLMRequest) -> LLMResult` /
+`generate_structured(req: LLMRequest) -> LLMResult`, never raising for a model failure.
 
-`CaseReader.proposals()` is NOT implemented: `LoanProposal` (proposal.py) does not exist yet in
-the approved build order (step 3, after this file). Every other read the master names IS
-implemented. See DECISIONS_LOG 2026-12-01 for why this one method is deferred rather than
-stubbed with an invented type.
+`CaseReader.proposals()`, `.policy_results()`, `.cam_versions()` are implemented (CCR-002
+item 12, contracts 0.2.4) — the "deferred" note from earlier versions no longer applies.
 
-This module imports `agent_io` directly (`LLMResult`, `AgentContext`, `AgentInput`,
-`AgentOutput`) — not circular, because `agent_io`'s import of this module is `TYPE_CHECKING`-only
-(it only needs these Protocols for static typing of `AgentContext`'s fields, never at runtime).
+This module imports `agent_io` directly (`AgentContext`, `AgentInput`, `AgentOutput`) — not
+circular, because `agent_io`'s import of this module is `TYPE_CHECKING`-only (it only needs
+these Protocols for static typing of `AgentContext`'s fields, never at runtime).
 """
 
 from __future__ import annotations
@@ -29,7 +27,7 @@ from typing import Literal, Protocol, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, LLMResult
+from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput
 from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import DocType, Severity
@@ -37,6 +35,7 @@ from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.formulas import FormulaRequest, FormulaResult
 from saakshya.contracts.ids import CaseId, DocId, EvidenceId, SessionId, parse_ev_id
+from saakshya.contracts.llm import CachedResponse, LLMCallRecord, LLMRequest, LLMResult
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
@@ -50,7 +49,7 @@ from saakshya.contracts.parsed import (
     LoanApplication,
     UdyamRecord,
 )
-from saakshya.contracts.policy import PolicyBundle, PolicyResult
+from saakshya.contracts.policy import FactValue, PolicyBundle, PolicyResult, PolicyStage
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskAssessment
 from saakshya.contracts.transactions import Transaction
@@ -105,6 +104,18 @@ class CaseReader(Protocol):
 
     def get_risk_assessment(self, case_id: CaseId, run_no: int) -> RiskAssessment | None: ...
 
+    def policy_results(self) -> tuple[PolicyResult, ...]:
+        """CCR-002 item 12. Consumer: CAM Writer, post-CAM Challenger."""
+        ...
+
+    def proposals(self) -> tuple[LoanProposal, ...]:
+        """CCR-002 item 12. Consumer: CAM Writer, Challenger."""
+        ...
+
+    def cam_versions(self) -> tuple[CamVersion, ...]:
+        """CCR-002 item 12. Consumer: post-CAM Challenger."""
+        ...
+
     def scan_signals(self) -> tuple[ScanSignal, ...]:
         """CCR-001 item 8.2. Consumers: Fraud, Challenger, CAM prompt builder, UI."""
         ...
@@ -148,22 +159,45 @@ class AgentWriter(Protocol):
 
 class LLMPort(Protocol):
     """The only way an agent calls an LLM. `None` for non-LLM agents (architecture.md 5.7:
-    Policy gets no LLM). master.md 7.2 #20 (exact method shapes)."""
+    Policy gets no LLM). CCR-002 item 1 (contracts 0.2.4): never raises for a model failure —
+    returns `LLMResult(status=FALLBACK|FAILED, error_code=...)` instead."""
 
-    def generate_text(
-        self, prompt_id: str, variables: Mapping[str, str], ev_ids: tuple[EvidenceId, ...]
-    ) -> LLMResult: ...
+    def generate_text(self, req: LLMRequest) -> LLMResult: ...
 
-    def generate_structured(
-        self, prompt_id: str, variables: Mapping[str, str], schema_name: str
-    ) -> dict[str, object]: ...
+    def generate_structured(self, req: LLMRequest) -> LLMResult: ...
+
+
+class LLMCachePort(Protocol):
+    """Cache for LLM responses, keyed by `sha256(model_digest, prompt, schema, options)`
+    (`llm/keys.py`, llm-layer-owned): `key` must match `^[0-9a-f]{64}$`, enforced by whichever
+    concrete implementation builds the key, not by this Protocol. CCR-002 item 2: the `llm`
+    layer may not import `store` directly, so the orchestrator wires this to the real store
+    implementation."""
+
+    def get(self, key: str) -> CachedResponse | None: ...
+
+    def put(self, key: str, response: CachedResponse) -> None: ...
+
+
+class LLMCallLogPort(Protocol):
+    """Call-log sink for cost/replay accounting. CCR-002 item 2, same layering reason as
+    `LLMCachePort`."""
+
+    def record(self, call: LLMCallRecord) -> None: ...
 
 
 class PolicyEnginePort(Protocol):
-    """Evaluates a policy bundle against case facts. master.md 7.2 #20."""
+    """Evaluates a policy bundle against case facts. master.md 7.2 #20. CCR-002 item 3
+    (contracts 0.2.4): facts may be `None` (UNKNOWN, also used for INCONCLUSIVE metrics,
+    decision A12a), ratios cross as `Decimal`, and the caller passes each fact's evidence ids
+    and the stage being evaluated."""
 
     def evaluate(
-        self, bundle: PolicyBundle, facts: Mapping[str, str | int | bool]
+        self,
+        bundle: PolicyBundle,
+        facts: Mapping[str, FactValue | None],
+        ev_ids: Mapping[str, tuple[EvidenceId, ...]],
+        stage: PolicyStage | None,
     ) -> tuple[PolicyResult, ...]: ...
 
 

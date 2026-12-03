@@ -164,3 +164,76 @@ finding already gets) — it was effectively an uncontrolled free-text field, wh
 already ruled out for this code.
 
 **Removed:** nothing.
+
+## v0.2.4 (Thu 3 Dec 2026)
+
+`CONTRACT_VERSION = "0.2.4"`. Closes CCR-002 (LLM port, policy, proposal, objection, CAM;
+`docs/contracts/decisions/CCR-002-decisions.md`), decisions D1-D4 and D6-D11. Full item-by-item
+mapping: `docs/contracts/decisions/0.2.4-checklist.md`.
+
+**Breaking:** `LLMPort.generate_text`/`generate_structured` now take one `LLMRequest` and
+return `LLMResult` from both (previously `generate_text(prompt_id, variables, ev_ids) ->
+LLMResult(text, call)`, `generate_structured(...) -> dict`); a model failure is a value
+(`status=FALLBACK|FAILED`, `error_code`), never an exception (D1). `LLMResult`/`LLMCallRecord`
+moved from `agent_io.py` to the new `llm.py` (re-exported from `agent_io` so
+`saakshya.contracts.LLMResult`/`LLMCallRecord` stay valid). `PolicyEnginePort.evaluate` gains
+`ev_ids`/`stage` parameters and `facts` is now `Mapping[str, FactValue | None]`, not
+`Mapping[str, str | int | bool]` (D3). `PolicyRule`/`PolicyBundle` are substantially retyped
+(D3) — `params` stays for backwards compatibility only. `ProposalScenario.label` is now a
+closed enum (`REQUESTED | RECOMMENDED | CONSERVATIVE`), not free text (D6).
+`compute_proposal_hash`/`compute_cam_hash` golden values change because fields were added — no
+literal golden value was pinned in either test file (both were relative determinism checks:
+`a == b`, `a != b`), so there is nothing to regenerate there; for one representative input,
+computed by hand: proposal hash was `f40f8167...` (old field set) is now `aad1aa98...` (new
+field set); CAM hash was `bff6b0ee...` is now `0d40716a...` (full values in the PR).
+
+**Added types:** `llm.ModelTier`, `llm.LLMStatus`, `llm.LLMRequest`, `llm.CachedResponse`;
+`ports.LLMCachePort`, `ports.LLMCallLogPort`; `policy.PolicyPricing`, `policy.PolicyStructuring`;
+`cam.PlaceholderSpec`.
+
+**Added fields:** `PolicyRule.fact_code`/`operator`/`threshold`/`stage`/`on_unknown`/
+`severity_on_fail`/`clause_ref`/`rationale` (`params` kept for compatibility); `PolicyResult
+.reason_code`/`clause_ref`/`stage`; `PolicyBundle.policy_id`/`synthetic`/`pricing`/
+`structuring`; `Objection.basis`/`origin`/`phase`/`checklist_item_id` (D5 — `basis` was not in
+CCR-002 item 5's own field list but is required by the validator it does ask for: "basis
+INFERRED" for an LLM-origin objection presupposes the field exists; defaults to `OBSERVED`);
+`LoanProposal.sanctionable`/`rounding_unit_paise`/`rationale_claim_ids`; `BindingConstraint`
+gains `MIN_TICKET`/`TENURE_LIMIT`/`NONE_FEASIBLE` (`REQUESTED` NOT renamed); `Claim.section`/
+`placeholders` (`claim_code` now validated against `CLAIM_CODES`); `CamSentence.origin`;
+`CamVersion.total_candidate_sentences` (defaults to 0 — own judgement call, not specified by
+CCR-002 item 7, to avoid breaking every existing minimal `CamVersion` fixture)/`fallback_used`/
+`insufficient_evidence`; `UdyamRecord.nic_code` (D10, source field for policy fact
+`SECTOR_CODE`, relayed to Hansika). New finding codes `POLICY_HARD_FAIL`/`POLICY_SOFT_FAIL`/
+`POLICY_UNKNOWN_FACT`/`NO_FEASIBLE_STRUCTURE` (D4, same pattern as `KYC_IDENTITY_MISMATCH`/
+`UDYAM_INVALID`/`RISK_INCONCLUSIVE`: no `required_ev_kinds` override). `ids.make_claim_id`.
+`METRIC_CODES` gains `INFLOW_CONCENTRATION` (D10, UNKNOWN until Sathwik implements it).
+`CLAIM_CODES` gets its first starter list (17 codes); `RULE_CODES` gets the 14 shipped v1
+policy ids (not enforced on `PolicyRule.rule_id`); `OBJECTION_CODES` gains the Challenger's 11
+deterministic checklist ids (D8) — used, as before, only for the `ev_ids`-exemption decision,
+not as a blanket `Objection.code` validator. `ERROR_CATALOGUE` gains `E-LLM-001..007`,
+`E-POL-001..008` (D9) — every `E-POL-*` is non-retryable; `E-LLM-001`/`002` are retryable,
+`E-LLM-003..007` are not; none is ever raised over HTTP (nominal statuses, catalogue
+completeness only). `config/app.yaml` gains `cam.max_deleted_ratio_pct`, `cam
+.max_sentence_chars`, `challenger.near_limit_pct` (D11, provisional starting values);
+`challenger.stale_bureau_days` deliberately NOT added — the policy file's `POL-BUR-002` is the
+single source for that limit.
+
+**Changed:** `CaseReader.policy_results()`/`proposals()`/`cam_versions()` are now implemented
+(D12) — the "deferred"/"not implemented" notes from earlier versions no longer apply.
+`review.objection_blocks_approval(objection)` is the one definition of "blocks approval": `True`
+only for an `OPEN` objection with `origin == "RULE"`. `ReviewPacket.blocking
+.blocking_objection_ids` now excludes LLM-origin objections (previously every `OPEN` objection
+counted).
+
+**Provisional:** `ERROR_CATALOGUE`'s `E-LLM-*`/`E-POL-*` entries and `api/errors.py`'s mirrored
+`API_ERRORS` wording (placeholder text, Rishith's to review); `config/app.yaml`'s three new
+`cam`/`challenger` values (starting values, to be tuned).
+
+**Config amendment B.1/B.2 (from CCR-001 Addendum B, decided 3 Dec 2026, unrelated to CCR-002
+itself but landed the same day):** `ingestion.max_decompressed_stream_bytes` raised from
+104857600 (100 MB) to 134217728 (128 MiB) — Hansika's spike S1 measured a legitimate A4 600 dpi
+RGB page image at 104,410,404 bytes, only 0.4% under the old cap; `max_pdf_objects` stays at
+200000 (a 1 GiB decompression bomb already crashes `pypdfium2` under the existing 2 GiB child
+memory limit regardless of this cap). Both remain `# provisional`.
+
+**Removed:** nothing.

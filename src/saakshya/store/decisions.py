@@ -41,6 +41,7 @@ from saakshya.contracts.enums import (
     RuleKind,
 )
 from saakshya.contracts.ports import Clock
+from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import audit_chain, db
 from saakshya.store.repos import cam_versions as cam_versions_repo
 from saakshya.store.repos import cases, ledger_drafts, objections, policy_results, users
@@ -178,7 +179,7 @@ def finalize_decision(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
                             for r in results
                         )
-                        if any(o.status == ObjectionStatus.OPEN for o in case_objections):
+                        if any(objection_blocks_approval(o) for o in case_objections):
                             refusal_code = "E-DEC-002"
                             refusal_message = "an OPEN objection blocks APPROVE"
                         elif hard_failed:

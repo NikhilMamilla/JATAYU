@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "description": "Structuring limits the policy bundle carries (CCR-002 item 3).",
+  "properties": {
+    "max_scenarios": {
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Max Scenarios",
+      "type": "integer"
+    },
+    "min_ticket_paise": {
+      "minimum": 0,
+      "title": "Min Ticket Paise",
+      "type": "integer"
+    },
+    "rounding_unit_paise": {
+      "exclusiveMinimum": 0,
+      "minimum": 0,
+      "title": "Rounding Unit Paise",
+      "type": "integer"
+    },
+    "tenure_options_months": {
+      "items": {
+        "type": "integer"
+      },
+      "minItems": 1,
+      "title": "Tenure Options Months",
+      "type": "array"
+    }
+  },
+  "required": [
+    "min_ticket_paise",
+    "rounding_unit_paise",
+    "max_scenarios",
+    "tenure_options_months"
+  ],
+  "title": "PolicyStructuring",
+  "type": "object"
+}

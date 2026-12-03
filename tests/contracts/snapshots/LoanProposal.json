@@ -2,7 +2,7 @@
   "$defs": {
     "ProposalScenario": {
       "additionalProperties": false,
-      "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).",
+      "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).\n`label` is a closed enum as of CCR-002 item 6 (contracts 0.2.4; was free text).",
       "properties": {
         "amount_paise": {
           "minimum": 0,
@@ -13,7 +13,10 @@
           "enum": [
             "REQUESTED",
             "POLICY_CAP",
-            "DSCR_CAPACITY"
+            "DSCR_CAPACITY",
+            "MIN_TICKET",
+            "TENURE_LIMIT",
+            "NONE_FEASIBLE"
           ],
           "title": "Binding Constraint",
           "type": "string"
@@ -24,8 +27,11 @@
           "type": "integer"
         },
         "label": {
-          "maxLength": 40,
-          "minLength": 1,
+          "enum": [
+            "REQUESTED",
+            "RECOMMENDED",
+            "CONSERVATIVE"
+          ],
           "title": "Label",
           "type": "string"
         },
@@ -71,7 +77,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "Structuring's output: the chosen loan terms plus up to 2 alternative scenarios. Producer:\nStructuring agent. Consumer: Challenger, CAM, decision. `proposal_hash` is computed by\n`compute_proposal_hash`, never set independently of it.",
+  "description": "Structuring's output: the chosen loan terms plus up to 2 alternative scenarios. Producer:\nStructuring agent. Consumer: Challenger, CAM, decision. `proposal_hash` is computed by\n`compute_proposal_hash`, never set independently of it. `sanctionable`/`rounding_unit_paise`/\n`rationale_claim_ids` added by CCR-002 item 6.",
   "properties": {
     "amount_paise": {
       "minimum": 0,
@@ -82,7 +88,10 @@
       "enum": [
         "REQUESTED",
         "POLICY_CAP",
-        "DSCR_CAPACITY"
+        "DSCR_CAPACITY",
+        "MIN_TICKET",
+        "TENURE_LIMIT",
+        "NONE_FEASIBLE"
       ],
       "title": "Binding Constraint",
       "type": "string"
@@ -112,13 +121,31 @@
       "title": "Rate Bps",
       "type": "integer"
     },
+    "rationale_claim_ids": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+        "type": "string"
+      },
+      "title": "Rationale Claim Ids",
+      "type": "array"
+    },
     "risk_grade": {
       "$ref": "#/$defs/RiskGrade"
+    },
+    "rounding_unit_paise": {
+      "minimum": 0,
+      "title": "Rounding Unit Paise",
+      "type": "integer"
     },
     "run_no": {
       "minimum": 1,
       "title": "Run No",
       "type": "integer"
+    },
+    "sanctionable": {
+      "title": "Sanctionable",
+      "type": "boolean"
     },
     "scenarios": {
       "default": [],
@@ -150,6 +177,8 @@
     "rate_bps",
     "binding_constraint",
     "risk_grade",
+    "sanctionable",
+    "rounding_unit_paise",
     "proposal_hash"
   ],
   "title": "LoanProposal",

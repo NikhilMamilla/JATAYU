@@ -57,6 +57,18 @@
       "default": null,
       "title": "Name"
     },
+    "nic_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Nic Code"
+    },
     "pan": {
       "anyOf": [
         {

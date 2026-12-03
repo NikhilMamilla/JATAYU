@@ -285,6 +285,8 @@ def test_submit_decision_calls_finalize_decision(
                 rate_bps=1100,
                 binding_constraint="REQUESTED",
                 risk_grade=RiskGrade.A,
+                sanctionable=True,
+                rounding_unit_paise=1_00_000,
                 proposal_hash="d" * 64,
             ),
             at=clock.now(),

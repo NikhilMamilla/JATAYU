@@ -71,6 +71,7 @@ from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
+from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import audit_log, users
@@ -432,8 +433,9 @@ def _finding_view(f: Finding) -> FindingView:
 
 
 def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
-    """Counts for the UI. `blocked` has the store's meaning: any objection is OPEN."""
-    open_ = [o for o in objections if o.status == ObjectionStatus.OPEN]
+    """Counts for the UI. `blocked` has the store's meaning: any objection `objection_blocks_approval`
+    says blocks (OPEN and origin RULE; an LLM-origin objection is advisory, never a blocker)."""
+    open_ = [o for o in objections if objection_blocks_approval(o)]
     return BlockingSummary(
         blocked=bool(open_),
         open_objections=len(open_),

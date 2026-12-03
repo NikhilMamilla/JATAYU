@@ -13,12 +13,47 @@
   "additionalProperties": false,
   "description": "One versioned lending-policy rule. Producer: Saket's policy file loader. Consumer: the\npolicy engine, `PolicyEnginePort`.",
   "properties": {
+    "clause_ref": {
+      "pattern": "^POL-\\d+(\\.\\d+)*$",
+      "title": "Clause Ref",
+      "type": "string"
+    },
     "description": {
+      "minLength": 1,
       "title": "Description",
+      "type": "string"
+    },
+    "fact_code": {
+      "minLength": 1,
+      "title": "Fact Code",
       "type": "string"
     },
     "kind": {
       "$ref": "#/$defs/RuleKind"
+    },
+    "on_unknown": {
+      "enum": [
+        "FAIL",
+        "WARN"
+      ],
+      "title": "On Unknown",
+      "type": "string"
+    },
+    "operator": {
+      "enum": [
+        "LTE",
+        "GTE",
+        "LT",
+        "GT",
+        "EQ",
+        "IN",
+        "NOT_IN",
+        "BETWEEN",
+        "IS_TRUE",
+        "IS_FALSE"
+      ],
+      "title": "Operator",
+      "type": "string"
     },
     "params": {
       "additionalProperties": {
@@ -37,8 +72,13 @@
       "title": "Params",
       "type": "object"
     },
-    "rule_id": {
+    "rationale": {
       "minLength": 1,
+      "title": "Rationale",
+      "type": "string"
+    },
+    "rule_id": {
+      "pattern": "^[A-Z][A-Z0-9_-]{2,39}$",
       "title": "Rule Id",
       "type": "string"
     },
@@ -46,6 +86,54 @@
       "default": "0.1.0",
       "title": "Schema Version",
       "type": "string"
+    },
+    "severity_on_fail": {
+      "minLength": 1,
+      "title": "Severity On Fail",
+      "type": "string"
+    },
+    "stage": {
+      "default": "PRE_STRUCTURING",
+      "enum": [
+        "PRE_STRUCTURING",
+        "PROPOSAL"
+      ],
+      "title": "Stage",
+      "type": "string"
+    },
+    "threshold": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "string"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "items": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "type": "array"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Threshold"
     },
     "version": {
       "minimum": 1,
@@ -57,7 +145,13 @@
     "rule_id",
     "version",
     "kind",
-    "description"
+    "description",
+    "fact_code",
+    "operator",
+    "on_unknown",
+    "severity_on_fail",
+    "clause_ref",
+    "rationale"
   ],
   "title": "PolicyRule",
   "type": "object"

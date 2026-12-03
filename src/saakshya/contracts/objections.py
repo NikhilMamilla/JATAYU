@@ -16,19 +16,29 @@ must act on it). Added so `store.agent_writer.StoreAgentWriter.write_objection` 
 same "writer's bound agent must match the record's own producer field" rule `write_finding`/
 `write_metric`/`write_message` already enforce — `Objection` previously carried no such field
 (flagged as a gap in `store/agent_writer.py`'s v0.2 module docstring; this closes it).
+
+`origin`/`phase`/`checklist_item_id` (CCR-002 item 5, contracts 0.2.4): an LLM-origin objection
+is advisory, never a blocker (`review.objection_blocks_approval`) — a hallucinating model must
+not block or silently clear a case. `basis` (added here, not explicitly listed in CCR-002 item
+5's own field list, but required by the validator it does ask for: "basis INFERRED" for an
+LLM-origin objection presupposes the field exists) defaults to `OBSERVED` for an ordinary
+deterministic (RULE-origin) objection — the checklist directly observed a rule outcome.
 """
 
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.contracts.codes import OBJECTION_CODES
-from saakshya.contracts.enums import AgentName, BlockerClass, ObjectionStatus, Severity
+from saakshya.contracts.enums import AgentName, BlockerClass, FactBasis, ObjectionStatus, Severity
 from saakshya.contracts.ids import EvidenceId, ObjectionId
 from saakshya.contracts.text import UntrustedText
+
+ObjectionOrigin = Literal["RULE", "LLM"]
+ObjectionPhase = Literal["PRE_CAM", "POST_CAM"]
 
 
 class Objection(BaseModel):
@@ -47,12 +57,28 @@ class Objection(BaseModel):
     blocker_class: BlockerClass
     owner_agent: AgentName
     raised_by: AgentName
+    basis: FactBasis = FactBasis.OBSERVED
+    origin: ObjectionOrigin = "RULE"
+    phase: ObjectionPhase = "PRE_CAM"
+    checklist_item_id: str | None = None
     summary: UntrustedText = Field(min_length=1, max_length=500)
     status: ObjectionStatus
     ev_ids: tuple[EvidenceId, ...] = ()
     answer_text: str | None = None
     answered_by: str | None = None
     answered_at: datetime | None = None
+
+    @model_validator(mode="after")
+    def _llm_origin_is_advisory_shaped(self) -> Self:
+        if self.origin == "LLM":
+            medium_or_below = (Severity.INFO, Severity.LOW, Severity.MEDIUM)
+            if self.severity not in medium_or_below:
+                raise ValueError("an LLM-origin objection must have severity <= MEDIUM")
+            if self.blocker_class != BlockerClass.OVERRIDABLE:
+                raise ValueError("an LLM-origin objection must have blocker_class OVERRIDABLE")
+            if self.basis != FactBasis.INFERRED:
+                raise ValueError("an LLM-origin objection must have basis INFERRED")
+        return self
 
     @model_validator(mode="after")
     def _ev_ids_required_unless_structural(self) -> Self:

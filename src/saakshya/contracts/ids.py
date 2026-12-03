@@ -9,6 +9,8 @@ exact (architecture.md 5.5, master.md 7.2 #1) and is unaffected by this choice.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from typing import Annotated, NamedTuple
 
@@ -119,3 +121,31 @@ def parse_ev_id(s: str) -> ParsedEvId:
         page=int(m.group("page")),
         row=int(m.group("row")),
     )
+
+
+def make_claim_id(
+    case_id: str,
+    run_no: int,
+    claim_code: str,
+    params: dict[str, str | int | bool],
+    ev_ids: tuple[str, ...],
+) -> str:
+    """Build a deterministic `ClaimId` (CCR-002 item 7): sha256 of the canonical JSON of
+    `(case_id, run_no, claim_code, params sorted by key, ev_ids sorted)`, shortened to the same
+    `_ID_PATTERN` style as the other id builders. Same inputs always give the same id;
+    reordering `params`/`ev_ids` never changes it (both are sorted before hashing); changing
+    any input does."""
+    canonical = json.dumps(
+        {
+            "case_id": case_id,
+            "run_no": run_no,
+            "claim_code": claim_code,
+            "params": dict(sorted(params.items())),
+            "ev_ids": sorted(ev_ids),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=True,
+    )
+    digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+    return f"CLAIM-{digest[:16]}"
