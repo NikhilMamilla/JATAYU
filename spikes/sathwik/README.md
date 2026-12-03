@@ -16,5 +16,6 @@ docker compose -f docker/docker-compose.yml run --rm dev python spikes/sathwik/<
 | F3 Fuzzy matching | `f3_party_match/` | difflib/token-set thresholds for EXACT/POSSIBLE | DONE: v2 canonical names, EXACT = identical |
 | F4 Narration rules | `f4_narration/` | precision/recall of regex rule lists, false-friend traps | DONE: 144 strings, 7 rules |
 | F5 Period maths | `f5_periods/` | Indian FY, quarters, QRMP, partial months | DONE: `src/saakshya/kernel/finance/periods.py` (no spike folder needed) |
+| Scenario dry run | `dryrun/` | Does the kernel give the hand-derived values on Nikhil's synthetic A, B, C (seed 1)? | DONE 3 Dec: 76 rows, 0 mismatches after fix F-DR-1 (`docs/architecture/finance/scenario_dryrun.md`) |
 
 Machine details: [ENV.md](ENV.md).

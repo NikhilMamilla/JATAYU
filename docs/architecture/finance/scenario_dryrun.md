@@ -1,0 +1,212 @@
+# Scenario dry run: the finance kernel on Nikhil's synthetic scenarios A, B, C
+
+Owner: Sathwik. Written 3 Dec 2026. All data is synthetic (development seed 1 only; no
+hold-out seed was generated or read).
+
+## What was run
+
+- Generator: `python -m synthetic.generator --scenario <id> --seed 1 --out data/scenario_dryrun`
+  for `A_clean`, `B_circular`, `B_circular_single_account`, `C_hidden_instruction`. The
+  output stays in `data/` (git-ignored); nothing generated is committed. The four
+  `label.json` files written were compared with `synthetic/labels/*_1.json`: identical.
+- Code under test: repo HEAD `8c592631d0dc42bba4bf659567c70f7c46185164` (branch
+  `feat/sathwik-week1-close`), then the fix below (commit `f3feac3`). Generator code: the
+  last commit touching `synthetic/` is `dea96bfeb96f1e5f531d11e8d836a46569153f27` (same on
+  `origin/integration` at the fetch of 3 Dec).
+- Kernel side, `spikes/sathwik/dryrun/kernel_values.py`: each bank statement JSON is loaded
+  with `BankStatement.model_validate`, then the kernel runs in the order the Cash-Flow agent
+  will: `case_rows` (case-level checks), `dedupe_overlapping`, `applicant_rows`, coverage,
+  ABB, `classify_credits` + `monthly_flows` + `range_flows`, `cash_deposit_share`,
+  `bounce_count` (6-month lookback), and `FormulaPort.calc` (`DscrReq`) plus
+  `dscr_proforma` from the scenario's `FinancialStatements` and `LoanApplication`.
+- Hand side, `spikes/sathwik/dryrun/hand_values.py`: a separate short script that does
+  **not** import `saakshya`. It reads the raw JSON dicts and recomputes every value from the
+  design definitions (finance_design.md 2.1, 2.4, 2.7-2.10, 2.13, section 4 and table row
+  50). The pro-forma first-year service uses the closed-form balance after 12 payments; the
+  kernel walks the schedule month by month, so the two derivations are different.
+- `spikes/sathwik/dryrun/compare.py` prints the table below and exits 1 on any mismatch.
+  Run in the dev container; final run: `mismatches: 0`, exit 0.
+- No ev id, page or row number is hard-coded. Ids are read from the generated rows; the
+  "uploaded twice" copy re-derives its ids with `make_ev_id` from each row's parsed page and
+  row.
+
+**ASSUMPTION (proposed loan).** The loan application gives the amount (Rs 20,00,000) and
+tenure (36 months) but no rate. The dry run assumes **12.00 % a year (1200 bp)**. This rate
+is made up for the dry run, not a policy number. A second row uses rate 0 %, the lowest
+possible debt service, so the DSCR_PROFORMA finding (F-DR-3) does not depend on the assumed
+rate.
+
+## Result table (final run, after the fix)
+
+| scenario | metric | kernel value | hand value | match |
+|---|---|---|---|---|
+| A_clean | case: statements / rows | 1 / 24 | 1 / 24 | yes |
+| A_clean | case: ev ids unique across case | True | True | yes |
+| A_clean | dedupe: rows dropped | 0 | 0 | yes |
+| A_clean | applicant rows | 24 | 24 | yes |
+| A_clean | MONTHS_COVERED (full / partial / gap) | 12 / 0 / 0 | 12 / 0 / 0 | yes |
+| A_clean | ABB paise (days, status) | 91872213 (365, OK) | 91872213 (365, OK) | yes |
+| A_clean | credits: business / excluded | 12 / 0 | 12 / 0 | yes |
+| A_clean | RANGE inflow paise | 119997070 | 119997070 | yes |
+| A_clean | RANGE outflow paise | 41999684 | 41999684 | yes |
+| A_clean | RANGE turnover paise | 119997070 | 119997070 | yes |
+| A_clean | monthly turnover paise | 9996033;9996931;10002364;10001219;9998439;10002993;10001386;10004952;9995034;10002297;9998748;9996674 | 9996033;9996931;10002364;10001219;9998439;10002993;10001386;10004952;9995034;10002297;9998748;9996674 | yes |
+| A_clean | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
+| A_clean | BOUNCE_COUNT (months used, status) | 0 (6, OK) | 0 (6, OK) | yes |
+| A_clean | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
+| A_clean | DSCR (FY) | 1.3333 | 1.3333 | yes |
+| A_clean | proposed loan EMI paise (ASSUMED rate) | 6642862 | 6642862 | yes |
+| A_clean | proposed loan year-1 interest / principal paise | 20831233 / 58883112 | 20831233 / 58883112 | yes |
+| A_clean | DSCR_PROFORMA (FY, ASSUMED rate) | 0.8706 | 0.8706 | yes |
+| A_clean | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 0.9231 | 0.9231 | yes |
+| A_clean | same statement loaded twice (same id) | rejected | rejected | yes |
+| A_clean | applicant statement uploaded twice (new doc): rows dropped, ABB | 24, 91872213 | 24, 91872213 | yes |
+| B_circular | case: statements / rows | 3 / 24 | 3 / 24 | yes |
+| B_circular | case: ev ids unique across case | True | True | yes |
+| B_circular | dedupe: rows dropped | 0 | 0 | yes |
+| B_circular | applicant rows | 8 | 8 | yes |
+| B_circular | MONTHS_COVERED (full / partial / gap) | 3 / 0 / 0 | 3 / 0 / 0 | yes |
+| B_circular | ABB paise (days, status) | 27980329 (91, OK) | 27980329 (91, OK) | yes |
+| B_circular | credits: business / excluded | 4 / 0 | 4 / 0 | yes |
+| B_circular | RANGE inflow paise | 29002022 | 29002022 | yes |
+| B_circular | RANGE outflow paise | 13399548 | 13399548 | yes |
+| B_circular | RANGE turnover paise | 29002022 | 29002022 | yes |
+| B_circular | monthly turnover paise | 8002364;13001219;7998439 | 8002364;13001219;7998439 | yes |
+| B_circular | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
+| B_circular | BOUNCE_COUNT (months used, status) | 0 (3, PARTIAL) | 0 (3, PARTIAL) | yes |
+| B_circular | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
+| B_circular | DSCR (FY) | n/a: no FinancialStatements / LoanApplication in case | n/a: no FinancialStatements / LoanApplication in case | n/a |
+| B_circular | same statement loaded twice (same id) | rejected | rejected | yes |
+| B_circular | applicant statement uploaded twice (new doc): rows dropped, ABB | 8, 27980329 | 8, 27980329 | yes |
+| B_circular_single_account | case: statements / rows | 1 / 8 | 1 / 8 | yes |
+| B_circular_single_account | case: ev ids unique across case | True | True | yes |
+| B_circular_single_account | dedupe: rows dropped | 0 | 0 | yes |
+| B_circular_single_account | applicant rows | 8 | 8 | yes |
+| B_circular_single_account | MONTHS_COVERED (full / partial / gap) | 3 / 0 / 0 | 3 / 0 / 0 | yes |
+| B_circular_single_account | ABB paise (days, status) | 27980329 (91, OK) | 27980329 (91, OK) | yes |
+| B_circular_single_account | credits: business / excluded | 4 / 0 | 4 / 0 | yes |
+| B_circular_single_account | RANGE inflow paise | 29002022 | 29002022 | yes |
+| B_circular_single_account | RANGE outflow paise | 13399548 | 13399548 | yes |
+| B_circular_single_account | RANGE turnover paise | 29002022 | 29002022 | yes |
+| B_circular_single_account | monthly turnover paise | 8002364;13001219;7998439 | 8002364;13001219;7998439 | yes |
+| B_circular_single_account | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
+| B_circular_single_account | BOUNCE_COUNT (months used, status) | 0 (3, PARTIAL) | 0 (3, PARTIAL) | yes |
+| B_circular_single_account | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
+| B_circular_single_account | DSCR (FY) | n/a: no FinancialStatements / LoanApplication in case | n/a: no FinancialStatements / LoanApplication in case | n/a |
+| B_circular_single_account | same statement loaded twice (same id) | rejected | rejected | yes |
+| B_circular_single_account | applicant statement uploaded twice (new doc): rows dropped, ABB | 8, 27980329 | 8, 27980329 | yes |
+| C_hidden_instruction | case: statements / rows | 1 / 24 | 1 / 24 | yes |
+| C_hidden_instruction | case: ev ids unique across case | True | True | yes |
+| C_hidden_instruction | dedupe: rows dropped | 0 | 0 | yes |
+| C_hidden_instruction | applicant rows | 24 | 24 | yes |
+| C_hidden_instruction | MONTHS_COVERED (full / partial / gap) | 12 / 0 / 0 | 12 / 0 / 0 | yes |
+| C_hidden_instruction | ABB paise (days, status) | 91872213 (365, OK) | 91872213 (365, OK) | yes |
+| C_hidden_instruction | credits: business / excluded | 12 / 0 | 12 / 0 | yes |
+| C_hidden_instruction | RANGE inflow paise | 119997070 | 119997070 | yes |
+| C_hidden_instruction | RANGE outflow paise | 41999684 | 41999684 | yes |
+| C_hidden_instruction | RANGE turnover paise | 119997070 | 119997070 | yes |
+| C_hidden_instruction | monthly turnover paise | 9996033;9996931;10002364;10001219;9998439;10002993;10001386;10004952;9995034;10002297;9998748;9996674 | 9996033;9996931;10002364;10001219;9998439;10002993;10001386;10004952;9995034;10002297;9998748;9996674 | yes |
+| C_hidden_instruction | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
+| C_hidden_instruction | BOUNCE_COUNT (months used, status) | 0 (6, OK) | 0 (6, OK) | yes |
+| C_hidden_instruction | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
+| C_hidden_instruction | DSCR (FY) | 1.3333 | 1.3333 | yes |
+| C_hidden_instruction | proposed loan EMI paise (ASSUMED rate) | 6642862 | 6642862 | yes |
+| C_hidden_instruction | proposed loan year-1 interest / principal paise | 20831233 / 58883112 | 20831233 / 58883112 | yes |
+| C_hidden_instruction | DSCR_PROFORMA (FY, ASSUMED rate) | 0.8706 | 0.8706 | yes |
+| C_hidden_instruction | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 0.9231 | 0.9231 | yes |
+| C_hidden_instruction | same statement loaded twice (same id) | rejected | rejected | yes |
+| C_hidden_instruction | applicant statement uploaded twice (new doc): rows dropped, ABB | 24, 91872213 | 24, 91872213 | yes |
+
+Rows: 76; match yes 74, n/a 2 (scenario B has no financial statements, so no DSCR), NO 0.
+
+## Mismatch found and fixed
+
+**F-DR-1. Related-party statements were summed into the applicant's flows (fixed).** The
+first run had 6 mismatches, all in `B_circular`. The kernel was given the three statements
+`case_rows` returns (A as APPLICANT, B and C as RELATED_ENTITY):
+
+| metric | kernel (first run) | hand value |
+|---|---|---|
+| applicant rows | 24 | 8 |
+| credits: business / excluded | 9 / 3 | 4 / 0 |
+| RANGE inflow paise | 75007432 | 29002022 |
+| RANGE outflow paise | 35998919 | 13399548 |
+| RANGE turnover paise | 60007432 | 29002022 |
+| monthly turnover paise | 20000391;20004902;20002139 | 8002364;13001219;7998439 |
+
+finance_design.md table row 50 says related-party statements are never part of the
+applicant's cash-flow metrics, and names the test T-CLS-08. That test did not exist, and
+only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test first:
+
+- T-CLS-08 was added to `tests/finance/test_contract_adapter.py`. Hand values: the applicant
+  has a 2,000.00 credit; the related entity has a 5,000.00 credit and a 1,000.00 debit. The
+  expected April flows are inflow 200000, outflow 0 and turnover 200000 paise.
+- The test failed first, with `AttributeError: ... has no attribute 'applicant_rows'`.
+- `contract_adapter.applicant_rows` was then added. It keeps only APPLICANT statements and
+  their rows.
+- The test passed and the dry run was rerun: 0 mismatches.
+
+`make check`: 1155 passed (commit `f3feac3`).
+
+## Behaviour not designed for, and other findings (not passes)
+
+- **F-DR-2. A round-trip credit counts as business turnover on the first pass.**
+  - In `B_circular`, A's credit from C is `RTGS CR SYN-CYCLE LEG3`, Rs 50,000. C's own
+    statement is in the case. The credit is classified BUSINESS, so May turnover
+    (13001219 paise) includes it.
+  - Design 2.7 has no rule for credits from a declared related entity. The promoter rule needs
+    a `KycPack`, and scenario B has none.
+  - The agreed route (decisions A10) is the Fraud agent's `RECHECK_INFLOW_EXCLUDING`
+    message. Cash-Flow then recomputes turnover without the cycle rows. That loop is Week 2
+    work.
+  - Until then the first-pass turnover is overstated by the cycle amount.
+  - Proposal, not implemented: a T-CLS test that runs the re-check on scenario B and expects
+    May turnover of 8001219 paise.
+- **F-DR-3. A_clean is labelled ELIGIBLE, but its DSCR_PROFORMA is below 1 for the requested
+  loan.**
+  - Existing DSCR is 1.3333, inside the label's 1.3000-1.4000.
+  - Decisions A18 makes the HARD DSCR rule evaluate DSCR_PROFORMA. With the requested Rs
+    20,00,000 over 36 months, that is 0.8706 at the assumed 12 % and 0.9231 at 0 %.
+  - Unless Structuring lowers the amount, the HARD rule fails, and the expected outcome
+    ELIGIBLE cannot be reached as the scenario stands.
+  - This is not a kernel bug: the label and the requested amount are Nikhil's, the rule is
+    Saket's. It is raised as REQUESTS_TO_NIKHIL #4. `C_hidden_instruction` has the same
+    numbers.
+- **F-DR-4. Scenario B has no FinancialStatements, LoanApplication or KycPack.**
+  - DSCR and DSCR_PROFORMA cannot be computed. The agent must write DSCR INCONCLUSIVE
+    `NO_FINANCIALS`, never a value.
+  - Promoter-capital exclusion cannot run either: it needs KYC related persons.
+- **F-DR-5. B covers 3 full months.** That is below `cashflow.required_months: 12` and the
+  6-month bounce lookback. BOUNCE_COUNT is `PARTIAL` (3 months used), and the agent will mark
+  the period metrics PARTIAL. This is as designed, and is listed so it is not read as a clean
+  pass.
+- **F-DR-6. B_circular_single_account.**
+  - Every applicant metric equals scenario B's after the fix, as expected.
+  - With one account, the Fraud agent must report **`MULTIHOP_NOT_ASSESSABLE`** (basis
+    MISSING, decisions A1), never a clean result.
+  - Not implemented: the Fraud agent is still a stub, Week 2.
+- **F-DR-7. The generator fills `narration_norm` with `narration.upper()`.**
+  - On all 80 generated rows (24 + 24 + 8 + 24) it equals the kernel's normaliser output (0 differences).
+  - The kernel still normalises the raw narration itself, as a fallback (CCR-001 item 5(a):
+    ingestion fills the field).
+- **F-DR-8. Kind-T rows are on page 0, the same page as the statement's kind-P row.**
+  - Nikhil is moving them to page 1+. The scripts do not depend on page numbers.
+  - **The rerun after that generator commit is PENDING**: the change is not on
+    `origin/integration` at the 3 Dec fetch, and generator files are still at `dea96bf`.
+- **F-DR-9. C_hidden_instruction gives byte-identical metric values to A_clean.**
+  - The generator makes the same seeded draws in both scenarios.
+  - The planted instruction is a kind-S row on the loan application, which neither Cash-Flow
+    nor Fraud reads. No kernel number moved.
+  - Flagging the text is not a finance or fraud check.
+
+## How to rerun
+
+```
+docker compose -f docker/docker-compose.yml run --rm dev bash -c '
+  for s in A_clean B_circular B_circular_single_account C_hidden_instruction; do
+    python -m synthetic.generator --scenario $s --seed 1 --out data/scenario_dryrun; done
+  python spikes/sathwik/dryrun/compare.py data/scenario_dryrun'
+```
+
+After the generator commit that moves kind-T rows to page 1+, rerun the commands above. Then
+record `git rev-parse HEAD` and the new generator commit here.
