@@ -212,6 +212,12 @@ def test_finding_round_trip(conn: sqlite3.Connection, clock: FakeClock) -> None:
         agent=AgentName.CASH_FLOW,
         run_no=1,
         summary="Balance break on 2026-04-05",
+        params={
+            "break_kind": "ROW",
+            "stated_paise": 100,
+            "computed_paise": 200,
+            "diff_paise": 100,
+        },
         ev_ids=(_EV_ID,),
     )
     with db.transaction(conn):

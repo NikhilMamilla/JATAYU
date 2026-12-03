@@ -35,9 +35,9 @@ class ProposalScenario(BaseModel):
     schema_version: str = "0.1.0"
     label: str = Field(min_length=1, max_length=40)
     amount_paise: Paise
-    tenure_months: int = Field(ge=1)
+    tenure_months: int = Field(ge=1, strict=True)
     emi_paise: Paise
-    rate_bps: int = Field(ge=0)
+    rate_bps: int = Field(ge=0, strict=True)
     binding_constraint: BindingConstraint
 
 
@@ -53,9 +53,9 @@ class LoanProposal(BaseModel):
     case_id: CaseId
     run_no: int = Field(ge=1)
     amount_paise: Paise
-    tenure_months: int = Field(ge=1)
+    tenure_months: int = Field(ge=1, strict=True)
     emi_paise: Paise
-    rate_bps: int = Field(ge=0)
+    rate_bps: int = Field(ge=0, strict=True)
     binding_constraint: BindingConstraint
     risk_grade: RiskGrade
     scenarios: tuple[ProposalScenario, ...] = Field(default=(), max_length=3)

@@ -110,7 +110,8 @@ def build_bank_statement(
     transactions sorted by date (ties broken by insertion order) so `seq` is deterministic and
     strictly increasing, and balances that are always consistent."""
     sha256 = doc_sha256(scenario_id, seed, doc_label=doc_id)
-    statement_id = f"{case_id}-STMT-{party.key}"
+    doc_short = sha256[:6].upper()
+    statement_id = f"STMT-{doc_short}-01"
     acct_hash = account_no_hash(scenario_id, seed, party.key)
 
     ordered = sorted(enumerate(planned_txns), key=lambda pair: (pair[1].txn_date, pair[0]))

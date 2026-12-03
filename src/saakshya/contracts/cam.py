@@ -67,7 +67,7 @@ class CamVersion(BaseModel):
     run_no: int = Field(ge=1)
     version_no: int = Field(ge=1)
     sentences: tuple[CamSentence, ...] = ()
-    deleted_count: int = Field(ge=0)
+    deleted_count: int = Field(ge=0, strict=True)
     limitations: tuple[str, ...] = ()
     cam_hash: str = Field(pattern=r"^[0-9a-f]{64}$")
 

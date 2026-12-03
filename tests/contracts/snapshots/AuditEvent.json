@@ -28,7 +28,11 @@
         "DECISION_REFUSED",
         "AUDIT_CHAIN_VERIFIED",
         "JOB_REQUEUED",
-        "JOB_ABANDONED"
+        "JOB_ABANDONED",
+        "DOCUMENT_REJECTED",
+        "DOCUMENT_UNLOCK_FAILED",
+        "DOCUMENT_INGESTED",
+        "USER_CREATED"
       ],
       "title": "AuditAction",
       "type": "string"

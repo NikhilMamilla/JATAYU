@@ -22,7 +22,15 @@ from saakshya.contracts.ports import (
     CaseReader,
     Clock,
     EvidenceResolver,
+    IngestionIssue,
+    IngestionPort,
+    IngestionReport,
+    IngestionWriter,
     LLMPort,
+    OriginalFileStore,
+    ScanSignal,
+    UploadChunkAck,
+    UploadSession,
 )
 
 pytestmark = pytest.mark.unit
@@ -117,6 +125,9 @@ class _EmptyCaseReader:
     def get_risk_assessment(self, case_id: object, run_no: int) -> object:
         return None
 
+    def scan_signals(self) -> tuple[object, ...]:
+        return ()
+
 
 class _RecordingWriter:
     def __init__(self) -> None:
@@ -209,6 +220,178 @@ def test_agent_context_aggregates_every_port() -> None:
     assert ctx.llm is None
     assert ctx.case.metrics() == ()
     assert ctx.formulas.calc(BpsToRatioReq(bps=100)).formula_id == "BPS_TO_RATIO"
+
+
+def test_agent_context_defaults_ingest_to_none() -> None:
+    ctx = AgentContext(
+        case=_EmptyCaseReader(),
+        out=_RecordingWriter(),
+        clock=_FakeClock(),
+        budget=Budget(max_tokens=100, max_llm_calls=1, max_wall_s=30),
+        llm=None,
+        resolver=_FakeResolver(),
+        formulas=_FakeFormulaPort(),
+        policy=_FakePolicyEnginePort(),
+    )
+    assert ctx.ingest is None
+
+
+class _FakeIngestionPort:
+    def ingest_case(self, case_id: str, run_no: int) -> IngestionReport:
+        return IngestionReport(case_id=case_id, run_no=run_no)
+
+
+def test_agent_context_accepts_an_ingestion_port() -> None:
+    ctx = AgentContext(
+        case=_EmptyCaseReader(),
+        out=_RecordingWriter(),
+        clock=_FakeClock(),
+        budget=Budget(max_tokens=100, max_llm_calls=1, max_wall_s=30),
+        llm=None,
+        resolver=_FakeResolver(),
+        formulas=_FakeFormulaPort(),
+        policy=_FakePolicyEnginePort(),
+        ingest=_FakeIngestionPort(),
+    )
+    report = ctx.ingest.ingest_case(_CASE_ID, 1)
+    assert report.case_id == _CASE_ID and report.documents == ()
+
+
+def test_upload_session_chunk_count_must_match_expected_size() -> None:
+    with pytest.raises(ValueError, match="chunk_count"):
+        UploadSession(
+            session_id="SESSION-1",
+            case_id=_CASE_ID,
+            slot="BANK_STATEMENT",
+            expected_size_bytes=10_000_000,
+            chunk_size_bytes=5_242_880,
+            chunk_count=1,
+            expected_sha256="a" * 64,
+            created_at=datetime(2026, 12, 1, tzinfo=UTC),
+            expires_at=datetime(2026, 12, 2, tzinfo=UTC),
+            state="OPEN",
+        )
+
+
+def test_upload_session_chunks_received_must_be_sorted_unique_in_range() -> None:
+    session = UploadSession(
+        session_id="SESSION-1",
+        case_id=_CASE_ID,
+        slot="BANK_STATEMENT",
+        expected_size_bytes=10_000_000,
+        chunk_size_bytes=5_242_880,
+        chunk_count=2,
+        chunks_received=(0, 1),
+        expected_sha256="a" * 64,
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+        expires_at=datetime(2026, 12, 2, tzinfo=UTC),
+        state="ASSEMBLED",
+    )
+    assert session.chunks_received == (0, 1)
+    with pytest.raises(ValueError, match="sorted and unique"):
+        UploadSession.model_validate({**session.model_dump(), "chunks_received": (1, 0)})
+
+
+def test_upload_chunk_ack_round_trip() -> None:
+    ack = UploadChunkAck(
+        session_id="SESSION-1", index=0, chunk_sha256="b" * 64, accepted=True, error_code=None
+    )
+    assert UploadChunkAck.model_validate_json(ack.model_dump_json()) == ack
+
+
+def test_scan_signal_ev_id_must_be_kind_s() -> None:
+    with pytest.raises(ValueError, match="kind S"):
+        ScanSignal(
+            ev_id=_EV_ID,
+            doc_id="22222222-2222-2222-2222-222222222222",
+            signal_kind="HIDDEN_TEXT_WHITE",
+            page=3,
+            severity="HIGH",
+            detector_id="HIDDEN_TEXT_WHITE_V1",
+            detail="white-on-white text",
+        )
+
+
+def test_scan_signal_accepts_kind_s_ev_id() -> None:
+    s_ev_id = make_ev_id(_SHA, "S", 3, 1)
+    signal = ScanSignal(
+        ev_id=s_ev_id,
+        doc_id="22222222-2222-2222-2222-222222222222",
+        signal_kind="HIDDEN_TEXT_WHITE",
+        page=3,
+        severity="HIGH",
+        detector_id="HIDDEN_TEXT_WHITE_V1",
+        detail="white-on-white text",
+    )
+    assert signal.ev_id == s_ev_id
+
+
+def test_ingestion_report_round_trip() -> None:
+    report = IngestionReport(case_id=_CASE_ID, run_no=1)
+    assert IngestionReport.model_validate_json(report.model_dump_json()) == report
+
+
+def test_ingestion_issue_round_trip() -> None:
+    issue = IngestionIssue(doc_id="22222222-2222-2222-2222-222222222222", code="DOC_MISSING")
+    assert IngestionIssue.model_validate_json(issue.model_dump_json()) == issue
+
+
+class _FakeOriginalFileStore:
+    def __init__(self) -> None:
+        self._files: dict[tuple[str, str], bytes] = {}
+
+    def put_original(self, case_id: str, data: bytes) -> str:
+        import hashlib
+
+        sha = hashlib.sha256(data).hexdigest()
+        self._files[(case_id, sha)] = data
+        return sha
+
+    def get_original(self, case_id: str, sha256: str) -> bytes:
+        return self._files[(case_id, sha256)]
+
+
+def test_fake_original_file_store_satisfies_protocol() -> None:
+    store: OriginalFileStore = _FakeOriginalFileStore()
+    sha = store.put_original(_CASE_ID, b"hello")
+    assert store.get_original(_CASE_ID, sha) == b"hello"
+    with pytest.raises(KeyError):
+        store.get_original(_CASE_ID, "f" * 64)
+
+
+class _FakeIngestionWriter:
+    def __init__(self) -> None:
+        self.written: list[object] = []
+
+    def write_profile(self, profile: object) -> None:
+        self.written.append(profile)
+
+    def write_evidence(self, items: tuple[object, ...]) -> None:
+        self.written.append(items)
+
+    def write_bank_statement(self, stmt: object) -> None:
+        self.written.append(stmt)
+
+    def write_parsed(self, doc: object) -> None:
+        self.written.append(doc)
+
+    def write_scan_signals(self, signals: tuple[object, ...]) -> None:
+        self.written.append(signals)
+
+    def mark_document_done(self, doc_id: str, status: str) -> None:
+        self.written.append((doc_id, status))
+
+
+def test_fake_ingestion_writer_satisfies_protocol() -> None:
+    writer: IngestionWriter = _FakeIngestionWriter()
+    writer.mark_document_done("DOC-A001-01", "DONE")
+    assert writer.written == [("DOC-A001-01", "DONE")]
+
+
+def test_fake_ingestion_port_satisfies_protocol() -> None:
+    port: IngestionPort = _FakeIngestionPort()
+    report = port.ingest_case(_CASE_ID, 1)
+    assert report.case_id == _CASE_ID
 
 
 def test_agent_fn_shape_accepts_a_matching_callable() -> None:
