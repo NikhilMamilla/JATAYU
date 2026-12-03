@@ -66,6 +66,48 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         ),
         "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
         "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
+        # E-UPL-*/E-ING-* (contracts 0.2.3, CCR-001 items 10/13): PROVISIONAL mirror, same
+        # codes/status/retryable as ERROR_CATALOGUE; wording is a placeholder for Rishith
+        # to review.
+        "E-UPL-001": ErrorSpec(404, False, "This upload session was not found, or it expired."),
+        "E-UPL-002": ErrorSpec(415, False, "This file does not look like a PDF."),
+        "E-UPL-003": ErrorSpec(
+            422, False, "This file is password-protected and the password is missing or wrong."
+        ),
+        "E-UPL-004": ErrorSpec(422, False, "This file is corrupted or could not be read."),
+        "E-UPL-005": ErrorSpec(413, False, "This file is too large."),
+        "E-UPL-006": ErrorSpec(
+            409, False, "The uploaded file did not match what was expected. Please retry."
+        ),
+        "E-UPL-007": ErrorSpec(422, False, "This file is empty."),
+        "E-UPL-008": ErrorSpec(
+            409, False, "This part of the upload was already sent with different content."
+        ),
+        "E-UPL-009": ErrorSpec(429, False, "Too many wrong passwords. Try again later."),
+        "E-UPL-010": ErrorSpec(409, False, "Another file in this case already has this content."),
+        "E-ING-001": ErrorSpec(422, False, "Document processing took too long and was stopped."),
+        "E-ING-002": ErrorSpec(
+            422, False, "Document processing used too much memory and was stopped."
+        ),
+        "E-ING-003": ErrorSpec(422, False, "Document processing crashed unexpectedly."),
+        "E-ING-004": ErrorSpec(422, False, "This document's layout could not be recognised."),
+        "E-ING-005": ErrorSpec(
+            422, False, "This file has a structure that could not be safely processed."
+        ),
+        "E-ING-006": ErrorSpec(
+            422, False, "This document has too many rows or statements to process."
+        ),
+        "E-ING-007": ErrorSpec(
+            422, False, "This document shows a currency other than INR, which is not supported."
+        ),
+        "E-ING-008": ErrorSpec(
+            422, False, "Some values in this document are ambiguous and could not be read."
+        ),
+        "E-ING-009": ErrorSpec(
+            422, False, "This document contains figures that conflict with each other."
+        ),
+        "E-ING-010": ErrorSpec(422, False, "Some fields in this document are not valid."),
+        "E-ING-011": ErrorSpec(422, False, "Some text in this document could not be read."),
     }
 )
 

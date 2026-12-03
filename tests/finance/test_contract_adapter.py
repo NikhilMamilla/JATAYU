@@ -34,7 +34,7 @@ HOLDER = "HOLDER-APPLICANT"
 def txn(row: int, **overrides: Any) -> Transaction:
     fields: dict[str, Any] = {
         "ev_id": f"ev:ABC123:T:p001:r{row:03d}",
-        "statement_id": "STMT-1",
+        "statement_id": "STMT-AAAAAA-01",
         "account_holder_key": HOLDER,
         "account_no_hash": ACCT,
         "seq": row,
@@ -50,7 +50,7 @@ def txn(row: int, **overrides: Any) -> Transaction:
 
 def statement(*rows: Transaction, **overrides: Any) -> BankStatement:
     fields: dict[str, Any] = {
-        "statement_id": "STMT-1",
+        "statement_id": "STMT-AAAAAA-01",
         "doc_ev_id": "ev:ABC123:P:p001:r000",
         "account_holder_key": HOLDER,
         "account_no_hash": ACCT,
@@ -62,6 +62,17 @@ def statement(*rows: Transaction, **overrides: Any) -> BankStatement:
         "transactions": rows,
     }
     fields.update(overrides)
+    mismatched = any(
+        row.statement_id != fields["statement_id"]
+        or row.account_holder_key != fields["account_holder_key"]
+        for row in fields["transactions"]
+    )
+    if mismatched:
+        # contracts 0.2.3 (N4) now rejects a statement_id/account_holder_key mismatch between a
+        # statement and its own rows at construction; the kernel's own defensive check
+        # (`contract_adapter.case_rows`) stays as a second layer per that decision, so a test
+        # exercising it builds the contract-invalid shape via `model_construct` instead.
+        return BankStatement.model_construct(**fields)
     return BankStatement.model_validate(fields)
 
 
@@ -85,17 +96,17 @@ def test_t_adp_02_kernel_normalises_the_raw_narration_not_narration_norm() -> No
 
 def test_t_adp_03_case_rows_flattens_in_canonical_order() -> None:
     late = statement(
-        txn(5, statement_id="STMT-2", txn_date=date(2026, 4, 1)),
-        statement_id="STMT-2",
+        txn(5, statement_id="STMT-BBBBBB-01", txn_date=date(2026, 4, 1)),
+        statement_id="STMT-BBBBBB-01",
         doc_ev_id="ev:ABC124:P:p001:r000",
     )
     early = statement(txn(1, txn_date=date(2026, 4, 2)), txn(2, txn_date=date(2026, 4, 2)))
     rows = ca.case_rows([late, early])
-    assert [s.statement_id for s in rows.statements] == ["STMT-1", "STMT-2"]
+    assert [s.statement_id for s in rows.statements] == ["STMT-AAAAAA-01", "STMT-BBBBBB-01"]
     assert [(t.statement_id, t.seq) for t in rows.txns] == [
-        ("STMT-2", 5),
-        ("STMT-1", 1),
-        ("STMT-1", 2),
+        ("STMT-BBBBBB-01", 5),
+        ("STMT-AAAAAA-01", 1),
+        ("STMT-AAAAAA-01", 2),
     ]
     assert ca.case_rows([]) == ca.CaseRows((), ())
 
@@ -119,7 +130,9 @@ def test_t_adp_07_duplicates_across_statements_fail_closed() -> None:
     with pytest.raises(FinanceInputError, match="duplicate bank statement_id"):
         ca.case_rows([statement(), statement()])
     other = statement(
-        txn(1, statement_id="STMT-2"), statement_id="STMT-2", doc_ev_id="ev:ABC124:P:p001:r000"
+        txn(1, statement_id="STMT-BBBBBB-01"),
+        statement_id="STMT-BBBBBB-01",
+        doc_ev_id="ev:ABC124:P:p001:r000",
     )
     with pytest.raises(FinanceInputError, match="duplicate ev_id"):
         ca.case_rows([statement(txn(1)), other])  # same ev id in two statements
@@ -162,7 +175,7 @@ def test_t_cls_08_related_party_statements_are_not_applicant_rows() -> None:
     # were summed into A's turnover. Hand values: applicant credit 2,000.00 (200_000 paise) on
     # 3 Apr; the related entity's 5,000.00 credit and 1,000.00 debit must not count.
     other = {
-        "statement_id": "STMT-R",
+        "statement_id": "STMT-CCCCCC-01",
         "account_holder_key": "RELATED-B",
         "account_no_hash": "c" * 64,
     }
@@ -175,7 +188,7 @@ def test_t_cls_08_related_party_statements_are_not_applicant_rows() -> None:
     )
     applicant = statement(txn(1))
     rows = ca.applicant_rows(ca.case_rows([related, applicant]))
-    assert [s.statement_id for s in rows.statements] == ["STMT-1"]
+    assert [s.statement_id for s in rows.statements] == ["STMT-AAAAAA-01"]
     assert [t.ev_id for t in rows.txns] == ["ev:ABC123:T:p001:r001"]
     periods = {s.statement_id: (s.period_start, s.period_end) for s in rows.statements}
     classes = classify_credits(rows.txns, periods, frozenset({HOLDER}), frozenset())

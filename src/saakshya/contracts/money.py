@@ -14,7 +14,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, PlainSerializer
 
-Paise = Annotated[int, Field(ge=0)]
+Paise = Annotated[int, Field(ge=0, strict=True)]
 """Non-negative integer paise. A genuinely signed amount uses a plain `int` field named
 `*_signed_paise` instead of this alias (architecture.md 5.6; master.md 7.1)."""
 
@@ -40,6 +40,14 @@ class ParsedAmount(BaseModel):
     schema_version: str = "0.1.0"
     value: DecimalAsString
     unit_as_written: UnitAsWritten
+    raw_text: Annotated[
+        str, Field(default="", max_length=64, json_schema_extra={"x-untrusted": True})
+    ]
+    """The amount as printed, before parsing. Default `""` for backwards compatibility with
+    callers built before this field existed."""
+    sign_marker: Literal["NONE", "MINUS", "PARENS", "DR", "CR"] = "NONE"
+    """How the sign was written. `value` stays positive for `DR`/`CR`; the marker carries the
+    direction (matches `Transaction.direction`, avoids reading sign off a minus sign alone)."""
 
 
 class Money:

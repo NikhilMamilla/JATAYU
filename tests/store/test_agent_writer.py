@@ -106,6 +106,12 @@ def _finding(agent: AgentName, ev_ids: tuple[str, ...] = (_EV_ID,)) -> Finding:
         agent=agent,
         run_no=1,
         summary="test",
+        params={
+            "break_kind": "ROW",
+            "stated_paise": 100,
+            "computed_paise": 200,
+            "diff_paise": 100,
+        },
         ev_ids=ev_ids,
     )
 

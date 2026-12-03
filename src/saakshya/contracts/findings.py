@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.contracts.codes import validate_code
 from saakshya.contracts.enums import AgentName, FactBasis, ObjectionStatus, Severity
+from saakshya.contracts.errors import ERROR_CATALOGUE
 from saakshya.contracts.ids import EvidenceId, FindingId, parse_ev_id
 
 FindingParamValue = str | int | bool
@@ -31,12 +32,17 @@ _DOCUMENT_COMPARISON_CODES = frozenset(
 
 class FindingCodeMeta(NamedTuple):
     """Per-code contract metadata: required `params` keys with their exact Python type, plus the
-    Credit-Risk evidence floors (CCR-004 item 3). A code absent from `FINDING_CODE_META` has no
-    required params and no evidence floor beyond the shared basis-based rule."""
+    Credit-Risk evidence floors (CCR-004 item 3) and, since contracts 0.2.3 (CCR-001 item 8), the
+    evidence kinds required of `ev_ids`. A code absent from `FINDING_CODE_META` has no required
+    params and no evidence floor beyond the shared basis-based rule."""
 
     required_params: dict[str, type]
     min_ev_ids: int = 0
     min_distinct_docs: int = 0
+    required_ev_kinds: frozenset[str] | None = None
+    """When set, replaces the basis-default evidence-kind rule for this code (CCR-001 item 8):
+    `_evidence_rule_by_basis` requires at least one `ev_ids` entry of one of these kinds instead
+    of the kind-T/kind-F default. `None` falls back to that default."""
 
 
 FINDING_CODE_META: dict[str, FindingCodeMeta] = {
@@ -126,6 +132,9 @@ FINDING_CODE_META: dict[str, FindingCodeMeta] = {
             "near_period_end_count": int,
         }
     ),
+    # UNIT_ANOMALY (Fraud/Cash-Flow, cross-document): an implausible ratio between two documents'
+    # totals, e.g. one in lakh and one in rupees. Distinct from UNIT_SUSPECT below (Intake,
+    # parse-time, one document).
     "UNIT_ANOMALY": FindingCodeMeta({"pair": str, "ratio_bp": int, "suspected_factor": int}),
     "MISSING_FILING": FindingCodeMeta({"form": str, "period_label": str}),
     "CYCLE_SEARCH_TRUNCATED": FindingCodeMeta(
@@ -150,6 +159,51 @@ FINDING_CODE_META: dict[str, FindingCodeMeta] = {
     "BUREAU_MISSING_THIN_FILE": FindingCodeMeta({"history_months": int}),
     "BUREAU_STALE": FindingCodeMeta({"report_age_days": int, "limit_days": int}, min_ev_ids=1),
     "RISK_INCONCLUSIVE": FindingCodeMeta({"scored_weight_pct": int, "min_scored_weight_pct": int}),
+    "BALANCE_BREAK": FindingCodeMeta(
+        {
+            "break_kind": str,
+            "stated_paise": int,
+            "computed_paise": int,
+            "diff_paise": int,
+        },
+        required_ev_kinds=frozenset({"T", "F"}),
+    ),
+    "HIDDEN_TEXT": FindingCodeMeta(
+        {"signal_kind": str, "signal_count": int}, required_ev_kinds=frozenset({"S"})
+    ),
+    "TAMPER_METADATA": FindingCodeMeta(
+        {"signal_kind": str, "signal_count": int}, required_ev_kinds=frozenset({"S"})
+    ),
+    "ACTIVE_CONTENT": FindingCodeMeta({"signal_kind": str}, required_ev_kinds=frozenset({"S"})),
+    "INJECTION_PHRASE": FindingCodeMeta({"phrase_id": str}, required_ev_kinds=frozenset({"S"})),
+    "DOC_MISSING": FindingCodeMeta({"doc_type": str, "no_txn_reason": str}),
+    "DOC_DUPLICATE": FindingCodeMeta(
+        {"dup_kind": str, "other_doc_short": str}, required_ev_kinds=frozenset({"P"})
+    ),
+    "DOC_TYPE_UNCERTAIN": FindingCodeMeta(
+        {"slot": str, "best_type": str, "confidence_pct": int, "classified_by": str},
+        required_ev_kinds=frozenset({"P"}),
+    ),
+    "PAGE_SEQUENCE": FindingCodeMeta(
+        {"issue": str, "printed_numbers": str}, required_ev_kinds=frozenset({"P"})
+    ),
+    "LOW_OCR_CONFIDENCE": FindingCodeMeta(
+        {"pages_low": int, "min_confidence_pct": int}, required_ev_kinds=frozenset({"P"})
+    ),
+    # Amendment A-9: no_txn_reason is dropped from EXTRACTION_FAILED's own required params —
+    # no consumer reads its value (only `_evidence_rule_by_basis`'s universal MISSING-basis
+    # presence check does, shared by every MISSING finding, not specific to this code), so
+    # listing it here only re-declared it as a free-text field, which A-3 already ruled out.
+    # error_code remains the one required, validated param.
+    "EXTRACTION_FAILED": FindingCodeMeta({"stage": str, "error_code": str}),
+    # UNIT_SUSPECT (Intake, parse-time, one document): a unit marker missing, conflicting or
+    # implausible on one line. Distinct from UNIT_ANOMALY above (Fraud/Cash-Flow, cross-document).
+    "UNIT_SUSPECT": FindingCodeMeta(
+        {"field": str, "unit_as_written": str}, required_ev_kinds=frozenset({"F", "T"})
+    ),
+    "PERIOD_GAP": FindingCodeMeta(
+        {"doc_type": str, "from_label": str, "to_label": str, "no_txn_reason": str}
+    ),
 }
 
 
@@ -189,6 +243,15 @@ class Finding(BaseModel):
         if self.basis == FactBasis.MISSING:
             if "no_txn_reason" not in self.params:
                 raise ValueError("a MISSING finding must carry params['no_txn_reason']")
+            return self
+        required = FINDING_CODE_META.get(self.code)
+        required_ev_kinds = required.required_ev_kinds if required is not None else None
+        if required_ev_kinds is not None:
+            if not kinds & required_ev_kinds:
+                raise ValueError(
+                    f"finding code {self.code!r} must cite at least one evidence id of kind "
+                    f"{sorted(required_ev_kinds)}"
+                )
             return self
         if self.basis == FactBasis.RISK_INDICATOR:
             if self.code in _DOCUMENT_COMPARISON_CODES:
@@ -241,5 +304,18 @@ class Finding(BaseModel):
                 raise ValueError(
                     f"finding code {self.code!r} requires evidence from at least "
                     f"{meta.min_distinct_docs} distinct documents"
+                )
+        return self
+
+    @model_validator(mode="after")
+    def _extraction_failed_error_code_is_registered(self) -> Self:
+        """Amendment A-3 (3 Dec 2026): `EXTRACTION_FAILED.params['error_code']` must be a real
+        `ERROR_CATALOGUE` key — no free-text reason field."""
+        if self.code == "EXTRACTION_FAILED":
+            error_code = self.params.get("error_code")
+            if error_code not in ERROR_CATALOGUE:
+                raise ValueError(
+                    f"EXTRACTION_FAILED params['error_code'] {error_code!r} is not in "
+                    "ERROR_CATALOGUE"
                 )
         return self

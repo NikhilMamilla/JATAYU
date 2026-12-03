@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from saakshya.contracts.documents import Document
+from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import DocType, ExtractionSource
 from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.ids import make_ev_id
@@ -95,3 +95,42 @@ def test_document_rejects_zero_page_count() -> None:
             page_count=0,
             size_bytes=1,
         )
+
+
+def _document_profile(**overrides: object) -> DocumentProfile:
+    fields: dict[str, object] = {
+        "doc_id": _DOC_ID,
+        "case_id": _CASE_ID,
+        "run_no": 1,
+        "parse_status": "PARSED",
+        "error_code": None,
+        "encrypted": False,
+        "revision_count": 1,
+        "pages_text": 3,
+        "pages_ocr": 0,
+        "classifier_confidence_pct": 96,
+        "classified_by": "RULE",
+    }
+    fields.update(overrides)
+    return DocumentProfile.model_validate(fields)
+
+
+def test_document_profile_round_trip() -> None:
+    original = _document_profile(display_name="Bank Statement #1")
+    restored = DocumentProfile.model_validate_json(original.model_dump_json())
+    assert restored == original
+
+
+def test_document_profile_error_code_required_when_failed() -> None:
+    with pytest.raises(ValueError, match="error_code is required"):
+        _document_profile(parse_status="FAILED", error_code=None)
+
+
+def test_document_profile_error_code_must_be_in_catalogue() -> None:
+    with pytest.raises(ValueError, match="ERROR_CATALOGUE"):
+        _document_profile(parse_status="FAILED", error_code="E-NOT-REAL")
+
+
+def test_document_profile_accepts_registered_error_code() -> None:
+    dp = _document_profile(parse_status="FAILED", error_code="E-ING-004")
+    assert dp.error_code == "E-ING-004"

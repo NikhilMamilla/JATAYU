@@ -51,6 +51,16 @@ def doc(label: str) -> str:
     return f"ev:{label.encode().hex().upper().ljust(6, '0')}:P:p000:r000"
 
 
+def stmt_id(label: str) -> str:
+    """The valid `BankStatement.statement_id` standing for a readable test label (same label,
+    same id), same technique as `ev`/`doc`/`acct`. An empty label passes through unchanged, so a
+    test deliberately probing an empty `statement_id` still does."""
+    if not label:
+        return label
+    digest = hashlib.sha256(label.encode()).hexdigest()[:6].upper()
+    return f"STMT-{digest}-01"
+
+
 def acct(name: str) -> str:
     """The account_no_hash standing for a readable account name."""
     return hashlib.sha256(name.encode()).hexdigest()
@@ -72,7 +82,7 @@ def tx(
     return Transaction.model_validate(
         {
             "ev_id": ev or _ev_for(k),
-            "statement_id": stmt,
+            "statement_id": stmt_id(stmt),
             "account_holder_key": "HOLDER-1",
             "account_no_hash": acct("ACC1"),
             "seq": k if seq is None else seq,
@@ -100,7 +110,7 @@ def meta(
     The account type is OD so overdraft (negative) balances are legal in the tests."""
     return BankStatement.model_validate(
         {
-            "statement_id": sid,
+            "statement_id": stmt_id(sid),
             "doc_ev_id": doc(doc_label or sid),
             "account_holder_key": "HOLDER-1",
             "account_no_hash": acct(account),
@@ -151,7 +161,7 @@ def test_t_nar_05_return_kind_wording() -> None:
 
 # ------------------------------------------------------------------------------ bounces
 
-H1 = {"S1": (date(2026, 1, 1), date(2026, 6, 30))}
+H1 = {stmt_id("S1"): (date(2026, 1, 1), date(2026, 6, 30))}
 
 
 def _design_bounces() -> list[Transaction]:
@@ -181,7 +191,7 @@ def test_t_bnc_01_design_note_example() -> None:
 
 
 def test_t_bnc_02_only_the_last_six_full_months_count() -> None:
-    periods = {"S1": (date(2026, 1, 1), date(2026, 8, 31))}
+    periods = {stmt_id("S1"): (date(2026, 1, 1), date(2026, 8, 31))}
     txns = [
         tx(date(2026, 1, 5), "DR", 100, "NACH RTN"),  # outside the Mar-Aug window
         tx(date(2026, 3, 1), "DR", 100, "NACH RTN"),  # first day of the window
@@ -192,11 +202,14 @@ def test_t_bnc_02_only_the_last_six_full_months_count() -> None:
 
 
 def test_t_bnc_04_partial_and_inconclusive_windows() -> None:
-    short = bounce_count([], {"S1": (date(2026, 1, 1), date(2026, 3, 31))}, 6)
+    short = bounce_count([], {stmt_id("S1"): (date(2026, 1, 1), date(2026, 3, 31))}, 6)
     assert (short.count, short.status, short.months_used) == (0, "PARTIAL", 3)
-    gap = {"S1": (date(2026, 1, 1), date(2026, 2, 28)), "S2": (date(2026, 4, 1), date(2026, 7, 31))}
+    gap = {
+        stmt_id("S1"): (date(2026, 1, 1), date(2026, 2, 28)),
+        stmt_id("S2"): (date(2026, 4, 1), date(2026, 7, 31)),
+    }
     assert bounce_count([], gap, 6).status == "PARTIAL"  # March is a gap inside the window
-    none = bounce_count([], {"S1": (date(2026, 1, 5), date(2026, 1, 31))}, 6)
+    none = bounce_count([], {stmt_id("S1"): (date(2026, 1, 5), date(2026, 1, 31))}, 6)
     assert none.status == "INCONCLUSIVE"
     assert none.count == Inconclusive(InconclusiveReason.MISSING_INPUT, "full_months")
 
@@ -467,7 +480,7 @@ def test_p_cf_04_dedupe_is_idempotent_and_order_independent(
     # NOTE: the max rule is deliberately NOT idempotent on its own output (A has a row once, B
     # twice: 2 are kept; re-running on those 2 would treat them as copies). It is always applied
     # to raw statements, never to its own result. Found by this property test on 1 Dec 2026.
-    account = {"SA": "ACC1", "SB": "ACC1", "SC": "OTHER"}
+    account = {stmt_id("SA"): "ACC1", stmt_id("SB"): "ACC1", stmt_id("SC"): "OTHER"}
     for acct in ("ACC1", "OTHER"):
         keys = {(t.txn_date, t.amount_paise) for t in rows if account[t.statement_id] == acct}
         for key in keys:

@@ -1,0 +1,106 @@
+{
+  "$defs": {
+    "DocType": {
+      "description": "Classified document type.",
+      "enum": [
+        "BANK_STATEMENT",
+        "GST_RETURN_1",
+        "GST_RETURN_3B",
+        "ITR",
+        "FINANCIAL_STATEMENTS",
+        "KYC",
+        "UDYAM",
+        "BUREAU_REPORT",
+        "LOAN_APPLICATION",
+        "UNKNOWN"
+      ],
+      "title": "DocType",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One in-progress chunked upload. CCR-001 item 3. Producer: `api/routers/uploads.py`.\nConsumer: the same router, the web upload screen.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "chunk_count": {
+      "minimum": 1,
+      "title": "Chunk Count",
+      "type": "integer"
+    },
+    "chunk_size_bytes": {
+      "minimum": 1,
+      "title": "Chunk Size Bytes",
+      "type": "integer"
+    },
+    "chunks_received": {
+      "default": [],
+      "items": {
+        "type": "integer"
+      },
+      "title": "Chunks Received",
+      "type": "array"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "expected_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Expected Sha256",
+      "type": "string"
+    },
+    "expected_size_bytes": {
+      "minimum": 1,
+      "title": "Expected Size Bytes",
+      "type": "integer"
+    },
+    "expires_at": {
+      "format": "date-time",
+      "title": "Expires At",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Session Id",
+      "type": "string"
+    },
+    "slot": {
+      "$ref": "#/$defs/DocType"
+    },
+    "state": {
+      "enum": [
+        "OPEN",
+        "ASSEMBLED",
+        "VERIFIED",
+        "REJECTED",
+        "EXPIRED"
+      ],
+      "title": "State",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session_id",
+    "case_id",
+    "slot",
+    "expected_size_bytes",
+    "chunk_size_bytes",
+    "chunk_count",
+    "expected_sha256",
+    "created_at",
+    "expires_at",
+    "state"
+  ],
+  "title": "UploadSession",
+  "type": "object"
+}

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.parsed import (
@@ -32,7 +33,7 @@ _FY = Period(kind="FY", start="2026-04-01", end="2027-03-31", label="FY2026-27")
 def _txn(seq: int, ev_kind_offset: int) -> Transaction:
     return Transaction(
         ev_id=make_ev_id(_SHA, "T", 1, ev_kind_offset),
-        statement_id="stmt-1",
+        statement_id="STMT-AAAAAA-01",
         account_holder_key="ACME_TRADERS",
         account_no_hash=_ACCOUNT_NO_HASH,
         seq=seq,
@@ -45,7 +46,7 @@ def _txn(seq: int, ev_kind_offset: int) -> Transaction:
 
 def test_bank_statement_round_trip() -> None:
     original = BankStatement(
-        statement_id="stmt-1",
+        statement_id="STMT-AAAAAA-01",
         doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
         account_holder_key="ACME_TRADERS",
         account_no_hash=_ACCOUNT_NO_HASH,
@@ -65,7 +66,7 @@ def test_bank_statement_rejects_unknown_field() -> None:
     with pytest.raises(ValueError):
         BankStatement.model_validate(
             {
-                "statement_id": "stmt-1",
+                "statement_id": "STMT-AAAAAA-01",
                 "doc_ev_id": make_ev_id(_SHA, "P", 1, 0),
                 "account_holder_key": "ACME_TRADERS",
                 "account_no_hash": _ACCOUNT_NO_HASH,
@@ -81,7 +82,7 @@ def test_bank_statement_rejects_unknown_field() -> None:
 def test_bank_statement_rejects_negative_balance_on_current_account() -> None:
     with pytest.raises(ValueError):
         BankStatement(
-            statement_id="stmt-1",
+            statement_id="STMT-AAAAAA-01",
             doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
             account_holder_key="ACME_TRADERS",
             account_no_hash=_ACCOUNT_NO_HASH,
@@ -95,7 +96,7 @@ def test_bank_statement_rejects_negative_balance_on_current_account() -> None:
 
 def test_bank_statement_allows_negative_balance_on_od_account() -> None:
     stmt = BankStatement(
-        statement_id="stmt-1",
+        statement_id="STMT-AAAAAA-01",
         doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
         account_holder_key="ACME_TRADERS",
         account_no_hash=_ACCOUNT_NO_HASH,
@@ -111,7 +112,7 @@ def test_bank_statement_allows_negative_balance_on_od_account() -> None:
 def test_bank_statement_rejects_non_increasing_seq() -> None:
     with pytest.raises(ValueError, match="strictly increase"):
         BankStatement(
-            statement_id="stmt-1",
+            statement_id="STMT-AAAAAA-01",
             doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
             account_holder_key="ACME_TRADERS",
             account_no_hash=_ACCOUNT_NO_HASH,
@@ -127,7 +128,7 @@ def test_bank_statement_rejects_mismatched_account_no_hash() -> None:
     other_txn = _txn(1, 1).model_copy(update={"account_no_hash": "b" * 64})
     with pytest.raises(ValueError, match="account_no_hash"):
         BankStatement(
-            statement_id="stmt-1",
+            statement_id="STMT-AAAAAA-01",
             doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
             account_holder_key="ACME_TRADERS",
             account_no_hash=_ACCOUNT_NO_HASH,
@@ -208,6 +209,7 @@ def test_financial_statements_current_maturities_none_round_trips() -> None:
 
 def test_kyc_pack_round_trip_with_related_persons() -> None:
     original = KycPack(
+        subject="APPLICANT",
         name="Jane Doe",
         pan="ABCDE1234F",
         related_persons=(
@@ -216,6 +218,16 @@ def test_kyc_pack_round_trip_with_related_persons() -> None:
     )
     restored = KycPack.model_validate_json(original.model_dump_json())
     assert restored == original
+
+
+def test_kyc_pack_subject_defaults_to_unknown_and_accepts_it() -> None:
+    assert KycPack().subject == "UNKNOWN"
+    assert KycPack(subject="UNKNOWN").subject == "UNKNOWN"
+
+
+def test_kyc_pack_subject_rejects_invalid_value() -> None:
+    with pytest.raises(ValidationError):
+        KycPack(subject="NOT_A_REAL_SUBJECT")
 
 
 def test_loan_application_round_trip() -> None:
@@ -266,3 +278,159 @@ def test_bureau_report_no_history_is_none_score() -> None:
 def test_bureau_report_rejects_utilisation_over_10000_bp() -> None:
     with pytest.raises(ValueError):
         BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, utilisation_bp=10001)
+
+
+def test_bureau_report_dpd_rename() -> None:
+    report = BureauReport(
+        case_id=_CASE_ID,
+        doc_id=_DOC_ID,
+        dpd30_12m_count=1,
+        dpd90_24m_count=0,
+        history_months=18,
+        report_kind="CONSUMER",
+    )
+    assert report.dpd30_12m_count == 1 and report.dpd90_24m_count == 0
+    assert report.history_months == 18 and report.report_kind == "CONSUMER"
+    with pytest.raises(ValidationError):
+        BureauReport.model_validate({"case_id": _CASE_ID, "doc_id": _DOC_ID, "dpd_12m_count": 1})
+
+
+def test_bureau_report_report_kind_accepts_unknown() -> None:
+    assert BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, report_kind="UNKNOWN").report_kind == (
+        "UNKNOWN"
+    )
+    with pytest.raises(ValidationError):
+        BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, report_kind="NOT_A_KIND")
+
+
+def test_bureau_report_report_kind_defaults_to_unknown_and_refuses_none() -> None:
+    """Amendment A-8: one "not stated" value, not two — `None` is no longer accepted."""
+    assert BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID).report_kind == "UNKNOWN"
+    with pytest.raises(ValidationError):
+        BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, report_kind=None)
+
+
+def test_pan_pattern_rejects_malformed() -> None:
+    with pytest.raises(ValidationError):
+        BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, pan="not-a-pan")
+    with pytest.raises(ValidationError):
+        UdyamRecord(case_id=_CASE_ID, doc_id=_DOC_ID, pan="12345")
+    with pytest.raises(ValidationError):
+        LoanApplication(
+            case_id=_CASE_ID,
+            doc_id=_DOC_ID,
+            requested_amount_paise=1,
+            tenure_months=1,
+            purpose="x",
+            pan="lowercase1",
+        )
+    with pytest.raises(ValidationError):
+        KycPack(pan="BADPAN")
+    assert BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, pan="ABCDE1234F").pan == "ABCDE1234F"
+
+
+def test_kyc_pack_gstin_pattern() -> None:
+    with pytest.raises(ValidationError):
+        KycPack(gstin="not-a-gstin")
+    assert KycPack(gstin="27ABCDE1234F1Z5").gstin == "27ABCDE1234F1Z5"
+
+
+def test_field_ev_ids_keys_must_be_fields() -> None:
+    field_ev_id = make_ev_id(_SHA, "F", 1, 0)
+    for bad in (
+        lambda: BureauReport(
+            case_id=_CASE_ID, doc_id=_DOC_ID, field_ev_ids={"not_a_field": field_ev_id}
+        ),
+        lambda: KycPack(field_ev_ids={"not_a_field": field_ev_id}),
+        lambda: UdyamRecord(
+            case_id=_CASE_ID, doc_id=_DOC_ID, field_ev_ids={"not_a_field": field_ev_id}
+        ),
+    ):
+        with pytest.raises(ValidationError, match="field_ev_ids"):
+            bad()
+    assert BureauReport(
+        case_id=_CASE_ID, doc_id=_DOC_ID, field_ev_ids={"bureau_score": field_ev_id}
+    ).field_ev_ids == {"bureau_score": field_ev_id}
+
+
+def test_bank_statement_statement_id_pattern() -> None:
+    with pytest.raises(ValidationError, match="statement_id"):
+        BankStatement(
+            statement_id="not-a-statement-id",
+            doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+            account_holder_key="ACME_TRADERS",
+            account_no_hash=_ACCOUNT_NO_HASH,
+            holder_role="APPLICANT",
+            account_type="CURRENT",
+            period_start="2026-06-01",
+            period_end="2026-11-30",
+        )
+
+
+def test_bank_statement_account_no_masked_pattern() -> None:
+    with pytest.raises(ValidationError):
+        BankStatement(
+            statement_id="STMT-AAAAAA-01",
+            doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+            account_holder_key="ACME_TRADERS",
+            account_no_hash=_ACCOUNT_NO_HASH,
+            account_no_masked="1234",
+            holder_role="APPLICANT",
+            account_type="CURRENT",
+            period_start="2026-06-01",
+            period_end="2026-11-30",
+        )
+    stmt = BankStatement(
+        statement_id="STMT-AAAAAA-01",
+        doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+        account_holder_key="ACME_TRADERS",
+        account_no_hash=_ACCOUNT_NO_HASH,
+        account_no_masked="XXXXXXXX1234",
+        holder_role="APPLICANT",
+        account_type="CURRENT",
+        period_start="2026-06-01",
+        period_end="2026-11-30",
+    )
+    assert stmt.account_no_masked == "XXXXXXXX1234"
+
+
+def test_bank_statement_consistency_statement_id() -> None:
+    mismatched_txn = _txn(1, 1).model_copy(update={"statement_id": "STMT-BBBBBB-01"})
+    with pytest.raises(ValidationError, match="statement_id"):
+        BankStatement(
+            statement_id="STMT-AAAAAA-01",
+            doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+            account_holder_key="ACME_TRADERS",
+            account_no_hash=_ACCOUNT_NO_HASH,
+            holder_role="APPLICANT",
+            account_type="CURRENT",
+            period_start="2026-06-01",
+            period_end="2026-11-30",
+            transactions=(mismatched_txn,),
+        )
+    mismatched_holder = _txn(1, 1).model_copy(update={"account_holder_key": "SOMEONE_ELSE"})
+    with pytest.raises(ValidationError, match="account_holder_key"):
+        BankStatement(
+            statement_id="STMT-AAAAAA-01",
+            doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+            account_holder_key="ACME_TRADERS",
+            account_no_hash=_ACCOUNT_NO_HASH,
+            holder_role="APPLICANT",
+            account_type="CURRENT",
+            period_start="2026-06-01",
+            period_end="2026-11-30",
+            transactions=(mismatched_holder,),
+        )
+
+
+def test_financial_statements_audited_optional() -> None:
+    fs = FinancialStatements(
+        period=Period(kind="MONTH", start="2026-04-01", end="2026-04-30", label="2026-04"),
+        months_in_period=1,
+        audited=None,
+        revenue_from_operations_paise=1_000_000,
+        profit_after_tax_paise=100_000,
+        depreciation_paise=10_000,
+        finance_cost_paise=5_000,
+    )
+    assert fs.audited is None

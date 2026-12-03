@@ -60,6 +60,7 @@
     "pan": {
       "anyOf": [
         {
+          "pattern": "^[A-Z]{5}\\d{4}[A-Z]$",
           "type": "string"
         },
         {

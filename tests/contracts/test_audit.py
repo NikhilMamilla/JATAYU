@@ -119,3 +119,24 @@ def test_audit_event_has_no_free_actor_or_payload_fields() -> None:
     dumped = event.model_dump()
     assert "actor" not in dumped
     assert "payload_json" not in dumped
+
+
+def test_audit_action_has_contracts_0_2_3_members() -> None:
+    """CCR-001 item 14 (DOCUMENT_REJECTED/DOCUMENT_UNLOCK_FAILED/DOCUMENT_INGESTED) and request
+    5c (USER_CREATED). None of these carries or needs a password/hash field — `AuditEvent`
+    itself has no such field, so the "password never recorded" rule holds by construction."""
+    for action in (
+        AuditAction.DOCUMENT_REJECTED,
+        AuditAction.DOCUMENT_UNLOCK_FAILED,
+        AuditAction.DOCUMENT_INGESTED,
+        AuditAction.USER_CREATED,
+    ):
+        event = AuditEvent(
+            seq=1,
+            action=action,
+            actor_kind=ActorKind.SYSTEM,
+            request_id="req-1",
+            hash="0" * 64,
+            at="2026-12-01T10:00:00+00:00",
+        )
+        assert "password" not in event.model_dump() and "password_hash" not in event.model_dump()

@@ -36,7 +36,11 @@
           "DECISION_REFUSED",
           "AUDIT_CHAIN_VERIFIED",
           "JOB_REQUEUED",
-          "JOB_ABANDONED"
+          "JOB_ABANDONED",
+          "DOCUMENT_REJECTED",
+          "DOCUMENT_UNLOCK_FAILED",
+          "DOCUMENT_INGESTED",
+          "USER_CREATED"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -741,7 +745,28 @@
               "E-DEC-006",
               "E-DEC-007",
               "E-SYS-001",
-              "E-SYS-002"
+              "E-SYS-002",
+              "E-UPL-001",
+              "E-UPL-002",
+              "E-UPL-003",
+              "E-UPL-004",
+              "E-UPL-005",
+              "E-UPL-006",
+              "E-UPL-007",
+              "E-UPL-008",
+              "E-UPL-009",
+              "E-UPL-010",
+              "E-ING-001",
+              "E-ING-002",
+              "E-ING-003",
+              "E-ING-004",
+              "E-ING-005",
+              "E-ING-006",
+              "E-ING-007",
+              "E-ING-008",
+              "E-ING-009",
+              "E-ING-010",
+              "E-ING-011"
             ],
             "title": "Code",
             "type": "string"

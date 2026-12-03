@@ -87,6 +87,33 @@ def test_metric_ok_with_inconclusive_reason_is_rejected() -> None:
         _metric(inconclusive_reason="MISSING_INPUT")
 
 
+@pytest.mark.parametrize("reason", ["NEGATIVE_INPUT", "OVERFLOW", "NON_FINITE", "OUT_OF_RANGE"])
+def test_metric_inconclusive_accepts_contracts_0_2_3_reasons(reason: str) -> None:
+    m = _metric(
+        status=MetricStatus.INCONCLUSIVE,
+        value=None,
+        inconclusive_reason=reason,
+        formula_id=None,
+        formula_version=None,
+        input_ev_ids=(),
+    )
+    assert m.inconclusive_reason == reason
+
+
+def test_metric_inconclusive_rejects_multiple_candidates() -> None:
+    """Rejected per the corrected N2 (CCR-003-004-supplement.md): a multi-candidate selection
+    is a scorecard-level MISSING fact, not a kernel-level Metric.inconclusive_reason value."""
+    with pytest.raises(ValueError):
+        _metric(
+            status=MetricStatus.INCONCLUSIVE,
+            value=None,
+            inconclusive_reason="MULTIPLE_CANDIDATES",
+            formula_id=None,
+            formula_version=None,
+            input_ev_ids=(),
+        )
+
+
 def test_metric_ok_with_none_value_is_rejected() -> None:
     with pytest.raises(ValueError, match="value is None only"):
         _metric(value=None, inconclusive_reason=None)

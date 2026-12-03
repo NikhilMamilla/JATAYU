@@ -78,14 +78,14 @@ def build_facts(bundle: object) -> dict[str, Tagged]:
     else:
         facts["BUREAU_SCORE"] = Tagged(bureau.bureau_score, "PARSED")
         facts["BUREAU_DPD30_12M"] = Tagged(
-            bureau.dpd_12m_count,
+            bureau.dpd30_12m_count,
             "ASSUMPTION",
-            "0.2.2 dpd_12m_count read as 30+ DPD (A2 rename lands in 0.2.3)",
+            "0.2.2 dpd_12m_count read as 30+ DPD (A2 rename landed in 0.2.3)",
         )
         facts["BUREAU_DPD90_24M"] = Tagged(
-            bureau.dpd_24m_count,
+            bureau.dpd90_24m_count,
             "ASSUMPTION",
-            "0.2.2 dpd_24m_count read as 90+ DPD (A2 rename lands in 0.2.3)",
+            "0.2.2 dpd_24m_count read as 90+ DPD (A2 rename landed in 0.2.3)",
         )
         facts["BUREAU_UTILISATION_BP"] = Tagged(bureau.utilisation_bp, "PARSED")
         facts["BUREAU_ENQUIRIES_6M"] = Tagged(bureau.enquiries_6m_count, "PARSED")
