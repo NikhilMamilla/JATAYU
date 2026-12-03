@@ -160,9 +160,14 @@ def _auth_secret(settings: ApiSettings) -> bytes:
     return secrets.token_bytes(48)
 
 
-def _announce_dev_credentials(credentials: dict[str, str]) -> None:
-    """DEV ONLY: show the generated passwords once on the terminal. Never logged, never stored."""
-    lines = ["", "=" * 64, "DEV ONLY - synthetic demo users (passwords change on every start):"]
+def _announce_dev_credentials(credentials: dict[str, str], *, persistent: bool = False) -> None:
+    """DEV ONLY: show the generated passwords once on the terminal. Never logged; only the bcrypt hash is stored."""
+    heading = (
+        "DEV ONLY - dev users created in the store database (shown once; delete the database to reset):"
+        if persistent
+        else "DEV ONLY - synthetic demo users (passwords change on every start):"
+    )
+    lines = ["", "=" * 64, heading]
     lines += [f"  {username:<10} {password}" for username, password in credentials.items()]
     lines += ["=" * 64, ""]
     sys.stderr.write("\n".join(lines) + "\n")
@@ -202,7 +207,7 @@ def create_app(
         if settings.is_dev:
             created = seed_dev_users(store_services, hasher)
             if created:
-                _announce_dev_credentials(created)
+                _announce_dev_credentials(created, persistent=True)
         services = store_services
 
     app = FastAPI(

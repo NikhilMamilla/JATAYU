@@ -592,7 +592,7 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
     settings = dev_settings(services_backend="store", database_path=str(tmp_path / "dev.db"))
     create_app(settings=settings)
     shown = capsys.readouterr().err
-    assert "DEV ONLY" in shown
+    assert "DEV ONLY - dev users created in the store database" in shown
     assert all(name in shown for name in ("officer1", "analyst1", "admin1"))
     services = LifecycleServices(str(tmp_path / "dev.db"), FakeClock())
     assert (
