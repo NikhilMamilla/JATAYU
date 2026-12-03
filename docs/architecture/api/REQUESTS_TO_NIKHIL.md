@@ -14,8 +14,8 @@ Proposed text under `services.api`:
       SAAKSHYA_IN_DEV_CONTAINER: "1"
       SAAKSHYA_ENV: dev
 ```
-(`SAAKSHYA_ENV: dev` in `environment` still wins over `.env`.) Status: OPEN.
-Workaround used until then (verified 1 Dec): `docker compose -f docker/docker-compose.yml run --rm --service-ports -e SAAKSHYA_DEMO_DATA=1 api`.
+(`SAAKSHYA_ENV: dev` in `environment` still wins over `.env`.) Status: DONE (seen in `docker/docker-compose.yml` on
+Thu 3 Dec: `env_file: ../.env`, `required: false`).
 
 ## 2. `.github/CODEOWNERS`: lines for Rishith's files outside `api/routers/`
 Reason: CODEOWNERS maps only `/src/saakshya/api/routers/` to Rishith, and that line also covers Hansika's
@@ -34,7 +34,8 @@ Reason: CODEOWNERS maps only `/src/saakshya/api/routers/` to Rishith, and that l
 /docs/architecture/api/ /docs/architecture/web/ /docs/architecture/scoring/   @Rishith1705
 /spikes/rishith/                    @Rishith1705
 ```
-Status: OPEN.
+Status: applied (the `dev_services.py` line is in `.github/CODEOWNERS`, seen 3 Dec). One more line for the new file (3 Dec):
+`/src/saakshya/api/lifecycle_services.py   @Rishith1705`. OPEN for that line.
 
 ## 3. `config/app.yaml`: `api:` and `scoring:` sections
 Reason and values: CCR-004 item 7 (`bcrypt_cost: 13` from spike R1). Until they exist, the same values are defaults in
@@ -56,4 +57,34 @@ web-check:
 Note for a fresh machine or runner: the `web_node_modules` volume is created root-owned, so the first run may need
 `docker compose -f docker/docker-compose.yml run --rm --no-deps --user root --entrypoint chown web 1000:1000 /workspace/web/node_modules`
 (`web/README.md`); a Dockerfile-level fix (create `/workspace/web/node_modules` owned by the dev user) would remove that step.
+Status: DONE (seen 3 Dec: `make web-check` in the Makefile, `run: make web-check` in `.github/workflows/ci.yml`).
+
+## 5. `store/lifecycle.py`: reads and guards the API adapter needs (raised Thu 3 Dec, Step 2)
+Reason: `src/saakshya/api/lifecycle_services.py` (the real `Services`) uses only `store.lifecycle`, `StoreCaseReader` and
+the users/audit repositories. Where the store has no function yet, the adapter works around it (noted below) and the UI
+shows less. Nothing is blocked; each item removes a workaround. Exact proposed signatures:
+
+| # | Proposed signature | Why | Workaround in the adapter today |
+|---|---|---|---|
+| 5a | `get_applicant_name(conn, case_id: CaseId) -> str \| None` (or `CaseRecord.applicant_name`, a contract change, CCR-004 A10) | `cases.applicant_name` is stored but `CaseRecord` does not carry it, so the case list cannot show the applicant | `applicant_label` is null; UI shows "—" |
+| 5b | `list_cases(conn, *, status: CaseStatus \| None = None, limit: int = 100, offset: int = 0) -> tuple[CaseRecord, ...]` and `count_cases(conn, *, status: CaseStatus \| None = None) -> int` | the case list filters by status (e.g. AWAITING_APPROVAL = pending review) and shows a total | pages through all cases 500 at a time, filters and counts in Python |
+| 5c | `create_user(conn, clock, *, username: str, password_hash: str, role: Role, created_by: str \| None, request_id: str) -> str` (returns `user_id`; writes a `USER_CREATED` audit event, which needs a new `AuditAction` member) | users can only be inserted with `repos.users.insert_user`, which writes no audit; outside dev there is no way to create the first officer | dev only: `seed_dev_users` inserts officer1/analyst1/admin1 through `insert_user` (DEV ONLY, no audit) |
+| 5d | `start_run` raises `RunNotStartableError(ValueError)` inside its transaction when the status is not one of DRAFT, UPLOADED, SENT_BACK, AGENT_FAILED, NEEDS_DOCS, INTERRUPTED | `start_run` has no state guard: it would queue a second job for a QUEUED/RUNNING case | the API checks the status first (E-API-008), but two concurrent requests can both pass that check; the adapter would map `RunNotStartableError` to E-API-008 |
+| 5e | `list_status_history(conn, case_id: CaseId) -> tuple[tuple[CaseStatus, datetime], ...]` (needs the history stored, e.g. a status column on `CASE_STATUS_CHANGED` events or a small table) | the case page shows the status timeline | shows only DRAFT at creation and the current status |
+| 5f | `list_audit(conn, case_id=None, *, action: AuditAction \| None = None, limit: int = 100, offset: int = 0)` and `count_audit(conn, case_id=None, *, action: AuditAction \| None = None) -> int` | the audit page filters by action and pages with a total; `/audit/verify` reports how many events were checked | filters the newest 10 000 events in Python; counts rows with `repos.audit_log.all_rows_in_order` |
+| 5g | `answer_objection(conn, clock, *, case_id: CaseId, objection_id, ...)`: check inside the transaction that the objection belongs to the case's current run, and put `case_id` and `run_no` on the `OBJECTION_ANSWERED` audit event | today it takes only the objection id, and its audit event has no `case_id`, so `/audit?case_id=` does not show answers | the adapter checks case and run through `StoreCaseReader` before calling it |
+
+Question with 5g: answering an objection does not bump `case_version` in the store (the DEV stand-in did). Intended? A
+decision built before the answer then still matches; E-DEC-007 still forces a reason. The adapter follows the store.
 Status: OPEN.
+
+## 6. `.env.example`: the two new API variables
+Reason: the API now reads `SAAKSHYA_SERVICES` and `SAAKSHYA_DB_PATH` (`api/deps.py`, `ApiSettings.from_env`). Proposed lines
+after `SAAKSHYA_DEMO_DATA=0`:
+```
+# Which services back the API: store (real SQLite store, any env), dev (DEV ONLY demo data), or empty (none).
+SAAKSHYA_SERVICES=
+# SQLite file for SAAKSHYA_SERVICES=store, relative to the repo root inside the container (data/ is git-ignored).
+SAAKSHYA_DB_PATH=data/dev-store.db
+```
+Status: OPEN. Until then: `-e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db` (`docs/setup/SETUP.md` 7b).
