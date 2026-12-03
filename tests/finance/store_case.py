@@ -87,6 +87,19 @@ def statement(*, row_statement_id: str = _STMT_ID) -> BankStatement:
     return BankStatement.model_construct(**fields)
 
 
+def same_rows_other_statement() -> BankStatement:
+    """`statement()`'s rows under a second, contract-valid statement: same row ev ids in two
+    statements of one case. The contract and the store accept it (each statement is valid on its
+    own); only the kernel's case-level check (`contract_adapter.case_rows`, duplicate ev id)
+    rejects it, so it still reaches FINANCE_INPUT after contracts 0.2.3 (N4)."""
+    fields = statement().model_dump()
+    other = "STMT-BBBBBB-01"
+    fields["statement_id"] = other
+    fields["doc_ev_id"] = make_ev_id("b" * 64, "P", 1, 0)
+    fields["transactions"] = [t | {"statement_id": other} for t in fields["transactions"]]
+    return BankStatement.model_validate(fields)
+
+
 def gst_return() -> GstReturn:
     return GstReturn(
         form="GSTR3B",

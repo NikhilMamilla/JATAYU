@@ -62,6 +62,20 @@ def test_t_fra_02_input_violation_fails_closed_without_raising(conn: sqlite3.Con
     sc.assert_nothing_written(conn, out)
 
 
+def test_t_fra_02b_case_level_violation_reaches_the_kernel_check(conn: sqlite3.Connection) -> None:
+    # Added for contracts 0.2.3: since N4 the mismatched row above fails at the store read, so
+    # this case (same row ev ids in two valid statements) keeps the kernel's own fail-closed path
+    # (contract_adapter.case_rows -> FinanceInputError -> FINANCE_INPUT, not retryable) tested.
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(), sc.same_rows_other_statement()))
+    out = run(conn, clock)
+    assert out.status is AgentStatus.FAILED
+    assert [(e.code, e.message, e.retryable) for e in out.errors] == [
+        ("FINANCE_INPUT", "FinanceInputError", False)
+    ]
+    sc.assert_nothing_written(conn, out)
+
+
 def test_t_fra_03_nothing_uploaded(conn: sqlite3.Connection) -> None:
     clock = FakeClock()
     sc.seed(conn, clock)
