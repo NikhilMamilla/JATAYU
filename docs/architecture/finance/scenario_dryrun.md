@@ -189,15 +189,37 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   - On all 80 generated rows (24 + 24 + 8 + 24) it equals the kernel's normaliser output (0 differences).
   - The kernel still normalises the raw narration itself, as a fallback (CCR-001 item 5(a):
     ingestion fills the field).
-- **F-DR-8. Kind-T rows are on page 0, the same page as the statement's kind-P row.**
-  - Nikhil is moving them to page 1+. The scripts do not depend on page numbers.
-  - **The rerun after that generator commit is PENDING**: the change is not on
-    `origin/integration` at the 3 Dec fetch, and generator files are still at `dea96bf`.
+- **F-DR-8. Kind-T rows were on page 0, the same page as the statement's kind-P row.**
+  - **CLOSED (3 Dec 2026, rerun below):** the generator now writes all 80 kind-T rows on page 1
+    (`b07e928`, `530547a`). The scripts read ids instead of building them, and the table did not
+    change.
 - **F-DR-9. C_hidden_instruction gives byte-identical metric values to A_clean.**
   - The generator makes the same seeded draws in both scenarios.
   - The planted instruction is a kind-S row on the loan application, which neither Cash-Flow
     nor Fraud reads. No kernel number moved.
   - Flagging the text is not a finance or fraud check.
+
+## Rerun on contracts 0.2.3 (3 Dec 2026)
+
+- Code: branch `feat/sathwik-adapt-0.2.3` at `3c850f81467172b19de051ad72f6af02d9181655`:
+  `integration` `ec9e10e` (last generator commit `530547ada7d781fee80dc17871baa836a10d355a`,
+  "number F and S evidence rows from 1"), merged with `feat/contracts-0.2.3` `be68d3b`
+  (contracts 0.2.3; its generator changes: statement ids `STMT-{doc short}-01`, bureau field
+  renames, `KycPack.subject`).
+- Generated into a fresh folder `data/scenario_dryrun_3c850f8` (git-ignored). The four
+  `label.json` files equal `synthetic/labels/*_1.json`.
+- Result: **mismatches: 0**, exit 0. 74 yes, 2 n/a, 0 NO. Every row of the table is identical
+  to the 3 Dec table above, value for value.
+- What changed in the inputs, with no effect on any value: kind-T rows moved from page 0 to
+  page 1 (all 80 rows; F-DR-8 closed); statement ids now follow the 0.2.3 pattern; every
+  statement still passes `BankStatement.model_validate` under 0.2.3 (strict ints, N4 row
+  checks, `field_ev_ids`).
+- One fix in the spike, not the kernel (`3c850f8`): the "uploaded twice" copy used to get the
+  statement id `<id>-COPY` through `model_copy`, which skips validation; under 0.2.3 that id
+  is invalid. The copy now gets `STMT-{doc short}-01` like any new document and goes through
+  `model_validate`. Same rows dropped (24) and same ABB as before.
+- Still open, not mine to fix: A_clean's DSCR_PROFORMA below 1 (F-DR-3, REQUESTS_TO_NIKHIL #4;
+  Nikhil is deciding the scenario financials). The kernel is not changed for it.
 
 ## Contract needs
 
@@ -215,5 +237,6 @@ docker compose -f docker/docker-compose.yml run --rm dev bash -c '
   python spikes/sathwik/dryrun/compare.py data/scenario_dryrun'
 ```
 
-After the generator commit that moves kind-T rows to page 1+, rerun the commands above. Then
-record `git rev-parse HEAD` and the new generator commit here.
+Use a fresh `--out` folder for each rerun, so no file from an older generator is left in it.
+Record `git rev-parse HEAD` and the last generator commit with the result, as in the 0.2.3
+rerun above.

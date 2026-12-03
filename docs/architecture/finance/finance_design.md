@@ -1,6 +1,6 @@
 # kernel/finance design note
 Owner: Sathwik. Status: **v1.1, aligned with contracts v0.2.2 and the CCR-003 decisions (2 Dec 2026)**; v1.0 met Checkpoint 1 early on 1 Dec 2026. Implemented: section 1; 2.1-2.5 and 2.4b as pure formulas behind `FormulaPort` (`kernel/finance/registry.py`); the cash-flow calculators of 2.7-2.10 and 2.12-2.13. Week 2: EMI detection, spike ratio, the `DSCR` and `AVG_MONTHLY_TURNOVER` metrics from documents, reconciliation.
-Decisions applied (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A): units `BPS` and `MONTHS` (A5, E8); `AVG_MONTHLY_TURNOVER` and one RANGE `BANK_TO_GST_RATIO` per case (A5); `DSCR_PROFORMA` (A18); ISSUE-1 accepted (A1); `recon.tolerance_bp: 1000` (A2); `ingestion.max_statements_per_case: 6`, `ingestion.max_txns_per_statement: 20000` (C1).
+Decisions applied (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A): units `BPS` and `MONTHS` (A5, E8); `AVG_MONTHLY_TURNOVER` and one RANGE `BANK_TO_GST_RATIO` per case (A5); `DSCR_PROFORMA` (A18); one metric per run for the scorecard (CCR-003/004 supplement A6, A9); ISSUE-1 accepted (A1); `recon.tolerance_bp: 1000` (A2); `ingestion.max_statements_per_case: 6`, `ingestion.max_txns_per_statement: 20000` (C1).
 Sources: architecture v0.3 (FC-1..FC-4, sections 5.4-5.6, 7), CCR-003, spike F1 (`spike_verdicts.md`).
 Every worked example below was computed by hand and becomes a golden test (test id in brackets).
 
@@ -177,7 +177,7 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 - **Worked example (T-ABB-01):** 1-5 Jun, opening Rs 10,000. 2 Jun: credit 5,000 (balance 15,000) then debit 2,000 (13,000). 4 Jun: debit 8,000 (5,000). Daily closings 10,000; 13,000; 13,000; 5,000; 5,000. Sum 46,000 / 5 = **Rs 9,200** (920,000 paise).
 - **Window-dressing example (T-ABB-02):** 30-day month at Rs 10,000 for 29 days and Rs 5,00,000 on day 30. Month-end method: Rs 5,00,000. Daily method: (29 x 10,000 + 5,00,000) / 30 = 7,90,000 / 30 = Rs 26,333.33 -> 2,633,333.33 paise -> **2,633,333 paise**.
 - **Half-up example (T-ABB-03):** daily balances 1 and 2 paise over 2 days -> 1.5 -> **2 paise**; 1, 1, 2 over 3 days -> 1.33 -> **1 paise**.
-- **Edge rules:** overdraft balances are negative and included as they are; no balance column but an opening balance -> running balance derived from signed amounts (`params.balance_source = DERIVED`); no balance column and no opening balance -> `INCONCLUSIVE`; stated balances inconsistent -> ABB from the stated balances, status OK, `related_finding_ids` = Intake's `BALANCE_BREAK` finding; days not covered by any statement are excluded (never carried across a gap) and the status is `PARTIAL`. With several applicant accounts, ABB is reported per account and combined (sum of the accounts' daily closings over days covered by all of them).
+- **Edge rules:** overdraft balances are negative and included as they are; no balance column but an opening balance -> running balance derived from signed amounts (`params.balance_source = DERIVED`); no balance column and no opening balance -> `INCONCLUSIVE`; stated balances inconsistent -> ABB from the stated balances, status OK, `related_finding_ids` = Intake's `BALANCE_BREAK` finding; days not covered by any statement are excluded (never carried across a gap) and the status is `PARTIAL`. With several applicant accounts, the kernel computes ABB per account and combined (sum of the accounts' daily closings over days covered by all of them); the agent writes only the combined value as the run's one RANGE `ABB` metric (A9), never a second RANGE `ABB` per account.
 
 ### 2.14 `MONTH_END_SPIKE_RATIO` v1 (code Week 2)
 - **Definition:** per month, `share_bps(credits in the last window_dress_last_days (3) calendar days, credits in the month)`. Written as a MONTH metric; the Fraud agent decides whether it is window dressing (recon note 8.3).
@@ -187,7 +187,7 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 ### 2.15 Reconciliation ratios (`BANK_TO_GST_RATIO`, `ITR_TO_GST_RATIO`, `FS_TO_GST_RATIO`)
 Written by the Fraud agent; the full rules (period alignment, legitimate gaps, direction, unit anomaly) are in the recon design note (`recon_design.md`, written 1 Dec 2026). The finance side fixes the arithmetic:
 - `X_TO_GST_RATIO = X / GST`, 4 dp half-even; `GST = 0` -> `INCONCLUSIVE` (`ZERO_DENOMINATOR`).
-- **One RANGE `BANK_TO_GST_RATIO` per case** over all aligned months: the value the scorecard reads (decisions A5). Per-month or per-quarter ratios may also be written, each with its own `Period`.
+- **One RANGE `BANK_TO_GST_RATIO` per run** (decisions A5, A6): its `Period` is the whole applicant statement window, and it is the value the scorecard reads. The value is taken over the aligned months inside that window; status `PARTIAL` when any month of the window has no aligned GST period; no aligned month at all -> `INCONCLUSIVE` with `INSUFFICIENT_PERIOD`, still this one metric. A second RANGE candidate in one run is a data error the scorecard refuses (never first-wins). Per-month or per-quarter ratios may also be written, each with its own `Period`; the scorecard ignores them. Guarded by T-A69-01.
 - Tolerance: `recon.tolerance_bp` (1000) in `app.yaml`, the single source (ISSUE-2 accepted, decisions A2); `graph.reconcile_tolerance_pct` is gone.
 - Mismatch size: `abs(left - right) / max(left, right)` in bp, half-even.
 - Bank credits are tax-inclusive, so the GST side used against the bank is the invoice value: taxable + zero-rated + nil/exempt + non-GST outward + IGST + CGST + SGST + cess (whatever the return provides; missing parts are listed in params).
@@ -201,18 +201,18 @@ Written by the Fraud agent; the full rules (period alignment, legitimate gaps, d
 | `NET_INFLOW` | PAISE (signed) | exact | MONTH, RANGE | Cash-Flow | `NET_INFLOW` v1 | credit + debit T ids |
 | `MONTHLY_TURNOVER` | PAISE | exact | MONTH | Cash-Flow | `MONTHLY_TURNOVER` v1 | business credit T ids |
 | `TOTAL_INFLOW_ADJ` | PAISE | exact | RANGE | Cash-Flow | `TOTAL_INFLOW_ADJ` v1 | business credit T ids + message id |
-| `CASH_DEPOSIT_SHARE` | BPS | int, half-even | RANGE | Cash-Flow | `CASH_DEPOSIT_SHARE` v1 | cash credit T ids |
-| `BOUNCE_COUNT` | COUNT | exact | RANGE (6 m) | Cash-Flow | `BOUNCE_COUNT` v1 | return-event T ids |
+| `CASH_DEPOSIT_SHARE` | BPS | int, half-even | RANGE, one per run (A9) | Cash-Flow | `CASH_DEPOSIT_SHARE` v1 | cash credit T ids |
+| `BOUNCE_COUNT` | COUNT | exact | RANGE (6 m), one per run (A9) | Cash-Flow | `BOUNCE_COUNT` v1 | return-event T ids |
 | `EMI_OUTFLOW` | PAISE | half-up (average) | MONTH, RANGE | Cash-Flow | `EMI_OUTFLOW` v1 | series T ids |
 | `MONTH_END_SPIKE_RATIO` | BPS | int, half-even | MONTH | Cash-Flow | `MONTH_END_SPIKE_RATIO` v1 | credit T ids |
-| `MONTHS_COVERED` | MONTHS | exact | RANGE | Cash-Flow | `MONTHS_COVERED` v1 | statement doc ev ids |
+| `MONTHS_COVERED` | MONTHS | exact | RANGE, one per run (A9) | Cash-Flow | `MONTHS_COVERED` v1 | statement doc ev ids |
 | `AVG_MONTHLY_TURNOVER` | PAISE | half-up | RANGE | Cash-Flow | `AVG_MONTHLY_TURNOVER` v1 | business credit T ids |
-| `ABB` | PAISE (signed) | half-up | RANGE (per account + combined) | Cash-Flow | `ABB` v1 | T ids (balances) + statement doc ev ids |
-| `DSCR` | RATIO | 4 dp half-even | FY | Cash-Flow | `DSCR` v1 | FS field F ids |
+| `ABB` | PAISE (signed) | half-up | RANGE, one per run: combined over the applicant accounts (A9) | Cash-Flow | `ABB` v1 | T ids (balances) + statement doc ev ids |
+| `DSCR` | RATIO | 4 dp half-even | FY, one per run (A9) | Cash-Flow | `DSCR` v1 | FS field F ids |
 | `DSCR_BANK_PROXY` | RATIO | 4 dp half-even | RANGE | Cash-Flow | `DSCR_BANK_PROXY` v1 | credit + debit + EMI T ids |
 | `DSCR_PROFORMA` | RATIO | 4 dp half-even | FY | Structuring (via `FormulaPort`) | `DSCR_PROFORMA` v1 (`DSCR` v1 on the pro-forma request) | FS field F ids + proposal |
 | `GST_TURNOVER` | PAISE | exact | MONTH / QUARTER / FY | Fraud | `GST_TURNOVER` v1 | GST field F ids |
-| `BANK_TO_GST_RATIO` | RATIO | 4 dp half-even | RANGE (one per case, all aligned months); optional MONTH / QUARTER | Fraud | `RATIO` v1 | T ids + F ids |
+| `BANK_TO_GST_RATIO` | RATIO | 4 dp half-even | RANGE, one per run, period = whole applicant statement window (A6); optional MONTH / QUARTER, ignored by the scorecard | Fraud | `RATIO` v1 | T ids + F ids |
 | `ITR_TO_GST_RATIO` | RATIO | 4 dp half-even | FY | Fraud | `RATIO` v1 | F ids |
 | `FS_TO_GST_RATIO` | RATIO | 4 dp half-even | FY | Fraud | `RATIO` v1 | F ids |
 Not metrics (pure helpers via `FormulaPort`, no evidence of their own): `EMI_AMORT`, `MAX_PRINCIPAL_FOR_EMI`, `DSCR_EMI_CAPACITY`, `SAFE_DIV`, `BPS_TO_RATIO`. Implemented in `kernel/finance/registry.py` (`calc(request) -> FormulaResult`, `KernelFormulaPort`); a request that passes the contract validators never raises, and every out-of-range value is `INCONCLUSIVE` with `value_text=None` and a reason.
@@ -280,7 +280,7 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 46 | Caller changed the global decimal context | local context | no effect | T-NUM-10 |
 | 47 | Re-check message names unknown or debit ids | lookup | TOTAL_INFLOW_ADJ INCONCLUSIVE + AgentError | T-RC-02 |
 | 48 | Re-check message empty or with duplicates | set semantics | ADJ = business credits / duplicates ignored | T-RC-03 |
-| 49 | Several applicant accounts | `account_no_hash` | ABB per account + combined | T-ABB-10 |
+| 49 | Several applicant accounts | `account_no_hash` | ABB per account + combined in the kernel; the agent writes the combined one only (A9) | T-ABB-10 |
 | 50 | Related-party statements in case | `holder_role` | excluded from applicant metrics | T-CLS-08 |
 | 51 | Value date and txn date in different months | rule | `txn_date` decides the month | T-FLOW-11 |
 | 52 | Promoter pays in capital | KYC EXACT match | `EX_PROMOTER_CAPITAL`, not turnover | T-CLS-06 |

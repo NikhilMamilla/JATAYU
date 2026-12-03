@@ -56,7 +56,7 @@ def uploaded_twice(stmt: BankStatement) -> BankStatement:
 
     The id follows the generator's own rule for a new document (``STMT-{doc short}-01``, contracts
     0.2.3 pattern), and the copy goes through ``model_validate``, so it is contract-valid (until
-    4 Dec it was built with ``model_copy`` and an ``-COPY`` suffix, which skipped validation)."""
+    3 Dec 2026 it was built with ``model_copy`` and an ``-COPY`` suffix, which skipped validation)."""
     sha = hashlib.sha256(f"dryrun-copy:{stmt.doc_ev_id}".encode()).hexdigest()
     statement_id = f"STMT-{sha[:6].upper()}-01"
     doc = parse_ev_id(stmt.doc_ev_id)

@@ -24,7 +24,7 @@ Formula definitions are NOT repeated here: they are in `finance_design.md` (sect
 | 5 | Monthly and range flows: `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW`, `MONTHLY_TURNOVER` | `cashflow.monthly_flows`, `range_flows` | DONE |
 | 6 | `CASH_DEPOSIT_SHARE` | `cashflow.cash_deposit_share` | DONE |
 | 7 | `BOUNCE_COUNT` (+ received-cheque and ambiguous counts) | `bounces.bounce_count` | DONE |
-| 8 | `ABB` per applicant account and combined | `balances.average_daily_balance` | DONE |
+| 8 | `ABB` per applicant account and combined (the agent writes the combined value only: one RANGE `ABB` per run, A9) | `balances.average_daily_balance` | DONE |
 | 9 | `EMI_OUTFLOW` (recurring-debit detection) | `emi` module | Week 2 |
 | 10 | `MONTH_END_SPIKE_RATIO` | `cashflow` | Week 2 |
 | 11 | `DSCR` (financials) and `DSCR_BANK_PROXY` | `dscr` module | Week 2 |
