@@ -274,3 +274,14 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
        unique index) — mandatory, not optional.
     `docs/architecture/saakshya_architecture.md`'s D9 entry is updated to match. ADR 0003's status
     moves from "proposed" to finalized by this entry.
+
+## 2026-12-03 — CCR-001 decisions (ingestion/intake)
+
+38. **`account_no_hash` must move to an HMAC with a deployment secret before any real account
+    number is hashed or stored — MUST, gates real-data onboarding.** `BankStatement.account_no_hash`
+    (`parsed.py:43`) is an unsalted SHA-256 of a 9-18 digit account number, brute-forceable offline in
+    minutes. Accepted for synthetic data through Week 1-2 (`docs/contracts/decisions/
+    CCR-001-decisions.md`, decision J2); recorded here so the gate cannot be silently skipped when real
+    onboarding starts. No HMAC key-management scheme (where the key lives, who rotates it) exists yet
+    in this repository; building one is a precondition, not a follow-up, of ingesting any real bank
+    statement.
