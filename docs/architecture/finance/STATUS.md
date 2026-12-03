@@ -105,6 +105,35 @@ Note: the draft name `inward_return_count` was renamed to `received_return_count
 ## Skipped tests
 None.
 
+## 0.2.3 adaptation plan (notes only, 3 Dec 2026; no code changed for it)
+Sources:
+- my open needs N1, N2 and N4 (CCR-003 section 15.1);
+- the v0.2.3 contract list in `docs/contracts/decisions/CCR-001-decisions.md` section F;
+- the two PENDING items from Nikhil's 3 Dec block (A6, A9).
+
+How the test lists were found: in-memory probes, run once in the dev container and NOT
+committed. Each probe patched the contract models inside one pytest run only (a plugin under
+the git-ignored `data/`). The contract files were not edited.
+
+Time is my estimate, including `make check`.
+
+| Change | My files to change | Tests affected | Time |
+|---|---|---|---|
+| **N1** strict ints on every `*_paise` field | None in `src/`. | **No test relies on lax coercion.** Probe: all 33 `*_paise` fields of the 51 contract models strict; my 398 tests pass, the whole `make check` set passes (1155). To do: add `amount_paise=True` to the T-FLOW-10 rejected cases and `opening_balance_paise=True` to T-ABB-12; delete the two "Known gap" comments (`test_cashflow.py`, `test_bounces_balances_dedupe.py`); mark N1 closed in CCR-003 15.1. | 30 min |
+| **N2** `Metric.inconclusive_reason` gains `NEGATIVE_INPUT`, `OVERFLOW`, `NON_FINITE`, `OUT_OF_RANGE` | `kernel/finance/contract_adapter.py`: `METRIC_REASON` maps each of the four to the same-named contract value (no `None` left); docstring updated. Agents (Week 2) then write these metrics as INCONCLUSIVE instead of listing them in `missing`. | T-ADP-09: the "unmapped" assertion becomes "every kernel reason maps to the metric value of the same name". | 30 min |
+| **N4** `BankStatement` validates each row's `statement_id` and `account_holder_key` | `contract_adapter.py`: keep `case_rows` as a second layer (it also covers rows built with `model_construct` or read back by a path that skips validation). Redundant after N4: the two equality checks in `_check_row`. Still needed (the contract cannot see across statements): duplicate `statement_id` in the case, kind-T ev id, ev id unique across the case. | Probe: exactly 6 fail, all mine: T-ADP-04, T-ADP-05, T-CFA-04, T-CFA-06, T-FRA-02, T-FRA-04. They build the bad row through the contract. Fix: assert `ValidationError` at construction (contract layer), and build the bad statement with `model_construct` to keep testing the kernel layer. Check what the store does when it reads such a row back, and pin the agents' error code (FINANCE_INPUT or STUB_INTERNAL). | 1 h 30 min |
+| `BankStatement.statement_id` pattern `STMT-{6 hex}-{2 digits}` (CCR-001 F item 5) | Test builders only: `tests/finance/test_bounces_balances_dedupe.py` (`meta`), `tests/finance/test_contract_adapter.py`, `tests/finance/store_case.py`. One `sid(n)` helper. | Probe (pattern with upper-case hex): 35 of mine fail: 17 in `test_bounces_balances_dedupe.py`, 9 in `test_contract_adapter.py`, 4 T-CFA, 5 T-FRA. 50 others also fail (synthetic, contracts, store; not mine). Question for Nikhil: is the hex upper case? | 1 h |
+| `AgentContext` gains `ingest: IngestionPort \| None` (CCR-001 F item 14) | `tests/finance/store_case.py:110` is the only place I build an `AgentContext`. Add `ingest=None` if the field has no default. | T-CFA-*, T-FRA-* (through the helper) | 10 min |
+| **A6 (PENDING)** one RANGE `BANK_TO_GST_RATIO` over the whole window | No code: `kernel/recon` is Week 2 (not started). The design already says one RANGE ratio per case (finance_design.md 2.15 and catalogue, recon_design.md ratio metrics). If the decision drops the optional MONTH / QUARTER ratios, delete those words in both notes. | None now; T-RCN for the RANGE ratio when recon is written. | 15 min (docs) |
+| **A9 (PENDING)** Cash-Flow writes exactly one RANGE metric each for `ABB`, `BOUNCE_COUNT`, `CASH_DEPOSIT_SHARE`, `MONTHS_COVERED`, plus one FY `DSCR` | `finance_design.md` catalogue: ABB "RANGE (per account + combined)" becomes one combined RANGE ABB (per-account values only in `params`, if kept). The kernel already gives the combined value (`average_daily_balance(..., account_no_hash=None)`). The other three are already RANGE, and DSCR already FY. `agents/cash_flow/agent.py` is Week 2. | None now; when the real agent is written: a T-CFA test "exactly one metric per (code, period)" on scenario A. | 30 min (docs) |
+| `BureauReport` / `KycPack` renames and additions (CCR-001 F items 7, 17, 18, 19) | **None.** Grep of all my paths (kernel/finance, kernel/recon, both agents, benchmarks, my tests, spikes) for `dpd_12m_count`, `dpd_24m_count`, `BureauReport`, `KycPack`, `UdyamRecord`, `report_kind`, `history_months`, `subject`, `audited`: no code hit. One spike docstring names the types, and `spikes/sathwik/f3_party_match/f3_generator_names.py` reads only `.name`, which is not renamed. | None | 0 |
+| `narration_norm` (CCR-001 item 5(a): ingestion fills it) | **No change.** The kernel keeps its own normaliser as a fallback (`rows.narration_text`). The dry run found the generator's `narration_norm` equal to the kernel's normalisation on all 80 rows (scenario_dryrun.md F-DR-7). | None | 0 |
+| Generator moves kind-T rows to page 1+ (CCR-001 F item 21, Nikhil) | None. The dry-run scripts read ids, they do not build them. | Rerun `spikes/sathwik/dryrun/compare.py` and record the generator commit in scenario_dryrun.md. | 15 min |
+
+Total for my side once v0.2.3 lands: about 4 h 30 min, with no change to calculator code. Order:
+N4 and the statement-id pattern together (they touch the same builders), then N1, then N2, then
+the docs.
+
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
