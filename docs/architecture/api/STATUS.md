@@ -39,8 +39,8 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | `ScoreResult` -> contracts `RiskAssessment` adapter | DONE (2 Dec, against contracts 0.2.2) | `kernel/scoring/adapter.py`; T-SCR-90..98 (grades A-E, INCONCLUSIVE, caps + finding ids, JSON round trip, hash pinned / mismatch refused, contract validators); recheck at the v1.0 freeze |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
 | Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
-| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec) | `credit_risk_design.md` section 8; 12 facts sourced, 1 NO SOURCE (history months), 2 ambiguous (DPD thresholds), 1 ambiguous (BANK_TO_GST period) |
-| CCR-004 addendum A (A1-A9) for the v1.0 freeze | DONE (2 Dec), due to Nikhil Fri 4 Dec 12:00 | CCR-004 section 12; MUST: A1 history months, A2 DPD thresholds, A3 `field_ev_ids` keys |
+| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec), updated 3 Dec with the CCR-001 decisions | `credit_risk_design.md` section 8; history months, DPD 30+/90+, report kind, KYC subject, evidence keys now "source defined, PENDING contracts 0.2.3"; BANK_TO_GST period still ambiguous (A6 PENDING) |
+| CCR-004 addendum A (A1-A9) | A1-A5 ACCEPTED (3 Dec, land in contracts 0.2.3); A6-A9 PENDING (Nikhil's supplement, Fri 4 Dec 12:00) | CCR-004 section 12.1 |
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | STUB, DONE (2 Dec, contracts 0.2.2) | `agents/credit_risk/agent.py` (`IS_STUB = True`); T-CR-01..06: AgentOutput schema round trip, nothing fabricated, no port touched (incl. `ctx.llm`); recheck after v1.0 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |

@@ -402,6 +402,18 @@ Built from the fact-building table in `docs/architecture/scoring/credit_risk_des
 | A8 | **Vintage date** | confirm vintage = months since `LoanApplication.date_of_commencement` (not `UdyamRecord.date_of_incorporation`), and that a mismatch between the two is not an identity failure by itself | a firm can be incorporated years after it started trading; using the wrong date changes 10-20 points | decision only | decision |
 | A9 | **One value per metric per run** for `ABB`, `BOUNCE_COUNT`, `CASH_DEPOSIT_SHARE`, `MONTHS_COVERED`, `DSCR` | confirm the Cash-Flow agent writes exactly one RANGE-period (or FY for `DSCR`) metric of each code per run | `CaseReader.metrics()` returns every period; without the rule the agent must guess which one to score | Sathwik's metric tests | SHOULD |
 
+### 12.1 Decisions on addendum A (recorded Thu 3 Dec 2026)
+Source: `docs/contracts/decisions/CCR-001-decisions.md` (decided Thu 3 Dec 2026 by Nikhil; sections C, E, F).
+| # | Decision | Final shape | Lands in |
+|---|---|---|---|
+| A1 | **ACCEPTED** | `BureauReport.history_months: int \| None` (`None` = not printed, never guessed); the `oldest_account_opened` alternative is not taken | contracts 0.2.3 (PENDING) |
+| A2 | **ACCEPTED, RENAMED** | `dpd30_12m_count` (30+ days past due, last 12 months), `dpd90_24m_count` (90+, last 24 months) | contracts 0.2.3 (PENDING) |
+| A3 | **ACCEPTED** | every `field_ev_ids` key must be a field name of the model (validator on `BureauReport`, `KycPack`, `UdyamRecord`, `LoanApplication`) | contracts 0.2.3 (PENDING) |
+| A4 | **ACCEPTED** | `KycPack.subject: Literal["APPLICANT", "PROMOTER", "GUARANTOR", "OTHER"]` | contracts 0.2.3 (PENDING) |
+| A5 | **ACCEPTED** | `BureauReport.report_kind: Literal["COMMERCIAL", "CONSUMER"]` | contracts 0.2.3 (PENDING) |
+| A6-A9 | **PENDING** | not decided yet; Nikhil's supplement arrives Fri 4 Dec by 12:00; the proposals above stand unchanged | - |
+The new fields are not used in code before contracts 0.2.3 is on `integration` (fact table: "PENDING contracts 0.2.3").
+
 ## 11. Alignment with CCR-003 (Sathwik, finance/recon/fraud), checked Tue 1 Dec 2026
 Read from `origin/feat/sathwik-finance-fraud` (`docs/contracts/requests/CCR-003-finance-recon.md`). Where both CCRs touch the same
 type, this CCR now follows CCR-003 so Nikhil does not have to choose between two proposals.
