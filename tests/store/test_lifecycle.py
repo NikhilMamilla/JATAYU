@@ -247,10 +247,14 @@ def test_fail_run_writes_hard_objection_and_sets_agent_failed(
     assert objection is not None
     assert objection.blocker_class == BlockerClass.HARD
     assert objection.status == ObjectionStatus.OPEN
-    # Idempotent: calling fail_run again for the same run does not duplicate the objection.
-    lifecycle.fail_run(
-        conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-5"
-    )
+    # The run is no longer live (case.status is now AGENT_FAILED, not RUNNING): a second call
+    # for the same run is a stale/duplicate call, refused by the transition guard
+    # (tests/store/test_run_transition_guards.py) rather than silently replayed. Nothing new is
+    # written — the objection count stays at 1.
+    with pytest.raises(lifecycle.StaleRunError):
+        lifecycle.fail_run(
+            conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-5"
+        )
     rows = conn.execute("SELECT COUNT(*) AS n FROM objections").fetchone()
     assert rows["n"] == 1
 
