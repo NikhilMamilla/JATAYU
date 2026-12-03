@@ -9,7 +9,9 @@ was actually tried ahead of time, on a throwaway branch.
 1. **Confirm `integration` is green.** `make check` clean; no open PR with a contract change
    waiting to merge.
 2. **Set `CONTRACT_VERSION = "1.0.0"`** in `src/saakshya/contracts/__init__.py` (currently
-   `"0.2.4"`).
+   `"0.2.5"`, after CCR-005's accepted items landed — PR for `feat/contracts-0.2.5`. With
+   CCR-005 and request #8 both resolved pre-freeze, **the freeze itself is only this version
+   bump** plus steps 3-7 below; no other contract decision is outstanding.).
 3. **Regenerate the JSON-schema snapshots:**
    ```
    docker compose -f docker/docker-compose.yml run --rm -e SAAKSHYA_UPDATE_SNAPSHOTS=1 dev \
@@ -54,14 +56,12 @@ Branch discarded (`git branch -D`); nothing from it was pushed or merged.
 
 ## Still undecided that would block the freeze
 
-1. **CCR-005 (`docs/ccr/CCR-005_pre_freeze_decisions.md`, PROPOSED)** — none of its five items
-   are accepted yet. Items 1, 2 and 4 do not touch the contract schema and so do not block a
-   clean version bump; item 3 (`policy_hash` definition) and item 5 (a new `E-SYS-003`) should
-   be decided before the freeze if they are to land in the same window, but a clean dry run
-   shows the freeze's mechanical steps do not themselves depend on any of the five.
-2. **Rishith's request #8 (`E-API-009`, username-taken code)** — his own file says "please
-   decide before the freeze"; not part of CCR-005 above since it is the API layer's own request,
-   not a Nikhil-owned contract item. Flagging it here so it is not missed at the freeze gate.
+1. **CCR-005 — RESOLVED.** ACCEPTED (`docs/ccr/CCR-005_pre_freeze_decisions.md`); item 5a, the
+   new `E-SYS-003`/`E-API-009` codes, and the `policy_hash` docstring landed in contracts 0.2.5.
+   Items 5b/5e/5f/5g and the policy-bundle wiring are Week 2, recorded, not blocking.
+2. **Rishith's request #8 — RESOLVED.** `E-API-009` accepted as part of CCR-005 item 5; landed
+   in contracts 0.2.5 alongside `E-SYS-003`.
 3. **Hansika's PR-2 and S3 `scan:` config** (Step 3 of this session) — neither has landed on
    `integration` as of this writing. If either lands between now and Sunday, re-run `make check`
    once more before tagging; this checklist assumes they are absent at freeze time otherwise.
+   Still the only open item.

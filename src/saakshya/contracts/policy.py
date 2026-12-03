@@ -10,13 +10,18 @@ compatibility (existing callers), not for any new use. `rule_id` is NOT validate
 would defeat the point (CCR-002 item 8); `RULE_CODES` is used only by a test that proves the
 shipped v1 policy file's ids are all registered.
 
-`policy_hash` (CCR-002 item 3, decided): sha256 of the canonical JSON of the VALIDATED
-`PolicyBundle` — sorted keys, `Decimal`s as normalised strings, no whitespace, `policy_hash`
-itself excluded — never of the policy file's raw bytes. A comment, whitespace, key-order or
-rule-order edit does not change it; any semantic edit does. Computed by
-`kernel.policy.hash` (not in this package: contracts carry no I/O-free *computation* beyond
-pure id builders like `make_claim_id`); this module only documents and validates the field's
-shape.
+`policy_hash` (CCR-002 item 3, decided; clarified CCR-005 item 3, option 1): sha256 of the
+canonical JSON of the VALIDATED bundle — sorted keys, `Decimal`s as normalised strings, no
+whitespace, `policy_hash` itself excluded — never of the policy file's raw bytes. A comment,
+whitespace, key-order or rule-order edit does not change it; any semantic edit does. **The
+validated bundle here is `kernel.policy.schema.PolicyBundle`, the internal, pre-adapter shape
+the policy loader validates — not a hash of this contract type's own canonical JSON.** The
+value is computed once by `kernel.policy.hash` (not in this package: contracts carry no I/O-free
+*computation* beyond pure id builders like `make_claim_id`) and carried through unchanged by
+`kernel/policy/contract_adapter.py::to_contract_bundle` into this contract type; this module
+only documents and validates the field's shape. A caller holding only this contract type and
+re-hashing its own canonical JSON would get a different value — there is no code that does
+this today.
 """
 
 from __future__ import annotations

@@ -96,6 +96,7 @@ ErrorCode = Literal[
     "E-API-006",
     "E-API-007",
     "E-API-008",
+    "E-API-009",
     "E-DEC-001",
     "E-DEC-002",
     "E-DEC-003",
@@ -105,6 +106,7 @@ ErrorCode = Literal[
     "E-DEC-007",
     "E-SYS-001",
     "E-SYS-002",
+    "E-SYS-003",
     "E-UPL-001",
     "E-UPL-002",
     "E-UPL-003",
@@ -188,7 +190,8 @@ class CaseSummary(ApiModel):
     case_id: str
     applicant_label: UntrustedText | None = Field(
         default=None,
-        description="null when the services layer cannot read it yet (store: request #5)",
+        description="from CaseRecord.applicant_name (request 5a, CCR-005 item 2); "
+        "null when the case has none",
         json_schema_extra={"x-untrusted": True},  # on the field itself, not only inside anyOf
     )
     status: CaseStatus

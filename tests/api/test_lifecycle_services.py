@@ -314,7 +314,10 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     assert {c["case_id"] for c in listing["items"]} == {first, second}
     assert listing["total"] == 2
     assert all(c["synthetic"] for c in listing["items"])
-    assert all(c["applicant_label"] is None for c in listing["items"])  # request #5
+    assert {c["applicant_label"] for c in listing["items"]} == {  # request 5a, CCR-005 item 2
+        "SYNTHETIC ONE",
+        "SYNTHETIC TWO",
+    }
     queued = h.client.get(CASES, params={"status": "QUEUED"}, headers=headers).json()
     assert [c["case_id"] for c in queued["items"]] == [second]
     assert queued["total"] == 1
