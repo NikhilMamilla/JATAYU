@@ -1,10 +1,14 @@
 # CCR-005: pre-freeze decisions
 
-Drafted Thu 3 Dec 2026 (night), Nikhil's session, for Nikhil to decide. **Status: PROPOSED for
-every item below** — nothing here is accepted; this file only lays out the question, the
-options and a recommendation. Note on convention: existing CCR decision files live under
+Drafted Thu 3 Dec 2026 (night), Nikhil's session. **Status: ACCEPTED** (decided Thu 3 Dec 2026,
+Nikhil). Note on convention: existing CCR decision files live under
 `docs/contracts/decisions/`; this one is at the path given for this task,
 `docs/ccr/CCR-005_pre_freeze_decisions.md`, which is a new location.
+
+Items 5a, the `E-SYS-003` and `E-API-009` error codes, and the `policy_hash` docstring land
+together in one PR, `feat/contracts-0.2.5` (`CONTRACT_VERSION` 0.2.5). The `A_clean` generator
+fix (item 1) lands in a separate PR. Items 5b, 5e, 5f, 5g and the policy-bundle wiring (item 4)
+are Week 2 work, recorded here, not built in either PR.
 
 Request 5d (the `start_run` race guard) is not in this file — it is already done, PR #39.
 
@@ -21,12 +25,11 @@ tenure — nowhere near 1.25, or even 1.0, at any realistic rate. This is not a 
 threshold dispute; the requested amount is simply too large for this applicant's PAT to clear
 any plausible proforma threshold.
 
-**Recommendation: (a) — lower `requested_amount_paise` in the generator**, not (b) changing
-`expected_outcome`, and not touching the policy threshold. A "clean" scenario (A_clean, and C
-which copies its numbers) should be able to reach ELIGIBLE; a generator-problem fix keeps that
-intent. I did not pick a specific new paise figure — Sathwik owns the DSCR_PROFORMA formula and
-`clean.py`'s other derived numbers (PAT, current maturities); he should pick an amount that
-clears 1.25 with headroom, consistent with the file's T-DSCR-01 worked example.
+**Decision: (a) — lower `requested_amount_paise` in the generator**, using the real
+`FormulaPort`, targeting `DSCR_PROFORMA` at least 1.40. Not (b) changing `expected_outcome`,
+and not touching the policy threshold. Check scenario C (which copies A_clean's numbers) and
+the labels; regenerate labels; run the synthetic tests. See the separate `A_clean` generator PR
+for the new amount (reported there for Sathwik to confirm).
 
 **Cost:** generator + label edit only, no contract or policy change, re-run the synthetic
 determinism/balance tests. Low cost, no ripple.
@@ -35,32 +38,23 @@ determinism/balance tests. Low cost, no ripple.
 
 (5c is DONE; 5d is covered by PR #39 and excluded from this file, per instruction.)
 
-- **5a** — `get_applicant_name`, or add `applicant_name` to `CaseRecord` (a contract change,
-  CCR-004 A10): the case list cannot show the applicant today. **Recommendation:** the contract
-  field (`CaseRecord.applicant_name`), not a separate store function — a UI list rendering a
-  name belongs on the record it already reads, and a second lookup function for one field is
-  more surface than the problem needs. **Cost:** an additive contract field, lands with the
-  v1.0 freeze (Sun 6 Dec) rather than squeezed in before it; small store read-path change.
-- **5b** — `list_cases`/`count_cases` with `status`/`limit`/`offset`: today the adapter pages
-  through all cases 500 at a time and filters in Python. **Recommendation:** accept — a real
-  `WHERE status = ?` with `LIMIT`/`OFFSET` is strictly less code than the workaround it
-  replaces. **Cost:** small, bounded; Week 2, mine.
-- **5e** — `list_status_history`: needs the history actually stored (a column on
-  `CASE_STATUS_CHANGED` events, or a small table), not just a new read function.
-  **Recommendation:** accept, but as a real Week 2 item, not a quick add — it is a schema
-  change (migration), unlike 5b/5f which read what already exists. **Cost:** medium: new
-  migration, backfill question for cases created before it lands.
-- **5f** — `list_audit`/`count_audit` with `action` filtering and a total: today the adapter
-  filters the newest 10,000 events in Python. **Recommendation:** accept — same shape as 5b,
-  same low cost.
-- **5g** — `answer_objection` should check the objection belongs to the case's current run
-  inside its own transaction, and put `case_id`/`run_no` on the `OBJECTION_ANSWERED` audit
-  event. **Recommendation:** accept both. On Rishith's open question (should answering bump
-  `case_version`?): **keep the current behaviour — no bump.** A decision built before the
-  answer still matching after it is already relied on (E-DEC-007 forces a reason regardless),
-  and bumping would force an extra reload on every answer for no safety gain I can see. **Cost:**
-  low; the run-ownership check and the two audit fields are both additive to the existing
-  function.
+- **5a — ACCEPTED, pre-freeze.** Contract field `CaseRecord.applicant_name`, filled from a
+  sanitised name, not the raw one — the same control/bidi-override stripping principle
+  CCR-001 J1 established for document display names, applied to the officer-entered applicant
+  name (store cannot import `ingestion.validate.filename` directly — layering — so this is its
+  own small sanitiser following the same approach). Lands in `feat/contracts-0.2.5`.
+- **5b — ACCEPTED, Week 2, mine.** `list_cases`/`count_cases` with `status`/`limit`/`offset`: a
+  real `WHERE status = ?` with `LIMIT`/`OFFSET` replaces the adapter's Python-side paging.
+- **5e — ACCEPTED, Week 2, mine.** `list_status_history`: needs the history actually stored (a
+  migration), not just a new read function — a real schema change, unlike 5b/5f.
+- **5f — ACCEPTED, Week 2, mine.** `list_audit`/`count_audit` with `action` filtering and a
+  total, same shape as 5b.
+- **5g — ACCEPTED, Week 2, mine.** `answer_objection` checks the objection belongs to the
+  case's current run inside its own transaction, and puts `case_id`/`run_no` on the
+  `OBJECTION_ANSWERED` audit event. Answering an objection does **not** bump `case_version` —
+  confirmed: a decision built before the answer still matching after it is already relied on
+  (E-DEC-007 forces a reason regardless), and bumping would force an extra reload on every
+  answer for no safety gain.
 
 ## 3. `policy_hash` definition
 
@@ -87,16 +81,14 @@ file alone would reasonably take to mean the contract-shaped one it documents.
    internal bundle, just one layer further out); new code, new or changed tests, four days
    before the freeze.
 
-**Recommendation:** option 1. The actual values never leave the kernel/adapter boundary today,
-and the risk option 2 is protecting against is hypothetical. Owner if accepted: Nikhil
-(docstring only); Week 2 if the project later wants independent verification (option 2),
-owner then Saket (he owns `kernel/policy`).
+**Decision: option 1.** Docstring only, in `contracts/policy.py`; no code or test change.
+Lands in `feat/contracts-0.2.5`. Week 2 revisit (option 2) if the project later wants
+independent verification without the kernel/adapter boundary — owner then Saket.
 
 ## 4. Policy bundle wiring at worker start
 
-Recorded, not re-investigated: this is Nikhil's own Week 2 item (the Policy agent's default
-`run` is today an honest stub, `POLICY_BUNDLE_NOT_WIRED`, per Saket's Week 1 report). No
-decision needed here beyond confirming it stays on that list.
+**Decision: Week 2, mine.** Recorded, not re-investigated this block — the Policy agent's
+default `run` stays an honest stub, `POLICY_BUNDLE_NOT_WIRED`, until then.
 
 ## 5. Rehydration `ValidationError` after the freeze
 
@@ -108,12 +100,13 @@ the only generic server-fault code, and it is wrong here — retrying a read of 
 never parse under the current schema cannot succeed; this is a data-integrity fault, not a
 transient one.
 
-**Recommendation:** add **`E-SYS-003`** (500, `retryable=False`, message along the lines of
-"Stored data could not be read under the current schema."). Add it in all three places
+**Decision: add `E-SYS-003`** (500, `retryable=False`, `message_key="sys.rehydration_invalid"`,
+"Stored data could not be read under the current schema."). In all three places
 (`contracts/errors.py`'s `ERROR_CATALOGUE`, `api/errors.py`'s mirror, `api/schemas.py`'s
-`ErrorCode` literal) with the existing T-API-29 drift test extended to cover it, exactly like
-request 5d's pattern for a new code — not implemented here, since this is a decision file, not
-an implementation.
+`ErrorCode` literal); the existing T-API-28/29 drift tests cover it automatically once all
+three agree. No raise site yet — catalogue completeness only, same pattern as `E-ING-*`/
+`E-LLM-*`/`E-POL-*`.
 
-**Cost:** low; one new catalogue entry plus the three-site consistency test. No behaviour
-changes until rehydration code that would raise it actually exists.
+**Also accepted: Rishith's request #8.** `E-API-009`, HTTP 409, `retryable=False`,
+`message_key="api.username_taken"`, same three places. No raise site yet either (the admin
+user-creation path is not built). Both land in `feat/contracts-0.2.5`.
