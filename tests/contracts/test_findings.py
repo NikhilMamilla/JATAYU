@@ -140,6 +140,28 @@ def test_extraction_failed_with_unknown_error_code_rejected() -> None:
         )
 
 
+def test_extraction_failed_no_txn_reason_is_not_a_required_or_validated_param() -> None:
+    """Amendment A-9: `no_txn_reason` is dropped from `EXTRACTION_FAILED`'s own required
+    params — any string value is accepted (it is not EXTRACTION_FAILED-specific free text; the
+    MISSING-basis rule below still requires the key to be present, for every MISSING finding)."""
+    from saakshya.contracts.findings import FINDING_CODE_META
+
+    assert "no_txn_reason" not in FINDING_CODE_META["EXTRACTION_FAILED"].required_params
+    finding = _extraction_failed(
+        params={
+            "stage": "TABLE",
+            "no_txn_reason": "anything at all, not validated",
+            "error_code": "E-DEC-001",
+        }
+    )
+    assert finding.params["no_txn_reason"] == "anything at all, not validated"
+
+
+def test_extraction_failed_still_requires_no_txn_reason_present_via_missing_basis_rule() -> None:
+    with pytest.raises(ValueError, match="no_txn_reason"):
+        _extraction_failed(params={"stage": "TABLE", "error_code": "E-DEC-001"})
+
+
 def test_document_comparison_code_requires_field_evidence() -> None:
     with pytest.raises(ValueError, match="kind-F"):
         _finding(

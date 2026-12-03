@@ -253,9 +253,10 @@ class BureauReport(BaseModel):
     bureau_score: int | None = None
     report_date: date | None = None
     history_months: int | None = None
-    report_kind: Literal["COMMERCIAL", "CONSUMER", "UNKNOWN"] | None = None
-    """CCR-001 decisions A5, amendment A-1 (3 Dec 2026). `UNKNOWN` means the report did not
-    state which kind it is — never guessed. `None` means the field was never populated at all."""
+    report_kind: Literal["COMMERCIAL", "CONSUMER", "UNKNOWN"] = "UNKNOWN"
+    """CCR-001 decisions A5, amendment A-1, corrected by amendment A-8 (3 Dec 2026): one
+    "not stated" value, not two. `UNKNOWN` means the report did not state which kind it is —
+    never guessed, and the fail-closed default for a caller that omits this field."""
     dpd30_12m_count: int | None = Field(default=None, ge=0, strict=True)
     dpd90_24m_count: int | None = Field(default=None, ge=0, strict=True)
     utilisation_bp: int | None = Field(default=None, ge=0, le=10000, strict=True)

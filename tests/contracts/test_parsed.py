@@ -303,6 +303,13 @@ def test_bureau_report_report_kind_accepts_unknown() -> None:
         BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, report_kind="NOT_A_KIND")
 
 
+def test_bureau_report_report_kind_defaults_to_unknown_and_refuses_none() -> None:
+    """Amendment A-8: one "not stated" value, not two — `None` is no longer accepted."""
+    assert BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID).report_kind == "UNKNOWN"
+    with pytest.raises(ValidationError):
+        BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, report_kind=None)
+
+
 def test_pan_pattern_rejects_malformed() -> None:
     with pytest.raises(ValidationError):
         BureauReport(case_id=_CASE_ID, doc_id=_DOC_ID, pan="not-a-pan")

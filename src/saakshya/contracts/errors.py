@@ -85,9 +85,11 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         # Amendment A-5: every E-ING-* entry's http_status is a nominal 422 — E-ING codes are
         # never raised over HTTP (they land in DocumentProfile.error_code and finding params
         # instead); the value is catalogue completeness only, not a real response status.
-        _spec("E-ING-001", 422, True, "ingest.parse_timeout"),
+        # Amendment A-7: every E-ING-* is non-retryable — parsing is deterministic and the
+        # orchestrator never retries document content (decision Q2).
+        _spec("E-ING-001", 422, False, "ingest.parse_timeout"),
         _spec("E-ING-002", 422, False, "ingest.parse_memory"),
-        _spec("E-ING-003", 422, True, "ingest.parser_crash"),
+        _spec("E-ING-003", 422, False, "ingest.parser_crash"),
         _spec("E-ING-004", 422, False, "ingest.unsupported_layout"),
         _spec("E-ING-005", 422, False, "ingest.pathological_structure"),
         _spec("E-ING-006", 422, False, "ingest.too_many_rows"),

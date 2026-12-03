@@ -85,11 +85,11 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         ),
         "E-UPL-009": ErrorSpec(429, False, "Too many wrong passwords. Try again later."),
         "E-UPL-010": ErrorSpec(409, False, "Another file in this case already has this content."),
-        "E-ING-001": ErrorSpec(422, True, "Document processing took too long and was stopped."),
+        "E-ING-001": ErrorSpec(422, False, "Document processing took too long and was stopped."),
         "E-ING-002": ErrorSpec(
             422, False, "Document processing used too much memory and was stopped."
         ),
-        "E-ING-003": ErrorSpec(422, True, "Document processing crashed unexpectedly."),
+        "E-ING-003": ErrorSpec(422, False, "Document processing crashed unexpectedly."),
         "E-ING-004": ErrorSpec(422, False, "This document's layout could not be recognised."),
         "E-ING-005": ErrorSpec(
             422, False, "This file has a structure that could not be safely processed."

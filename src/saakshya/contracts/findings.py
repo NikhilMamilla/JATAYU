@@ -190,7 +190,12 @@ FINDING_CODE_META: dict[str, FindingCodeMeta] = {
     "LOW_OCR_CONFIDENCE": FindingCodeMeta(
         {"pages_low": int, "min_confidence_pct": int}, required_ev_kinds=frozenset({"P"})
     ),
-    "EXTRACTION_FAILED": FindingCodeMeta({"stage": str, "no_txn_reason": str, "error_code": str}),
+    # Amendment A-9: no_txn_reason is dropped from EXTRACTION_FAILED's own required params —
+    # no consumer reads its value (only `_evidence_rule_by_basis`'s universal MISSING-basis
+    # presence check does, shared by every MISSING finding, not specific to this code), so
+    # listing it here only re-declared it as a free-text field, which A-3 already ruled out.
+    # error_code remains the one required, validated param.
+    "EXTRACTION_FAILED": FindingCodeMeta({"stage": str, "error_code": str}),
     # UNIT_SUSPECT (Intake, parse-time, one document): a unit marker missing, conflicting or
     # implausible on one line. Distinct from UNIT_ANOMALY above (Fraud/Cash-Flow, cross-document).
     "UNIT_SUSPECT": FindingCodeMeta(

@@ -150,4 +150,17 @@ spike S3 measures real numbers (item 16).
 from the new N4 cross-row check should map to a non-retryable data-integrity error code, not
 `STUB_INTERNAL retryable=True` (Nikhil's decision, 2026-12-03).
 
+**Corrected (review round, 3 Dec 2026 — amendments A-7, A-8, A-9):** `ids.make_ev_id`'s
+docstring now actually states the decided row convention (1-based T/F/S rows, page 0 reserved
+for whole-document evidence, kind P keeps `row=0`) — the first v0.2.3 pass had marked this done
+without changing the docstring; the function body is unchanged either way (byte-identical).
+`E-ING-001`/`E-ING-003` are now `retryable=False` in both `contracts/errors.py` and its
+`api/errors.py` mirror (decision Q2: parsing is deterministic, never retried). `BureauReport
+.report_kind` is now `Literal["COMMERCIAL","CONSUMER","UNKNOWN"] = "UNKNOWN"`, not
+`| None = None` — one "not stated" value, not two.
+`FINDING_CODE_META["EXTRACTION_FAILED"]` no longer requires `no_txn_reason` as its own param
+(no consumer reads its value beyond the universal MISSING-basis presence check every MISSING
+finding already gets) — it was effectively an uncontrolled free-text field, which amendment A-3
+already ruled out for this code.
+
 **Removed:** nothing.

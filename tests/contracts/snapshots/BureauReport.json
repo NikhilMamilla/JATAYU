@@ -135,21 +135,14 @@
       "title": "Report Date"
     },
     "report_kind": {
-      "anyOf": [
-        {
-          "enum": [
-            "COMMERCIAL",
-            "CONSUMER",
-            "UNKNOWN"
-          ],
-          "type": "string"
-        },
-        {
-          "type": "null"
-        }
+      "default": "UNKNOWN",
+      "enum": [
+        "COMMERCIAL",
+        "CONSUMER",
+        "UNKNOWN"
       ],
-      "default": null,
-      "title": "Report Kind"
+      "title": "Report Kind",
+      "type": "string"
     },
     "schema_version": {
       "default": "0.1.0",
