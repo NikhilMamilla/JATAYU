@@ -6,6 +6,6 @@ Rules and thresholds come from spikes S3 and S5.
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (NOT store, llm, kernel, agents, orchestrator, api)
-Status: PLANNED (Week 2). Emits `ScanSignal` (PENDING contracts 0.2.3, F-9).
+Status: PLANNED (Week 2). Emits `ScanSignal`.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """

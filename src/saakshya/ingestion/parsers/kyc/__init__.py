@@ -1,7 +1,6 @@
 """ingestion.parsers.kyc: KYC and Udyam documents -> `KycPack`, `UdyamRecord`.
 
-`subject` comes from the officer's upload slot, never from document text; `UNKNOWN` when unclear
-(PENDING contracts 0.2.3, F-18).
+`subject` comes from the officer's upload slot, never from document text; `UNKNOWN` when unclear.
 
 Owner: Hansika
 Layer: L2 (ingestion)

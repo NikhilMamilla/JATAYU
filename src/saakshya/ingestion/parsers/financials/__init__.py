@@ -1,6 +1,6 @@
 """ingestion.parsers.financials: balance sheet and P&L -> `FinancialStatements`.
 
-`audited` is `None` unless the document states it (PENDING contracts 0.2.3, F-6).
+`audited` is `None` unless the document states it.
 
 Owner: Hansika
 Layer: L2 (ingestion)

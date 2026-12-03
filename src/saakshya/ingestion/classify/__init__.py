@@ -6,7 +6,6 @@ steers classification. The LLM tie-break lives in the Intake agent, not here.
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (NOT store, llm, kernel, agents, orchestrator, api)
-Status: PLANNED (Week 2). Writes `classifier_confidence_pct`/`classified_by` on `DocumentProfile`
-(PENDING contracts 0.2.3, F-1).
+Status: PLANNED (Week 2). Writes `classifier_confidence_pct`/`classified_by` on `DocumentProfile`.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """

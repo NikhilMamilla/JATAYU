@@ -5,8 +5,7 @@ the freeze, Sun 6 Dec 12:00). Decision record: `docs/contracts/decisions/CCR-001
 
 Labels: **DONE** (implemented and tested), **STUB** (placeholder that returns honest, contract-valid "nothing"),
 **PLANNED** (not started), **BLOCKED** (cannot start; reason given), **DEFERRED** (moved to a later week, reason
-given), **PENDING contracts 0.2.3, F-n** (accepted in the decision record, section F item n, but not in the code
-until Nikhil's 0.2.3 commit; our code must not use it before then).
+given).
 
 ## `ingestion/validate/`
 
@@ -14,9 +13,9 @@ until Nikhil's 0.2.3 commit; our code must not use it before then).
 |---|---|---|---|
 | `limits.py` `IngestLimits` | DONE | `test_limits.py` | Defaults equal `config/app.yaml` for every key config has; a test compares them. Two PROVISIONAL caps added Thu 3 Dec (decision item 13): `max_decompressed_stream_bytes` = 104,857,600 (100 MiB) and `max_pdf_objects` = 200,000. These are the conservative values proposed in CCR-001, not measurements. Spike S1 (Thu 3 Dec) measured them; Nikhil accepted 134,217,728 (128 MiB, every decoded stream) and 200,000 (CCR-001 Addendum B.1, B.2). `config/app.yaml` (0.2.3) still has 104,857,600; Nikhil changes it to 134,217,728 in contracts 0.2.4, and the `IngestLimits` default moves in the same change, because `test_limits.py` requires the two to be equal. Not enforced yet (the child-process wrapper enforces them, PLANNED Week 2). Building `IngestLimits` from config is the caller's job (orchestrator / upload router), per item 13. |
 | `hashing.py` `sha256_hex`, `verify_chunk`, `doc_short` | DONE | `test_hashing.py`, T-VAL-10 | `doc_short` is derived through `contracts.ids` (no helper exists there). |
-| `filename.py` `sanitize_display_name` | DONE | `test_filename.py`, T-VAL-11 | The only producer of `display_name` (J1, accepted). The field itself is PENDING contracts 0.2.3, F-1; the default `"{doc_type} #{n}"` is applied by the upload stage (PLANNED Week 2). |
+| `filename.py` `sanitize_display_name` | DONE | `test_filename.py`, T-VAL-11 | The only producer of `display_name` (J1, accepted). The field itself is `DocumentProfile.display_name` (contracts 0.2.3); the default `"{doc_type} #{n}"` is applied by the upload stage (PLANNED Week 2). |
 | `file_checks.py` `check_pdf_bytes` | DONE | `test_file_checks.py`, T-VAL-01..09 | Runs in-process today; the child-process wrapper (R-ING-01, Q10) is PLANNED, Week 2. |
-| `password.py` `decrypt_in_memory` | DONE | `test_password.py`, T-VAL-06 | Attempt counting and `E-UPL-009`: PLANNED Week 2 (caller side, upload service). `DOCUMENT_UNLOCK_FAILED` audit action: PENDING contracts 0.2.3, F-15. |
+| `password.py` `decrypt_in_memory` | DONE | `test_password.py`, T-VAL-06 | Attempt counting and `E-UPL-009`: PLANNED Week 2 (caller side, upload service). `DOCUMENT_UNLOCK_FAILED` audit action: in contracts 0.2.3 (`AuditAction`). |
 | Error codes from `ERROR_CATALOGUE` | DONE (Thu 3 Dec 2026) | `test_error_codes.py`, plus literals in the tests above | `_temp_codes.py` deleted; `file_checks.py` and `password.py` read `contracts.ERROR_CATALOGUE` (0.2.3), so a missing code fails at import. Empty file is `E-UPL-007`. Every emitted code is non-retryable (CCR-001 A.5). Meanings: design note section 6b. |
 | Hygiene: no `float` in `ingestion/` (T-VAL-14), no content in logs (T-VAL-15) | DONE | `test_hygiene.py` | |
 | `_quiet_libraries.py`: parser library loggers silenced at import | DONE | `test_library_logging.py`, T-VAL-16 | pypdf logged raw document fragments to the root logger on corrupt input; now `propagate=False`, an exact `NullHandler`, `CRITICAL`. Every library logger added later goes on `SILENCED_LOGGERS`. |
@@ -37,7 +36,7 @@ Behaviour worth knowing:
 | CCR-001 | DONE | Accepted with edits (decision record, Thu 3 Dec). Addendum A (Thu 3 Dec): Nikhil's four answers plus A1-A3, all decided (section A.6). Spike findings that need a contract change go into a further addendum before Fri 4 Dec 12:00. |
 | Design note `ingestion.md` | v1 (Thu 3 Dec 2026) | All 13 sections; decisions applied; error-code table (section 6b) FINAL FOR FREEZE unless Nikhil objects; OPEN items R6-R8, R11, R13, R14 with owners; all contract questions to Nikhil answered. |
 | Error-code table `E-UPL-001..010`, `E-ING-001..011` | DONE (design), FINAL | 21 codes (10 `E-UPL`, 11 `E-ING`), final Thu 3 Dec 2026 after Nikhil's answers Q2-Q4 and A1-A3. All 21 are in `ERROR_CATALOGUE` (contracts 0.2.3, F-12); the validators read the five `E-UPL` codes they emit from it. |
-| New contract types (`DocumentProfile`, `UploadSession`, `ScanSignal`, ports, `AgentContext.ingest`, new finding codes, audit actions, parsed-field changes) | PENDING contracts 0.2.3, F-1..F-19 | Not used anywhere in our code until 0.2.3 lands. |
+| New contract types (`DocumentProfile`, `UploadSession`, `ScanSignal`, ports, `AgentContext.ingest`, new finding codes, audit actions, parsed-field changes) | DONE in contracts 0.2.3 (F-1..F-15, F-17..F-19) | Merged into `integration`. Ingestion code uses only `ERROR_CATALOGUE` so far; the rest is used from Week 2. F-16 (config): both caps are in `config/app.yaml`; the `scan:` block waits for spike S3's measured numbers. |
 
 ## Everything else
 
