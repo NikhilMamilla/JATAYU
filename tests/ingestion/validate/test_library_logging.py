@@ -71,4 +71,17 @@ def test_val_16_silenced_loggers_are_configured() -> None:
         logger = logging.getLogger(name)
         assert logger.propagate is False
         assert logger.level == logging.CRITICAL
-        assert any(isinstance(h, logging.NullHandler) for h in logger.handlers)
+        assert any(type(h) is logging.NullHandler for h in logger.handlers)
+
+
+def test_val_16_silencing_twice_does_not_stack_handlers() -> None:
+    from saakshya.ingestion.validate._quiet_libraries import _silence
+
+    logger = logging.getLogger("pypdf")
+    # Exact type: pytest attaches its own NullHandler subclass to non-propagating loggers.
+    before = sum(type(h) is logging.NullHandler for h in logger.handlers)
+    _silence("pypdf")
+    _silence("pypdf")
+    after = sum(type(h) is logging.NullHandler for h in logger.handlers)
+    assert before == after == 1
+    assert logger.propagate is False

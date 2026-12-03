@@ -24,14 +24,29 @@ def test_defaults_match_the_spec_written_out_by_hand() -> None:
     assert limits.ocr_dpi == 300
     assert limits.ocr_min_confidence == 70
     assert limits.max_password_attempts == 3
+    # PROVISIONAL caps (CCR-001 decisions item 13): 100 MiB and 200,000 objects.
+    assert limits.max_decompressed_stream_bytes == 104_857_600
+    assert limits.max_pdf_objects == 200_000
+
+
+PROVISIONAL_NOT_YET_IN_CONFIG = frozenset({"max_decompressed_stream_bytes", "max_pdf_objects"})
 
 
 def test_defaults_match_config_app_yaml() -> None:
+    """Every limit that config/app.yaml already has must equal our default. The two provisional
+    caps are skipped only while config lacks them; once Nikhil adds them (0.2.3) they are compared
+    too, so the test tightens by itself."""
     config = yaml.safe_load((REPO_ROOT / "config" / "app.yaml").read_text(encoding="utf-8"))
     ingestion = config["ingestion"]
     limits = IngestLimits()
+    compared = 0
     for f in dataclasses.fields(limits):
+        if f.name not in ingestion:
+            assert f.name in PROVISIONAL_NOT_YET_IN_CONFIG, f"{f.name} missing from config"
+            continue
         assert ingestion[f.name] == getattr(limits, f.name), f.name
+        compared += 1
+    assert compared >= 7  # the seven limits config has had since v0.1
 
 
 def test_is_frozen() -> None:
@@ -50,6 +65,10 @@ def test_is_frozen() -> None:
         ("ocr_min_confidence", 101),
         ("ocr_min_confidence", 0),
         ("max_password_attempts", 3.0),
+        ("max_decompressed_stream_bytes", 0),
+        ("max_decompressed_stream_bytes", False),
+        ("max_pdf_objects", -5),
+        ("max_pdf_objects", "200000"),
     ],
 )
 def test_rejects_bad_values(name: str, value: object) -> None:

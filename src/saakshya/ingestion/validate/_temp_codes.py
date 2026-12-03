@@ -1,11 +1,10 @@
 """Module-private upload error codes used by the file validators.
 
 TEMP: delete when contracts.errors lands. `ERROR_CATALOGUE` in contracts 0.2.2 has no `E-UPL-*`
-entries yet. These strings are the codes requested in CCR-001 item 10 and nothing else; when the
-catalogue gains them, the validators switch to the catalogue and this file is removed.
-
-PENDING CCR-001 item 10 / Q8: the meanings of E-UPL-002..005 below come from the Week-1 brief. An
-empty file maps to E-UPL-002 until the requested dedicated code (E-UPL-007) is decided.
+entries. CCR-001 decisions item 10 accepts `E-UPL-001..010` and `E-ING-001..007` for contracts
+0.2.3 (provisional until the ingestion design note's error-code table merges, final at the v1.0
+freeze). When the catalogue has them, the validators read the catalogue and this file is deleted.
+The meanings are defined in docs/architecture/ingestion/ingestion.md (error-code table, Q8).
 """
 
 from __future__ import annotations
@@ -24,5 +23,5 @@ E_UPL_CORRUPT: Final = "E-UPL-004"
 E_UPL_TOO_LARGE: Final = "E-UPL-005"
 """Over `max_file_bytes` or over `max_pages`."""
 
-E_UPL_EMPTY: Final = E_UPL_NOT_PDF
-"""Zero bytes. PENDING CCR-001 item 10: becomes `E-UPL-007` if Nikhil accepts that code."""
+E_UPL_EMPTY: Final = "E-UPL-007"
+"""Zero bytes. Dedicated code accepted in CCR-001 decisions item 10."""
