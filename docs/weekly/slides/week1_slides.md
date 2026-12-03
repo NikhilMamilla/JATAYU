@@ -24,7 +24,7 @@ Numbers checked on 3 Dec 2026 (contracts 0.2.2; test counts from `pytest --colle
 ## 4. Team and Week 1 status (owners' STATUS files and the repo, 3 Dec)
 - Nikhil: contracts 0.2.2 merged (v1.0 freeze Sun 6 Dec 12:00); store with approval invariant, job queue, hash-chained audit (78 tests); synthetic scenarios A, B, C with labels (49 tests); orchestrator PLANNED
 - Hansika: upload validators (limits, hashing, file checks, PDF password) DONE on her branch (100 % branch coverage); Intake agent STUB; not merged into integration yet
-- Sathwik: money maths, FormulaPort.calc (7 formulas incl. DSCR) and 6 cash-flow calculators WORKING (371 tests, 100 % line+branch); Cash-Flow and Fraud agents STUB on contracts 0.2.2; fraud/recon detectors PLANNED (Week 2, design final)
+- Sathwik: on contracts v0.2.2, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check`: 1176 tests pass, 398 of them finance/agents/benchmarks, 100 % line+branch); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final)
 - Saket: policy engine and CAM verifier DONE on his branch; Policy, Structuring, Challenger, CAM Writer agents STUB; local LLM BLOCKED (no GPU visible to Docker in WSL)
 - Rishith: API on the real store, officer UI, scorecard, Credit-Risk STUB, setup/demo docs (slides 5-7)
 
@@ -59,7 +59,7 @@ Numbers checked on 3 Dec 2026 (contracts 0.2.2; test counts from `pytest --colle
 - WORKING: toolchain, contracts 0.2.2, store + approval invariant, API on the store, UI shell, finance calculators, scorecard
 - STUB: all 8 agents (honest stubs); demo data behind the API in dev; evidence viewer placeholder
 - PLANNED: orchestrator and worker, uploads, fraud detectors, decision screen, CAM view
-- BLOCKED: local LLM (no GPU in Docker on WSL); make check 1175 passed, web 48 passed
+- BLOCKED: local LLM (no GPU in Docker on WSL); make check 1176 passed, web 48 passed
 
 ## 10. Next week and what we need
 - Week 2: orchestrator and worker; uploads and evidence (with Hansika); decision screen; real Credit-Risk agent

@@ -10,10 +10,11 @@ Rebuild: `docker compose -f docker/docker-compose.yml run --rm -T dev python spi
 **Status (3 Dec 2026): v2 DRAFT.** Nikhil's outline (`docs/weekly/week1/presentation_outline.md`) is still not published, so
 the deck follows the architecture document and the owners' STATUS files. When the outline lands, the deck is rebuilt to match it.
 v2 changes: slide 4 has one status line per member, taken from their STATUS files (Hansika `ingestion/STATUS.md` 3 Dec and
-Saket `llm/STATUS.md` 2 Dec on their own branches, Sathwik `finance/STATUS.md` 2 Dec) and, for Nikhil, from the repo
+Saket `llm/STATUS.md` 2 Dec on their own branches, Sathwik's own corrected line from PR #23) and, for Nikhil, from the repo
 (`docs/architecture/STATUS.md` is an older snapshot); Sathwik's old "stub on contracts v0.1 / 361 tests" line is replaced
-(contracts 0.2.2, 371 finance tests). Slides 5, 7 and 9 updated: the API runs on the real store, R4 rerun on the synthetic
-scenarios, all 8 agents STUB, `make check` 1175 passed and web 48 passed (3 Dec, Rishith's branch). Each owner please check
+(contracts 0.2.2; total updated to the merged branch's `make check` count). Slides 5, 7 and 9 updated: the API runs on the
+real store, R4 rerun on the synthetic scenarios, all 8 agents STUB, `make check` 1176 passed and web 48 passed (3 Dec,
+Rishith's branch after merging integration). Each owner please check
 their own line.
 
 ## Who presents what
