@@ -54,13 +54,13 @@ def _field_evidence(
     evidence: list[Evidence] = []
     field_ev_ids: dict[str, str] = {}
     for row, name in enumerate(sorted(fields)):
-        fev_id = ev_id(sha256, "F", page=0, row=row)
+        fev_id = ev_id(sha256, "F", page=1, row=row)
         evidence.append(
             Evidence(
                 ev_id=fev_id,
                 case_id=case_id,
                 doc_id=doc_id,
-                page=0,
+                page=1,
                 row=row,
                 kind="F",
                 extraction_source=ExtractionSource.PDF_TEXT,
@@ -206,13 +206,13 @@ def build_kyc_pack(
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
     related: list[RelatedPerson] = []
     for idx, (related_party, role) in enumerate(related_persons):
-        related_ev_id = ev_id(sha256, "F", page=0, row=100 + idx)
+        related_ev_id = ev_id(sha256, "F", page=1, row=100 + idx)
         evidence.append(
             Evidence(
                 ev_id=related_ev_id,
                 case_id=case_id,
                 doc_id=doc_id,
-                page=0,
+                page=1,
                 row=100 + idx,
                 kind="F",
                 extraction_source=ExtractionSource.PDF_TEXT,
@@ -333,13 +333,13 @@ def build_loan_application(
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
     hidden_ev_id: str | None = None
     if hidden_text_excerpt is not None:
-        hidden_ev_id = ev_id(sha256, "S", page=0, row=0)
+        hidden_ev_id = ev_id(sha256, "S", page=1, row=0)
         evidence.append(
             Evidence(
                 ev_id=hidden_ev_id,
                 case_id=case_id,
                 doc_id=doc_id,
-                page=0,
+                page=1,
                 row=0,
                 kind="S",
                 extraction_source=ExtractionSource.RULE,
