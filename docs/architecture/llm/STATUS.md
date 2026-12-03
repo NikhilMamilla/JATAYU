@@ -15,8 +15,8 @@ Machine: CPU only (no GPU on this laptop, by decision of 2 Dec). GPU work moves 
 | S6 speed and memory | CUT from Saket's week; moved to Week 3 on Sathwik's GPU | Nikhil's update |
 | Large tier (7-8B) | not run on CPU; Week 3 on GPU | RAM 7.6 GiB |
 | LLM design note + LLMPort draft (10 sections, vs contracts 0.2.2) | DONE | `llm_layer_design.md` |
-| `llm/draft_types.py` (CCR-002 shapes) | DONE (local draft) | tests/llm |
-| `llm/fakes.py` FakeLLM, FakeLLMCache, FakeLLMCallLog | DONE | T-LLM-01..12, `using_fake_llm.md` |
+| `llm/draft_types.py` | REMOVED (Part 2, 3 Dec). Superseded by `contracts/llm.py` and the ports in `contracts/ports.py` (CCR-002 D1, D2). E-LLM names moved to `llm/error_codes.py`, checked against `ERROR_CATALOGUE` | tests/llm (T-LLM-11) |
+| `llm/fakes.py` FakeLLM, FakeLLMCache, FakeLLMCallLog | DONE, rebuilt on the contract types; signatures changed to `generate_*(req: LLMRequest)` (nobody outside my paths used them) | T-LLM-01..15, `using_fake_llm.md` (snippet executed) |
 | `llm/keys.py`, `llm/hardening.py` | DONE | T-LLM-20..33 |
 | Ollama client, prompt registry loader | PLANNED (Week 2) | prompts/README.md only |
 | Model benchmark, digest pinning | PLANNED (Week 3, Sathwik's GPU) | none |

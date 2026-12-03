@@ -6,30 +6,23 @@ import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from saakshya.llm import fakes, hardening, keys
-from saakshya.llm.draft_types import (
-    E_LLM_TIMEOUT,
-    E_LLM_UNREACHABLE,
-    LLM_ERROR_RETRYABLE,
-    CachedLLMResponse,
-    LLMCallRecord,
-    LLMPort,
-    LLMResult,
-    LLMStatus,
-)
-from saakshya.llm.fakes import FakeLLM
+from saakshya.contracts.errors import ERROR_CATALOGUE
+from saakshya.contracts.llm import CachedResponse, LLMCallRecord, LLMResult, LLMStatus
+from saakshya.contracts.ports import LLMPort
+from saakshya.llm import error_codes, fakes, hardening, keys
+from saakshya.llm.error_codes import E_LLM_TIMEOUT, E_LLM_UNREACHABLE
+from saakshya.llm.fakes import FakeLLM, make_request
 
 pytestmark = pytest.mark.unit
 EV = "ev:3A9F1C:T:p004:r017"
-NO_VARS: dict[str, str] = {}
 
 
 def text(fake: FakeLLM, prompt_id: str = "cam_reword") -> LLMResult:
-    return fake.generate_text(prompt_id, NO_VARS, ())
+    return fake.generate_text(make_request(prompt_id))
 
 
 def struct(fake: FakeLLM, prompt_id: str = "cam_reword") -> LLMResult:
-    return fake.generate_structured(prompt_id, NO_VARS, "CamSentenceDrafts", ())
+    return fake.generate_structured(make_request(prompt_id, schema_name="CamSentenceDrafts"))
 
 
 def test_t_llm_01_fake_returns_scripted_results_in_order_and_counts_calls() -> None:
@@ -42,15 +35,15 @@ def test_t_llm_01_fake_returns_scripted_results_in_order_and_counts_calls() -> N
 
 
 def test_t_llm_02_fake_satisfies_the_port_protocol() -> None:
-    port: LLMPort = FakeLLM()
-    assert text(port).status is LLMStatus.FAILED  # type: ignore[arg-type]
+    port: LLMPort = FakeLLM()  # mypy checks the shape; the call checks the behaviour
+    assert port.generate_text(make_request()).status is LLMStatus.FAILED
 
 
 def test_t_llm_03_exhausted_script_behaves_like_a_dead_server() -> None:
     result = text(FakeLLM())
     assert result.status is LLMStatus.FAILED
     assert result.error_code == E_LLM_UNREACHABLE
-    assert result.call.model_digest == ""
+    assert result.model_digest == ""
 
 
 def test_t_llm_04_scripted_failed_and_fallback_results() -> None:
@@ -60,7 +53,7 @@ def test_t_llm_04_scripted_failed_and_fallback_results() -> None:
     assert (second.status, second.error_code) == (LLMStatus.FALLBACK, E_LLM_TIMEOUT)
     assert first.text is None
     assert second.parsed_json is None
-    assert second.call.model_digest != ""
+    assert second.model_digest != ""
 
 
 def test_t_llm_05_per_prompt_queue_wins_over_global_script() -> None:
@@ -81,28 +74,31 @@ def test_t_llm_07_results_are_immutable() -> None:
         result.text = "y"  # type: ignore[misc]
 
 
-def test_t_llm_08_result_validation_rules() -> None:
-    call = fakes.ok_text("x").call
-    with pytest.raises(ValueError, match="needs text or parsed_json"):
-        LLMResult(status=LLMStatus.OK, call=call)
+def test_t_llm_08_contract_result_validation_rules() -> None:
+    with pytest.raises(ValueError, match="requires text or parsed_json"):
+        LLMResult(status=LLMStatus.OK, model_digest="d")
     with pytest.raises(ValueError, match="error_code"):
-        LLMResult(status=LLMStatus.FAILED, call=call)
+        LLMResult(status=LLMStatus.FAILED)
+    with pytest.raises(ValueError, match="error_code"):
+        LLMResult(status=LLMStatus.FAILED, error_code="E-NOPE-999")  # not in the catalogue
     with pytest.raises(ValueError, match="model_digest"):
-        LLMCallRecord(
-            prompt_id="p", prompt_version=1, model_digest="", prompt_hash="h", status=LLMStatus.OK
-        )
+        LLMResult(status=LLMStatus.OK, text="x")
     with pytest.raises(ValueError, match="prompt_version"):
         LLMCallRecord(
-            prompt_id="p", prompt_version=0, model_digest="d", prompt_hash="h", status=LLMStatus.OK
+            prompt_id="p",
+            prompt_version=0,
+            model_digest="d",
+            status=LLMStatus.OK,
+            tokens_in=0,
+            tokens_out=0,
+            duration_ms=0,
         )
 
 
 def test_t_llm_09_cache_fake_get_put() -> None:
     cache = fakes.FakeLLMCache()
     assert cache.get("k") is None
-    value = CachedLLMResponse(
-        text="t", model_digest="d", prompt_hash="h", tokens_in=1, tokens_out=2
-    )
+    value = CachedResponse(text="t", model_digest="d", prompt_hash="h", tokens_in=1, tokens_out=2)
     cache.put("k", value)
     assert cache.get("k") == value
     assert (cache.gets, cache.puts) == (2, 1)
@@ -110,27 +106,66 @@ def test_t_llm_09_cache_fake_get_put() -> None:
 
 def test_t_llm_10_call_log_fake_records() -> None:
     log = fakes.FakeLLMCallLog()
-    rec = fakes.ok_text("x").call
+    rec = LLMCallRecord(
+        prompt_id="p",
+        prompt_version=1,
+        model_digest="d",
+        prompt_hash="h",
+        status=LLMStatus.OK,
+        tokens_in=1,
+        tokens_out=2,
+        duration_ms=3,
+    )
     log.record(rec)
     assert log.calls == [rec]
 
 
-def test_t_llm_11_error_codes_have_retry_flags() -> None:
-    assert set(LLM_ERROR_RETRYABLE) == {f"E-LLM-00{i}" for i in range(1, 8)}
-    assert LLM_ERROR_RETRYABLE["E-LLM-001"] is True
-    assert LLM_ERROR_RETRYABLE["E-LLM-003"] is False
+def test_t_llm_11_error_code_names_match_the_contract_catalogue() -> None:
+    assert set(error_codes.ALL_LLM_ERROR_CODES) == {f"E-LLM-00{i}" for i in range(1, 8)}
+    assert set(error_codes.ALL_LLM_ERROR_CODES) <= set(ERROR_CATALOGUE)
+    assert ERROR_CATALOGUE[error_codes.E_LLM_UNREACHABLE].retryable is True
+    assert ERROR_CATALOGUE[error_codes.E_LLM_TIMEOUT].retryable is True
+    assert ERROR_CATALOGUE[error_codes.E_LLM_MODEL_MISSING].retryable is False
 
 
 def test_t_llm_12_agent_with_failed_llm_still_has_a_deterministic_path() -> None:
     """The documented caller pattern: check status, never try/except."""
 
     def reword(llm: LLMPort) -> str:
-        res = llm.generate_text("cam_reword", {"section": "cash_flow"}, (EV,))
+        res = llm.generate_text(
+            make_request("cam_reword", {"section": "cash_flow"}, evidence_ids=(EV,))
+        )
         return res.text if res.status is LLMStatus.OK and res.text else "TEMPLATE TEXT"
 
     assert reword(FakeLLM([fakes.ok_text("llm text")])) == "llm text"
     assert reword(FakeLLM([fakes.failed()])) == "TEMPLATE TEXT"
     assert reword(FakeLLM([fakes.fallback()])) == "TEMPLATE TEXT"
+
+
+def test_t_llm_13_fake_records_the_whole_request() -> None:
+    fake = FakeLLM([fakes.ok_text("x")])
+    fake.generate_text(
+        make_request("cam_reword", {"section": "policy", "n": 2}, evidence_ids=(EV,))
+    )
+    call = fake.calls[0]
+    assert (call.prompt_id, call.variables, call.evidence_ids) == (
+        "cam_reword",
+        {"section": "policy", "n": 2},
+        (EV,),
+    )
+    assert call.request.tier.value == "SMALL" and call.request.max_tokens == 800
+
+
+def test_t_llm_14_a_request_rejects_a_bool_variable_and_a_bad_evidence_id() -> None:
+    with pytest.raises(ValueError, match="bool"):
+        make_request("p", {"flag": True})  # type: ignore[dict-item]
+    with pytest.raises(ValueError, match="String should match"):
+        make_request("p", evidence_ids=("not-an-ev-id",))
+
+
+def test_t_llm_15_a_structured_result_with_a_float_is_refused_by_the_contract() -> None:
+    with pytest.raises(ValueError, match="float"):
+        fakes.ok_json({"limit": 0.5})
 
 
 # ------------------------------- cache key -------------------------------
