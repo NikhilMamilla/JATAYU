@@ -51,6 +51,13 @@ def insert_user(
     )
 
 
+def count_users(conn: sqlite3.Connection) -> int:
+    """How many users exist. Used by `lifecycle.create_user` to decide whether `created_by`
+    may be `None` (only for the very first user)."""
+    row = conn.execute("SELECT COUNT(*) AS n FROM users").fetchone()
+    return int(row["n"])
+
+
 def get_by_username(conn: sqlite3.Connection, username: str) -> StoredUser | None:
     row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
     return _row_to_user(row) if row is not None else None
