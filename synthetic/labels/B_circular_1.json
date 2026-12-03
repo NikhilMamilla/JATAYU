@@ -9,27 +9,27 @@
     {
       "kind": "CIRCULAR_TRADING",
       "ev_ids": [
-        "ev:112660:T:p000:r002",
-        "ev:2DE144:T:p000:r002",
-        "ev:2DE144:T:p000:r003",
-        "ev:5A666B:T:p000:r002",
-        "ev:5A666B:T:p000:r005",
-        "ev:112660:T:p000:r005"
+        "ev:112660:T:p001:r002",
+        "ev:2DE144:T:p001:r002",
+        "ev:2DE144:T:p001:r003",
+        "ev:5A666B:T:p001:r002",
+        "ev:5A666B:T:p001:r005",
+        "ev:112660:T:p001:r005"
       ],
       "cycle_edges": [
         {
-          "debit_ev_id": "ev:112660:T:p000:r002",
-          "credit_ev_id": "ev:2DE144:T:p000:r002",
+          "debit_ev_id": "ev:112660:T:p001:r002",
+          "credit_ev_id": "ev:2DE144:T:p001:r002",
           "amount_paise": 5000000
         },
         {
-          "debit_ev_id": "ev:2DE144:T:p000:r003",
-          "credit_ev_id": "ev:5A666B:T:p000:r002",
+          "debit_ev_id": "ev:2DE144:T:p001:r003",
+          "credit_ev_id": "ev:5A666B:T:p001:r002",
           "amount_paise": 5000000
         },
         {
-          "debit_ev_id": "ev:5A666B:T:p000:r005",
-          "credit_ev_id": "ev:112660:T:p000:r005",
+          "debit_ev_id": "ev:5A666B:T:p001:r005",
+          "credit_ev_id": "ev:112660:T:p001:r005",
           "amount_paise": 5000000
         }
       ],
@@ -41,12 +41,12 @@
       "code": "CIRCULAR_TRADING",
       "min_severity": "HIGH",
       "ev_ids": [
-        "ev:112660:T:p000:r002",
-        "ev:2DE144:T:p000:r002",
-        "ev:2DE144:T:p000:r003",
-        "ev:5A666B:T:p000:r002",
-        "ev:5A666B:T:p000:r005",
-        "ev:112660:T:p000:r005"
+        "ev:112660:T:p001:r002",
+        "ev:2DE144:T:p001:r002",
+        "ev:2DE144:T:p001:r003",
+        "ev:5A666B:T:p001:r002",
+        "ev:5A666B:T:p001:r005",
+        "ev:112660:T:p001:r005"
       ]
     }
   ],
