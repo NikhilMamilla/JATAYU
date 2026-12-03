@@ -40,7 +40,8 @@
           "DOCUMENT_REJECTED",
           "DOCUMENT_UNLOCK_FAILED",
           "DOCUMENT_INGESTED",
-          "USER_CREATED"
+          "USER_CREATED",
+          "POLICY_RESULTS_REPLACED"
         ],
         "title": "AuditAction",
         "type": "string"
