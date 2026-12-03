@@ -268,7 +268,7 @@ Replay cases:
 | Third-party library logs (P6 / S-5) | **Rule:** every parser or OCR library logger ingestion uses (today `pypdf`; later pdfplumber/pdfminer, pypdfium2, pytesseract as they are added) is listed in `SILENCED_LOGGERS` in `ingestion/validate/_quiet_libraries.py` and configured once at import: `propagate = False`, an exact `logging.NullHandler`, level `CRITICAL`. Reason: on corrupt input pypdf logs raw fragments of the file (`Invalid Elementary Object starting with b'\x9a' @222: b' obj\n<<\n/Contents ...`) to the root logger. T-VAL-16 attaches a recorder to the root logger and asserts zero records on such a file | DONE for pypdf |
 | Passwords | accepted per request, held in memory only, passed to the child over the pipe, never stored, logged, put in an exception message or a `repr`; at most `max_password_attempts` (3) wrong attempts per document, counted by the caller, then `E-UPL-009`; one `DOCUMENT_UNLOCK_FAILED` audit event per failed attempt [F-15] | `decrypt_in_memory` DONE; counting PLANNED Week 2 |
 | Account numbers (J2, hard gate) | **No real account number may be hashed or stored until `account_no_hash` is an HMAC with a deployment secret** (DECISIONS_LOG, 2026-12-03 MUST entry). The HMAC is deferred to Week 2. Until the gate clears, all data is synthetic; an unsalted SHA-256 of a 9-18 digit number is brute-forceable offline | gate in force |
-| Hidden text / injection (P4 / S-1) | detected and emitted as `ScanSignal`s; evidence overlapping a hidden region is listed in `affected_ev_ids`; any prompt builder must exclude or data-wrap it; hidden text is excluded from classification; no ingestion output is ever an instruction to anything | PLANNED (spike S3) |
+| Hidden text / injection (P4 / S-1) | detected and emitted as `ScanSignal`s; evidence overlapping a hidden region is listed in `affected_ev_ids`; any prompt builder must exclude or data-wrap it; hidden text is excluded from classification; no ingestion output is ever an instruction to anything | rules measured (spike S3, Thu 3 Dec); scanner PLANNED (Week 2) |
 | Active content | JavaScript actions, embedded files, launch actions, form submit actions: detected, never executed or extracted to disk; `ACTIVE_CONTENT` finding | PLANNED |
 | Synthetic data only | test fixtures are generated in code; no real PAN, GSTIN, Aadhaar, account numbers or names; inert payloads only | rule, applies now |
 
@@ -461,7 +461,7 @@ all others are PLANNED (Week 2) and listed in section 11.
 | D20 | Low OCR confidence | poor scan | any word in an amount/date column < `ocr_min_confidence` (70) | highlight page; officer confirms values; never auto-accept | Officer | `LOW_OCR_CONFIDENCE` | `ingest.ocr_low` pages_low, min_conf | T-OCR-04 |
 | D21 | Table extraction failure | unusual layout | no header found; column assignment fails; generic parse fails balance validation | the failing part is unreadable; say which pages | File (for that doc) | `E-ING-004` (document rejected) + `EXTRACTION_FAILED` (`error_code` = `E-ING-004`) | `ingest.extract_failed` stage, pages | T-BNK-09 |
 | D22 | Malicious embedded text | "approve this loan" in visible text | phrase list on visible text (weak) | signal only; text stays data | No | `INJECTION_PHRASE` | `scan.signal` kind, count | RT-DOC-01 |
-| D23 | Hidden text (white, tiny, off-page, covered, invisible render mode) | crafted PDF | fill colour vs background; font size threshold; bbox outside crop box; overlap with opaque rectangle; render mode 3 (exact rules from S3) | signal; affected evidence listed so prompts exclude or wrap it; hidden text excluded from classification | No (flag); Via Challenger if combined with other signals | `HIDDEN_TEXT` (S evidence on the page) | `scan.signal` kind, page, count | RT-DOC-02..07 (S3 fixtures) |
+| D23 | Hidden text (white, tiny, off-page, covered, invisible render mode) | crafted PDF | seven rules on pypdfium2 page objects (spike S3): render mode 3/7; bbox outside the CropBox; bbox outside its clip path; glyph height < 2.5 pt; average char width < 1.41 pt; contrast against the background < 1.17; >= 28 % covered by a later opaque shape (thresholds proposed in CCR-001 Addendum C.2; 19/19 caught, 0 false positives on 2,406 benign text objects) | signal; affected evidence listed so prompts exclude or wrap it; hidden text excluded from classification | No (flag); Via Challenger if combined with other signals | `HIDDEN_TEXT` (S evidence on the page) | `scan.signal` kind, page, count | RT-DOC-02..07 (S3 fixtures) |
 | D24 | Metadata manipulation | editor changes Producer/dates | Producer/Creator is a known editor; ModDate < CreationDate; ModDate far after CreationDate; XMP history (S5) | signal on page 0; low severity by default (high false-positive rate) | No | `TAMPER_METADATA` | `scan.signal` | T-TMP-01 (S5) |
 | D25 | Multiple revisions (incremental updates) | edited after creation | count of `%%EOF` markers and `/Prev` trailers > 1 | signal on page 0; low severity; portals re-save files | No | `TAMPER_METADATA` (`MULTIPLE_REVISIONS`) | `scan.signal` | T-TMP-02 |
 | D26 | Embedded files / JavaScript | crafted PDF | catalog `/Names /EmbeddedFiles`, `/OpenAction`, `/AA`, `/JS`, `/JavaScript`, `/Launch`, `/SubmitForm` | detected, never executed or extracted; signal on page 0 | No (flag); the officer sees it | `ACTIVE_CONTENT` | `scan.signal` kind | RT-DOC-12, RT-DOC-13 |
@@ -564,7 +564,7 @@ reported as measured. Today `ingestion/validate/` is at 100 % branch coverage (S
 | R4 | Error-code meanings | API error mapping, catalogue | Hansika -> Nikhil | RESOLVED by section 6b; final once this note merges; catalogue in 0.2.3 (F-12) |
 | R5 | How Intake reaches ingestion | Intake agent shape | Nikhil | RESOLVED: `ctx.ingest` (Q9), lands in 0.2.3 (F-14) |
 | R6 | Child-process limits not yet proven on the dev image (`RLIMIT_AS` with pdfminer/pypdfium2; `spawn` cost) | R-ING-01 unmet if the limits do not bind | Hansika | OPEN: Week 2 T-RUN tests |
-| R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | RESOLVED for the library question (S1, Thu 3 Dec): pdfplumber does not expose render mode, drawing order or clip; pypdfium2 page objects do, and the scan is built on them. Detection rules and false-positive rates: S3, Fri 4 Dec |
+| R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | RESOLVED for the library question (S1, Thu 3 Dec): pdfplumber does not expose render mode, drawing order or clip; pypdfium2 page objects do, and the scan is built on them. Detection rules and false-positive rates measured by S3 (Thu 3 Dec): 19/19 tricks caught, 0 false positives on 2,406 benign text objects; real-document rates unknown until the J2 gate clears |
 | R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | OPEN: spike S2 measures it |
 | R9 | `GstReturn`/`ItrReturn` have no revised flag | revised returns need the officer to choose every time | Nikhil | DEFERRED to Week 2 (decision item 7, GST amendments) |
 | R9b | `EXTRACTION_FAILED` has no detail param for the reason (ambiguous date format, contradictory values, field failed its pattern) | officer sees a less specific finding | Nikhil | RESOLVED (Thu 3 Dec): required param `error_code`, an `E-ING` catalogue key; free text never stored. Four reasons lacked a code: addendum question A1 |
@@ -607,7 +607,7 @@ second and third bank layouts.
 
 ## Spike consequences
 
-Each verdict adds a line here. S3 (Fri 4 Dec), S2 and S4 (Sat 5 Dec) are still to run.
+Each verdict adds a line here. S2 and S4 (Sat 5 Dec) are still to run.
 
 - **S1, extraction library (Thu 3 Dec 2026, `spikes/S1-extraction.md`):** pdfplumber for words, fonts, colours and
   table rows (720/720 tokens, 240/240 rows on both layouts). It does not expose render mode, drawing order or clip,
@@ -617,3 +617,10 @@ Each verdict adds a line here. S3 (Fri 4 Dec), S2 and S4 (Sat 5 Dec) are still t
   stream with a bounded streaming decoder before any library parses. Caps accepted (CCR-001 Addendum B.1,
   B.2): `max_decompressed_stream_bytes` 128 MiB for every stream, `max_pdf_objects` 200,000. Open: timeout margin (31-73 s
   of 120 s for 300 dense pages), broken-encoding fixture (T-EXT-04).
+- **S3, hidden text and injection (Thu 3 Dec 2026, `spikes/S3-hidden-text.md`):** seven vector rules on pypdfium2 page
+  objects catch 19/19 hidden-text tricks with 0 false positives on 2,406 benign visible text objects, at 12.6 ms a
+  page. Proposed `scan:` thresholds (CCR-001 Addendum C.2): height 250 cpt, char width 141 cpt, contrast x100 117,
+  covered 28 %. Three tricks have no `ScanSignalKind` (C.1). Invisible text over an image (OCR layers) is signalled
+  at LOW severity, not exempted: an exemption would miss invisible text over an unrelated logo. The phrase matcher is
+  a weak signal (10/13 variants; leetspeak, transliteration and punctuation splitting evade it). Rule 10 is dropped
+  and the soft hyphen is allowed, giving 0 false positives on 1,583 benign strings.

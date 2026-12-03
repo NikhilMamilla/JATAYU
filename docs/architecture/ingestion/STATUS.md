@@ -47,7 +47,7 @@ Behaviour worth knowing:
 | READMEs: `tests/redteam/documents/`, `synthetic/renderers/`, `spikes/hansika/` | DONE (Thu 3 Dec 2026) | Each lists what is PLANNED there; nothing in those folders is implemented yet. |
 | Intake agent | PLANNED as a STUB, separate PR | Not in PR-2 (Nikhil, A4): `tests/orchestrator/test_registry.py` uses `AgentName.INTAKE` as its "no module yet" example, and Nikhil changes that test first. Until then the registry uses its generic fallback for Intake, and `test_skeleton.py` asserts no `agents/intake/agent.py` exists. Real agent: Week 2, needs `ctx.ingest` (F-14) and the 0.2.3 finding codes. |
 | Spike S1 (extraction library) | DONE (Thu 3 Dec 2026) | Verdict: `docs/architecture/ingestion/spikes/S1-extraction.md`. pdfplumber for words and tables, pypdfium2 for rasters and the hidden-text scan, pypdf for validation only. Cap proposals CCR-001 Addendum B.1 and B.2 ACCEPTED by Nikhil (128 MiB for every decoded stream; 200,000 objects). |
-| Spike S3 | PLANNED (Fri 4 Dec) | P0. |
+| Spike S3 (hidden text and injection) | DONE (Thu 3 Dec 2026) | Verdict: `docs/architecture/ingestion/spikes/S3-hidden-text.md`. 19/19 tricks caught, 0 false positives on 2,406 benign text objects, 12.6 ms a page. Questions to Nikhil: CCR-001 Addendum C.1 (`ScanSignalKind` gaps) and C.2 (`scan:` thresholds), due Fri 4 Dec 12:00. |
 | Spikes S2, S4 | PLANNED (Sat 5 Dec) | P1. Tesseract 5.3.0 is in the dev image, so S2 is not blocked. |
 | Spike S5 | PLANNED (P2) | May be deferred to Week 2 with a written reason. |
 | Upload service, classifier, parsers, OCR, scanner, normalisation, child-process runner, persistence | PLANNED (Week 2) | Plan and estimate: design note section 13. |

@@ -682,3 +682,55 @@ and sets the `IngestLimits` defaults to the decided values. The test then fails 
 |---|---|---|
 | B.1 | **ACCEPTED.** `ingestion.max_decompressed_stream_bytes` = `134217728` (128 MiB), applied to every decoded stream, not only content streams. | The `E-ING-005` trigger in design note section 6b now says "any decoded stream (content, image, font or embedded file)". Nikhil changes `config/app.yaml` in contracts 0.2.4; Hansika does not edit config. The `IngestLimits` default moves from 104,857,600 to 134,217,728 in the same change, because `test_limits.py` requires it to equal config. |
 | B.2 | **ACCEPTED.** `ingestion.max_pdf_objects` stays `200000`. | No change: config (0.2.3) and `IngestLimits` already hold 200,000. |
+
+## Addendum C (Thu 3 Dec 2026, spike S3, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S3-hidden-text.md` (measured numbers, run Thu
+3 Dec 2026). No new dependency.
+
+### C.1 Question: three measured tricks have no `ScanSignalKind` (MUST before the freeze)
+
+- **File and symbol:** `src/saakshya/contracts/ports.py`, `ScanSignalKind`.
+- **Gap:** S3 detects three tricks that no kind names:
+  - text outside its clip path (HX12);
+  - text squeezed by horizontal scaling (HX13, HX14);
+  - text in the same colour as a coloured box under it (HX15, HX16, HX18). `HIDDEN_TEXT_WHITE` implies white.
+- **Option (a), recommended, no contract change:** map clipped text to `HIDDEN_TEXT_OFFPAGE` (outside the visible
+  area), squeezed text to `HIDDEN_TEXT_TINY` (too small to read), and any low-contrast text to `HIDDEN_TEXT_WHITE`,
+  documented as "low contrast against its background". `ScanSignal.detector_id` carries the exact rule (for example
+  `hidden.clip.v1`, `hidden.hscale.v1`, `hidden.contrast.v1`), so nothing is lost. All of them still become one
+  `HIDDEN_TEXT` finding per document in Intake.
+- **Option (b):** add `HIDDEN_TEXT_CLIPPED` and `HIDDEN_TEXT_SQUEEZED`, and rename `HIDDEN_TEXT_WHITE` to
+  `HIDDEN_TEXT_LOW_CONTRAST`. This is clearer, but it renames an enum value already in 0.2.3.
+- **Who is affected:** Nikhil (contracts); Sathwik (Fraud consumes signals, reads `signal_kind` only); Rishith (UI
+  label, if the kinds are shown).
+
+### C.2 Question: the `scan:` block values (F-16, SHOULD before the freeze)
+
+- **File and keys:** `config/app.yaml`, `ingestion.scan`. All values are integers, so ingestion stays float-free:
+
+| Key | Value | Measured basis (S3 section 3) |
+|---|---|---|
+| `min_text_height_cpt` | `250` | hidden max 1.00 pt, benign min 4.00 pt; midpoint 2.50 pt |
+| `min_char_width_cpt` | `141` | hidden max 0.277 pt, benign min 2.550 pt; midpoint 1.41 pt |
+| `min_contrast_x100` | `117` | hidden max 1.026, benign min 1.320; midpoint 1.17 |
+| `covered_min_pct` | `28` | hidden min 50 %, benign max 5 %; midpoint 28 % |
+
+- **Result at these values:** 19/19 hidden tricks caught; 0 false positives on 2,406 visible benign text objects;
+  12.6 ms a page.
+- **Caveat:** the benign corpus is synthetic (J2 gate), so real-document false-positive rates are unknown until real
+  files are allowed.
+- **No other `scan:` key is proposed.** The phrase list stays a code constant. Invisible text over an image is
+  handled by severity (LOW), not by a threshold.
+
+### C.3 Who else is affected
+
+- **Nikhil:** C.1 (contracts) and C.2 (config, in the same change as B.1's 0.2.4 config edit if convenient).
+- **Sathwik:** C.1 only if option (b) is chosen.
+- **Rishith:** C.1 only if signal kinds appear in the UI.
+
+### C.4 Test that proves it
+
+Week 2 `tests/ingestion/scan/` asserts, on the S3 fixtures, that HX02-HX20 each raise their mapped kind and that the
+benign fixtures raise none. A config test compares `ingestion.scan` with the scanner's thresholds, in the same way
+`test_limits.py` does for `IngestLimits`.
