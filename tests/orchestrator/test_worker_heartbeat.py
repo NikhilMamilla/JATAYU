@@ -1,6 +1,9 @@
 """T-ORC: CCR-001 decision Q10 — the worker's heartbeat runs on its own thread and keeps
 refreshing `heartbeat_at` while a slow node is still running on the main thread, independent of
-whatever that node is doing."""
+whatever that node is doing. Also Part 3 of the approval-invariant hole fix (2026-12-03): a
+`StaleRunError` from `graph.run_once` completes the job as SUPERSEDED rather than FAILED, and a
+heartbeat that loses ownership or a hung node past its lifetime cap must never let the job be
+marked complete once another owner may have reclaimed it."""
 
 from __future__ import annotations
 
@@ -11,9 +14,10 @@ from pathlib import Path
 import pytest
 from tests.orchestrator.conftest import FakeClock
 
-from saakshya.contracts.enums import AgentName
+from saakshya.contracts.enums import AgentName, CaseStatus
 from saakshya.orchestrator import registry, worker
 from saakshya.store import db, jobs, lifecycle
+from saakshya.store.repos import cases as cases_repo
 
 pytestmark = pytest.mark.unit
 
@@ -93,3 +97,113 @@ def test_no_heartbeat_thread_when_heartbeat_conn_is_omitted(
     lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
     claimed = worker.run_one_job(conn, clock, worker_id="worker-plain")
     assert claimed is True
+
+
+def test_stale_run_from_graph_completes_the_job_as_superseded_not_failed(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """The late-worker repro, through `run_one_job`: the case was already decided (or
+    otherwise moved on) before this worker got to claim and run its job."""
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Superseded Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    with db.transaction(conn):
+        cases_repo.update_case_status(
+            conn, case_id=case.case_id, status=CaseStatus.APPROVED, current_run_no=1, at=clock.now()
+        )
+    claimed = worker.run_one_job(conn, clock, worker_id="worker-late")
+    assert claimed is True
+    row = conn.execute(
+        "SELECT status, last_error_code FROM jobs WHERE case_id = ?", (case.case_id,)
+    ).fetchone()
+    assert row["status"] == "SUCCEEDED"
+    assert row["last_error_code"] == "SUPERSEDED"
+    # The case itself is untouched: still APPROVED, not resurrected.
+    final = lifecycle.get_status(conn, case.case_id)
+    assert final is not None
+    assert final.status == CaseStatus.APPROVED
+
+
+def test_heartbeat_rejection_sets_lost_ownership_and_run_one_job_returns_false(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_resolve = registry.resolve
+    monkeypatch.setattr(
+        registry,
+        "resolve",
+        lambda agent: _slow_agent if agent == AgentName.CASH_FLOW else real_resolve(agent),
+    )
+
+    def _raise_wrong_worker(*args: object, **kwargs: object) -> None:
+        raise jobs.WrongWorkerError("lost the lock")
+
+    monkeypatch.setattr(jobs, "heartbeat", _raise_wrong_worker)
+
+    db_path = str(tmp_path / "lost.sqlite3")
+    conn = db.connect_and_migrate(db_path)
+    try:
+        clock = FakeClock()
+        case = lifecycle.create_case(
+            conn, clock, applicant_name="Lost Co", created_by="user-1", request_id="req-1"
+        )
+        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+        claimed = worker.run_one_job(
+            conn,
+            clock,
+            worker_id="worker-lost",
+            heartbeat_database=db_path,
+            heartbeat_interval_s=0.02,
+        )
+        assert claimed is False
+        row = conn.execute("SELECT status FROM jobs WHERE case_id = ?", (case.case_id,)).fetchone()
+        # Never marked complete — the row is left exactly as claim_next set it, for whoever
+        # (the sweeper, then another worker) actually owns it now to deal with.
+        assert row["status"] == "RUNNING"
+    finally:
+        conn.close()
+
+
+def test_heartbeat_lifetime_cap_stops_beating_for_a_hung_node(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real_resolve = registry.resolve
+    monkeypatch.setattr(
+        registry,
+        "resolve",
+        lambda agent: _slow_agent if agent == AgentName.CASH_FLOW else real_resolve(agent),
+    )
+
+    call_times: list[float] = []
+    real_heartbeat = jobs.heartbeat
+
+    def _counting_heartbeat(
+        conn: sqlite3.Connection, job_id: object, *, worker_id: str, at: object
+    ) -> None:
+        call_times.append(time.monotonic())
+        real_heartbeat(conn, job_id, worker_id=worker_id, at=at)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(jobs, "heartbeat", _counting_heartbeat)
+
+    db_path = str(tmp_path / "cap.sqlite3")
+    conn = db.connect_and_migrate(db_path)
+    try:
+        clock = FakeClock()
+        case = lifecycle.create_case(
+            conn, clock, applicant_name="Cap Co", created_by="user-1", request_id="req-1"
+        )
+        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+        claimed = worker.run_one_job(
+            conn,
+            clock,
+            worker_id="worker-cap",
+            heartbeat_database=db_path,
+            heartbeat_interval_s=0.02,
+            heartbeat_max_total_s=0.05,
+        )
+        assert claimed is True
+        # _slow_agent blocks for 0.3s; without the cap that is ~15 beats at a 0.02s interval.
+        # The 0.05s cap must stop it well short of that.
+        assert len(call_times) < 5
+    finally:
+        conn.close()
