@@ -371,12 +371,16 @@ def test_t_abb_12_failures() -> None:
     huge = meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=MAX_PAISE)
     over = average_daily_balance([huge], [tx(date(2026, 6, 2), "CR", 1)])
     assert over.value == Inconclusive(InconclusiveReason.OVERFLOW, "balance")
-    # Impossible headers are rejected by the contract validators since v0.2. Known gap: the
-    # contract coerces opening_balance_paise=True to 1 (CCR-003 section 15, open needs).
+    # Impossible headers are rejected by the contract validators since v0.2. The bool gap
+    # (opening_balance_paise=True coerced to 1) is closed since contracts 0.2.3 (N1); the
+    # True / False cases below are its regression tests (reproduction of 2 Dec 2026).
     with pytest.raises(ValidationError):
         meta("S1", date(2026, 6, 2), date(2026, 6, 1))
     with pytest.raises(ValidationError):
         meta("", date(2026, 6, 1), date(2026, 6, 2))
+    for flag in (True, False):
+        with pytest.raises(ValidationError, match="opening_balance_paise"):
+            meta("S1", date(2026, 6, 1), date(2026, 6, 2), opening=flag)
 
 
 # ------------------------------------------------------------------------------ de-duplication

@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: 3 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-3 Dec 2026, ahead of the plan dates in the Due column.
+Last updated: 3 Dec 2026 (contracts v0.2.3, adapted on branch `feat/sathwik-adapt-0.2.3`; 0.2.3 itself is on `feat/contracts-0.2.3`, not yet on `integration`). Work recorded here was done on 1-3 Dec 2026, ahead of the plan dates in the Due column.
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -34,6 +34,7 @@ Last updated: 3 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-3 
 | F3 / F4 re-measured on the generator's names and narrations | Thu 3 Dec | DONE (3 Dec 2026) | `spike_verdicts.md` "F3 and F4 re-measured" (dated 3 Dec): F3 0 / 6 same-party pairs found, 9 POSSIBLE false positives; F4 0 false matches on 80 rows, recall not measurable; proposals listed, nothing retuned |
 | 0.2.3 adaptation plan | Thu 3 Dec | DONE (3 Dec 2026, notes only) | section "0.2.3 adaptation plan" below: N1, N2, N4, statement-id pattern, A6, A9, renames, `narration_norm`; about 4 h 30 min |
 | CCR-003 addendum | Fri 4 Dec 12:00 | NOT NEEDED (3 Dec 2026) | the dry run found no contract need: every finding is a kernel fix (done), an existing contract value or decision, or a label/policy question (REQUESTS_TO_NIKHIL #4) |
+| 0.2.3 adaptation (Nikhil's sync prompt, items A-I) | before Sun 6 Dec 12:00 | DONE (3 Dec 2026) except the real agents' metrics | section "0.2.3 adaptation: outcome" below; make check 1562 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch; dry run on the new generator: mismatches 0 |
 | Post-freeze sync and rerun | after Sun 6 Dec 12:00 | PLANNED | sync with `integration`, `make doctor`, `make check`, record in WEEK1_REPORT section 13 |
 
 ## Modules
@@ -43,7 +44,7 @@ Last updated: 3 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-3 
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | DONE | `FormulaPort` implementation on the contract requests and `FormulaResult`; 7 formulas incl. DSCR_PROFORMA; validated requests never raise; T-REG-01..10, T-DSCR, T-PRO, T-CAP; 100 % line+branch |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on the contract `Transaction` (v0.2.2) |
-| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.2) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed), `applicant_rows` (3 Dec, design row 50) and `METRIC_REASON`; T-ADP-01..10, T-CLS-08; 100 % line+branch |
+| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.3) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed; second layer behind N4), `applicant_rows` (3 Dec, design row 50) and `METRIC_REASON` (total and same-named since N2); T-ADP-01..10, T-CLS-08; 100 % line+branch |
 | `src/saakshya/kernel/finance/rows.py` | DONE | `is_credit`, `signed_paise`, `narration_text` (kernel normalisation of the raw narration), `statement_bounds`, `canonical_order` over contract rows |
 | `src/saakshya/kernel/finance/_temp_types.py` | DELETED (2 Dec 2026) | replaced by the contract types, as decided by Nikhil on 1 Dec |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
@@ -52,8 +53,8 @@ Last updated: 3 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-3 
 | `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
 | `src/saakshya/kernel/finance/periods.py` | DONE | builds the contract `Period`; T-PER-01..14, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
-| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.2.2) | T-CFA-01, -04..-07 through the real store; statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
-| `src/saakshya/agents/fraud/agent.py` | STUB (v0.2.2) | T-FRA-01..06 through the real store; as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
+| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.2.3) | T-CFA-01, -04, -04b, -05..-07 through the real store; A6/A9 guard T-A69-01 (strict xfail until the agent writes metrics); statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
+| `src/saakshya/agents/fraud/agent.py` | STUB (v0.2.3) | T-FRA-01..06 and -02b through the real store; A6 guard T-A69-01 (strict xfail); as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
 | `benchmarks/accuracy/scoring.py` | DONE | T-SCORE-01..15; 100 % line+branch; hold-out seeds refused without permission |
 | `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
 
@@ -139,6 +140,27 @@ Total for my side once v0.2.3 lands: about 4 h 30 min, with no change to calcula
 N4 and the statement-id pattern together (they touch the same builders), then N1, then N2, then
 the docs.
 
+## 0.2.3 adaptation: outcome (3 Dec 2026)
+Contracts 0.2.3 is on `origin/feat/contracts-0.2.3` (`be68d3b`), not yet on `integration`
+(`ec9e10e` still says `CONTRACT_VERSION = "0.2.2"`). Branch `feat/sathwik-adapt-0.2.3` is
+`integration` plus a merge of that branch (`30d638e`), so the adaptation runs on the real 0.2.3.
+Nikhil's branch already changed my test builders for the statement-id pattern and N4
+(`model_construct`), and T-CFA-04 / T-FRA-02 (now `STUB_INTERNAL`, left as they are).
+
+| Item | Outcome | Evidence |
+|---|---|---|
+| A. N1 strict ints | DONE. "Known gap" comments replaced; T-FLOW-10 gains `amount_paise` True, False, "1", 1.0 and `balance_after_paise` True; T-ABB-12 gains `opening_balance_paise` True and False; finance_design.md section 1 updated | on 0.2.3 the new cases pass; on 0.2.2 (worktree of `integration`) 5 of them fail: they catch the old gap |
+| B. N2 reasons | DONE. `METRIC_REASON` maps all six kernel reasons to the same-named contract value; docstring and finance_design.md section 1 updated; T-ADP-09 checks the mapping and builds an INCONCLUSIVE `Metric` per reason. No other test expected the drop: the stubs never used the map | T-ADP-09 failed first (four `None`), then passed |
+| C. N4 and statement-id pattern | DONE by Nikhil's branch for the existing tests. The pattern is upper-case hex (`^STMT-[0-9A-F]{6}-\d{2}$`), which answers my question. New: N4 moved the stubs' mismatched-row failure to the store read, so the `FinanceInputError` branch of both stubs went uncovered (99 %); T-CFA-04b and T-FRA-02b reach it with the same row ev ids in two valid statements (the contract and store accept it, `case_rows` rejects it) | coverage back to 100 % line+branch |
+| D. A6 and A9 | Test DONE; the metrics themselves wait for the real agents (Week 2). T-A69-01 runs every generator scenario (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; there is no scenario D in the generator) through the real graph and store and counts one RANGE ABB, BOUNCE_COUNT, CASH_DEPOSIT_SHARE, MONTHS_COVERED, one FY DSCR (Cash-Flow) and one RANGE BANK_TO_GST_RATIO over the whole applicant statement window (Fraud). `xfail(strict=True)`: with `--runxfail` all 4 fail only on "0 ... metrics". T-A69-02 checks the counter catches 0, 2, a wrong agent and a short window. Design notes: one combined RANGE ABB per run; the RANGE ratio's period is the whole window, value over aligned months, PARTIAL when a month is not aligned | finance_design.md 2.13, 2.15, section 3, table row 49; cashflow_design.md row 8; recon_design.md ratio metrics |
+| E. A7 | No change: the stubs write no findings (asserted by T-CFA/T-FRA `assert_nothing_written`); Fraud findings will carry `agent == FRAUD` and cite T ids (fraud design) | - |
+| F. N3 | No change: the kernel normaliser stays as the fallback | dry run F-DR-7: 0 differences on 80 rows |
+| G. New `BankStatement` fields | No change: every fixture builds (make check green); the dry-run copy keeps `field_ev_ids` through `model_validate` | - |
+| H. T-CFA-04 / T-FRA-02 | Left as Nikhil edited them | - |
+| I. Dry run on the new generator | DONE: mismatches 0, table identical to 3 Dec; kind-T rows now on page 1 (F-DR-8 closed). The spike's "uploaded twice" copy had a `-COPY` statement id that 0.2.3 rejects (built with `model_copy`, so never validated); it now uses `STMT-{doc short}-01` through `model_validate` | scenario_dryrun.md "Rerun on contracts 0.2.3" |
+
+Not done: the real Cash-Flow and Fraud agents (Week 2), so A6/A9 are guarded but not yet met.
+
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
@@ -150,3 +172,4 @@ the docs.
 | 2 Dec 2026 | Sun 6 Dec items started early on contracts v0.1: contract adapter (CCR-003 14.2 item 1) and Cash-Flow / Fraud stubs (item 4). make check 817 passed; finance 337 passed; 100 % line+branch on the adapter and both agents | this commit |
 | 2 Dec 2026 | Nikhil's update (evening): commit messages `d2f5131`/`2a49d1c` rewritten as `a877b4e`/`a422a50` (contents unchanged; one force-push of this branch by Sathwik); merged `integration` (contracts v0.2.2, store) as `52c4df4`, expected failures only in the adapter and stub tests; kernel moved to the contract types, `_temp_types.py` deleted, `FormulaPort.calc` with DSCR and DSCR_PROFORMA, stubs tested through the real store (`ff9091e`); notes and CCR-003 section 15 aligned with the decisions (`c716bc7`); WEEK1_REPORT final. make check 1080 passed; my tests 397 passed, 100 % line+branch | `ff9091e`, `c716bc7` and this commit |
 | 3 Dec 2026 | Final Week 1 block: branch `feat/sathwik-week1-close` from `integration` (045e113; make check 1154 passed). Slide status corrected; scenario dry run (fix F-DR-1, T-CLS-08); F3/F4 re-measured on generator output; 0.2.3 plan; request #3 closed, #4 opened; no CCR-003 addendum needed. make check 1155 passed; 398 finance/agent/benchmark tests, 100 % line+branch (1212 statements, 342 branches) | `8c59263`, `f3feac3`, `cb562ca`, `a6bf665`, `af5b1f8`, this commit |
+| 3 Dec 2026 | Contracts 0.2.3 sync prompt: PR #23 already merged; new branch `feat/sathwik-adapt-0.2.3` from `integration` (`ec9e10e`, make check 1359 passed) plus a merge of `feat/contracts-0.2.3` (`30d638e`, make check 1554 passed). N1/N2 adapted (`0e62788`), A6/A9 guard (`34094ce`), dry-run copy contract-valid (`3c850f8`), FINANCE_INPUT path kept tested (`bc33069`), notes. make check 1562 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch; dry run mismatches 0 | `0e62788`, `34094ce`, `3c850f8`, `bc33069`, this commit |

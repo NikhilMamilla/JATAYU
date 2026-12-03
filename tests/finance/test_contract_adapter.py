@@ -1,23 +1,26 @@
 """Tests for kernel/finance/contract_adapter.py and kernel/finance/rows.py (T-ADP-xx).
 
-Contracts v0.2.2: the calculators take the contract Transaction / BankStatement directly; the
+Contracts v0.2.3: the calculators take the contract Transaction / BankStatement directly; the
 adapter checks what the contract validators do not check across rows and statements.
 """
 
 from __future__ import annotations
 
 from datetime import date
-from typing import Any
+from typing import Any, get_args
 
 import pytest
 from pydantic import ValidationError
 
+from saakshya.contracts.enums import AgentName, MetricStatus
+from saakshya.contracts.metrics import Metric, MetricInconclusiveReason
 from saakshya.contracts.parsed import BankStatement
 from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance import contract_adapter as ca
 from saakshya.kernel.finance.balances import average_daily_balance
 from saakshya.kernel.finance.cashflow import classify_credits, monthly_flows
 from saakshya.kernel.finance.numeric import FinanceInputError, InconclusiveReason
+from saakshya.kernel.finance.periods import month_period
 from saakshya.kernel.finance.rows import (
     is_credit,
     narration_text,
@@ -150,16 +153,31 @@ def test_t_adp_08_contract_checks_inside_one_statement() -> None:
 
 
 def test_t_adp_09_metric_reason_mapping_is_total_and_never_guesses() -> None:
+    # contracts 0.2.3 (N2): every kernel reason has a contract value of the same name, so none
+    # is dropped into AgentOutput.missing any more; each one is a valid INCONCLUSIVE Metric.
     assert set(ca.METRIC_REASON) == set(InconclusiveReason)
-    assert ca.METRIC_REASON[InconclusiveReason.MISSING_INPUT] == "MISSING_INPUT"
-    assert ca.METRIC_REASON[InconclusiveReason.ZERO_DENOMINATOR] == "ZERO_DENOMINATOR"
-    unmapped = {r for r, m in ca.METRIC_REASON.items() if m is None}
-    assert unmapped == {
-        InconclusiveReason.NEGATIVE_INPUT,
-        InconclusiveReason.OVERFLOW,
-        InconclusiveReason.NON_FINITE,
-        InconclusiveReason.OUT_OF_RANGE,
+    assert {k.value: v for k, v in ca.METRIC_REASON.items()} == {
+        "MISSING_INPUT": "MISSING_INPUT",
+        "ZERO_DENOMINATOR": "ZERO_DENOMINATOR",
+        "NEGATIVE_INPUT": "NEGATIVE_INPUT",
+        "OVERFLOW": "OVERFLOW",
+        "NON_FINITE": "NON_FINITE",
+        "OUT_OF_RANGE": "OUT_OF_RANGE",
     }
+    assert set(ca.METRIC_REASON.values()) <= set(get_args(MetricInconclusiveReason))
+    for reason in ca.METRIC_REASON.values():
+        metric = Metric(
+            metric_id="METRIC-1",
+            code="ABB",
+            value=None,
+            unit="PAISE",
+            period=month_period(2026, 4),
+            status=MetricStatus.INCONCLUSIVE,
+            inconclusive_reason=reason,
+            agent=AgentName.CASH_FLOW,
+            run_no=1,
+        )
+        assert metric.inconclusive_reason == reason
 
 
 def test_t_adp_10_contract_rows_feed_a_calculator() -> None:
