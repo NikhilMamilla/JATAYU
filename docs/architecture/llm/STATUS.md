@@ -1,10 +1,10 @@
-# STATUS (Saket's areas). Updated Wed 2 Dec 2026 evening
+# STATUS (Saket's areas). Updated Thu 3 Dec 2026
 DONE = implemented and tested. STUB = marker only. PLANNED = designed, no code. BLOCKED = cannot proceed. CUT = dropped.
 Machine: CPU only (no GPU on this laptop, by decision of 2 Dec). GPU work moves to Sathwik's laptop in Week 3.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Merge of `origin/integration` (contracts 0.2.2) | DONE, no conflicts | commit 15a549e; `make check`: 1297 passed |
+| Merge of `origin/integration` (contracts 0.2.2, then 0.2.3) | DONE, no conflicts | commits 15a549e and baaf009; `make check` after the second: 1828 passed |
 | CCR-002 (gap list against 0.2.2) | DONE, awaiting Nikhil | `docs/contracts/requests/CCR-002-llm-policy-cam.md` |
 | REQUESTS_TO_NIKHIL | DONE | `REQUESTS_TO_NIKHIL.md` |
 | Ollama in Docker on CPU (S1) | DONE | image `ollama/ollama:0.40.19` (digest verified), `qwen3:4b` loaded, `ollama ps` = 100% CPU, port unpublished; verdict file |
@@ -23,12 +23,12 @@ Machine: CPU only (no GPU on this laptop, by decision of 2 Dec). GPU work moves 
 | `kernel/policy` loader, validate, engine, hash | DONE (local DTOs) | T-POL-01..86, mypy strict clean |
 | `config/policy/lending_policy_v1.yaml` + README | DONE (synthetic; numbers need confirmation) | T-POL-70..79 |
 | Policy engine design note | DONE (two-pass flow proposed) | `policy/policy_engine_design.md` |
-| Policy agent | STUB (marker, no `run`) | `agents/policy/agent.py` |
-| Structuring design note / agent | DONE / STUB | `structuring/structuring_design.md` |
-| Challenger design note (CRITICAL proposal) / agent | DONE / STUB | `challenger/challenger_design.md` |
+| Policy agent | PARTLY REAL, `IS_STUB = True`. REAL: `make_run(bundle)` builds pre-structuring facts from the store, evaluates the 11 PRE_STRUCTURING rules with the real engine, writes contract `PolicyResult`s (T-PAG-01..07, scenario A). STUB: default `run` (bundle not wired, INCONCLUSIVE), second pass over PROPOSAL rules, findings, exceptions list | `agents/policy/{agent,case_facts}.py` |
+| Structuring design note / agent | DONE / STUB. `run` is inconclusive (`AGENT_STUB`), computes nothing, does not call `ctx.formulas.calc` yet. REAL: `build_proposal` adapter (hash and id) | `structuring/structuring_design.md`, `agents/structuring/contract_adapter.py`, T-PRA, T-AGS |
+| Challenger design note (CRITICAL proposal) / agent | DONE / STUB, marker only, NO `run` (Nikhil's registry test forbids it, see REQUESTS item 8). REAL: `build_objection` / `build_message` adapters | `challenger/challenger_design.md`, T-OBA |
 | CAM design note + claim catalogue | DONE | `cam/cam_design.md` |
 | CAM verifier + lexicon | DONE | T-CAM-01..55 (100% line+branch) |
-| CAM claim builder, planner, agent | PLANNED / STUB | `agents/cam_writer/agent.py` |
-| Adapt local DTOs to contract types, agent `run()` stubs | PLANNED Sun 6 Dec, after v1.0 freeze | CCR-002 decision needed |
+| CAM claim builder, planner / agent | PLANNED / STUB. `run` is inconclusive (`AGENT_STUB`), writes no CAM. REAL: `build_sentence`, `build_cam_version` adapters (id, `compute_cam_hash`) | T-CAD, T-AGS |
+| Contract adapters | DONE for policy (`kernel/policy/contract_adapter.py`, `KernelPolicyEngine` = `PolicyEnginePort`), proposal, CAM, objection, message (T-POL-90..100). Engine keeps its internal `PolicyBundle/PolicyRule/PolicyResult` because the contract has no field for `reason_code`, `stage`, pricing or structuring (CCR-002). LLM draft types stay local until CCR-002 is decided (the contract `LLMResult` has no `status`) | adapters + tests |
 
-Assumptions taken (no answer received): Policy agent stays a stub until Week 2; the synthetic policy numbers stand until Saket/Nikhil confirm them.
+Decisions received (Nikhil, 2 Dec night): merge now; the synthetic policy numbers are ACCEPTED as SYNTHETIC (every value and every doc quoting one is labelled); S5 only after the PR is open, 45 minutes. The Policy agent stays partly a stub until Week 2.

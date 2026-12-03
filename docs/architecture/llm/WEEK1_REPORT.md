@@ -1,5 +1,5 @@
-# Week 1 report: Saket (LLM layer, policy, structuring, challenger, CAM), snapshot 2026-12-02 evening
-Branch `feat/saket-llm-policy-cam`. Machine: CPU only (no GPU, by Nikhil's decision of 2 Dec). Items needing the v1.0 contract freeze are marked as not done.
+# Week 1 report: Saket (LLM layer, policy, structuring, challenger, CAM), final, 2026-12-03
+Branch `feat/saket-llm-policy-cam`. Machine: CPU only (no GPU, by Nikhil's decision of 2 Dec). Built on contracts 0.2.3 (Nikhil: the Sunday freeze only bumps the version; I re-sync once after it and note the result).
 
 ## 1. Completed
 - CCR-002 rewritten as a gap list against contracts 0.2.2 (decision pending); `REQUESTS_TO_NIKHIL.md`.
@@ -8,12 +8,16 @@ Branch `feat/saket-llm-policy-cam`. Machine: CPU only (no GPU, by Nikhil's decis
 - CAM verifier core and lexicon; CAM design note with the claim catalogue.
 - Structuring and Challenger design notes (CRITICAL definition proposed).
 - Ollama on CPU (S1), S2, S3 and S4 on CPU with `qwen3:4b`; verdict file.
+- Contract adapters (policy results and bundle, proposal, CAM sentence and version, objection, message), `KernelPolicyEngine` (the `PolicyEnginePort`), and the four agent files (see section 2).
 
-## 2. Implemented (code that runs)
-`kernel/policy/*`, `config/policy/lending_policy_v1.yaml` (14 rules: 9 HARD, 5 SOFT, plus pricing and structuring), `agents/cam_writer/{verifier,lexicon}.py`, `llm/{draft_types,fakes,keys,hardening}.py`. Agent files for Policy, Structuring, Challenger and CAM Writer are markers only (`IS_STUB = True`, no `run`).
+## 2. Implemented (code that runs) and what is real versus stub
+REAL: `kernel/policy/*` (loader, validator, evaluator, hash, `contract_adapter`), `config/policy/lending_policy_v1.yaml` (14 rules: 9 HARD, 5 SOFT, plus pricing and structuring; **SYNTHETIC**), the CAM verifier and lexicon, `llm/{draft_types,fakes,keys,hardening}.py`, and the contract adapters `structuring/contract_adapter.py`, `cam_writer/contract_adapter.py`, `challenger/contract_adapter.py`.
+PARTLY REAL: the Policy agent. `make_run(bundle)` reads facts from the store, runs the real engine on the 11 PRE_STRUCTURING rules and writes contract `PolicyResult`s (tested on synthetic scenario A through the real store). Not yet: the second pass over PROPOSAL-stage rules (needs `CaseReader.proposals()`), policy findings (codes not registered), the exceptions list, and the orchestrator wiring of the bundle. The default `run` is an honest stub (`POLICY_BUNDLE_NOT_WIRED`).
+STUB: Structuring and CAM Writer `run` (inconclusive, `AGENT_STUB`, nothing written, `ctx.llm` unused). Structuring does not call `ctx.formulas.calc` yet. The Challenger has no `run`: Nikhil's `tests/orchestrator/test_registry.py` asserts it has none (`REQUESTS_TO_NIKHIL.md` item 8).
+Local draft types kept on purpose: the engine's internal `PolicyBundle/PolicyRule/PolicyResult` (the contract has no field for reason code, stage, pricing, structuring) and the LLM draft types (the contract `LLMResult` has no `status`), until CCR-002 is decided.
 
 ## 3. Tests
-Last `make check`: **1298 passed** (whole repo). Mine, run by module: policy 144, CAM 88, LLM 31, stub markers 4. Failed: none. Skipped: none of mine. Not run: anything against a GPU, and any test that calls Ollama from `src` (the client does not exist yet). Coverage (measured earlier): verifier and lexicon 100% line and branch. mypy strict is clean on `kernel/policy`.
+Last `make check`: **1870 passed, 57 deselected** (whole repo, after merging contracts 0.2.3). Mine, run by module: policy 162, CAM 94, LLM 31, structuring 17, challenger 4 (308 in total). Failed: none. Skipped: none of mine. Adapter tests use hand-written expected values; the Policy agent is tested through the real in-memory store with scenario A (expected outcomes worked out by hand in the test file). Not run: anything against a GPU, and any test that calls Ollama from `src` (the client does not exist yet). Coverage (measured earlier): verifier and lexicon 100% line and branch. mypy strict is clean on `kernel/policy`.
 Defects the tests found and I fixed: the repo's no-float test rejected my `float` guards (removed); the verifier accepted the Roman numeral U+2163 because NFKC turns it into letters (raw characters are now checked first).
 
 ## 4. Spike results (CPU only; GPU result pending Sathwik)
@@ -34,13 +38,13 @@ CCR-002 (pending). Needs Nikhil's explicit approval: item 5 (LLM-origin objectio
 Policy loader: duplicate keys, tags, anchors, aliases, floats, dates, NUL, non-UTF-8, oversize, rule-count limit, contradictory ranges, HARD with `on_unknown` not FAIL; evaluator: bool/float/NaN facts, lower-case enum bypass, off-by-one paise, UNKNOWN never PASS. Verifier: full-width and Arabic digits, fractions, Roman numerals, zero-width characters, look-alike letters, number words, currency, percent, dates, braces, markup, decision words, a crashing resolver.
 
 ## 7. Remaining work and Week 2 estimate
-Not done: adapt local DTOs to contract types, agent `run()` stubs, Policy agent (all after the v1.0 freeze); S5 (optional). Week 2: Ollama client with HTTP timeouts, prompt registry, structured output plus one re-ask, real Policy and Structuring, Challenger checklist, claim builder and CAM Writer. The client and the CAM Writer are the largest items. Week 3 (Sathwik's GPU): S6, large tier, two models loaded, GPU determinism, model benchmark and digest pinning.
+Not done: Challenger `run` (waiting for one line in Nikhil's registry test), the Policy second pass and orchestrator wiring, S5 (45 minutes, only after the PR is open), the re-sync after the Sunday freeze. Week 2: Ollama client with HTTP timeouts, prompt registry, structured output plus one re-ask, real Policy and Structuring, Challenger checklist, claim builder and CAM Writer. The client and the CAM Writer are the largest items. Week 3 (Sathwik's GPU): S6, large tier, two models loaded, GPU determinism, model benchmark and digest pinning.
 
 ## 8. Risks and blockers
-CCR-002 decision pending. The policy numbers are invented and need confirmation. CPU speed makes live demos depend on the deterministic fallbacks. Determinism is not guaranteed even at temperature 0. Contracts are still 0.2.2; `origin/integration` has newer merges that I have not brought into my branch (Nikhil has not asked for it).
+CCR-002 decision pending. The policy numbers are invented and need confirmation. CPU speed makes live demos depend on the deterministic fallbacks. Determinism is not guaranteed even at temperature 0. None blocking. Waiting on Nikhil for CCR-002 and the registry-test line.
 
 ## 9. Integration status
-Built against contracts 0.2.2 (merged 2026-12-02, commit 15a549e). Local DTOs mirror CCR-002 and will become a thin adapter.
+Merged `origin/integration` twice with no conflicts (commits 15a549e for 0.2.2 and baaf009 for 0.2.3). Adapters to the contract types are in place.
 
 ## 10. Git status
 Branch `feat/saket-llm-policy-cam`, only owned paths changed, nothing pushed. Saket pushes and opens the PR with base `integration`, then sends Nikhil the number.
@@ -51,6 +55,5 @@ Branch `feat/saket-llm-policy-cam`, only owned paths changed, nothing pushed. Sa
 ## 12. Needed from others
 Sathwik: confirm `DSCR_PROFORMA` via `DscrReq`, the 6-month `BOUNCE_COUNT` window, the `INFLOW_CONCENTRATION` metric; run the GPU parts in Week 3. Rishith: risk grade readable for pricing and `RISK_GRADE_AVAILABLE`. Hansika: fields for `SECTOR_CODE`, `BUSINESS_AGE_MONTHS`, `BUREAU_SCORE`, `BUREAU_AGE_DAYS`. Nikhil: CCR-002 decision, the image pin, `app.yaml` keys, and when to merge the newer `integration`.
 
-## Open questions for Saket
-1. Do you accept the synthetic policy numbers in `config/policy/lending_policy_v1.yaml`?
-2. Policy agent stays a stub until Week 2 (the default I took)?
+## Decisions received
+Nikhil (2 Dec night): the synthetic policy numbers are accepted as SYNTHETIC (every value and every doc quoting one is labelled); the Policy agent may call the real engine; S5 only after the PR is open.

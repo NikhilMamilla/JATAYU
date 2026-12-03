@@ -1,5 +1,7 @@
 # config/policy: lending policy files
 
+> **SYNTHETIC.** Every policy number quoted in this document (limits, thresholds, rates, tenures, ratios, day counts) is an invented value from `config/policy/lending_policy_v1.yaml`. It is not any real lender's policy. Policy limits are enforced in code; the LLM never overrides a HARD rule.
+
 `lending_policy_v1.yaml` is a **synthetic** policy for the proof of concept. Every number is an
 invented assumption, flagged `ASSUMPTION` in comments. It is not a real lender's policy.
 

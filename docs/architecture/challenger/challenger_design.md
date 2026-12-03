@@ -1,5 +1,7 @@
 # Challenger design (Saket). Status: DESIGN only (stub marker exists)
 
+> **SYNTHETIC.** Every policy number quoted in this document (limits, thresholds, rates, tenures, ratios, day counts) is an invented value from `config/policy/lending_policy_v1.yaml`. It is not any real lender's policy. Policy limits are enforced in code; the LLM never overrides a HARD rule.
+
 ## 1. Proposed definition of CRITICAL (needs Nikhil's approval)
 An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) a CRITICAL-severity Fraud finding with transaction evidence; (c) an agent with status `failed`, or `inconclusive` on a mandatory metric (DSCR, reconciliation); (d) KYC identity mismatch (already HARD by decision B3); (e) confirmed tamper or hidden-instruction signal that affects a cited number. Everything else is at most HIGH.
 

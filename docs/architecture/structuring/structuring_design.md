@@ -1,5 +1,7 @@
 # Loan Structuring design (Saket). Status: DESIGN only (stub marker exists)
 
+> **SYNTHETIC.** Every policy number quoted in this document (limits, thresholds, rates, tenures, ratios, day counts) is an invented value from `config/policy/lending_policy_v1.yaml`. It is not any real lender's policy. Policy limits are enforced in code; the LLM never overrides a HARD rule.
+
 ## 1. Inputs and outputs
 Inputs: `LoanApplication` (requested amount, tenure); policy bundle (`structuring` params, `pricing`, PROPOSAL-stage rules); Cash-Flow metrics (`DSCR_EMI_CAPACITY` via `FormulaPort`, `DSCR`); risk grade (A to E) for the rate. Output: `LoanProposal` plus up to 3 scenarios (REQUESTED, RECOMMENDED, CONSERVATIVE), `proposal_hash` via Nikhil's `compute_proposal_hash`.
 

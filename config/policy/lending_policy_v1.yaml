@@ -1,7 +1,8 @@
 # SYNTHETIC lender policy for the Saakshya proof of concept.
-# This is NOT a real institution's policy. Every number below is an INVENTED ASSUMPTION,
-# chosen so demo scenarios A (genuine trader), B (circular trading), C (hidden instruction)
-# behave deterministically. Saket and Nikhil must confirm the numbers.
+# This is NOT a real institution's policy. EVERY value below (limits, thresholds, rates, tenures,
+# ratios, day counts, pricing) is SYNTHETIC: invented, chosen so demo scenarios A (genuine trader),
+# B (circular trading), C (hidden instruction) behave deterministically. Accepted as synthetic by
+# Nikhil on 2026-12-02. Policy limits are enforced in code; the LLM never overrides a HARD rule.
 #
 # Rules of this file (enforced by saakshya.kernel.policy.loader):
 #  - tolerances are never restated here: they live in config recon.tolerance_bp
