@@ -52,7 +52,8 @@ Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
 | `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
 | Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot added (headless Chrome 158); member lines PENDING |
-| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
+| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md` |
+| R4 rerun on Nikhil's synthetic scenarios A, B, B-single, C (seed 1) | DONE (3 Dec) | `spikes/rishith/r4_synthetic_rerun.py`, `spike_verdicts.md`; strict pass: all INCONCLUSIVE (no fraud detector: Fraud agent STUB); with ASSUMPTION stand-ins A = A, C = A (identical facts to A, instruction reaches no fact), B and B-single INCONCLUSIVE (bank-only bundles, 60 % data); bands not tuned; request #7 |
 | R2 browser confirmation | DONE (1 Dec) | Chrome 158.0.8127.37 headless via DevTools: login, 3 cases, proxy, case B blocked, case C text-only, HMR 218 ms without reload, sign-out; `spike_verdicts.md` |
 | Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
 

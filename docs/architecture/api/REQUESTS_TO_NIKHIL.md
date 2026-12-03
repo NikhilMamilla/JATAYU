@@ -88,3 +88,11 @@ SAAKSHYA_SERVICES=
 SAAKSHYA_DB_PATH=data/dev-store.db
 ```
 Status: OPEN. Until then: `-e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db` (`docs/setup/SETUP.md` 7b).
+
+## 7. `synthetic/scenarios/circular.py`: give scenario B the non-bank documents A has (raised Thu 3 Dec, Step 3)
+Reason: the R4 rerun (`spike_verdicts.md`, 3 Dec) shows `B_circular` and `B_circular_single_account` contain bank statements
+only. The scorecard then has data for 60 % of the points (minimum 70 %) and answers INCONCLUSIVE before any fraud cap applies,
+so the demo cannot show "strong applicant, capped by circular trading". Proposed: build B's applicant with the same bureau
+report, loan application, financial statements, KYC pack and Udyam record generators A uses (same seed rules), keeping the
+planted cycle unchanged. Also please confirm the severity the B label expects (`min_severity: HIGH` today; the Step 3 plan says
+CRITICAL): HIGH caps the grade at D, CRITICAL at E. Status: OPEN; nothing in the API or scorecard is changed for it.
