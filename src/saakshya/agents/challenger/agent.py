@@ -1,13 +1,13 @@
-"""Agent 7
+"""Agent 7: Challenger (STUB, marker only).
 
 Owner: Saket
 Allowed imports: contracts, kernel, ports
-Status: STUB. Replaced in Week 2/3 by the real agent.
-
-# STUB: replaced in Week 2/3 by the real agent.
-This module has NO `run()` yet. `run(ctx, inp) -> AgentOutput` is added after the contracts
-freeze (v1.0); until then only the marker below exists so tooling can tell this package is a stub.
-It produces no findings, metrics, objections or messages, and never touches `ctx.llm`.
+Status: STUB (3 Dec 2026). This module has NO `run()` on purpose. `tests/orchestrator/test_registry.py`
+(Nikhil's file) asserts that the Challenger has no `run` and falls back to the orchestrator stub;
+adding a `run` here would fail that test. The ready-to-add function is described in
+`docs/architecture/llm/REQUESTS_TO_NIKHIL.md` (item 8): once Nikhil points that test at another agent,
+`run` is added here (inconclusive, `missing` = AGENT_STUB, nothing fabricated, `ctx.llm` unused).
+The objection and message builders already exist in `contract_adapter.py`.
 """
 
 IS_STUB = True
