@@ -206,7 +206,7 @@
       },
       "BlockingSummary": {
         "additionalProperties": false,
-        "description": "Computed by the services layer (the store in Week 2), never by the API or the UI.\nSame meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN.",
+        "description": "Computed by the services layer (the store in Week 2), never by the API or the UI.\nSame meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN and RULE-origin\n(contracts `review.objection_blocks_approval`). An LLM-origin objection is advisory: it is listed in\n`objections` but never blocks. The counts and reasons cover the blocking objections only.",
         "properties": {
           "blocked": {
             "title": "Blocked",

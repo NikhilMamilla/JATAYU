@@ -318,7 +318,9 @@ class FindingView(ApiModel):
 
 class BlockingSummary(ApiModel):
     """Computed by the services layer (the store in Week 2), never by the API or the UI.
-    Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN."""
+    Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN and RULE-origin
+    (contracts `review.objection_blocks_approval`). An LLM-origin objection is advisory: it is listed in
+    `objections` but never blocks. The counts and reasons cover the blocking objections only."""
 
     blocked: bool
     open_objections: int = Field(ge=0)
