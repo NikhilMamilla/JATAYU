@@ -19,7 +19,14 @@ from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
-from saakshya.contracts.enums import AgentName, BlockerClass, CaseStatus, ObjectionStatus, Severity
+from saakshya.contracts.enums import (
+    AgentName,
+    BlockerClass,
+    CaseStatus,
+    ObjectionStatus,
+    Role,
+    Severity,
+)
 from saakshya.contracts.ids import CaseId, ObjectionId
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.ports import Clock
@@ -36,6 +43,7 @@ from saakshya.store.repos import (
     objections,
     policy_results,
     proposals,
+    users,
 )
 from saakshya.store.repos.risk_assessments import get_risk_assessment
 
@@ -505,3 +513,62 @@ def audit_auth_event(
             client_ip=client_ip,
             at=at,
         )
+
+
+class DuplicateUsernameError(ValueError):
+    """Raised by `create_user` when `username` is already taken (`users.username` is `UNIQUE`
+    at the DB layer); refuses rather than silently overwriting or returning the existing row."""
+
+
+class CreatedByRequiredError(ValueError):
+    """Raised by `create_user` when `created_by` is `None` but at least one user already
+    exists — `None` is valid only for the very first user (bootstrap), never a silent default
+    for an ordinary create."""
+
+
+def _new_user_id() -> str:
+    return f"USER-{uuid.uuid4().hex[:10].upper()}"
+
+
+def create_user(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    username: str,
+    password_hash: str,
+    role: Role,
+    created_by: str | None,
+    request_id: str,
+) -> str:
+    """Create a new user, record `USER_CREATED` in the audit log in the same transaction, and
+    return the new `user_id` (request 5c). Same transactional pattern as `create_case`/
+    `register_document`: `BEGIN IMMEDIATE`, hash-chained audit write, all-or-nothing.
+
+    The password/hash never reaches the audit log: `AuditEvent` carries no field that could
+    hold one, so this is enforced by the contract type, not by care taken here."""
+    at = clock.now()
+    with db.transaction(conn):
+        if created_by is None and users.count_users(conn) > 0:
+            raise CreatedByRequiredError("created_by may be None only for the very first user")
+        user_id = _new_user_id()
+        try:
+            users.insert_user(
+                conn,
+                user_id=user_id,
+                username=username,
+                password_hash=password_hash,
+                role=role,
+                at=at,
+            )
+        except sqlite3.IntegrityError as exc:
+            raise DuplicateUsernameError(f"username {username!r} is already taken") from exc
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.USER_CREATED,
+            actor_kind=ActorKind.USER if created_by is not None else ActorKind.SYSTEM,
+            actor_user_id=created_by,
+            subject_ref=user_id,
+            request_id=request_id,
+            at=at,
+        )
+    return user_id

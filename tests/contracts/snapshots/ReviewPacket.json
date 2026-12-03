@@ -484,7 +484,11 @@
                 "ZERO_DENOMINATOR",
                 "MISSING_INPUT",
                 "NO_FINANCIALS",
-                "INSUFFICIENT_PERIOD"
+                "INSUFFICIENT_PERIOD",
+                "NEGATIVE_INPUT",
+                "OVERFLOW",
+                "NON_FINITE",
+                "OUT_OF_RANGE"
               ],
               "type": "string"
             },

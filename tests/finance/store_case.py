@@ -43,9 +43,15 @@ class ExplodingLLM:
         raise AssertionError(f"the stub used ctx.llm.{name}")
 
 
-def statement(*, row_statement_id: str = "STMT-1") -> BankStatement:
-    """One applicant statement with one credit; ``row_statement_id`` != STMT-1 makes the row
-    point at another statement (contract-valid, rejected by the kernel adapter)."""
+_STMT_ID = "STMT-AAAAAA-01"
+
+
+def statement(*, row_statement_id: str = _STMT_ID) -> BankStatement:
+    """One applicant statement with one credit; ``row_statement_id`` != `_STMT_ID` makes the row
+    point at another statement. Built via `model_construct` when mismatched, since contracts
+    0.2.3 (N4) now rejects that shape at construction — the kernel's own defensive check
+    (`contract_adapter.case_rows`) stays as a second layer per the same decision, so this helper
+    bypasses contract validation to keep exercising it, exactly as before 0.2.3."""
     row = Transaction(
         ev_id=make_ev_id(DOC_SHA, "T", 1, 1),
         statement_id=row_statement_id,
@@ -58,18 +64,40 @@ def statement(*, row_statement_id: str = "STMT-1") -> BankStatement:
         balance_after_paise=223_457,
         narration=SECRET_NARRATION,
     )
-    return BankStatement(
-        statement_id="STMT-1",
-        doc_ev_id=make_ev_id(DOC_SHA, "P", 1, 0),
-        account_holder_key=HOLDER,
-        account_no_hash=ACCOUNT_HASH,
-        holder_role="APPLICANT",
-        account_type="CURRENT",
-        period_start=date(2026, 4, 1),
-        period_end=date(2026, 4, 30),
-        opening_balance_paise=100_000,
-        transactions=(row,),
-    )
+    fields: dict[str, Any] = {
+        "statement_id": _STMT_ID,
+        "doc_ev_id": make_ev_id(DOC_SHA, "P", 1, 0),
+        "account_holder_key": HOLDER,
+        "account_no_hash": ACCOUNT_HASH,
+        "holder_role": "APPLICANT",
+        "account_type": "CURRENT",
+        "period_start": date(2026, 4, 1),
+        "period_end": date(2026, 4, 30),
+        "opening_balance_paise": 100_000,
+        "closing_balance_paise": None,
+        "account_no_masked": None,
+        "bank_name": None,
+        "layout_profile_id": None,
+        "field_ev_ids": {},
+        "schema_version": "0.1.0",
+        "transactions": (row,),
+    }
+    if row_statement_id == _STMT_ID:
+        return BankStatement(**fields)
+    return BankStatement.model_construct(**fields)
+
+
+def same_rows_other_statement() -> BankStatement:
+    """`statement()`'s rows under a second, contract-valid statement: same row ev ids in two
+    statements of one case. The contract and the store accept it (each statement is valid on its
+    own); only the kernel's case-level check (`contract_adapter.case_rows`, duplicate ev id)
+    rejects it, so it still reaches FINANCE_INPUT after contracts 0.2.3 (N4)."""
+    fields = statement().model_dump()
+    other = "STMT-BBBBBB-01"
+    fields["statement_id"] = other
+    fields["doc_ev_id"] = make_ev_id("b" * 64, "P", 1, 0)
+    fields["transactions"] = [t | {"statement_id": other} for t in fields["transactions"]]
+    return BankStatement.model_validate(fields)
 
 
 def gst_return() -> GstReturn:

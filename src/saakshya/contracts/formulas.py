@@ -23,9 +23,9 @@ class EmiAmortReq(BaseModel):
 
     schema_version: str = "0.1.0"
     formula_id: Literal["EMI_AMORT"] = "EMI_AMORT"
-    principal_paise: int = Field(gt=0)
-    rate_bps: int = Field(ge=0)
-    tenure_months: int = Field(ge=1)
+    principal_paise: int = Field(gt=0, strict=True)
+    rate_bps: int = Field(ge=0, strict=True)
+    tenure_months: int = Field(ge=1, strict=True)
 
 
 class MaxPrincipalReq(BaseModel):
@@ -33,9 +33,9 @@ class MaxPrincipalReq(BaseModel):
 
     schema_version: str = "0.1.0"
     formula_id: Literal["MAX_PRINCIPAL_FOR_EMI"] = "MAX_PRINCIPAL_FOR_EMI"
-    emi_capacity_paise: int = Field(gt=0)
-    rate_bps: int = Field(ge=0)
-    tenure_months: int = Field(ge=1)
+    emi_capacity_paise: int = Field(gt=0, strict=True)
+    rate_bps: int = Field(ge=0, strict=True)
+    tenure_months: int = Field(ge=1, strict=True)
 
 
 class DscrReq(BaseModel):
@@ -43,10 +43,10 @@ class DscrReq(BaseModel):
 
     schema_version: str = "0.1.0"
     formula_id: Literal["DSCR"] = "DSCR"
-    profit_after_tax_paise: int
-    depreciation_paise: int = Field(ge=0)
-    finance_cost_paise: int = Field(ge=0)
-    principal_repayment_paise: int = Field(ge=0)
+    profit_after_tax_paise: int = Field(strict=True)
+    depreciation_paise: int = Field(ge=0, strict=True)
+    finance_cost_paise: int = Field(ge=0, strict=True)
+    principal_repayment_paise: int = Field(ge=0, strict=True)
 
 
 class DscrEmiCapacityReq(BaseModel):
@@ -54,8 +54,8 @@ class DscrEmiCapacityReq(BaseModel):
 
     schema_version: str = "0.1.0"
     formula_id: Literal["DSCR_EMI_CAPACITY"] = "DSCR_EMI_CAPACITY"
-    cfads_annual_paise: int
-    existing_debt_service_annual_paise: int = Field(ge=0)
+    cfads_annual_paise: int = Field(strict=True)
+    existing_debt_service_annual_paise: int = Field(ge=0, strict=True)
     min_dscr: DecimalAsString
 
 

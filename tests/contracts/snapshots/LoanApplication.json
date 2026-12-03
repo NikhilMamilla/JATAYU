@@ -56,6 +56,7 @@
     "gstin": {
       "anyOf": [
         {
+          "pattern": "^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$",
           "type": "string"
         },
         {
@@ -68,6 +69,7 @@
     "pan": {
       "anyOf": [
         {
+          "pattern": "^[A-Z]{5}\\d{4}[A-Z]$",
           "type": "string"
         },
         {

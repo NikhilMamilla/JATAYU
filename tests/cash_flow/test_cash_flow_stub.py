@@ -52,6 +52,24 @@ def test_t_cfa_04_input_violation_fails_closed_without_raising(conn: sqlite3.Con
     sc.seed(conn, clock, statements=(sc.statement(row_statement_id="STMT-OTHER"),))
     out = run(conn, clock)
     assert out.status is AgentStatus.FAILED
+    # contracts 0.2.3 (N4): the statement_id/account_holder_key cross-row check now also runs
+    # when StoreCaseReader rehydrates the row, so this fails one layer earlier than the kernel
+    # adapter's own FinanceInputError — still fail-closed, just a different code (follow-up
+    # noted in docs/contracts/decisions/0.2.3-checklist.md).
+    assert [(e.code, e.message, e.retryable) for e in out.errors] == [
+        ("STUB_INTERNAL", "ValidationError", True)
+    ]
+    sc.assert_nothing_written(conn, out)
+
+
+def test_t_cfa_04b_case_level_violation_reaches_the_kernel_check(conn: sqlite3.Connection) -> None:
+    # Added for contracts 0.2.3: since N4 the mismatched row above fails at the store read, so
+    # this case (same row ev ids in two valid statements) keeps the kernel's own fail-closed path
+    # (contract_adapter.case_rows -> FinanceInputError -> FINANCE_INPUT, not retryable) tested.
+    clock = FakeClock()
+    sc.seed(conn, clock, statements=(sc.statement(), sc.same_rows_other_statement()))
+    out = run(conn, clock)
+    assert out.status is AgentStatus.FAILED
     assert [(e.code, e.message, e.retryable) for e in out.errors] == [
         ("FINANCE_INPUT", "FinanceInputError", False)
     ]

@@ -45,6 +45,7 @@ if TYPE_CHECKING:
         Clock,
         EvidenceResolver,
         FormulaPort,
+        IngestionPort,
         LLMPort,
         PolicyEnginePort,
     )
@@ -158,3 +159,6 @@ class AgentContext:
     resolver: EvidenceResolver
     formulas: FormulaPort
     policy: PolicyEnginePort
+    ingest: IngestionPort | None = None
+    """CCR-001 item 11 (Q9): the orchestrator wires the real ingestion service for Intake only
+    and `None` for every other agent, the same pattern as `llm`."""

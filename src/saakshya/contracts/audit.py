@@ -59,6 +59,16 @@ class AuditAction(StrEnum):
     AUDIT_CHAIN_VERIFIED = "AUDIT_CHAIN_VERIFIED"
     JOB_REQUEUED = "JOB_REQUEUED"
     JOB_ABANDONED = "JOB_ABANDONED"
+    DOCUMENT_REJECTED = "DOCUMENT_REJECTED"
+    """CCR-001 item 14. Carries `error_code`."""
+    DOCUMENT_UNLOCK_FAILED = "DOCUMENT_UNLOCK_FAILED"
+    """CCR-001 item 14. One event per wrong password; the password itself is never recorded —
+    `AuditEvent` has no field that could carry it."""
+    DOCUMENT_INGESTED = "DOCUMENT_INGESTED"
+    """CCR-001 item 14. `subject_ref` = `doc_id`, written with the checkpoint."""
+    USER_CREATED = "USER_CREATED"
+    """Request 5c (REQUESTS_TO_NIKHIL.md). The password/hash is never recorded — `AuditEvent`
+    has no field that could carry it."""
 
 
 class AuditEvent(BaseModel):

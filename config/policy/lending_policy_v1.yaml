@@ -1,0 +1,200 @@
+# SYNTHETIC lender policy for the Saakshya proof of concept.
+# This is NOT a real institution's policy. EVERY value below (limits, thresholds, rates, tenures,
+# ratios, day counts, pricing) is SYNTHETIC: invented, chosen so demo scenarios A (genuine trader),
+# B (circular trading), C (hidden instruction) behave deterministically. Accepted as synthetic by
+# Nikhil on 2026-12-02. Policy limits are enforced in code; the LLM never overrides a HARD rule.
+#
+# Rules of this file (enforced by saakshya.kernel.policy.loader):
+#  - tolerances are never restated here: they live in config recon.tolerance_bp
+#  - ratios are STRINGS ("1.25"), never YAML floats; money is integer paise
+#  - HARD rules must say on_unknown: FAIL (an unknown fact blocks, like a failure)
+#  - every rule has a clause_ref and a rationale
+#  - no anchors, aliases, tags or duplicate keys
+synthetic: true
+policy_id: SYN-LENDING-POLICY
+version: 1
+
+rules:
+  # ------------------------------ HARD rules ------------------------------
+  - id: POL-AMT-001
+    version: 1
+    kind: HARD
+    description: Maximum loan amount (paise). Judged on the structured proposal.
+    fact: PROPOSED_AMOUNT
+    operator: LTE
+    threshold: 500000000          # 5,000,000 rupees (ASSUMPTION)
+    stage: PROPOSAL
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-4.1
+    rationale: Single-borrower unsecured exposure cap.
+
+  - id: POL-TEN-001
+    version: 1
+    kind: HARD
+    description: Maximum tenure in months. Judged on the structured proposal.
+    fact: PROPOSED_TENURE_MONTHS
+    operator: LTE
+    threshold: 60
+    stage: PROPOSAL
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-4.2
+    rationale: Working-capital and term loans above five years are outside this product.
+
+  - id: POL-DSCR-001
+    version: 1
+    kind: HARD
+    description: Minimum pro-forma DSCR, including the proposed loan's first-year debt service.
+    fact: DSCR_PROFORMA           # computed by Structuring; DSCR_BANK_PROXY never satisfies this
+    operator: GTE
+    threshold: "1.25"             # ASSUMPTION
+    stage: PROPOSAL
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-5.1
+    rationale: Cash flow must cover debt service with a margin.
+
+  - id: POL-BNC-001
+    version: 1
+    kind: HARD
+    description: Maximum cheque/ECS bounces in the last 6 months.
+    fact: BOUNCE_COUNT
+    operator: LTE
+    threshold: 3                  # ASSUMPTION
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-5.2
+    rationale: Repeated bounces indicate repayment stress.
+
+  - id: POL-KYC-001
+    version: 1
+    kind: HARD
+    description: KYC identity (PAN and name) must be consistent.
+    fact: KYC_MATCH
+    operator: IS_TRUE
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-3.1
+    rationale: Lending to an unverified identity is not allowed.
+
+  - id: POL-UDY-001
+    version: 1
+    kind: HARD
+    description: Udyam registration must be valid.
+    fact: UDYAM_VALID
+    operator: IS_TRUE
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-3.2
+    rationale: Product is for registered MSMEs only.
+
+  - id: POL-SEC-001
+    version: 1
+    kind: HARD
+    description: Business sector must not be on the exclusion list.
+    fact: SECTOR_CODE
+    operator: NOT_IN
+    threshold: [ARMS, CRYPTO, GAMBLING, SPECULATIVE_TRADING]   # ASSUMPTION
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-3.3
+    rationale: Excluded sectors are outside risk appetite.
+
+  - id: POL-RSK-001
+    version: 1
+    kind: HARD
+    description: A risk grade must be available (scorecard not inconclusive).
+    fact: RISK_GRADE_AVAILABLE
+    operator: IS_TRUE
+    on_unknown: FAIL
+    severity_on_fail: HIGH
+    clause_ref: POL-3.5
+    rationale: Pricing needs a grade, so no grade means no structure.
+
+  - id: POL-VIN-001
+    version: 1
+    kind: HARD
+    description: Minimum business vintage in months.
+    fact: BUSINESS_AGE_MONTHS
+    operator: GTE
+    threshold: 24                 # ASSUMPTION
+    on_unknown: FAIL
+    severity_on_fail: HIGH
+    clause_ref: POL-3.4
+    rationale: Too little trading history to judge cash flow.
+
+  # ------------------------------ SOFT rules ------------------------------
+  - id: POL-BUR-001
+    version: 1
+    kind: SOFT
+    description: Bureau score band (minimum score).
+    fact: BUREAU_SCORE
+    operator: GTE
+    threshold: 650                # ASSUMPTION
+    on_unknown: WARN
+    severity_on_fail: HIGH
+    clause_ref: POL-6.1
+    rationale: Weak bureau score needs officer attention. A thin file is a warning, not a failure.
+
+  - id: POL-BUR-002
+    version: 1
+    kind: SOFT
+    description: Bureau report must be recent (maximum age in days).
+    fact: BUREAU_AGE_DAYS
+    operator: LTE
+    threshold: 90                 # ASSUMPTION (synthetic)
+    on_unknown: WARN
+    severity_on_fail: MEDIUM
+    clause_ref: POL-6.2
+    rationale: A stale bureau report may miss recent borrowing.
+
+  - id: POL-REC-001
+    version: 1
+    kind: SOFT
+    description: No GST-to-bank mismatch finding of MEDIUM severity or higher.
+    fact: GST_BANK_MISMATCH_MEDIUM_PLUS   # the tolerance lives only in config recon.tolerance_bp
+    operator: IS_FALSE
+    on_unknown: WARN
+    severity_on_fail: HIGH
+    clause_ref: POL-6.3
+    rationale: Large gaps between bank and GST turnover suggest inflated or hidden sales.
+
+  - id: POL-CSH-001
+    version: 1
+    kind: SOFT
+    description: Cash share of deposits must not exceed the ceiling.
+    fact: CASH_DEPOSIT_SHARE
+    operator: LTE
+    threshold: "0.40"             # ASSUMPTION
+    on_unknown: WARN
+    severity_on_fail: MEDIUM
+    clause_ref: POL-6.4
+    rationale: High cash deposits are hard to verify.
+
+  - id: POL-CON-001
+    version: 1
+    kind: SOFT
+    description: Share of inflows from the single largest counterparty.
+    fact: INFLOW_CONCENTRATION
+    operator: LTE
+    threshold: "0.50"             # ASSUMPTION
+    on_unknown: WARN
+    severity_on_fail: MEDIUM
+    clause_ref: POL-6.5
+    rationale: Dependence on one buyer is a concentration risk.
+
+# Pricing: risk grade (from the scorecard) to annual interest rate in basis points. ASSUMPTIONS.
+pricing:
+  A: 1100
+  B: 1300
+  C: 1500
+  D: 1800
+  E: 2200
+
+# Structuring reads its limits from this same pinned file.
+structuring:
+  min_ticket_paise: 10000000        # 100,000 rupees
+  rounding_unit_paise: 1000000      # 10,000 rupees
+  max_scenarios: 3
+  tenure_options_months: [12, 24, 36, 48, 60]

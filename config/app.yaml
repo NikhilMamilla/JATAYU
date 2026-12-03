@@ -12,6 +12,10 @@ ingestion:
   upload_session_ttl_h: 24
   max_statements_per_case: 6
   max_txns_per_statement: 20000
+  max_decompressed_stream_bytes: 104857600  # 100 MB, provisional pending spikes S1/S3
+  max_pdf_objects: 200000                   # provisional pending spikes S1/S3
+  # scan: block (hidden-text detector thresholds) deferred until spike S3 measures them —
+  # see docs/contracts/decisions/0.2.3-checklist.md item 16.
 graph:
   recursion_limit: 60
   max_reroutes_to_fraud: 2

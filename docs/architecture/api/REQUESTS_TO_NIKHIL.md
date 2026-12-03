@@ -76,7 +76,11 @@ shows less. Nothing is blocked; each item removes a workaround. Exact proposed s
 
 Question with 5g: answering an objection does not bump `case_version` in the store (the DEV stand-in did). Intended? A
 decision built before the answer then still matches; E-DEC-007 still forces a reason. The adapter follows the store.
-Status: OPEN.
+Status: OPEN for 5a, 5b, 5d, 5e, 5f, 5g (fallbacks above kept until each lands; 5d is Nikhil's separate PR).
+**5c DONE** (contracts 0.2.3, `store.lifecycle.create_user`, seen Thu 3 Dec 2026): `LifecycleServices.create_user` calls it;
+`seed_dev_users` (DEV ONLY) creates admin1 first as the bootstrap user (`created_by` None) and the others with admin1 as
+creator, so every dev user has a USER_CREATED audit event. `DuplicateUsernameError` -> E-API-002 on `body.username` (see #8);
+`CreatedByRequiredError` -> E-SYS-001 (a caller bug: only the bootstrap user has no creator). Tests T-API-106, 108, 109.
 
 ## 6. `.env.example`: the two new API variables
 Reason: the API now reads `SAAKSHYA_SERVICES` and `SAAKSHYA_DB_PATH` (`api/deps.py`, `ApiSettings.from_env`). Proposed lines
@@ -96,3 +100,11 @@ so the demo cannot show "strong applicant, capped by circular trading". Proposed
 report, loan application, financial statements, KYC pack and Udyam record generators A uses (same seed rules), keeping the
 planted cycle unchanged. Also please confirm the severity the B label expects (`min_severity: HIGH` today; the Step 3 plan says
 CRITICAL): HIGH caps the grade at D, CRITICAL at E. Status: OPEN; nothing in the API or scorecard is changed for it.
+
+## 8. `contracts/errors.py`: a code for "username already taken" (raised Thu 3 Dec, after 0.2.3; before the v1.0 freeze)
+Reason: `create_user` raises `DuplicateUsernameError`. No existing E-API code fits well: E-API-003 is the idempotency conflict
+and E-API-008 is "action not allowed in this state". Today the adapter returns E-API-002 (422, validation failed) with
+`fields: body.username`, which is honest but not specific. Proposed: `E-API-009`, HTTP 409, `retryable=False`,
+`message_key="api.username_taken"`, used only by the admin user-creation path (not built yet; only admins call it, so it reveals
+nothing to an anonymous caller). Then `api/errors.py` and the `ErrorCode` literal mirror it (T-API-28/29). Status: OPEN; please
+decide before the freeze (Sun 6 Dec 12:00). If declined, E-API-002 stays.

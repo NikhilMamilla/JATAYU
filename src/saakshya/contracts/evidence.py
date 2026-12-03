@@ -31,7 +31,7 @@ class Evidence(BaseModel):
     row: int = Field(ge=0, le=999)
     kind: EvidenceKind
     extraction_source: ExtractionSource
-    confidence_pct: int | None = Field(default=None, ge=0, le=100)
+    confidence_pct: int | None = Field(default=None, ge=0, le=100, strict=True)
     text_excerpt: str = Field(max_length=200)
     created_run_no: int = Field(ge=1)
 

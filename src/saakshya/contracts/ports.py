@@ -21,17 +21,22 @@ This module imports `agent_io` directly (`LLMResult`, `AgentContext`, `AgentInpu
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable, Mapping
 from datetime import datetime
-from typing import Protocol
+from enum import StrEnum
+from typing import Literal, Protocol, Self
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, LLMResult
 from saakshya.contracts.cam import CamVersion
-from saakshya.contracts.documents import Document
+from saakshya.contracts.documents import Document, DocumentProfile
+from saakshya.contracts.enums import DocType, Severity
 from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.formulas import FormulaRequest, FormulaResult
-from saakshya.contracts.ids import CaseId, EvidenceId
+from saakshya.contracts.ids import CaseId, DocId, EvidenceId, SessionId, parse_ev_id
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
@@ -99,6 +104,10 @@ class CaseReader(Protocol):
     def objections(self) -> tuple[Objection, ...]: ...
 
     def get_risk_assessment(self, case_id: CaseId, run_no: int) -> RiskAssessment | None: ...
+
+    def scan_signals(self) -> tuple[ScanSignal, ...]:
+        """CCR-001 item 8.2. Consumers: Fraud, Challenger, CAM prompt builder, UI."""
+        ...
 
 
 class AgentWriter(Protocol):
@@ -169,3 +178,186 @@ class FormulaPort(Protocol):
 
 AgentFn = Callable[[AgentContext, AgentInput], AgentOutput]
 """The shape every agent implementation has. master.md 7.2 #20."""
+
+_SHA256_HEX = r"^[0-9a-f]{64}$"
+
+
+class UploadSession(BaseModel):
+    """One in-progress chunked upload. CCR-001 item 3. Producer: `api/routers/uploads.py`.
+    Consumer: the same router, the web upload screen."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = "0.1.0"
+    session_id: SessionId
+    case_id: CaseId
+    slot: DocType
+    expected_size_bytes: int = Field(ge=1)
+    chunk_size_bytes: int = Field(ge=1)
+    chunk_count: int = Field(ge=1)
+    chunks_received: tuple[int, ...] = ()
+    expected_sha256: str = Field(pattern=_SHA256_HEX)
+    created_at: datetime
+    expires_at: datetime
+    state: Literal["OPEN", "ASSEMBLED", "VERIFIED", "REJECTED", "EXPIRED"]
+
+    @model_validator(mode="after")
+    def _chunk_count_matches_expected_size(self) -> Self:
+        expected = math.ceil(self.expected_size_bytes / self.chunk_size_bytes)
+        if self.chunk_count != expected:
+            raise ValueError(
+                f"chunk_count {self.chunk_count} does not match "
+                f"ceil(expected_size_bytes / chunk_size_bytes) = {expected}"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _chunks_received_sorted_unique_in_range(self) -> Self:
+        if list(self.chunks_received) != sorted(set(self.chunks_received)):
+            raise ValueError("chunks_received must be sorted and unique")
+        if any(not (0 <= i < self.chunk_count) for i in self.chunks_received):
+            raise ValueError(f"every chunks_received index must be in 0..{self.chunk_count - 1}")
+        return self
+
+
+class UploadChunkAck(BaseModel):
+    """Acknowledgement for one uploaded chunk. CCR-001 item 3."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = "0.1.0"
+    session_id: str
+    index: int = Field(ge=0)
+    chunk_sha256: str = Field(pattern=_SHA256_HEX)
+    accepted: bool
+    error_code: str | None = None
+
+
+class ScanSignalKind(StrEnum):
+    """CCR-001 item 8.2."""
+
+    HIDDEN_TEXT_WHITE = "HIDDEN_TEXT_WHITE"
+    HIDDEN_TEXT_TINY = "HIDDEN_TEXT_TINY"
+    HIDDEN_TEXT_OFFPAGE = "HIDDEN_TEXT_OFFPAGE"
+    HIDDEN_TEXT_COVERED = "HIDDEN_TEXT_COVERED"
+    HIDDEN_TEXT_INVISIBLE_MODE = "HIDDEN_TEXT_INVISIBLE_MODE"
+    INJECTION_PHRASE = "INJECTION_PHRASE"
+    METADATA_ANOMALY = "METADATA_ANOMALY"
+    MULTIPLE_REVISIONS = "MULTIPLE_REVISIONS"
+    EMBEDDED_FILE = "EMBEDDED_FILE"
+    JAVASCRIPT_ACTION = "JAVASCRIPT_ACTION"
+    ZERO_WIDTH_OR_HOMOGLYPH = "ZERO_WIDTH_OR_HOMOGLYPH"
+    EDITOR_PRODUCER = "EDITOR_PRODUCER"
+
+
+class ScanSignal(BaseModel):
+    """One detected signal, persisted by ingestion. CCR-001 item 8.2. `ev_id` is kind S; basis is
+    always RISK_INDICATOR; it is a signal, not an accusation. Producer: ingestion. Consumer:
+    Intake (writes the HIDDEN_TEXT/TAMPER_METADATA/ACTIVE_CONTENT/INJECTION_PHRASE findings),
+    Fraud (consumes, never re-raises the same code)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = "0.1.0"
+    ev_id: EvidenceId
+    doc_id: DocId
+    signal_kind: ScanSignalKind
+    page: int = Field(ge=0)
+    bbox_cpt: tuple[int, int, int, int] | None = None
+    severity: Severity
+    detector_id: str = Field(min_length=1)
+    detail: str = Field(max_length=200, json_schema_extra={"x-untrusted": True})
+    affected_ev_ids: tuple[EvidenceId, ...] = ()
+
+    @model_validator(mode="after")
+    def _ev_id_kind_is_s(self) -> Self:
+        if parse_ev_id(self.ev_id).kind != "S":
+            raise ValueError("ScanSignal.ev_id must be kind S")
+        return self
+
+
+class IngestionIssue(BaseModel):
+    """One ingestion-quality problem Intake turns into a `Finding`. CCR-001 item 11."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = "0.1.0"
+    doc_id: DocId
+    code: str = Field(min_length=1)
+    params: dict[str, str | int | bool] = Field(default_factory=dict)
+    ev_ids: tuple[EvidenceId, ...] = ()
+
+
+class IngestionReport(BaseModel):
+    """Result of running one case's documents through ingestion. CCR-001 item 11."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    schema_version: str = "0.1.0"
+    case_id: CaseId
+    run_no: int = Field(ge=1)
+    documents: tuple[DocumentProfile, ...] = ()
+    signals: tuple[ScanSignal, ...] = ()
+    quality: tuple[IngestionIssue, ...] = ()
+
+
+class OriginalFileStore(Protocol):
+    """Immutable, content-addressed storage for an uploaded file's original bytes. CCR-001
+    item 11. Never takes or returns a filename or path."""
+
+    def put_original(self, case_id: CaseId, data: bytes) -> str:
+        """Returns the lowercase sha256 key; idempotent (same bytes -> same key, no rewrite)."""
+        ...
+
+    def get_original(self, case_id: CaseId, sha256: str) -> bytes:
+        """Raises `KeyError` if absent."""
+        ...
+
+
+class IngestionWriter(Protocol):
+    """Typed write facade for ingestion, bound to one `(case_id, run_no)`. Every method is an
+    idempotent upsert, all-or-nothing per call. CCR-001 item 11."""
+
+    def write_profile(self, profile: DocumentProfile) -> None:
+        """Key: (doc_id, run_no)."""
+        ...
+
+    def write_evidence(self, items: tuple[Evidence, ...]) -> None:
+        """Key: (case_id, ev_id)."""
+        ...
+
+    def write_bank_statement(self, stmt: BankStatement) -> None:
+        """Key: (case_id, statement_id, run_no)."""
+        ...
+
+    def write_parsed(
+        self,
+        doc: GstReturn
+        | ItrReturn
+        | FinancialStatements
+        | KycPack
+        | UdyamRecord
+        | BureauReport
+        | LoanApplication,
+    ) -> None:
+        """Key: (case_id, doc_ev_id or doc_id, run_no)."""
+        ...
+
+    def write_scan_signals(self, signals: tuple[ScanSignal, ...]) -> None:
+        """Key: (case_id, ev_id)."""
+        ...
+
+    def mark_document_done(self, doc_id: DocId, status: str) -> None:
+        """Checkpoint, written LAST, after all rows (replay rule)."""
+        ...
+
+
+class IngestionPort(Protocol):
+    """How the Intake agent reaches ingestion (CCR-001 item 11, Q9): `AgentContext.ingest:
+    IngestionPort | None`, the orchestrator wires the real service for Intake only and `None`
+    for every other agent, the same pattern as `llm`."""
+
+    def ingest_case(self, case_id: CaseId, run_no: int) -> IngestionReport:
+        """Runs every document's pipeline in a limited child process; skips documents already
+        marked done for this run."""
+        ...

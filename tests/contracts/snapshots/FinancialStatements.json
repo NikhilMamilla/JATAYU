@@ -43,8 +43,15 @@
   "description": "CCR-003 item 3.5: the exact lines `DSCR` needs. Producer: ingestion (financial-statements\nparser). Consumer: Cash-Flow (DSCR).",
   "properties": {
     "audited": {
-      "title": "Audited",
-      "type": "boolean"
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Audited"
     },
     "current_maturities_ltd_paise": {
       "anyOf": [

@@ -35,7 +35,7 @@ from saakshya.contracts.codes import (
     validate_code,
 )
 from saakshya.contracts.decision import Decision, DecisionRequest
-from saakshya.contracts.documents import Document
+from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import (
     AgentName,
     AgentStatus,
@@ -82,6 +82,7 @@ from saakshya.contracts.ids import (
     ProposalId,
     RunId,
     SentenceId,
+    SessionId,
     make_ev_id,
     parse_ev_id,
 )
@@ -115,8 +116,17 @@ from saakshya.contracts.ports import (
     Clock,
     EvidenceResolver,
     FormulaPort,
+    IngestionIssue,
+    IngestionPort,
+    IngestionReport,
+    IngestionWriter,
     LLMPort,
+    OriginalFileStore,
     PolicyEnginePort,
+    ScanSignal,
+    ScanSignalKind,
+    UploadChunkAck,
+    UploadSession,
 )
 from saakshya.contracts.proposal import (
     BindingConstraint,
@@ -137,7 +147,7 @@ from saakshya.contracts.state import CaseState
 from saakshya.contracts.text import UntrustedText
 from saakshya.contracts.transactions import Transaction
 
-CONTRACT_VERSION = "0.2.2"
+CONTRACT_VERSION = "0.2.3"
 
 __all__ = [
     "CLAIM_CODES",
@@ -187,6 +197,7 @@ __all__ = [
     "DocId",
     "DocType",
     "Document",
+    "DocumentProfile",
     "DscrEmiCapacityReq",
     "DscrReq",
     "EmiAmortReq",
@@ -205,6 +216,10 @@ __all__ = [
     "FormulaRequest",
     "FormulaResult",
     "GstReturn",
+    "IngestionIssue",
+    "IngestionPort",
+    "IngestionReport",
+    "IngestionWriter",
     "ItrReturn",
     "JobId",
     "KycPack",
@@ -224,6 +239,7 @@ __all__ = [
     "Objection",
     "ObjectionId",
     "ObjectionStatus",
+    "OriginalFileStore",
     "Paise",
     "ParsedAmount",
     "ParsedEvId",
@@ -249,12 +265,17 @@ __all__ = [
     "RuleKind",
     "RunId",
     "SafeDivReq",
+    "ScanSignal",
+    "ScanSignalKind",
     "SentenceId",
+    "SessionId",
     "Severity",
     "Transaction",
     "UdyamRecord",
     "UnitAsWritten",
     "UntrustedText",
+    "UploadChunkAck",
+    "UploadSession",
     "compute_audit_hash",
     "compute_cam_hash",
     "compute_proposal_hash",

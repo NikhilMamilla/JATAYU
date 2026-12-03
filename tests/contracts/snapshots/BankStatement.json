@@ -71,7 +71,8 @@
             }
           ],
           "default": null,
-          "title": "Counterparty Raw"
+          "title": "Counterparty Raw",
+          "x-untrusted": true
         },
         "direction": {
           "enum": [
@@ -102,7 +103,8 @@
         "narration": {
           "maxLength": 512,
           "title": "Narration",
-          "type": "string"
+          "type": "string",
+          "x-untrusted": true
         },
         "narration_norm": {
           "default": "",
@@ -196,6 +198,19 @@
       "title": "Account No Hash",
       "type": "string"
     },
+    "account_no_masked": {
+      "anyOf": [
+        {
+          "pattern": "^X{4,}\\d{4}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Account No Masked"
+    },
     "account_type": {
       "enum": [
         "CURRENT",
@@ -206,6 +221,20 @@
       ],
       "title": "Account Type",
       "type": "string"
+    },
+    "bank_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bank Name"
     },
     "closing_balance_paise": {
       "anyOf": [
@@ -224,6 +253,14 @@
       "title": "Doc Ev Id",
       "type": "string"
     },
+    "field_ev_ids": {
+      "additionalProperties": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Field Ev Ids",
+      "type": "object"
+    },
     "holder_role": {
       "enum": [
         "APPLICANT",
@@ -233,6 +270,18 @@
       ],
       "title": "Holder Role",
       "type": "string"
+    },
+    "layout_profile_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Layout Profile Id"
     },
     "opening_balance_paise": {
       "anyOf": [
@@ -262,7 +311,7 @@
       "type": "string"
     },
     "statement_id": {
-      "minLength": 1,
+      "pattern": "^STMT-[0-9A-F]{6}-\\d{2}$",
       "title": "Statement Id",
       "type": "string"
     },

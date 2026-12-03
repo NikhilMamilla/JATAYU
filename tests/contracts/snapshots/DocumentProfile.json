@@ -1,0 +1,165 @@
+{
+  "additionalProperties": false,
+  "description": "Facts ingestion learns about one `(doc_id, run_no)` parse attempt: encryption, PDF\nmetadata, revision count, and how the pages were read. Additive \u2014 no change to `Document`\nor its table (CCR-001 item 1). Producer: ingestion. Consumer: Intake, Fraud (tamper\nsignals), UI.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "classified_by": {
+      "enum": [
+        "RULE",
+        "LLM_SUGGESTION",
+        "OFFICER"
+      ],
+      "title": "Classified By",
+      "type": "string"
+    },
+    "classifier_confidence_pct": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Classifier Confidence Pct",
+      "type": "integer"
+    },
+    "display_name": {
+      "anyOf": [
+        {
+          "maxLength": 100,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Display Name",
+      "x-untrusted": true
+    },
+    "doc_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Doc Id",
+      "type": "string"
+    },
+    "encrypted": {
+      "title": "Encrypted",
+      "type": "boolean"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "pages_ocr": {
+      "minimum": 0,
+      "title": "Pages Ocr",
+      "type": "integer"
+    },
+    "pages_text": {
+      "minimum": 0,
+      "title": "Pages Text",
+      "type": "integer"
+    },
+    "parse_status": {
+      "enum": [
+        "PARSED",
+        "PARTIAL",
+        "FAILED",
+        "NEEDS_PASSWORD",
+        "REJECTED"
+      ],
+      "title": "Parse Status",
+      "type": "string"
+    },
+    "pdf_creation_date": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdf Creation Date"
+    },
+    "pdf_creator": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdf Creator",
+      "x-untrusted": true
+    },
+    "pdf_mod_date": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdf Mod Date"
+    },
+    "pdf_producer": {
+      "anyOf": [
+        {
+          "maxLength": 200,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pdf Producer",
+      "x-untrusted": true
+    },
+    "revision_count": {
+      "minimum": 1,
+      "title": "Revision Count",
+      "type": "integer"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "doc_id",
+    "case_id",
+    "run_no",
+    "parse_status",
+    "encrypted",
+    "revision_count",
+    "pages_text",
+    "pages_ocr",
+    "classifier_confidence_pct",
+    "classified_by"
+  ],
+  "title": "DocumentProfile",
+  "type": "object"
+}
