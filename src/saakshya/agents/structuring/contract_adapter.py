@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import hashlib
 
-from saakshya.contracts.ids import CaseId
+from saakshya.contracts.ids import CaseId, ClaimId
 from saakshya.contracts.proposal import (
     BindingConstraint,
     LoanProposal,
@@ -39,6 +39,9 @@ def build_proposal(
     rate_bps: int,
     binding_constraint: BindingConstraint,
     risk_grade: RiskGrade,
+    sanctionable: bool,
+    rounding_unit_paise: int,
+    rationale_claim_ids: tuple[ClaimId, ...] = (),
     scenarios: tuple[ProposalScenario, ...] = (),
 ) -> LoanProposal:
     draft = LoanProposal(
@@ -51,6 +54,9 @@ def build_proposal(
         rate_bps=rate_bps,
         binding_constraint=binding_constraint,
         risk_grade=risk_grade,
+        sanctionable=sanctionable,
+        rounding_unit_paise=rounding_unit_paise,
+        rationale_claim_ids=rationale_claim_ids,
         scenarios=scenarios,
         proposal_hash=_NO_HASH,
     )

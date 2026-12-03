@@ -25,6 +25,8 @@ def _make(**over: object) -> object:
         "rate_bps": 1300,
         "binding_constraint": "REQUESTED",
         "risk_grade": "B",
+        "sanctionable": True,
+        "rounding_unit_paise": 1_000_000,
     }
     args.update(over)
     return build_proposal(**args)  # type: ignore[arg-type]
@@ -82,3 +84,10 @@ def test_t_pra_04_up_to_three_scenarios_and_no_more() -> None:
 def test_t_pra_05_invalid_values_are_rejected(bad: dict[str, object]) -> None:
     with pytest.raises(ValidationError):
         _make(**bad)
+
+
+def test_t_pra_06_none_feasible_with_amount_above_zero_is_refused() -> None:
+    """CCR-002 item 6: NONE_FEASIBLE requires amount_paise == 0, emi_paise == 0 and
+    sanctionable False."""
+    with pytest.raises(ValidationError, match="NONE_FEASIBLE"):
+        _make(binding_constraint="NONE_FEASIBLE", amount_paise=1)
