@@ -1,0 +1,113 @@
+{
+  "$defs": {
+    "DecisionKind": {
+      "description": "The officer's final decision on a case.",
+      "enum": [
+        "APPROVE",
+        "REJECT",
+        "SEND_BACK"
+      ],
+      "title": "DecisionKind",
+      "type": "string"
+    },
+    "Role": {
+      "description": "Human-user role for authorization.",
+      "enum": [
+        "officer",
+        "analyst",
+        "admin"
+      ],
+      "title": "Role",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The officer's recorded decision, bound to the exact case/proposal/CAM version reviewed\n(PROJECT_BRAIN.md: \"approval must be tied to the exact case/run/proposal/CAM/version that\nthe officer reviewed\"). Producer: `submit_decision` (sets `decided_by`/`decided_by_role`\nfrom the authenticated user, never from the request). Consumer: audit, ledger.",
+  "properties": {
+    "cam_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Cam Hash",
+      "type": "string"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_version": {
+      "minimum": 1,
+      "title": "Case Version",
+      "type": "integer"
+    },
+    "decided_at": {
+      "format": "date-time",
+      "title": "Decided At",
+      "type": "string"
+    },
+    "decided_by": {
+      "minLength": 1,
+      "title": "Decided By",
+      "type": "string"
+    },
+    "decided_by_role": {
+      "$ref": "#/$defs/Role"
+    },
+    "decision_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Decision Id",
+      "type": "string"
+    },
+    "idempotency_key": {
+      "pattern": "^[A-Za-z0-9-]{16,64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/DecisionKind"
+    },
+    "proposal_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Proposal Hash",
+      "type": "string"
+    },
+    "reason_text": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Text"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "decision_id",
+    "case_id",
+    "kind",
+    "case_version",
+    "run_no",
+    "proposal_hash",
+    "cam_hash",
+    "idempotency_key",
+    "decided_by",
+    "decided_by_role",
+    "decided_at"
+  ],
+  "title": "Decision",
+  "type": "object"
+}

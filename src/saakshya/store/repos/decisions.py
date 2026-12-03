@@ -38,3 +38,14 @@ def get_by_idempotency_key(conn: sqlite3.Connection, idempotency_key: str) -> De
         "SELECT payload_json FROM decisions WHERE idempotency_key = ?", (idempotency_key,)
     ).fetchone()
     return Decision.model_validate_json(row["payload_json"]) if row is not None else None
+
+
+def get_for_run(conn: sqlite3.Connection, case_id: str, run_no: int) -> Decision | None:
+    """The decision already recorded for this `(case_id, run_no)`, if any — at most one ever
+    exists (migration `0004_one_decision_per_run.sql`'s `UNIQUE` index backs this). Used by
+    `finalize_decision` to refuse a second decision for a run even when a late/duplicate worker
+    has resurrected the case back to `AWAITING_APPROVAL` (DECISIONS_LOG, 2026-12-03)."""
+    row = conn.execute(
+        "SELECT payload_json FROM decisions WHERE case_id = ? AND run_no = ?", (case_id, run_no)
+    ).fetchone()
+    return Decision.model_validate_json(row["payload_json"]) if row is not None else None
