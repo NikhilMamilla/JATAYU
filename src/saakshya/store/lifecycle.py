@@ -116,6 +116,29 @@ def register_document(
     return document
 
 
+RUN_STARTABLE: frozenset[CaseStatus] = frozenset(
+    {
+        CaseStatus.DRAFT,
+        CaseStatus.UPLOADED,
+        CaseStatus.SENT_BACK,
+        CaseStatus.AGENT_FAILED,
+        CaseStatus.NEEDS_DOCS,
+        CaseStatus.INTERRUPTED,
+    }
+)
+"""A run may only start from these statuses (REQUESTS_TO_NIKHIL.md request #5d) — the
+authoritative set, enforced inside `start_run`'s own transaction. `api.deps.RUN_STARTABLE`
+mirrors this list as a non-authoritative pre-check; it is not imported from here because `api`
+sits above `store` in the layering (`.importlinter`) and `api.deps` must stay usable without a
+store (the in-memory `dev_services` demo)."""
+
+
+class RunNotStartableError(ValueError):
+    """Raised when `start_run` is called for a case not in `RUN_STARTABLE` — e.g. a second
+    `start_run` for a case already `QUEUED`/`RUNNING` (request 5d: the API's own pre-check races
+    two concurrent calls; this is the authoritative, transaction-scoped guard)."""
+
+
 def start_run(
     conn: sqlite3.Connection,
     clock: Clock,
@@ -126,12 +149,18 @@ def start_run(
     max_job_attempts: int = 5,
 ) -> CaseRecord:
     """Create the next run row, enqueue its job (`config/app.yaml`'s `worker.max_job_attempts`,
-    default 5, matching the shipped value), and move the case to `QUEUED`."""
+    default 5, matching the shipped value), and move the case to `QUEUED`. Raises
+    `RunNotStartableError` (no write) for a case not in `RUN_STARTABLE` — checked inside this
+    transaction, so two concurrent `start_run` calls for the same case cannot both pass."""
     at = clock.now()
     with db.transaction(conn):
         existing = cases.get_case(conn, case_id)
         if existing is None:
             raise ValueError(f"no such case: {case_id!r}")
+        if existing.status not in RUN_STARTABLE:
+            raise RunNotStartableError(
+                f"case {case_id!r} is {existing.status.value}, not startable"
+            )
         next_run_no = (cases.latest_run_no(conn, case_id) or 0) + 1
         run_id = f"RUN-{case_id}-{next_run_no:04d}"
         cases.insert_run(
