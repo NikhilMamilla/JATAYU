@@ -176,20 +176,34 @@ def create_app(
 ) -> FastAPI:
     """Build the API.
 
-    - `services=None` and demo data off: no backing services yet; /ready and data endpoints answer 503.
-    - `services=None` and SAAKSHYA_DEMO_DATA=1 (dev only): DEV ONLY in-memory services with 3 synthetic cases.
-    Raises ValueError (via ApiSettings) for demo data outside dev, RuntimeError for a missing secret outside dev.
-    OpenAPI and /docs are served only when SAAKSHYA_ENV=dev.
+    - `services` given (tests): used as is.
+    - SAAKSHYA_SERVICES=store: the real store (`lifecycle_services.LifecycleServices`) on SAAKSHYA_DB_PATH, in any
+      env, with no demo data. In dev only, missing dev users are created with random passwords shown once.
+    - SAAKSHYA_DEMO_DATA=1 (dev only): DEV ONLY in-memory services with 3 synthetic cases.
+    - neither: no backing services; /ready and data endpoints answer 503 (fail closed).
+    Raises ValueError (via ApiSettings) for demo data or the dev services outside dev, RuntimeError for a missing
+    secret outside dev. OpenAPI and /docs are served only when SAAKSHYA_ENV=dev.
     """
     settings = settings if settings is not None else ApiSettings.from_env()
     clock = clock if clock is not None else SystemClock()
     secret = _auth_secret(settings)
     hasher = PasswordHasher(settings.bcrypt_cost)
-    if services is None and settings.demo_data:
+    if services is None and settings.backend == "dev":
         from saakshya.api.dev_services import DevServices  # DEV ONLY; never imported otherwise
 
         services, credentials = DevServices.with_demo_data(hasher, clock)
         _announce_dev_credentials(credentials)
+    elif services is None and settings.backend == "store":
+        from saakshya.api.lifecycle_services import LifecycleServices, seed_dev_users
+
+        if settings.database_path is None:  # pragma: no cover - ApiSettings refuses this
+            raise ValueError("SAAKSHYA_SERVICES=store needs SAAKSHYA_DB_PATH")
+        store_services = LifecycleServices(settings.database_path, clock)
+        if settings.is_dev:
+            created = seed_dev_users(store_services, hasher)
+            if created:
+                _announce_dev_credentials(created)
+        services = store_services
 
     app = FastAPI(
         title="Saakshya API",
@@ -223,6 +237,7 @@ def create_app(
         "api_created",
         env=settings.env,
         demo_data=settings.demo_data,
+        services_backend=settings.backend,
         services_configured=services is not None,
         optional_routers=optional,
         optional_routers_missing=[m for m in OPTIONAL_ROUTER_MODULES if m not in optional],

@@ -31,6 +31,7 @@ from saakshya.api.schemas import (
     CaseStatus,
     CaseSummary,
     CreateCaseRequest,
+    DecisionKind,
     DecisionRequestBody,
     DecisionView,
     ObjectionView,
@@ -79,6 +80,11 @@ class ApiSettings(BaseModel):
     @property
     def is_dev(self) -> bool:
         return self.env == DEV_ENV
+
+    @property
+    def backend(self) -> Literal["none", "dev", "store"]:
+        """`services_backend`, where demo data implies the DEV ONLY services."""
+        return "dev" if self.demo_data else self.services_backend
 
     @model_validator(mode="after")
     def _check(self) -> Self:
@@ -158,6 +164,27 @@ class AuditEntry:
     case_id: str | None = None
     subject_ref: str | None = None
     error_code: str | None = None
+
+
+RUN_STARTABLE: frozenset[CaseStatus] = frozenset(
+    {
+        CaseStatus.DRAFT,
+        CaseStatus.UPLOADED,
+        CaseStatus.SENT_BACK,
+        CaseStatus.AGENT_FAILED,
+        CaseStatus.NEEDS_DOCS,
+        CaseStatus.INTERRUPTED,
+    }
+)
+"""API convenience check (both services layers): a run may only start from these statuses. `store.lifecycle.start_run`
+has no state guard of its own yet (REQUESTS_TO_NIKHIL.md request #5), so this is the only check today."""
+
+DECISION_STATUS: Mapping[DecisionKind, CaseStatus] = {
+    DecisionKind.APPROVE: CaseStatus.APPROVED,
+    DecisionKind.REJECT: CaseStatus.REJECTED,
+    DecisionKind.SEND_BACK: CaseStatus.SENT_BACK,
+}
+"""Case status after an accepted decision (same table as `store.decisions.finalize_decision`)."""
 
 
 class Clock(Protocol):

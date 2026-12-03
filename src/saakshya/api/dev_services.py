@@ -22,7 +22,14 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from saakshya.api.auth import PasswordHasher
-from saakshya.api.deps import AuditEntry, AuthenticatedUser, Clock, UserRecord
+from saakshya.api.deps import (
+    DECISION_STATUS,
+    RUN_STARTABLE,
+    AuditEntry,
+    AuthenticatedUser,
+    Clock,
+    UserRecord,
+)
 from saakshya.api.errors import ApiError
 from saakshya.api.schemas import (
     AuditAction,
@@ -60,22 +67,6 @@ DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("admin1", Role.ADMIN),
 )
 _GENESIS_HASH = "0" * 64
-_RUN_STARTABLE = frozenset(
-    {
-        CaseStatus.DRAFT,
-        CaseStatus.UPLOADED,
-        CaseStatus.SENT_BACK,
-        CaseStatus.AGENT_FAILED,
-        CaseStatus.NEEDS_DOCS,
-        CaseStatus.INTERRUPTED,
-    }
-)
-"""API convenience check shared with `lifecycle_services.py`: a run may only start from these statuses."""
-_DECISION_STATUS = {
-    DecisionKind.APPROVE: CaseStatus.APPROVED,
-    DecisionKind.REJECT: CaseStatus.REJECTED,
-    DecisionKind.SEND_BACK: CaseStatus.SENT_BACK,
-}
 
 
 def _h(text: str) -> str:
@@ -300,7 +291,7 @@ class DevServices:
         """DEV: moves the case to QUEUED (as the store does); no worker runs in dev, so it stays there."""
         with self._lock:
             case = self._case_or_404(case_id)
-            if case.status not in _RUN_STARTABLE:
+            if case.status not in RUN_STARTABLE:
                 raise ApiError("E-API-008", {"status": case.status.value})
             case.run_no = (case.run_no or 0) + 1
             case.packet = None
@@ -455,7 +446,7 @@ class DevServices:
             decided_by=actor.user_id,
             decided_by_role=actor.role,
             decided_at=now,
-            resulting_status=_DECISION_STATUS[body.kind],
+            resulting_status=DECISION_STATUS[body.kind],
         )
         self.decisions.append(decision)
         self._set_status(case, decision.resulting_status)
