@@ -34,9 +34,9 @@ Behaviour worth knowing:
 
 | Item | Status | Notes |
 |---|---|---|
-| CCR-001 | DONE | Accepted with edits (decision record, Thu 3 Dec). Addendum for spike findings due Fri 4 Dec 12:00 (first item: an `EXTRACTION_FAILED` reason param, design note R9b). |
-| Design note `ingestion.md` | v1 (Thu 3 Dec 2026) | All 13 sections; decisions applied; error-code table (section 6b) FINAL FOR FREEZE unless Nikhil objects; OPEN items R6-R8, R9b, R11, R13-R16 with owners. |
-| Error-code table `E-UPL-001..010`, `E-ING-001..007` | DONE (design) | Nikhil copies it into `ERROR_CATALOGUE` (F-12). Two OPEN questions listed under the table. |
+| CCR-001 | DONE | Accepted with edits (decision record, Thu 3 Dec). Addendum A (Thu 3 Dec): Nikhil's four answers plus A1-A3, all decided (section A.6). Spike findings that need a contract change go into a further addendum before Fri 4 Dec 12:00. |
+| Design note `ingestion.md` | v1 (Thu 3 Dec 2026) | All 13 sections; decisions applied; error-code table (section 6b) FINAL FOR FREEZE unless Nikhil objects; OPEN items R6-R8, R11, R13, R14 with owners; all contract questions to Nikhil answered. |
+| Error-code table `E-UPL-001..010`, `E-ING-001..011` | DONE (design), FINAL | 21 codes (10 `E-UPL`, 11 `E-ING`), final Thu 3 Dec 2026 after Nikhil's answers Q2-Q4 and A1-A3. Nikhil copies it into `ERROR_CATALOGUE` (PENDING contracts 0.2.3, F-12). `_temp_codes.py` holds only the five `E-UPL` codes the validators emit. |
 | New contract types (`DocumentProfile`, `UploadSession`, `ScanSignal`, ports, `AgentContext.ingest`, new finding codes, audit actions, parsed-field changes) | PENDING contracts 0.2.3, F-1..F-19 | Not used anywhere in our code until 0.2.3 lands. |
 
 ## Everything else

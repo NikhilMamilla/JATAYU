@@ -321,7 +321,7 @@ Already registered and reused by Intake: `BALANCE_BREAK`, `HIDDEN_TEXT`, `TAMPER
 | Code | Basis | Default severity | Required params | Required ev kinds | Meaning |
 |---|---|---|---|---|---|
 | `DOC_MISSING` | MISSING | HIGH | `doc_type: str`, `no_txn_reason: str` (= `"DOC_MISSING"`) | none | A required document type is absent for this case. |
-| `DOC_UNREADABLE` | MISSING | HIGH | `error_code: str`, `no_txn_reason: str` (= `"DOC_UNREADABLE"`) | none | The file was accepted at upload but could not be parsed (timeout, out of memory, crash, unsupported layout). |
+| ~~`DOC_UNREADABLE`~~ **WITHDRAWN** (addendum A.6, A3: use `EXTRACTION_FAILED` with `error_code`) | MISSING | HIGH | `error_code: str`, `no_txn_reason: str` (= `"DOC_UNREADABLE"`) | none | The file was accepted at upload but could not be parsed (timeout, out of memory, crash, unsupported layout). |
 | `DOC_DUPLICATE` | RISK_INDICATOR | INFO | `dup_kind: str` (`EXACT` \| `NEAR` \| `SAME_PERIOD`), `other_doc_short: str` | `{"P"}` | The same content, a re-saved copy, or two returns or statements for one period and account. |
 | `DOC_TYPE_UNCERTAIN` | INFERRED | MEDIUM | `slot: str`, `best_type: str`, `confidence_pct: int`, `classified_by: str` | `{"P"}` | Rule confidence < 80, or the slot chosen by the officer differs from the classifier. The officer confirms. |
 | `PAGE_SEQUENCE` | RISK_INDICATOR | MEDIUM | `issue: str` (`MISSING` \| `OUT_OF_ORDER` \| `DUPLICATE_PAGE`), `printed_numbers: str` | `{"P"}` | Printed "Page x of y" numbers are inconsistent. |
@@ -622,3 +622,11 @@ design note follows N2 as written, i.e. option (a), until Nikhil decides.
 - `tests/contracts/`: `BureauReport(report_kind="UNKNOWN")` and `KycPack(subject="UNKNOWN")` validate; an
   `EXTRACTION_FAILED` finding without `params["error_code"]`, or with a code not in `ERROR_CATALOGUE`, fails.
 - `tests/ingestion/`: every `E-ING-*` code emitted is in `ERROR_CATALOGUE` and has `retryable=False`.
+
+### A.6 Nikhil's decisions on A1-A3 (Thu 3 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| A1 | **ACCEPTED.** Add `E-ING-008` (ambiguous value), `E-ING-009` (conflicting values), `E-ING-010` (field invalid), `E-ING-011` (text unreadable), all non-retryable, surfaced as document status + finding (background). | The error-code table in the design note (section 6b) is final at **21 codes: 10 `E-UPL-*`, 11 `E-ING-*`**. |
+| A2 | **ACCEPTED.** Every `E-ING-*` carries a nominal `http_status` of 422, documented as "catalogue completeness only, never raised over HTTP". `E-UPL-*` keep their real statuses. | No change to `ErrorSpec`. The crash code `E-ING-003` moves from 500 to 422 with the rest. |
+| A3 | **ACCEPTED.** `DOC_UNREADABLE` is dropped. `EXTRACTION_FAILED` with its required `error_code` param is the single code for "document could not be extracted". | Intake's new finding codes are **10**, not 11 (the item 9 row above is marked WITHDRAWN). Nikhil removes it from the 0.2.3 list. |
