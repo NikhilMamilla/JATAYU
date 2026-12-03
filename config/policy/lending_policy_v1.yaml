@@ -58,7 +58,7 @@ rules:
   - id: POL-BNC-001
     version: 1
     kind: HARD
-    description: Maximum cheque/ECS bounces in the last 6 months.
+    description: Maximum cheque/ECS bounces in the statement window.
     fact: BOUNCE_COUNT
     operator: LTE
     threshold: 3                  # ASSUMPTION

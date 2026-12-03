@@ -21,7 +21,7 @@ $C run --rm -e OLLAMA_BASE_URL=http://ollama:11434 -e SPIKE_SMALL_MODEL=qwen3:4b
 | `ollama/s2_structured.py` | S2 structured output, 3 schemas, `SPIKE_TRIALS` per schema (10 on CPU) | CPU here |
 | `ollama/s4_failures.py` | S4 failure behaviour: exact exception classes | CPU here |
 | `ollama/s3_determinism.py` | S3 determinism x10 | CPU here, label "CPU only; GPU result pending Sathwik" |
-| S5 injection | only if time | CPU |
+| `ollama/s5_injection.py` | S5 injection smoke test, 15 hostile inputs, 2 prompts | CPU here |
 | S6 speed and memory | **moved to Week 3, Sathwik's GPU laptop** | not attempted |
 
 Results and verdict: `docs/architecture/llm/spike_ollama_verdict.md`. Model weights are never committed (`models/` and `*.gguf` are git-ignored); they live in the named volume `ollama_models_cpu`.
