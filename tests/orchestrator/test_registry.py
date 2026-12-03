@@ -4,6 +4,7 @@ graph (W1-09 brief)."""
 
 from __future__ import annotations
 
+import sys
 from types import SimpleNamespace
 
 import pytest
@@ -14,10 +15,20 @@ from saakshya.orchestrator import registry, stub_agents
 pytestmark = pytest.mark.unit
 
 
-def test_resolve_finds_the_real_cash_flow_stub() -> None:
-    from saakshya.agents.cash_flow import agent as cash_flow_agent
+def test_resolve_finds_a_real_agents_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Independent of any real agent (unlike relying on cash_flow's own module staying a
+    stub with exactly this `run`): injects a throwaway module under a name no real agent
+    package uses, so this stays true whichever agents are real or stubs."""
 
-    assert registry.resolve(AgentName.CASH_FLOW) is cash_flow_agent.run
+    def fake_run(ctx: object) -> object:  # pragma: no cover - never actually called
+        raise NotImplementedError
+
+    fake_name = "definitely_not_a_real_agent_for_this_test"
+    monkeypatch.setitem(
+        sys.modules, f"saakshya.agents.{fake_name}.agent", SimpleNamespace(run=fake_run)
+    )
+    fake_agent = SimpleNamespace(value=fake_name)
+    assert registry.resolve(fake_agent) is fake_run  # type: ignore[arg-type]
 
 
 def test_resolve_falls_back_when_no_module_exists_for_the_name() -> None:
