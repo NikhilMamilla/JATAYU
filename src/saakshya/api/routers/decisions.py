@@ -18,7 +18,6 @@ from fastapi import APIRouter, Path
 
 from saakshya.api.auth import DeciderDep
 from saakshya.api.deps import (
-    AuditEntry,
     IdempotencyKeyDep,
     IdempotencyStoreDep,
     RequestIdDep,
@@ -27,7 +26,6 @@ from saakshya.api.deps import (
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.schemas import (
     AnswerObjectionRequest,
-    AuditAction,
     DecisionRequestBody,
     DecisionView,
     ObjectionView,
@@ -72,17 +70,8 @@ def answer_objection(
     """Written answer to an OVERRIDABLE objection. HARD objections cannot be answered (E-DEC-005)."""
 
     def action() -> ObjectionView:
-        answered = services.answer_objection(user, case_id, objection_id, body.answer_text)
-        services.record_audit(
-            AuditEntry(
-                AuditAction.OBJECTION_ANSWERED,
-                request_id,
-                user.user_id,
-                case_id,
-                subject_ref=objection_id,
-            )
-        )
-        return answered
+        # audited by the services layer, in the same transaction as the change
+        return services.answer_objection(user, case_id, objection_id, body.answer_text, request_id)
 
     fingerprint = idem.fingerprint("POST answer", case_id, objection_id, body.model_dump_json())
     return idem.run(f"{user.user_id}:answer:{case_id}", idem_key, fingerprint, "E-API-003", action)

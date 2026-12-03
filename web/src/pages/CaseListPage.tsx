@@ -5,7 +5,7 @@ import type { CaseListResponse } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { formatInr } from "../lib/formatInr";
+import { formatInrOrDash } from "../lib/formatInr";
 
 type State = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: CaseListResponse };
 
@@ -55,11 +55,11 @@ export function CaseListPage() {
                 <td>
                   <Link to={`/cases/${encodeURIComponent(item.case_id)}`}>{item.case_id}</Link>
                 </td>
-                <td>{item.applicant_label}</td>
+                <td>{item.applicant_label ?? "—"}</td>
                 <td>
                   <StatusChip status={item.status} />
                 </td>
-                <td className="num">{formatInr(item.requested_amount_paise)}</td>
+                <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
                 <td>{new Date(item.updated_at).toLocaleString("en-IN")}</td>
               </tr>
             ))}

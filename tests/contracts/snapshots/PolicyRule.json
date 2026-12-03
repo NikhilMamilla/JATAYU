@@ -1,0 +1,64 @@
+{
+  "$defs": {
+    "RuleKind": {
+      "description": "A policy rule's severity class: HARD rules fail-closed on UNKNOWN; SOFT ones do not.",
+      "enum": [
+        "HARD",
+        "SOFT"
+      ],
+      "title": "RuleKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One versioned lending-policy rule. Producer: Saket's policy file loader. Consumer: the\npolicy engine, `PolicyEnginePort`.",
+  "properties": {
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/RuleKind"
+    },
+    "params": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Params",
+      "type": "object"
+    },
+    "rule_id": {
+      "minLength": 1,
+      "title": "Rule Id",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "rule_id",
+    "version",
+    "kind",
+    "description"
+  ],
+  "title": "PolicyRule",
+  "type": "object"
+}

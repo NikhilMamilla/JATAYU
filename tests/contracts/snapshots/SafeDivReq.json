@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "denominator": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Denominator"
+    },
+    "formula_id": {
+      "const": "SAFE_DIV",
+      "default": "SAFE_DIV",
+      "title": "Formula Id",
+      "type": "string"
+    },
+    "numerator": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Numerator"
+    },
+    "places": {
+      "minimum": 0,
+      "title": "Places",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "numerator",
+    "denominator",
+    "places"
+  ],
+  "title": "SafeDivReq",
+  "type": "object"
+}

@@ -19,7 +19,7 @@ from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.documents import Document
-from saakshya.contracts.enums import CaseStatus, ObjectionStatus
+from saakshya.contracts.enums import AgentName, BlockerClass, CaseStatus, ObjectionStatus, Severity
 from saakshya.contracts.ids import CaseId, ObjectionId
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.ports import Clock
@@ -148,6 +148,214 @@ def start_run(
             actor_user_id=actor_user_id,
             case_id=case_id,
             run_no=next_run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+class PolicyHashMismatchError(ValueError):
+    """Raised when `begin_run` is called with a `policy_hash` that differs from the one
+    already pinned for this run (failure_modes.md row 5) — fail closed rather than silently
+    re-pin and evaluate against a different policy bundle than the run started with."""
+
+
+class StaleRunError(ValueError):
+    """Raised by `begin_run`/`reach_human_gate`/`fail_run` when `(case_id, run_no)` is no
+    longer the case's live run — a late or duplicate worker replaying a stale job after the
+    case has already moved on (a human decision was made, a newer run started, or the run
+    itself already finished). The guard runs before any write, inside the same transaction, so
+    nothing is written and no audit event is appended when this is raised. Carries `case_id`,
+    `run_no` and the status actually found, for the caller's own logging
+    (`orchestrator.worker`'s SUPERSEDED path)."""
+
+    def __init__(self, message: str, *, case_id: CaseId, run_no: int, status: CaseStatus) -> None:
+        super().__init__(message)
+        self.case_id = case_id
+        self.run_no = run_no
+        self.status = status
+
+
+_LIVE_RUN_STATUSES: dict[str, tuple[CaseStatus, ...]] = {
+    # begin_run also accepts an idempotent replay once the run is already RUNNING; the other
+    # two only ever run once a run is genuinely in progress.
+    "begin_run": (CaseStatus.QUEUED, CaseStatus.RUNNING),
+    "reach_human_gate": (CaseStatus.RUNNING,),
+    "fail_run": (CaseStatus.RUNNING,),
+}
+
+
+def _guard_live_run(fn_name: str, case: CaseRecord, run_no: int) -> None:
+    """Raise `StaleRunError` unless `case.status` is one of `fn_name`'s allowed statuses AND
+    `case.current_run_no` is exactly `run_no` — the one check every run-transition function
+    below runs first, before any write."""
+    if case.status not in _LIVE_RUN_STATUSES[fn_name] or case.current_run_no != run_no:
+        raise StaleRunError(
+            f"{fn_name} refused for case {case.case_id!r} run {run_no}: case is "
+            f"{case.status.value} at run {case.current_run_no!r}",
+            case_id=case.case_id,
+            run_no=run_no,
+            status=case.status,
+        )
+
+
+def begin_run(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    run_no: int,
+    *,
+    policy_hash: str,
+    request_id: str,
+) -> CaseRecord:
+    """The orchestrator's first act on a claimed job (W1-09): pin this run's `policy_hash`
+    (D14) the first time it is called for this run, mark the run `RUNNING`, and move the case
+    to `CaseStatus.RUNNING`. Idempotent on the same `policy_hash`; raises
+    `PolicyHashMismatchError` on a different one — a run is pinned to exactly one policy
+    bundle hash for its whole lifetime, never silently re-pinned. Raises `StaleRunError` (no
+    write) for a case that is not `QUEUED`/`RUNNING`, or for a `run_no` that is not the case's
+    current run."""
+    at = clock.now()
+    with db.transaction(conn):
+        case = cases.get_case(conn, case_id)
+        if case is None:
+            raise ValueError(f"no such case: {case_id!r}")
+        _guard_live_run("begin_run", case, run_no)
+        existing = cases.get_run(conn, case_id, run_no)
+        if existing is not None and existing.policy_hash is not None:
+            if existing.policy_hash != policy_hash:
+                raise PolicyHashMismatchError(
+                    f"run {run_no} of case {case_id!r} is pinned to policy_hash "
+                    f"{existing.policy_hash!r}, not {policy_hash!r}"
+                )
+        else:
+            cases.update_run_status(
+                conn,
+                case_id=case_id,
+                run_no=run_no,
+                status="RUNNING",
+                at=at,
+                policy_hash=policy_hash,
+            )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.RUNNING, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.CASE_STATUS_CHANGED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def reach_human_gate(
+    conn: sqlite3.Connection, clock: Clock, case_id: CaseId, run_no: int, *, request_id: str
+) -> CaseRecord:
+    """The graph's terminal, successful outcome (W1-09 brief): move the case to
+    `AWAITING_APPROVAL` and mark the run `SUCCEEDED`. The orchestrator never creates a ledger
+    draft or calls `finalize_decision` itself — this is as far as a run goes without a human.
+    Raises `StaleRunError` (no write) unless the case is `RUNNING` at exactly this `run_no` AND
+    the run row itself is still `RUNNING` — a late or duplicate worker's call for a run that
+    has already finished, or that the case has moved past, is refused rather than resurrecting
+    an already-decided case (DECISIONS_LOG, 2026-12-03)."""
+    at = clock.now()
+    with db.transaction(conn):
+        case = cases.get_case(conn, case_id)
+        if case is None:
+            raise ValueError(f"no such case: {case_id!r}")
+        _guard_live_run("reach_human_gate", case, run_no)
+        run = cases.get_run(conn, case_id, run_no)
+        if run is None or run.status != "RUNNING":
+            raise StaleRunError(
+                f"reach_human_gate refused for case {case_id!r} run {run_no}: run status is "
+                f"{run.status if run is not None else 'MISSING'!r}",
+                case_id=case_id,
+                run_no=run_no,
+                status=case.status,
+            )
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="SUCCEEDED", at=at, finished=True
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.AWAITING_APPROVAL, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_COMPLETED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def fail_run(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    run_no: int,
+    *,
+    failed_agent: AgentName,
+    request_id: str,
+) -> CaseRecord:
+    """A node reported `AgentStatus.FAILED` (architecture.md line 167's `guarded()`): write the
+    HARD `AGENT_FAILED` objection (D8 — a failed agent is never answerable away), mark the run
+    `FAILED`, and move the case to `CaseStatus.AGENT_FAILED`. `objection_id` is derived only
+    from `(case_id, run_no, failed_agent)`, so a retried call while the run is still genuinely
+    `RUNNING` is idempotent (`AgentWriter`/`insert_objection`'s own idempotency on the record's
+    id); a call after the run has already finished (including an earlier `fail_run` for the
+    same run) raises `StaleRunError` (no write) instead, under the same guard as
+    `reach_human_gate`."""
+    at = clock.now()
+    with db.transaction(conn):
+        case = cases.get_case(conn, case_id)
+        if case is None:
+            raise ValueError(f"no such case: {case_id!r}")
+        _guard_live_run("fail_run", case, run_no)
+        run = cases.get_run(conn, case_id, run_no)
+        if run is None or run.status != "RUNNING":
+            raise StaleRunError(
+                f"fail_run refused for case {case_id!r} run {run_no}: run status is "
+                f"{run.status if run is not None else 'MISSING'!r}",
+                case_id=case_id,
+                run_no=run_no,
+                status=case.status,
+            )
+        objections.insert_objection(
+            conn,
+            case_id,
+            run_no,
+            Objection(
+                objection_id=f"OBJ-AGENT-FAILED-{case_id}-{run_no}-{failed_agent.value}",
+                code="AGENT_FAILED",
+                severity=Severity.CRITICAL,
+                blocker_class=BlockerClass.HARD,
+                owner_agent=failed_agent,
+                raised_by=AgentName.ORCHESTRATOR,
+                summary=f"{failed_agent.value} agent failed during run {run_no}",
+                status=ObjectionStatus.OPEN,
+            ),
+            at=at,
+        )
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="FAILED", at=at, finished=True
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.AGENT_FAILED, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_FAILED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            subject_ref=failed_agent.value,
             request_id=request_id,
             at=at,
         )

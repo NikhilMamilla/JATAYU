@@ -18,6 +18,7 @@
         "type": "object"
       },
       "AuditAction": {
+        "description": "Every action the audit log may record (CCR-004 item 6 table plus system actions).",
         "enum": [
           "AUTH_LOGIN_SUCCEEDED",
           "AUTH_LOGIN_FAILED",
@@ -25,10 +26,17 @@
           "AUTH_LOGOUT",
           "CASE_CREATED",
           "RUN_STARTED",
+          "RUN_COMPLETED",
+          "RUN_FAILED",
+          "CASE_STATUS_CHANGED",
+          "DOCUMENT_REGISTERED",
+          "LEDGER_DRAFT_CREATED",
           "OBJECTION_ANSWERED",
           "DECISION_ACCEPTED",
           "DECISION_REFUSED",
-          "AUDIT_CHAIN_VERIFIED"
+          "AUDIT_CHAIN_VERIFIED",
+          "JOB_REQUEUED",
+          "JOB_ABANDONED"
         ],
         "title": "AuditAction",
         "type": "string"
@@ -87,7 +95,7 @@
             "type": "string"
           },
           "seq": {
-            "minimum": 1.0,
+            "minimum": 0.0,
             "title": "Seq",
             "type": "integer"
           },
@@ -184,6 +192,7 @@
         "type": "object"
       },
       "BlockerClass": {
+        "description": "Whether an objection can ever be cleared by an answer (OVERRIDABLE) or only superseded\nby a re-run that no longer raises it (HARD).",
         "enum": [
           "HARD",
           "OVERRIDABLE"
@@ -297,6 +306,13 @@
             "title": "Cam Version No",
             "type": "integer"
           },
+          "deleted_count": {
+            "default": 0,
+            "description": "sentences removed for insufficient evidence",
+            "minimum": 0.0,
+            "title": "Deleted Count",
+            "type": "integer"
+          },
           "limitations": {
             "items": {
               "type": "string"
@@ -325,9 +341,18 @@
         "additionalProperties": false,
         "properties": {
           "applicant_label": {
-            "maxLength": 2000,
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the services layer cannot read it yet (store: request #5)",
             "title": "Applicant Label",
-            "type": "string",
             "x-untrusted": true
           },
           "case_id": {
@@ -345,8 +370,15 @@
             "type": "string"
           },
           "created_by": {
-            "title": "Created By",
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Created By"
           },
           "current_run_no": {
             "anyOf": [
@@ -361,10 +393,18 @@
             "title": "Current Run No"
           },
           "requested_amount_paise": {
-            "maximum": 1000000000000000.0,
-            "minimum": 0.0,
-            "title": "Requested Amount Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "from the parsed loan application; null until one exists",
+            "title": "Requested Amount Paise"
           },
           "status": {
             "$ref": "#/components/schemas/CaseStatus"
@@ -388,14 +428,11 @@
         },
         "required": [
           "case_id",
-          "applicant_label",
           "status",
           "case_version",
-          "requested_amount_paise",
           "updated_at",
           "synthetic",
           "created_at",
-          "created_by",
           "status_history"
         ],
         "title": "CaseDetail",
@@ -443,14 +480,19 @@
         "type": "object"
       },
       "CaseStatus": {
+        "description": "Lifecycle status of a case.",
         "enum": [
           "DRAFT",
-          "ANALYSING",
-          "AWAITING_REVIEW",
-          "SENT_BACK",
+          "UPLOADED",
+          "QUEUED",
+          "RUNNING",
+          "INTERRUPTED",
+          "NEEDS_DOCS",
+          "AGENT_FAILED",
+          "AWAITING_APPROVAL",
           "APPROVED",
           "REJECTED",
-          "FAILED"
+          "SENT_BACK"
         ],
         "title": "CaseStatus",
         "type": "string"
@@ -459,9 +501,18 @@
         "additionalProperties": false,
         "properties": {
           "applicant_label": {
-            "maxLength": 2000,
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the services layer cannot read it yet (store: request #5)",
             "title": "Applicant Label",
-            "type": "string",
             "x-untrusted": true
           },
           "case_id": {
@@ -486,10 +537,18 @@
             "title": "Current Run No"
           },
           "requested_amount_paise": {
-            "maximum": 1000000000000000.0,
-            "minimum": 0.0,
-            "title": "Requested Amount Paise",
-            "type": "integer"
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "from the parsed loan application; null until one exists",
+            "title": "Requested Amount Paise"
           },
           "status": {
             "$ref": "#/components/schemas/CaseStatus"
@@ -506,10 +565,8 @@
         },
         "required": [
           "case_id",
-          "applicant_label",
           "status",
           "case_version",
-          "requested_amount_paise",
           "updated_at",
           "synthetic"
         ],
@@ -518,28 +575,23 @@
       },
       "CreateCaseRequest": {
         "additionalProperties": false,
+        "description": "The requested amount is not part of case creation: it comes from the parsed loan application\n(`store.lifecycle.create_case` takes the applicant name only).",
         "properties": {
           "applicant_label": {
             "maxLength": 120,
             "minLength": 1,
             "title": "Applicant Label",
             "type": "string"
-          },
-          "requested_amount_paise": {
-            "exclusiveMinimum": 0.0,
-            "maximum": 1000000000000000.0,
-            "title": "Requested Amount Paise",
-            "type": "integer"
           }
         },
         "required": [
-          "applicant_label",
-          "requested_amount_paise"
+          "applicant_label"
         ],
         "title": "CreateCaseRequest",
         "type": "object"
       },
       "DecisionKind": {
+        "description": "The officer's final decision on a case.",
         "enum": [
           "APPROVE",
           "REJECT",
@@ -956,10 +1008,11 @@
         "type": "object"
       },
       "ObjectionStatus": {
+        "description": "Lifecycle status of a Challenger objection.",
         "enum": [
           "OPEN",
-          "ANSWERED",
-          "CLEARED"
+          "CLEARED",
+          "SUPERSEDED"
         ],
         "title": "ObjectionStatus",
         "type": "string"
@@ -1026,6 +1079,17 @@
             "title": "Owner Agent",
             "type": "string"
           },
+          "raised_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Raised By"
+          },
           "severity": {
             "$ref": "#/components/schemas/Severity"
           },
@@ -1053,6 +1117,7 @@
         "type": "object"
       },
       "PolicyOutcome": {
+        "description": "Same values as the contract's `PolicyOutcome` literal (PASS / FAIL / UNKNOWN).",
         "enum": [
           "PASS",
           "FAIL",
@@ -1250,6 +1315,7 @@
         "type": "object"
       },
       "Role": {
+        "description": "Human-user role for authorization.",
         "enum": [
           "officer",
           "analyst",
@@ -1289,6 +1355,7 @@
         "type": "object"
       },
       "Severity": {
+        "description": "Finding/objection/message severity, highest first when sorted by this enum's declaration order.",
         "enum": [
           "INFO",
           "LOW",

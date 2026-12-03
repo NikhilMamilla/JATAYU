@@ -128,6 +128,16 @@ def finalize_decision(
                         f"idempotency_key {request.idempotency_key!r} was already used with "
                         "a different payload"
                     )
+            elif decisions_repo.get_for_run(conn, request.case_id, request.run_no) is not None:
+                # A late or duplicate worker can resurrect an already-decided case back to
+                # AWAITING_APPROVAL (DECISIONS_LOG, 2026-12-03) — `store.lifecycle`'s own
+                # transition guards now refuse that resurrection at the source, but this check
+                # is the second, independent backstop: a run that already has ANY decision
+                # never gets a second one, even if the case's surface state looks fresh again.
+                refusal_code = "E-DEC-001"
+                refusal_message = (
+                    f"case {request.case_id!r} run {request.run_no} already has a decision"
+                )
             else:
                 # 3. Freshness: status, case_version, run_no, proposal_hash, cam_hash.
                 case = cases.get_case(conn, request.case_id)

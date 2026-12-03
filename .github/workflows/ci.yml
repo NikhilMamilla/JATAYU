@@ -24,6 +24,9 @@ jobs:
         run: docker compose -f docker/docker-compose.yml run --rm dev python scripts/doctor.py --check
       - name: Lint, types, architecture, unit tests
         run: docker compose -f docker/docker-compose.yml run --rm dev make check
+      - name: Contract JSON-schema snapshots (non-blocking until the v1.0 freeze, W1-06)
+        continue-on-error: true
+        run: docker compose -f docker/docker-compose.yml run --rm dev make test-contract-snapshot
       - name: Build web image
         run: docker compose -f docker/docker-compose.yml build web
       - name: Web typecheck and tests

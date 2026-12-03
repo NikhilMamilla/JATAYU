@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "depreciation_paise": {
+      "minimum": 0,
+      "title": "Depreciation Paise",
+      "type": "integer"
+    },
+    "finance_cost_paise": {
+      "minimum": 0,
+      "title": "Finance Cost Paise",
+      "type": "integer"
+    },
+    "formula_id": {
+      "const": "DSCR",
+      "default": "DSCR",
+      "title": "Formula Id",
+      "type": "string"
+    },
+    "principal_repayment_paise": {
+      "minimum": 0,
+      "title": "Principal Repayment Paise",
+      "type": "integer"
+    },
+    "profit_after_tax_paise": {
+      "title": "Profit After Tax Paise",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "profit_after_tax_paise",
+    "depreciation_paise",
+    "finance_cost_paise",
+    "principal_repayment_paise"
+  ],
+  "title": "DscrReq",
+  "type": "object"
+}

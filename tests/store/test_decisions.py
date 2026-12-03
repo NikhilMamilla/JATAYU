@@ -334,6 +334,92 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
         )
 
 
+def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_state(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Part 2 of the approval-invariant hole fix: once a run has a decision, a second request
+    for the SAME run is refused even if it is built against a state that looks fresh (a
+    different idempotency key, and — simulating a late worker's resurrection — the case moved
+    back to AWAITING_APPROVAL with a bumped case_version matching the new request)."""
+    _seed_ready_case(conn, clock)
+    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    with db.transaction(conn):
+        cases.update_case_status(
+            conn,
+            case_id=_CASE_ID,
+            status=CaseStatus.AWAITING_APPROVAL,
+            current_run_no=1,
+            at=clock.now(),
+        )
+    resurrected = cases.get_case(conn, _CASE_ID)
+    assert resurrected is not None
+    with pytest.raises(StaleApprovalError):
+        finalize_decision(
+            conn,
+            clock,
+            _request(
+                kind=DecisionKind.REJECT,
+                case_version=resurrected.case_version,
+                reason_text="changed my mind",
+                idempotency_key="idem-key-second-attempt",
+            ),
+            actor_user_id="officer-1",
+            request_id="req-2",
+        )
+    assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 1
+
+
+def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    first = finalize_decision(
+        conn,
+        clock,
+        _request(kind=DecisionKind.SEND_BACK, reason_text="needs more docs"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+    )
+    assert first.kind == DecisionKind.SEND_BACK
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None
+    with db.transaction(conn):
+        cases.update_case_status(
+            conn,
+            case_id=_CASE_ID,
+            status=CaseStatus.AWAITING_APPROVAL,
+            current_run_no=2,
+            at=clock.now(),
+        )
+        proposals.insert_proposal(
+            conn,
+            _proposal(run_no=2, proposal_hash=_PROPOSAL_HASH).model_copy(
+                update={"proposal_id": "PROP-DEC-RUN2"}
+            ),
+            at=clock.now(),
+        )
+        cam_versions.insert_cam_version(
+            conn,
+            _cam_version(run_no=2, cam_hash=_CAM_HASH).model_copy(
+                update={"cam_id": "CAM-DEC-RUN2"}
+            ),
+            at=clock.now(),
+        )
+    ready = cases.get_case(conn, _CASE_ID)
+    assert ready is not None
+    second = finalize_decision(
+        conn,
+        clock,
+        _request(
+            run_no=2, case_version=ready.case_version, idempotency_key="idem-key-run-2-decision"
+        ),
+        actor_user_id="officer-1",
+        request_id="req-2",
+    )
+    assert second.kind == DecisionKind.APPROVE
+    assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 2
+
+
 def test_reject_leaves_ledger_as_draft(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock)
     decision = finalize_decision(
@@ -376,6 +462,11 @@ def test_audit_rollback_on_write_phase_failure(
 
 
 def test_concurrent_approval_exactly_one_wins() -> None:
+    """12 workers race to decide the same run with 12 distinct idempotency keys (so none of
+    them replay each other's result): exactly 1 decision is accepted, the other 11 are
+    refused — `BEGIN IMMEDIATE` serialises the 12 transactions, and `get_for_run`'s
+    second-decision check (plus migration 0004's `UNIQUE` index as a backstop) refuses every
+    attempt after the first to actually commit."""
     with tempfile.TemporaryDirectory() as tmp:
         path = str(Path(tmp) / "concurrent.sqlite3")
         conn_a = db.connect_and_migrate(path, busy_timeout_ms=5000)
@@ -383,6 +474,7 @@ def test_concurrent_approval_exactly_one_wins() -> None:
         conn_a.close()
 
         results: list[object] = []
+        workers = [f"w{i}" for i in range(12)]
 
         def _attempt(worker: str) -> None:
             conn = db.connect(path, busy_timeout_ms=5000)
@@ -400,14 +492,13 @@ def test_concurrent_approval_exactly_one_wins() -> None:
             finally:
                 conn.close()
 
-        t1 = threading.Thread(target=_attempt, args=("a",))
-        t2 = threading.Thread(target=_attempt, args=("b",))
-        t1.start()
-        t2.start()
-        t1.join()
-        t2.join()
+        threads = [threading.Thread(target=_attempt, args=(worker,)) for worker in workers]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
 
         decisions = [r for r in results if isinstance(r, Decision)]
         errors = [r for r in results if isinstance(r, Exception)]
         assert len(decisions) == 1
-        assert len(errors) == 1
+        assert len(errors) == 11

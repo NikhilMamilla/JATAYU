@@ -1,5 +1,5 @@
 # Rishith module status (API, web UI, credit-risk scoring, setup/demo docs)
-Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" only with evidence.
+Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" only with evidence.
 
 | Item | Status | Evidence / note |
 |---|---|---|
@@ -13,15 +13,19 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | `/api/v1/health`, `/api/v1/ready`, OpenAPI + `/docs` in dev only | DONE (1 Dec) | live container checked |
 | OpenAPI snapshot + no-disbursal wording test | DONE (1 Dec) | `tests/api/snapshots/openapi.json`, T-API-26/27 |
 | Login, me, logout (bcrypt cost 13, HS256, lockout, jti revocation, role re-read per request) | DONE (1 Dec) | `api/auth.py`, `api/routers/auth.py`; T-AUTH-01..24; live container: login + /auth/me OK |
-| Dev services: 3 synthetic cases (A clean, B circular trading, C hidden instruction), random dev passwords | STUB (DEV ONLY, by design) | `api/dev_services.py`; mimics E-DEC-001/002 for demo only; replaced by the lifecycle adapter in Week 2 |
-| Cases list/detail, review packet | DONE on dev services (1 Dec) | `api/routers/cases.py`; T-API-30..37, 42; live container: 3 cases listed |
-| Create case, start run | STUB-backed (1 Dec) | T-API-38..41; no worker in dev, run stays ANALYSING |
-| Answer objection, decision (binding values, blocking, idempotency) | STUB-backed (1 Dec) | `api/routers/decisions.py`; T-API-50..62 |
-| Audit list, audit verify | DONE on dev chain (1 Dec) | `api/routers/audit.py`; T-API-70..73 |
-| API tests (1 Dec) | DONE | `tests/api/`: 114 passed, 0 failed, 0 skipped; coverage `saakshya.api` 96% (branch); `make check` 117 passed |
-| Real wiring to Nikhil's lifecycle functions and store | PLANNED (Week 2) | needs lifecycle signatures (api_design.md section 11) |
+| Dev services: 3 synthetic cases (A clean, B circular trading, C hidden instruction), random dev passwords | STUB (DEV ONLY, by design), kept | `api/dev_services.py`; only with `SAAKSHYA_ENV=dev` + `SAAKSHYA_DEMO_DATA=1`, refuses to start otherwise; follows contract statuses since 3 Dec (QUEUED, AWAITING_APPROVAL, CLEARED); mimics E-DEC-001/002/006/007 for demo only |
+| API on contract enums; write audits in the services layer | DONE (3 Dec, `e74affe`) | API uses `contracts` CaseStatus/ObjectionStatus/Role/...; create/start/answer audit inside the services (no double audit with the store); create takes the applicant label only; snapshot + `schema.d.ts` regenerated; UI labels for all 11 statuses |
+| `LifecycleServices`: the real `Services` over `store.lifecycle` | DONE (3 Dec, `ac13cf2`) | `api/lifecycle_services.py`; `SAAKSHYA_SERVICES=store` + `SAAKSHYA_DB_PATH`; any env, no demo data needed; decisions go through `finalize_decision` |
+| Real-store tests | DONE (3 Dec) | `tests/api/test_lifecycle_services.py` T-API-90..107 (22 tests) on a real SQLite file: login; one job per run, second start 409; E-DEC-001, E-DEC-002, E-DEC-004 (store's own), E-DEC-005, E-DEC-007; analyst 403 at API and store; idempotent replay from the store; ledger row only via `finalize_decision`; audit chain verifies; nothing named disburse. ASSUMPTION: a TEST ONLY helper stands in for the worker (proposal, CAM, objections, AWAITING_APPROVAL) |
+| Live check on the real store | DONE (3 Dec) | api container with `SAAKSHYA_SERVICES=store`: `/ready` ok, dev users created once, officer login, analyst creates a case (DRAFT, synthetic), case list shows it |
+| Cases list/detail, review packet | DONE on both services (3 Dec) | real store: applicant label null, status history = creation + current only, filter/count by paging (request #5a/b/e) |
+| Create case, start run | DONE on the store (3 Dec) | start_run enqueues one job, status QUEUED; no worker yet, so a case stays QUEUED outside tests |
+| Answer objection, decision (binding values, blocking, idempotency) | DONE on the store (3 Dec) | `finalize_decision` decides; router maps refusals (T-API-80/81) |
+| Audit list, audit verify | DONE on the store (3 Dec) | store hash chain; action filter and count done in the adapter (request #5f) |
+| API tests (3 Dec) | DONE | `make check` 1175 passed (incl. `tests/api` T-API-90..107); web: vitest 48 passed / 8 files, `tsc` clean |
+| Requests to Nikhil #5 (store reads/guards) and #6 (`.env.example`) | OPEN (3 Dec) | `REQUESTS_TO_NIKHIL.md`; nothing blocked, each removes an adapter workaround |
 | General rate limiting (E-API-004), refresh tokens, CSP for static UI | PLANNED | api_design.md section 6 |
-| Requests to Nikhil (compose env, CODEOWNERS, app.yaml) | OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md`; compose workaround documented |
+| Requests to Nikhil #1-#4 (compose env, CODEOWNERS, app.yaml, web checks) | #1, #4 DONE; #2 applied (one new line asked); #3 OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md` |
 | Web design note (incl. decision-screen rules, token decision, a11y) | DONE (1 Dec) | `docs/architecture/web/web_design.md` |
 | Web dependencies recorded (versions, licences, dates, >= 14 days old) | DONE (1 Dec) | `docs/architecture/web/web_dependencies.md`; `npm audit`: 0 vulnerabilities |
 | React shell: login, protected routes, case list, case detail + review summary, synthetic banner, API health footer | DONE (1 Dec) | `web/src/`; `package-lock.json` committed; via the proxy: login + 3 cases (curl, R2) |
@@ -39,8 +43,8 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | `ScoreResult` -> contracts `RiskAssessment` adapter | DONE (2 Dec, against contracts 0.2.2) | `kernel/scoring/adapter.py`; T-SCR-90..98 (grades A-E, INCONCLUSIVE, caps + finding ids, JSON round trip, hash pinned / mismatch refused, contract validators); recheck at the v1.0 freeze |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
 | Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
-| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec) | `credit_risk_design.md` section 8; 12 facts sourced, 1 NO SOURCE (history months), 2 ambiguous (DPD thresholds), 1 ambiguous (BANK_TO_GST period) |
-| CCR-004 addendum A (A1-A9) for the v1.0 freeze | DONE (2 Dec), due to Nikhil Fri 4 Dec 12:00 | CCR-004 section 12; MUST: A1 history months, A2 DPD thresholds, A3 `field_ev_ids` keys |
+| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec), updated 3 Dec with the CCR-001 decisions | `credit_risk_design.md` section 8; history months, DPD 30+/90+, report kind, KYC subject, evidence keys now "source defined, PENDING contracts 0.2.3"; BANK_TO_GST period still ambiguous (A6 PENDING) |
+| CCR-004 addendum A (A1-A9) | A1-A5 ACCEPTED (3 Dec, land in contracts 0.2.3); A6-A9 PENDING (Nikhil's supplement, Fri 4 Dec 12:00) | CCR-004 section 12.1 |
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | STUB, DONE (2 Dec, contracts 0.2.2) | `agents/credit_risk/agent.py` (`IS_STUB = True`); T-CR-01..06: AgentOutput schema round trip, nothing fabricated, no port touched (incl. `ctx.llm`); recheck after v1.0 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
@@ -48,7 +52,8 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
 | `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
 | Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot added (headless Chrome 158); member lines PENDING |
-| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md`; rerun on fixtures v0 PENDING (not published) |
+| R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md` |
+| R4 rerun on Nikhil's synthetic scenarios A, B, B-single, C (seed 1) | DONE (3 Dec) | `spikes/rishith/r4_synthetic_rerun.py`, `spike_verdicts.md`; strict pass: all INCONCLUSIVE (no fraud detector: Fraud agent STUB); with ASSUMPTION stand-ins A = A, C = A (identical facts to A, instruction reaches no fact), B and B-single INCONCLUSIVE (bank-only bundles, 60 % data); bands not tuned; request #7 |
 | R2 browser confirmation | DONE (1 Dec) | Chrome 158.0.8127.37 headless via DevTools: login, 3 cases, proxy, case B blocked, case C text-only, HMR 218 ms without reload, sign-out; `spike_verdicts.md` |
 | Week-1 report | DRAFT 1 (1 Dec); final Sun 6 Dec | `docs/architecture/api/WEEK1_REPORT.md` |
 
@@ -60,9 +65,10 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 ## Decisions still owed by Nikhil: defaults in use (ASSUMPTION until he answers)
 | Item | ASSUMPTION used |
 |---|---|
-| Lifecycle function signatures (sync/async; one `get_review_packet` or several reads) | keep the dev-services `Services` interface; wire in Week 2 |
+| Lifecycle function signatures | ANSWERED: synchronous, one `get_review_packet` (store merged 2 Dec); wired 3 Dec |
 | Owner of lockout counters | API in-memory for the PoC |
-| Writer of login/logout audit events | a store function `record_audit` called by the API |
+| Writer of login/logout audit events | ANSWERED: `lifecycle.audit_auth_event`, called through `record_audit` |
+| Answering an objection does not bump `case_version` in the store | adapter follows the store; question in request #5 |
 | New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
 | Analysts may start a run | yes |
 | Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1-#4 OPEN; workarounds documented |
@@ -75,12 +81,14 @@ Last updated: Tue 1 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 - R-3: run tests only inside the dev container (Python 3.12); on Python 3.13 the OpenAPI snapshot test fails because the
   422 reason phrase changed. Noted in `tests/api/test_openapi_contract.py`; SETUP troubleshooting (PLANNED).
 - R-4: web checks are not in `make check` or CI: request #4 to Nikhil.
-- The decision probes test the DEV stand-in for the store: they prove the API contract, not the real approval guarantee
-  (that comes from Nikhil's store transaction when the lifecycle is wired in Week 2). STUB labels stay.
+- The decision probes in `test_decisions.py` test the DEV stand-in: they prove the API contract only. Since 3 Dec the real
+  guarantee is tested through the API in `test_lifecycle_services.py` (store transaction, `finalize_decision`). The worker
+  is still simulated there (TEST ONLY helper), so no test yet covers a run the real worker completed.
 
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
+| 2026-12-03 | Step 2 (Nikhil's Thu plan): contract enums + audits in services (`e74affe`), `LifecycleServices` + 22 real-SQLite tests (`ac13cf2`), docs and requests #5/#6 | this PR (PR-A) |
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
 | 2026-12-02 | contracts 0.2.2 + store merged into `integration` (PR #13, `a449ae8`); synced (fast-forward). Per Nikhil: API mirrors E-DEC-006/007 (and E-DEC-002 = any open objection), decision router maps `store.decisions` refusals to catalogue codes, DEV mimic follows the store's order; `Objection.raised_by` needs no change (the API builds no contract `Objection`) | this PR |
 | 2026-12-02 | contracts v0.1 merged into `integration` (PR #7, `2bcf6c5`); branch synced on Nikhil's request (`c8fd3c4`), `make check` 798 passed; gap list written | `c8fd3c4` (sync merge) |

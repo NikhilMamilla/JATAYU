@@ -3,9 +3,11 @@ of the orchestrator (NIKHIL_WEEK01_MASTER.md 10.1 `harness.py`, 14). -->
 
 # Writing an agent against contracts v0.2
 
-This describes how to write one agent function and test it today, without waiting on the
-orchestrator (`src/saakshya/orchestrator/` is still a scaffold — see `STATUS.md`). Everything
-below already exists and is tested: `contracts.ports`, `contracts.agent_io`,
+This describes how to write one agent function and test it today. `src/saakshya/orchestrator/`
+is no longer a scaffold — the W1-09 walking skeleton (`graph.py`/`registry.py`/`worker.py`)
+builds exactly the `AgentContext`/`AgentInput` shown below per node, see `STATUS.md` — but
+building and testing your agent still never requires running the orchestrator: everything below
+already exists and is tested: `contracts.ports`, `contracts.agent_io`,
 `store.agent_writer.StoreAgentWriter`, `store.case_reader.StoreCaseReader`.
 
 ## The shape every agent has
@@ -25,7 +27,9 @@ master spec but is not yet implemented or testable, since the registry itself do
 `AgentInput` carries `case_id`, `run_id`, `run_no`, `agent`, `correlation_id`, `policy_hash`,
 `inputs_ref`, `budget`, `attempt` (`contracts/agent_io.py`). Your agent reads from `ctx`, not
 from any other source; it never calls `datetime.now()` or touches the filesystem/network
-itself (that is `ctx.clock`/`ctx.llm`'s job).
+itself (that is `ctx.clock`/`ctx.llm`'s job). In a real run (W1-09), `policy_hash` is
+`orchestrator.graph.PROVISIONAL_POLICY_HASH` for every node, not a real pinned policy bundle —
+no `kernel/policy`/`config/policy/` exists yet to pin one.
 
 ## `AgentContext`'s fields
 
@@ -40,8 +44,11 @@ itself (that is `ctx.clock`/`ctx.llm`'s job).
 | `formulas` | `FormulaPort` | Pure numeric calculations (`calc(request) -> FormulaResult`) |
 | `policy` | `PolicyEnginePort` | Evaluate a `PolicyBundle` against facts |
 
-In a real run the orchestrator (W1-09) builds this `AgentContext` per node. Until then, build
-one yourself in a test with the store's own implementations:
+In a real run the orchestrator (W1-09, `orchestrator/graph.py`'s `_make_agent_node`) builds
+this `AgentContext` per node, with `formulas`/`policy` set to `orchestrator.ports_stub`'s
+"not wired yet" placeholders (they raise if an agent ever actually calls them — none does so
+far). To test your agent without the orchestrator, build one yourself the same way, with the
+store's own implementations:
 
 ```python
 from saakshya.contracts.enums import AgentName
@@ -91,16 +98,20 @@ finding written in a previous run is invisible to it. `proposals()` is not part 
 
 ## The contract gate and the objection gate
 
-Both are orchestrator concepts (`guarded.py`, `objection_gate.py`, master 10.1) and **are not
-built yet** — `src/saakshya/orchestrator/` is still a scaffold. What exists today instead:
+The contract gate is built (`orchestrator/guarded.py`, W1-09); the objection gate is not. Master
+10.1 names both.
 
-- The "contract gate" your agent gets for free is `AgentOutput` itself: if you build an invalid
-  one (e.g. a `risk_assessment` on a non-`CREDIT_RISK` output), pydantic raises at construction,
-  before anything is written anywhere.
-- The "objection gate" (routing an agent back on an `OPEN`/`HARD` objection, capped by
-  `config/app.yaml`'s `graph.max_reroutes_to_fraud`/`max_challenger_rounds`) has no code path
-  yet. `store.lifecycle.answer_objection` exists and enforces that a `HARD` objection can never
-  be cleared by an answer, but nothing automatically re-routes a case to the owning agent.
+- The contract gate: `AgentOutput` validation itself (pydantic raises at construction on an
+  invalid output, e.g. a `risk_assessment` on a non-`CREDIT_RISK` output) PLUS
+  `guarded.call_agent`, which catches any exception an agent raises (including that
+  `ValidationError`) and turns it into a synthesised `FAILED` `AgentOutput`, which the graph
+  then routes to `store.lifecycle.fail_run` (a HARD `AGENT_FAILED` objection; architecture.md
+  line 167).
+- The objection gate (routing an agent back on an `OPEN`/`HARD` objection, capped by
+  `config/app.yaml`'s `graph.max_reroutes_to_fraud`/`max_challenger_rounds`) still has no code
+  path. `store.lifecycle.answer_objection` exists and enforces that a `HARD` objection can never
+  be cleared by an answer, but nothing automatically re-routes a case to the owning agent — the
+  W1-09 graph runs each node exactly once, in a straight line, never a loop.
 
 ## A minimal worked example
 

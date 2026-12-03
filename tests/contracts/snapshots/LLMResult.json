@@ -1,0 +1,71 @@
+{
+  "$defs": {
+    "LLMCallRecord": {
+      "additionalProperties": false,
+      "description": "One LLM call made during an agent run, for cost/replay accounting. No exact field list is\ngiven anywhere in the architecture or master prompt beyond naming this type; these fields\nare the minimal set the project's own stated goals require (deterministic replay via pinned\nmodel digests, token/cost accounting) \u2014 PROVISIONAL, logged in DECISIONS_LOG 2026-12-01.",
+      "properties": {
+        "duration_ms": {
+          "minimum": 0,
+          "title": "Duration Ms",
+          "type": "integer"
+        },
+        "model_digest": {
+          "minLength": 1,
+          "title": "Model Digest",
+          "type": "string"
+        },
+        "prompt_id": {
+          "minLength": 1,
+          "title": "Prompt Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tokens_in": {
+          "minimum": 0,
+          "title": "Tokens In",
+          "type": "integer"
+        },
+        "tokens_out": {
+          "minimum": 0,
+          "title": "Tokens Out",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "prompt_id",
+        "model_digest",
+        "tokens_in",
+        "tokens_out",
+        "duration_ms"
+      ],
+      "title": "LLMCallRecord",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The result of one `LLMPort.generate_text` call. No field list is given anywhere beyond\nthe method's name and return type (master.md 7.2 #20); this is a minimal, PROVISIONAL\nimplementation pairing the generated text with its accounting record, logged in\nDECISIONS_LOG 2026-12-01.",
+  "properties": {
+    "call": {
+      "$ref": "#/$defs/LLMCallRecord"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "text": {
+      "title": "Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "text",
+    "call"
+  ],
+  "title": "LLMResult",
+  "type": "object"
+}

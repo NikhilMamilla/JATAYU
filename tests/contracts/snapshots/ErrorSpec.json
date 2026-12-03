@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "description": "One error code's static metadata. Producer: this module (static). Consumer: API error\nresponses.",
+  "properties": {
+    "code": {
+      "pattern": "^E-[A-Z]{2,4}-\\d{3}$",
+      "title": "Code",
+      "type": "string"
+    },
+    "http_status": {
+      "maximum": 599,
+      "minimum": 400,
+      "title": "Http Status",
+      "type": "integer"
+    },
+    "message_key": {
+      "minLength": 1,
+      "title": "Message Key",
+      "type": "string"
+    },
+    "retryable": {
+      "title": "Retryable",
+      "type": "boolean"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "code",
+    "http_status",
+    "retryable",
+    "message_key"
+  ],
+  "title": "ErrorSpec",
+  "type": "object"
+}

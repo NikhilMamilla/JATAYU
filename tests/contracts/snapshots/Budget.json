@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "description": "A bound on one agent run's resource use. architecture.md 5.7.",
+  "properties": {
+    "max_llm_calls": {
+      "minimum": 0,
+      "title": "Max Llm Calls",
+      "type": "integer"
+    },
+    "max_tokens": {
+      "minimum": 0,
+      "title": "Max Tokens",
+      "type": "integer"
+    },
+    "max_wall_s": {
+      "minimum": 0,
+      "title": "Max Wall S",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "max_tokens",
+    "max_llm_calls",
+    "max_wall_s"
+  ],
+  "title": "Budget",
+  "type": "object"
+}
