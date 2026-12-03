@@ -204,7 +204,10 @@ class LifecycleServices:
         return self._detail(conn, record)
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
-        """Enqueues a job; the worker runs the agents. The status check is the API's (request #5)."""
+        """Enqueues a job; the worker runs the agents. The pre-check below is only a precise
+        error before the store is touched; `store.lifecycle.start_run`'s own transaction-scoped
+        `RunNotStartableError` (request 5d) is what actually closes the race between two
+        concurrent calls."""
         conn = self._conn()
         current = lifecycle.get_status(conn, case_id)
         if current is None:
@@ -220,6 +223,8 @@ class LifecycleServices:
                 actor_user_id=actor.user_id,
                 max_job_attempts=self._max_job_attempts,
             )
+        except lifecycle.RunNotStartableError as exc:
+            raise ApiError("E-API-008", {"status": current.status.value}) from exc
         except ValueError as exc:  # the case vanished between the check and the transaction
             raise ApiError("E-API-005") from exc
         if record.current_run_no is None:  # pragma: no cover - start_run always sets it

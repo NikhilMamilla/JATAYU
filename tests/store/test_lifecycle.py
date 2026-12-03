@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import sqlite3
+import tempfile
+import threading
+from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamSentence, CamVersion
+from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import DecisionRequest
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import AgentName as _AgentName
@@ -69,13 +73,101 @@ def test_start_run_creates_run_and_sets_queued(conn: sqlite3.Connection, clock: 
     updated = lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
     assert updated.status.value == "QUEUED"
     assert updated.current_run_no == 1
-    second = lifecycle.start_run(conn, clock, case.case_id, request_id="req-3")
-    assert second.current_run_no == 2
 
 
 def test_start_run_unknown_case_raises(conn: sqlite3.Connection, clock: FakeClock) -> None:
     with pytest.raises(ValueError, match="no such case"):
         lifecycle.start_run(conn, clock, "CASE-DOES-NOT-EXIST", request_id="req-1")
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        CaseStatus.QUEUED,
+        CaseStatus.RUNNING,
+        CaseStatus.AWAITING_APPROVAL,
+        CaseStatus.APPROVED,
+        CaseStatus.REJECTED,
+    ],
+)
+def test_start_run_refuses_a_non_startable_status(
+    conn: sqlite3.Connection, clock: FakeClock, status: CaseStatus
+) -> None:
+    """Request 5d: `start_run` must refuse any status not in `RUN_STARTABLE` (DRAFT, UPLOADED,
+    SENT_BACK, AGENT_FAILED, NEEDS_DOCS, INTERRUPTED), checked inside its own transaction."""
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Run Co", created_by="user-1", request_id="req-1"
+    )
+    with db.transaction(conn):
+        cases_repo.update_case_status(
+            conn, case_id=case.case_id, status=status, current_run_no=None, at=clock.now()
+        )
+    with pytest.raises(lifecycle.RunNotStartableError):
+        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        CaseStatus.DRAFT,
+        CaseStatus.UPLOADED,
+        CaseStatus.SENT_BACK,
+        CaseStatus.AGENT_FAILED,
+        CaseStatus.NEEDS_DOCS,
+        CaseStatus.INTERRUPTED,
+    ],
+)
+def test_start_run_allows_every_run_startable_status(
+    conn: sqlite3.Connection, clock: FakeClock, status: CaseStatus
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Run Co", created_by="user-1", request_id="req-1"
+    )
+    with db.transaction(conn):
+        cases_repo.update_case_status(
+            conn, case_id=case.case_id, status=status, current_run_no=None, at=clock.now()
+        )
+    updated = lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    assert updated.status.value == "QUEUED"
+
+
+def test_start_run_concurrent_calls_exactly_one_wins() -> None:
+    """Request 5d's race case: 8 threads call `start_run` for the same DRAFT case at once.
+    `BEGIN IMMEDIATE` serialises them, so exactly 1 sees DRAFT and succeeds; the other 7 see
+    QUEUED (once the first commits) and raise `RunNotStartableError` — never two `RUN` rows."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = str(Path(tmp) / "start_run_race.sqlite3")
+        conn_a = db.connect_and_migrate(path, busy_timeout_ms=5000)
+        case = lifecycle.create_case(
+            conn_a, FakeClock(), applicant_name="Race Co", created_by="user-1", request_id="req-1"
+        )
+        conn_a.close()
+
+        results: list[object] = []
+
+        def _attempt(worker: str) -> None:
+            conn = db.connect(path, busy_timeout_ms=5000)
+            try:
+                record = lifecycle.start_run(
+                    conn, FakeClock(), case.case_id, request_id=f"req-{worker}"
+                )
+                results.append(record)
+            except Exception as exc:
+                results.append(exc)
+            finally:
+                conn.close()
+
+        workers = [f"w{i}" for i in range(8)]
+        threads = [threading.Thread(target=_attempt, args=(w,)) for w in workers]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+
+        successes = [r for r in results if isinstance(r, CaseRecord)]
+        errors = [r for r in results if isinstance(r, lifecycle.RunNotStartableError)]
+        assert len(successes) == 1
+        assert len(errors) == 7
 
 
 def test_list_cases_returns_created_cases(conn: sqlite3.Connection, clock: FakeClock) -> None:

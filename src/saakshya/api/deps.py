@@ -176,8 +176,11 @@ RUN_STARTABLE: frozenset[CaseStatus] = frozenset(
         CaseStatus.INTERRUPTED,
     }
 )
-"""API convenience check (both services layers): a run may only start from these statuses. `store.lifecycle.start_run`
-has no state guard of its own yet (REQUESTS_TO_NIKHIL.md request #5), so this is the only check today."""
+"""API pre-check (both services layers): a run may only start from these statuses, so the API can
+give a precise error before touching the store. `store.lifecycle.start_run` enforces the same set
+authoritatively inside its own transaction (request 5d) — this is a convenience, not the only
+check; kept as its own literal here rather than imported, so `api.deps` (used by the store-free
+`dev_services`) stays independent of `saakshya.store`."""
 
 DECISION_STATUS: Mapping[DecisionKind, CaseStatus] = {
     DecisionKind.APPROVE: CaseStatus.APPROVED,
