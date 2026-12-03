@@ -145,11 +145,26 @@ finding text, objection answers) carry `x-untrusted: true` in the OpenAPI schema
 `<script>` text so the UI test can prove it renders as text (T-API-36). Evidence excerpts (Hansika, Week 2) must be length-limited.
 
 ## 8. Services protocol (`api/deps.py`)
-`is_ready`, `get_user_by_username`, `get_user_by_id`, `record_audit`, `list_cases`, `get_case`, `get_review_packet`, `create_case`,
-`start_run`, `answer_objection`, `submit_decision` (audits accept and refuse itself, as the store must do it in the same
-transaction), `list_audit`, `verify_audit_chain`. Implementations raise `ApiError(code)` for expected refusals. FastAPI dependencies
-provide the services (503 when none), the current user, the clock, the request id and the client IP. Week 2: an adapter over
-Nikhil's lifecycle functions and repositories implements this protocol; routers do not change.
+`is_ready`, `get_user_by_username`, `get_user_by_id`, `record_audit` (login, logout and verify events only), `list_cases`,
+`get_case`, `get_review_packet`, `create_case`, `start_run`, `answer_objection`, `submit_decision`, `list_audit`,
+`verify_audit_chain`. The four writes audit themselves, in the same transaction as the change (the store does this; the dev
+stand-in mimics it), so the routers never write audit for them. Implementations raise `ApiError(code)` for expected refusals;
+`store.decisions` refusals pass through and `routers/decisions.py` maps them. FastAPI dependencies provide the services (503
+when none), the current user, the clock, the request id and the client IP.
+
+Two implementations (updated Thu 3 Dec):
+| `SAAKSHYA_SERVICES` | Class | Where allowed | Data |
+|---|---|---|---|
+| `store` | `lifecycle_services.LifecycleServices` (real) | any env; needs `SAAKSHYA_DB_PATH` | the SQLite store via `store.lifecycle` |
+| `dev` (also implied by `SAAKSHYA_DEMO_DATA=1`) | `dev_services.DevServices` (DEV ONLY STUB) | `SAAKSHYA_ENV=dev` only, else refuses to start | 3 synthetic in-memory cases |
+| unset | none | any | data endpoints 503 |
+
+Adapter mapping (`LifecycleServices`): `create_case` -> `lifecycle.create_case`; `start_run` -> `lifecycle.start_run` (enqueues
+one job; the API never runs agents); `get_review_packet` -> `lifecycle.get_review_packet`; `answer_objection` ->
+`lifecycle.answer_objection` after checking through `StoreCaseReader` that the objection belongs to this case's current run;
+`submit_decision` -> `lifecycle.submit_decision` -> `store.decisions.finalize_decision`; `record_audit` ->
+`lifecycle.audit_auth_event`; `verify_audit_chain` -> `lifecycle.verify_audit_chain`. Gaps the adapter fills by itself until the
+store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 
 ## 9. Failure table
 | # | Cause | Detection | Response | Audit / log | Test |
@@ -180,7 +195,7 @@ Nikhil's lifecycle functions and repositories implements this protocol; routers 
 | 22c | Approve after an answered OVERRIDABLE objection, no reason | answered objections | 409 E-DEC-007 | DECISION_REFUSED | T-API-63 |
 | 22d | The real store refuses (any `store.decisions` error) | router mapping | catalogue code, store message never shown | store audits | T-API-80/81 |
 | 23 | Officer tries to answer a HARD objection | class check | 409 E-DEC-005 | - | T-API-55 |
-| 24 | Answer makes earlier screens stale | case_version++ | later approve on old view -> E-DEC-001 | OBJECTION_ANSWERED | T-API-56 |
+| 24 | Answer makes earlier screens stale | DEV stand-in: case_version++; the store does NOT bump case_version on an answer (question in request #5) | DEV: later approve on old view -> E-DEC-001; store: approve on old view is checked by E-DEC-007 (reason required after a cleared objection) | OBJECTION_ANSWERED | T-API-56 (DEV), T-API-95 (store) |
 | 25 | Reject / send back without a reason | services check | 422 E-API-002 | DECISION_REFUSED | T-API-54 |
 | 26 | Double click on Approve (same key) | idempotency store | original result, one decision | one DECISION_ACCEPTED | T-API-58 |
 | 27 | Same key, different decision | fingerprint | 409 E-DEC-004 | - | T-API-58 |
@@ -209,12 +224,15 @@ Files: `test_app_skeleton.py` (T-API-01..25), `test_openapi_contract.py` (T-API-
 Result on 1 Dec: 114 passed in `tests/api` (coverage `saakshya.api` 96%), part of `make check` 323 passed. Re-checked against the
 code on 1 Dec (review follow-up): the catalogue, auth design, envelope, idempotency and security rows describe what exists;
 the only claim without a test is failure row 7 (per-IP lockout). Not yet covered: end-to-end login timing through HTTP; a real concurrency race
-(store-level, Nikhil); the adapter to Nikhil's lifecycle functions (Week 2).
+(store-level, Nikhil).
+Added Thu 3 Dec: `test_lifecycle_services.py` (T-API-90..107) runs the API on `LifecycleServices` over a real SQLite file. The
+worker does not exist yet, so a TEST ONLY helper writes the proposal, CAM, objections and AWAITING_APPROVAL through the store
+repositories; everything else goes through HTTP and `store.lifecycle`.
 
 ## 11. Open questions for Nikhil
-1. Lifecycle signatures and whether they are sync or async; one `get_review_packet` read or several repository reads?
+1. ANSWERED (2 Dec, store merged): lifecycle functions are synchronous; one `get_review_packet` read.
 2. Users repository: does the store own the lockout counters (Stage 3) or does the API keep them in memory for the PoC?
-3. Who writes login/logout audit events: a store function the API calls (assumed: `record_audit`) or a lifecycle function?
+3. ANSWERED (2 Dec): `lifecycle.audit_auth_event` writes login/logout/verify events; the API calls it through `record_audit`.
 4. New codes `E-API-008` (state conflict) and `E-DEC-005` (objection not answerable): accept into the catalogue?
 5. Compose: pass `SAAKSHYA_AUTH_SECRET` and `SAAKSHYA_DEMO_DATA` to the `api` service (REQUESTS_TO_NIKHIL #1). Until then,
    demo mode starts with `docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api`

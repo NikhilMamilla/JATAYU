@@ -41,7 +41,9 @@ def test_t_api_31_list_returns_the_three_synthetic_cases(h: Harness) -> None:
     assert body["total"] == 3
     assert body["synthetic"] is True
     assert all(c["synthetic"] for c in body["items"])
-    assert all(isinstance(c["requested_amount_paise"], int) for c in body["items"])
+    assert all(
+        isinstance(c["requested_amount_paise"], int) for c in body["items"]
+    )  # DEV demo cases
 
 
 def test_t_api_32_list_filter_and_pagination(h: Harness) -> None:
@@ -64,12 +66,14 @@ def test_t_api_33_bad_list_params(h: Harness, params: dict[str, object]) -> None
 def test_t_api_34_case_detail_and_unknown_case(h: Harness) -> None:
     headers = h.bearer(h.login("analyst1"))
     detail = h.client.get(f"{CASES}/CASE-A001", headers=headers).json()
-    assert detail["status"] == "AWAITING_REVIEW"
+    assert detail["status"] == "AWAITING_APPROVAL"
     assert [s["status"] for s in detail["status_history"]] == [
         "DRAFT",
-        "ANALYSING",
-        "AWAITING_REVIEW",
+        "QUEUED",
+        "RUNNING",
+        "AWAITING_APPROVAL",
     ]
+    assert detail["case_version"] == 4
     assert _err(h.client.get(f"{CASES}/CASE-ZZZ", headers=headers))["code"] == "E-API-005"
     assert h.client.get(f"{CASES}/bad%20id!", headers=headers).status_code == 422
 
@@ -110,7 +114,7 @@ def test_t_api_37_untrusted_fields_are_marked_in_openapi(h: Harness) -> None:
 
 def test_t_api_38_create_case_requires_idempotency_key(h: Harness) -> None:
     headers = h.bearer(h.login("analyst1"))
-    body = {"applicant_label": "SYNTHETIC D", "requested_amount_paise": 5_000_000}
+    body = {"applicant_label": "SYNTHETIC D"}
     assert _err(h.client.post(CASES, json=body, headers=headers))["code"] == "E-API-007"
     bad = {**headers, "Idempotency-Key": "short"}
     assert _err(h.client.post(CASES, json=body, headers=bad))["code"] == "E-API-002"
@@ -118,15 +122,13 @@ def test_t_api_38_create_case_requires_idempotency_key(h: Harness) -> None:
 
 def test_t_api_39_create_case_is_idempotent(h: Harness) -> None:
     headers = h.as_user("analyst1")
-    body = {"applicant_label": "SYNTHETIC D", "requested_amount_paise": 5_000_000}
+    body = {"applicant_label": "SYNTHETIC D"}
     first = h.client.post(CASES, json=body, headers=headers)
     again = h.client.post(CASES, json=body, headers=headers)
     assert first.status_code == again.status_code == 201
     assert first.json()["case_id"] == again.json()["case_id"]
     assert first.json()["status"] == "DRAFT"
-    changed = h.client.post(
-        CASES, json={**body, "requested_amount_paise": 6_000_000}, headers=headers
-    )
+    changed = h.client.post(CASES, json={"applicant_label": "SYNTHETIC E"}, headers=headers)
     assert changed.status_code == 409
     assert _err(changed)["code"] == "E-API-003"
     events, _ = h.services.list_audit(None, AuditAction.CASE_CREATED, 0, 10)
@@ -136,11 +138,13 @@ def test_t_api_39_create_case_is_idempotent(h: Harness) -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        {"applicant_label": "", "requested_amount_paise": 1},
-        {"applicant_label": "X", "requested_amount_paise": 0},
-        {"applicant_label": "X", "requested_amount_paise": 1.5},
-        {"applicant_label": "X", "requested_amount_paise": 10**16},
-        {"applicant_label": "X" * 121, "requested_amount_paise": 1},
+        {"applicant_label": ""},
+        {"applicant_label": "X" * 121},
+        {
+            "applicant_label": "X",
+            "requested_amount_paise": 1,
+        },  # not part of creation (extra=forbid)
+        {},
     ],
 )
 def test_t_api_40_create_case_validation(h: Harness, body: dict[str, object]) -> None:
@@ -151,14 +155,14 @@ def test_t_api_40_create_case_validation(h: Harness, body: dict[str, object]) ->
 
 def test_t_api_41_start_run_on_new_case_then_not_again(h: Harness) -> None:
     headers = h.as_user("analyst1")
-    case_id = h.client.post(
-        CASES, json={"applicant_label": "SYNTHETIC D", "requested_amount_paise": 1}, headers=headers
-    ).json()["case_id"]
+    case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC D"}, headers=headers).json()[
+        "case_id"
+    ]
     run_headers = {**headers, "Idempotency-Key": str(uuid.uuid4())}
     run = h.client.post(f"{CASES}/{case_id}/runs", headers=run_headers)
     assert run.status_code == 202
     assert run.json()["run_no"] == 1
-    assert run.json()["status"] == "ANALYSING"
+    assert run.json()["status"] == "QUEUED"
     replay = h.client.post(f"{CASES}/{case_id}/runs", headers=run_headers)
     assert replay.json() == run.json()
     again = h.client.post(
@@ -170,9 +174,9 @@ def test_t_api_41_start_run_on_new_case_then_not_again(h: Harness) -> None:
 
 def test_t_api_42_review_packet_for_case_without_one(h: Harness) -> None:
     headers = h.as_user("analyst1")
-    case_id = h.client.post(
-        CASES, json={"applicant_label": "SYNTHETIC D", "requested_amount_paise": 1}, headers=headers
-    ).json()["case_id"]
+    case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC D"}, headers=headers).json()[
+        "case_id"
+    ]
     resp = h.client.get(f"{CASES}/{case_id}/review", headers=headers)
     assert resp.status_code == 409
     assert _err(resp)["code"] == "E-API-008"
