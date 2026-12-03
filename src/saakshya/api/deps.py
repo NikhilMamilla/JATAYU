@@ -17,7 +17,7 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Protocol, Self, TypeVar, cast
+from typing import Annotated, Literal, Protocol, Self, TypeVar, cast
 
 from fastapi import Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
@@ -69,6 +69,12 @@ class ApiSettings(BaseModel):
     bcrypt_cost: int = Field(default=13, ge=4, le=31)  # spike R1: 13 = ~374 ms on Rishith's laptop
     idempotency_ttl_hours: int = Field(default=24, gt=0)
     idempotency_max_entries: int = Field(default=10_000, gt=0)
+    # Which services back the API when create_app() is not given one explicitly:
+    #   "none"  - nothing configured: data endpoints answer 503 (fail closed)
+    #   "dev"   - DEV ONLY in-memory stand-in (requires SAAKSHYA_ENV=dev and SAAKSHYA_DEMO_DATA=1)
+    #   "store" - the real store (`store.lifecycle`) on the SQLite file `database_path`; allowed in any env
+    services_backend: Literal["none", "dev", "store"] = "none"
+    database_path: str | None = Field(default=None, min_length=1)
 
     @property
     def is_dev(self) -> bool:
@@ -78,6 +84,16 @@ class ApiSettings(BaseModel):
     def _check(self) -> Self:
         if self.demo_data and not self.is_dev:
             raise ValueError("SAAKSHYA_DEMO_DATA=1 is only allowed with SAAKSHYA_ENV=dev")
+        if self.services_backend == "dev" and not (self.is_dev and self.demo_data):
+            raise ValueError(
+                "the DEV ONLY services need SAAKSHYA_ENV=dev and SAAKSHYA_DEMO_DATA=1; outside dev use the store"
+            )
+        if self.demo_data and self.services_backend == "store":
+            raise ValueError(
+                "SAAKSHYA_DEMO_DATA=1 and SAAKSHYA_SERVICES=store are mutually exclusive"
+            )
+        if self.services_backend == "store" and not self.database_path:
+            raise ValueError("SAAKSHYA_SERVICES=store needs SAAKSHYA_DB_PATH (an SQLite file path)")
         if self.page_size_default > self.page_size_max:
             raise ValueError("page_size_default must not exceed page_size_max")
         if (
@@ -89,16 +105,25 @@ class ApiSettings(BaseModel):
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> ApiSettings:
-        """Read SAAKSHYA_ENV, SAAKSHYA_DEMO_DATA and SAAKSHYA_AUTH_SECRET. Raises ValueError on bad values."""
+        """Read SAAKSHYA_ENV, SAAKSHYA_DEMO_DATA, SAAKSHYA_AUTH_SECRET, SAAKSHYA_SERVICES and SAAKSHYA_DB_PATH.
+        SAAKSHYA_SERVICES defaults to "dev" when demo data is on, otherwise "none". Raises ValueError on bad values."""
         env = os.environ if environ is None else environ
         demo_flag = env.get("SAAKSHYA_DEMO_DATA", "0").strip()
         if demo_flag not in ("", "0", "1"):
             raise ValueError("SAAKSHYA_DEMO_DATA must be 0 or 1")
+        backend = env.get("SAAKSHYA_SERVICES", "").strip() or (
+            "dev" if demo_flag == "1" else "none"
+        )
+        if backend not in ("none", "dev", "store"):
+            raise ValueError("SAAKSHYA_SERVICES must be none, dev or store")
         secret = env.get("SAAKSHYA_AUTH_SECRET", "").strip()
+        db_path = env.get("SAAKSHYA_DB_PATH", "").strip()
         return cls(
             env=env.get("SAAKSHYA_ENV", _DEFAULT_ENV).strip() or _DEFAULT_ENV,
             demo_data=demo_flag == "1",
             auth_secret=SecretStr(secret) if secret else None,
+            services_backend=backend,  # type: ignore[arg-type]
+            database_path=db_path or None,
         )
 
 
@@ -159,7 +184,9 @@ class Services(Protocol):
 
     def get_user_by_id(self, user_id: str) -> UserRecord | None: ...
 
-    def record_audit(self, entry: AuditEntry) -> None: ...
+    def record_audit(self, entry: AuditEntry) -> None:
+        """Only for events no state change carries: login success/failure/lockout, logout, audit verification."""
+        ...
 
     def list_cases(
         self, status: CaseStatus | None, offset: int, limit: int
@@ -169,12 +196,20 @@ class Services(Protocol):
 
     def get_review_packet(self, case_id: str) -> ReviewPacket | None: ...
 
-    def create_case(self, actor: AuthenticatedUser, request: CreateCaseRequest) -> CaseDetail: ...
+    # Writes audit themselves, in the same transaction as the change (the store does; the dev stand-in mimics it).
+    def create_case(
+        self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
+    ) -> CaseDetail: ...
 
-    def start_run(self, actor: AuthenticatedUser, case_id: str) -> RunStarted: ...
+    def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted: ...
 
     def answer_objection(
-        self, actor: AuthenticatedUser, case_id: str, objection_id: str, answer_text: str
+        self,
+        actor: AuthenticatedUser,
+        case_id: str,
+        objection_id: str,
+        answer_text: str,
+        request_id: str,
     ) -> ObjectionView: ...
 
     def submit_decision(

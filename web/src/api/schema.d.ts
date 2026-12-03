@@ -261,9 +261,10 @@ export interface components {
         };
         /**
          * AuditAction
+         * @description Every action the audit log may record (CCR-004 item 6 table plus system actions).
          * @enum {string}
          */
-        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED";
+        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED";
         /** AuditEventView */
         AuditEventView: {
             action: components["schemas"]["AuditAction"];
@@ -309,6 +310,8 @@ export interface components {
         };
         /**
          * BlockerClass
+         * @description Whether an objection can ever be cleared by an answer (OVERRIDABLE) or only superseded
+         *     by a re-run that no longer raises it (HARD).
          * @enum {string}
          */
         BlockerClass: "HARD" | "OVERRIDABLE";
@@ -353,6 +356,12 @@ export interface components {
             cam_hash: string;
             /** Cam Version No */
             cam_version_no: number;
+            /**
+             * Deleted Count
+             * @description sentences removed for insufficient evidence
+             * @default 0
+             */
+            deleted_count: number;
             /** Limitations */
             limitations: string[];
             /** Sentences */
@@ -360,8 +369,11 @@ export interface components {
         };
         /** CaseDetail */
         CaseDetail: {
-            /** Applicant Label */
-            applicant_label: string;
+            /**
+             * Applicant Label
+             * @description null when the services layer cannot read it yet (store: request #5)
+             */
+            applicant_label?: string | null;
             /** Case Id */
             case_id: string;
             /** Case Version */
@@ -372,11 +384,14 @@ export interface components {
              */
             created_at: string;
             /** Created By */
-            created_by: string;
+            created_by?: string | null;
             /** Current Run No */
             current_run_no?: number | null;
-            /** Requested Amount Paise */
-            requested_amount_paise: number;
+            /**
+             * Requested Amount Paise
+             * @description from the parsed loan application; null until one exists
+             */
+            requested_amount_paise?: number | null;
             status: components["schemas"]["CaseStatus"];
             /** Status History */
             status_history: components["schemas"]["StatusChange"][];
@@ -406,21 +421,28 @@ export interface components {
         };
         /**
          * CaseStatus
+         * @description Lifecycle status of a case.
          * @enum {string}
          */
-        CaseStatus: "DRAFT" | "ANALYSING" | "AWAITING_REVIEW" | "SENT_BACK" | "APPROVED" | "REJECTED" | "FAILED";
+        CaseStatus: "DRAFT" | "UPLOADED" | "QUEUED" | "RUNNING" | "INTERRUPTED" | "NEEDS_DOCS" | "AGENT_FAILED" | "AWAITING_APPROVAL" | "APPROVED" | "REJECTED" | "SENT_BACK";
         /** CaseSummary */
         CaseSummary: {
-            /** Applicant Label */
-            applicant_label: string;
+            /**
+             * Applicant Label
+             * @description null when the services layer cannot read it yet (store: request #5)
+             */
+            applicant_label?: string | null;
             /** Case Id */
             case_id: string;
             /** Case Version */
             case_version: number;
             /** Current Run No */
             current_run_no?: number | null;
-            /** Requested Amount Paise */
-            requested_amount_paise: number;
+            /**
+             * Requested Amount Paise
+             * @description from the parsed loan application; null until one exists
+             */
+            requested_amount_paise?: number | null;
             status: components["schemas"]["CaseStatus"];
             /** Synthetic */
             synthetic: boolean;
@@ -430,15 +452,18 @@ export interface components {
              */
             updated_at: string;
         };
-        /** CreateCaseRequest */
+        /**
+         * CreateCaseRequest
+         * @description The requested amount is not part of case creation: it comes from the parsed loan application
+         *     (`store.lifecycle.create_case` takes the applicant name only).
+         */
         CreateCaseRequest: {
             /** Applicant Label */
             applicant_label: string;
-            /** Requested Amount Paise */
-            requested_amount_paise: number;
         };
         /**
          * DecisionKind
+         * @description The officer's final decision on a case.
          * @enum {string}
          */
         DecisionKind: "APPROVE" | "REJECT" | "SEND_BACK";
@@ -597,9 +622,10 @@ export interface components {
         };
         /**
          * ObjectionStatus
+         * @description Lifecycle status of a Challenger objection.
          * @enum {string}
          */
-        ObjectionStatus: "OPEN" | "ANSWERED" | "CLEARED";
+        ObjectionStatus: "OPEN" | "CLEARED" | "SUPERSEDED";
         /** ObjectionView */
         ObjectionView: {
             /** Answer Text */
@@ -617,6 +643,8 @@ export interface components {
             objection_id: string;
             /** Owner Agent */
             owner_agent: string;
+            /** Raised By */
+            raised_by?: string | null;
             severity: components["schemas"]["Severity"];
             status: components["schemas"]["ObjectionStatus"];
             /** Text */
@@ -624,6 +652,7 @@ export interface components {
         };
         /**
          * PolicyOutcome
+         * @description Same values as the contract's `PolicyOutcome` literal (PASS / FAIL / UNKNOWN).
          * @enum {string}
          */
         PolicyOutcome: "PASS" | "FAIL" | "UNKNOWN";
@@ -695,6 +724,7 @@ export interface components {
         };
         /**
          * Role
+         * @description Human-user role for authorization.
          * @enum {string}
          */
         Role: "officer" | "analyst" | "admin";
@@ -710,6 +740,7 @@ export interface components {
         };
         /**
          * Severity
+         * @description Finding/objection/message severity, highest first when sorted by this enum's declaration order.
          * @enum {string}
          */
         Severity: "INFO" | "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";

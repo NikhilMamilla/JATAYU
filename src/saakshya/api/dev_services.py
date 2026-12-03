@@ -60,7 +60,17 @@ DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("admin1", Role.ADMIN),
 )
 _GENESIS_HASH = "0" * 64
-_RUN_STARTABLE = frozenset({CaseStatus.DRAFT, CaseStatus.SENT_BACK, CaseStatus.FAILED})
+_RUN_STARTABLE = frozenset(
+    {
+        CaseStatus.DRAFT,
+        CaseStatus.UPLOADED,
+        CaseStatus.SENT_BACK,
+        CaseStatus.AGENT_FAILED,
+        CaseStatus.NEEDS_DOCS,
+        CaseStatus.INTERRUPTED,
+    }
+)
+"""API convenience check shared with `lifecycle_services.py`: a run may only start from these statuses."""
 _DECISION_STATUS = {
     DecisionKind.APPROVE: CaseStatus.APPROVED,
     DecisionKind.REJECT: CaseStatus.REJECTED,
@@ -76,7 +86,7 @@ def _h(text: str) -> str:
 class _Case:
     case_id: str
     applicant_label: str
-    requested_amount_paise: int
+    requested_amount_paise: int | None
     status: CaseStatus
     case_version: int
     run_no: int | None
@@ -261,7 +271,9 @@ class DevServices:
                 synthetic=True,
             )
 
-    def create_case(self, actor: AuthenticatedUser, request: CreateCaseRequest) -> CaseDetail:
+    def create_case(
+        self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
+    ) -> CaseDetail:
         with self._lock:
             now = self.clock.now()
             case_id = f"CASE-N{self._next_case_no:03d}"
@@ -269,7 +281,7 @@ class DevServices:
             case = _Case(
                 case_id=case_id,
                 applicant_label=request.applicant_label,
-                requested_amount_paise=request.requested_amount_paise,
+                requested_amount_paise=None,  # comes from the parsed loan application, as in the store
                 status=CaseStatus.DRAFT,
                 case_version=1,
                 run_no=None,
@@ -279,17 +291,29 @@ class DevServices:
                 history=[StatusChange(status=CaseStatus.DRAFT, at=now)],
             )
             self.cases[case_id] = case
+            self.record_audit(
+                AuditEntry(AuditAction.CASE_CREATED, request_id, actor.user_id, case_id)
+            )
             return self._detail(case)
 
-    def start_run(self, actor: AuthenticatedUser, case_id: str) -> RunStarted:
-        """DEV: moves the case to ANALYSING; no worker runs in dev, so it stays there."""
+    def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
+        """DEV: moves the case to QUEUED (as the store does); no worker runs in dev, so it stays there."""
         with self._lock:
             case = self._case_or_404(case_id)
             if case.status not in _RUN_STARTABLE:
                 raise ApiError("E-API-008", {"status": case.status.value})
             case.run_no = (case.run_no or 0) + 1
             case.packet = None
-            self._set_status(case, CaseStatus.ANALYSING)
+            self._set_status(case, CaseStatus.QUEUED)
+            self.record_audit(
+                AuditEntry(
+                    AuditAction.RUN_STARTED,
+                    request_id,
+                    actor.user_id,
+                    case_id,
+                    subject_ref=f"run:{case.run_no}",
+                )
+            )
             return RunStarted(
                 case_id=case_id,
                 run_no=case.run_no,
@@ -298,11 +322,16 @@ class DevServices:
             )
 
     def answer_objection(
-        self, actor: AuthenticatedUser, case_id: str, objection_id: str, answer_text: str
+        self,
+        actor: AuthenticatedUser,
+        case_id: str,
+        objection_id: str,
+        answer_text: str,
+        request_id: str,
     ) -> ObjectionView:
         with self._lock:
             case = self._case_or_404(case_id)
-            if case.status != CaseStatus.AWAITING_REVIEW or case.packet is None:
+            if case.status != CaseStatus.AWAITING_APPROVAL or case.packet is None:
                 raise ApiError("E-API-008", {"status": case.status.value})
             objections = case.packet.objections
             index = next(
@@ -324,7 +353,7 @@ class DevServices:
                 )
             answered = objection.model_copy(
                 update={
-                    "status": ObjectionStatus.ANSWERED,
+                    "status": ObjectionStatus.CLEARED,  # the store's status for an answered OVERRIDABLE one
                     "answer_text": answer_text,
                     "answered_by": actor.user_id,
                     "answered_at": self.clock.now(),
@@ -333,6 +362,15 @@ class DevServices:
             objections[index] = answered
             case.case_version += 1  # any change makes earlier approvals stale (D7)
             case.updated_at = self.clock.now()
+            self.record_audit(
+                AuditEntry(
+                    AuditAction.OBJECTION_ANSWERED,
+                    request_id,
+                    actor.user_id,
+                    case_id,
+                    subject_ref=objection_id,
+                )
+            )
             return answered
 
     def submit_decision(
@@ -376,7 +414,11 @@ class DevServices:
         case = self._case_or_404(case_id)
         if actor.role not in (Role.OFFICER, Role.ADMIN):
             raise ApiError("E-DEC-003")
-        if case.status != CaseStatus.AWAITING_REVIEW or case.packet is None or case.run_no is None:
+        if (
+            case.status != CaseStatus.AWAITING_APPROVAL
+            or case.packet is None
+            or case.run_no is None
+        ):
             raise ApiError("E-API-008", {"status": case.status.value})
         current = {
             "case_version": str(case.case_version),
@@ -442,8 +484,7 @@ class DevServices:
         if hard_failed:
             raise ApiError("E-DEC-006", {"rules": ",".join(sorted(hard_failed))})
         cleared_overridable = any(
-            o.status in (ObjectionStatus.ANSWERED, ObjectionStatus.CLEARED)
-            and o.blocker_class == BlockerClass.OVERRIDABLE
+            o.status == ObjectionStatus.CLEARED and o.blocker_class == BlockerClass.OVERRIDABLE
             for o in packet.objections
         )
         if cleared_overridable and not body.reason_text.strip():
@@ -509,15 +550,16 @@ def _base_case(case_id: str, label: str, requested: int, now: datetime, packet: 
     created = now - timedelta(days=2)
     history = [
         StatusChange(status=CaseStatus.DRAFT, at=created),
-        StatusChange(status=CaseStatus.ANALYSING, at=created + timedelta(minutes=5)),
-        StatusChange(status=CaseStatus.AWAITING_REVIEW, at=created + timedelta(minutes=14)),
+        StatusChange(status=CaseStatus.QUEUED, at=created + timedelta(minutes=5)),
+        StatusChange(status=CaseStatus.RUNNING, at=created + timedelta(minutes=6)),
+        StatusChange(status=CaseStatus.AWAITING_APPROVAL, at=created + timedelta(minutes=14)),
     ]
     return _Case(
         case_id=case_id,
         applicant_label=label,
         requested_amount_paise=requested,
-        status=CaseStatus.AWAITING_REVIEW,
-        case_version=3,
+        status=CaseStatus.AWAITING_APPROVAL,
+        case_version=len(history),
         run_no=1,
         created_at=created,
         created_by="u-dev-seed",
