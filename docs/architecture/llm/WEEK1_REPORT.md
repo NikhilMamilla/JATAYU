@@ -27,7 +27,7 @@ Defects the tests found and I fixed: the repo's no-float test rejected my `float
 | S2 | 30/30 schema-valid (10 trials x 3 schemas, a different prompt per trial). 1/10 critiques cited an unknown evidence id; 2/18 CAM sentences failed the verifier. Latency about 34 s, 9 s, 3 s per call. Small sample. |
 | S3 | 2 distinct outputs in 10 runs (counts 9 and 1) at temperature 0. Not strictly deterministic on CPU; reproducibility must come from the cache. Cause [UNVERIFIED]. |
 | S4 | Server down: `ConnectionError`; missing model: `ollama.ResponseError` 404; timeout: `httpx.ReadTimeout`; `num_predict=1` and an over-long prompt: no exception, empty text. Input length must be checked locally. |
-| S5 | not written (only if time; hardening helpers tested offline, T-LLM-30..33). |
+| S5 | DONE (CPU only). 15 hostile inputs; delimiters intact 15/15; CAM prompt: 0 obeyed, all sentences passed the verifier; Challenger prompt: 8 flagged, of which 2 real obedience (1 caught by the unknown-id rule, 1 not caught: a number in objection text) and 6 echo. Design now requires text checks on LLM objection text. One run per attack, small model, heuristic markers. |
 | S6 | moved to Week 3 on Sathwik's GPU. |
 Models: candidate table with licences checked on 2026-12-02 is in `spike_ollama_verdict.md`. Dev pair is provisional; the large tier is not run here.
 
@@ -38,7 +38,7 @@ CCR-002 (pending). Needs Nikhil's explicit approval: item 5 (LLM-origin objectio
 Policy loader: duplicate keys, tags, anchors, aliases, floats, dates, NUL, non-UTF-8, oversize, rule-count limit, contradictory ranges, HARD with `on_unknown` not FAIL; evaluator: bool/float/NaN facts, lower-case enum bypass, off-by-one paise, UNKNOWN never PASS. Verifier: full-width and Arabic digits, fractions, Roman numerals, zero-width characters, look-alike letters, number words, currency, percent, dates, braces, markup, decision words, a crashing resolver.
 
 ## 7. Remaining work and Week 2 estimate
-Not done: Challenger `run` (waiting for one line in Nikhil's registry test), the Policy second pass and orchestrator wiring, S5 (45 minutes, only after the PR is open), the re-sync after the Sunday freeze. Week 2: Ollama client with HTTP timeouts, prompt registry, structured output plus one re-ask, real Policy and Structuring, Challenger checklist, claim builder and CAM Writer. The client and the CAM Writer are the largest items. Week 3 (Sathwik's GPU): S6, large tier, two models loaded, GPU determinism, model benchmark and digest pinning.
+Not done: Challenger `run` (waiting for one line in Nikhil's registry test), the Policy second pass and orchestrator wiring, the re-sync after the Sunday freeze. Week 2: Ollama client with HTTP timeouts, prompt registry, structured output plus one re-ask, real Policy and Structuring, Challenger checklist, claim builder and CAM Writer. The client and the CAM Writer are the largest items. Week 3 (Sathwik's GPU): S6, large tier, two models loaded, GPU determinism, model benchmark and digest pinning.
 
 ## 8. Risks and blockers
 CCR-002 decision pending. The policy numbers are invented and need confirmation. CPU speed makes live demos depend on the deterministic fallbacks. Determinism is not guaranteed even at temperature 0. None blocking. Waiting on Nikhil for CCR-002 and the registry-test line.
