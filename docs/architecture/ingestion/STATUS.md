@@ -43,8 +43,10 @@ Behaviour worth knowing:
 
 | Item | Status | Notes |
 |---|---|---|
-| Skeleton packages, `evidence_builder.py`, READMEs | PLANNED (Task 3, Thu 3 Dec) | |
-| Intake agent | PLANNED as a STUB (Task 3, Thu 3 Dec) | Real agent needs `ctx.ingest` (F-14) and the 0.2.3 finding codes; Week 2. |
+| Skeleton packages (`upload`, `classify`, `parsers/{bank,gst,itr,financials,kyc,bureau}`, `ocr`, `scan`, `normalize`) | DONE as skeleton; contents PLANNED (Week 2) | Each `__init__.py` states purpose, owner, layer, allowed imports, status and its 0.2.3 dependencies; `tests/ingestion/test_skeleton.py` checks every docstring. No code inside yet. |
+| `evidence_builder.py` | PLANNED (Week 2) | Five placeholder functions (P, T, R, F, S ids) that raise `NotImplementedError("PLANNED: ..., Week 2")` and never return an id; tested. Will call `contracts.ids.make_ev_id` only. |
+| READMEs: `tests/redteam/documents/`, `synthetic/renderers/`, `spikes/hansika/` | DONE (Thu 3 Dec 2026) | Each lists what is PLANNED there; nothing in those folders is implemented yet. |
+| Intake agent | PLANNED as a STUB, separate PR | Not in PR-2 (Nikhil, A4): `tests/orchestrator/test_registry.py` uses `AgentName.INTAKE` as its "no module yet" example, and Nikhil changes that test first. Until then the registry uses its generic fallback for Intake, and `test_skeleton.py` asserts no `agents/intake/agent.py` exists. Real agent: Week 2, needs `ctx.ingest` (F-14) and the 0.2.3 finding codes. |
 | Spikes S1, S3 | PLANNED (Fri 4 Dec) | P0. |
 | Spikes S2, S4 | PLANNED (Sat 5 Dec) | P1. Tesseract 5.3.0 is in the dev image, so S2 is not blocked. |
 | Spike S5 | PLANNED (P2) | May be deferred to Week 2 with a written reason. |
