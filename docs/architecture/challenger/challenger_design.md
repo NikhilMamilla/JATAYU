@@ -2,8 +2,10 @@
 
 > **SYNTHETIC.** Every policy number quoted in this document (limits, thresholds, rates, tenures, ratios, day counts) is an invented value from `config/policy/lending_policy_v1.yaml`. It is not any real lender's policy. Policy limits are enforced in code; the LLM never overrides a HARD rule.
 
-## 1. Proposed definition of CRITICAL (needs Nikhil's approval)
+## 1. Definition of CRITICAL (Approved by Nikhil, 3 Dec 2026)
 An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) a CRITICAL-severity Fraud finding with transaction evidence; (c) an agent with status `failed`, or `inconclusive` on a mandatory metric (DSCR, reconciliation); (d) KYC identity mismatch (already HARD by decision B3); (e) confirmed tamper or hidden-instruction signal that affects a cited number. Everything else is at most HIGH.
+
+**Condition set by Nikhil: the definition is a floor, not a ceiling.** Anything that makes `objection_blocks_approval` (`contracts/review.py`) true stays blocking regardless of the severity word on the objection. LLM-origin objections stay capped at MEDIUM and advisory (contracts 0.2.4, CCR-002 D5): they never block approval and never need an answer. Only deterministic (RULE-origin) objections block.
 
 ## 2. Layer 1: deterministic checklist (always runs; stable ids; ids double as objection codes)
 | id | trigger | severity | blocker | route to | must cite | test |
