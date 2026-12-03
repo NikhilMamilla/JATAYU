@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: 2 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-2 Dec 2026, ahead of the plan dates in the Due column.
+Last updated: 3 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-3 Dec 2026, ahead of the plan dates in the Due column.
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -29,6 +29,11 @@ Last updated: 2 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-2 
 | Week-1 presentation input | Mon 7 Dec (presentation 6/7 Dec) | DONE (2 Dec 2026) | `WEEK1_SLIDES.md` (3 proposed slides + Q&A); owner line added to slide 4 of `docs/weekly/slides/week1_slides.md`; `week1.pdf` not rebuilt (Rishith's build) |
 | Week-1 exit gate: `make doctor` | Mon 7 Dec | DONE (2 Dec 2026) | ALL PINNED PACKAGES MATCH |
 | Week 1 report | Sun 6 Dec | FINAL (2 Dec 2026) | `WEEK1_REPORT.md`; section 13 (post-freeze sync after Sun 6 Dec 12:00) still to run |
+| Week 1 slide status corrected | Thu 3 Dec | DONE (3 Dec 2026) | slide 4 line of `docs/weekly/slides/week1_slides.md` and `WEEK1_SLIDES.md`: contracts v0.2.2, real test counts, calculators and `FormulaPort.calc` WORKING, agents STUB, detectors PLANNED |
+| Scenario dry run on Nikhil's synthetic A, B, C (seed 1) | Thu 3 Dec | DONE (3 Dec 2026) | `scenario_dryrun.md`: 76 rows, kernel vs independent hand values, 0 mismatches after fix F-DR-1 (related-party rows were in the applicant's flows; `applicant_rows` + T-CLS-08, test first); findings F-DR-2..9; rerun after the generator's kind-T page move PENDING |
+| F3 / F4 re-measured on the generator's names and narrations | Thu 3 Dec | DONE (3 Dec 2026) | `spike_verdicts.md` "F3 and F4 re-measured" (dated 3 Dec): F3 0 / 6 same-party pairs found, 9 POSSIBLE false positives; F4 0 false matches on 80 rows, recall not measurable; proposals listed, nothing retuned |
+| 0.2.3 adaptation plan | Thu 3 Dec | DONE (3 Dec 2026, notes only) | section "0.2.3 adaptation plan" below: N1, N2, N4, statement-id pattern, A6, A9, renames, `narration_norm`; about 4 h 30 min |
+| CCR-003 addendum | Fri 4 Dec 12:00 | NOT NEEDED (3 Dec 2026) | the dry run found no contract need: every finding is a kernel fix (done), an existing contract value or decision, or a label/policy question (REQUESTS_TO_NIKHIL #4) |
 | Post-freeze sync and rerun | after Sun 6 Dec 12:00 | PLANNED | sync with `integration`, `make doctor`, `make check`, record in WEEK1_REPORT section 13 |
 
 ## Modules
@@ -38,7 +43,7 @@ Last updated: 2 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-2 
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | DONE | `FormulaPort` implementation on the contract requests and `FormulaResult`; 7 formulas incl. DSCR_PROFORMA; validated requests never raise; T-REG-01..10, T-DSCR, T-PRO, T-CAP; 100 % line+branch |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on the contract `Transaction` (v0.2.2) |
-| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.2) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed) and `METRIC_REASON`; T-ADP-01..10; 100 % line+branch |
+| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.2) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed), `applicant_rows` (3 Dec, design row 50) and `METRIC_REASON`; T-ADP-01..10, T-CLS-08; 100 % line+branch |
 | `src/saakshya/kernel/finance/rows.py` | DONE | `is_credit`, `signed_paise`, `narration_text` (kernel normalisation of the raw narration), `statement_bounds`, `canonical_order` over contract rows |
 | `src/saakshya/kernel/finance/_temp_types.py` | DELETED (2 Dec 2026) | replaced by the contract types, as decided by Nikhil on 1 Dec |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
@@ -57,8 +62,8 @@ Last updated: 2 Dec 2026 (contracts v0.2.2). Work recorded here was done on 1-2 
 |---|---|---|
 | F1 Decimal and paise | DONE | exact `Fraction` for amortisation (EMI up, principal down); Decimal 4 dp half-even for ratios; inverse grid clean |
 | F2 Cycle search | DONE | own bounded DFS (deterministic order, op budget); networkx not budgetable (one next() ran 20.1 s), order changes with insertion order |
-| F3 Fuzzy matching | DONE | v2 canonical names (firm-type words kept); EXACT = identical canonical; POSSIBLE >= 8500 bp (91 % recall) |
-| F4 Narration rules | DONE | 7 rules; 0 misses, 2 false matches on 144 strings (same-author corpus: optimistic) |
+| F3 Fuzzy matching | DONE | v2 canonical names (firm-type words kept); EXACT = identical canonical; POSSIBLE >= 8500 bp (91 % recall on own corpus). 3 Dec, generator names: 0 % recall, 9 false POSSIBLE (keys vs names, one-letter names); not retuned |
+| F4 Narration rules | DONE | 7 rules; 0 misses, 2 false matches on 144 strings (same-author corpus: optimistic). 3 Dec, generator narrations: 0 false matches on 80 rows, no positives to measure recall |
 | F5 Period maths | DONE | periods.py + tests; edge table in recon_design.md 8.1 |
 
 ## Assumptions taken while waiting for answers (section 19 questions)
@@ -144,3 +149,4 @@ the docs.
 | 2 Dec 2026 | Contracts v0.1 merged (PR #7); branch synced with `integration` twice (fast-forwards to `2bcf6c5`, then `6a3f6d0` after PR #8). v0.1 gap list written into CCR-003 section 14. PR #9 (opened against `main`, no new commits) was closed by Nikhil. Decisions file not yet published | gap-list commit |
 | 2 Dec 2026 | Sun 6 Dec items started early on contracts v0.1: contract adapter (CCR-003 14.2 item 1) and Cash-Flow / Fraud stubs (item 4). make check 817 passed; finance 337 passed; 100 % line+branch on the adapter and both agents | this commit |
 | 2 Dec 2026 | Nikhil's update (evening): commit messages `d2f5131`/`2a49d1c` rewritten as `a877b4e`/`a422a50` (contents unchanged; one force-push of this branch by Sathwik); merged `integration` (contracts v0.2.2, store) as `52c4df4`, expected failures only in the adapter and stub tests; kernel moved to the contract types, `_temp_types.py` deleted, `FormulaPort.calc` with DSCR and DSCR_PROFORMA, stubs tested through the real store (`ff9091e`); notes and CCR-003 section 15 aligned with the decisions (`c716bc7`); WEEK1_REPORT final. make check 1080 passed; my tests 397 passed, 100 % line+branch | `ff9091e`, `c716bc7` and this commit |
+| 3 Dec 2026 | Final Week 1 block: branch `feat/sathwik-week1-close` from `integration` (045e113; make check 1154 passed). Slide status corrected; scenario dry run (fix F-DR-1, T-CLS-08); F3/F4 re-measured on generator output; 0.2.3 plan; request #3 closed, #4 opened; no CCR-003 addendum needed. make check 1155 passed; 398 finance/agent/benchmark tests, 100 % line+branch (1212 statements, 342 branches) | `8c59263`, `f3feac3`, `cb562ca`, `a6bf665`, `af5b1f8`, this commit |

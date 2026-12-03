@@ -5,11 +5,11 @@ WORKING / STUB / PLANNED style. Every number comes from a real run in the pinned
 2 Dec 2026 (`make doctor`: ALL PINNED PACKAGES MATCH). All data is synthetic.
 
 Corrected 3 Dec 2026 to the state after contracts v0.2.2: test counts from `make check` on
-branch `feat/sathwik-week1-close` (1154 passed in the repo; 397 in tests/finance,
+branch `feat/sathwik-week1-close` (1155 passed in the repo; 398 in tests/finance,
 tests/cash_flow, tests/fraud and tests/benchmarks; 100 % line and branch on those modules).
 
 ## Slide line for slide 4 (already added there)
-- Sathwik: on contracts v0.2.2, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check`: 1154 tests pass, 397 of them finance/agents/benchmarks, 100 % line+branch); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final)
+- Sathwik: on contracts v0.2.2, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check`: 1155 tests pass, 398 of them finance/agents/benchmarks, 100 % line+branch); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final)
 
 ## Proposed slide A. Finance kernel (Sathwik): WORKING
 - Money is integer paise; ratios are Decimal (4 places, half-even); no float anywhere (static guard)
@@ -17,7 +17,7 @@ tests/cash_flow, tests/fraud and tests/benchmarks; 100 % line and branch on thos
 - Cash-flow calculators WORKING: credit classification (6 rules, every exclusion has a reason code), monthly and period flows, cash-deposit share, cheque/mandate bounces, average daily balance, overlapping-statement de-duplication
 - Missing or zero data gives INCONCLUSIVE with a reason, never 0 and never a guess
 - `FormulaPort.calc` WORKING on the contract requests: EMI, max principal, DSCR, DSCR_PROFORMA (proposed loan's exact first-year service), DSCR EMI capacity, safe division, bp to ratio
-- 397 tests (Hypothesis properties, a month-by-month repayment oracle, hostile narrations); 100 % line and branch on all 12 finance modules, both agents and the benchmark scorer
+- 398 tests (Hypothesis properties, a month-by-month repayment oracle, hostile narrations); 100 % line and branch on all 12 finance modules, both agents and the benchmark scorer
 
 ## Proposed slide B. Fraud and reconciliation (Sathwik): DESIGN FINAL, CODE WEEK 2
 - Detectors designed: circular trading (bounded cycle search), round-tripping, window dressing, GST vs bank mismatch, related party, reversal pattern, unit anomaly

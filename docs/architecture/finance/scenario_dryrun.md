@@ -199,6 +199,13 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
     nor Fraud reads. No kernel number moved.
   - Flagging the text is not a finance or fraud check.
 
+## Contract needs
+
+The dry run found no contract need, so no CCR-003 addendum was written: every finding is a
+kernel fix (F-DR-1, done), an existing contract value or decision (F-DR-2: decisions A10;
+F-DR-4: `NO_FINANCIALS`; F-DR-6: decisions A1), or a label/policy question (F-DR-3,
+REQUESTS_TO_NIKHIL #4).
+
 ## How to rerun
 
 ```
