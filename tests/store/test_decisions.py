@@ -228,6 +228,76 @@ def test_open_critical_objection_blocks_approval(
     assert events["error_code"] == "E-DEC-002"
 
 
+def _llm_objection(obj_id: str, status: ObjectionStatus = ObjectionStatus.OPEN) -> Objection:
+    return Objection(
+        objection_id=obj_id,
+        code="AGENT_FAILED",
+        severity=Severity.LOW,
+        blocker_class=BlockerClass.OVERRIDABLE,
+        owner_agent=AgentName.FRAUD,
+        raised_by=AgentName.CHALLENGER,
+        origin="LLM",
+        basis="INFERRED",
+        summary="advisory",
+        status=status,
+    )
+
+
+def _rule_objection(obj_id: str) -> Objection:
+    return Objection(
+        objection_id=obj_id,
+        code="AGENT_FAILED",
+        severity=Severity.CRITICAL,
+        blocker_class=BlockerClass.HARD,
+        owner_agent=AgentName.FRAUD,
+        raised_by=AgentName.CHALLENGER,
+        summary="critical",
+        status=ObjectionStatus.OPEN,
+    )
+
+
+def test_case_with_only_llm_origin_open_objection_approves(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """D5: an LLM-origin objection is advisory and never blocks approval."""
+    _seed_ready_case(conn, clock)
+    with db.transaction(conn):
+        objections_repo.insert_objection(
+            conn, _CASE_ID, 1, _llm_objection("OBJ-LLM1"), at=clock.now()
+        )
+    decision = finalize_decision(
+        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+    )
+    assert decision.kind == DecisionKind.APPROVE
+
+
+def test_case_with_rule_origin_hard_objection_is_refused(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    with db.transaction(conn):
+        objections_repo.insert_objection(
+            conn, _CASE_ID, 1, _rule_objection("OBJ-RULE1"), at=clock.now()
+        )
+    with pytest.raises(OpenCriticalObjectionError):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+
+
+def test_case_with_both_llm_and_rule_objections_is_refused(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    with db.transaction(conn):
+        objections_repo.insert_objection(
+            conn, _CASE_ID, 1, _llm_objection("OBJ-LLM2"), at=clock.now()
+        )
+        objections_repo.insert_objection(
+            conn, _CASE_ID, 1, _rule_objection("OBJ-RULE2"), at=clock.now()
+        )
+    with pytest.raises(OpenCriticalObjectionError):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+
+
 def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock)
     result = PolicyResult(

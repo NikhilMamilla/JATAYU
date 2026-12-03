@@ -104,6 +104,18 @@ class CaseReader(Protocol):
 
     def get_risk_assessment(self, case_id: CaseId, run_no: int) -> RiskAssessment | None: ...
 
+    def policy_results(self) -> tuple[PolicyResult, ...]:
+        """CCR-002 item 12. Consumer: CAM Writer, post-CAM Challenger."""
+        ...
+
+    def proposals(self) -> tuple[LoanProposal, ...]:
+        """CCR-002 item 12. Consumer: CAM Writer, Challenger."""
+        ...
+
+    def cam_versions(self) -> tuple[CamVersion, ...]:
+        """CCR-002 item 12. Consumer: post-CAM Challenger."""
+        ...
+
     def scan_signals(self) -> tuple[ScanSignal, ...]:
         """CCR-001 item 8.2. Consumers: Fraud, Challenger, CAM prompt builder, UI."""
         ...

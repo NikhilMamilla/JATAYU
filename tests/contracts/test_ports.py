@@ -131,6 +131,15 @@ class _EmptyCaseReader:
     def scan_signals(self) -> tuple[object, ...]:
         return ()
 
+    def policy_results(self) -> tuple[object, ...]:
+        return ()
+
+    def proposals(self) -> tuple[object, ...]:
+        return ()
+
+    def cam_versions(self) -> tuple[object, ...]:
+        return ()
+
 
 class _RecordingWriter:
     def __init__(self) -> None:

@@ -8,14 +8,24 @@ import sqlite3
 import pytest
 from tests.store.conftest import FakeClock
 
-from saakshya.contracts.enums import AgentName, FactBasis, Severity
+from saakshya.contracts.cam import CamSentence, CamVersion
+from saakshya.contracts.enums import AgentName, FactBasis, RuleKind, Severity
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.parsed import BankStatement
+from saakshya.contracts.policy import PolicyResult
+from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.transactions import Transaction
 from saakshya.store import db
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import bank_statements, cases, findings
+from saakshya.store.repos import (
+    bank_statements,
+    cam_versions,
+    cases,
+    findings,
+    policy_results,
+    proposals,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -128,3 +138,102 @@ def test_empty_run_returns_empty_tuples(conn: sqlite3.Connection, clock: FakeClo
     assert reader.bank_statements() == ()
     assert reader.transactions() == ()
     assert reader.get_risk_assessment(_CASE_ID, 99) is None
+
+
+_OTHER_CASE_ID = "CASE-READER02"
+
+
+def _policy_result() -> PolicyResult:
+    return PolicyResult(
+        rule_id="POL-DSCR-001",
+        outcome="PASS",
+        kind=RuleKind.HARD,
+        value_shown="1.41",
+        threshold_shown="1.25",
+        reason_code="PASS",
+        clause_ref="POL-5.1",
+        stage="PROPOSAL",
+    )
+
+
+def _proposal(proposal_id: str) -> LoanProposal:
+    return LoanProposal(
+        proposal_id=proposal_id,
+        case_id=_CASE_ID,
+        run_no=1,
+        amount_paise=5_00_000,
+        tenure_months=12,
+        emi_paise=45_000,
+        rate_bps=1200,
+        binding_constraint="REQUESTED",
+        risk_grade="B",
+        sanctionable=True,
+        rounding_unit_paise=1_00_000,
+        proposal_hash="a" * 64,
+    )
+
+
+def _cam_version(cam_id: str) -> CamVersion:
+    sentence = CamSentence(
+        sentence_id=f"SENT-{cam_id}",
+        section="SUMMARY",
+        claim_ids=("CLAIM-1",),
+        template="t",
+        rendered_text="x",
+    )
+    return CamVersion(
+        cam_id=cam_id,
+        case_id=_CASE_ID,
+        run_no=1,
+        version_no=1,
+        sentences=(sentence,),
+        deleted_count=0,
+        total_candidate_sentences=1,
+        cam_hash="b" * 64,
+    )
+
+
+def test_policy_results_proposals_cam_versions_scoped_by_run_and_case(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed(conn, clock)
+    with db.transaction(conn):
+        cases.insert_case(
+            conn,
+            case_id=_OTHER_CASE_ID,
+            applicant_name="Other Co",
+            created_by="user-1",
+            synthetic=True,
+            at=clock.now(),
+        )
+        policy_results.insert_policy_result(conn, _CASE_ID, 1, _policy_result(), at=clock.now())
+        proposals.insert_proposal(conn, _proposal("PROP-READER1"), at=clock.now())
+        cam_versions.insert_cam_version(conn, _cam_version("CAM-READER1"), at=clock.now())
+
+    run1 = StoreCaseReader(conn, case_id=_CASE_ID, run_no=1)
+    run2 = StoreCaseReader(conn, case_id=_CASE_ID, run_no=2)
+    other_case = StoreCaseReader(conn, case_id=_OTHER_CASE_ID, run_no=1)
+
+    assert len(run1.policy_results()) == 1
+    assert len(run1.proposals()) == 1
+    assert len(run1.cam_versions()) == 1
+
+    # wrong run excluded
+    assert run2.policy_results() == ()
+    assert run2.proposals() == ()
+    assert run2.cam_versions() == ()
+
+    # wrong case excluded
+    assert other_case.policy_results() == ()
+    assert other_case.proposals() == ()
+    assert other_case.cam_versions() == ()
+
+
+def test_policy_results_proposals_cam_versions_empty_when_none_written(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed(conn, clock)
+    reader = StoreCaseReader(conn, case_id=_CASE_ID, run_no=1)
+    assert reader.policy_results() == ()
+    assert reader.proposals() == ()
+    assert reader.cam_versions() == ()
