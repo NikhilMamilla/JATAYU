@@ -4,8 +4,8 @@ assertion. Where the repo does not show enough to judge a row, that row says so.
 
 # STATUS.md — Week 1
 
-Snapshot as of the `feat/nikhil-orchestrator` branch (based on `integration` at `826d461`,
-after PRs #16, #17, #18), end of W1-09/W1-10 (Wed 2 Dec night block).
+Snapshot as of the `feat/nikhil-orchestrator` branch (merged up to `integration` at `fa4bb71`,
+after PRs #16–#20, #23), end of the Part D (Thu 3 Dec) worker-heartbeat block.
 
 ## Week-1 tasks (W1-01 .. W1-11)
 
@@ -19,7 +19,7 @@ after PRs #16, #17, #18), end of W1-09/W1-10 (Wed 2 Dec night block).
 | W1-06 | Contracts v1.0 freeze | PLANNED | `CONTRACT_VERSION = "0.2.2"`; no snapshot-test enforcement or `contracts-v1.0` tag | Due Sun 6 Dec 12:00 — not started this block, explicitly out of scope per this session's brief |
 | W1-07 | Store, ledger, audit foundations | DONE | `src/saakshya/store/{db.py, migrations/0001-0003, repos/*, agent_writer.py, case_reader.py, audit_chain.py, decisions.py, jobs.py, lifecycle.py}`; schema, repositories, audit hash chain, job queue, the approval invariant, and the W1-09 run-transition helpers (`begin_run`/`reach_human_gate`/`fail_run`, commit `96efc93`) are all built and tested | — |
 | W1-08 | Synthetic data, scenarios, labels | DONE | `synthetic/{generator,scenarios,labels}/`; scenarios A (clean), B (circular, + single-account variant), C (hidden instruction); dev seed 1 fixtures committed; hold-out seeds 1000-1019 documented, not generated (`synthetic/README.md`) | — |
-| W1-09 | Orchestrator graph and lifecycle skeleton | STUB (walking skeleton) | `src/saakshya/orchestrator/{state,registry,stub_agents,guarded,graph,worker,sweeper,lifecycle,ports_stub}.py` (commits `96efc93`, `605a45b`); `tests/orchestrator/` (11 tests): synthetic scenarios A/B/C reach `AWAITING_APPROVAL` through the real graph+store, a forced agent failure routes to the HARD `AGENT_FAILED` objection and never reaches the human gate, a crashed worker's job is requeued by the sweeper and completed by a second worker, a second run gets `run_no + 1`, two cases sharing one file each resolve its evidence independently. See "What is real vs. placeholder" below | `errors.py`/`harness.py` (architecture.md 5.2's file list) not built; no LangGraph checkpointer/interrupt (ADR 0003's still-open items); no objection gate/loop-back; real `AgentInput.policy_hash` pinning needs Saket's `kernel/policy`/`config/policy/` |
+| W1-09 | Orchestrator graph and lifecycle skeleton | STUB (walking skeleton) | `src/saakshya/orchestrator/{state,registry,stub_agents,guarded,graph,worker,sweeper,lifecycle,ports_stub}.py` (commits `96efc93`, `605a45b`, `7980537`); `tests/orchestrator/` (13 tests): synthetic scenarios A/B/C reach `AWAITING_APPROVAL` through the real graph+store, a forced agent failure routes to the HARD `AGENT_FAILED` objection and never reaches the human gate, a crashed worker's job is requeued by the sweeper and completed by a second worker, a second run gets `run_no + 1`, two cases sharing one file each resolve its evidence independently, `worker.run_one_job`'s optional heartbeat thread keeps refreshing a job's `heartbeat_at` while a slow node is still running on the main thread (CCR-001 decision Q10). See "What is real vs. placeholder" below | `errors.py`/`harness.py` (architecture.md 5.2's file list) not built; no LangGraph checkpointer/interrupt (ADR 0003's still-open items); no objection gate/loop-back; real `AgentInput.policy_hash` pinning needs Saket's `kernel/policy`/`config/policy/`; the ingestion child process's own hard timeout and `E-ING` timeout code (also CCR-001 Q10) are not wired — no node calls into ingestion yet |
 | W1-10 | CI, integration, contract, failure checks | DONE | AST determinism guard over `kernel/` (`tests/architecture/test_kernel_determinism.py` — already landed via a merged PR before this block, verified against CCR-003 section C item 2, not rebuilt); CI runs `make check` as the blocking gate (`.github/workflows/ci.yml`, unchanged) plus a new non-blocking `Contract JSON-schema snapshots` step (`continue-on-error: true`, commit `1b466bb`); `tests/contracts/test_contract_snapshots.py` + `tests/contracts/snapshots/*.json` (51 models); `docs/architecture/failure_modes.md` + `tests/architecture/test_failure_modes.py` (5 failure modes, commit `2cc2aaf`) | The snapshot job and `make check`'s `test-unit` exclusion become blocking at the v1.0 freeze (W1-06); failure_modes.md row 5 (policy-bundle hash mismatch) needs Saket's `kernel/policy` loader to be fully closed |
 | W1-11 | Checkpoints and Week-1 report | PLANNED | `docs/weekly/week1/` has only `slides/`; no `checkpoint1.md`/`checkpoint2.md`/`doctor_matrix.md`/`WEEK1_REPORT_NIKHIL.md` | Due Thu 3 Dec / Sat 5 Dec / Sun 6 Dec respectively — not this block |
 
@@ -28,9 +28,17 @@ after PRs #16, #17, #18), end of W1-09/W1-10 (Wed 2 Dec night block).
 - **Real, wired, tested:** the graph's node order (architecture.md section 6/7's agent list),
   `guarded.call_agent`'s contract gate, `registry.resolve`'s real-agent-or-fallback lookup,
   `store.lifecycle.begin_run`/`reach_human_gate`/`fail_run`'s transitions and audit events,
-  `worker.run_one_job`'s claim-run-complete cycle, `sweeper.run_once` wrapping the existing
-  job-queue sweep. Cash-Flow, Fraud and Credit-Risk run their own real (honest-stub) `run()`
-  against the real store through the graph, exactly as `agent_harness.md` describes.
+  `worker.run_one_job`'s claim-run-complete cycle (plus an opt-in heartbeat thread, see below),
+  `sweeper.run_once` wrapping the existing job-queue sweep. Cash-Flow, Fraud and Credit-Risk run
+  their own real (honest-stub) `run()` against the real store through the graph, exactly as
+  `agent_harness.md` describes.
+- **Worker heartbeat (CCR-001 Q10):** `worker.run_one_job(..., heartbeat_database=<path>)` starts
+  a background thread that opens its own connection to that database (a connection cannot be
+  handed across threads; `:memory:` cannot be shared this way) and calls `jobs.heartbeat()` every
+  `heartbeat_interval_s` seconds while the graph runs on the main thread — independent of the
+  node currently executing, so a slow node cannot starve the heartbeat and get the job wrongly
+  reclaimed by `sweep_abandoned`. `heartbeat_database=None` (the default) runs with no heartbeat
+  thread, matching the pre-existing behaviour every other caller/test relies on.
 - **Placeholder, by design, documented where it lives:** Intake, Policy, Structuring,
   Challenger, CAM Writer have no real `agents.<name>.agent.run` yet — the registry falls back
   to `stub_agents.generic_fallback` (`INCONCLUSIVE`, `missing=("AGENT_NOT_IMPLEMENTED",)`,
