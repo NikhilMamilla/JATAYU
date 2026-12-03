@@ -16,6 +16,7 @@ from enum import StrEnum
 
 from pypdf import PdfReader
 
+from saakshya.ingestion.validate import _quiet_libraries  # noqa: F401  (silences pypdf logs)
 from saakshya.ingestion.validate._temp_codes import (
     E_UPL_CORRUPT,
     E_UPL_EMPTY,

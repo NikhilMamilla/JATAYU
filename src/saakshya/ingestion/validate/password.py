@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 
 from pypdf import PasswordType, PdfReader, PdfWriter
 
+from saakshya.ingestion.validate import _quiet_libraries  # noqa: F401  (silences pypdf logs)
 from saakshya.ingestion.validate._temp_codes import E_UPL_CORRUPT, E_UPL_ENCRYPTED
 
 

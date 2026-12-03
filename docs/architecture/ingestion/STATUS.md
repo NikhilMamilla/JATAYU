@@ -15,6 +15,7 @@ reason given), **PENDING CCR-001** (part of a DONE item that waits for Nikhil's 
 | `password.py` `decrypt_in_memory` | DONE | `test_password.py`, T-VAL-06 | **PENDING CCR-001 item 10 / Q8 and item 14:** attempt counting, the "attempts exhausted" code (requested `E-UPL-009`) and the `DOCUMENT_UNLOCK_FAILED` audit action. The caller will count attempts; not implemented. |
 | `_temp_codes.py` | DONE (TEMP) | via the tests above (codes written as literals in tests) | **PENDING CCR-001 item 10 / Q8:** `ERROR_CATALOGUE` has no `E-UPL-*` codes. Empty file maps to `E-UPL-002` until `E-UPL-007` is decided. Delete this file when the catalogue lands. |
 | Hygiene: no `float` in `ingestion/` (T-VAL-14), no content in logs (T-VAL-15) | DONE | `test_hygiene.py` | |
+| `_quiet_libraries.py`: parser library loggers silenced at import | DONE | `test_library_logging.py`, T-VAL-16 | pypdf logged raw document fragments to the root logger on corrupt input; now `propagate=False`, `NullHandler`, `CRITICAL`. Every library logger added later goes on the same list. |
 
 Coverage of `ingestion/validate/` (branch coverage, measured with `pytest --cov=saakshya.ingestion.validate
 --cov-branch tests/ingestion`): **100 %** (173 statements, 32 branches) on Thu 3 Dec.
