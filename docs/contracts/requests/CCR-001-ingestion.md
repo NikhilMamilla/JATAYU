@@ -551,3 +551,74 @@ Additions requested (SHOULD). Values are provisional until spikes S1 and S3 meas
 
 ## Nikhil's decision (accepted / changed / rejected) and date
 _(to be filled by Nikhil)_
+
+Decided Thu 3 Dec 2026: see `docs/contracts/decisions/CCR-001-decisions.md` (ACCEPTED; it wins over this request).
+
+---
+
+## Addendum A (Thu 3 Dec 2026, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Compared against: contracts 0.2.2 on `integration@0a638c0` and
+`CCR-001-decisions.md`. This addendum records Nikhil's answers of Thu 3 Dec 2026 to the four questions left open by
+the ingestion design note v1, and lists the contract gaps those answers expose. Nothing else is new. The design note
+(`docs/architecture/ingestion/ingestion.md`, sections 4b, 6b, 10, 12) already applies all four answers.
+
+### A.0 Nikhil's answers (recorded; Nikhil adds the contract parts in 0.2.3)
+
+| # | Question | Decision (Nikhil, Thu 3 Dec 2026) | Contract change (Nikhil, 0.2.3) |
+|---|---|---|---|
+| N1 | `BureauReport.report_kind` and `KycPack.subject` had no "not stated" value | Add `UNKNOWN`: `report_kind: Literal["COMMERCIAL","CONSUMER","UNKNOWN"]`, `subject: Literal["APPLICANT","PROMOTER","GUARANTOR","OTHER","UNKNOWN"]`. The parser sets `UNKNOWN` whenever the document does not clearly state it and never guesses a default. `OTHER` = clearly none of the three; `UNKNOWN` = could not tell. `UNKNOWN` is never treated as the applicant's: the scorecard fact that needs it is `MISSING` (Rishith) and the identity check does not match against an `UNKNOWN` pack. Intake raises `DOC_TYPE_UNCERTAIN` for it. | `parsed.py`: the two literals (F-17, F-18) |
+| N2 | Who retries a parser crash (`E-ING-003`)? | Nobody. Ingestion never retries and the orchestrator does not retry document failures: parsing is deterministic. `E-ING-003` and the hard-timeout code `E-ING-001` are non-retryable. The document is marked rejected (`DOCUMENT_REJECTED` with the `error_code`), Intake raises `EXTRACTION_FAILED`, other documents continue, and the case goes to `NEEDS_DOCS` if a required type is now missing. Orchestrator retries apply only to infrastructure failures (worker death, sweeper). | `errors.py`: `retryable=False` on every `E-ING-*` (F-12) |
+| N3 | How do parse-time errors map to HTTP? | They do not. Only `E-UPL-*` are HTTP responses (the upload request validates synchronously and cheaply). `E-ING-*` surface as the document's status and `error_code` on the case documents endpoint, the `DOCUMENT_REJECTED` audit event, an Intake finding and the case status; the UI polls and shows the catalogue message. | none (see question A2) |
+| N4 | `EXTRACTION_FAILED` had no field for the reason | No new contract field. `EXTRACTION_FAILED` gets a required finding param `error_code` whose value must be an existing `ERROR_CATALOGUE` key (`E-ING-xxx`). Free-text reasons are never stored (they can carry untrusted document content). The officer sees the catalogue message for that code. Intake only emits it. | `findings.py` `FINDING_CODE_META["EXTRACTION_FAILED"]`: required param `error_code` |
+
+**For Rishith (from N3): no `E-ING-*` code will ever arrive as an HTTP status.** Render `E-ING-*` messages from
+`ERROR_CATALOGUE` when a document's status carries one; only `E-UPL-*` appear in HTTP error envelopes.
+
+### A.1 Question: four `EXTRACTION_FAILED` reasons have no `E-ING` code (MUST before the freeze)
+
+**File and field:** `src/saakshya/contracts/errors.py`, `ERROR_CATALOGUE`.
+**Gap:** N4 makes the reason an `E-ING` catalogue key, but `E-ING-001..007` cover only whole-document failures
+(timeout, memory, crash, layout, structure, row limits, currency). Eight failure rows in the design note have a
+reason that none of them describes, so the required `error_code` param cannot be filled:
+
+| Proposed code | http_status (catalogue value only, never sent) | retryable | message_key | Meaning | Rows |
+|---|---|---|---|---|---|
+| `E-ING-008` | 422 | false | `ingest.value_ambiguous` | A printed amount or date admits more than one reading (`1.234,56`, more than 2 decimals, dd/mm vs mm/dd with nothing in the document that settles it) | B3, B23 |
+| `E-ING-009` | 422 | false | `ingest.conflicting_values` | The document prints the same figure twice with different values, or a printed total differs from the sum of its printed parts | D29, G6, G7 |
+| `E-ING-010` | 422 | false | `ingest.field_invalid` | A printed value fails its contract field's rule (PAN/GSTIN pattern, length cap), or a marker the layout requires is missing (Dr/Cr) | B11, B18, PAN/GSTIN fields |
+| `E-ING-011` | 422 | false | `ingest.text_unreadable` | A page's text layer is unreadable and OCR of that page also fails | D34 |
+
+Unlike `E-ING-001..007`, these do not reject the whole document when only one value or page is affected. Full
+triggers and officer messages: design note section 6b, "PROPOSED extra codes". If rejected, the alternative is to
+reuse `E-ING-004` for all four, which tells the officer much less.
+
+### A.2 Question: `ErrorSpec.http_status` is required for codes that are never HTTP
+
+**File and field:** `src/saakshya/contracts/errors.py`, `ErrorSpec.http_status: int = Field(ge=400, le=599)`.
+**Gap:** after N3, `E-ING-*` never reach an HTTP response, but every `ErrorSpec` must carry an HTTP status. The design
+note fills in nominal values (422; 500 for the crash) marked "never sent". Options: (a) keep the nominal values and
+document that they are unused for `E-ING-*` (no contract change); (b) make `http_status: int | None` with a validator
+that it is set for every prefix except `E-ING`. I propose (a) for the freeze, as it changes nothing for Rishith's
+error envelope; (b) can follow after v1.0 if it confuses anyone.
+
+### A.3 Question: `DOC_UNREADABLE` overlaps `EXTRACTION_FAILED`
+
+**File and field:** `src/saakshya/contracts/codes.py` `FINDING_CODES` and `findings.py` `FINDING_CODE_META` (decision
+item 9, F-11).
+**Gap:** item 9 accepted `DOC_UNREADABLE` for "accepted at upload but could not be parsed (timeout, out of memory,
+crash, unsupported layout)". N2 says a crash or timeout raises `EXTRACTION_FAILED` with `error_code`. Both codes now
+describe the same event. Options: (a) drop `DOC_UNREADABLE` from the 0.2.3 list and use `EXTRACTION_FAILED` with
+`error_code` for every document failure (one code, one fact; my proposal); (b) keep `DOC_UNREADABLE` for
+whole-document rejection (`E-ING-001..007`) and `EXTRACTION_FAILED` only for partial failures (`E-ING-008..011`). The
+design note follows N2 as written, i.e. option (a), until Nikhil decides.
+
+### A.4 Who else is affected
+- **Rishith:** N1 (`UNKNOWN` facts are `MISSING`; identity check skips `UNKNOWN` packs), N3 (no `E-ING-*` over HTTP).
+- **Sathwik:** none.
+- **Nikhil:** A.1-A.3, and the 0.2.3 edits listed in A.0.
+
+### A.5 Test that proves it (once 0.2.3 lands)
+- `tests/contracts/`: `BureauReport(report_kind="UNKNOWN")` and `KycPack(subject="UNKNOWN")` validate; an
+  `EXTRACTION_FAILED` finding without `params["error_code"]`, or with a code not in `ERROR_CATALOGUE`, fails.
+- `tests/ingestion/`: every `E-ING-*` code emitted is in `ERROR_CATALOGUE` and has `retryable=False`.
