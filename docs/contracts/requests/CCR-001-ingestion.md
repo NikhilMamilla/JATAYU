@@ -734,3 +734,52 @@ Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S3-hidden-tex
 Week 2 `tests/ingestion/scan/` asserts, on the S3 fixtures, that HX02-HX20 each raise their mapped kind and that the
 benign fixtures raise none. A config test compares `ingestion.scan` with the scanner's thresholds, in the same way
 `test_limits.py` does for `IngestLimits`.
+
+## Addendum D (Thu 3 Dec 2026, spike S2, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S2-ocr.md` (measured numbers, run Thu 3 Dec 2026).
+No new dependency. `ocr_dpi` (300) and `ocr_min_confidence` (70) stay as they are in `config/app.yaml`. S2 supports
+both values, provided OCR rows also pass the balance check and a date check (S2 verdict).
+
+### D.1 Question: OCR does not fit in `parse_timeout_s` (SHOULD before the freeze)
+
+- **File and key:** `config/app.yaml`, `ingestion.parse_timeout_s` (120). Design note R-ING-01 runs stages 2 to 9 for
+  one document in one child with that timeout.
+- **Measured:** line removal plus OCR took 1.1-7.0 s a page across all S2 conditions, and 2.4-3.5 s on a clean
+  300 dpi page. At 2.4 s a page, 120 s covers about 49 scanned pages. A 300-page scanned statement (`max_pages`) would
+  need about 12 minutes and would be killed as `E-ING-001`.
+- **Option (a), recommended:** OCR pages run in their own child, one page at a time, each with a new key
+  `ocr_page_timeout_s: 30`. The basis is the measured maximum of 7.0 s a page with a 4x margin. The 120 s timeout
+  keeps covering the non-OCR stages. A page that times out is flagged `LOW_OCR_CONFIDENCE` (officer confirms), and the
+  document is not rejected. Total OCR time stays bounded by `max_pages` x `ocr_page_timeout_s`.
+- **Option (b):** raise `parse_timeout_s` to cover OCR. At 7.0 s x 300 pages that is about 35 minutes for one child,
+  which no longer works as a hang detector.
+- **Option (c):** add `max_ocr_pages` and reject larger scanned documents. This is simple, but it refuses legitimate
+  scanned statements.
+- **Contract impact of (a):** one new integer config key (Nikhil), mirrored in `IngestLimits` (Hansika) with a
+  `test_limits.py` check. No model or port changes.
+
+### D.2 Question: what `LOW_OCR_CONFIDENCE` means when a check, not confidence, flags the page (SHOULD before the freeze)
+
+- **File and symbol:** `src/saakshya/contracts/findings.py`, `FINDING_CODE_META["LOW_OCR_CONFIDENCE"]` (`pages_low: int`,
+  `min_confidence_pct: int`).
+- **Gap:** S2 found wrong OCR values with confidence up to 96. Week 2 therefore also flags OCR pages that fail the
+  date check, or whose rows the balance check marks unverifiable. On such a page, `min_confidence_pct` can be 70 or
+  more.
+- **Option (a), recommended, no contract change:** count those pages in `pages_low`, and keep `min_confidence_pct` as
+  the true minimum over the flagged pages. Document that consumers must not assume it is below
+  `ocr_min_confidence`. A balance break on an OCR row still raises `BALANCE_BREAK` as well.
+- **Option (b):** add a required param `low_reason: str` (`confidence`, `date_check`, `unverifiable` or `mixed`). This
+  is clearer for the UI text, but it adds a param in the freeze week.
+- **Who is affected:** Nikhil (contracts); Rishith (if the UI shows "low confidence" with the number); any consumer
+  that reads `min_confidence_pct`.
+
+### D.3 Test that proves it
+
+Week 2 `tests/ingestion/ocr/` tests:
+
+- On the S2 conditions, a page whose tokens are all at 70 or more but whose date fails the check raises
+  `LOW_OCR_CONFIDENCE`.
+- A page that times out under `ocr_page_timeout_s` (with a fake slow OCR) is flagged, and the document is not
+  rejected.
+- `test_limits.py` compares the new key with `IngestLimits`.

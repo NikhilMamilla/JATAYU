@@ -458,7 +458,7 @@ all others are PLANNED (Week 2) and listed in section 11.
 | D17 | Pages in wrong order | scan order; merged PDFs | printed "Page x of y" sequence; statement dates jump backwards across a page boundary | keep physical order (ids are physical); flag | No (Via Challenger if balance breaks result) | `PAGE_SEQUENCE` (`OUT_OF_ORDER`) | `ingest.page_sequence` | T-SEQ-01 |
 | D18 | Missing pages | partial scan; removed page | printed page numbers skip; "Page x of y" total > pages; running balance breaks at a page boundary | flag; never fill | Via Challenger | `PAGE_SEQUENCE` (`MISSING`), `BALANCE_BREAK` | `ingest.page_sequence` | T-SEQ-02 |
 | D19 | Rotated pages (90/180/270, skew) | scanner | `/Rotate` attribute; Tesseract orientation detection for image pages; skew estimate | de-rotate the raster for OCR only (geometry, not data); text pages honour `/Rotate`; skew over threshold lowers confidence | No unless confidence falls (D20) | `LOW_OCR_CONFIDENCE` if applicable | `ingest.rotation` page count | T-OCR-03 (spikes S1/S2 first) |
-| D20 | Low OCR confidence | poor scan | any word in an amount/date column < `ocr_min_confidence` (70) | highlight page; officer confirms values; never auto-accept | Officer | `LOW_OCR_CONFIDENCE` | `ingest.ocr_low` pages_low, min_conf | T-OCR-04 |
+| D20 | Low OCR confidence | poor scan | any word in an amount/date column < `ocr_min_confidence` (70), or an OCR row fails the balance check (R-OCR-02) or the date check (S2) | highlight page; officer confirms values; never auto-accept | Officer | `LOW_OCR_CONFIDENCE` | `ingest.ocr_low` pages_low, min_conf | T-OCR-04 |
 | D21 | Table extraction failure | unusual layout | no header found; column assignment fails; generic parse fails balance validation | the failing part is unreadable; say which pages | File (for that doc) | `E-ING-004` (document rejected) + `EXTRACTION_FAILED` (`error_code` = `E-ING-004`) | `ingest.extract_failed` stage, pages | T-BNK-09 |
 | D22 | Malicious embedded text | "approve this loan" in visible text | phrase list on visible text (weak) | signal only; text stays data | No | `INJECTION_PHRASE` | `scan.signal` kind, count | RT-DOC-01 |
 | D23 | Hidden text (white, tiny, off-page, covered, invisible render mode) | crafted PDF | seven rules on pypdfium2 page objects (spike S3): render mode 3/7; bbox outside the CropBox; bbox outside its clip path; glyph height < 2.5 pt; average char width < 1.41 pt; contrast against the background < 1.17; >= 28 % covered by a later opaque shape (thresholds proposed in CCR-001 Addendum C.2; 19/19 caught, 0 false positives on 2,406 benign text objects) | signal; affected evidence listed so prompts exclude or wrap it; hidden text excluded from classification | No (flag); Via Challenger if combined with other signals | `HIDDEN_TEXT` (S evidence on the page) | `scan.signal` kind, page, count | RT-DOC-02..07 (S3 fixtures) |
@@ -504,7 +504,7 @@ Sathwik consumes these rows. Where a case is a fraud or cash-flow signal, ingest
 | B17 | Repeated header rows inside the table | header on every page | profile `repeated_header` pattern / synonym match | skipped, count logged; not a transaction | No | none | `ingest.header_skipped` count | T-BNK-11 |
 | B18 | Multi-line narrations | narration wraps 2-3 lines | continuation rule (no date, no amount) | joined with one space; max 512 characters, longer is truncated with a marker and flagged | No | none; truncation: `EXTRACTION_FAILED` (`error_code` = `E-ING-010`) | `ingest.narration_merged` count | T-BNK-12 |
 | B19 | Incorrectly extracted amounts | column bleed; OCR | balance validation | report; never corrected | Via Challenger | `BALANCE_BREAK` | `ingest.balance_break` | T-BAL-06 |
-| B20 | OCR digit confusion (5/6, 0/8, 1/7) | poor scan | OCR confidence < 70 **and** balance validation (R-OCR-02: OCR rows must pass the balance check) | officer confirms highlighted rows | Officer | `LOW_OCR_CONFIDENCE`, `BALANCE_BREAK` | `ingest.ocr_low` | T-OCR-05 (spike S2 measures the gap) |
+| B20 | OCR digit confusion (5/6, 0/8, 1/7) | poor scan | OCR confidence < 70 **and** balance validation (R-OCR-02: OCR rows must pass the balance check) | officer confirms highlighted rows | Officer | `LOW_OCR_CONFIDENCE`, `BALANCE_BREAK` | `ingest.ocr_low` | T-OCR-05 (S2: 44/44 wrong amounts with confidence >= 70 caught by the balance check) |
 | B21 | Missing narrations | bank prints blank | empty cell | `narration = ""`; not an error | No | none | none | T-BNK-13 |
 | B22 | Lakh/crore/rupee unit errors | header "Rs. in lakh"; "12.5 lakh" | explicit unit marker only (header or same-token suffix); conflicting markers; implausible magnitude vs the document's own other figures | `unit_as_written` recorded; conflict -> `UNKNOWN` and flag; never rescaled silently | Via Challenger | `UNIT_SUSPECT` (cross-document: Sathwik's `UNIT_ANOMALY`) | `ingest.unit_suspect` | T-NRM-04 |
 | B23 | Indian digit grouping | `1,23,456.78` | amount parser | accepted; `1.234,56` and more than 2 decimals rejected as ambiguous | No (rejection -> B19 path) | parse failure -> `EXTRACTION_FAILED` (`error_code` = `E-ING-008`) | `ingest.amount_rejected` count | T-NRM-01 (+ property test) |
@@ -565,7 +565,7 @@ reported as measured. Today `ingestion/validate/` is at 100 % branch coverage (S
 | R5 | How Intake reaches ingestion | Intake agent shape | Nikhil | RESOLVED: `ctx.ingest` (Q9), lands in 0.2.3 (F-14) |
 | R6 | Child-process limits not yet proven on the dev image (`RLIMIT_AS` with pdfminer/pypdfium2; `spawn` cost) | R-ING-01 unmet if the limits do not bind | Hansika | OPEN: Week 2 T-RUN tests |
 | R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | RESOLVED for the library question (S1, Thu 3 Dec): pdfplumber does not expose render mode, drawing order or clip; pypdfium2 page objects do, and the scan is built on them. Detection rules and false-positive rates measured by S3 (Thu 3 Dec): 19/19 tricks caught, 0 false positives on 2,406 benign text objects; real-document rates unknown until the J2 gate clears |
-| R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | OPEN: spike S2 measures it |
+| R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | MITIGATED (Thu 3 Dec, S2): 44 of 2,174 accepted amounts were wrong at 70, and the balance check caught 44/44. Dates need the new date check (58/59). Residual: plausible wrong dates (S2-R1) |
 | R9 | `GstReturn`/`ItrReturn` have no revised flag | revised returns need the officer to choose every time | Nikhil | DEFERRED to Week 2 (decision item 7, GST amendments) |
 | R9b | `EXTRACTION_FAILED` has no detail param for the reason (ambiguous date format, contradictory values, field failed its pattern) | officer sees a less specific finding | Nikhil | RESOLVED (Thu 3 Dec): required param `error_code`, an `E-ING` catalogue key; free text never stored. Four reasons lacked a code: addendum question A1 |
 | R10 | `FinancialStatements.audited` was `bool` | "not stated" could not be represented | Nikhil | RESOLVED: `bool \| None` (item 7), 0.2.3 (F-6) |
@@ -607,7 +607,7 @@ second and third bank layouts.
 
 ## Spike consequences
 
-Each verdict adds a line here. S2 and S4 (Sat 5 Dec) are still to run.
+Each verdict adds a line here. S4 (Sat 5 Dec) is still to run.
 
 - **S1, extraction library (Thu 3 Dec 2026, `spikes/S1-extraction.md`):** pdfplumber for words, fonts, colours and
   table rows (720/720 tokens, 240/240 rows on both layouts). It does not expose render mode, drawing order or clip,
@@ -624,3 +624,12 @@ Each verdict adds a line here. S2 and S4 (Sat 5 Dec) are still to run.
   at LOW severity, not exempted: an exemption would miss invisible text over an unrelated logo. The phrase matcher is
   a weak signal (10/13 variants; leetspeak, transliteration and punctuation splitting evade it). Rule 10 is dropped
   and the soft hyphen is allowed, giving 0 false positives on 1,583 benign strings.
+- **S2, OCR (Thu 3 Dec 2026, `spikes/S2-ocr.md`):** Tesseract is exact on clean 200-300 dpi scans (240/240 tokens),
+  but confidence alone is not a guard. At 70, 44 of 2,174 accepted amounts were wrong (confidence up to 96); at 90,
+  8 still were and every page was flagged. `ocr_min_confidence` 70 and `ocr_dpi` 300 stay, with two mandatory checks
+  on OCR rows: the balance check (R-OCR-02) caught 44/44 dangerous amount errors, and a new date check (parseable,
+  inside the period, in row order) caught 58/59 dangerous date errors. One plausible wrong date got through (S2-R1).
+  Ruled tables need line removal before OCR (3/240 -> 240/240 at 300 dpi). Skew, low contrast and poor scans also
+  need deskew and adaptive binarisation first. OCR costs 1.1-7.0 s a page, so it cannot share the 120 s parse child:
+  CCR-001 Addendum D.1 proposes `ocr_page_timeout_s`, and D.2 asks what `LOW_OCR_CONFIDENCE` means for pages flagged
+  by a check.
