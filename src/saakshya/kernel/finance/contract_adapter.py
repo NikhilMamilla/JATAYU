@@ -16,6 +16,9 @@ Checked here (fail closed, ``FinanceInputError``; cashflow_design.md section 5):
 - every row's ``statement_id`` and ``account_holder_key`` equal its statement's;
 - every row's ``ev_id`` is of kind T (decisions A3.1: a transaction IS its kind-T ev id);
 - ev ids unique across the whole case (``rows.canonical_order``).
+
+``applicant_rows`` gives the applicant-only view the cash-flow calculators take (3 Dec 2026,
+found by the scenario B dry run: docs/architecture/finance/scenario_dryrun.md).
 """
 
 from __future__ import annotations
@@ -59,6 +62,18 @@ def case_rows(statements: Iterable[BankStatement]) -> CaseRows:
         for txn in stmt.transactions:
             _check_row(txn, stmt)
     return CaseRows(ordered, canonical_order(t for s in ordered for t in s.transactions))
+
+
+def applicant_rows(rows: CaseRows) -> CaseRows:
+    """Only the APPLICANT's statements and their rows (finance_design.md table row 50, T-CLS-08).
+
+    A related party's statement (``holder_role`` not ``APPLICANT``) is in the case for the Fraud
+    graph only; it never enters the applicant's cash-flow metrics. The calculators do not look
+    at ``holder_role`` (ABB excepted), so the Cash-Flow agent passes them this view.
+    """
+    kept = tuple(s for s in rows.statements if s.holder_role == "APPLICANT")
+    ids = {s.statement_id for s in kept}
+    return CaseRows(kept, tuple(t for t in rows.txns if t.statement_id in ids))
 
 
 METRIC_REASON: Final[Mapping[InconclusiveReason, MetricInconclusiveReason | None]] = (

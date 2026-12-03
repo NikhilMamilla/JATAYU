@@ -27,7 +27,7 @@ Rendered to `week1.pdf` by `spikes/rishith/build_week1_slides.py`. Every slide i
 - Saket: LLM layer, policy engine, Structuring, Challenger, CAM Writer
 - Rishith: API + login, React UI, Credit-Risk scorecard, setup and demo docs
 - (Each owner adds one line of Week 1 status here: TO BE FILLED BY OWNER)
-- Sathwik: money maths and 6 cash-flow calculators WORKING (361 tests, 100 % line+branch); Cash-Flow and Fraud agents STUB on contracts v0.1; recon/fraud detectors PLANNED (Week 2, design final)
+- Sathwik: on contracts v0.2.2, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check`: 1155 tests pass, 398 of them finance/agents/benchmarks, 100 % line+branch); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final)
 
 ## 5. API and login (Rishith): WORKING on dev data
 - 13 endpoints: login/me/logout, cases, review packet, decision, objection answer, audit, health
