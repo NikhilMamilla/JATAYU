@@ -8,7 +8,7 @@ Saket has no NVIDIA GPU. This spike runs on CPU (Intel Core 5 320, 6 cores, 7.6 
 |---|---|---|---|---|
 | S1 | Ollama in Docker (CPU) reachable from the dev container | `spikes/saket/compose.ollama.yml` | DONE (qwen3:4b loaded, `ollama ps` shows 100% CPU) | below |
 | S2 | structured output valid rate, small tier, 10 trials per schema | `ollama/s2_structured.py` | DONE (CPU only) | below |
-| S3 | determinism x10 (label: CPU only) | `ollama/s3_determinism.py` | NOT RUN YET | |
+| S3 | determinism x10 (label: CPU only) | `ollama/s3_determinism.py` | DONE (CPU only: 2 distinct outputs in 10) | below |
 | S4 | failure behaviour, exact exception classes | `ollama/s4_failures.py` | DONE (CPU only) | below |
 | S5 | injection smoke test | not written | only if time | helpers tested offline (T-LLM-30..33) |
 | S6 | speed and memory | not written | **moved to Week 3, Sathwik's GPU** | |
