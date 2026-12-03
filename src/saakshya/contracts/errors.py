@@ -99,6 +99,23 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-ING-009", 422, False, "ingest.conflicting_figures"),
         _spec("E-ING-010", 422, False, "ingest.invalid_fields"),
         _spec("E-ING-011", 422, False, "ingest.unreadable_text"),
+        # E-LLM-*/E-POL-* (CCR-002 item 9, contracts 0.2.4): never raised over HTTP — nominal
+        # statuses, catalogue completeness only, same as E-ING-*.
+        _spec("E-LLM-001", 503, True, "llm.unreachable"),
+        _spec("E-LLM-002", 504, True, "llm.timeout"),
+        _spec("E-LLM-003", 500, False, "llm.model_missing"),
+        _spec("E-LLM-004", 500, False, "llm.schema_invalid"),
+        _spec("E-LLM-005", 500, False, "llm.over_budget"),
+        _spec("E-LLM-006", 500, False, "llm.empty_output"),
+        _spec("E-LLM-007", 500, False, "llm.input_too_long"),
+        _spec("E-POL-001", 500, False, "policy.invalid_file"),
+        _spec("E-POL-002", 500, False, "policy.duplicate_rule_id"),
+        _spec("E-POL-003", 500, False, "policy.unknown_fact"),
+        _spec("E-POL-004", 500, False, "policy.unsatisfiable_range"),
+        _spec("E-POL-005", 500, False, "policy.type_operator_mismatch"),
+        _spec("E-POL-006", 500, False, "policy.hard_rule_on_unknown_not_fail"),
+        _spec("E-POL-007", 500, False, "policy.size_or_count_limit"),
+        _spec("E-POL-008", 500, False, "policy.bad_section"),
     )
 }
 

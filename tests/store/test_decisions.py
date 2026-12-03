@@ -62,6 +62,8 @@ def _proposal(
         rate_bps=1200,
         binding_constraint="REQUESTED",
         risk_grade=RiskGrade.B,
+        sanctionable=True,
+        rounding_unit_paise=1_00_000,
         proposal_hash=proposal_hash,
     )
 
@@ -234,6 +236,9 @@ def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeC
         kind=RuleKind.HARD,
         value_shown="0.8",
         threshold_shown="1.0",
+        reason_code="FAIL_THRESHOLD",
+        clause_ref="POL-5.1",
+        stage="PROPOSAL",
     )
     with db.transaction(conn):
         policy_results.insert_policy_result(conn, _CASE_ID, 1, result, at=clock.now())

@@ -159,6 +159,15 @@ FINDING_CODE_META: dict[str, FindingCodeMeta] = {
     "BUREAU_MISSING_THIN_FILE": FindingCodeMeta({"history_months": int}),
     "BUREAU_STALE": FindingCodeMeta({"report_age_days": int, "limit_days": int}, min_ev_ids=1),
     "RISK_INCONCLUSIVE": FindingCodeMeta({"scored_weight_pct": int, "min_scored_weight_pct": int}),
+    # CCR-002 item 4: same pattern as KYC_IDENTITY_MISMATCH/UDYAM_INVALID/RISK_INCONCLUSIVE above
+    # — no required_ev_kinds override. When evidence is available it falls through to the
+    # basis-level rule (CONTRADICTION/INFERRED accepts kind-T or kind-F, which covers the
+    # metric/field evidence a policy rule judged); with none available the finding uses basis
+    # MISSING with its own no_txn_reason param instead.
+    "POLICY_HARD_FAIL": FindingCodeMeta({"rule_id": str, "clause_ref": str}),
+    "POLICY_SOFT_FAIL": FindingCodeMeta({"rule_id": str, "clause_ref": str}),
+    "POLICY_UNKNOWN_FACT": FindingCodeMeta({"fact_code": str, "rule_id": str}),
+    "NO_FEASIBLE_STRUCTURE": FindingCodeMeta({}),
     "BALANCE_BREAK": FindingCodeMeta(
         {
             "break_kind": str,

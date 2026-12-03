@@ -12,8 +12,13 @@ ingestion:
   upload_session_ttl_h: 24
   max_statements_per_case: 6
   max_txns_per_statement: 20000
-  max_decompressed_stream_bytes: 104857600  # 100 MB, provisional pending spikes S1/S3
-  max_pdf_objects: 200000                   # provisional pending spikes S1/S3
+  max_decompressed_stream_bytes: 134217728   # 128 MiB, provisional — amended by spike S1
+                                              # (CCR-001 Addendum B.1): a legit A4 600 dpi RGB
+                                              # page image is 104,410,404 bytes, 0.4% under the
+                                              # old 100 MB cap
+  max_pdf_objects: 200000                    # provisional pending spikes S1/S3 (Addendum B.2:
+                                              # unchanged — a 1 GiB bomb already crashes
+                                              # pypdfium2 under the 2 GiB child limit)
   # scan: block (hidden-text detector thresholds) deferred until spike S3 measures them —
   # see docs/contracts/decisions/0.2.3-checklist.md item 16.
 graph:
@@ -45,6 +50,13 @@ cashflow:
   emi_min_occurrences: 3
   emi_day_tolerance_days: 3
   emi_amount_tolerance_bp: 200
+cam:
+  max_deleted_ratio_pct: 20          # provisional starting value (CCR-002 item 11)
+  max_sentence_chars: 600            # provisional starting value (CCR-002 item 11)
+challenger:
+  near_limit_pct: 10                 # provisional starting value (CCR-002 item 11)
+  # stale_bureau_days intentionally NOT here: POL-BUR-002 in the policy file is the single
+  # source for that limit; the Challenger reads it from the bundle (CCR-002 item 11, decided).
 api:
   max_json_body_bytes: 1048576      # 1 MB; uploads are the chunked endpoint with its own limits
   access_token_minutes: 60

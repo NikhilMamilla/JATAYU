@@ -91,7 +91,7 @@ def _bank_statement() -> dict[str, Any]:
 
 def _proposal_scenario() -> dict[str, Any]:
     return {
-        "label": "base",
+        "label": "REQUESTED",
         "amount_paise": 5_000_000,
         "tenure_months": 36,
         "emi_paise": 150_000,
@@ -111,6 +111,8 @@ def _loan_proposal() -> dict[str, Any]:
         "rate_bps": 1_200,
         "binding_constraint": "REQUESTED",
         "risk_grade": "B",
+        "sanctionable": True,
+        "rounding_unit_paise": 1_00_000,
         "proposal_hash": "c" * 64,
     }
 
@@ -163,6 +165,7 @@ def _cam_version() -> dict[str, Any]:
         "run_no": 1,
         "version_no": 1,
         "deleted_count": 0,
+        "total_candidate_sentences": 1,
         "cam_hash": "e" * 64,
     }
 

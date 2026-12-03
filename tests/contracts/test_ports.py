@@ -13,6 +13,7 @@ from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.formulas import BpsToRatioReq, FormulaRequest, FormulaResult
 from saakshya.contracts.ids import make_ev_id
+from saakshya.contracts.llm import LLMRequest
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyBundle, PolicyResult
@@ -26,6 +27,8 @@ from saakshya.contracts.ports import (
     IngestionPort,
     IngestionReport,
     IngestionWriter,
+    LLMCachePort,
+    LLMCallLogPort,
     LLMPort,
     OriginalFileStore,
     ScanSignal,
@@ -171,26 +174,58 @@ class _FakeFormulaPort:
 
 class _FakePolicyEnginePort:
     def evaluate(
-        self, bundle: PolicyBundle, facts: Mapping[str, str | int | bool]
+        self,
+        bundle: PolicyBundle,
+        facts: Mapping[str, object],
+        ev_ids: Mapping[str, tuple[str, ...]],
+        stage: str | None,
     ) -> tuple[PolicyResult, ...]:
         return ()
 
 
 class _FakeLLMPort:
-    def generate_text(
-        self, prompt_id: str, variables: Mapping[str, str], ev_ids: tuple[str, ...]
-    ) -> LLMResult:
+    def generate_text(self, req: LLMRequest) -> LLMResult:
         raise NotImplementedError
 
-    def generate_structured(
-        self, prompt_id: str, variables: Mapping[str, str], schema_name: str
-    ) -> dict[str, object]:
+    def generate_structured(self, req: LLMRequest) -> LLMResult:
         raise NotImplementedError
 
 
 def test_fake_llm_port_satisfies_protocol() -> None:
     llm: LLMPort = _FakeLLMPort()
     assert llm is not None
+
+
+class _FakeLLMCachePort:
+    def __init__(self) -> None:
+        self._store: dict[str, object] = {}
+
+    def get(self, key: str) -> object | None:
+        return self._store.get(key)
+
+    def put(self, key: str, response: object) -> None:
+        self._store[key] = response
+
+
+def test_fake_llm_cache_port_satisfies_protocol() -> None:
+    cache: LLMCachePort = _FakeLLMCachePort()
+    assert cache.get("a" * 64) is None
+    cache.put("a" * 64, object())
+    assert cache.get("a" * 64) is not None
+
+
+class _FakeLLMCallLogPort:
+    def __init__(self) -> None:
+        self.recorded: list[object] = []
+
+    def record(self, call: object) -> None:
+        self.recorded.append(call)
+
+
+def test_fake_llm_call_log_port_satisfies_protocol() -> None:
+    log: LLMCallLogPort = _FakeLLMCallLogPort()
+    log.record(object())
+    assert len(log.recorded) == 1
 
 
 def test_fake_case_reader_satisfies_protocol() -> None:

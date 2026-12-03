@@ -18,8 +18,10 @@ imports `ports` only under `TYPE_CHECKING` (never needed at runtime, since `Agen
 types are never introspected here), so `ports.py` can import this module for real. See
 DECISIONS_LOG 2026-12-01.
 
-Complete as of this module: `Budget`, `AgentError`, `LLMCallRecord`, `AgentInput`, `LLMResult`,
-`AgentOutput`, `AgentContext` — everything master.md 7.2 #12 names.
+Complete as of this module: `Budget`, `AgentError`, `AgentInput`, `AgentOutput`, `AgentContext`
+— everything master.md 7.2 #12 names. `LLMResult`/`LLMCallRecord` moved to `llm.py` (CCR-002
+item 1, contracts 0.2.4) and are re-exported here so `saakshya.contracts.LLMResult`/
+`LLMCallRecord` stay valid — one definition only, in `llm.py`.
 """
 
 from __future__ import annotations
@@ -33,10 +35,21 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import CaseId, RunId
+from saakshya.contracts.llm import LLMCallRecord, LLMResult
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.risk import RiskAssessment
+
+__all__ = [
+    "AgentContext",
+    "AgentError",
+    "AgentInput",
+    "AgentOutput",
+    "Budget",
+    "LLMCallRecord",
+    "LLMResult",
+]
 
 if TYPE_CHECKING:
     from saakshya.contracts.ports import (
@@ -73,22 +86,6 @@ class AgentError(BaseModel):
     retryable: bool
 
 
-class LLMCallRecord(BaseModel):
-    """One LLM call made during an agent run, for cost/replay accounting. No exact field list is
-    given anywhere in the architecture or master prompt beyond naming this type; these fields
-    are the minimal set the project's own stated goals require (deterministic replay via pinned
-    model digests, token/cost accounting) — PROVISIONAL, logged in DECISIONS_LOG 2026-12-01."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: str = "0.1.0"
-    prompt_id: str = Field(min_length=1)
-    model_digest: str = Field(min_length=1)
-    tokens_in: int = Field(ge=0)
-    tokens_out: int = Field(ge=0)
-    duration_ms: int = Field(ge=0)
-
-
 class AgentInput(BaseModel):
     """The orchestrator's call envelope to one agent. architecture.md 5.8 (exact field list)."""
 
@@ -104,19 +101,6 @@ class AgentInput(BaseModel):
     inputs_ref: Mapping[str, str] = Field(default_factory=dict)
     budget: Budget
     attempt: int = Field(ge=1)
-
-
-class LLMResult(BaseModel):
-    """The result of one `LLMPort.generate_text` call. No field list is given anywhere beyond
-    the method's name and return type (master.md 7.2 #20); this is a minimal, PROVISIONAL
-    implementation pairing the generated text with its accounting record, logged in
-    DECISIONS_LOG 2026-12-01."""
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    schema_version: str = "0.1.0"
-    text: str
-    call: LLMCallRecord
 
 
 class AgentOutput(BaseModel):

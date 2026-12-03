@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).",
+  "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).\n`label` is a closed enum as of CCR-002 item 6 (contracts 0.2.4; was free text).",
   "properties": {
     "amount_paise": {
       "minimum": 0,
@@ -11,7 +11,10 @@
       "enum": [
         "REQUESTED",
         "POLICY_CAP",
-        "DSCR_CAPACITY"
+        "DSCR_CAPACITY",
+        "MIN_TICKET",
+        "TENURE_LIMIT",
+        "NONE_FEASIBLE"
       ],
       "title": "Binding Constraint",
       "type": "string"
@@ -22,8 +25,11 @@
       "type": "integer"
     },
     "label": {
-      "maxLength": 40,
-      "minLength": 1,
+      "enum": [
+        "REQUESTED",
+        "RECOMMENDED",
+        "CONSERVATIVE"
+      ],
       "title": "Label",
       "type": "string"
     },

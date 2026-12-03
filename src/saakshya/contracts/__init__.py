@@ -23,7 +23,15 @@ from saakshya.contracts.audit import (
     AuditFieldValue,
     compute_audit_hash,
 )
-from saakshya.contracts.cam import CamSentence, CamVersion, Claim, compute_cam_hash
+from saakshya.contracts.cam import (
+    CamSentence,
+    CamSentenceOrigin,
+    CamVersion,
+    Claim,
+    PlaceholderKind,
+    PlaceholderSpec,
+    compute_cam_hash,
+)
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.codes import (
     CLAIM_CODES,
@@ -83,13 +91,20 @@ from saakshya.contracts.ids import (
     RunId,
     SentenceId,
     SessionId,
+    make_claim_id,
     make_ev_id,
     parse_ev_id,
+)
+from saakshya.contracts.llm import (
+    CachedResponse,
+    LLMRequest,
+    LLMStatus,
+    ModelTier,
 )
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric, MetricUnit
 from saakshya.contracts.money import Money, Paise, ParsedAmount, Ratio, UnitAsWritten, format_inr
-from saakshya.contracts.objections import Objection
+from saakshya.contracts.objections import Objection, ObjectionOrigin, ObjectionPhase
 from saakshya.contracts.parsed import (
     BankStatement,
     BureauReport,
@@ -103,11 +118,19 @@ from saakshya.contracts.parsed import (
 )
 from saakshya.contracts.period import Period, PeriodKind
 from saakshya.contracts.policy import (
+    FactValue,
+    OnUnknown,
     PolicyBundle,
+    PolicyOperator,
     PolicyOutcome,
     PolicyParamValue,
+    PolicyPricing,
+    PolicyReasonCode,
     PolicyResult,
     PolicyRule,
+    PolicyStage,
+    PolicyStructuring,
+    PolicyThreshold,
 )
 from saakshya.contracts.ports import (
     AgentFn,
@@ -120,6 +143,8 @@ from saakshya.contracts.ports import (
     IngestionPort,
     IngestionReport,
     IngestionWriter,
+    LLMCachePort,
+    LLMCallLogPort,
     LLMPort,
     OriginalFileStore,
     PolicyEnginePort,
@@ -132,9 +157,10 @@ from saakshya.contracts.proposal import (
     BindingConstraint,
     LoanProposal,
     ProposalScenario,
+    ScenarioLabel,
     compute_proposal_hash,
 )
-from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.contracts.review import BlockingSummary, ReviewPacket, objection_blocks_approval
 from saakshya.contracts.risk import (
     RiskAssessment,
     RiskCap,
@@ -147,7 +173,7 @@ from saakshya.contracts.state import CaseState
 from saakshya.contracts.text import UntrustedText
 from saakshya.contracts.transactions import Transaction
 
-CONTRACT_VERSION = "0.2.3"
+CONTRACT_VERSION = "0.2.4"
 
 __all__ = [
     "CLAIM_CODES",
@@ -177,8 +203,10 @@ __all__ = [
     "BpsToRatioReq",
     "Budget",
     "BureauReport",
+    "CachedResponse",
     "CamId",
     "CamSentence",
+    "CamSentenceOrigin",
     "CamVersion",
     "CaseId",
     "CaseReader",
@@ -208,6 +236,7 @@ __all__ = [
     "EvidenceResolver",
     "ExtractionSource",
     "FactBasis",
+    "FactValue",
     "FinancialStatements",
     "Finding",
     "FindingId",
@@ -223,9 +252,13 @@ __all__ = [
     "ItrReturn",
     "JobId",
     "KycPack",
+    "LLMCachePort",
+    "LLMCallLogPort",
     "LLMCallRecord",
     "LLMPort",
+    "LLMRequest",
     "LLMResult",
+    "LLMStatus",
     "LoanApplication",
     "LoanProposal",
     "MaxPrincipalReq",
@@ -234,23 +267,35 @@ __all__ = [
     "MetricId",
     "MetricStatus",
     "MetricUnit",
+    "ModelTier",
     "Money",
     "MsgId",
     "Objection",
     "ObjectionId",
+    "ObjectionOrigin",
+    "ObjectionPhase",
     "ObjectionStatus",
+    "OnUnknown",
     "OriginalFileStore",
     "Paise",
     "ParsedAmount",
     "ParsedEvId",
     "Period",
     "PeriodKind",
+    "PlaceholderKind",
+    "PlaceholderSpec",
     "PolicyBundle",
     "PolicyEnginePort",
+    "PolicyOperator",
     "PolicyOutcome",
     "PolicyParamValue",
+    "PolicyPricing",
+    "PolicyReasonCode",
     "PolicyResult",
     "PolicyRule",
+    "PolicyStage",
+    "PolicyStructuring",
+    "PolicyThreshold",
     "ProposalId",
     "ProposalScenario",
     "Ratio",
@@ -267,6 +312,7 @@ __all__ = [
     "SafeDivReq",
     "ScanSignal",
     "ScanSignalKind",
+    "ScenarioLabel",
     "SentenceId",
     "SessionId",
     "Severity",
@@ -280,7 +326,9 @@ __all__ = [
     "compute_cam_hash",
     "compute_proposal_hash",
     "format_inr",
+    "make_claim_id",
     "make_ev_id",
+    "objection_blocks_approval",
     "parse_ev_id",
     "risk_grade_rank",
     "validate_code",

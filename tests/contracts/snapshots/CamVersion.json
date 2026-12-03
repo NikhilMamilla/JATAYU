@@ -2,7 +2,7 @@
   "$defs": {
     "CamSentence": {
       "additionalProperties": false,
-      "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review.",
+      "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review. `origin` added by CCR-002 item 7.",
       "properties": {
         "claim_ids": {
           "items": {
@@ -21,6 +21,15 @@
           },
           "title": "Ev Ids",
           "type": "array"
+        },
+        "origin": {
+          "default": "TEMPLATE",
+          "enum": [
+            "TEMPLATE",
+            "LLM"
+          ],
+          "title": "Origin",
+          "type": "string"
         },
         "rendered_text": {
           "title": "Rendered Text",
@@ -58,7 +67,7 @@
     }
   },
   "additionalProperties": false,
-  "description": "One versioned Credit Appraisal Memo. Producer: CAM Writer + verifier. Consumer: human\nreview, `Decision.cam_hash`. `cam_hash` is computed by `compute_cam_hash`.",
+  "description": "One versioned Credit Appraisal Memo. Producer: CAM Writer + verifier. Consumer: human\nreview, `Decision.cam_hash`. `cam_hash` is computed by `compute_cam_hash`.\n`total_candidate_sentences`/`fallback_used`/`insufficient_evidence` added by CCR-002\nitem 7.",
   "properties": {
     "cam_hash": {
       "pattern": "^[0-9a-f]{64}$",
@@ -79,6 +88,16 @@
       "minimum": 0,
       "title": "Deleted Count",
       "type": "integer"
+    },
+    "fallback_used": {
+      "default": false,
+      "title": "Fallback Used",
+      "type": "boolean"
+    },
+    "insufficient_evidence": {
+      "default": false,
+      "title": "Insufficient Evidence",
+      "type": "boolean"
     },
     "limitations": {
       "default": [],
@@ -105,6 +124,12 @@
       },
       "title": "Sentences",
       "type": "array"
+    },
+    "total_candidate_sentences": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Total Candidate Sentences",
+      "type": "integer"
     },
     "version_no": {
       "minimum": 1,

@@ -25,6 +25,20 @@
       "title": "BlockerClass",
       "type": "string"
     },
+    "FactBasis": {
+      "description": "How a record was derived. architecture.md 5.4: a CALCULATED record needs formula_id and\ninput evidence; an LLM-authored record may never carry OBSERVED or CALCULATED.",
+      "enum": [
+        "OBSERVED",
+        "CALCULATED",
+        "INFERRED",
+        "RISK_INDICATOR",
+        "MISSING",
+        "CONTRADICTION",
+        "RECOMMENDATION"
+      ],
+      "title": "FactBasis",
+      "type": "string"
+    },
     "ObjectionStatus": {
       "description": "Lifecycle status of a Challenger objection.",
       "enum": [
@@ -88,8 +102,24 @@
       "default": null,
       "title": "Answered By"
     },
+    "basis": {
+      "$ref": "#/$defs/FactBasis",
+      "default": "OBSERVED"
+    },
     "blocker_class": {
       "$ref": "#/$defs/BlockerClass"
+    },
+    "checklist_item_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Checklist Item Id"
     },
     "code": {
       "minLength": 1,
@@ -110,8 +140,26 @@
       "title": "Objection Id",
       "type": "string"
     },
+    "origin": {
+      "default": "RULE",
+      "enum": [
+        "RULE",
+        "LLM"
+      ],
+      "title": "Origin",
+      "type": "string"
+    },
     "owner_agent": {
       "$ref": "#/$defs/AgentName"
+    },
+    "phase": {
+      "default": "PRE_CAM",
+      "enum": [
+        "PRE_CAM",
+        "POST_CAM"
+      ],
+      "title": "Phase",
+      "type": "string"
     },
     "raised_by": {
       "$ref": "#/$defs/AgentName"

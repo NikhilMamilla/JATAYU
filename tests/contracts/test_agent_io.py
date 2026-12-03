@@ -14,6 +14,7 @@ from saakshya.contracts.agent_io import (
 )
 from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis
 from saakshya.contracts.ids import make_ev_id
+from saakshya.contracts.llm import LLMStatus
 from saakshya.contracts.risk import RiskAssessment, RiskFactorResult, RiskFactorStatus, RiskGrade
 
 pytestmark = pytest.mark.unit
@@ -49,13 +50,45 @@ def test_agent_error_round_trip() -> None:
 def test_llm_call_record_round_trip() -> None:
     original = LLMCallRecord(
         prompt_id="cam_sentence_v1",
+        prompt_version=1,
         model_digest="sha256:" + "b" * 64,
+        prompt_hash="c" * 64,
+        status=LLMStatus.OK,
+        cached=False,
         tokens_in=120,
         tokens_out=40,
         duration_ms=850,
     )
     restored = LLMCallRecord.model_validate_json(original.model_dump_json())
     assert restored == original
+
+
+def test_llm_call_record_empty_model_digest_only_when_failed() -> None:
+    with pytest.raises(ValueError, match="model_digest"):
+        LLMCallRecord(
+            prompt_id="cam_sentence_v1",
+            prompt_version=1,
+            model_digest="",
+            prompt_hash="",
+            status=LLMStatus.OK,
+            cached=False,
+            tokens_in=0,
+            tokens_out=0,
+            duration_ms=0,
+        )
+    failed = LLMCallRecord(
+        prompt_id="cam_sentence_v1",
+        prompt_version=1,
+        model_digest="",
+        prompt_hash="",
+        status=LLMStatus.FAILED,
+        cached=False,
+        tokens_in=0,
+        tokens_out=0,
+        duration_ms=0,
+        error_code="E-LLM-001",
+    )
+    assert failed.model_digest == ""
 
 
 def test_agent_input_round_trip() -> None:
@@ -106,14 +139,15 @@ def test_agent_input_rejects_unknown_field() -> None:
 
 
 def test_llm_result_round_trip() -> None:
-    call = LLMCallRecord(
-        prompt_id="cam_sentence_v1",
+    original = LLMResult(
+        status=LLMStatus.OK,
+        text="hello",
         model_digest="sha256:" + "b" * 64,
+        prompt_hash="c" * 64,
         tokens_in=10,
         tokens_out=5,
         duration_ms=200,
     )
-    original = LLMResult(text="hello", call=call)
     restored = LLMResult.model_validate_json(original.model_dump_json())
     assert restored == original
 
