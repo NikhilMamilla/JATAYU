@@ -50,10 +50,11 @@ def _field_evidence(
     case_id: str, doc_id: str, sha256: str, fields: dict[str, str]
 ) -> tuple[list[Evidence], dict[str, str]]:
     """One kind-F `Evidence` per named field, in a stable (sorted) order so row numbers never
-    depend on dict iteration order."""
+    depend on dict iteration order. Rows are 1-based (CCR-001 decision item 12(a)); row 0 is
+    reserved for kind-P (whole-document) evidence."""
     evidence: list[Evidence] = []
     field_ev_ids: dict[str, str] = {}
-    for row, name in enumerate(sorted(fields)):
+    for row, name in enumerate(sorted(fields), start=1):
         fev_id = ev_id(sha256, "F", page=1, row=row)
         evidence.append(
             Evidence(
@@ -205,6 +206,8 @@ def build_kyc_pack(
     fields = {"name": party.display_name, "pan": party.pan}
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
     related: list[RelatedPerson] = []
+    # Own range (100+), clear of the 1-based named-field rows above, as long as a KYC pack
+    # names fewer than 99 fields -- always true here.
     for idx, (related_party, role) in enumerate(related_persons):
         related_ev_id = ev_id(sha256, "F", page=1, row=100 + idx)
         evidence.append(
@@ -333,14 +336,14 @@ def build_loan_application(
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
     hidden_ev_id: str | None = None
     if hidden_text_excerpt is not None:
-        hidden_ev_id = ev_id(sha256, "S", page=1, row=0)
+        hidden_ev_id = ev_id(sha256, "S", page=1, row=1)
         evidence.append(
             Evidence(
                 ev_id=hidden_ev_id,
                 case_id=case_id,
                 doc_id=doc_id,
                 page=1,
-                row=0,
+                row=1,
                 kind="S",
                 extraction_source=ExtractionSource.RULE,
                 text_excerpt=hidden_text_excerpt[:200],
