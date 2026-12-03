@@ -264,7 +264,7 @@ Replay cases:
 |---|---|---|
 | Hostile PDF structure (S-2) | all parsing in a child with `RLIMIT_AS` = `parse_memory_bytes`, hard timeout `parse_timeout_s`; child has no DB, blob or network handle (section 2) | PLANNED Week 2 |
 | Size and page limits (S-3) | `max_file_bytes` checked before any parsing (and per chunk during upload); `max_pages` checked from the page tree before reading any page | DONE (validators) |
-| Decompression bombs | caps `max_decompressed_stream_bytes` (100 MiB) and `max_pdf_objects` (200,000) [PROVISIONAL, decision item 13; values from spike S1; in `IngestLimits`, config entry F-16]; child memory cap as backstop. pypdf 7.2.0 has its own output caps (`pypdf.filters.ZLIB_MAX_OUTPUT_LENGTH` and others); spike S1 records their values | caps defined, not enforced (Week 2) |
+| Decompression bombs | caps `max_decompressed_stream_bytes` (100 MiB) and `max_pdf_objects` (200,000) [PROVISIONAL, decision item 13; in `IngestLimits`, config entry F-16; S1 proposes 128 MiB applied to every decoded stream, and 200,000 objects, CCR-001 Addendum B]; child memory cap as backstop. pypdf 7.2.0's own caps are 75,000,000 B per stream (`ZLIB_MAX_OUTPUT_LENGTH` and others); above them pypdf returns empty text without an error (S1), so pypdf is never used for content extraction | caps defined, not enforced (Week 2) |
 | File names and display names (S-3, J1) | a client file name is never a path; storage is by SHA-256 only. `display_name` is sanitised untrusted text produced only by `sanitize_display_name` (max 100 characters, control and bidirectional characters stripped); never a path, never logged, never in any LLM prompt, never used for routing or any decision. Default when absent: `"{doc_type} #{n}"` | sanitiser DONE; field [PENDING contracts 0.2.3, F-1] |
 | Logs (P6 / S-5) | fixed event names, allow-listed fields (see Conventions); `FileCheckResult.detail` is a generic reason, never content; T-VAL-15 asserts no bytes or text reach logs | DONE for validators |
 | Third-party library logs (P6 / S-5) | **Rule:** every parser or OCR library logger ingestion uses (today `pypdf`; later pdfplumber/pdfminer, pypdfium2, pytesseract as they are added) is listed in `SILENCED_LOGGERS` in `ingestion/validate/_quiet_libraries.py` and configured once at import: `propagate = False`, an exact `logging.NullHandler`, level `CRITICAL`. Reason: on corrupt input pypdf logs raw fragments of the file (`Invalid Elementary Object starting with b'\x9a' @222: b' obj\n<<\n/Contents ...`) to the root logger. T-VAL-16 attaches a recorder to the root logger and asserts zero records on such a file | DONE for pypdf |
@@ -567,7 +567,7 @@ reported as measured. Today `ingestion/validate/` is at 100 % branch coverage (S
 | R4 | Error-code meanings | API error mapping, catalogue | Hansika -> Nikhil | RESOLVED by section 6b; final once this note merges; catalogue in 0.2.3 (F-12) |
 | R5 | How Intake reaches ingestion | Intake agent shape | Nikhil | RESOLVED: `ctx.ingest` (Q9), lands in 0.2.3 (F-14) |
 | R6 | Child-process limits not yet proven on the dev image (`RLIMIT_AS` with pdfminer/pypdfium2; `spawn` cost) | R-ING-01 unmet if the limits do not bind | Hansika | OPEN: Week 2 T-RUN tests |
-| R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | OPEN: spikes S1/S3, Fri 4 Dec |
+| R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | RESOLVED for the library question (S1, Thu 3 Dec): pdfplumber does not expose render mode, drawing order or clip; pypdfium2 page objects do, and the scan is built on them. Detection rules and false-positive rates: S3, Fri 4 Dec |
 | R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | OPEN: spike S2 measures it |
 | R9 | `GstReturn`/`ItrReturn` have no revised flag | revised returns need the officer to choose every time | Nikhil | DEFERRED to Week 2 (decision item 7, GST amendments) |
 | R9b | `EXTRACTION_FAILED` has no detail param for the reason (ambiguous date format, contradictory values, field failed its pattern) | officer sees a less specific finding | Nikhil | RESOLVED (Thu 3 Dec): required param `error_code`, an `E-ING` catalogue key; free text never stored. Four reasons lacked a code: addendum question A1 |
@@ -610,4 +610,13 @@ second and third bank layouts.
 
 ## Spike consequences
 
-None yet: spikes S1 and S3 run Fri 4 Dec, S2 and S4 Sat 5 Dec. Each verdict adds a line here.
+Each verdict adds a line here. S3 (Fri 4 Dec), S2 and S4 (Sat 5 Dec) are still to run.
+
+- **S1, extraction library (Thu 3 Dec 2026, `spikes/S1-extraction.md`):** pdfplumber for words, fonts, colours and
+  table rows (720/720 tokens, 240/240 rows on both layouts). It does not expose render mode, drawing order or clip,
+  so the hidden-text scan uses pypdfium2 page objects, which expose all three. pypdf stays for validation and
+  decryption only. Parsers call `page.close()` per page (1,249 MiB vs 47 MiB on 300 pages). `pdfminer` and
+  `pdfplumber` join `SILENCED_LOGGERS` (pdfminer DEBUG records carried document text). The pre-scan decodes every
+  stream with a bounded streaming decoder before any library parses. Cap proposals (CCR-001 Addendum B):
+  `max_decompressed_stream_bytes` 128 MiB for every stream, `max_pdf_objects` 200,000. Open: timeout margin (31-73 s
+  of 120 s for 300 dense pages), broken-encoding fixture (T-EXT-04).

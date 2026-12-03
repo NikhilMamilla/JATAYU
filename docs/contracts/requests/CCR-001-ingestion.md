@@ -630,3 +630,48 @@ design note follows N2 as written, i.e. option (a), until Nikhil decides.
 | A1 | **ACCEPTED.** Add `E-ING-008` (ambiguous value), `E-ING-009` (conflicting values), `E-ING-010` (field invalid), `E-ING-011` (text unreadable), all non-retryable, surfaced as document status + finding (background). | The error-code table in the design note (section 6b) is final at **21 codes: 10 `E-UPL-*`, 11 `E-ING-*`**. |
 | A2 | **ACCEPTED.** Every `E-ING-*` carries a nominal `http_status` of 422, documented as "catalogue completeness only, never raised over HTTP". `E-UPL-*` keep their real statuses. | No change to `ErrorSpec`. The crash code `E-ING-003` moves from 500 to 422 with the rest. |
 | A3 | **ACCEPTED.** `DOC_UNREADABLE` is dropped. `EXTRACTION_FAILED` with its required `error_code` param is the single code for "document could not be extracted". | Intake's new finding codes are **10**, not 11 (the item 9 row above is marked WITHDRAWN). Nikhil removes it from the 0.2.3 list. |
+
+## Addendum B (Thu 3 Dec 2026, spike S1, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S1-extraction.md` (measured numbers, run Thu
+3 Dec 2026). Both questions are about config item F-16 of `CCR-001-decisions.md` (`config/app.yaml`, `ingestion:`
+block); no contract type changes. No new dependency: S1 uses pdfplumber, pypdf and pypdfium2, all already in
+`pyproject.toml`.
+
+### B.1 Question: `ingestion.max_decompressed_stream_bytes` value and scope (MUST before the freeze)
+
+- **File and field:** `config/app.yaml`, `ingestion.max_decompressed_stream_bytes` (F-16), and the trigger text of
+  `E-ING-005` in the design note, section 6b.
+- **Proposed value:** `134217728` (128 MiB) instead of the provisional `104857600` (100 MiB).
+- **Proposed scope:** every stream the pre-scan decodes (content, image, font, embedded file), not only content
+  streams as the `E-ING-005` trigger says today.
+- **Why (measured):** the largest legitimate stream in S1 is an A4 600 dpi RGB page image, 104,410,404 B, which is
+  only 447,196 B under 100 MiB. Content streams are tiny (largest 9,921 B in a 300-page statement), so a
+  content-only cap would miss image bombs. Those reach the renderer, and a 1 GiB bomb crashed pypdfium2 with SIGABRT
+  under the 2 GiB child limit (`E-ING-003` instead of `E-ING-005`). A 200 MiB bomb cost 440 MiB peak in pdfminer, so
+  128 MiB keeps one stream's decode well under `parse_memory_bytes`.
+- **If rejected:** keep 100 MiB and the content-only scope. A4 600 dpi RGB scans then pass only by 0.4 %, and image
+  bombs are caught by the memory limit as `E-ING-002`/`E-ING-003`, not `E-ING-005`.
+
+### B.2 Question: `ingestion.max_pdf_objects` value (SHOULD)
+
+- **File and field:** `config/app.yaml`, `ingestion.max_pdf_objects` (F-16).
+- **Proposed value:** `200000`, unchanged, but now measured rather than provisional.
+- **Why (measured):** the 300-page statement has 605 objects. 200,000 objects cost 2,580 ms and 116 MiB in
+  pdfplumber and 397 ms in pypdfium2; 500,000 cost 6,766 ms and 227 MiB. Both are well inside `parse_timeout_s` and
+  `parse_memory_bytes`. Object streams (more objects per byte) were not measured; Week 2 tests them.
+
+### B.3 Not asked: the `scan:` block
+
+S1 produces no `scan:` thresholds. They come only from spike S3's measured numbers, never guessed.
+
+### B.4 Who else is affected
+
+- **Nikhil:** B.1 and B.2 (config values in 0.2.3; the `E-ING-005` trigger wording if B.1's scope is accepted).
+- **Rishith, Sathwik:** none.
+
+### B.5 Test that proves it
+
+`tests/ingestion/validate/test_limits.py` already asserts that every `IngestLimits` default equals `config/app.yaml`
+for each key config has. When Nikhil adds the two keys, Hansika moves them out of `PROVISIONAL_NOT_YET_IN_CONFIG`
+and sets the `IngestLimits` defaults to the decided values. The test then fails on any mismatch.

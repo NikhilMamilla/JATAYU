@@ -12,7 +12,7 @@ until Nikhil's 0.2.3 commit; our code must not use it before then).
 
 | Item | Status | Tests | Notes |
 |---|---|---|---|
-| `limits.py` `IngestLimits` | DONE | `test_limits.py` | Defaults equal `config/app.yaml` for every key config has; a test compares them. Two PROVISIONAL caps added Thu 3 Dec (decision item 13): `max_decompressed_stream_bytes` = 104,857,600 (100 MiB) and `max_pdf_objects` = 200,000. These are the conservative values proposed in CCR-001, **not measurements**; spike S1 proposes final values and Nikhil adds them to `config/app.yaml` (PENDING contracts 0.2.3, F-16). Not enforced yet (the child-process wrapper enforces them, PLANNED Week 2). Building `IngestLimits` from config is the caller's job (orchestrator / upload router), per item 13. |
+| `limits.py` `IngestLimits` | DONE | `test_limits.py` | Defaults equal `config/app.yaml` for every key config has; a test compares them. Two PROVISIONAL caps added Thu 3 Dec (decision item 13): `max_decompressed_stream_bytes` = 104,857,600 (100 MiB) and `max_pdf_objects` = 200,000. These are the conservative values proposed in CCR-001, not measurements. Spike S1 (Thu 3 Dec) measured them and proposes 134,217,728 (128 MiB, every decoded stream) and 200,000 in CCR-001 Addendum B; the defaults change only after Nikhil decides and adds them to `config/app.yaml` (PENDING contracts 0.2.3, F-16). Not enforced yet (the child-process wrapper enforces them, PLANNED Week 2). Building `IngestLimits` from config is the caller's job (orchestrator / upload router), per item 13. |
 | `hashing.py` `sha256_hex`, `verify_chunk`, `doc_short` | DONE | `test_hashing.py`, T-VAL-10 | `doc_short` is derived through `contracts.ids` (no helper exists there). |
 | `filename.py` `sanitize_display_name` | DONE | `test_filename.py`, T-VAL-11 | The only producer of `display_name` (J1, accepted). The field itself is PENDING contracts 0.2.3, F-1; the default `"{doc_type} #{n}"` is applied by the upload stage (PLANNED Week 2). |
 | `file_checks.py` `check_pdf_bytes` | DONE | `test_file_checks.py`, T-VAL-01..09 | Runs in-process today; the child-process wrapper (R-ING-01, Q10) is PLANNED, Week 2. |
@@ -47,7 +47,8 @@ Behaviour worth knowing:
 | `evidence_builder.py` | PLANNED (Week 2) | Five placeholder functions (P, T, R, F, S ids) that raise `NotImplementedError("PLANNED: ..., Week 2")` and never return an id; tested. Will call `contracts.ids.make_ev_id` only. |
 | READMEs: `tests/redteam/documents/`, `synthetic/renderers/`, `spikes/hansika/` | DONE (Thu 3 Dec 2026) | Each lists what is PLANNED there; nothing in those folders is implemented yet. |
 | Intake agent | PLANNED as a STUB, separate PR | Not in PR-2 (Nikhil, A4): `tests/orchestrator/test_registry.py` uses `AgentName.INTAKE` as its "no module yet" example, and Nikhil changes that test first. Until then the registry uses its generic fallback for Intake, and `test_skeleton.py` asserts no `agents/intake/agent.py` exists. Real agent: Week 2, needs `ctx.ingest` (F-14) and the 0.2.3 finding codes. |
-| Spikes S1, S3 | PLANNED (Fri 4 Dec) | P0. |
+| Spike S1 (extraction library) | DONE (Thu 3 Dec 2026) | Verdict: `docs/architecture/ingestion/spikes/S1-extraction.md`. pdfplumber for words and tables, pypdfium2 for rasters and the hidden-text scan, pypdf for validation only. Cap proposals sent as CCR-001 Addendum B (B.1, B.2), awaiting Nikhil. |
+| Spike S3 | PLANNED (Fri 4 Dec) | P0. |
 | Spikes S2, S4 | PLANNED (Sat 5 Dec) | P1. Tesseract 5.3.0 is in the dev image, so S2 is not blocked. |
 | Spike S5 | PLANNED (P2) | May be deferred to Week 2 with a written reason. |
 | Upload service, classifier, parsers, OCR, scanner, normalisation, child-process runner, persistence | PLANNED (Week 2) | Plan and estimate: design note section 13. |
