@@ -65,6 +65,19 @@
       "title": "Field Ev Ids",
       "type": "object"
     },
+    "gstin": {
+      "anyOf": [
+        {
+          "pattern": "^\\d{2}[A-Z]{5}\\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Gstin"
+    },
     "name": {
       "anyOf": [
         {
@@ -75,11 +88,13 @@
         }
       ],
       "default": null,
-      "title": "Name"
+      "title": "Name",
+      "x-untrusted": true
     },
     "pan": {
       "anyOf": [
         {
+          "pattern": "^[A-Z]{5}\\d{4}[A-Z]$",
           "type": "string"
         },
         {
@@ -100,6 +115,18 @@
     "schema_version": {
       "default": "0.1.0",
       "title": "Schema Version",
+      "type": "string"
+    },
+    "subject": {
+      "default": "UNKNOWN",
+      "enum": [
+        "APPLICANT",
+        "PROMOTER",
+        "GUARANTOR",
+        "OTHER",
+        "UNKNOWN"
+      ],
+      "title": "Subject",
       "type": "string"
     }
   },

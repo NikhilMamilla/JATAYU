@@ -52,8 +52,12 @@ def test_t_fra_02_input_violation_fails_closed_without_raising(conn: sqlite3.Con
     sc.seed(conn, clock, statements=(sc.statement(row_statement_id="STMT-OTHER"),))
     out = run(conn, clock)
     assert out.status is AgentStatus.FAILED
+    # contracts 0.2.3 (N4): the statement_id/account_holder_key cross-row check now also runs
+    # when StoreCaseReader rehydrates the row, so this fails one layer earlier than the kernel
+    # adapter's own FinanceInputError — still fail-closed, just a different code (follow-up
+    # noted in docs/contracts/decisions/0.2.3-checklist.md).
     assert [(e.code, e.message, e.retryable) for e in out.errors] == [
-        ("FINANCE_INPUT", "FinanceInputError", False)
+        ("STUB_INTERNAL", "ValidationError", True)
     ]
     sc.assert_nothing_written(conn, out)
 

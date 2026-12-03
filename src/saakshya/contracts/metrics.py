@@ -24,7 +24,14 @@ from saakshya.contracts.period import Period
 
 MetricUnit = Literal["PAISE", "BPS", "RATIO", "COUNT", "MONTHS", "BOOL"]
 MetricInconclusiveReason = Literal[
-    "ZERO_DENOMINATOR", "MISSING_INPUT", "NO_FINANCIALS", "INSUFFICIENT_PERIOD"
+    "ZERO_DENOMINATOR",
+    "MISSING_INPUT",
+    "NO_FINANCIALS",
+    "INSUFFICIENT_PERIOD",
+    "NEGATIVE_INPUT",
+    "OVERFLOW",
+    "NON_FINITE",
+    "OUT_OF_RANGE",
 ]
 MetricValue = int | DecimalAsString | None
 

@@ -87,3 +87,67 @@ raised by `store.decisions.ReasonTextRequiredError` with no catalogue code and n
 now raises with `E-DEC-007` and is recorded by `DECISION_REFUSED` like every other refusal.
 
 **Removed:** nothing.
+
+## v0.2.3 (Thu 3 Dec 2026)
+
+`CONTRACT_VERSION = "0.2.3"`. Closes CCR-001 (ingestion/Intake, `docs/contracts/decisions/
+CCR-001-decisions.md`) and the N1-N4 items of `docs/contracts/decisions/
+CCR-003-004-supplement.md`. Full item-by-item mapping:
+`docs/contracts/decisions/0.2.3-checklist.md`.
+
+**Added types:** `documents.DocumentProfile` (CCR-001 item 1); `ports.UploadSession`,
+`ports.UploadChunkAck` (item 3); `ports.ScanSignal`, `ports.ScanSignalKind` (item 8.2);
+`ports.OriginalFileStore`, `ports.IngestionWriter`, `ports.IngestionPort`, `ports.IngestionReport`,
+`ports.IngestionIssue` (item 11); `ids.SessionId`.
+
+**Added fields:** `money.ParsedAmount.raw_text`/`sign_marker` (item 4); `transactions.Transaction
+.narration`/`counterparty_raw` marked `x-untrusted` (item 5); `parsed.BankStatement.field_ev_ids`/
+`account_no_masked`/`bank_name`/`layout_profile_id` plus a `statement_id` pattern validator
+(item 6); `parsed.BureauReport.history_months`, `report_kind` (item 17, widened to include
+`UNKNOWN` by amendment A-1); `parsed.KycPack.subject` (item 18, amendment A-2: `UNKNOWN`
+default, never guessed, never treated as the applicant's), `KycPack.gstin` (item 5);
+`agent_io.AgentContext.ingest: IngestionPort | None = None` (item 11, Q9); `CaseReader
+.scan_signals()` (item 8.2). 10 new finding codes — `DOC_MISSING`, `DOC_DUPLICATE`,
+`DOC_TYPE_UNCERTAIN`, `PAGE_SEQUENCE`, `LOW_OCR_CONFIDENCE`, `EXTRACTION_FAILED`, `UNIT_SUSPECT`,
+`PERIOD_GAP`, `ACTIVE_CONTENT`, `INJECTION_PHRASE` — registered with `FINDING_CODE_META`
+(items 8, 9; amendment A-6 drops `DOC_UNREADABLE`, covered by `EXTRACTION_FAILED`'s required
+`error_code`, which amendment A-3 validates against `ERROR_CATALOGUE`); `FindingCodeMeta
+.required_ev_kinds`, also set on `BALANCE_BREAK`/`HIDDEN_TEXT`/`TAMPER_METADATA` (item 8).
+`AuditAction.DOCUMENT_REJECTED`/`DOCUMENT_UNLOCK_FAILED`/`DOCUMENT_INGESTED` (item 14),
+`USER_CREATED` (request 5c) — none carries or needs a password/hash field.
+`metrics.MetricInconclusiveReason` gains `NEGATIVE_INPUT`, `OVERFLOW`, `NON_FINITE`,
+`OUT_OF_RANGE` (N2; a multi-candidate selection is a scorecard-level `MISSING` fact, not a new
+value here). `ERROR_CATALOGUE` gains `E-UPL-001..010` and `E-ING-001..011` (item 10; amendment
+A-4 adds `E-ING-008..011`), **provisional** pending Hansika's ingestion design note — every
+`E-ING-*` entry's `http_status` is a nominal 422 (amendment A-5: these codes are never raised
+over HTTP). `config/app.yaml` gains `ingestion.max_decompressed_stream_bytes`/`max_pdf_objects`,
+**provisional** pending spikes S1/S3 (item 13); the `scan:` block itself is deferred until
+spike S3 gives real thresholds (item 16, PARTIAL).
+
+**Changed:** `BureauReport.dpd_12m_count`/`dpd_24m_count` renamed to `dpd30_12m_count`/
+`dpd90_24m_count` (J3); every consumer (`synthetic/generator/documents.py`,
+`synthetic/scenarios/*.py`, `spikes/rishith/r4_synthetic_rerun.py`) updated to match.
+`FinancialStatements.audited`: `bool` -> `bool | None` (fail-closed per P3). `KycPack`,
+`UdyamRecord`, `BureauReport`, `LoanApplication.pan` gain a PAN pattern validator (item 20).
+**Strict ints (N1):** every paise/bps/count field now rejects `bool` (previously silently
+coerced to `0`/`1`) — `money.Paise`'s `Field(...)` gains `strict=True` (fixes every field using
+the alias in one edit); every field that predates the alias or is signed gets its own
+`Field(strict=True, ...)` — full list in the supplement's N1 row and
+`tests/contracts/test_strict_ints.py`. A shared `field_ev_ids`-key validator ("every key must be
+a field name of this model") now applies to `BankStatement`, `BureauReport`, `KycPack`,
+`UdyamRecord`, `LoanApplication` (item 19). `BankStatement._transactions_consistent` also checks
+every row's `statement_id`/`account_holder_key` against the statement's own (N4) — this now
+catches a mismatch one layer earlier than the kernel's own defensive check in
+`kernel.finance.contract_adapter.case_rows`, which stays as a second layer, not a replacement.
+
+**Provisional:** `ERROR_CATALOGUE`'s `E-UPL-*`/`E-ING-*` entries and `api/errors.py`'s mirrored
+`API_ERRORS` wording, pending Hansika's ingestion design note and Rishith's review of the
+user-facing text. `config/app.yaml`'s two new ingestion limits, pending spikes S1/S3. The
+`scan:` block (hidden-text detector thresholds) is not in this release at all — deferred until
+spike S3 measures real numbers (item 16).
+
+**Follow-up (post-freeze, not fixed here):** a `StoreCaseReader` rehydration `ValidationError`
+from the new N4 cross-row check should map to a non-retryable data-integrity error code, not
+`STUB_INTERNAL retryable=True` (Nikhil's decision, 2026-12-03).
+
+**Removed:** nothing.

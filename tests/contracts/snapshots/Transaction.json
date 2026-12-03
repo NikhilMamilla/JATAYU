@@ -71,7 +71,8 @@
         }
       ],
       "default": null,
-      "title": "Counterparty Raw"
+      "title": "Counterparty Raw",
+      "x-untrusted": true
     },
     "direction": {
       "enum": [
@@ -102,7 +103,8 @@
     "narration": {
       "maxLength": 512,
       "title": "Narration",
-      "type": "string"
+      "type": "string",
+      "x-untrusted": true
     },
     "narration_norm": {
       "default": "",
