@@ -232,6 +232,10 @@ class UdyamRecord(BaseModel):
     pan: str | None = Field(default=None, pattern=_PAN)
     enterprise_class: str | None = None
     date_of_incorporation: date | None = None
+    nic_code: str | None = None
+    """The Udyam registration's NIC activity code — source field for the policy fact
+    `SECTOR_CODE` (CCR-002 item 10, relayed to Hansika). `None` means not stated, never
+    guessed."""
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
 
     @field_validator("field_ev_ids")

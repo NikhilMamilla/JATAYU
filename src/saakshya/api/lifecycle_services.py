@@ -10,14 +10,13 @@ Owner: Rishith.
 - One SQLite connection per thread (`sqlite3` connections must not cross threads; `store/db.py`). The schema is
   migrated once, when the services are created.
 - Gaps in what the store exposes today are listed as request #5 in docs/architecture/api/REQUESTS_TO_NIKHIL.md
-  (applicant name on `CaseRecord`, filtered/counted case and audit lists, a status history read, a create_user
-  lifecycle function, a state guard in `start_run`). Until they land, the affected view fields are null or
-  computed here by paging through the store, and that is said where it happens.
+  (applicant name on `CaseRecord`, filtered/counted case and audit lists, a status history read, a state guard in
+  `start_run`). Until they land, the affected view fields are null or computed here by paging through the store,
+  and that is said where it happens. Users are created through `store.lifecycle.create_user` (5c, landed 0.2.3).
 """
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import sqlite3
 import threading
@@ -72,6 +71,7 @@ from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
+from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import audit_log, users
@@ -126,19 +126,35 @@ class LifecycleServices:
         stored = users.get_by_id(self._conn(), user_id)
         return None if stored is None else _user_record(stored)
 
-    def add_user(self, *, user_id: str, username: str, role: Role, password_hash: bytes) -> None:
-        """Insert a user row. Used by DEV ONLY seeding and tests: the store has no create_user lifecycle
-        function yet, so this writes no audit event (request #5)."""
-        conn = self._conn()
-        with db.transaction(conn):
-            users.insert_user(
-                conn,
-                user_id=user_id,
+    def create_user(
+        self,
+        *,
+        username: str,
+        role: Role,
+        password_hash: bytes,
+        created_by: str | None,
+        request_id: str,
+    ) -> str:
+        """Create a user through `store.lifecycle.create_user` (request 5c), which writes USER_CREATED in the same
+        transaction and never records the hash. Returns the store's new user id. `created_by` is None only for the
+        very first user (bootstrap). Used by DEV ONLY seeding and tests; the admin user screen is not built yet.
+
+        Errors: a taken username -> E-API-002 on `body.username` (a dedicated code is proposed in
+        REQUESTS_TO_NIKHIL #8); `created_by` missing after the first user is a caller bug -> E-SYS-001."""
+        try:
+            return lifecycle.create_user(
+                self._conn(),
+                self._clock,
                 username=username.casefold(),
                 password_hash=password_hash.decode("ascii"),
                 role=role,
-                at=self._clock.now(),
+                created_by=created_by,
+                request_id=request_id,
             )
+        except lifecycle.DuplicateUsernameError as exc:
+            raise ApiError("E-API-002", {"fields": "body.username"}) from exc
+        except lifecycle.CreatedByRequiredError as exc:
+            raise ApiError("E-SYS-001") from exc
 
     def record_audit(self, entry: AuditEntry) -> None:
         """Login, logout and verification events: the store's `audit_auth_event`."""
@@ -417,8 +433,9 @@ def _finding_view(f: Finding) -> FindingView:
 
 
 def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
-    """Counts for the UI. `blocked` has the store's meaning: any objection is OPEN."""
-    open_ = [o for o in objections if o.status == ObjectionStatus.OPEN]
+    """Counts for the UI. `blocked` has the store's meaning: any objection `objection_blocks_approval`
+    says blocks (OPEN and origin RULE; an LLM-origin objection is advisory, never a blocker)."""
+    open_ = [o for o in objections if objection_blocks_approval(o)]
     return BlockingSummary(
         blocked=bool(open_),
         open_objections=len(open_),
@@ -522,19 +539,31 @@ def _audit_view(e: AuditEvent) -> AuditEventView:
 def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
     """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
     not exist yet, each with a random password. Returns {username: password} for the users created now; users
-    that already exist keep the password shown when they were created (delete the dev database to reset)."""
+    that already exist keep the password shown when they were created (delete the dev database to reset).
+
+    Users go through `store.lifecycle.create_user` (USER_CREATED audit). The dev admin is created first, as the
+    bootstrap user (created_by None) when the database has no users; it is then the creator of the others."""
     from saakshya.api.dev_services import DEV_USERS  # DEV ONLY module, imported only on this path
 
+    ordered = sorted(
+        DEV_USERS, key=lambda pair: pair[1] != Role.ADMIN
+    )  # admin first, order otherwise kept
     created: dict[str, str] = {}
-    for username, role in DEV_USERS:
-        if services.get_user_by_username(username) is not None:
-            continue
-        password = secrets.token_urlsafe(12)
-        services.add_user(
-            user_id=f"u-{hashlib.sha256(username.encode()).hexdigest()[:12]}",
-            username=username,
-            role=role,
-            password_hash=hasher.hash(password),
-        )
-        created[username] = password
+    creator: str | None = None
+    for username, role in ordered:
+        existing = services.get_user_by_username(username)
+        if existing is None:
+            password = secrets.token_urlsafe(12)
+            user_id = services.create_user(
+                username=username,
+                role=role,
+                password_hash=hasher.hash(password),
+                created_by=creator,
+                request_id=f"dev-seed-{username}",
+            )
+            created[username] = password
+        else:
+            user_id = existing.user_id
+        if creator is None and role == Role.ADMIN:
+            creator = user_id
     return created

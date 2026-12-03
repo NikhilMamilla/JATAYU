@@ -43,8 +43,10 @@ Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | `ScoreResult` -> contracts `RiskAssessment` adapter | DONE (2 Dec, against contracts 0.2.2) | `kernel/scoring/adapter.py`; T-SCR-90..98 (grades A-E, INCONCLUSIVE, caps + finding ids, JSON round trip, hash pinned / mismatch refused, contract validators); recheck at the v1.0 freeze |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |
 | Credit-Risk design note (flow, PAN/GSTIN/Udyam rules with sources, name matching, outputs, failure ladder) | DONE (1 Dec) | `docs/architecture/scoring/credit_risk_design.md` |
-| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec), updated 3 Dec with the CCR-001 decisions | `credit_risk_design.md` section 8; history months, DPD 30+/90+, report kind, KYC subject, evidence keys now "source defined, PENDING contracts 0.2.3"; BANK_TO_GST period still ambiguous (A6 PENDING) |
-| CCR-004 addendum A (A1-A9) | A1-A5 ACCEPTED (3 Dec, land in contracts 0.2.3); A6-A9 PENDING (Nikhil's supplement, Fri 4 Dec 12:00) | CCR-004 section 12.1 |
+| Scorecard fact-building table (16 facts + identity inputs -> contract fields) | DONE (2 Dec); updated 3 Dec for contracts 0.2.3 and A6-A9 | `credit_risk_design.md` section 8: rows 2-4, 7-15, 17, 20, 22, 24 now say what is decided (supplement item 34) |
+| Fact table in code (`build_fact_table`) | DONE (3 Dec, contracts 0.2.3); not called by the agent yet (agent STUB) | `agents/credit_risk/facts.py` + `kernel/scoring/vintage.py`; T-CRF-01..14: one candidate or MISSING (A6/A9, never first-wins), FRAUD counts = OPEN Fraud findings only (A7), vintage in whole months from `ctx.clock` (A8), UNKNOWN bureau/KYC never the applicant's, shuffle-determinism test |
+| CCR-004 addendum A (A1-A9) | A1-A5 in contracts 0.2.3; A6-A9 ACCEPTED (supplement, 3 Dec) | CCR-004 section 12.1; `docs/contracts/decisions/CCR-003-004-supplement.md` |
+| Contracts 0.2.3 sync (Step 5) | DONE (3 Dec), fast-forward to `be89d13` | DPD rename: no use left in `src` (spike already renamed on `integration`); no local upload types to replace (`UploadSession`/`UploadChunkAck` are Hansika's router, Week 2); strict ints: the API builds views from contract ints, nothing to change; `create_user` (5c) wired; web types regenerated, UI messages for E-UPL-001..010 / E-ING-001..011 added (PROVISIONAL wording until Hansika's table, Fri 4 Dec 12:00) |
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | STUB, DONE (2 Dec, contracts 0.2.2) | `agents/credit_risk/agent.py` (`IS_STUB = True`); T-CR-01..06: AgentOutput schema round trip, nothing fabricated, no port touched (incl. `ctx.llm`); recheck after v1.0 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
@@ -88,7 +90,8 @@ Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
-| 2026-12-03 | Step 2 (Nikhil's Thu plan): contract enums + audits in services (`e74affe`), `LifecycleServices` + 22 real-SQLite tests (`ac13cf2`), docs and requests #5/#6 | this PR (PR-A) |
+| 2026-12-03 | Contracts 0.2.3 merged into `integration` (PR #27, `be89d13`); synced (fast-forward). Adapted: `create_user` (5c), fact table A6-A9 + determinism test, design rows (item 34), web types + E-UPL/E-ING messages; request #8 (username-taken code) | this PR |
+| 2026-12-03 | Step 2 (Nikhil's Thu plan): contract enums + audits in services (`e74affe`), `LifecycleServices` + 22 real-SQLite tests (`ac13cf2`), docs and requests #5/#6 | PR #24 (merged) |
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
 | 2026-12-02 | contracts 0.2.2 + store merged into `integration` (PR #13, `a449ae8`); synced (fast-forward). Per Nikhil: API mirrors E-DEC-006/007 (and E-DEC-002 = any open objection), decision router maps `store.decisions` refusals to catalogue codes, DEV mimic follows the store's order; `Objection.raised_by` needs no change (the API builds no contract `Objection`) | this PR |
 | 2026-12-02 | contracts v0.1 merged into `integration` (PR #7, `2bcf6c5`); branch synced on Nikhil's request (`c8fd3c4`), `make check` 798 passed; gap list written | `c8fd3c4` (sync merge) |

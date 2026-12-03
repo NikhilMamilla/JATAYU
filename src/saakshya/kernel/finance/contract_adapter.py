@@ -2,18 +2,21 @@
 
 Owner: Sathwik
 Allowed imports: contracts, the standard library and ``kernel.finance.*``.
-Status: DONE against contracts v0.2.2 (2 Dec 2026). Since v0.2 the calculators take the contract
+Status: DONE against contracts v0.2.3 (3 Dec 2026; v0.2.2 on 2 Dec). Since v0.2 the calculators take the contract
 ``Transaction`` / ``BankStatement`` directly (``kernel.finance.rows``), so nothing is converted
 any more. What stays here is what the contract validators do not check across rows and
 statements, and the mapping of kernel INCONCLUSIVE reasons onto ``Metric.inconclusive_reason``.
 
 Checked by the contract (not repeated): seq strictly increasing, ev id unique and
 ``account_no_hash`` equal within one statement; signed balances only on CC/OD accounts; amounts
-positive and in range; period start <= end.
+positive and in range and strict ints (0.2.3, N1); period start <= end; ``statement_id`` of the
+form ``STMT-{6 hex}-{2 digits}`` (0.2.3).
 
 Checked here (fail closed, ``FinanceInputError``; cashflow_design.md section 5):
 - statement ids unique in the case;
-- every row's ``statement_id`` and ``account_holder_key`` equal its statement's;
+- every row's ``statement_id`` and ``account_holder_key`` equal its statement's (since 0.2.3, N4,
+  the contract checks this too at construction; kept as a second layer for statements built
+  with ``model_construct`` or read back from the store);
 - every row's ``ev_id`` is of kind T (decisions A3.1: a transaction IS its kind-T ev id);
 - ev ids unique across the whole case (``rows.canonical_order``).
 
@@ -76,19 +79,17 @@ def applicant_rows(rows: CaseRows) -> CaseRows:
     return CaseRows(kept, tuple(t for t in rows.txns if t.statement_id in ids))
 
 
-METRIC_REASON: Final[Mapping[InconclusiveReason, MetricInconclusiveReason | None]] = (
-    MappingProxyType(
-        {
-            InconclusiveReason.MISSING_INPUT: "MISSING_INPUT",
-            InconclusiveReason.ZERO_DENOMINATOR: "ZERO_DENOMINATOR",
-            InconclusiveReason.NEGATIVE_INPUT: None,
-            InconclusiveReason.OVERFLOW: None,
-            InconclusiveReason.NON_FINITE: None,
-            InconclusiveReason.OUT_OF_RANGE: None,
-        }
-    )
+METRIC_REASON: Final[Mapping[InconclusiveReason, MetricInconclusiveReason]] = MappingProxyType(
+    {
+        InconclusiveReason.MISSING_INPUT: "MISSING_INPUT",
+        InconclusiveReason.ZERO_DENOMINATOR: "ZERO_DENOMINATOR",
+        InconclusiveReason.NEGATIVE_INPUT: "NEGATIVE_INPUT",
+        InconclusiveReason.OVERFLOW: "OVERFLOW",
+        InconclusiveReason.NON_FINITE: "NON_FINITE",
+        InconclusiveReason.OUT_OF_RANGE: "OUT_OF_RANGE",
+    }
 )
-"""Kernel reason -> ``Metric.inconclusive_reason``. ``None``: the contract has no matching value
-(an invalid input, not a missing one), so the agent must not write the metric with a guessed
-reason; it reports the item in ``AgentOutput.missing`` instead. A contract value for these is
-requested in CCR-003 section 15 (open needs)."""
+"""Kernel reason -> ``Metric.inconclusive_reason``, always the contract value of the same name.
+Total since contracts 0.2.3 (N2 added ``NEGATIVE_INPUT``, ``OVERFLOW``, ``NON_FINITE`` and
+``OUT_OF_RANGE``): the Cash-Flow and Fraud agents WRITE every kernel INCONCLUSIVE as an
+INCONCLUSIVE ``Metric`` with this reason and never move it into ``AgentOutput.missing``."""

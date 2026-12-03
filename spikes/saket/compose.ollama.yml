@@ -1,0 +1,23 @@
+# CPU Ollama for the LLM spike. Own file: docker/ is not edited (Nikhil owns it).
+# Image tag verified on Docker Hub on 2026-12-02: 0.40.19 (stable, published 2026-11-27).
+# Never :latest in a verdict. The port is NOT published: reach it from the dev container
+# on the same compose network as http://ollama:11434. Model weights live in a named volume,
+# never in git.
+#
+#   C="docker compose -f docker/docker-compose.yml -f spikes/saket/compose.ollama.yml"
+#   $C up -d ollama
+#   $C exec ollama ollama --version
+#   $C exec ollama ollama pull <tag>
+#   $C exec ollama ollama ps
+services:
+  ollama:
+    image: ollama/ollama:0.40.19
+    volumes:
+      - ollama_models_cpu:/root/.ollama
+    environment:
+      OLLAMA_MAX_LOADED_MODELS: "2"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_KEEP_ALIVE: "30m"
+    restart: "no"
+volumes:
+  ollama_models_cpu:

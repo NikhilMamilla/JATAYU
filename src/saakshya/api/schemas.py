@@ -126,6 +126,21 @@ ErrorCode = Literal[
     "E-ING-009",
     "E-ING-010",
     "E-ING-011",
+    "E-LLM-001",
+    "E-LLM-002",
+    "E-LLM-003",
+    "E-LLM-004",
+    "E-LLM-005",
+    "E-LLM-006",
+    "E-LLM-007",
+    "E-POL-001",
+    "E-POL-002",
+    "E-POL-003",
+    "E-POL-004",
+    "E-POL-005",
+    "E-POL-006",
+    "E-POL-007",
+    "E-POL-008",
 ]
 """Every code the API can return. Published as an enum in OpenAPI so the UI's message table is checked by the
 TypeScript compiler. Must equal the keys of `errors.API_ERRORS` (test T-API-28) and of the contracts

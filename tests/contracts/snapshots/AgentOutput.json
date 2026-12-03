@@ -240,16 +240,38 @@
     },
     "LLMCallRecord": {
       "additionalProperties": false,
-      "description": "One LLM call made during an agent run, for cost/replay accounting. No exact field list is\ngiven anywhere in the architecture or master prompt beyond naming this type; these fields\nare the minimal set the project's own stated goals require (deterministic replay via pinned\nmodel digests, token/cost accounting) \u2014 PROVISIONAL, logged in DECISIONS_LOG 2026-12-01.",
+      "description": "One LLM call made during an agent run, for cost/replay accounting. CCR-002 item 1 adds\n`prompt_version`, `prompt_hash`, `status`, `cached`, `error_code` to the v0.2.3 shape.\n`model_digest` may be empty only when `status` is `FAILED`, same rule as `LLMResult`.",
       "properties": {
+        "cached": {
+          "default": false,
+          "title": "Cached",
+          "type": "boolean"
+        },
         "duration_ms": {
           "minimum": 0,
           "title": "Duration Ms",
           "type": "integer"
         },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
         "model_digest": {
-          "minLength": 1,
+          "default": "",
           "title": "Model Digest",
+          "type": "string"
+        },
+        "prompt_hash": {
+          "default": "",
+          "title": "Prompt Hash",
           "type": "string"
         },
         "prompt_id": {
@@ -257,10 +279,18 @@
           "title": "Prompt Id",
           "type": "string"
         },
+        "prompt_version": {
+          "minimum": 1,
+          "title": "Prompt Version",
+          "type": "integer"
+        },
         "schema_version": {
           "default": "0.1.0",
           "title": "Schema Version",
           "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/LLMStatus"
         },
         "tokens_in": {
           "minimum": 0,
@@ -275,13 +305,24 @@
       },
       "required": [
         "prompt_id",
-        "model_digest",
+        "prompt_version",
+        "status",
         "tokens_in",
         "tokens_out",
         "duration_ms"
       ],
       "title": "LLMCallRecord",
       "type": "object"
+    },
+    "LLMStatus": {
+      "description": "Whether a call produced usable output. CCR-002 item 1: a model failure is a value, never\nan exception.",
+      "enum": [
+        "OK",
+        "FALLBACK",
+        "FAILED"
+      ],
+      "title": "LLMStatus",
+      "type": "string"
     },
     "MessageKind": {
       "description": "A2A message kind. Routing reads this, never the message's free-text `text` field.",
@@ -490,8 +531,24 @@
           "default": null,
           "title": "Answered By"
         },
+        "basis": {
+          "$ref": "#/$defs/FactBasis",
+          "default": "OBSERVED"
+        },
         "blocker_class": {
           "$ref": "#/$defs/BlockerClass"
+        },
+        "checklist_item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checklist Item Id"
         },
         "code": {
           "minLength": 1,
@@ -512,8 +569,26 @@
           "title": "Objection Id",
           "type": "string"
         },
+        "origin": {
+          "default": "RULE",
+          "enum": [
+            "RULE",
+            "LLM"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
         "owner_agent": {
           "$ref": "#/$defs/AgentName"
+        },
+        "phase": {
+          "default": "PRE_CAM",
+          "enum": [
+            "PRE_CAM",
+            "POST_CAM"
+          ],
+          "title": "Phase",
+          "type": "string"
         },
         "raised_by": {
           "$ref": "#/$defs/AgentName"

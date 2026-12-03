@@ -1,0 +1,104 @@
+"""Build policy facts from what is already in the store. Pure given a `CaseReader` and a date.
+
+Owner: Saket. Allowed imports: standard library, contracts, kernel. Status: IMPLEMENTED (pre-structuring facts only).
+
+Rules of this module (fail closed):
+- A fact is present only when exactly one clear source exists. A metric that is INCONCLUSIVE, has no
+  value, or appears more than once for the same code (ambiguous period) gives NO fact, so a HARD
+  rule on it is UNKNOWN and blocks.
+- No fact is invented. `SECTOR_CODE` and `INFLOW_CONCENTRATION` have no contract source yet
+  (CCR-002), so they are never present.
+- Facts of the PROPOSAL stage (amount, tenure, DSCR_PROFORMA) come from Structuring's proposal and
+  are not built here.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+
+from saakshya.contracts.enums import MetricStatus, Severity
+from saakshya.contracts.ids import CaseId
+from saakshya.contracts.metrics import Metric
+from saakshya.contracts.ports import CaseReader
+
+FactValue = int | Decimal | bool | str
+BOUNCE_METRIC = "BOUNCE_COUNT"
+_MEDIUM_PLUS = frozenset({Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL})
+
+
+def _single(metrics: tuple[Metric, ...], code: str) -> Metric | None:
+    """The one usable metric with this code, else None (none, inconclusive, or ambiguous)."""
+    matching = [m for m in metrics if m.code == code]
+    if len(matching) != 1:
+        return None
+    metric = matching[0]
+    if metric.status is MetricStatus.INCONCLUSIVE or metric.value is None:
+        return None
+    return metric
+
+
+def _months_between(start: date, end: date) -> int | None:
+    if end < start:
+        return None
+    months = (end.year - start.year) * 12 + (end.month - start.month)
+    return months - (1 if end.day < start.day else 0)
+
+
+def build_pre_structuring_facts(
+    case: CaseReader, case_id: CaseId, run_no: int, today: date
+) -> tuple[dict[str, FactValue], dict[str, tuple[str, ...]]]:
+    """Return (facts, ev_ids by fact code) for the PRE_STRUCTURING rules. `today` comes from the
+    injected clock, never from the system."""
+    facts: dict[str, FactValue] = {}
+    ev: dict[str, tuple[str, ...]] = {}
+    metrics = case.metrics()
+
+    def take(code: str, fact: str) -> Metric | None:
+        metric = _single(metrics, code)
+        if metric is not None:
+            ev[fact] = tuple(metric.input_ev_ids)
+        return metric
+
+    bounce = take(BOUNCE_METRIC, "BOUNCE_COUNT")
+    if bounce is not None and isinstance(bounce.value, int):
+        facts["BOUNCE_COUNT"] = bounce.value
+    for code in ("KYC_MATCH", "UDYAM_VALID"):
+        flag = take(code, code)
+        if flag is not None and flag.value in (0, 1):
+            facts[code] = flag.value == 1
+    cash = take("CASH_DEPOSIT_SHARE", "CASH_DEPOSIT_SHARE")
+    if cash is not None and isinstance(cash.value, Decimal):
+        facts["CASH_DEPOSIT_SHARE"] = cash.value
+
+    apps = case.loan_applications()
+    if len(apps) == 1 and apps[0].date_of_commencement is not None:
+        age = _months_between(apps[0].date_of_commencement, today)
+        if age is not None:
+            facts["BUSINESS_AGE_MONTHS"] = age
+            ref = apps[0].field_ev_ids.get("date_of_commencement")
+            ev["BUSINESS_AGE_MONTHS"] = (ref,) if ref else ()
+
+    bureaus = case.bureau_reports()
+    if len(bureaus) == 1:
+        report = bureaus[0]
+        if report.bureau_score is not None and report.bureau_score >= 0:
+            facts["BUREAU_SCORE"] = report.bureau_score
+            ref = report.field_ev_ids.get("bureau_score")
+            ev["BUREAU_SCORE"] = (ref,) if ref else ()
+        if report.report_date is not None and report.report_date <= today:
+            facts["BUREAU_AGE_DAYS"] = (today - report.report_date).days
+            ref = report.field_ev_ids.get("report_date")
+            ev["BUREAU_AGE_DAYS"] = (ref,) if ref else ()
+
+    facts["RISK_GRADE_AVAILABLE"] = case.get_risk_assessment(case_id, run_no) is not None
+
+    mismatch = [
+        f for f in case.findings() if f.code == "GST_BANK_MISMATCH" and f.severity in _MEDIUM_PLUS
+    ]
+    if mismatch:
+        facts["GST_BANK_MISMATCH_MEDIUM_PLUS"] = True
+        ev["GST_BANK_MISMATCH_MEDIUM_PLUS"] = tuple(sorted({e for f in mismatch for e in f.ev_ids}))
+    elif _single(metrics, "BANK_TO_GST_RATIO") is not None:
+        facts["GST_BANK_MISMATCH_MEDIUM_PLUS"] = False  # the check ran and found nothing
+    return facts, ev

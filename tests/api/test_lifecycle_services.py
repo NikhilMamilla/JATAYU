@@ -23,8 +23,10 @@ import saakshya.api.lifecycle_services as lifecycle_services_module
 from saakshya.api.app import create_app
 from saakshya.api.auth import PasswordHasher
 from saakshya.api.deps import ApiSettings, AuthenticatedUser
+from saakshya.api.errors import ApiError
 from saakshya.api.lifecycle_services import LifecycleServices, seed_dev_users
 from saakshya.api.schemas import DecisionRequestBody, Role
+from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
@@ -42,7 +44,7 @@ from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db, lifecycle
 from saakshya.store.decisions import RoleNotAllowedError
-from saakshya.store.repos import cam_versions, cases, policy_results, proposals
+from saakshya.store.repos import audit_log, cam_versions, cases, policy_results, proposals
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
@@ -66,12 +68,14 @@ class StoreHarness:
         self.db_path = str(db_path)
         self.services = LifecycleServices(self.db_path, self.clock)
         hasher = PasswordHasher(4)
-        for username, password in _PASSWORDS.items():
-            self.services.add_user(
-                user_id=f"u-{username}",
+        self.user_ids: dict[str, str] = {}
+        for username in ("admin1", "officer1", "analyst1"):  # admin1 is the bootstrap user
+            self.user_ids[username] = self.services.create_user(
                 username=username,
                 role=_ROLES[username],
-                password_hash=hasher.hash(password),
+                password_hash=hasher.hash(_PASSWORDS[username]),
+                created_by=self.user_ids.get("admin1"),
+                request_id=f"req-seed-{username}",
             )
         self.client = self.new_client()
         self.conn = db.connect(self.db_path)  # the test's own connection, for seeding and checks
@@ -169,6 +173,8 @@ def _simulate_worker(
                 rate_bps=1200,
                 binding_constraint="REQUESTED",
                 risk_grade=RiskGrade.B,
+                sanctionable=True,
+                rounding_unit_paise=1_00_000,
                 proposal_hash="a" * 64,
             ),
             at=at,
@@ -191,6 +197,7 @@ def _simulate_worker(
                     ),
                 ),
                 deleted_count=1,
+                total_candidate_sentences=2,
                 cam_hash="b" * 64,
             ),
             at=at,
@@ -239,7 +246,11 @@ def test_t_api_90_login_and_ready_on_the_store(h: StoreHarness) -> None:
     assert h.client.get("/api/v1/ready").status_code == 200
     headers = h.headers("officer1")
     me = h.client.get("/api/v1/auth/me", headers=headers).json()
-    assert (me["user_id"], me["username"], me["role"]) == ("u-officer1", "officer1", "officer")
+    assert (me["user_id"], me["username"], me["role"]) == (
+        h.user_ids["officer1"],
+        "officer1",
+        "officer",
+    )
     bad = h.client.post(
         "/api/v1/auth/login", json={"username": "officer1", "password": "wrong-password"}
     )
@@ -265,7 +276,7 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
             page_count=3,
             size_bytes=1024,
         ),
-        actor_user_id="u-analyst1",
+        actor_user_id=h.user_ids["analyst1"],
         request_id="req-register-1",
     )
     key = str(uuid.uuid4())
@@ -312,7 +323,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     assert page["total"] == 2
 
     detail = h.client.get(f"{CASES}/{second}", headers=headers).json()
-    assert detail["created_by"] == "u-analyst1"
+    assert detail["created_by"] == h.user_ids["analyst1"]
     assert [s["status"] for s in detail["status_history"]] == ["DRAFT", "QUEUED"]
     assert detail["requested_amount_paise"] is None
     assert _err(h.client.get(f"{CASES}/CASE-NOPE", headers=headers)) == "E-API-005"
@@ -379,7 +390,7 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
     )
     assert answer.status_code == 200, answer.text
     assert answer.json()["status"] == "CLEARED"
-    assert answer.json()["answered_by"] == "u-officer1"
+    assert answer.json()["answered_by"] == h.user_ids["officer1"]
 
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=officer).json()
     no_reason = h.client.post(
@@ -424,7 +435,9 @@ def test_t_api_97_analyst_gets_403_at_the_api_and_at_the_store(h: StoreHarness) 
     )
     assert resp.status_code == 403
     # Even if the API check were bypassed, the store refuses inside its transaction (HA-3).
-    analyst = AuthenticatedUser(user_id="u-analyst1", username="analyst1", role=Role.ANALYST)
+    analyst = AuthenticatedUser(
+        user_id=h.user_ids["analyst1"], username="analyst1", role=Role.ANALYST
+    )
     with pytest.raises(RoleNotAllowedError):
         h.services.submit_decision(
             analyst,
@@ -599,8 +612,58 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
         seed_dev_users(services, PasswordHasher(4)) == {}
     )  # already there: nothing new, nothing shown
     user = services.get_user_by_username("OFFICER1")
-    assert user is not None
+    analyst = services.get_user_by_username("analyst1")
+    admin = services.get_user_by_username("admin1")
+    assert user is not None and analyst is not None and admin is not None
     assert user.role == Role.OFFICER
+    created = {  # admin1 is the bootstrap user (SYSTEM), then the creator of the others
+        e.subject_ref: e.actor_user_id
+        for e in audit_log.list_recent(db.connect(str(tmp_path / "dev.db")))
+        if e.action == AuditAction.USER_CREATED
+    }
+    assert created == {
+        admin.user_id: None,
+        user.user_id: admin.user_id,
+        analyst.user_id: admin.user_id,
+    }
+
+
+def test_t_api_108_users_are_created_through_the_store_with_an_audit_event(
+    h: StoreHarness,
+) -> None:
+    """Request 5c: `store.lifecycle.create_user` writes USER_CREATED; the bootstrap user is SYSTEM-created."""
+    events = [e for e in audit_log.list_recent(h.conn) if e.action == AuditAction.USER_CREATED]
+    by_subject = {e.subject_ref: e for e in events}
+    assert set(by_subject) == set(h.user_ids.values())
+    assert by_subject[h.user_ids["admin1"]].actor_user_id is None
+    assert by_subject[h.user_ids["officer1"]].actor_user_id == h.user_ids["admin1"]
+    stored_hash = h.conn.execute(
+        "SELECT password_hash FROM users WHERE username = 'officer1'"
+    ).fetchone()[0]
+    assert all(stored_hash not in e.model_dump_json() for e in events)
+
+
+def test_t_api_109_create_user_refusals_map_to_api_codes(h: StoreHarness) -> None:
+    hasher = PasswordHasher(4)
+    with pytest.raises(ApiError) as taken:
+        h.services.create_user(
+            username="OFFICER1",  # case-folded: same user
+            role=Role.OFFICER,
+            password_hash=hasher.hash("another-test-only-pw"),
+            created_by=h.user_ids["admin1"],
+            request_id="req-dup",
+        )
+    assert (taken.value.code, taken.value.details) == ("E-API-002", {"fields": "body.username"})
+    with pytest.raises(ApiError) as no_creator:
+        h.services.create_user(
+            username="officer2",
+            role=Role.OFFICER,
+            password_hash=hasher.hash("another-test-only-pw"),
+            created_by=None,  # only the very first user may have no creator
+            request_id="req-no-creator",
+        )
+    assert no_creator.value.code == "E-SYS-001"
+    assert h.services.get_user_by_username("officer2") is None
 
 
 def test_t_api_107_one_connection_per_thread(h: StoreHarness) -> None:

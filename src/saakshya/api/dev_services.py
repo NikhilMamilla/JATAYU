@@ -523,7 +523,11 @@ class DevServices:
 
 
 def _blocking(objections: list[ObjectionView]) -> BlockingSummary:
-    """Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN."""
+    """Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN.
+    Demo-only: `ObjectionView` has no `origin` field, and the two hardcoded demo objections built
+    in this module are both rule-like, so this cannot disagree with `objection_blocks_approval`
+    today. If this module ever builds an LLM-origin objection, it must switch to
+    `objection_blocks_approval` instead (CCR-002 D5)."""
     open_ = [o for o in objections if o.status == ObjectionStatus.OPEN]
     hard = [o for o in open_ if o.blocker_class == BlockerClass.HARD]
     critical = [o for o in open_ if o.severity == Severity.CRITICAL]

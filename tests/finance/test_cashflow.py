@@ -251,13 +251,20 @@ def test_t_flow_12_out_of_period_transactions_are_listed_not_counted() -> None:
         {"seq": -1},
         {"ev_id": ""},
         {"ev_id": "ev:1"},
+        # contracts 0.2.3 (N1, strict ints): True is not 1 paise; a str or float is not paise.
+        {"amount_paise": True},
+        {"amount_paise": False},
+        {"amount_paise": "1"},
+        {"amount_paise": 1.0},
+        {"balance_after_paise": True},
     ],
 )
 def test_t_flow_10_invalid_transactions_are_rejected_by_the_contract(
     kwargs: dict[str, object],
 ) -> None:
     # Since contracts v0.2 the Transaction validators reject these before the kernel sees them.
-    # Known gap: the contract coerces amount_paise=True to 1 (CCR-003 section 15, open needs).
+    # The bool gap (amount_paise=True coerced to 1) is closed since contracts 0.2.3 (N1); the
+    # bool, str and float cases above are its regression tests (reproduction of 2 Dec 2026).
     base: dict[str, object] = {
         "ev_id": ev_id(0),
         "statement_id": S1,

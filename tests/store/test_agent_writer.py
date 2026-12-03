@@ -216,6 +216,9 @@ def _policy_result(rule_id: str = "RULE-1", ev_ids: tuple[str, ...] = ()) -> Pol
         input_ev_ids=ev_ids,
         value_shown="1",
         threshold_shown="0",
+        reason_code="PASS",
+        clause_ref="POL-1.1",
+        stage="PRE_STRUCTURING",
     )
 
 
@@ -255,6 +258,8 @@ def _proposal() -> LoanProposal:
         rate_bps=1200,
         binding_constraint="REQUESTED",
         risk_grade=RiskGrade.B,
+        sanctionable=True,
+        rounding_unit_paise=1_00_000,
         proposal_hash="f" * 64,
     )
 

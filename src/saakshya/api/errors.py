@@ -108,6 +108,28 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         ),
         "E-ING-010": ErrorSpec(422, False, "Some fields in this document are not valid."),
         "E-ING-011": ErrorSpec(422, False, "Some text in this document could not be read."),
+        # E-LLM-*/E-POL-* (contracts 0.2.4, CCR-002 item 9): PROVISIONAL mirror, same
+        # codes/status/retryable as ERROR_CATALOGUE; wording is a placeholder for Rishith
+        # to review.
+        "E-LLM-001": ErrorSpec(503, True, "The assistant could not be reached."),
+        "E-LLM-002": ErrorSpec(504, True, "The assistant took too long to respond."),
+        "E-LLM-003": ErrorSpec(500, False, "The requested model is not available."),
+        "E-LLM-004": ErrorSpec(
+            500, False, "The assistant's response was not in the expected format."
+        ),
+        "E-LLM-005": ErrorSpec(500, False, "This request is over its token budget."),
+        "E-LLM-006": ErrorSpec(500, False, "The assistant returned nothing usable."),
+        "E-LLM-007": ErrorSpec(500, False, "This input is too long for the assistant."),
+        "E-POL-001": ErrorSpec(500, False, "The lending policy file is invalid."),
+        "E-POL-002": ErrorSpec(500, False, "The lending policy file has a duplicate rule id."),
+        "E-POL-003": ErrorSpec(500, False, "The lending policy references an unknown fact."),
+        "E-POL-004": ErrorSpec(500, False, "A policy rule's threshold range is unsatisfiable."),
+        "E-POL-005": ErrorSpec(500, False, "A policy rule's type does not match its operator."),
+        "E-POL-006": ErrorSpec(
+            500, False, "A HARD policy rule must fail closed on an unknown fact."
+        ),
+        "E-POL-007": ErrorSpec(500, False, "The lending policy exceeds a size or count limit."),
+        "E-POL-008": ErrorSpec(500, False, "A policy rule has an invalid section."),
     }
 )
 

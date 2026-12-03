@@ -9,7 +9,7 @@ from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.enums import CaseStatus, ObjectionStatus
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.proposal import LoanProposal
-from saakshya.contracts.review import BlockingSummary, ReviewPacket
+from saakshya.contracts.review import BlockingSummary, ReviewPacket, objection_blocks_approval
 from saakshya.contracts.risk import RiskGrade
 
 pytestmark = pytest.mark.unit
@@ -44,6 +44,8 @@ def _proposal(**overrides: object) -> LoanProposal:
         "rate_bps": 1200,
         "binding_constraint": "DSCR_CAPACITY",
         "risk_grade": RiskGrade.B,
+        "sanctionable": True,
+        "rounding_unit_paise": 1_00_000,
         "scenarios": (),
         "proposal_hash": _HASH_P,
     }
@@ -74,6 +76,11 @@ def _cam_version(**overrides: object) -> CamVersion:
 
 
 def _objection(status: ObjectionStatus, obj_id: str) -> Objection:
+    answer: dict[str, object] = (
+        {"answer_text": "ok", "answered_by": "officer-1", "answered_at": "2026-12-02T10:00:00Z"}
+        if status == ObjectionStatus.CLEARED
+        else {}
+    )
     return Objection(
         objection_id=obj_id,
         code="AGENT_FAILED",
@@ -84,7 +91,39 @@ def _objection(status: ObjectionStatus, obj_id: str) -> Objection:
         summary="x",
         status=status,
         ev_ids=(),
+        **answer,
     )
+
+
+def _llm_objection(status: ObjectionStatus, obj_id: str) -> Objection:
+    return Objection(
+        objection_id=obj_id,
+        code="AGENT_FAILED",
+        severity="LOW",
+        blocker_class="OVERRIDABLE",
+        owner_agent="fraud",
+        raised_by="challenger",
+        origin="LLM",
+        basis="INFERRED",
+        summary="x",
+        status=status,
+        ev_ids=(),
+    )
+
+
+@pytest.mark.parametrize(
+    "status, origin, expected",
+    [
+        (ObjectionStatus.OPEN, "RULE", True),
+        (ObjectionStatus.OPEN, "LLM", False),
+        (ObjectionStatus.CLEARED, "RULE", False),
+        (ObjectionStatus.SUPERSEDED, "RULE", False),
+    ],
+)
+def test_objection_blocks_approval(status: ObjectionStatus, origin: str, expected: bool) -> None:
+    build = _llm_objection if origin == "LLM" else _objection
+    objection = build(status, "77777777-7777-7777-7777-777777777777")
+    assert objection_blocks_approval(objection) is expected
 
 
 def _packet(**overrides: object) -> ReviewPacket:
@@ -143,7 +182,7 @@ def test_run_no_mismatch_against_proposal_rejected() -> None:
 
 
 def test_blocking_ids_must_match_open_objections() -> None:
-    with pytest.raises(ValueError, match="OPEN objections"):
+    with pytest.raises(ValueError, match="objection_blocks_approval"):
         _packet(blocking=BlockingSummary(blocked=False, blocking_objection_ids=()))
 
 
