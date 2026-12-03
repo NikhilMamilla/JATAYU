@@ -3,7 +3,8 @@
 Owner: Saket
 Allowed imports: contracts (and `ollama` inside this package only)
 Status: PARTIAL (see docs/architecture/llm/STATUS.md).
-  DONE in Week 1:  draft_types (CCR-002 port shapes), fakes (FakeLLM), keys (cache key), hardening.
+  DONE in Week 1:  fakes (FakeLLM, built on the contract LLM types), keys (cache key), hardening,
+                   error_codes (E-LLM names).
   PLANNED Week 2:  Ollama client, prompt registry loader, structured output + re-ask, fallbacks.
   PLANNED Week 3:  model benchmark and digest pinning.
 There is no real LLM client here yet. Nothing in this package calls the network.
