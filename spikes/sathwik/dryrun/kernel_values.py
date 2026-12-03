@@ -52,25 +52,28 @@ def load_case(case_dir: Path) -> dict[str, list[Any]]:
 
 
 def uploaded_twice(stmt: BankStatement) -> BankStatement:
-    """The same statement as a second document: new doc hash, so new ev ids and statement id."""
+    """The same statement as a second document: new doc hash, so new ev ids and statement id.
+
+    The id follows the generator's own rule for a new document (``STMT-{doc short}-01``, contracts
+    0.2.3 pattern), and the copy goes through ``model_validate``, so it is contract-valid (until
+    4 Dec it was built with ``model_copy`` and an ``-COPY`` suffix, which skipped validation)."""
     sha = hashlib.sha256(f"dryrun-copy:{stmt.doc_ev_id}".encode()).hexdigest()
+    statement_id = f"STMT-{sha[:6].upper()}-01"
     doc = parse_ev_id(stmt.doc_ev_id)
-    rows = []
-    for txn in stmt.transactions:
-        ev = parse_ev_id(txn.ev_id)
-        rows.append(
-            txn.model_copy(
-                update={
-                    "ev_id": make_ev_id(sha, "T", ev.page, ev.row),
-                    "statement_id": stmt.statement_id + "-COPY",
-                }
-            )
-        )
-    return stmt.model_copy(
-        update={
-            "statement_id": stmt.statement_id + "-COPY",
+    rows = [
+        txn.model_dump()
+        | {
+            "ev_id": make_ev_id(sha, "T", parse_ev_id(txn.ev_id).page, parse_ev_id(txn.ev_id).row),
+            "statement_id": statement_id,
+        }
+        for txn in stmt.transactions
+    ]
+    return BankStatement.model_validate(
+        stmt.model_dump()
+        | {
+            "statement_id": statement_id,
             "doc_ev_id": make_ev_id(sha, "P", doc.page, doc.row),
-            "transactions": tuple(rows),
+            "transactions": rows,
         }
     )
 
