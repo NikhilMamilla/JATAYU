@@ -12,7 +12,6 @@ from fastapi import APIRouter, Path, Query, status
 
 from saakshya.api.auth import AnyRoleDep
 from saakshya.api.deps import (
-    AuditEntry,
     IdempotencyKeyDep,
     IdempotencyStoreDep,
     RequestIdDep,
@@ -21,7 +20,6 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.schemas import (
-    AuditAction,
     CaseDetail,
     CaseListResponse,
     CaseStatus,
@@ -93,11 +91,7 @@ def create_case(
     request_id: RequestIdDep,
 ) -> CaseDetail:
     def action() -> CaseDetail:
-        case = services.create_case(user, body)
-        services.record_audit(
-            AuditEntry(AuditAction.CASE_CREATED, request_id, user.user_id, case.case_id)
-        )
-        return case
+        return services.create_case(user, body, request_id)  # audited by the services layer
 
     fingerprint = idem.fingerprint("POST /cases", body.model_dump_json())
     return idem.run(f"{user.user_id}:create_case", idem_key, fingerprint, "E-API-003", action)
@@ -118,17 +112,8 @@ def start_run(
     request_id: RequestIdDep,
 ) -> RunStarted:
     def action() -> RunStarted:
-        run = services.start_run(user, case_id)
-        services.record_audit(
-            AuditEntry(
-                AuditAction.RUN_STARTED,
-                request_id,
-                user.user_id,
-                case_id,
-                subject_ref=f"run:{run.run_no}",
-            )
-        )
-        return run
+        # The API never runs agents: starting a run enqueues a job for the worker (audited by the services layer).
+        return services.start_run(user, case_id, request_id)
 
     fingerprint = idem.fingerprint("POST /cases/runs", case_id)
     return idem.run(

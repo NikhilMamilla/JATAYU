@@ -1,0 +1,39 @@
+{
+  "additionalProperties": false,
+  "description": "An amount as read off a document, before `normalize` converts it to paise exactly once.\nProducer: ingestion parsers. Consumer: normalize (ingestion), then discarded.",
+  "properties": {
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "unit_as_written": {
+      "enum": [
+        "INR",
+        "THOUSAND",
+        "LAKH",
+        "CRORE",
+        "UNKNOWN"
+      ],
+      "title": "Unit As Written",
+      "type": "string"
+    },
+    "value": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Value"
+    }
+  },
+  "required": [
+    "value",
+    "unit_as_written"
+  ],
+  "title": "ParsedAmount",
+  "type": "object"
+}

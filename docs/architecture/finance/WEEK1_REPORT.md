@@ -9,6 +9,25 @@
 Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); the work was done on 1-2 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written 1 Dec, finalised 2 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
 
+**2 to 3 Dec additions (3 Dec 2026, branch `feat/sathwik-week1-close`).**
+- The Week 1 slide line now gives the true state: contracts v0.2.2; 1155 tests pass in
+  `make check`, 398 of them finance / agent / benchmark; calculators and `FormulaPort.calc`
+  WORKING; agents STUB; detectors PLANNED.
+- Dry run of the kernel on Nikhil's synthetic scenarios A, B, B-single-account and C, seed 1
+  (`scenario_dryrun.md`): 76 kernel values compared with independent hand values.
+  - The first run had 6 mismatches, all in B: the related entities' rows were summed into the
+    applicant's flows. Fixed test first (`contract_adapter.applicant_rows`, T-CLS-08), then
+    0 mismatches.
+  - Behaviour not designed for is recorded as findings, not passes. Main ones: a round-trip
+    credit counts as turnover until the Fraud re-check (Week 2); A_clean's DSCR_PROFORMA is
+    below 1 for the requested loan even at 0 %, against its ELIGIBLE label (REQUESTS_TO_NIKHIL
+    #4); B single-account must give `MULTIHOP_NOT_ASSESSABLE` (Fraud agent, Week 2).
+- F3 and F4 were re-measured on the generator's own names and narrations: the generator does
+  not exercise either yet. Proposals are listed; nothing was retuned.
+- STATUS.md has the 0.2.3 adaptation plan (notes only, about 4 h 30 min).
+- No CCR-003 addendum was needed.
+- `make check`: 1155 passed. 100 % line+branch on my modules.
+
 ## 1. Completed
 | Item | Evidence |
 |---|---|
@@ -126,4 +145,4 @@ ALL PINNED PACKAGES MATCH
 - **Saket:** the HARD DSCR rule wording on `DSCR_PROFORMA` (decisions A18); Structuring calls `registry.proforma_dscr_request` + `FormulaPort.calc`, or `registry.dscr_proforma`; the corrected inverse guarantee (`EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E`); `DSCR_EMI_CAPACITY` returns 0 when there is no room and the shortfall is computed by the caller (`FormulaResult` has no params).
 
 ## 13. Post-freeze sync (after Sun 6 Dec 12:00)
-**NOT DONE YET** (the freeze has not happened; this report is dated Wed 2 Dec 2026). Planned: `git fetch origin && git merge origin/integration`, `make doctor`, `make check`, the finance/benchmark/stub tests with coverage; result and commit id recorded here.
+**PLANNED, NOT DONE YET** (the freeze has not happened; this report is dated Wed 2 Dec 2026, additions 3 Dec). Planned: `git fetch origin && git merge origin/integration`, `make doctor`, `make check`, the finance/benchmark/stub tests with coverage; result and commit id recorded here.

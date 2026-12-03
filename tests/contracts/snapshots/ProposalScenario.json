@@ -1,0 +1,56 @@
+{
+  "additionalProperties": false,
+  "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).",
+  "properties": {
+    "amount_paise": {
+      "minimum": 0,
+      "title": "Amount Paise",
+      "type": "integer"
+    },
+    "binding_constraint": {
+      "enum": [
+        "REQUESTED",
+        "POLICY_CAP",
+        "DSCR_CAPACITY"
+      ],
+      "title": "Binding Constraint",
+      "type": "string"
+    },
+    "emi_paise": {
+      "minimum": 0,
+      "title": "Emi Paise",
+      "type": "integer"
+    },
+    "label": {
+      "maxLength": 40,
+      "minLength": 1,
+      "title": "Label",
+      "type": "string"
+    },
+    "rate_bps": {
+      "minimum": 0,
+      "title": "Rate Bps",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "tenure_months": {
+      "minimum": 1,
+      "title": "Tenure Months",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "label",
+    "amount_paise",
+    "tenure_months",
+    "emi_paise",
+    "rate_bps",
+    "binding_constraint"
+  ],
+  "title": "ProposalScenario",
+  "type": "object"
+}

@@ -15,12 +15,16 @@ export function SyntheticBanner() {
 
 const STATUS_LABELS: Record<CaseStatus, string> = {
   DRAFT: "Draft",
-  ANALYSING: "Analysing",
-  AWAITING_REVIEW: "Awaiting review",
+  UPLOADED: "Documents uploaded",
+  QUEUED: "Queued for analysis",
+  RUNNING: "Analysing",
+  INTERRUPTED: "Interrupted",
+  NEEDS_DOCS: "Needs documents",
+  AGENT_FAILED: "Analysis failed",
+  AWAITING_APPROVAL: "Awaiting approval",
   SENT_BACK: "Sent back",
   APPROVED: "Approved for sanction (draft)",
   REJECTED: "Rejected",
-  FAILED: "Failed",
 };
 
 /** Status shown as words; the colour is extra, never the only signal. */

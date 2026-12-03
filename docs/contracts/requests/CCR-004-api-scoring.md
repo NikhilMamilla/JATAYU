@@ -402,6 +402,18 @@ Built from the fact-building table in `docs/architecture/scoring/credit_risk_des
 | A8 | **Vintage date** | confirm vintage = months since `LoanApplication.date_of_commencement` (not `UdyamRecord.date_of_incorporation`), and that a mismatch between the two is not an identity failure by itself | a firm can be incorporated years after it started trading; using the wrong date changes 10-20 points | decision only | decision |
 | A9 | **One value per metric per run** for `ABB`, `BOUNCE_COUNT`, `CASH_DEPOSIT_SHARE`, `MONTHS_COVERED`, `DSCR` | confirm the Cash-Flow agent writes exactly one RANGE-period (or FY for `DSCR`) metric of each code per run | `CaseReader.metrics()` returns every period; without the rule the agent must guess which one to score | Sathwik's metric tests | SHOULD |
 
+### 12.1 Decisions on addendum A (recorded Thu 3 Dec 2026)
+Source: `docs/contracts/decisions/CCR-001-decisions.md` (decided Thu 3 Dec 2026 by Nikhil; sections C, E, F).
+| # | Decision | Final shape | Lands in |
+|---|---|---|---|
+| A1 | **ACCEPTED** | `BureauReport.history_months: int \| None` (`None` = not printed, never guessed); the `oldest_account_opened` alternative is not taken | contracts 0.2.3 (PENDING) |
+| A2 | **ACCEPTED, RENAMED** | `dpd30_12m_count` (30+ days past due, last 12 months), `dpd90_24m_count` (90+, last 24 months) | contracts 0.2.3 (PENDING) |
+| A3 | **ACCEPTED** | every `field_ev_ids` key must be a field name of the model (validator on `BureauReport`, `KycPack`, `UdyamRecord`, `LoanApplication`) | contracts 0.2.3 (PENDING) |
+| A4 | **ACCEPTED** | `KycPack.subject: Literal["APPLICANT", "PROMOTER", "GUARANTOR", "OTHER"]` | contracts 0.2.3 (PENDING) |
+| A5 | **ACCEPTED** | `BureauReport.report_kind: Literal["COMMERCIAL", "CONSUMER"]` | contracts 0.2.3 (PENDING) |
+| A6-A9 | **PENDING** | not decided yet; Nikhil's supplement arrives Fri 4 Dec by 12:00; the proposals above stand unchanged | - |
+The new fields are not used in code before contracts 0.2.3 is on `integration` (fact table: "PENDING contracts 0.2.3").
+
 ## 11. Alignment with CCR-003 (Sathwik, finance/recon/fraud), checked Tue 1 Dec 2026
 Read from `origin/feat/sathwik-finance-fraud` (`docs/contracts/requests/CCR-003-finance-recon.md`). Where both CCRs touch the same
 type, this CCR now follows CCR-003 so Nikhil does not have to choose between two proposals.
@@ -448,7 +460,7 @@ v0.1 simply follows the master spec. Legend: **MISSING** (not in v0.1), **PARTIA
 | 3 `min_distinct_docs` for `KYC_IDENTITY_MISMATCH` | no per-code evidence metadata | **MISSING** (optional) | enforced in my own tests instead | optional; fine to leave to agent tests |
 | 3 `Finding.params` | `dict[str, str | int]` (no `bool`) | **DIFFERENT** | my params are str/int only: no change needed | none |
 | 4 case read model (`case_version`, created/updated, `synthetic`, current run) | `CaseState` is the orchestrator's graph state; no type carries the current `case_version` | **MISSING** | the API's case list/detail and the stale-approval check need it; my local `CaseSummary` stays | a `CaseRecord`/`CaseSummary` read model (or a store repository type) |
-| 4 `CaseStatus` values | `DRAFT, UPLOADED, QUEUED, RUNNING, INTERRUPTED, NEEDS_DOCS, AGENT_FAILED, AWAITING_APPROVAL, APPROVED, REJECTED, SENT_BACK` | **DIFFERENT** | my local enum (`ANALYSING`, `AWAITING_REVIEW`, `FAILED`) must switch to these; UI labels and OpenAPI change | none: I adapt at v1.0; ask only for an allowed-actions-per-status table |
+| 4 `CaseStatus` values | `DRAFT, UPLOADED, QUEUED, RUNNING, INTERRUPTED, NEEDS_DOCS, AGENT_FAILED, AWAITING_APPROVAL, APPROVED, REJECTED, SENT_BACK` | **DIFFERENT** | my local enum (`ANALYSING`, `AWAITING_REVIEW`, `FAILED`) must switch to these; UI labels and OpenAPI change. DONE 3 Dec (`e74affe`): the API imports the contract enums | none: I adapt at v1.0; ask only for an allowed-actions-per-status table |
 | 4 `LoanProposal` | has `proposal_hash`, `scenarios`, `rate_bps`, `binding_constraint` (REQUESTED / POLICY_CAP / DSCR_CAPACITY) | **PARTIAL** | no `risk_grade` used for pricing; `ProposalScenario` has no label | add `risk_grade`; optional `label` on scenarios |
 | 4 `CamVersion` / `CamSentence` | `cam_hash`, `version_no`, `deleted_count`, sentences with `claim_ids`, `ev_ids`, `rendered_text` | **PARTIAL** | no section heading, no per-sentence status, no `limitations` (thin-file, structure-only GSTIN check) | add `section`, `limitations` (sentence status optional: `deleted_count` covers the count) |
 | 4 `Objection` | `answer_text`, `answered_by`, `answered_at` present; HARD can never be `CLEARED` | **PARTIAL** | no human-readable `text`/summary field (the UI must show what the objection says); no validator that `CLEARED` needs the three answer fields; statuses are OPEN/CLEARED/SUPERSEDED (an answered OVERRIDABLE objection = `CLEARED`) | add `summary`; add the CLEARED -> answer-fields validator |

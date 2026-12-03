@@ -1,7 +1,7 @@
 // T-UI-01: the one money formatter.
 import { describe, expect, it } from "vitest";
 
-import { formatInr } from "./formatInr";
+import { formatInr, formatInrOrDash } from "./formatInr";
 
 describe("formatInr (T-UI-01)", () => {
   it.each([
@@ -30,5 +30,11 @@ describe("formatInr (T-UI-01)", () => {
 
   it.each(["", "12.50", "1e5", " 12", "12 ", "₹12", "abc", "--1"])("rejects non-digit string %j", (input) => {
     expect(() => formatInr(input)).toThrow(RangeError);
+  });
+
+  it("shows an unknown amount as a dash", () => {
+    expect(formatInrOrDash(null)).toBe("—");
+    expect(formatInrOrDash(undefined)).toBe("—");
+    expect(formatInrOrDash(100)).toBe("₹1.00");
   });
 });

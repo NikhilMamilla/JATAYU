@@ -258,9 +258,39 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 36. **`CONTRACT_VERSION = "0.2.2"`.** No v1.0 freeze performed. See
     `docs/contracts/CHANGELOG.md` for the full entry.
 
+## 2026-12-02 — D9 finalized: KEEP LangGraph
+
+37. **D9 (orchestration engine) is finalized as KEEP LangGraph, per ADR 0003.** The Week-1 spike
+    (Spike L, W1-03, and its Spike L11 follow-up on upstream issue #8039) found LangGraph durable
+    enough to keep, subject to four mandatory conditions carried forward into the W1-09
+    orchestrator build:
+    1. Checkpoint durability is `"sync"` for the worker.
+    2. Writes are idempotent, enforced at the persistence/store boundary — a replayed node must
+       never create a duplicate business record; idempotency is keyed on a stable identifier at
+       the store write itself, never assumed from checkpoint state.
+    3. Timeouts are ours, not the framework's: per-node `timeout=` bounds async nodes only; sync
+       work goes through `run_with_budget`.
+    4. One active job per `(case_id, run_no)` is enforced by the store (the job table's partial
+       unique index) — mandatory, not optional.
+    `docs/architecture/saakshya_architecture.md`'s D9 entry is updated to match. ADR 0003's status
+    moves from "proposed" to finalized by this entry.
+
+    **Amendment, 2026-12-03 (approval-invariant hole fix block):** condition 3 is **not**
+    enforced in the skeleton. `budget.run_with_budget` exists and is unit-tested on its own, but
+    is not wired into `guarded.call_agent` — every agent reads through the run's one shared
+    `sqlite3.Connection`, which cannot cross threads (`store/db.py`), so running an agent on a
+    second thread to enforce a real wall-clock timeout would violate that invariant
+    (`guarded.py`'s own docstring says this plainly). The mitigation shipped instead is
+    `orchestrator/worker.py`'s heartbeat lifetime cap (`heartbeat_max_total_s`, default 15
+    minutes): a hung node stops being heartbeated once the cap is reached, so `sweep_abandoned`
+    can eventually reclaim the job — this bounds how long a hung run can hold its lock, not how
+    long the node itself may run. A real per-agent wall-clock timeout (a connection-per-thread
+    design, or a cooperative deadline each agent checks itself) is not built. Owner: Nikhil.
+    Due: Week 2.
+
 ## 2026-12-03 — CCR-001 decisions (ingestion/intake)
 
-37. **`account_no_hash` must move to an HMAC with a deployment secret before any real account
+38. **`account_no_hash` must move to an HMAC with a deployment secret before any real account
     number is hashed or stored — MUST, gates real-data onboarding.** `BankStatement.account_no_hash`
     (`parsed.py:43`) is an unsalted SHA-256 of a 9-18 digit account number, brute-forceable offline in
     minutes. Accepted for synthetic data through Week 1-2 (`docs/contracts/decisions/
@@ -268,3 +298,28 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     onboarding starts. No HMAC key-management scheme (where the key lives, who rotates it) exists yet
     in this repository; building one is a precondition, not a follow-up, of ingesting any real bank
     statement.
+
+## 2026-12-03 — Approval-invariant hole: stale run transitions and duplicate decisions
+
+39. **A late or duplicate worker could resurrect an already-decided case and get a second,
+    conflicting decision accepted.** Reproduced: after `finalize_decision` APPROVE, a late or
+    duplicate worker replaying a stale job called `begin_run` then `reach_human_gate` for the
+    same `run_no`, moving the case `APPROVED -> RUNNING -> AWAITING_APPROVAL` again; a second
+    `finalize_decision` (REJECT, built against the now-fresh `case_version`) was then accepted
+    — two decision rows on one case, one of them final and contradictory. Fixed in three parts:
+    (a) `store/lifecycle.py` now guards `begin_run`/`reach_human_gate`/`fail_run` against a
+    module-level table of the case statuses each may start from, raising `StaleRunError` (no
+    write, no audit event) otherwise — `reach_human_gate`/`fail_run` also require the run row
+    itself to still be `RUNNING`, so a second `fail_run` call for an already-`FAILED` run is now
+    refused too, superseding that function's earlier idempotent-replay behaviour; (b)
+    `store/decisions.py`'s `finalize_decision` now refuses a second decision for a `(case_id,
+    run_no)` that already has one, reusing `StaleApprovalError` (`E-DEC-001`) since the
+    request's assumed "no decision yet" state is exactly the kind of staleness that code already
+    means; migration `0004_one_decision_per_run.sql` adds a `UNIQUE` index on
+    `decisions(case_id, run_no)` as a database-level backstop; (c) `orchestrator/worker.py`
+    catches `StaleRunError` from `graph.run_once` and completes the job `SUCCEEDED` with
+    `error_code="SUPERSEDED"` rather than retrying or raising, and its heartbeat thread now
+    stops and sets a `lost_ownership` flag on a rejected heartbeat or a `sqlite3.Error`, which
+    `run_one_job` checks right after the graph returns — a worker that has lost the job's lock
+    never marks it complete. See the amendment to entry 37 above for condition 3's honest state
+    and the heartbeat-cap mitigation this block also added.

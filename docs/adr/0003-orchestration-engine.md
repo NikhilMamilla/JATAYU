@@ -1,8 +1,7 @@
 # ADR 0003: Keep LangGraph for orchestration (D9)
 
-Status: **proposed** — spike complete 1 Dec 2026, recommendation is KEEP LangGraph. D9 remains
-proposed until Nikhil explicitly finalizes it through the project's decision process; this document
-is not itself that finalization.
+Status: **accepted** — spike complete 1 Dec 2026, recommendation KEEP LangGraph; finalized 2 Dec
+2026 (`DECISIONS_LOG.md` entry 37).
 
 ## Context
 

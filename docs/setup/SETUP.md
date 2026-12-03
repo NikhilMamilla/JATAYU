@@ -95,8 +95,23 @@ Passwords change at every API start; nothing is stored.
 **Do not mistype a password 5 times**: 5 failures lock that username from your machine for 15 minutes (`E-AUTH-005`).
 Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. The footer of the UI says "API: reachable" when the proxy works.
 Stop with Ctrl+C in both terminals, then `docker compose -f docker/docker-compose.yml --profile app down`.
-`make up` starts the same two services but **without** demo data until Nikhil applies request #1 (compose env); until then
-use the two commands above.
+The `api` service now reads `../.env` (request #1 applied; seen in `docker/docker-compose.yml` on 3 Dec), so the same
+variables can also be set in `.env` instead of with `-e`.
+
+### 7b. Run the API on the real store (SQLite) instead of the demo data
+Same two terminals; terminal 1 becomes:
+```bash
+mkdir -p data   # git-ignored; the database file lives here
+docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports \
+  -e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db api
+```
+- The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
+  are no demo cases; a run is only queued (`QUEUED`) because the worker that runs the agents does not exist yet.
+- In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
+  They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
+- The case list shows "—" for applicant and amount: the store does not expose them yet (request #5 to Nikhil).
+- Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
+  `SAAKSHYA_DEMO_DATA=1` together with `SAAKSHYA_SERVICES=store` refuses to start.
 
 ## 8. Commands without `make`
 Every make target forwards to Docker; the long form is:
