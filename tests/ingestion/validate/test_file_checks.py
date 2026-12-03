@@ -1,5 +1,5 @@
-"""T-VAL-01..09: check_pdf_bytes. Error codes are the CCR-001 item 10 codes, written out here as
-literals rather than imported, so a wrong constant in `_temp_codes.py` fails the test."""
+"""T-VAL-01..09: check_pdf_bytes. Error codes are written out here as literals rather than read
+from `ERROR_CATALOGUE`, so a validator that picks the wrong catalogue entry fails the test."""
 
 from __future__ import annotations
 

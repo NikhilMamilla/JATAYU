@@ -675,3 +675,10 @@ S1 produces no `scan:` thresholds. They come only from spike S3's measured numbe
 `tests/ingestion/validate/test_limits.py` already asserts that every `IngestLimits` default equals `config/app.yaml`
 for each key config has. When Nikhil adds the two keys, Hansika moves them out of `PROVISIONAL_NOT_YET_IN_CONFIG`
 and sets the `IngestLimits` defaults to the decided values. The test then fails on any mismatch.
+
+### B.6 Nikhil's decisions on B.1 and B.2 (Thu 3 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| B.1 | **ACCEPTED.** `ingestion.max_decompressed_stream_bytes` = `134217728` (128 MiB), applied to every decoded stream, not only content streams. | The `E-ING-005` trigger in design note section 6b now says "any decoded stream (content, image, font or embedded file)". Nikhil changes `config/app.yaml` in contracts 0.2.4; Hansika does not edit config. The `IngestLimits` default moves from 104,857,600 to 134,217,728 in the same change, because `test_limits.py` requires it to equal config. |
+| B.2 | **ACCEPTED.** `ingestion.max_pdf_objects` stays `200000`. | No change: config (0.2.3) and `IngestLimits` already hold 200,000. |

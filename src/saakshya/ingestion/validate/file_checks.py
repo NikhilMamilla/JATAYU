@@ -16,14 +16,8 @@ from enum import StrEnum
 
 from pypdf import PdfReader
 
+from saakshya.contracts import ERROR_CATALOGUE
 from saakshya.ingestion.validate import _quiet_libraries  # noqa: F401  (silences pypdf logs)
-from saakshya.ingestion.validate._temp_codes import (
-    E_UPL_CORRUPT,
-    E_UPL_EMPTY,
-    E_UPL_ENCRYPTED,
-    E_UPL_NOT_PDF,
-    E_UPL_TOO_LARGE,
-)
 from saakshya.ingestion.validate.hashing import sha256_hex
 from saakshya.ingestion.validate.limits import IngestLimits
 
@@ -42,14 +36,16 @@ class FileCheckOutcome(StrEnum):
     TOO_MANY_PAGES = "TOO_MANY_PAGES"
 
 
+# Codes are read from the contracts catalogue (0.2.3), so a code missing from `ERROR_CATALOGUE`
+# fails at import time instead of reaching a caller. Meanings: design note section 6b.
 ERROR_CODE_BY_OUTCOME: dict[FileCheckOutcome, str | None] = {
     FileCheckOutcome.OK: None,
-    FileCheckOutcome.EMPTY: E_UPL_EMPTY,
-    FileCheckOutcome.TOO_LARGE: E_UPL_TOO_LARGE,
-    FileCheckOutcome.NOT_PDF: E_UPL_NOT_PDF,
-    FileCheckOutcome.TRUNCATED_OR_CORRUPT: E_UPL_CORRUPT,
-    FileCheckOutcome.ENCRYPTED: E_UPL_ENCRYPTED,
-    FileCheckOutcome.TOO_MANY_PAGES: E_UPL_TOO_LARGE,
+    FileCheckOutcome.EMPTY: ERROR_CATALOGUE["E-UPL-007"].code,
+    FileCheckOutcome.TOO_LARGE: ERROR_CATALOGUE["E-UPL-005"].code,
+    FileCheckOutcome.NOT_PDF: ERROR_CATALOGUE["E-UPL-002"].code,
+    FileCheckOutcome.TRUNCATED_OR_CORRUPT: ERROR_CATALOGUE["E-UPL-004"].code,
+    FileCheckOutcome.ENCRYPTED: ERROR_CATALOGUE["E-UPL-003"].code,
+    FileCheckOutcome.TOO_MANY_PAGES: ERROR_CATALOGUE["E-UPL-005"].code,
 }
 
 # Fixed, generic reasons. `detail` is only ever one of these strings, so it can never carry file

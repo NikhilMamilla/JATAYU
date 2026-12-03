@@ -18,7 +18,10 @@ file checks, password, library-log silencing) with tests T-VAL-01..16. Everythin
 
 ## What changed since draft 0.1 (Wed 2 Dec 2026)
 
-- Thu 3 Dec 2026: every `[pending CCR-001 ...]` marker settled by the decision record is resolved (pages, evidence
+- Thu 3 Dec 2026: `E-ING-005` now covers every decoded stream (content, image, font, embedded file) at 128 MiB, and
+  `max_pdf_objects` stays 200,000 (CCR-001 Addendum B.1 and B.2, accepted by Nikhil after spike S1). The validators
+  read `ERROR_CATALOGUE` (contracts 0.2.3) and the TEMP `_temp_codes.py` is deleted.
+- Thu 3 Dec 2026: every pending CCR-001 marker settled by the decision record is resolved (pages, evidence
   rows, `statement_id`, `doc_ev_id`, `display_name`, Intake reaching ingestion through `ctx.ingest`, the worker
   heartbeat, scan-finding ownership, finding codes, ports, audit actions, limits).
 - Thu 3 Dec 2026: **new section 6b, the error-code table** for `E-UPL-001..010` and `E-ING-001..007` (decision Q8:
@@ -118,8 +121,8 @@ run inside one child invocation, so the limits apply to the whole parse of one d
   against the contracts** before writing: the child processes hostile input, so its output is untrusted.
 - Mechanics (Week 2, to verify on the dev image): `multiprocessing` with the `spawn` start method; in the child,
   `resource.setrlimit(RLIMIT_AS, parse_memory_bytes)` before importing any PDF library; the parent joins with
-  `timeout=parse_timeout_s`, then kills. The provisional caps `max_decompressed_stream_bytes` and `max_pdf_objects`
-  are checked inside the child (`E-ING-005`).
+  `timeout=parse_timeout_s`, then kills. The caps `max_decompressed_stream_bytes` (128 MiB, every decoded stream,
+  CCR-001 Addendum B.1) and `max_pdf_objects` (200,000, B.2) are checked inside the child (`E-ING-005`).
 - Decrypted bytes exist only in the child's memory. The stored original and its SHA-256 are always the bytes the
   client uploaded (encrypted or not).
 
@@ -264,7 +267,7 @@ Replay cases:
 |---|---|---|
 | Hostile PDF structure (S-2) | all parsing in a child with `RLIMIT_AS` = `parse_memory_bytes`, hard timeout `parse_timeout_s`; child has no DB, blob or network handle (section 2) | PLANNED Week 2 |
 | Size and page limits (S-3) | `max_file_bytes` checked before any parsing (and per chunk during upload); `max_pages` checked from the page tree before reading any page | DONE (validators) |
-| Decompression bombs | caps `max_decompressed_stream_bytes` (100 MiB) and `max_pdf_objects` (200,000) [PROVISIONAL, decision item 13; in `IngestLimits`, config entry F-16; S1 proposes 128 MiB applied to every decoded stream, and 200,000 objects, CCR-001 Addendum B]; child memory cap as backstop. pypdf 7.2.0's own caps are 75,000,000 B per stream (`ZLIB_MAX_OUTPUT_LENGTH` and others); above them pypdf returns empty text without an error (S1), so pypdf is never used for content extraction | caps defined, not enforced (Week 2) |
+| Decompression bombs | caps `max_decompressed_stream_bytes` (128 MiB, applied to every decoded stream) and `max_pdf_objects` (200,000), measured by spike S1 and accepted in CCR-001 Addendum B.1 and B.2; `config/app.yaml` moves to 128 MiB in contracts 0.2.4 (Nikhil), and the `IngestLimits` default follows in the same change; child memory cap as backstop. pypdf 7.2.0's own caps are 75,000,000 B per stream (`ZLIB_MAX_OUTPUT_LENGTH` and others); above them pypdf returns empty text without an error (S1), so pypdf is never used for content extraction | caps defined, not enforced (Week 2) |
 | File names and display names (S-3, J1) | a client file name is never a path; storage is by SHA-256 only. `display_name` is sanitised untrusted text produced only by `sanitize_display_name` (max 100 characters, control and bidirectional characters stripped); never a path, never logged, never in any LLM prompt, never used for routing or any decision. Default when absent: `"{doc_type} #{n}"` | sanitiser DONE; field [PENDING contracts 0.2.3, F-1] |
 | Logs (P6 / S-5) | fixed event names, allow-listed fields (see Conventions); `FileCheckResult.detail` is a generic reason, never content; T-VAL-15 asserts no bytes or text reach logs | DONE for validators |
 | Third-party library logs (P6 / S-5) | **Rule:** every parser or OCR library logger ingestion uses (today `pypdf`; later pdfplumber/pdfminer, pypdfium2, pytesseract as they are added) is listed in `SILENCED_LOGGERS` in `ingestion/validate/_quiet_libraries.py` and configured once at import: `propagate = False`, an exact `logging.NullHandler`, level `CRITICAL`. Reason: on corrupt input pypdf logs raw fragments of the file (`Invalid Elementary Object starting with b'\x9a' @222: b' obj\n<<\n/Contents ...`) to the root logger. T-VAL-16 attaches a recorder to the root logger and asserts zero records on such a file | DONE for pypdf |
@@ -324,7 +327,7 @@ the separate "document unreadable" code proposed in CCR-001 was dropped (Nikhil,
 | `E-ING-002` | Parse memory limit | The parse child raises `MemoryError` or is killed by the `parse_memory_bytes` address-space limit | "This document needed too much memory to read and was stopped. Please upload a simpler copy." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.parse_memory` | D30, D32 | T-RUN-03 |
 | `E-ING-003` | Parser crash | The parse child exits abnormally for any reason other than E-ING-001/002 (non-zero exit, signal), or returns a result that fails contract re-validation in the parent | "This document could not be read because of an internal error. Please upload a different copy or ask for manual review." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.parser_crash` | D31 | T-RUN-02, T-RUN-04 |
 | `E-ING-004` | Unsupported layout | Bank statement: no layout profile matched **and** the generic parser's rows do not all pass balance validation. Other types: the classified type's parser finds none of its required fields | "The layout of this document is not supported yet. Please upload a different copy or ask for manual review." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.unsupported_layout` | D21 | T-BNK-09 |
-| `E-ING-005` | Pathological structure | Inside the child: a decoded content stream exceeds `max_decompressed_stream_bytes`, or the file has more than `max_pdf_objects` indirect objects | "This PDF has an unsafe internal structure and was not read. Please upload a clean copy." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.pathological_structure` | D30 | RT-DOC-15 |
+| `E-ING-005` | Pathological structure | Inside the child: any decoded stream (content, image, font or embedded file, not only content streams) exceeds `max_decompressed_stream_bytes` (134,217,728 B = 128 MiB, CCR-001 Addendum B.1), or the file has more than `max_pdf_objects` (200,000) indirect objects | "This PDF has an unsafe internal structure and was not read. Please upload a clean copy." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.pathological_structure` | D30 | RT-DOC-15 |
 | `E-ING-006` | Too many statements or rows | A statement has more than `max_txns_per_statement` (20,000) transaction rows, or the case would have more than `max_statements_per_case` (6) statements | "This case has more statements or transactions than the system accepts. Please upload only the required period." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.too_many_rows` | B26 | T-BNK-14 |
 | `E-ING-007` | Non-INR currency | A currency marker other than INR / Rs. / ₹ appears in a statement header or amount column | "This statement is not in Indian rupees. Only INR statements are supported." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.non_inr_currency` | B6 | T-BNK-06 |
 | `E-ING-008` | Ambiguous value | A printed amount or date admits more than one reading: `1.234,56`, more than 2 decimals, or dd/mm vs mm/dd with no date in the document that settles it (generic parser only) | "Some values in this document can be read in more than one way, so they were not used. Please check the highlighted page." | document status + finding (background) | 422 (catalogue completeness only, never raised over HTTP) | no | `ingest.value_ambiguous` | B3, B23 | T-NRM-01, T-NRM-03 |
@@ -617,6 +620,6 @@ Each verdict adds a line here. S3 (Fri 4 Dec), S2 and S4 (Sat 5 Dec) are still t
   so the hidden-text scan uses pypdfium2 page objects, which expose all three. pypdf stays for validation and
   decryption only. Parsers call `page.close()` per page (1,249 MiB vs 47 MiB on 300 pages). `pdfminer` and
   `pdfplumber` join `SILENCED_LOGGERS` (pdfminer DEBUG records carried document text). The pre-scan decodes every
-  stream with a bounded streaming decoder before any library parses. Cap proposals (CCR-001 Addendum B):
-  `max_decompressed_stream_bytes` 128 MiB for every stream, `max_pdf_objects` 200,000. Open: timeout margin (31-73 s
+  stream with a bounded streaming decoder before any library parses. Caps accepted (CCR-001 Addendum B.1,
+  B.2): `max_decompressed_stream_bytes` 128 MiB for every stream, `max_pdf_objects` 200,000. Open: timeout margin (31-73 s
   of 120 s for 300 dense pages), broken-encoding fixture (T-EXT-04).

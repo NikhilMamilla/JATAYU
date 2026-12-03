@@ -2,9 +2,9 @@
 
 The password is never logged, never stored, never put into an exception message, a `repr` or a
 return value. The caller (not this function) counts attempts against
-`IngestLimits.max_password_attempts`. PENDING CCR-001 item 10 / Q8 and item 14: the code for
-"attempts exhausted" (requested E-UPL-009) and the `DOCUMENT_UNLOCK_FAILED` audit action are not
-decided, so this module does not implement attempt counting.
+`IngestLimits.max_password_attempts`; attempts exhausted is `E-UPL-009` and each failed attempt
+is audited as `DOCUMENT_UNLOCK_FAILED` (both in contracts 0.2.3). Attempt counting belongs to the
+upload service (PLANNED, Week 2), so this module does not implement it.
 
 The decrypted bytes are for parsing only. The stored original and its SHA-256 stay the encrypted
 file as uploaded. Like `check_pdf_bytes`, this runs in the parse child process in production.
@@ -17,8 +17,13 @@ from dataclasses import dataclass, field
 
 from pypdf import PasswordType, PdfReader, PdfWriter
 
+from saakshya.contracts import ERROR_CATALOGUE
 from saakshya.ingestion.validate import _quiet_libraries  # noqa: F401  (silences pypdf logs)
-from saakshya.ingestion.validate._temp_codes import E_UPL_CORRUPT, E_UPL_ENCRYPTED
+
+E_UPL_ENCRYPTED = ERROR_CATALOGUE["E-UPL-003"].code
+"""The file is encrypted and no password, or a wrong password, was given."""
+E_UPL_CORRUPT = ERROR_CATALOGUE["E-UPL-004"].code
+"""The encrypted file is truncated or structurally unreadable."""
 
 
 @dataclass(frozen=True, slots=True)

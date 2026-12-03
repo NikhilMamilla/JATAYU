@@ -156,7 +156,8 @@ Library split for Week 2 (no new dependency):
 - **pypdfium2**: page rasters for OCR (S2), and page objects (render mode, z-order, clip, fill) for the hidden-text
   scan (S3).
 
-Caps (proposals to Nikhil, CCR-001 Addendum B, for `config/app.yaml` `ingestion:` F-16):
+Caps (proposals to Nikhil, CCR-001 Addendum B, for `config/app.yaml` `ingestion:` F-16; **both ACCEPTED**, see
+Addendum B.6):
 - `max_decompressed_stream_bytes` = **134,217,728 (128 MiB)**, applied to **every** stream the pre-scan decodes, not
   only content streams. The largest legitimate stream measured is an A4 600 dpi RGB page image at 104,410,404 B. The
   provisional 100 MiB is only 447,196 B (0.4 %) above it. 200 MiB bombs already cost 440 MiB in pdfminer and 1 GiB
