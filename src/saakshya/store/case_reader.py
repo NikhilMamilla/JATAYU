@@ -27,6 +27,7 @@ from saakshya.contracts.parsed import (
     LoanApplication,
     UdyamRecord,
 )
+from saakshya.contracts.ports import ScanSignal
 from saakshya.contracts.risk import RiskAssessment
 from saakshya.contracts.transactions import Transaction
 from saakshya.store.repos import (
@@ -89,3 +90,8 @@ class StoreCaseReader:
 
     def get_risk_assessment(self, case_id: CaseId, run_no: int) -> RiskAssessment | None:
         return _get_risk_assessment(self._conn, case_id, run_no)
+
+    def scan_signals(self) -> tuple[ScanSignal, ...]:
+        """CCR-001 item 8.2. No store table exists yet (the ingestion writer, item 11, is
+        Week-2 work) — always empty until that lands, same precedent as `proposals()` above."""
+        return ()

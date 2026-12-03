@@ -60,6 +60,108 @@ def test_risk_indicator_without_txn_evidence_rejected() -> None:
         _finding(ev_ids=(_FIELD_EV_ID,))
 
 
+_SCAN_EV_ID = make_ev_id("f" * 64, "S", 3, 1)
+
+
+def _scan_finding(code: str, **overrides: object) -> Finding:
+    extra_params = {
+        "HIDDEN_TEXT": {"signal_kind": "HIDDEN_TEXT_WHITE", "signal_count": 1},
+        "TAMPER_METADATA": {"signal_kind": "METADATA_ANOMALY", "signal_count": 1},
+        "ACTIVE_CONTENT": {"signal_kind": "JAVASCRIPT_ACTION"},
+        "INJECTION_PHRASE": {"phrase_id": "P1"},
+    }[code]
+    fields: dict[str, object] = {"code": code, "params": extra_params, "ev_ids": (_SCAN_EV_ID,)}
+    fields.update(overrides)
+    return _finding(**fields)
+
+
+@pytest.mark.parametrize(
+    "code", ["HIDDEN_TEXT", "TAMPER_METADATA", "ACTIVE_CONTENT", "INJECTION_PHRASE"]
+)
+def test_scan_finding_with_only_kind_s_evidence_validates(code: str) -> None:
+    finding = _scan_finding(code)
+    assert finding.ev_ids == (_SCAN_EV_ID,)
+
+
+@pytest.mark.parametrize(
+    "code", ["HIDDEN_TEXT", "TAMPER_METADATA", "ACTIVE_CONTENT", "INJECTION_PHRASE"]
+)
+def test_scan_finding_with_only_kind_t_evidence_rejected(code: str) -> None:
+    with pytest.raises(ValueError, match="kind"):
+        _scan_finding(code, ev_ids=(_TXN_EV_ID,))
+
+
+def test_balance_break_requires_t_or_f_evidence() -> None:
+    params = {
+        "break_kind": "ROW",
+        "stated_paise": 100,
+        "computed_paise": 200,
+        "diff_paise": 100,
+    }
+    with pytest.raises(ValueError, match="kind"):
+        _finding(code="BALANCE_BREAK", params=params, ev_ids=(_SCAN_EV_ID,))
+    assert _finding(code="BALANCE_BREAK", params=params, ev_ids=(_TXN_EV_ID,)).code == (
+        "BALANCE_BREAK"
+    )
+
+
+def _extraction_failed(**overrides: object) -> Finding:
+    params = overrides.pop("params", None) or {
+        "stage": "TABLE",
+        "no_txn_reason": "EXTRACTION_FAILED",
+        "error_code": "E-DEC-001",
+    }
+    return _finding(
+        code="EXTRACTION_FAILED",
+        basis=FactBasis.MISSING,
+        ev_ids=(),
+        params=params,
+        **overrides,
+    )
+
+
+def test_extraction_failed_with_registered_error_code_accepted() -> None:
+    assert _extraction_failed().params["error_code"] == "E-DEC-001"
+
+
+def test_extraction_failed_without_error_code_rejected() -> None:
+    with pytest.raises(ValueError, match="error_code"):
+        _extraction_failed(params={"stage": "TABLE", "no_txn_reason": "EXTRACTION_FAILED"})
+
+
+def test_extraction_failed_with_unknown_error_code_rejected() -> None:
+    with pytest.raises(ValueError, match="ERROR_CATALOGUE"):
+        _extraction_failed(
+            params={
+                "stage": "TABLE",
+                "no_txn_reason": "EXTRACTION_FAILED",
+                "error_code": "E-NOT-REAL",
+            }
+        )
+
+
+def test_extraction_failed_no_txn_reason_is_not_a_required_or_validated_param() -> None:
+    """Amendment A-9: `no_txn_reason` is dropped from `EXTRACTION_FAILED`'s own required
+    params — any string value is accepted (it is not EXTRACTION_FAILED-specific free text; the
+    MISSING-basis rule below still requires the key to be present, for every MISSING finding)."""
+    from saakshya.contracts.findings import FINDING_CODE_META
+
+    assert "no_txn_reason" not in FINDING_CODE_META["EXTRACTION_FAILED"].required_params
+    finding = _extraction_failed(
+        params={
+            "stage": "TABLE",
+            "no_txn_reason": "anything at all, not validated",
+            "error_code": "E-DEC-001",
+        }
+    )
+    assert finding.params["no_txn_reason"] == "anything at all, not validated"
+
+
+def test_extraction_failed_still_requires_no_txn_reason_present_via_missing_basis_rule() -> None:
+    with pytest.raises(ValueError, match="no_txn_reason"):
+        _extraction_failed(params={"stage": "TABLE", "error_code": "E-DEC-001"})
+
+
 def test_document_comparison_code_requires_field_evidence() -> None:
     with pytest.raises(ValueError, match="kind-F"):
         _finding(

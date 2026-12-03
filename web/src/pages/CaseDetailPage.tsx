@@ -8,7 +8,7 @@ import type { CaseDetail, ObjectionView, ReviewPacket } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip, shortHash } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { formatInr } from "../lib/formatInr";
+import { formatInr, formatInrOrDash } from "../lib/formatInr";
 
 type State =
   | { kind: "loading" }
@@ -61,7 +61,7 @@ export function CaseDetailPage() {
         {detail.case_id} <StatusChip status={detail.status} />
       </h1>
       <p>
-        {detail.applicant_label} · requested {formatInr(detail.requested_amount_paise)} · version{" "}
+        {detail.applicant_label ?? "—"} · requested {formatInrOrDash(detail.requested_amount_paise)} · version{" "}
         {detail.case_version}
       </p>
       <h2>Status history</h2>

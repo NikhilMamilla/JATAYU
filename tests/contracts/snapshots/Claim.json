@@ -1,0 +1,80 @@
+{
+  "$defs": {
+    "FactBasis": {
+      "description": "How a record was derived. architecture.md 5.4: a CALCULATED record needs formula_id and\ninput evidence; an LLM-authored record may never carry OBSERVED or CALCULATED.",
+      "enum": [
+        "OBSERVED",
+        "CALCULATED",
+        "INFERRED",
+        "RISK_INDICATOR",
+        "MISSING",
+        "CONTRADICTION",
+        "RECOMMENDATION"
+      ],
+      "title": "FactBasis",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One evidence-grounded fact the CAM may state. Producer: the claim builder (code, not\nLLM). Consumer: CAM Writer (rewords only, never adds facts).",
+  "properties": {
+    "basis": {
+      "$ref": "#/$defs/FactBasis"
+    },
+    "claim_code": {
+      "minLength": 1,
+      "title": "Claim Code",
+      "type": "string"
+    },
+    "claim_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Claim Id",
+      "type": "string"
+    },
+    "confidence": {
+      "maximum": 100,
+      "minimum": 0,
+      "title": "Confidence",
+      "type": "integer"
+    },
+    "ev_ids": {
+      "default": [],
+      "items": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Ev Ids",
+      "type": "array"
+    },
+    "params": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "integer"
+          },
+          {
+            "type": "boolean"
+          }
+        ]
+      },
+      "title": "Params",
+      "type": "object"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "claim_id",
+    "claim_code",
+    "basis",
+    "confidence"
+  ],
+  "title": "Claim",
+  "type": "object"
+}

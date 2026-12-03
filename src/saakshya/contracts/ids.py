@@ -58,6 +58,9 @@ CamId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 DecisionId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
 """Identifies one `Decision`. Same v0.1 id treatment as the other ids."""
 
+SessionId = Annotated[str, StringConstraints(pattern=_ID_PATTERN)]
+"""Identifies one upload session (CCR-001 item 3). Same v0.1 id treatment as the other ids."""
+
 _EV_KINDS = "TRFPS"
 _EV_ID_RE = re.compile(
     r"^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\d{3}):r(?P<row>\d{3})$"
@@ -83,8 +86,12 @@ def make_ev_id(doc_sha256: str, kind: str, page: int, row: int) -> str:
 
     `doc_sha256` must be the full 64-hex-character SHA-256 of the document (case-insensitive on
     input; only its first 6 characters are used, uppercased). `kind` must be one of T/R/F/P/S.
-    `page`/`row` must be in 0..999. For kinds F, P, S, callers should pass `row=0` when the kind
-    has no row (rendered as `r000`); this function does not silently coerce a non-zero row.
+    `page`/`row` must be in 0..999. Page 0 is reserved for whole-document evidence (metadata,
+    revisions, an embedded file); every other page is 1-based. Row numbering (CCR-001 item 12a,
+    decided): kind T rows are 1-based (the transaction's 1-based position on its page); kind F
+    and kind S rows are 1-based (the field's or signal's 1-based position on its page); kind P
+    keeps `row=0` (a page has no row of its own). This function does not silently coerce a
+    caller's chosen row — it only validates the 0..999 range.
     """
     if len(doc_sha256) != 64 or not re.fullmatch(r"[0-9a-fA-F]{64}", doc_sha256):
         raise ValueError(f"doc_sha256 must be a 64-character hex SHA-256, got {doc_sha256!r}")

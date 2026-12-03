@@ -1,0 +1,43 @@
+{
+  "additionalProperties": false,
+  "properties": {
+    "cfads_annual_paise": {
+      "title": "Cfads Annual Paise",
+      "type": "integer"
+    },
+    "existing_debt_service_annual_paise": {
+      "minimum": 0,
+      "title": "Existing Debt Service Annual Paise",
+      "type": "integer"
+    },
+    "formula_id": {
+      "const": "DSCR_EMI_CAPACITY",
+      "default": "DSCR_EMI_CAPACITY",
+      "title": "Formula Id",
+      "type": "string"
+    },
+    "min_dscr": {
+      "anyOf": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "string"
+        }
+      ],
+      "title": "Min Dscr"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cfads_annual_paise",
+    "existing_debt_service_annual_paise",
+    "min_dscr"
+  ],
+  "title": "DscrEmiCapacityReq",
+  "type": "object"
+}

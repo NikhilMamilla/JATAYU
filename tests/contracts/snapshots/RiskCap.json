@@ -1,0 +1,49 @@
+{
+  "$defs": {
+    "RiskGrade": {
+      "description": "Ordered best to worst; `INCONCLUSIVE` is not a grade.",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "INCONCLUSIVE"
+      ],
+      "title": "RiskGrade",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A knock-out that capped the grade. Producer: the Credit-Risk agent's scoring engine.",
+  "properties": {
+    "cap_code": {
+      "minLength": 1,
+      "title": "Cap Code",
+      "type": "string"
+    },
+    "capped_at": {
+      "$ref": "#/$defs/RiskGrade"
+    },
+    "finding_ids": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+        "type": "string"
+      },
+      "title": "Finding Ids",
+      "type": "array"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "cap_code",
+    "capped_at"
+  ],
+  "title": "RiskCap",
+  "type": "object"
+}

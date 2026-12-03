@@ -36,7 +36,7 @@ def _seed(conn: sqlite3.Connection, clock: FakeClock) -> None:
         )
         txn = Transaction(
             ev_id=make_ev_id(_SHA, "T", 1, 1),
-            statement_id="STMT-1",
+            statement_id="STMT-AAAAAA-01",
             account_holder_key="holder-1",
             account_no_hash=_ACCOUNT_HASH,
             seq=1,
@@ -46,7 +46,7 @@ def _seed(conn: sqlite3.Connection, clock: FakeClock) -> None:
             narration="deposit",
         )
         statement = BankStatement(
-            statement_id="STMT-1",
+            statement_id="STMT-AAAAAA-01",
             doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
             account_holder_key="holder-1",
             account_no_hash=_ACCOUNT_HASH,
@@ -68,6 +68,12 @@ def _seed(conn: sqlite3.Connection, clock: FakeClock) -> None:
                 agent=AgentName.CASH_FLOW,
                 run_no=1,
                 summary="run 1 finding",
+                params={
+                    "break_kind": "ROW",
+                    "stated_paise": 100,
+                    "computed_paise": 200,
+                    "diff_paise": 100,
+                },
                 ev_ids=(txn.ev_id,),
             ),
             at=clock.now(),
@@ -83,6 +89,12 @@ def _seed(conn: sqlite3.Connection, clock: FakeClock) -> None:
                 agent=AgentName.CASH_FLOW,
                 run_no=2,
                 summary="run 2 finding",
+                params={
+                    "break_kind": "ROW",
+                    "stated_paise": 100,
+                    "computed_paise": 200,
+                    "diff_paise": 100,
+                },
                 ev_ids=(txn.ev_id,),
             ),
             at=clock.now(),
@@ -98,7 +110,7 @@ def test_bank_statements_and_transactions_are_flattened(
     assert len(statements) == 1
     txns = reader.transactions()
     assert len(txns) == 1
-    assert txns[0].statement_id == "STMT-1"
+    assert txns[0].statement_id == "STMT-AAAAAA-01"
 
 
 def test_findings_are_filtered_by_run_no(conn: sqlite3.Connection, clock: FakeClock) -> None:

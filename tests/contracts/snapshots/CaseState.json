@@ -1,0 +1,149 @@
+{
+  "$defs": {
+    "AgentError": {
+      "additionalProperties": false,
+      "description": "One error an agent run reported. master.md 7.2 #12: (code, message, retryable).",
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "retryable": {
+          "title": "Retryable",
+          "type": "boolean"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message",
+        "retryable"
+      ],
+      "title": "AgentError",
+      "type": "object"
+    },
+    "AgentName": {
+      "description": "Which agent produced or owns a record. architecture.md 11; master.md 7.2 #3.",
+      "enum": [
+        "intake",
+        "cash_flow",
+        "fraud",
+        "credit_risk",
+        "policy",
+        "structuring",
+        "challenger",
+        "cam_writer",
+        "orchestrator"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "CaseStatus": {
+      "description": "Lifecycle status of a case.",
+      "enum": [
+        "DRAFT",
+        "UPLOADED",
+        "QUEUED",
+        "RUNNING",
+        "INTERRUPTED",
+        "NEEDS_DOCS",
+        "AGENT_FAILED",
+        "AWAITING_APPROVAL",
+        "APPROVED",
+        "REJECTED",
+        "SENT_BACK"
+      ],
+      "title": "CaseStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The LangGraph state for one case run. Producer/consumer: the orchestrator only.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "challenger_rounds": {
+      "minimum": 0,
+      "title": "Challenger Rounds",
+      "type": "integer"
+    },
+    "current_node": {
+      "minLength": 1,
+      "title": "Current Node",
+      "type": "string"
+    },
+    "errors": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/AgentError"
+      },
+      "title": "Errors",
+      "type": "array"
+    },
+    "pending_messages": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+        "type": "string"
+      },
+      "title": "Pending Messages",
+      "type": "array"
+    },
+    "policy_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Policy Hash",
+      "type": "string"
+    },
+    "reroute_counts": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/AgentName"
+      },
+      "title": "Reroute Counts",
+      "type": "object"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/CaseStatus"
+    }
+  },
+  "required": [
+    "case_id",
+    "run_id",
+    "run_no",
+    "status",
+    "current_node",
+    "challenger_rounds",
+    "policy_hash"
+  ],
+  "title": "CaseState",
+  "type": "object"
+}

@@ -1,0 +1,211 @@
+{
+  "$defs": {
+    "Period": {
+      "additionalProperties": false,
+      "description": "A calendar window. `label` must be the canonical string for `kind`/`start`/`end` \u2014 it is\nnever supplied freely, so two periods that mean the same window always compare equal.",
+      "properties": {
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "MONTH",
+            "QUARTER",
+            "FY",
+            "RANGE"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "start",
+        "end",
+        "label"
+      ],
+      "title": "Period",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "CCR-003 item 3.3. Producer: ingestion (GST parser). Consumer: Fraud agent\n(`GST_TURNOVER`, mismatch findings).",
+  "properties": {
+    "cess_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cess Paise"
+    },
+    "cgst_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Cgst Paise"
+    },
+    "field_ev_ids": {
+      "additionalProperties": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Field Ev Ids",
+      "type": "object"
+    },
+    "filed_on": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Filed On"
+    },
+    "filing_frequency": {
+      "enum": [
+        "MONTHLY",
+        "QUARTERLY"
+      ],
+      "title": "Filing Frequency",
+      "type": "string"
+    },
+    "filing_status": {
+      "enum": [
+        "FILED",
+        "NOT_FILED",
+        "UNKNOWN"
+      ],
+      "title": "Filing Status",
+      "type": "string"
+    },
+    "form": {
+      "enum": [
+        "GSTR1",
+        "GSTR3B"
+      ],
+      "title": "Form",
+      "type": "string"
+    },
+    "gstin_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Gstin Hash",
+      "type": "string"
+    },
+    "igst_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Igst Paise"
+    },
+    "nil_exempt_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Nil Exempt Paise"
+    },
+    "non_gst_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Non Gst Paise"
+    },
+    "period": {
+      "$ref": "#/$defs/Period"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "sgst_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Sgst Paise"
+    },
+    "taxable_outward_paise": {
+      "minimum": 0,
+      "title": "Taxable Outward Paise",
+      "type": "integer"
+    },
+    "zero_rated_paise": {
+      "anyOf": [
+        {
+          "minimum": 0,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Zero Rated Paise"
+    }
+  },
+  "required": [
+    "form",
+    "gstin_hash",
+    "period",
+    "filing_frequency",
+    "filing_status",
+    "taxable_outward_paise"
+  ],
+  "title": "GstReturn",
+  "type": "object"
+}

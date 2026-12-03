@@ -28,6 +28,23 @@ def test_parsed_amount_rejects_unknown_unit() -> None:
         ParsedAmount.model_validate({"value": "1.0", "unit_as_written": "DOLLARS"})
 
 
+def test_parsed_amount_raw_text_and_sign_marker_default_for_backwards_compatibility() -> None:
+    original = ParsedAmount(value=Decimal("12.50"), unit_as_written="LAKH")
+    assert original.raw_text == "" and original.sign_marker == "NONE"
+
+
+def test_parsed_amount_raw_text_and_sign_marker() -> None:
+    amount = ParsedAmount(
+        value=Decimal("1234.00"),
+        unit_as_written="INR",
+        raw_text="1,234.00 Dr",
+        sign_marker="DR",
+    )
+    assert amount.raw_text == "1,234.00 Dr" and amount.sign_marker == "DR"
+    with pytest.raises(ValueError):
+        ParsedAmount(value=Decimal("1.00"), unit_as_written="INR", sign_marker="NOT_A_MARKER")
+
+
 def test_money_from_rupees_decimal_exact() -> None:
     assert Money.from_rupees_decimal(Decimal("123.45")) == 12345
     assert Money.from_rupees_decimal(Decimal("0")) == 0

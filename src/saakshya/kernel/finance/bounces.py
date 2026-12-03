@@ -1,7 +1,7 @@
 """kernel.finance.bounces: returned-payment events and BOUNCE_COUNT (finance_design.md 2.10).
 
 Owner: Sathwik
-Allowed imports: the standard library and ``kernel.finance.*``.
+Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: IMPLEMENTED (1 Dec 2026), rules version 1.
 
 Definitions
@@ -28,14 +28,14 @@ from enum import StrEnum
 from typing import Final, Literal
 
 from saakshya.kernel.finance import narration
-from saakshya.kernel.finance._temp_types import BankTxn, canonical_order
 from saakshya.kernel.finance.numeric import (
     FinanceInputError,
     Inconclusive,
     InconclusiveReason,
     ensure_int_in_range,
 )
-from saakshya.kernel.finance.periods import Period, coverage_of, range_period
+from saakshya.kernel.finance.periods import Period, contains, coverage_of, range_period
+from saakshya.kernel.finance.rows import Transaction, canonical_order, narration_text
 
 BOUNCE_VERSION: Final = 1
 MAX_LOOKBACK_MONTHS: Final = 60
@@ -56,12 +56,12 @@ class BounceEvent:
     """True if the kind was decided by explicit wording (I/W, NACH, O/W, DEP RET...)."""
 
 
-def _is_charge(txn: BankTxn) -> bool:
-    return narration.matches(narration.RETURN_CHARGES, txn.narration_norm)
+def _is_charge(txn: Transaction) -> bool:
+    return narration.matches(narration.RETURN_CHARGES, narration_text(txn))
 
 
-def _kind(legs: list[BankTxn]) -> tuple[ReturnKind, bool]:
-    texts = [leg.narration_norm for leg in legs]
+def _kind(legs: list[Transaction]) -> tuple[ReturnKind, bool]:
+    texts = [narration_text(leg) for leg in legs]
     if any(narration.matches(narration.RECEIVED_CHEQUE_RETURN, t) for t in texts):
         return ReturnKind.RECEIVED_CHEQUE, True
     if any(narration.matches(narration.OWN_PAYMENT_RETURN, t) for t in texts):
@@ -69,11 +69,11 @@ def _kind(legs: list[BankTxn]) -> tuple[ReturnKind, bool]:
     return ReturnKind.OWN_PAYMENT, False
 
 
-def bounce_events(txns: Iterable[BankTxn]) -> tuple[BounceEvent, ...]:
+def bounce_events(txns: Iterable[Transaction]) -> tuple[BounceEvent, ...]:
     """Group return legs into events, in date order. Pure; input order never matters."""
-    legs = [t for t in canonical_order(txns) if narration.is_return(t.narration_norm)]
-    groups: dict[tuple[str, ...], list[BankTxn]] = {}
-    loose_charges: list[BankTxn] = []
+    legs = [t for t in canonical_order(txns) if narration.is_return(narration_text(t))]
+    groups: dict[tuple[str, ...], list[Transaction]] = {}
+    loose_charges: list[Transaction] = []
     for leg in legs:
         if leg.instrument_ref:
             groups.setdefault(("REF", leg.statement_id, leg.instrument_ref), []).append(leg)
@@ -115,7 +115,7 @@ class BounceResult:
 
 
 def bounce_count(
-    txns: Iterable[BankTxn],
+    txns: Iterable[Transaction],
     statement_periods: Mapping[str, tuple[date, date]],
     lookback_months: int,
 ) -> BounceResult:
@@ -129,14 +129,14 @@ def bounce_count(
         return BounceResult(missing, 0, 0, (), None, 0, "INCONCLUSIVE")
     used = coverage.full_months[-lookback:]
     window = range_period(used[0].start, used[-1].end)
-    holes = [m for m in coverage.gap_months + coverage.partial_months if window.contains(m.start)]
+    holes = [m for m in coverage.gap_months + coverage.partial_months if contains(window, m.start)]
     status: Status = "OK" if len(used) == lookback and not holes else "PARTIAL"
     in_window = []
     for txn in txns:
         bounds = statement_periods.get(txn.statement_id)
         if bounds is None:
             raise FinanceInputError("transaction refers to an unknown statement_id")
-        if window.contains(txn.txn_date) and bounds[0] <= txn.txn_date <= bounds[1]:
+        if contains(window, txn.txn_date) and bounds[0] <= txn.txn_date <= bounds[1]:
             in_window.append(txn)
     events = bounce_events(in_window)
     own = [e for e in events if e.kind is ReturnKind.OWN_PAYMENT]

@@ -134,7 +134,7 @@ def test_t_api_56_answering_overridable_objection_unblocks_but_makes_old_view_st
         headers={**headers, "Idempotency-Key": str(uuid.uuid4())},
     )
     assert answer.status_code == 200
-    assert answer.json()["status"] == "ANSWERED"
+    assert answer.json()["status"] == "CLEARED"
     assert answer.json()["answered_by"]
 
     stale = _decide(

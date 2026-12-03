@@ -15,15 +15,32 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from saakshya.contracts.ids import CaseId, DocId, EvidenceId
 from saakshya.contracts.money import Paise
 from saakshya.contracts.period import Period
+from saakshya.contracts.text import UntrustedText
 from saakshya.contracts.transactions import Transaction
 
 _MAX_PAISE = 10**15
 _SHA256_HEX = r"^[0-9a-f]{64}$"
+_STATEMENT_ID = r"^STMT-[0-9A-F]{6}-\d{2}$"
+_ACCOUNT_NO_MASKED = r"^X{4,}\d{4}$"
+_PAN = r"^[A-Z]{5}\d{4}[A-Z]$"
+_GSTIN = r"^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$"
+
+
+def _validate_field_ev_ids_keys(
+    model_cls: type[BaseModel], value: dict[str, EvidenceId]
+) -> dict[str, EvidenceId]:
+    """Every key in `field_ev_ids` must be a field name of `model_cls` (CCR-001 item 19)."""
+    valid = model_cls.model_fields.keys()
+    bad = sorted(k for k in value if k not in valid)
+    if bad:
+        raise ValueError(f"field_ev_ids keys must be field names of {model_cls.__name__}: {bad}")
+    return value
+
 
 HolderRole = Literal["APPLICANT", "PROMOTER", "RELATED_ENTITY", "OTHER"]
 AccountType = Literal["CURRENT", "SAVINGS", "CC", "OD", "OTHER"]
@@ -37,17 +54,26 @@ class BankStatement(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: str = "0.1.0"
-    statement_id: str = Field(min_length=1)
+    statement_id: str = Field(pattern=_STATEMENT_ID)
     doc_ev_id: EvidenceId
     account_holder_key: str = Field(min_length=1)
     account_no_hash: str = Field(pattern=_SHA256_HEX)
+    account_no_masked: str | None = Field(default=None, pattern=_ACCOUNT_NO_MASKED)
+    bank_name: UntrustedText | None = None
+    layout_profile_id: str | None = None
     holder_role: HolderRole
     account_type: AccountType
     period_start: date
     period_end: date
-    opening_balance_paise: int | None = None
-    closing_balance_paise: int | None = None
+    opening_balance_paise: int | None = Field(default=None, strict=True)
+    closing_balance_paise: int | None = Field(default=None, strict=True)
     transactions: tuple[Transaction, ...] = ()
+    field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
+
+    @field_validator("field_ev_ids")
+    @classmethod
+    def _field_ev_ids_keys(cls, v: dict[str, EvidenceId]) -> dict[str, EvidenceId]:
+        return _validate_field_ev_ids_keys(cls, v)
 
     @model_validator(mode="after")
     def _period_start_before_end(self) -> Self:
@@ -76,6 +102,12 @@ class BankStatement(BaseModel):
         for txn in self.transactions:
             if txn.account_no_hash != self.account_no_hash:
                 raise ValueError("every transaction's account_no_hash must match the statement's")
+            if txn.statement_id != self.statement_id:
+                raise ValueError("every transaction's statement_id must match the statement's")
+            if txn.account_holder_key != self.account_holder_key:
+                raise ValueError(
+                    "every transaction's account_holder_key must match the statement's"
+                )
             if prev_seq is not None and txn.seq <= prev_seq:
                 raise ValueError("transaction seq must strictly increase within a statement")
             prev_seq = txn.seq
@@ -126,7 +158,7 @@ class ItrReturn(BaseModel):
     assessment_year: str = Field(min_length=1)
     period: Period
     gross_receipts_paise: Paise
-    net_profit_paise: int
+    net_profit_paise: int = Field(strict=True)
     presumptive_scheme: Literal["44AD", "44ADA", "NONE", "UNKNOWN"]
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
 
@@ -140,9 +172,9 @@ class FinancialStatements(BaseModel):
     schema_version: str = "0.1.0"
     period: Period
     months_in_period: int = Field(ge=1, le=12)
-    audited: bool
+    audited: bool | None
     revenue_from_operations_paise: Paise
-    profit_after_tax_paise: int
+    profit_after_tax_paise: int = Field(strict=True)
     depreciation_paise: Paise
     finance_cost_paise: Paise
     current_maturities_ltd_paise: Paise | None = None
@@ -168,11 +200,22 @@ class KycPack(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     schema_version: str = "0.1.0"
-    name: str | None = None
-    pan: str | None = None
+    subject: Literal["APPLICANT", "PROMOTER", "GUARANTOR", "OTHER", "UNKNOWN"] = "UNKNOWN"
+    """Who this KYC pack is about (CCR-001 decisions A4, amendment A-2, 3 Dec 2026). `OTHER` is
+    a person clearly none of `APPLICANT`/`PROMOTER`/`GUARANTOR`. `UNKNOWN` means the document
+    did not state it — never guessed, and never treated as the applicant's; it is also the
+    fail-closed default for a caller that omits this field."""
+    name: str | None = Field(default=None, json_schema_extra={"x-untrusted": True})
+    pan: str | None = Field(default=None, pattern=_PAN)
+    gstin: str | None = Field(default=None, pattern=_GSTIN)
     date_of_birth_or_incorporation: date | None = None
     related_persons: tuple[RelatedPerson, ...] = ()
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
+
+    @field_validator("field_ev_ids")
+    @classmethod
+    def _field_ev_ids_keys(cls, v: dict[str, EvidenceId]) -> dict[str, EvidenceId]:
+        return _validate_field_ev_ids_keys(cls, v)
 
 
 class UdyamRecord(BaseModel):
@@ -186,10 +229,15 @@ class UdyamRecord(BaseModel):
     doc_id: DocId
     registration_number: str | None = None
     name: str | None = None
-    pan: str | None = None
+    pan: str | None = Field(default=None, pattern=_PAN)
     enterprise_class: str | None = None
     date_of_incorporation: date | None = None
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
+
+    @field_validator("field_ev_ids")
+    @classmethod
+    def _field_ev_ids_keys(cls, v: dict[str, EvidenceId]) -> dict[str, EvidenceId]:
+        return _validate_field_ev_ids_keys(cls, v)
 
 
 class BureauReport(BaseModel):
@@ -204,14 +252,24 @@ class BureauReport(BaseModel):
     doc_id: DocId
     bureau_score: int | None = None
     report_date: date | None = None
-    dpd_12m_count: int | None = Field(default=None, ge=0)
-    dpd_24m_count: int | None = Field(default=None, ge=0)
-    utilisation_bp: int | None = Field(default=None, ge=0, le=10000)
-    enquiries_6m_count: int | None = Field(default=None, ge=0)
-    account_count: int | None = Field(default=None, ge=0)
+    history_months: int | None = None
+    report_kind: Literal["COMMERCIAL", "CONSUMER", "UNKNOWN"] = "UNKNOWN"
+    """CCR-001 decisions A5, amendment A-1, corrected by amendment A-8 (3 Dec 2026): one
+    "not stated" value, not two. `UNKNOWN` means the report did not state which kind it is —
+    never guessed, and the fail-closed default for a caller that omits this field."""
+    dpd30_12m_count: int | None = Field(default=None, ge=0, strict=True)
+    dpd90_24m_count: int | None = Field(default=None, ge=0, strict=True)
+    utilisation_bp: int | None = Field(default=None, ge=0, le=10000, strict=True)
+    enquiries_6m_count: int | None = Field(default=None, ge=0, strict=True)
+    account_count: int | None = Field(default=None, ge=0, strict=True)
     name: str | None = None
-    pan: str | None = None
+    pan: str | None = Field(default=None, pattern=_PAN)
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
+
+    @field_validator("field_ev_ids")
+    @classmethod
+    def _field_ev_ids_keys(cls, v: dict[str, EvidenceId]) -> dict[str, EvidenceId]:
+        return _validate_field_ev_ids_keys(cls, v)
 
 
 class LoanApplication(BaseModel):
@@ -224,11 +282,16 @@ class LoanApplication(BaseModel):
     case_id: CaseId
     doc_id: DocId
     requested_amount_paise: Paise
-    tenure_months: int = Field(ge=1)
+    tenure_months: int = Field(ge=1, strict=True)
     purpose: str = Field(min_length=1)
     applicant_identifiers: tuple[str, ...] = ()
     applicant_name: str | None = None
-    pan: str | None = None
-    gstin: str | None = None
+    pan: str | None = Field(default=None, pattern=_PAN)
+    gstin: str | None = Field(default=None, pattern=_GSTIN)
     date_of_commencement: date | None = None
     field_ev_ids: dict[str, EvidenceId] = Field(default_factory=dict)
+
+    @field_validator("field_ev_ids")
+    @classmethod
+    def _field_ev_ids_keys(cls, v: dict[str, EvidenceId]) -> dict[str, EvidenceId]:
+        return _validate_field_ev_ids_keys(cls, v)

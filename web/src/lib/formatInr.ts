@@ -31,3 +31,8 @@ export function formatInr(paise: string | number | bigint): string {
   const grouped = rest ? `${rest.replace(/\B(?=(\d{2})+(?!\d))/g, ",")},${lastThree}` : lastThree;
   return `${negative ? "-" : ""}₹${grouped}.${fraction}`;
 }
+
+/** Like formatInr, but an amount the API does not know yet (null) is shown as an em dash. */
+export function formatInrOrDash(paise: string | number | bigint | null | undefined): string {
+  return paise === null || paise === undefined ? "—" : formatInr(paise);
+}

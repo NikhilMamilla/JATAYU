@@ -1,0 +1,26 @@
+{
+  "schema_version": "0.1.0",
+  "scenario_id": "B_circular_single_account",
+  "seed": 1,
+  "generator_version": "0.1.0",
+  "case_id": "SYN-CASE-B_circular_single_account-0001",
+  "synthetic": true,
+  "planted_defects": [
+    {
+      "kind": "CIRCULAR_TRADING",
+      "ev_ids": [
+        "ev:8F0CEF:T:p001:r002",
+        "ev:8F0CEF:T:p001:r005"
+      ],
+      "cycle_edges": [],
+      "description": "Only A's own statement is present; A shows a payment out and a matching payment back in, but B's and C's statements are missing so the 3-hop cycle cannot be confirmed. Expected: MULTIHOP_NOT_ASSESSABLE, not a clean pass (CCR-003 item 1)."
+    }
+  ],
+  "expected_findings": [],
+  "expected_absent_codes": [
+    "HIDDEN_TEXT"
+  ],
+  "expected_metric_ranges": [],
+  "expected_outcome": "MULTIHOP_NOT_ASSESSABLE",
+  "notes": "include_related_statements=False; see CCR-003-004-decisions.md item 1."
+}

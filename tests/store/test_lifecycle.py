@@ -24,7 +24,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db, lifecycle
-from saakshya.store.repos import cam_versions, proposals, users
+from saakshya.store.repos import audit_log, cam_versions, proposals, users
 from saakshya.store.repos import cases as cases_repo
 from saakshya.store.repos import objections as objections_repo
 
@@ -191,6 +191,74 @@ def test_start_run_enqueues_a_job(conn: sqlite3.Connection, clock: FakeClock) ->
     assert row["status"] == "QUEUED"
 
 
+def test_begin_run_pins_policy_hash_and_sets_running(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Begin Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    updated = lifecycle.begin_run(
+        conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3"
+    )
+    assert updated.status == CaseStatus.RUNNING
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "RUNNING"
+    assert run.policy_hash == "a" * 64
+
+
+def test_reach_human_gate_sets_awaiting_approval_and_finishes_run(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Gate Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    lifecycle.begin_run(conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3")
+    updated = lifecycle.reach_human_gate(conn, clock, case.case_id, 1, request_id="req-4")
+    assert updated.status == CaseStatus.AWAITING_APPROVAL
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "SUCCEEDED"
+    assert run.finished_at is not None
+    events = lifecycle.list_audit(conn, case.case_id)
+    assert events[0].action == AuditAction.RUN_COMPLETED
+
+
+def test_fail_run_writes_hard_objection_and_sets_agent_failed(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Fail Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    lifecycle.begin_run(conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3")
+    updated = lifecycle.fail_run(
+        conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-4"
+    )
+    assert updated.status == CaseStatus.AGENT_FAILED
+    run = cases_repo.get_run(conn, case.case_id, 1)
+    assert run is not None
+    assert run.status == "FAILED"
+    objection = objections_repo.get_objection(
+        conn, "OBJ-AGENT-FAILED-" + case.case_id + "-1-cash_flow"
+    )
+    assert objection is not None
+    assert objection.blocker_class == BlockerClass.HARD
+    assert objection.status == ObjectionStatus.OPEN
+    # The run is no longer live (case.status is now AGENT_FAILED, not RUNNING): a second call
+    # for the same run is a stale/duplicate call, refused by the transition guard
+    # (tests/store/test_run_transition_guards.py) rather than silently replayed. Nothing new is
+    # written — the objection count stays at 1.
+    with pytest.raises(lifecycle.StaleRunError):
+        lifecycle.fail_run(
+            conn, clock, case.case_id, 1, failed_agent=_AgentName.CASH_FLOW, request_id="req-5"
+        )
+    rows = conn.execute("SELECT COUNT(*) AS n FROM objections").fetchone()
+    assert rows["n"] == 1
+
+
 def test_submit_decision_calls_finalize_decision(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
@@ -264,3 +332,107 @@ def test_submit_decision_calls_finalize_decision(
     updated = lifecycle.get_status(conn, case.case_id)
     assert updated is not None
     assert updated.status.value == "APPROVED"
+
+
+def test_create_user_writes_user_and_audit_event_together(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    user_id = lifecycle.create_user(
+        conn,
+        clock,
+        username="first-admin",
+        password_hash="hashed-secret",
+        role=Role.ADMIN,
+        created_by=None,
+        request_id="req-create-user-1",
+    )
+    stored = users.get_by_id(conn, user_id)
+    assert stored is not None and stored.username == "first-admin"
+    (event,) = [
+        e for e in audit_log.list_recent(conn, limit=50) if e.action == AuditAction.USER_CREATED
+    ]
+    assert event.subject_ref == user_id
+    assert event.actor_kind == ActorKind.SYSTEM
+    assert lifecycle.verify_audit_chain(conn) is None
+
+
+def test_create_user_payload_never_carries_password_or_hash(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    lifecycle.create_user(
+        conn,
+        clock,
+        username="no-leak-admin",
+        password_hash="super-secret-hash",
+        role=Role.ADMIN,
+        created_by=None,
+        request_id="req-create-user-2",
+    )
+    (event,) = [
+        e for e in audit_log.list_recent(conn, limit=50) if e.action == AuditAction.USER_CREATED
+    ]
+    dumped = event.model_dump_json()
+    assert "super-secret-hash" not in dumped
+    assert "password" not in dumped
+
+
+def test_create_user_duplicate_username_leaves_no_row_or_audit_event(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    lifecycle.create_user(
+        conn,
+        clock,
+        username="dup-user",
+        password_hash="x",
+        role=Role.OFFICER,
+        created_by=None,
+        request_id="req-create-user-3",
+    )
+    before = len(audit_log.list_recent(conn, limit=50))
+    with pytest.raises(lifecycle.DuplicateUsernameError):
+        lifecycle.create_user(
+            conn,
+            clock,
+            username="dup-user",
+            password_hash="y",
+            role=Role.OFFICER,
+            created_by="some-admin",
+            request_id="req-create-user-4",
+        )
+    after = len(audit_log.list_recent(conn, limit=50))
+    assert after == before
+    assert lifecycle.verify_audit_chain(conn) is None
+
+
+def test_create_user_requires_created_by_after_the_first_user(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    lifecycle.create_user(
+        conn,
+        clock,
+        username="bootstrap-admin",
+        password_hash="x",
+        role=Role.ADMIN,
+        created_by=None,
+        request_id="req-create-user-5",
+    )
+    with pytest.raises(lifecycle.CreatedByRequiredError):
+        lifecycle.create_user(
+            conn,
+            clock,
+            username="second-user",
+            password_hash="y",
+            role=Role.OFFICER,
+            created_by=None,
+            request_id="req-create-user-6",
+        )
+    second = lifecycle.create_user(
+        conn,
+        clock,
+        username="second-user",
+        password_hash="y",
+        role=Role.OFFICER,
+        created_by="bootstrap-admin",
+        request_id="req-create-user-7",
+    )
+    assert users.get_by_id(conn, second) is not None

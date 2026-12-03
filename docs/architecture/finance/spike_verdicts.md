@@ -132,3 +132,76 @@ False matches: `REV SEMINAR` (REVERSAL: "REV" is also short for reverend/revenue
 
 ## F5 Period maths: DONE (1 Dec 2026)
 Implemented as `kernel/finance/periods.py` with tests (`tests/finance/test_periods.py`, T-PER-01..13, P-PER-01..02); edge-case table in the recon design note section 8.1.
+
+## F3 and F4 re-measured on the generator's output (run 3 Dec 2026)
+**Question.** How do the F3 matcher (v2 canonical names, `score_bp`) and the F4 rules v1 do on
+the names and narrations Nikhil's generator actually emits? The set is the 4 scenarios
+(`A_clean`, `B_circular`, `B_circular_single_account`, `C_hidden_instruction`), development seed
+1, and only those strings. Nothing was retuned: the matcher, the thresholds and the rules are
+exactly as on 1 Dec.
+
+**Method.**
+- `spikes/sathwik/f3_party_match/f3_generator_names.py`:
+  - Strings: the applicant name in KYC, Udyam, bureau and loan application; the bank statement
+    holder name (kind-P excerpt); each statement's `account_holder_key`; each row's
+    `counterparty_raw`.
+  - Ground truth: the party is taken from the generator's own `party_key` /
+    `account_holder_key`.
+  - Pairs: every two different strings within one case, 23 in all (6 same party, 17 different).
+- `spikes/sathwik/f4_narration/f4_generator_vocab.py`:
+  - All 80 transaction rows (12 distinct narrations, 4 shapes).
+  - Each shape is labelled by what the generator builds it as. Sales credit, supplier payment
+    and cycle leg are negatives for all 7 rules.
+  - An unknown shape stops the run.
+
+**Results next to the old numbers.**
+| Measure | 1 Dec, own corpus | 3 Dec, generator output |
+|---|---|---|
+| F3 pairs (same / different) | 109 (56 / 53) | 23 (6 / 17) |
+| F3 EXACT = identical canonical names: TP / FP / FN | 31 / 0 / 25 | 0 / 0 / 6 |
+| F3 EXACT precision, recall | 100 %, 55.3 % | n/a (nothing matched), 0.0 % |
+| F3 POSSIBLE >= 8500: TP / FP / FN | 51 / 16 / 5 | 0 / 9 / 6 |
+| F3 POSSIBLE precision, recall | 76.1 %, 91.0 % | 0.0 %, 0.0 % |
+| F4 strings (positive / negative) | 144 (73 / 71) | 80 rows (0 / 80) |
+| F4 false matches | 2 (REVERSAL 1, LOAN_DISBURSAL 1) | 0 |
+| F4 precision, recall | 73/75, 73/73 | not measurable (no positive in the generator vocabulary) |
+
+The F3 POSSIBLE false positives (9) score 9545 or 9090. In each pair the names differ only in
+the one letter that is the party's identity: `SYN A SYNTHETIC TRADERS PVT LTD` vs
+`SYN B SYNTHETIC TRADERS PVT LTD`, and `SYN-PARTY-B_circular-A` vs `SYN-PARTY-B_circular-B`. The
+6 misses are a display name against a party key, for example
+`SYN A SYNTHETIC TRADERS PVT LTD` vs `SYN-PARTY-B_circular-A`, scoring 2272 to 5263.
+
+**Verdict.**
+- The generator does not exercise either component yet. That is a test-data gap, not
+  evidence that they work or fail on real statements.
+- F3:
+  - The generator links parties by exact keys (`counterparty_raw == party_key ==`
+    `account_holder_key`), so the graph needs no name matching on this data.
+  - The name strings it does emit are adversarial for a similarity score: every pair of
+    different parties is a one-letter difference. EXACT stayed safe (0 wrong merges).
+  - POSSIBLE would raise only LOW `POSSIBLE_SAME_PARTY` findings, capped at MEDIUM by
+    decisions A4.
+- F4: no false match on 80 rows, but recall cannot be measured: the generator emits no cash,
+  bounce, EMI, salary, reversal, GST or loan narration.
+- The 1 Dec numbers stay the only measured precision and recall, with their caveat (corpus
+  and rules by the same person).
+
+**Proposals (not done, no retuning).**
+1. Generator, for Nikhil: give `counterparty_raw` realistic name variants of the party's
+   display name (`M/S`, `PVT LTD` dropped, a typo, a UPI handle), keeping `party_key` as the
+   ground truth. F3 recall can then be measured on someone else's strings.
+2. Generator: add rows each rule should catch (cash deposits, an own-cheque return and a
+   received-cheque return, an EMI and a SIP mandate, salary, a refund after a debit, a GST
+   challan, a loan disbursal) plus their look-alikes. This is the vocabulary asked for in
+   CCR-003 item 12, and fits deferred scenarios D/E or the noise cases.
+3. Matcher, Week 2 design question, not a retune: when a row carries `party_key`, use exact
+   key equality and skip name scoring. Score names only when `party_key` is `None`.
+4. Matcher: record "differs only in a short distinguishing token" (`SYN A` vs `SYN B`,
+   `ARUNA` vs `KARUNA`) as a known POSSIBLE false-positive pattern. Measure it on proposal
+   1's data before deciding anything.
+
+**Still unverified.** Everything above is seed 1 only, and the generator is at commit
+`dea96bf`; the rerun after the kind-T page move is pending
+(docs/architecture/finance/scenario_dryrun.md). Nothing has been tested on real bank
+statements.

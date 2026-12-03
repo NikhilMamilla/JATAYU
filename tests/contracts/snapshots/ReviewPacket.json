@@ -1,0 +1,1202 @@
+{
+  "$defs": {
+    "AgentName": {
+      "description": "Which agent produced or owns a record. architecture.md 11; master.md 7.2 #3.",
+      "enum": [
+        "intake",
+        "cash_flow",
+        "fraud",
+        "credit_risk",
+        "policy",
+        "structuring",
+        "challenger",
+        "cam_writer",
+        "orchestrator"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "BlockerClass": {
+      "description": "Whether an objection can ever be cleared by an answer (OVERRIDABLE) or only superseded\nby a re-run that no longer raises it (HARD).",
+      "enum": [
+        "HARD",
+        "OVERRIDABLE"
+      ],
+      "title": "BlockerClass",
+      "type": "string"
+    },
+    "BlockingSummary": {
+      "additionalProperties": false,
+      "description": "Whether the case is currently blocked from a decision, and why.",
+      "properties": {
+        "blocked": {
+          "title": "Blocked",
+          "type": "boolean"
+        },
+        "blocking_objection_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "title": "Blocking Objection Ids",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "blocked"
+      ],
+      "title": "BlockingSummary",
+      "type": "object"
+    },
+    "CamSentence": {
+      "additionalProperties": false,
+      "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review.",
+      "properties": {
+        "claim_ids": {
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Claim Ids",
+          "type": "array"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "rendered_text": {
+          "title": "Rendered Text",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "section": {
+          "minLength": 1,
+          "title": "Section",
+          "type": "string"
+        },
+        "sentence_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Sentence Id",
+          "type": "string"
+        },
+        "template": {
+          "title": "Template",
+          "type": "string"
+        }
+      },
+      "required": [
+        "sentence_id",
+        "section",
+        "claim_ids",
+        "template",
+        "rendered_text"
+      ],
+      "title": "CamSentence",
+      "type": "object"
+    },
+    "CamVersion": {
+      "additionalProperties": false,
+      "description": "One versioned Credit Appraisal Memo. Producer: CAM Writer + verifier. Consumer: human\nreview, `Decision.cam_hash`. `cam_hash` is computed by `compute_cam_hash`.",
+      "properties": {
+        "cam_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Cam Hash",
+          "type": "string"
+        },
+        "cam_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Cam Id",
+          "type": "string"
+        },
+        "case_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "deleted_count": {
+          "minimum": 0,
+          "title": "Deleted Count",
+          "type": "integer"
+        },
+        "limitations": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "title": "Limitations",
+          "type": "array"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "sentences": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/CamSentence"
+          },
+          "title": "Sentences",
+          "type": "array"
+        },
+        "version_no": {
+          "minimum": 1,
+          "title": "Version No",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cam_id",
+        "case_id",
+        "run_no",
+        "version_no",
+        "deleted_count",
+        "cam_hash"
+      ],
+      "title": "CamVersion",
+      "type": "object"
+    },
+    "CaseRecord": {
+      "additionalProperties": false,
+      "description": "One case's current read-model state. Producer: the store (`get_status`/`list_cases`).\nConsumer: the API, `ReviewPacket`. `case_version` increments on every state change\n(CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match.",
+      "properties": {
+        "case_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "case_version": {
+          "minimum": 1,
+          "title": "Case Version",
+          "type": "integer"
+        },
+        "created_at": {
+          "format": "date-time",
+          "title": "Created At",
+          "type": "string"
+        },
+        "current_run_no": {
+          "anyOf": [
+            {
+              "minimum": 1,
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Current Run No"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/CaseStatus"
+        },
+        "synthetic": {
+          "title": "Synthetic",
+          "type": "boolean"
+        },
+        "updated_at": {
+          "format": "date-time",
+          "title": "Updated At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "case_id",
+        "status",
+        "case_version",
+        "created_at",
+        "updated_at",
+        "synthetic"
+      ],
+      "title": "CaseRecord",
+      "type": "object"
+    },
+    "CaseStatus": {
+      "description": "Lifecycle status of a case.",
+      "enum": [
+        "DRAFT",
+        "UPLOADED",
+        "QUEUED",
+        "RUNNING",
+        "INTERRUPTED",
+        "NEEDS_DOCS",
+        "AGENT_FAILED",
+        "AWAITING_APPROVAL",
+        "APPROVED",
+        "REJECTED",
+        "SENT_BACK"
+      ],
+      "title": "CaseStatus",
+      "type": "string"
+    },
+    "FactBasis": {
+      "description": "How a record was derived. architecture.md 5.4: a CALCULATED record needs formula_id and\ninput evidence; an LLM-authored record may never carry OBSERVED or CALCULATED.",
+      "enum": [
+        "OBSERVED",
+        "CALCULATED",
+        "INFERRED",
+        "RISK_INDICATOR",
+        "MISSING",
+        "CONTRADICTION",
+        "RECOMMENDATION"
+      ],
+      "title": "FactBasis",
+      "type": "string"
+    },
+    "Finding": {
+      "additionalProperties": false,
+      "description": "One finding. Producer: any detecting agent. Consumer: Challenger, CAM, decision.\n\nEvidence rule (decisions A6/11, shared by CCR-003 and CCR-004): a `RISK_INDICATOR` finding\nmust cite at least one kind-T id, except the document-comparison codes, which must cite at\nleast one kind-F id. A `CONTRADICTION` or `INFERRED` finding must cite at least one kind-T\nor kind-F id. A `MISSING` finding must carry `params[\"no_txn_reason\"]` and may have no\nev_ids. A `POSSIBLE` party match (`params[\"match_level\"] == \"POSSIBLE\"`) caps severity at\nMEDIUM (decision A4).",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentName"
+        },
+        "basis": {
+          "$ref": "#/$defs/FactBasis"
+        },
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "maxItems": 60,
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "finding_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Finding Id",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "status": {
+          "$ref": "#/$defs/ObjectionStatus",
+          "default": "OPEN"
+        },
+        "summary": {
+          "title": "Summary",
+          "type": "string"
+        }
+      },
+      "required": [
+        "finding_id",
+        "code",
+        "severity",
+        "basis",
+        "agent",
+        "run_no",
+        "summary"
+      ],
+      "title": "Finding",
+      "type": "object"
+    },
+    "LoanProposal": {
+      "additionalProperties": false,
+      "description": "Structuring's output: the chosen loan terms plus up to 2 alternative scenarios. Producer:\nStructuring agent. Consumer: Challenger, CAM, decision. `proposal_hash` is computed by\n`compute_proposal_hash`, never set independently of it.",
+      "properties": {
+        "amount_paise": {
+          "minimum": 0,
+          "title": "Amount Paise",
+          "type": "integer"
+        },
+        "binding_constraint": {
+          "enum": [
+            "REQUESTED",
+            "POLICY_CAP",
+            "DSCR_CAPACITY"
+          ],
+          "title": "Binding Constraint",
+          "type": "string"
+        },
+        "case_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "emi_paise": {
+          "minimum": 0,
+          "title": "Emi Paise",
+          "type": "integer"
+        },
+        "proposal_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Proposal Hash",
+          "type": "string"
+        },
+        "proposal_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Proposal Id",
+          "type": "string"
+        },
+        "rate_bps": {
+          "minimum": 0,
+          "title": "Rate Bps",
+          "type": "integer"
+        },
+        "risk_grade": {
+          "$ref": "#/$defs/RiskGrade"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "scenarios": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ProposalScenario"
+          },
+          "maxItems": 3,
+          "title": "Scenarios",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tenure_months": {
+          "minimum": 1,
+          "title": "Tenure Months",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "case_id",
+        "run_no",
+        "amount_paise",
+        "tenure_months",
+        "emi_paise",
+        "rate_bps",
+        "binding_constraint",
+        "risk_grade",
+        "proposal_hash"
+      ],
+      "title": "LoanProposal",
+      "type": "object"
+    },
+    "Metric": {
+      "additionalProperties": false,
+      "description": "One calculated figure. Producer: the agent named in `agent` (its kernel). Consumer:\ndownstream agents and the CAM. `CALCULATED` requires `formula_id` and non-empty\n`input_ev_ids` unless `status == INCONCLUSIVE`. `value` is `None` if and only if\n`status == INCONCLUSIVE`, which then requires `inconclusive_reason`.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentName"
+        },
+        "basis": {
+          "$ref": "#/$defs/FactBasis",
+          "default": "CALCULATED"
+        },
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "formula_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Id"
+        },
+        "formula_version": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Formula Version"
+        },
+        "inconclusive_reason": {
+          "anyOf": [
+            {
+              "enum": [
+                "ZERO_DENOMINATOR",
+                "MISSING_INPUT",
+                "NO_FINANCIALS",
+                "INSUFFICIENT_PERIOD",
+                "NEGATIVE_INPUT",
+                "OVERFLOW",
+                "NON_FINITE",
+                "OUT_OF_RANGE"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inconclusive Reason"
+        },
+        "input_ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Input Ev Ids",
+          "type": "array"
+        },
+        "metric_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Metric Id",
+          "type": "string"
+        },
+        "period": {
+          "$ref": "#/$defs/Period"
+        },
+        "related_finding_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "title": "Related Finding Ids",
+          "type": "array"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/MetricStatus"
+        },
+        "unit": {
+          "enum": [
+            "PAISE",
+            "BPS",
+            "RATIO",
+            "COUNT",
+            "MONTHS",
+            "BOOL"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "value": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "number"
+            },
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        }
+      },
+      "required": [
+        "metric_id",
+        "code",
+        "value",
+        "unit",
+        "period",
+        "status",
+        "agent",
+        "run_no"
+      ],
+      "title": "Metric",
+      "type": "object"
+    },
+    "MetricStatus": {
+      "description": "Whether a computed metric could be fully evaluated. Single definition (see module docstring).",
+      "enum": [
+        "OK",
+        "PARTIAL",
+        "INCONCLUSIVE"
+      ],
+      "title": "MetricStatus",
+      "type": "string"
+    },
+    "Objection": {
+      "additionalProperties": false,
+      "description": "One objection raised by the Challenger. Producer: Challenger. Consumer: owning agent\n(re-run), human review. An objection without `ev_ids` is invalid unless its code is in the\nsmall structural set (`OBJECTION_CODES`, e.g. `AGENT_FAILED`). A HARD objection can never be\n`CLEARED` (only `OPEN` or `SUPERSEDED` by a re-run that no longer raises it). `CLEARED`\nrequires `answer_text`, `answered_by` and `answered_at` (decisions E3).",
+      "properties": {
+        "answer_text": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answer Text"
+        },
+        "answered_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answered At"
+        },
+        "answered_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Answered By"
+        },
+        "blocker_class": {
+          "$ref": "#/$defs/BlockerClass"
+        },
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "objection_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Objection Id",
+          "type": "string"
+        },
+        "owner_agent": {
+          "$ref": "#/$defs/AgentName"
+        },
+        "raised_by": {
+          "$ref": "#/$defs/AgentName"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "status": {
+          "$ref": "#/$defs/ObjectionStatus"
+        },
+        "summary": {
+          "maxLength": 2000,
+          "minLength": 1,
+          "title": "Summary",
+          "type": "string",
+          "x-untrusted": true
+        }
+      },
+      "required": [
+        "objection_id",
+        "code",
+        "severity",
+        "blocker_class",
+        "owner_agent",
+        "raised_by",
+        "summary",
+        "status"
+      ],
+      "title": "Objection",
+      "type": "object"
+    },
+    "ObjectionStatus": {
+      "description": "Lifecycle status of a Challenger objection.",
+      "enum": [
+        "OPEN",
+        "CLEARED",
+        "SUPERSEDED"
+      ],
+      "title": "ObjectionStatus",
+      "type": "string"
+    },
+    "Period": {
+      "additionalProperties": false,
+      "description": "A calendar window. `label` must be the canonical string for `kind`/`start`/`end` \u2014 it is\nnever supplied freely, so two periods that mean the same window always compare equal.",
+      "properties": {
+        "end": {
+          "format": "date",
+          "title": "End",
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "MONTH",
+            "QUARTER",
+            "FY",
+            "RANGE"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "start": {
+          "format": "date",
+          "title": "Start",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "start",
+        "end",
+        "label"
+      ],
+      "title": "Period",
+      "type": "object"
+    },
+    "PolicyResult": {
+      "additionalProperties": false,
+      "description": "The policy engine's evaluation of one rule for one case. Producer: policy engine\n(`PolicyEnginePort.evaluate`). Consumer: Structuring, the approval invariant. `UNKNOWN` on a\n`HARD` rule is treated as `FAIL` by the policy engine and the approval invariant, not by\nthis type itself. `threshold_shown` completes CCR-004 item 4 (decisions E4): `value_shown`\nis kept as-is, and no separate `observed_text` is added.",
+      "properties": {
+        "input_ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Input Ev Ids",
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/RuleKind"
+        },
+        "outcome": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "UNKNOWN"
+          ],
+          "title": "Outcome",
+          "type": "string"
+        },
+        "rule_id": {
+          "minLength": 1,
+          "title": "Rule Id",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "threshold_shown": {
+          "title": "Threshold Shown",
+          "type": "string"
+        },
+        "value_shown": {
+          "title": "Value Shown",
+          "type": "string"
+        }
+      },
+      "required": [
+        "rule_id",
+        "outcome",
+        "kind",
+        "value_shown",
+        "threshold_shown"
+      ],
+      "title": "PolicyResult",
+      "type": "object"
+    },
+    "ProposalScenario": {
+      "additionalProperties": false,
+      "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).",
+      "properties": {
+        "amount_paise": {
+          "minimum": 0,
+          "title": "Amount Paise",
+          "type": "integer"
+        },
+        "binding_constraint": {
+          "enum": [
+            "REQUESTED",
+            "POLICY_CAP",
+            "DSCR_CAPACITY"
+          ],
+          "title": "Binding Constraint",
+          "type": "string"
+        },
+        "emi_paise": {
+          "minimum": 0,
+          "title": "Emi Paise",
+          "type": "integer"
+        },
+        "label": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Label",
+          "type": "string"
+        },
+        "rate_bps": {
+          "minimum": 0,
+          "title": "Rate Bps",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "tenure_months": {
+          "minimum": 1,
+          "title": "Tenure Months",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "label",
+        "amount_paise",
+        "tenure_months",
+        "emi_paise",
+        "rate_bps",
+        "binding_constraint"
+      ],
+      "title": "ProposalScenario",
+      "type": "object"
+    },
+    "RiskAssessment": {
+      "additionalProperties": false,
+      "description": "The Credit-Risk agent's grade for one run. Producer: the Credit-Risk agent. Consumer:\nPolicy, Structuring, the CAM claim builder, the API review packet.",
+      "properties": {
+        "agent": {
+          "$ref": "#/$defs/AgentName",
+          "default": "credit_risk"
+        },
+        "basis": {
+          "$ref": "#/$defs/FactBasis",
+          "default": "CALCULATED"
+        },
+        "caps_applied": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/RiskCap"
+          },
+          "title": "Caps Applied",
+          "type": "array"
+        },
+        "case_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "factors": {
+          "items": {
+            "$ref": "#/$defs/RiskFactorResult"
+          },
+          "minItems": 1,
+          "title": "Factors",
+          "type": "array"
+        },
+        "grade": {
+          "$ref": "#/$defs/RiskGrade"
+        },
+        "max_points": {
+          "exclusiveMinimum": 0,
+          "title": "Max Points",
+          "type": "integer"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "score_points": {
+          "minimum": 0,
+          "title": "Score Points",
+          "type": "integer"
+        },
+        "scorecard_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Scorecard Hash",
+          "type": "string"
+        },
+        "scorecard_id": {
+          "minLength": 1,
+          "title": "Scorecard Id",
+          "type": "string"
+        },
+        "scorecard_version": {
+          "minLength": 1,
+          "title": "Scorecard Version",
+          "type": "string"
+        },
+        "scored_weight_pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Scored Weight Pct",
+          "type": "integer"
+        },
+        "thin_file": {
+          "title": "Thin File",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "case_id",
+        "run_no",
+        "grade",
+        "score_points",
+        "max_points",
+        "scored_weight_pct",
+        "thin_file",
+        "scorecard_id",
+        "scorecard_version",
+        "scorecard_hash",
+        "factors"
+      ],
+      "title": "RiskAssessment",
+      "type": "object"
+    },
+    "RiskCap": {
+      "additionalProperties": false,
+      "description": "A knock-out that capped the grade. Producer: the Credit-Risk agent's scoring engine.",
+      "properties": {
+        "cap_code": {
+          "minLength": 1,
+          "title": "Cap Code",
+          "type": "string"
+        },
+        "capped_at": {
+          "$ref": "#/$defs/RiskGrade"
+        },
+        "finding_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "title": "Finding Ids",
+          "type": "array"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cap_code",
+        "capped_at"
+      ],
+      "title": "RiskCap",
+      "type": "object"
+    },
+    "RiskFactorResult": {
+      "additionalProperties": false,
+      "description": "One scorecard factor's contribution. Producer: the Credit-Risk agent's scoring engine.",
+      "properties": {
+        "band_label": {
+          "anyOf": [
+            {
+              "maxLength": 40,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Band Label"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "fact_code": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+          "title": "Fact Code",
+          "type": "string"
+        },
+        "factor_code": {
+          "pattern": "^[A-Z][A-Z0-9_]{1,39}$",
+          "title": "Factor Code",
+          "type": "string"
+        },
+        "max_points": {
+          "exclusiveMinimum": 0,
+          "title": "Max Points",
+          "type": "integer"
+        },
+        "observed_text": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Observed Text"
+        },
+        "points": {
+          "minimum": 0,
+          "title": "Points",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/RiskFactorStatus"
+        }
+      },
+      "required": [
+        "factor_code",
+        "fact_code",
+        "points",
+        "max_points",
+        "status"
+      ],
+      "title": "RiskFactorResult",
+      "type": "object"
+    },
+    "RiskFactorStatus": {
+      "enum": [
+        "OK",
+        "MISSING"
+      ],
+      "title": "RiskFactorStatus",
+      "type": "string"
+    },
+    "RiskGrade": {
+      "description": "Ordered best to worst; `INCONCLUSIVE` is not a grade.",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "INCONCLUSIVE"
+      ],
+      "title": "RiskGrade",
+      "type": "string"
+    },
+    "RuleKind": {
+      "description": "A policy rule's severity class: HARD rules fail-closed on UNKNOWN; SOFT ones do not.",
+      "enum": [
+        "HARD",
+        "SOFT"
+      ],
+      "title": "RuleKind",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Finding/objection/message severity, highest first when sorted by this enum's declaration order.",
+      "enum": [
+        "INFO",
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Everything the officer needs to review one case before deciding. Producer: the store's\n`get_review_packet`. Consumer: the decision API, the review UI.",
+  "properties": {
+    "blocking": {
+      "$ref": "#/$defs/BlockingSummary"
+    },
+    "cam_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Cam Hash",
+      "type": "string"
+    },
+    "cam_version": {
+      "$ref": "#/$defs/CamVersion"
+    },
+    "case": {
+      "$ref": "#/$defs/CaseRecord"
+    },
+    "case_version": {
+      "minimum": 1,
+      "title": "Case Version",
+      "type": "integer"
+    },
+    "findings": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Finding"
+      },
+      "title": "Findings",
+      "type": "array"
+    },
+    "metrics": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Metric"
+      },
+      "title": "Metrics",
+      "type": "array"
+    },
+    "objections": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Objection"
+      },
+      "title": "Objections",
+      "type": "array"
+    },
+    "policy_results": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/PolicyResult"
+      },
+      "title": "Policy Results",
+      "type": "array"
+    },
+    "proposal": {
+      "$ref": "#/$defs/LoanProposal"
+    },
+    "proposal_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Proposal Hash",
+      "type": "string"
+    },
+    "risk_assessment": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/RiskAssessment"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case",
+    "proposal",
+    "cam_version",
+    "blocking",
+    "case_version",
+    "run_no",
+    "proposal_hash",
+    "cam_hash"
+  ],
+  "title": "ReviewPacket",
+  "type": "object"
+}

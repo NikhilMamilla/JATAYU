@@ -1,0 +1,49 @@
+{
+  "additionalProperties": false,
+  "description": "Acknowledgement for one uploaded chunk. CCR-001 item 3.",
+  "properties": {
+    "accepted": {
+      "title": "Accepted",
+      "type": "boolean"
+    },
+    "chunk_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Chunk Sha256",
+      "type": "string"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "index": {
+      "minimum": 0,
+      "title": "Index",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "session_id": {
+      "title": "Session Id",
+      "type": "string"
+    }
+  },
+  "required": [
+    "session_id",
+    "index",
+    "chunk_sha256",
+    "accepted"
+  ],
+  "title": "UploadChunkAck",
+  "type": "object"
+}

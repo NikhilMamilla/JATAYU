@@ -1,0 +1,117 @@
+{
+  "$defs": {
+    "AgentName": {
+      "description": "Which agent produced or owns a record. architecture.md 11; master.md 7.2 #3.",
+      "enum": [
+        "intake",
+        "cash_flow",
+        "fraud",
+        "credit_risk",
+        "policy",
+        "structuring",
+        "challenger",
+        "cam_writer",
+        "orchestrator"
+      ],
+      "title": "AgentName",
+      "type": "string"
+    },
+    "Budget": {
+      "additionalProperties": false,
+      "description": "A bound on one agent run's resource use. architecture.md 5.7.",
+      "properties": {
+        "max_llm_calls": {
+          "minimum": 0,
+          "title": "Max Llm Calls",
+          "type": "integer"
+        },
+        "max_tokens": {
+          "minimum": 0,
+          "title": "Max Tokens",
+          "type": "integer"
+        },
+        "max_wall_s": {
+          "minimum": 0,
+          "title": "Max Wall S",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "max_tokens",
+        "max_llm_calls",
+        "max_wall_s"
+      ],
+      "title": "Budget",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The orchestrator's call envelope to one agent. architecture.md 5.8 (exact field list).",
+  "properties": {
+    "agent": {
+      "$ref": "#/$defs/AgentName"
+    },
+    "attempt": {
+      "minimum": 1,
+      "title": "Attempt",
+      "type": "integer"
+    },
+    "budget": {
+      "$ref": "#/$defs/Budget"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "correlation_id": {
+      "minLength": 1,
+      "title": "Correlation Id",
+      "type": "string"
+    },
+    "inputs_ref": {
+      "additionalProperties": {
+        "type": "string"
+      },
+      "title": "Inputs Ref",
+      "type": "object"
+    },
+    "policy_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Policy Hash",
+      "type": "string"
+    },
+    "run_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "run_id",
+    "run_no",
+    "agent",
+    "correlation_id",
+    "policy_hash",
+    "budget",
+    "attempt"
+  ],
+  "title": "AgentInput",
+  "type": "object"
+}

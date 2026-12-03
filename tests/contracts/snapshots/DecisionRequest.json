@@ -1,0 +1,81 @@
+{
+  "$defs": {
+    "DecisionKind": {
+      "description": "The officer's final decision on a case.",
+      "enum": [
+        "APPROVE",
+        "REJECT",
+        "SEND_BACK"
+      ],
+      "title": "DecisionKind",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "What the API passes to `submit_decision`. Producer: the decision API router. Consumer:\nthe `submit_decision` lifecycle function. No officer/user field.",
+  "properties": {
+    "cam_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Cam Hash",
+      "type": "string"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_version": {
+      "minimum": 1,
+      "title": "Case Version",
+      "type": "integer"
+    },
+    "idempotency_key": {
+      "pattern": "^[A-Za-z0-9-]{16,64}$",
+      "title": "Idempotency Key",
+      "type": "string"
+    },
+    "kind": {
+      "$ref": "#/$defs/DecisionKind"
+    },
+    "proposal_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Proposal Hash",
+      "type": "string"
+    },
+    "reason_text": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "minLength": 1,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reason Text"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "kind",
+    "case_version",
+    "run_no",
+    "proposal_hash",
+    "cam_hash",
+    "idempotency_key"
+  ],
+  "title": "DecisionRequest",
+  "type": "object"
+}

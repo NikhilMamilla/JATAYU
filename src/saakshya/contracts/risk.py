@@ -132,7 +132,7 @@ class RiskAssessment(BaseModel):
     grade: RiskGrade
     score_points: int = Field(ge=0)
     max_points: int = Field(gt=0)
-    scored_weight_pct: int = Field(ge=0, le=100)
+    scored_weight_pct: int = Field(ge=0, le=100, strict=True)
     thin_file: bool
     scorecard_id: str = Field(min_length=1)
     scorecard_version: str = Field(min_length=1)

@@ -40,11 +40,13 @@ class Transaction(BaseModel):
     txn_date: date
     value_date: date | None = None
     direction: TxnDirection
-    amount_paise: int = Field(gt=0, le=_MAX_PAISE)
-    balance_after_paise: int | None = None
-    narration: str = Field(max_length=512)
+    amount_paise: int = Field(gt=0, le=_MAX_PAISE, strict=True)
+    balance_after_paise: int | None = Field(default=None, strict=True)
+    narration: str = Field(max_length=512, json_schema_extra={"x-untrusted": True})
     narration_norm: str = ""
-    counterparty_raw: str | None = Field(default=None, max_length=256)
+    counterparty_raw: str | None = Field(
+        default=None, max_length=256, json_schema_extra={"x-untrusted": True}
+    )
     party_key: str | None = None
     instrument_ref: str | None = Field(default=None, max_length=64)
     channel: ChannelKind | None = None

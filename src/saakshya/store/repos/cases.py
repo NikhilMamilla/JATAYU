@@ -6,6 +6,7 @@ Owner: Nikhil. Allowed imports: contracts, stdlib only.
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
 
 from saakshya.contracts.case import CaseRecord
@@ -114,3 +115,57 @@ def insert_run(
 def latest_run_no(conn: sqlite3.Connection, case_id: CaseId) -> int | None:
     row = conn.execute("SELECT MAX(run_no) AS v FROM runs WHERE case_id = ?", (case_id,)).fetchone()
     return row["v"] if row is not None and row["v"] is not None else None
+
+
+@dataclass(frozen=True)
+class RunRow:
+    """One `runs` row. Store-internal, like `jobs.Job`: no shared contract type names a run's
+    own row shape (only `CaseState`, the orchestrator's in-memory graph state, is a contract)."""
+
+    run_id: RunId
+    case_id: CaseId
+    run_no: int
+    status: str
+    started_at: datetime
+    finished_at: datetime | None
+    policy_hash: str | None
+    model_digest: str | None
+
+
+def get_run(conn: sqlite3.Connection, case_id: CaseId, run_no: int) -> RunRow | None:
+    row = conn.execute(
+        "SELECT * FROM runs WHERE case_id = ? AND run_no = ?", (case_id, run_no)
+    ).fetchone()
+    if row is None:
+        return None
+    return RunRow(
+        run_id=row["run_id"],
+        case_id=row["case_id"],
+        run_no=row["run_no"],
+        status=row["status"],
+        started_at=datetime.fromisoformat(row["started_at"]),
+        finished_at=datetime.fromisoformat(row["finished_at"]) if row["finished_at"] else None,
+        policy_hash=row["policy_hash"],
+        model_digest=row["model_digest"],
+    )
+
+
+def update_run_status(
+    conn: sqlite3.Connection,
+    *,
+    case_id: CaseId,
+    run_no: int,
+    status: str,
+    at: datetime,
+    finished: bool = False,
+    policy_hash: str | None = None,
+) -> None:
+    """Set a run's `status`, and optionally stamp `finished_at` and/or pin `policy_hash`. A
+    `None` `finished`/`policy_hash` parameter here means "leave the existing column value
+    alone", not "clear it" — SQLite's `COALESCE` picks the existing value when the parameter
+    is `NULL`."""
+    conn.execute(
+        "UPDATE runs SET status = ?, finished_at = COALESCE(?, finished_at), "
+        "policy_hash = COALESCE(?, policy_hash) WHERE case_id = ? AND run_no = ?",
+        (status, at.isoformat() if finished else None, policy_hash, case_id, run_no),
+    )

@@ -12,7 +12,7 @@ and it must show the officer exactly what they are approving. **The server decid
 |---|---|---|---|
 | 1 | **Login** | username/password form, error with code, redirect back to where the user was going | - |
 | 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | upload control (Week 2, Hansika's endpoint), status filter, paging controls |
-| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence placeholder panel | live status polling while ANALYSING |
+| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence placeholder panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
 | 3 | **Evidence and CAM viewer** | placeholder panel opened from an evidence chip | Week 2: real evidence excerpts (Hansika); full CAM view |
 | 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
 Always visible on every screen: the **synthetic-data banner** ("SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes

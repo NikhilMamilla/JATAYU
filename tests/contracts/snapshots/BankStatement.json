@@ -1,0 +1,339 @@
+{
+  "$defs": {
+    "ChannelKind": {
+      "description": "Payment channel for a bank transaction. master.md 7.2 #6. `ECS_NACH`, `CARD`, `INTERNAL`\nadded per CCR-003 item 3.1 (decisions A3.1, v0.2).",
+      "enum": [
+        "UPI",
+        "NEFT",
+        "RTGS",
+        "IMPS",
+        "CHEQUE",
+        "CASH",
+        "ECS_NACH",
+        "CARD",
+        "INTERNAL",
+        "OTHER"
+      ],
+      "title": "ChannelKind",
+      "type": "string"
+    },
+    "Transaction": {
+      "additionalProperties": false,
+      "description": "One bank-statement transaction row. Producer: ingestion (bank-statement parser).\nConsumer: kernel/finance, Cash-Flow agent, Fraud agent.",
+      "properties": {
+        "account_holder_key": {
+          "minLength": 1,
+          "title": "Account Holder Key",
+          "type": "string"
+        },
+        "account_no_hash": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Account No Hash",
+          "type": "string"
+        },
+        "amount_paise": {
+          "exclusiveMinimum": 0,
+          "maximum": 1000000000000000,
+          "title": "Amount Paise",
+          "type": "integer"
+        },
+        "balance_after_paise": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Balance After Paise"
+        },
+        "channel": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChannelKind"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "counterparty_raw": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Counterparty Raw",
+          "x-untrusted": true
+        },
+        "direction": {
+          "enum": [
+            "CR",
+            "DR"
+          ],
+          "title": "Direction",
+          "type": "string"
+        },
+        "ev_id": {
+          "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+          "title": "Ev Id",
+          "type": "string"
+        },
+        "instrument_ref": {
+          "anyOf": [
+            {
+              "maxLength": 64,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Instrument Ref"
+        },
+        "narration": {
+          "maxLength": 512,
+          "title": "Narration",
+          "type": "string",
+          "x-untrusted": true
+        },
+        "narration_norm": {
+          "default": "",
+          "title": "Narration Norm",
+          "type": "string"
+        },
+        "party_key": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Party Key"
+        },
+        "reversal_of": {
+          "anyOf": [
+            {
+              "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Reversal Of"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "statement_id": {
+          "minLength": 1,
+          "title": "Statement Id",
+          "type": "string"
+        },
+        "txn_date": {
+          "format": "date",
+          "title": "Txn Date",
+          "type": "string"
+        },
+        "value_date": {
+          "anyOf": [
+            {
+              "format": "date",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Value Date"
+        }
+      },
+      "required": [
+        "ev_id",
+        "statement_id",
+        "account_holder_key",
+        "account_no_hash",
+        "seq",
+        "txn_date",
+        "direction",
+        "amount_paise",
+        "narration"
+      ],
+      "title": "Transaction",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "CCR-003 item 3.2. Producer: ingestion (bank-statement parser). Consumer: kernel/finance,\nFraud agent (multi-statement graph, CCR-003 item 1).",
+  "properties": {
+    "account_holder_key": {
+      "minLength": 1,
+      "title": "Account Holder Key",
+      "type": "string"
+    },
+    "account_no_hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Account No Hash",
+      "type": "string"
+    },
+    "account_no_masked": {
+      "anyOf": [
+        {
+          "pattern": "^X{4,}\\d{4}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Account No Masked"
+    },
+    "account_type": {
+      "enum": [
+        "CURRENT",
+        "SAVINGS",
+        "CC",
+        "OD",
+        "OTHER"
+      ],
+      "title": "Account Type",
+      "type": "string"
+    },
+    "bank_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Bank Name"
+    },
+    "closing_balance_paise": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Closing Balance Paise"
+    },
+    "doc_ev_id": {
+      "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+      "title": "Doc Ev Id",
+      "type": "string"
+    },
+    "field_ev_ids": {
+      "additionalProperties": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Field Ev Ids",
+      "type": "object"
+    },
+    "holder_role": {
+      "enum": [
+        "APPLICANT",
+        "PROMOTER",
+        "RELATED_ENTITY",
+        "OTHER"
+      ],
+      "title": "Holder Role",
+      "type": "string"
+    },
+    "layout_profile_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Layout Profile Id"
+    },
+    "opening_balance_paise": {
+      "anyOf": [
+        {
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Opening Balance Paise"
+    },
+    "period_end": {
+      "format": "date",
+      "title": "Period End",
+      "type": "string"
+    },
+    "period_start": {
+      "format": "date",
+      "title": "Period Start",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "statement_id": {
+      "pattern": "^STMT-[0-9A-F]{6}-\\d{2}$",
+      "title": "Statement Id",
+      "type": "string"
+    },
+    "transactions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Transaction"
+      },
+      "title": "Transactions",
+      "type": "array"
+    }
+  },
+  "required": [
+    "statement_id",
+    "doc_ev_id",
+    "account_holder_key",
+    "account_no_hash",
+    "holder_role",
+    "account_type",
+    "period_start",
+    "period_end"
+  ],
+  "title": "BankStatement",
+  "type": "object"
+}

@@ -71,10 +71,21 @@ FINDING_CODES: frozenset[str] = frozenset(
         "BUREAU_MISSING_THIN_FILE",
         "BUREAU_STALE",
         "RISK_INCONCLUSIVE",
+        "DOC_MISSING",
+        "DOC_DUPLICATE",
+        "DOC_TYPE_UNCERTAIN",
+        "PAGE_SEQUENCE",
+        "LOW_OCR_CONFIDENCE",
+        "EXTRACTION_FAILED",
+        "UNIT_SUSPECT",
+        "PERIOD_GAP",
+        "ACTIVE_CONTENT",
+        "INJECTION_PHRASE",
     }
 )
 """Starter list (master.md 7.2 #9) plus CCR-003 section 6 and CCR-004 section 3's codes
-(decisions A6, B3, v0.2). Sathwik/Rishith extend further through a CCR."""
+(decisions A6, B3, v0.2), plus CCR-001 items 8-9's 11 Intake/ingestion codes (decisions,
+contracts 0.2.3). Sathwik/Rishith extend further through a CCR."""
 
 CLAIM_CODES: frozenset[str] = frozenset()
 """No starter list specified anywhere; open for CCR (CAM Writer owner: Saket)."""
