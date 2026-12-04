@@ -24,7 +24,11 @@ Every `ev_id` a record cites is checked against the bound `EvidenceResolver` bef
 time (e.g. `Finding._code_is_registered`); this writer does not re-check it.
 
 Each `write_*` call is its own transaction and is idempotent: writing the same record twice
-(same deterministic id) is a no-op the second time, never a duplicate or an error.
+(same deterministic id) is a no-op the second time, never a duplicate or an error. The one
+exception is `write_policy_results` (item 13, 3 Dec 2026 session): a second write for a
+`rule_id` already present in `(case_id, run_no)` *replaces* that row rather than being ignored
+(a Challenger loop-back re-running Structuring legitimately rewrites PROPOSAL-stage rules in
+the same run), and appends one `AuditAction.POLICY_RESULTS_REPLACED` event per replaced rule.
 `write_policy_results` writes every result in its tuple inside one transaction (one evaluation,
 written together) — `PolicyResult` carries no `case_id`/`run_no` of its own, unlike
 `LoanProposal`/`CamVersion`, which do and are checked against the writer's bound values.
@@ -34,6 +38,7 @@ from __future__ import annotations
 
 import sqlite3
 
+from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.enums import AgentName
 from saakshya.contracts.findings import Finding
@@ -45,7 +50,7 @@ from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.ports import Clock, EvidenceResolver
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskAssessment
-from saakshya.store import db
+from saakshya.store import audit_chain, db
 from saakshya.store.repos import (
     cam_versions,
     findings,
@@ -169,9 +174,21 @@ class StoreAgentWriter:
         for result in results:
             self._check_ev_ids(result.input_ev_ids)
         with db.transaction(self._conn):
-            for result in results:
-                policy_results.insert_policy_result(
-                    self._conn, self._case_id, self._run_no, result, at=self._clock.now()
+            now = self._clock.now()
+            replaced = policy_results.replace_policy_results(
+                self._conn, self._case_id, self._run_no, results, at=now
+            )
+            for rule_id, old_outcome in replaced:
+                audit_chain.append_event(
+                    self._conn,
+                    action=AuditAction.POLICY_RESULTS_REPLACED,
+                    actor_kind=ActorKind.SYSTEM,
+                    case_id=self._case_id,
+                    run_no=self._run_no,
+                    subject_ref=rule_id,
+                    error_code=old_outcome,
+                    request_id=f"policy-rewrite-{self._case_id}-{self._run_no}",
+                    at=now,
                 )
 
     def write_proposal(self, proposal: LoanProposal) -> None:

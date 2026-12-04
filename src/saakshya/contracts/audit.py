@@ -69,6 +69,12 @@ class AuditAction(StrEnum):
     USER_CREATED = "USER_CREATED"
     """Request 5c (REQUESTS_TO_NIKHIL.md). The password/hash is never recorded — `AuditEvent`
     has no field that could carry it."""
+    POLICY_RESULTS_REPLACED = "POLICY_RESULTS_REPLACED"
+    """Item 13 (3 Dec 2026 session): a Policy re-evaluation (e.g. a Challenger loop-back
+    re-running Structuring) replaced an existing rule's result for the same run. One event per
+    replaced rule: `subject_ref` is the `rule_id`, `error_code` carries the old `outcome`
+    (`PASS`/`FAIL`/`UNKNOWN` — not an `E-` code, same reuse of the field as
+    `error_code="SUPERSEDED"` elsewhere)."""
 
 
 class AuditEvent(BaseModel):

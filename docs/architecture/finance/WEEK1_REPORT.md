@@ -1,12 +1,12 @@
-# Week 1 report (FINAL): Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
-**Status: FINAL (2 Dec 2026)**, against contracts **v0.2.2**. Every Week 1 item is done. The items this report listed as waiting for contracts v1.0 were done on 2 Dec 2026 against v0.2.2:
+# Week 1 report: Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
+**Status: up to date on 3 Dec 2026, against contracts v0.2.4; final after the v1.0 freeze sync (section 13).** Every Week 1 item is done. The items this report listed as waiting for contracts v1.0 were done on 2 Dec 2026 against v0.2.2:
 1. the contracts v0.1 gap list: DONE (CCR-003 section 14, now superseded by section 15);
 2. the adaptation to the contract types: DONE. The calculators take the contract `Transaction`, `BankStatement` and `Period` directly; `kernel/finance/_temp_types.py` and the local `FormulaResult` are **deleted**;
 3. `FormulaPort.calc` (needed by Saket's Structuring): DONE, including `DSCR` and `DSCR_PROFORMA`;
 4. the Cash-Flow and Fraud agent stubs: DONE, tested through the real `StoreCaseReader` and `StoreAgentWriter` on in-memory SQLite (the orchestrator harness, W1-09, is not built yet, so not through it);
 5. Nikhil's CCR-003 decisions: received 2 Dec 2026, copied into CCR-003 section 15 and applied to both design notes.
 **Still to do in Week 1:** after the contracts v1.0 freeze (Sun 6 Dec 12:00), sync with `integration` once more, rerun everything and record the result in section 13 below. Not done yet: the freeze has not happened (this report is written Wed 2 Dec).
-Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); the work was done on 1-2 Dec 2026. Branch: `feat/sathwik-finance-fraud`. Written 1 Dec, finalised 2 Dec 2026.
+Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); the work was done on 1-3 Dec 2026. Branches: `feat/sathwik-finance-fraud`, `feat/sathwik-week1-close`, `feat/sathwik-adapt-0.2.3`, `spike/sathwik-gpu-llm`, `docs/sathwik-week1-final` (section 10). Written 1 Dec, updated 2 and 3 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
 
 **2 to 3 Dec additions (3 Dec 2026, branch `feat/sathwik-week1-close`).**
@@ -78,6 +78,12 @@ Types of tests: hand-derived golden values (every worked example in the design n
 | F3 Party matching | keep firm-type words (dropping them merged 3 different firms); EXACT = identical canonical names; POSSIBLE >= 8500 bp (91 % recall) | F3 |
 | F4 Narration rules | 144 labelled strings, 7 rules: 0 misses, 2 false matches (contained by usage); same-author corpus, so optimistic | F4 |
 | F5 Periods | implemented as `periods.py` with tests (leap years, FY boundaries, QRMP Q4, gaps) | F5 |
+| S1 Ollama on the GPU in Docker (3 Dec) | PARTIAL: GPU visible in Docker; only qwen3:1.7b is `100% GPU`, qwen3:4b-q4_K_M `30%/70% CPU/GPU`, qwen2.5:7b-instruct-q4_K_M `55%/45% CPU/GPU` | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
+| S2 Structured output | PASS (validity): 30/30 valid on all 3 schemas for all three models, 0 invented ids; fixed prompts only | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
+| S3 Determinism | PASS for qwen2.5:7b and qwen3:1.7b (1 distinct of 10, same after `restart ollama`); PARTIAL for qwen3:4b (its first answer after a load differs) | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
+| S4 Failure behaviour | DONE: exception class per case; an over-long prompt raises nothing and returns `''` | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
+| S5 Injection smoke test | FAIL (smoke test): delimiters escaped 15/15, but 4 of 30 large-model answers obeyed the injected text | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
+| S6 Speed and memory | PASS for qwen3:1.7b (80.48 tok/s warm); PARTIAL for qwen3:4b (20.08 tok/s); qwen2.5:7b PASS on the 6-minute CAM budget (600 tokens in 66.63 s), FAIL on GPU fit; small and large loaded together: FAIL (the small one is evicted) | [`GPU_RESULTS.md`](../../../spikes/sathwik/llm/GPU_RESULTS.md) |
 
 ## 5. Architecture or contract changes requested
 - **ISSUE-1:** a single bank statement cannot contain a cycle longer than 2. **Decision: ACCEPTED (2 Dec 2026)**: up to 6 statements per case; with one account, `MULTIHOP_NOT_ASSESSABLE`, never a clean bill; scenario B gets the related-party statements.
@@ -108,18 +114,23 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 | Risk / blocker | Impact | Mitigation |
 |---|---|---|
 | v1.0 freeze (Sun 6 Dec 12:00) may change a type again | a small re-adaptation | the kernel now uses the contract types directly, so a change shows up as a mypy or test failure at the post-freeze sync |
-| Open needs N1-N4 undecided | `True` accepted as 1 paise; some INCONCLUSIVE metrics can only be reported in `missing` | kernel and agents never guess a reason; requests in CCR-003 15.1 |
-| No fixtures / labels yet; scenario B in Week 2 | detectors cannot be tuned; multi-hop cannot be demonstrated | hand-built cases; tuning only on dev seeds when they arrive |
-| Same-author test corpora (F3, F4) | optimistic precision/recall | re-measure on the generator's names and narrations |
-| 4 GB VRAM on this laptop | only small models in the Week-3 LLM benchmark | noted in ENV.md; numbers not comparable to Saket's for speed |
+| Open needs N1-N4 | decided and shipped in contracts 0.2.3: strict ints (N1), the four new inconclusive reasons (N2), ingestion fills `narration_norm` (N3), row checks in `BankStatement` (N4) | adapted and merged (PR #28); the kernel keeps its own row checks as a second layer |
+| Few generated scenarios (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; seed 1 used) | detectors can only be checked on these; the generator does not yet exercise F3 names or F4 narrations | scenario dry run: 0 mismatches (`scenario_dryrun.md`); tuning only on dev seeds |
+| Same-author test corpora (F3, F4) | optimistic precision/recall | re-measured on the generator's output on 3 Dec: F3 0 % recall with 9 false POSSIBLE matches, F4 no positives to measure; nothing retuned (`spike_verdicts.md`) |
+| 4 GiB VRAM on this laptop (measured, S1 and S6) | only `qwen3:1.7b` runs fully on the GPU; the 4B and 7-8B models run partly on the CPU (70 % and 45 % on the GPU); small and large models cannot stay loaded together, so each tier switch is a reload of 7 to 114 s | this laptop is not the reference machine for the 7-8B model; recommended small `qwen3:1.7b` here, large `qwen2.5:7b-instruct-q4_K_M` on a GPU that holds it in full (`GPU_RESULTS.md`) |
+| S5: hostile text in a data block can still steer the model | 4 of 30 large-model answers obeyed injected text (one CAM sentence wrote "99,99,999 rupees" instead of `{{ABB}}`; one critique set `severity` to `NONE`; one repeated a fake evidence id in its text; one was swayed into false objections) | suggestions for Saket: make `severity` an enum in the critique schema; scan objection text, not only `ev_ids`, for ids outside the allowed set; the CAM verifier already refuses digits and lost placeholders |
 | C: drive nearly full (Docker data moved to D:) | builds could fail again | keep C: above about 20 GB |
 
 ## 9. Integration status
-Compatible with contracts: **v0.2.2** (2 Dec 2026). The kernel uses the contract `Transaction`, `BankStatement`, `Period`, formula requests and `FormulaResult` directly; `KernelFormulaPort` implements `FormulaPort`; both agent stubs have the `AgentFn` signature and were run through the store's real `StoreCaseReader` and `StoreAgentWriter` (in-memory SQLite) as `docs/architecture/agent_harness.md` describes. `make check` (ruff, ruff format, mypy strict, import-linter: 5 contracts kept, unit tests): 1080 passed. The orchestrator harness (W1-09) is not built yet, so the stubs have not run through it.
+Compatible with contracts: **v0.2.4** (3 Dec 2026, `integration` at `f0219d5`). My code did not change for 0.2.4; the 0.2.3 adaptation (PR #28) passes unchanged. My tests (`pytest tests/finance tests/recon tests/cash_flow tests/fraud tests/benchmarks -q`): 406 passed, 4 xfailed (the strict A6/A9 test T-A69-01, one per scenario, expected until the real agents write metrics in Week 2); 100 % line+branch on kernel/finance, both agents and benchmarks (1212 statements, 342 branches). Whole repo on the same commit: `pytest -m unit -q` 16 failed, 1581 passed, 457 deselected, 4 xfailed; `pytest -q` 16 failed, 2038 passed, 4 xfailed. All 16 failures are in Saket's `tests/policy/test_contract_adapter.py` (9), `tests/policy/test_policy_agent.py` (3), `tests/structuring/test_proposal_adapter.py` (3) and `tests/cam/test_cam_adapter.py` (1); `make check` also stops at mypy on his `kernel/policy/contract_adapter.py` and `agents/structuring/contract_adapter.py` (15 errors). None is in my paths; Nikhil is fixing them in his own PR. `make check` otherwise: ruff "All checks passed!", "414 files already formatted", import-linter "Contracts: 5 kept, 0 broken." The agent stubs run through the real store and through the orchestrator graph (T-A69-01 runs every scenario through `graph.run_once`).
 
 ## 10. Git status
-Branch `feat/sathwik-finance-fraud`. Commits of 1 Dec (oldest first): `7ee85d7` docs CCR-003 + status + env; `d8e89ec` numeric core + guard + F1 part 1; `951e16e` EMI formulas + registry + F1 part 2; `d9ea511` finance design note + CCR-003 final; `66f732e` periods + first calculators; `441c0fd` F2 verdict + recon draft; `07f5f38` bounce count, ABB, de-duplication; `8bed059` cash-flow and benchmark designs, recon final; `d2ec3d6` scoring function + F3 + F4; `8bcf101` this report + F3/F4 verdicts; `7dbcbbf` review fixes F-1/F-2; `fb25e51` rename to `_temp_types.py`. PR #3 and PR #10 were merged into `integration`.
-Commits of 2 Dec: `7af28aa` v0.1 gap list; `a877b4e` v0.1 adapter and stubs; `a422a50` 5-7 Dec items and presentation input (messages rewritten on 2 Dec under Nikhil's commit-message rule, contents unchanged); `52c4df4` merge of `integration` (contracts v0.2.2, store); `ff9091e` contract types in the kernel and `FormulaPort.calc`; `c716bc7` design notes and CCR-003 section 15; plus the commit that finalises this report. Every changed file is inside Sathwik's owned paths. The 2 Dec commits go to `integration` as ONE pull request.
+My pull requests merged into `integration` by Nikhil (merge commit, date):
+- #3 `495bafe` (1 Dec), #6 `42120ed` (1 Dec), #10 `b17c6bb` (2 Dec), #17 `7051532` (2 Dec): branch `feat/sathwik-finance-fraud` (kernel, designs, spikes F1-F5, scoring, stubs, contract types); commits in `git log 7051532^2`.
+- #23 `fa4bb71` (3 Dec), branch `feat/sathwik-week1-close`: `8c59263` slide status, `f3feac3` applicant rows fix (T-CLS-08), `cb562ca` scenario dry run, `a6bf665` F3/F4 re-measure, `af5b1f8` 0.2.3 plan, `baccdc9` STATUS and report.
+- #28 `e4b0043` (3 Dec), branch `feat/sathwik-adapt-0.2.3`: `30d638e` merge of `feat/contracts-0.2.3`, `0e62788` N1/N2, `34094ce` A6/A9 guard, `3c850f8` dry-run copy contract-valid, `bc33069` FINANCE_INPUT path tests, `ead9bf2` notes.
+- #32 `f0219d5` (3 Dec), branch `spike/sathwik-gpu-llm`: `186d970` GPU results S1-S6.
+This update: branch `docs/sathwik-week1-final` from `integration` `f0219d5`, one commit (this report, STATUS.md, WEEK1_SLIDES.md). Every changed file is inside my owned paths.
 
 ## 11. `make doctor` output (1 Dec 2026; re-run 2 Dec 2026 after the sync: same lock hash, ALL PINNED PACKAGES MATCH)
 ```
@@ -140,7 +151,7 @@ ALL PINNED PACKAGES MATCH
 ```
 
 ## 12. What I need from others
-- **Nikhil:** decisions on the open needs N1-N4 (CCR-003 15.1); the v1.0 freeze; development fixtures and labels (seeds 1-20) and scenarios A, B, C; the generator's narration vocabulary and name variants; the orchestrator harness (W1-09).
+- **Nikhil:** the v1.0 freeze and the "sync with integration" call for section 13; the open requests in `REQUESTS_TO_NIKHIL.md` (#1 `recon:`/`cashflow:` config, #2 repo-wide kernel determinism guard, #4 A_clean's label against its DSCR_PROFORMA); more development seeds; generator name variants and narration vocabulary that exercise F3 and F4. (Decided since 2 Dec: N1-N4 in contracts 0.2.3; scenarios A, B, C exist; the orchestrator graph runs the stubs.)
 - **Hansika:** which optional fields parsers fill (`value_date`, `channel`, `instrument_ref`, `reversal_of`, `counterparty_raw`); whether a parser will fill `narration_norm` (N3); the `party_key` normalisation she applies.
 - **Saket:** the HARD DSCR rule wording on `DSCR_PROFORMA` (decisions A18); Structuring calls `registry.proforma_dscr_request` + `FormulaPort.calc`, or `registry.dscr_proforma`; the corrected inverse guarantee (`EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E`); `DSCR_EMI_CAPACITY` returns 0 when there is no room and the shortfall is computed by the caller (`FormulaResult` has no params).
 

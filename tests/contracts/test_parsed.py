@@ -265,9 +265,14 @@ def test_udyam_record_round_trip() -> None:
         name="Acme Traders",
         pan="ABCDE1234F",
         enterprise_class="MICRO",
+        nic_code="4772",
     )
     restored = UdyamRecord.model_validate_json(original.model_dump_json())
     assert restored == original
+
+
+def test_udyam_record_nic_code_defaults_to_none() -> None:
+    assert UdyamRecord(case_id=_CASE_ID, doc_id=_DOC_ID).nic_code is None
 
 
 def test_bureau_report_no_history_is_none_score() -> None:

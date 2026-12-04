@@ -1,6 +1,6 @@
 {
   "additionalProperties": false,
-  "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review.",
+  "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review. `origin` added by CCR-002 item 7.",
   "properties": {
     "claim_ids": {
       "items": {
@@ -19,6 +19,15 @@
       },
       "title": "Ev Ids",
       "type": "array"
+    },
+    "origin": {
+      "default": "TEMPLATE",
+      "enum": [
+        "TEMPLATE",
+        "LLM"
+      ],
+      "title": "Origin",
+      "type": "string"
     },
     "rendered_text": {
       "title": "Rendered Text",

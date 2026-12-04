@@ -100,3 +100,55 @@ def test_raised_by_missing_is_rejected() -> None:
     }
     with pytest.raises(ValueError):
         Objection.model_validate(fields)
+
+
+def test_objection_defaults_to_rule_origin_pre_cam_observed() -> None:
+    o = _objection()
+    assert o.origin == "RULE" and o.phase == "PRE_CAM" and o.basis.value == "OBSERVED"
+
+
+def test_llm_origin_objection_with_valid_shape_accepted() -> None:
+    o = _objection(
+        origin="LLM",
+        severity="MEDIUM",
+        blocker_class=BlockerClass.OVERRIDABLE,
+        basis="INFERRED",
+        checklist_item_id="challenger_critique",
+    )
+    assert o.origin == "LLM"
+
+
+def test_llm_origin_objection_with_high_severity_rejected() -> None:
+    with pytest.raises(ValueError, match="severity"):
+        _objection(
+            origin="LLM",
+            severity="HIGH",
+            blocker_class=BlockerClass.OVERRIDABLE,
+            basis="INFERRED",
+        )
+
+
+def test_llm_origin_objection_with_hard_blocker_rejected() -> None:
+    with pytest.raises(ValueError, match="OVERRIDABLE"):
+        _objection(
+            origin="LLM",
+            severity="MEDIUM",
+            blocker_class=BlockerClass.HARD,
+            basis="INFERRED",
+            status=ObjectionStatus.OPEN,
+        )
+
+
+def test_llm_origin_objection_without_inferred_basis_rejected() -> None:
+    with pytest.raises(ValueError, match="INFERRED"):
+        _objection(
+            origin="LLM",
+            severity="MEDIUM",
+            blocker_class=BlockerClass.OVERRIDABLE,
+            basis="OBSERVED",
+        )
+
+
+def test_rule_origin_objection_may_have_any_basis() -> None:
+    o = _objection(origin="RULE", basis="CALCULATED")
+    assert o.basis.value == "CALCULATED"

@@ -40,3 +40,16 @@ def latest_cam_version(conn: sqlite3.Connection, case_id: CaseId, run_no: int) -
         (case_id, run_no),
     ).fetchone()
     return CamVersion.model_validate_json(row["payload_json"]) if row is not None else None
+
+
+def list_cam_versions(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int
+) -> tuple[CamVersion, ...]:
+    """Every CAM version written for this run, oldest first (CCR-002 item 12: `CaseReader
+    .cam_versions()`)."""
+    rows = conn.execute(
+        "SELECT payload_json FROM cam_versions WHERE case_id = ? AND run_no = ? "
+        "ORDER BY version_no",
+        (case_id, run_no),
+    ).fetchall()
+    return tuple(CamVersion.model_validate_json(row["payload_json"]) for row in rows)

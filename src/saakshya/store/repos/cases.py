@@ -6,12 +6,29 @@ Owner: Nikhil. Allowed imports: contracts, stdlib only.
 from __future__ import annotations
 
 import sqlite3
+import unicodedata
 from dataclasses import dataclass
 from datetime import datetime
 
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.enums import CaseStatus
 from saakshya.contracts.ids import CaseId, RunId
+
+_APPLICANT_NAME_MAX_CHARS = 100
+_REMOVED_UNICODE_CATEGORIES = frozenset({"Cc", "Cf", "Cs"})
+
+
+def _sanitize_applicant_name(name: str) -> str | None:
+    """CCR-005 item 2 (request 5a): same approach as CCR-001 J1's document display-name
+    sanitiser (control and bidirectional-override characters stripped, whitespace collapsed,
+    length capped), applied to the officer-entered applicant name. `store` cannot import
+    `ingestion.validate.filename` (layering), so this is its own small copy, without that
+    function's filename-specific path-stripping and extension-preserving truncation."""
+    text = unicodedata.normalize("NFC", name)
+    text = "".join(" " if ch.isspace() else ch for ch in text)
+    text = "".join(ch for ch in text if unicodedata.category(ch) not in _REMOVED_UNICODE_CATEGORIES)
+    text = " ".join(text.split())
+    return text[:_APPLICANT_NAME_MAX_CHARS] or None
 
 
 def insert_case(
@@ -92,6 +109,7 @@ def _row_to_record(row: sqlite3.Row) -> CaseRecord:
         created_at=datetime.fromisoformat(row["created_at"]),
         updated_at=datetime.fromisoformat(row["updated_at"]),
         synthetic=bool(row["synthetic"]),
+        applicant_name=_sanitize_applicant_name(row["applicant_name"]),
     )
 
 

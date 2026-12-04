@@ -10,9 +10,10 @@ Owner: Rishith.
 - One SQLite connection per thread (`sqlite3` connections must not cross threads; `store/db.py`). The schema is
   migrated once, when the services are created.
 - Gaps in what the store exposes today are listed as request #5 in docs/architecture/api/REQUESTS_TO_NIKHIL.md
-  (applicant name on `CaseRecord`, filtered/counted case and audit lists, a status history read, a state guard in
-  `start_run`). Until they land, the affected view fields are null or computed here by paging through the store,
-  and that is said where it happens. Users are created through `store.lifecycle.create_user` (5c, landed 0.2.3).
+  (filtered/counted case and audit lists, a status history read). Until they land, the affected view fields are
+  null or computed here by paging through the store, and that is said where it happens. Users are created through
+  `store.lifecycle.create_user` (5c, landed 0.2.3); the applicant name is read from `CaseRecord.applicant_name`
+  (5a, landed contracts 0.2.5); `start_run`'s state guard is `store.lifecycle.RunNotStartableError` (5d, landed).
 """
 
 from __future__ import annotations
@@ -71,6 +72,7 @@ from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
+from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import audit_log, users
@@ -203,7 +205,10 @@ class LifecycleServices:
         return self._detail(conn, record)
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
-        """Enqueues a job; the worker runs the agents. The status check is the API's (request #5)."""
+        """Enqueues a job; the worker runs the agents. The pre-check below is only a precise
+        error before the store is touched; `store.lifecycle.start_run`'s own transaction-scoped
+        `RunNotStartableError` (request 5d) is what actually closes the race between two
+        concurrent calls."""
         conn = self._conn()
         current = lifecycle.get_status(conn, case_id)
         if current is None:
@@ -219,6 +224,8 @@ class LifecycleServices:
                 actor_user_id=actor.user_id,
                 max_job_attempts=self._max_job_attempts,
             )
+        except lifecycle.RunNotStartableError as exc:
+            raise ApiError("E-API-008", {"status": current.status.value}) from exc
         except ValueError as exc:  # the case vanished between the check and the transaction
             raise ApiError("E-API-005") from exc
         if record.current_run_no is None:  # pragma: no cover - start_run always sets it
@@ -346,7 +353,7 @@ class LifecycleServices:
     def _summary(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseSummary:
         return CaseSummary(
             case_id=record.case_id,
-            applicant_label=None,  # CaseRecord has no applicant name yet (request #5)
+            applicant_label=record.applicant_name,  # request 5a, CCR-005 item 2
             status=record.status,
             case_version=record.case_version,
             current_run_no=record.current_run_no,
@@ -432,8 +439,9 @@ def _finding_view(f: Finding) -> FindingView:
 
 
 def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
-    """Counts for the UI. `blocked` has the store's meaning: any objection is OPEN."""
-    open_ = [o for o in objections if o.status == ObjectionStatus.OPEN]
+    """Counts for the UI. `blocked` has the store's meaning: any objection `objection_blocks_approval`
+    says blocks (OPEN and origin RULE; an LLM-origin objection is advisory, never a blocker)."""
+    open_ = [o for o in objections if objection_blocks_approval(o)]
     return BlockingSummary(
         blocked=bool(open_),
         open_objections=len(open_),

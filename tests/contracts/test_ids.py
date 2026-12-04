@@ -8,7 +8,7 @@ from hypothesis import given
 from hypothesis import strategies as st
 from pydantic import TypeAdapter
 
-from saakshya.contracts.ids import CaseId, ParsedEvId, make_ev_id, parse_ev_id
+from saakshya.contracts.ids import CaseId, ParsedEvId, make_claim_id, make_ev_id, parse_ev_id
 
 pytestmark = pytest.mark.unit
 
@@ -104,3 +104,40 @@ def test_make_parse_inverse_property(doc_hash: str, kind: str, page: int, row: i
     assert parsed.kind == kind
     assert parsed.page == page
     assert parsed.row == row
+
+
+def test_make_claim_id_same_inputs_give_same_id() -> None:
+    a = make_claim_id("CASE-A001", 1, "CLAIM_DSCR", {"x": 1}, ("ev:AAAAAA:T:p001:r001",))
+    b = make_claim_id("CASE-A001", 1, "CLAIM_DSCR", {"x": 1}, ("ev:AAAAAA:T:p001:r001",))
+    assert a == b
+
+
+def test_make_claim_id_ignores_params_and_ev_ids_order() -> None:
+    a = make_claim_id(
+        "CASE-A001",
+        1,
+        "CLAIM_DSCR",
+        {"x": 1, "y": 2},
+        ("ev:AAAAAA:T:p001:r001", "ev:BBBBBB:T:p001:r001"),
+    )
+    b = make_claim_id(
+        "CASE-A001",
+        1,
+        "CLAIM_DSCR",
+        {"y": 2, "x": 1},
+        ("ev:BBBBBB:T:p001:r001", "ev:AAAAAA:T:p001:r001"),
+    )
+    assert a == b
+
+
+def test_make_claim_id_changes_when_any_input_changes() -> None:
+    base = make_claim_id("CASE-A001", 1, "CLAIM_DSCR", {"x": 1}, ())
+    assert base != make_claim_id("CASE-A002", 1, "CLAIM_DSCR", {"x": 1}, ())
+    assert base != make_claim_id("CASE-A001", 2, "CLAIM_DSCR", {"x": 1}, ())
+    assert base != make_claim_id("CASE-A001", 1, "CLAIM_ABB", {"x": 1}, ())
+    assert base != make_claim_id("CASE-A001", 1, "CLAIM_DSCR", {"x": 2}, ())
+
+
+def test_make_claim_id_matches_id_pattern() -> None:
+    claim_id = make_claim_id("CASE-A001", 1, "CLAIM_DSCR", {}, ())
+    TypeAdapter(CaseId).validate_python(claim_id)

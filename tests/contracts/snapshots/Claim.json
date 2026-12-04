@@ -13,10 +13,43 @@
       ],
       "title": "FactBasis",
       "type": "string"
+    },
+    "PlaceholderSpec": {
+      "additionalProperties": false,
+      "description": "One declared placeholder a CAM sentence template fills in. CCR-002 item 7.",
+      "properties": {
+        "kind": {
+          "enum": [
+            "PAISE",
+            "RATIO",
+            "COUNT",
+            "PERCENT_BP",
+            "DATE",
+            "TEXT"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "value_text": {
+          "title": "Value Text",
+          "type": "string"
+        }
+      },
+      "required": [
+        "kind",
+        "value_text"
+      ],
+      "title": "PlaceholderSpec",
+      "type": "object"
     }
   },
   "additionalProperties": false,
-  "description": "One evidence-grounded fact the CAM may state. Producer: the claim builder (code, not\nLLM). Consumer: CAM Writer (rewords only, never adds facts).",
+  "description": "One evidence-grounded fact the CAM may state. Producer: the claim builder (code, not\nLLM). Consumer: CAM Writer (rewords only, never adds facts). `claim_code` is validated\nagainst `codes.CLAIM_CODES` (CCR-002 item 8).",
   "properties": {
     "basis": {
       "$ref": "#/$defs/FactBasis"
@@ -63,15 +96,28 @@
       "title": "Params",
       "type": "object"
     },
+    "placeholders": {
+      "additionalProperties": {
+        "$ref": "#/$defs/PlaceholderSpec"
+      },
+      "title": "Placeholders",
+      "type": "object"
+    },
     "schema_version": {
       "default": "0.1.0",
       "title": "Schema Version",
+      "type": "string"
+    },
+    "section": {
+      "minLength": 1,
+      "title": "Section",
       "type": "string"
     }
   },
   "required": [
     "claim_id",
     "claim_code",
+    "section",
     "basis",
     "confidence"
   ],

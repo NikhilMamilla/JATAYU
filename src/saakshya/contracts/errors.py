@@ -13,6 +13,12 @@ v0.2.2 adds `E-DEC-006` (a failing or unknown HARD policy result blocks APPROVE,
 folded into `E-DEC-002`) and `E-DEC-007` (APPROVE with a cleared OVERRIDABLE objection requires
 `reason_text`, previously raised by `store.decisions` with no catalogue code at all). `E-DEC-002`
 now means an OPEN objection only.
+
+v0.2.5 (CCR-005 item 5) adds `E-SYS-003` (a stored record no longer validates against the
+current contract schema on read — a data-integrity fault, not a transient one, so
+`retryable=False` unlike the other `E-SYS-*` codes) and `E-API-009` (username already taken,
+Rishith's request #8; not raised yet — the admin user-creation path is not built). Both are
+catalogue completeness only, same as every `E-ING-*`/`E-LLM-*`/`E-POL-*` code.
 """
 
 from __future__ import annotations
@@ -68,8 +74,10 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-API-006", 405, False, "api.method_not_allowed"),
         _spec("E-API-007", 428, False, "api.idempotency_key_missing"),
         _spec("E-API-008", 409, False, "api.action_not_allowed_in_state"),
+        _spec("E-API-009", 409, False, "api.username_taken"),
         _spec("E-SYS-001", 500, True, "sys.unexpected_error"),
         _spec("E-SYS-002", 503, True, "sys.dependency_not_ready"),
+        _spec("E-SYS-003", 500, False, "sys.rehydration_invalid"),
         # E-UPL-*/E-ING-* (CCR-001 items 10, amendment A-4): PROVISIONAL until Hansika's
         # ingestion design note defines their final meaning/trigger text (checklist item 13).
         _spec("E-UPL-001", 404, False, "upload.session_not_found"),
@@ -99,6 +107,23 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-ING-009", 422, False, "ingest.conflicting_figures"),
         _spec("E-ING-010", 422, False, "ingest.invalid_fields"),
         _spec("E-ING-011", 422, False, "ingest.unreadable_text"),
+        # E-LLM-*/E-POL-* (CCR-002 item 9, contracts 0.2.4): never raised over HTTP — nominal
+        # statuses, catalogue completeness only, same as E-ING-*.
+        _spec("E-LLM-001", 503, True, "llm.unreachable"),
+        _spec("E-LLM-002", 504, True, "llm.timeout"),
+        _spec("E-LLM-003", 500, False, "llm.model_missing"),
+        _spec("E-LLM-004", 500, False, "llm.schema_invalid"),
+        _spec("E-LLM-005", 500, False, "llm.over_budget"),
+        _spec("E-LLM-006", 500, False, "llm.empty_output"),
+        _spec("E-LLM-007", 500, False, "llm.input_too_long"),
+        _spec("E-POL-001", 500, False, "policy.invalid_file"),
+        _spec("E-POL-002", 500, False, "policy.duplicate_rule_id"),
+        _spec("E-POL-003", 500, False, "policy.unknown_fact"),
+        _spec("E-POL-004", 500, False, "policy.unsatisfiable_range"),
+        _spec("E-POL-005", 500, False, "policy.type_operator_mismatch"),
+        _spec("E-POL-006", 500, False, "policy.hard_rule_on_unknown_not_fail"),
+        _spec("E-POL-007", 500, False, "policy.size_or_count_limit"),
+        _spec("E-POL-008", 500, False, "policy.bad_section"),
     )
 }
 

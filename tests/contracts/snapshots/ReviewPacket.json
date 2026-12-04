@@ -56,7 +56,7 @@
     },
     "CamSentence": {
       "additionalProperties": false,
-      "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review.",
+      "description": "One rendered CAM sentence, grounded in one or more claims. Producer: CAM Writer.\nConsumer: the CAM verifier, human review. `origin` added by CCR-002 item 7.",
       "properties": {
         "claim_ids": {
           "items": {
@@ -75,6 +75,15 @@
           },
           "title": "Ev Ids",
           "type": "array"
+        },
+        "origin": {
+          "default": "TEMPLATE",
+          "enum": [
+            "TEMPLATE",
+            "LLM"
+          ],
+          "title": "Origin",
+          "type": "string"
         },
         "rendered_text": {
           "title": "Rendered Text",
@@ -112,7 +121,7 @@
     },
     "CamVersion": {
       "additionalProperties": false,
-      "description": "One versioned Credit Appraisal Memo. Producer: CAM Writer + verifier. Consumer: human\nreview, `Decision.cam_hash`. `cam_hash` is computed by `compute_cam_hash`.",
+      "description": "One versioned Credit Appraisal Memo. Producer: CAM Writer + verifier. Consumer: human\nreview, `Decision.cam_hash`. `cam_hash` is computed by `compute_cam_hash`.\n`total_candidate_sentences`/`fallback_used`/`insufficient_evidence` added by CCR-002\nitem 7.",
       "properties": {
         "cam_hash": {
           "pattern": "^[0-9a-f]{64}$",
@@ -133,6 +142,16 @@
           "minimum": 0,
           "title": "Deleted Count",
           "type": "integer"
+        },
+        "fallback_used": {
+          "default": false,
+          "title": "Fallback Used",
+          "type": "boolean"
+        },
+        "insufficient_evidence": {
+          "default": false,
+          "title": "Insufficient Evidence",
+          "type": "boolean"
         },
         "limitations": {
           "default": [],
@@ -160,6 +179,12 @@
           "title": "Sentences",
           "type": "array"
         },
+        "total_candidate_sentences": {
+          "default": 0,
+          "minimum": 0,
+          "title": "Total Candidate Sentences",
+          "type": "integer"
+        },
         "version_no": {
           "minimum": 1,
           "title": "Version No",
@@ -179,8 +204,22 @@
     },
     "CaseRecord": {
       "additionalProperties": false,
-      "description": "One case's current read-model state. Producer: the store (`get_status`/`list_cases`).\nConsumer: the API, `ReviewPacket`. `case_version` increments on every state change\n(CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match.",
+      "description": "One case's current read-model state. Producer: the store (`get_status`/`list_cases`).\nConsumer: the API, `ReviewPacket`. `case_version` increments on every state change\n(CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match.\n\n`applicant_name` (CCR-005 item 2, request 5a): a sanitised name, not the raw one \u2014 the\nstore applies the same control/bidi-override stripping principle CCR-001 J1 established\nfor document display names, so a crafted name cannot reorder or hide text on screen.\nMarked `UntrustedText` for that reason even though it is officer-entered, not\ndocument-derived.",
       "properties": {
+        "applicant_name": {
+          "anyOf": [
+            {
+              "maxLength": 2000,
+              "type": "string",
+              "x-untrusted": true
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Applicant Name"
+        },
         "case_id": {
           "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
           "title": "Case Id",
@@ -353,7 +392,7 @@
     },
     "LoanProposal": {
       "additionalProperties": false,
-      "description": "Structuring's output: the chosen loan terms plus up to 2 alternative scenarios. Producer:\nStructuring agent. Consumer: Challenger, CAM, decision. `proposal_hash` is computed by\n`compute_proposal_hash`, never set independently of it.",
+      "description": "Structuring's output: the chosen loan terms plus up to 2 alternative scenarios. Producer:\nStructuring agent. Consumer: Challenger, CAM, decision. `proposal_hash` is computed by\n`compute_proposal_hash`, never set independently of it. `sanctionable`/`rounding_unit_paise`/\n`rationale_claim_ids` added by CCR-002 item 6.",
       "properties": {
         "amount_paise": {
           "minimum": 0,
@@ -364,7 +403,10 @@
           "enum": [
             "REQUESTED",
             "POLICY_CAP",
-            "DSCR_CAPACITY"
+            "DSCR_CAPACITY",
+            "MIN_TICKET",
+            "TENURE_LIMIT",
+            "NONE_FEASIBLE"
           ],
           "title": "Binding Constraint",
           "type": "string"
@@ -394,13 +436,31 @@
           "title": "Rate Bps",
           "type": "integer"
         },
+        "rationale_claim_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+            "type": "string"
+          },
+          "title": "Rationale Claim Ids",
+          "type": "array"
+        },
         "risk_grade": {
           "$ref": "#/$defs/RiskGrade"
+        },
+        "rounding_unit_paise": {
+          "minimum": 0,
+          "title": "Rounding Unit Paise",
+          "type": "integer"
         },
         "run_no": {
           "minimum": 1,
           "title": "Run No",
           "type": "integer"
+        },
+        "sanctionable": {
+          "title": "Sanctionable",
+          "type": "boolean"
         },
         "scenarios": {
           "default": [],
@@ -432,6 +492,8 @@
         "rate_bps",
         "binding_constraint",
         "risk_grade",
+        "sanctionable",
+        "rounding_unit_paise",
         "proposal_hash"
       ],
       "title": "LoanProposal",
@@ -632,8 +694,24 @@
           "default": null,
           "title": "Answered By"
         },
+        "basis": {
+          "$ref": "#/$defs/FactBasis",
+          "default": "OBSERVED"
+        },
         "blocker_class": {
           "$ref": "#/$defs/BlockerClass"
+        },
+        "checklist_item_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Checklist Item Id"
         },
         "code": {
           "minLength": 1,
@@ -654,8 +732,26 @@
           "title": "Objection Id",
           "type": "string"
         },
+        "origin": {
+          "default": "RULE",
+          "enum": [
+            "RULE",
+            "LLM"
+          ],
+          "title": "Origin",
+          "type": "string"
+        },
         "owner_agent": {
           "$ref": "#/$defs/AgentName"
+        },
+        "phase": {
+          "default": "PRE_CAM",
+          "enum": [
+            "PRE_CAM",
+            "POST_CAM"
+          ],
+          "title": "Phase",
+          "type": "string"
         },
         "raised_by": {
           "$ref": "#/$defs/AgentName"
@@ -742,8 +838,13 @@
     },
     "PolicyResult": {
       "additionalProperties": false,
-      "description": "The policy engine's evaluation of one rule for one case. Producer: policy engine\n(`PolicyEnginePort.evaluate`). Consumer: Structuring, the approval invariant. `UNKNOWN` on a\n`HARD` rule is treated as `FAIL` by the policy engine and the approval invariant, not by\nthis type itself. `threshold_shown` completes CCR-004 item 4 (decisions E4): `value_shown`\nis kept as-is, and no separate `observed_text` is added.",
+      "description": "The policy engine's evaluation of one rule for one case. Producer: policy engine\n(`PolicyEnginePort.evaluate`). Consumer: Structuring, the approval invariant. `UNKNOWN` on a\n`HARD` rule is treated as `FAIL` by the policy engine and the approval invariant, not by\nthis type itself. `threshold_shown` completes CCR-004 item 4 (decisions E4): `value_shown`\nis kept as-is, and no separate `observed_text` is added. `reason_code`/`clause_ref`/`stage`\nadded by CCR-002 item 3.",
       "properties": {
+        "clause_ref": {
+          "pattern": "^POL-\\d+(\\.\\d+)*$",
+          "title": "Clause Ref",
+          "type": "string"
+        },
         "input_ev_ids": {
           "default": [],
           "items": {
@@ -765,6 +866,16 @@
           "title": "Outcome",
           "type": "string"
         },
+        "reason_code": {
+          "enum": [
+            "PASS",
+            "FAIL_THRESHOLD",
+            "UNKNOWN_FACT",
+            "UNKNOWN_TYPE"
+          ],
+          "title": "Reason Code",
+          "type": "string"
+        },
         "rule_id": {
           "minLength": 1,
           "title": "Rule Id",
@@ -773,6 +884,14 @@
         "schema_version": {
           "default": "0.1.0",
           "title": "Schema Version",
+          "type": "string"
+        },
+        "stage": {
+          "enum": [
+            "PRE_STRUCTURING",
+            "PROPOSAL"
+          ],
+          "title": "Stage",
           "type": "string"
         },
         "threshold_shown": {
@@ -789,14 +908,17 @@
         "outcome",
         "kind",
         "value_shown",
-        "threshold_shown"
+        "threshold_shown",
+        "reason_code",
+        "clause_ref",
+        "stage"
       ],
       "title": "PolicyResult",
       "type": "object"
     },
     "ProposalScenario": {
       "additionalProperties": false,
-      "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).",
+      "description": "One alternative structuring considered alongside the chosen `LoanProposal`. PROVISIONAL:\nno field list is specified anywhere beyond \"scenarios (max 3)\" (DECISIONS_LOG 2026-12-01).\n`label` is a closed enum as of CCR-002 item 6 (contracts 0.2.4; was free text).",
       "properties": {
         "amount_paise": {
           "minimum": 0,
@@ -807,7 +929,10 @@
           "enum": [
             "REQUESTED",
             "POLICY_CAP",
-            "DSCR_CAPACITY"
+            "DSCR_CAPACITY",
+            "MIN_TICKET",
+            "TENURE_LIMIT",
+            "NONE_FEASIBLE"
           ],
           "title": "Binding Constraint",
           "type": "string"
@@ -818,8 +943,11 @@
           "type": "integer"
         },
         "label": {
-          "maxLength": 40,
-          "minLength": 1,
+          "enum": [
+            "REQUESTED",
+            "RECOMMENDED",
+            "CONSERVATIVE"
+          ],
           "title": "Label",
           "type": "string"
         },

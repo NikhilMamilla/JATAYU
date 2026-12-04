@@ -81,6 +81,42 @@ def test_insert_and_get_case(conn: sqlite3.Connection, clock: FakeClock) -> None
     assert record.case_version == 1
     assert record.current_run_no is None
     assert record.synthetic is True
+    assert record.applicant_name == "Test Trader"
+
+
+def test_case_applicant_name_is_sanitised(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    """CCR-005 item 2 (request 5a): a control or bidi-override character in the raw name must
+    not reach `CaseRecord.applicant_name`, same principle as CCR-001 J1's document display
+    names."""
+    with db.transaction(conn):
+        cases.insert_case(
+            conn,
+            case_id="CASE-SANITISE01",
+            applicant_name="Evil‮Corp\x00",
+            created_by="user-1",
+            synthetic=True,
+            at=clock.now(),
+        )
+    record = cases.get_case(conn, "CASE-SANITISE01")
+    assert record is not None
+    assert record.applicant_name == "EvilCorp"
+
+
+def test_case_applicant_name_blank_after_sanitising_is_none(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    with db.transaction(conn):
+        cases.insert_case(
+            conn,
+            case_id="CASE-SANITISE02",
+            applicant_name="‮\x00",
+            created_by="user-1",
+            synthetic=True,
+            at=clock.now(),
+        )
+    record = cases.get_case(conn, "CASE-SANITISE02")
+    assert record is not None
+    assert record.applicant_name is None
 
 
 def test_get_case_missing_returns_none(conn: sqlite3.Connection) -> None:

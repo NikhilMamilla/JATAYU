@@ -96,6 +96,7 @@ ErrorCode = Literal[
     "E-API-006",
     "E-API-007",
     "E-API-008",
+    "E-API-009",
     "E-DEC-001",
     "E-DEC-002",
     "E-DEC-003",
@@ -105,6 +106,7 @@ ErrorCode = Literal[
     "E-DEC-007",
     "E-SYS-001",
     "E-SYS-002",
+    "E-SYS-003",
     "E-UPL-001",
     "E-UPL-002",
     "E-UPL-003",
@@ -126,6 +128,21 @@ ErrorCode = Literal[
     "E-ING-009",
     "E-ING-010",
     "E-ING-011",
+    "E-LLM-001",
+    "E-LLM-002",
+    "E-LLM-003",
+    "E-LLM-004",
+    "E-LLM-005",
+    "E-LLM-006",
+    "E-LLM-007",
+    "E-POL-001",
+    "E-POL-002",
+    "E-POL-003",
+    "E-POL-004",
+    "E-POL-005",
+    "E-POL-006",
+    "E-POL-007",
+    "E-POL-008",
 ]
 """Every code the API can return. Published as an enum in OpenAPI so the UI's message table is checked by the
 TypeScript compiler. Must equal the keys of `errors.API_ERRORS` (test T-API-28) and of the contracts
@@ -173,7 +190,8 @@ class CaseSummary(ApiModel):
     case_id: str
     applicant_label: UntrustedText | None = Field(
         default=None,
-        description="null when the services layer cannot read it yet (store: request #5)",
+        description="from CaseRecord.applicant_name (request 5a, CCR-005 item 2); "
+        "null when the case has none",
         json_schema_extra={"x-untrusted": True},  # on the field itself, not only inside anyOf
     )
     status: CaseStatus
@@ -303,7 +321,9 @@ class FindingView(ApiModel):
 
 class BlockingSummary(ApiModel):
     """Computed by the services layer (the store in Week 2), never by the API or the UI.
-    Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN."""
+    Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN and RULE-origin
+    (contracts `review.objection_blocks_approval`). An LLM-origin objection is advisory: it is listed in
+    `objections` but never blocks. The counts and reasons cover the blocking objections only."""
 
     blocked: bool
     open_objections: int = Field(ge=0)

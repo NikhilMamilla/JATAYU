@@ -8,6 +8,7 @@ import sqlite3
 import pytest
 from tests.store.conftest import FakeClock
 
+from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import (
@@ -28,7 +29,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
-from saakshya.store import db
+from saakshya.store import audit_chain, db
 from saakshya.store.agent_writer import ForeignAgentError, StoreAgentWriter, UnknownEvidenceError
 from saakshya.store.repos import (
     cam_versions,
@@ -208,14 +209,19 @@ def test_write_objection_rejects_foreign_raised_by(
         writer.write_objection(_objection(AgentName.FRAUD))
 
 
-def _policy_result(rule_id: str = "RULE-1", ev_ids: tuple[str, ...] = ()) -> PolicyResult:
+def _policy_result(
+    rule_id: str = "RULE-1", ev_ids: tuple[str, ...] = (), outcome: str = "PASS"
+) -> PolicyResult:
     return PolicyResult(
         rule_id=rule_id,
-        outcome="PASS",
+        outcome=outcome,
         kind=RuleKind.HARD,
         input_ev_ids=ev_ids,
         value_shown="1",
         threshold_shown="0",
+        reason_code="PASS",
+        clause_ref="POL-1.1",
+        stage="PRE_STRUCTURING",
     )
 
 
@@ -244,6 +250,71 @@ def test_write_policy_results_rejects_unknown_ev_id(
         writer.write_policy_results((_policy_result(ev_ids=(unknown_ev,)),))
 
 
+def test_write_policy_results_rewrite_replaces_and_audits(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1", outcome="PASS"),))
+    writer.write_policy_results((_policy_result("RULE-1", outcome="FAIL"),))
+
+    (fetched,) = policy_results.list_policy_results(conn, _CASE_ID, 1)
+    assert fetched.outcome == "FAIL"
+
+    events = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    assert len(events) == 1
+    assert events[0]["subject_ref"] == "RULE-1"
+    assert events[0]["error_code"] == "PASS"
+    assert audit_chain.verify_chain(conn) is None
+
+
+def test_write_policy_results_rewrite_leaves_other_rules_untouched(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1"), _policy_result("RULE-2")))
+    writer.write_policy_results((_policy_result("RULE-1", outcome="FAIL"),))
+
+    results = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert results == {"RULE-1": "FAIL", "RULE-2": "PASS"}
+
+
+def test_write_policy_results_crash_and_retry_gives_retrys_results(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    try:
+        with db.transaction(conn):
+            policy_results.insert_policy_result(
+                conn, _CASE_ID, 1, _policy_result("RULE-1", outcome="PASS"), at=clock.now()
+            )
+            raise RuntimeError("simulated crash before commit")
+    except RuntimeError:
+        pass
+
+    writer.write_policy_results((_policy_result("RULE-1", outcome="FAIL"),))
+    (fetched,) = policy_results.list_policy_results(conn, _CASE_ID, 1)
+    assert fetched.outcome == "FAIL"
+
+
+def test_write_policy_results_rolls_back_whole_batch_on_one_failure(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1"),))
+
+    with pytest.raises(sqlite3.IntegrityError):
+        writer.write_policy_results((_policy_result("RULE-2"), _policy_result("RULE-2")))
+
+    results = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert results == {"RULE-1": "PASS"}
+
+
+def audit_log_rows_for_action(conn: sqlite3.Connection, action: AuditAction) -> list[sqlite3.Row]:
+    from saakshya.store.repos.audit_log import all_rows_in_order
+
+    return [row for row in all_rows_in_order(conn) if row["action"] == action.value]
+
+
 def _proposal() -> LoanProposal:
     return LoanProposal(
         proposal_id="PROP-1",
@@ -255,6 +326,8 @@ def _proposal() -> LoanProposal:
         rate_bps=1200,
         binding_constraint="REQUESTED",
         risk_grade=RiskGrade.B,
+        sanctionable=True,
+        rounding_unit_paise=1_00_000,
         proposal_hash="f" * 64,
     )
 

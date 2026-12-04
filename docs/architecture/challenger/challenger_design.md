@@ -2,8 +2,10 @@
 
 > **SYNTHETIC.** Every policy number quoted in this document (limits, thresholds, rates, tenures, ratios, day counts) is an invented value from `config/policy/lending_policy_v1.yaml`. It is not any real lender's policy. Policy limits are enforced in code; the LLM never overrides a HARD rule.
 
-## 1. Proposed definition of CRITICAL (needs Nikhil's approval)
+## 1. Definition of CRITICAL (Approved by Nikhil, 3 Dec 2026)
 An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) a CRITICAL-severity Fraud finding with transaction evidence; (c) an agent with status `failed`, or `inconclusive` on a mandatory metric (DSCR, reconciliation); (d) KYC identity mismatch (already HARD by decision B3); (e) confirmed tamper or hidden-instruction signal that affects a cited number. Everything else is at most HIGH.
+
+**Condition set by Nikhil: the definition is a floor, not a ceiling.** Anything that makes `objection_blocks_approval` (`contracts/review.py`) true stays blocking regardless of the severity word on the objection. LLM-origin objections stay capped at MEDIUM and advisory (contracts 0.2.4, CCR-002 D5): they never block approval and never need an answer. Only deterministic (RULE-origin) objections block.
 
 ## 2. Layer 1: deterministic checklist (always runs; stable ids; ids double as objection codes)
 | id | trigger | severity | blocker | route to | must cite | test |
@@ -24,7 +26,7 @@ An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) 
 CAM coverage (every claim code needed for the recommendation present and cited); `deleted_count / total_candidate_sentences > cam.max_deleted_ratio_pct` gives `CHK_CAM_INSUFFICIENT_EVIDENCE` (HIGH, OVERRIDABLE); tripwire: any CAM number differing from the metric it cites (impossible by construction); open objections missing from the CAM.
 
 ## 4. Layer 2: LLM critique (optional, large model)
-Inputs: claims and evidence ids only, never raw documents. Output schema `ChallengerCritique` = list of `{code, severity, ev_ids[], text}`. Post-processing: drop any objection whose ev_ids are not all in the supplied set (or empty); force `origin=LLM`, severity <= MEDIUM, `OVERRIDABLE`, basis INFERRED (CCR-002 item 5); de-duplicate against checklist objections (same code and ev set); keep at most 5. LLM down: checklist only.
+Inputs: claims and evidence ids only, never raw documents. Output schema `ChallengerCritique` = list of `{code, severity, ev_ids[], text}`. Post-processing: drop any objection whose ev_ids are not all in the supplied set (or empty); run the verifier-style text checks on the objection text (no numerals or number words, no decision words such as approve or sanction, no markup) and replace a failing text with a template summary built from the code (S5 smoke test, 2026-12-03: a 4B model wrote a number into an objection text that had a valid evidence id, and copied hostile narration into objection texts); force `origin=LLM`, severity <= MEDIUM, `OVERRIDABLE`, basis INFERRED (CCR-002 item 5); de-duplicate against checklist objections (same code and ev set); keep at most 5. LLM down: checklist only.
 
 ## 5. Loop control
 Max 2 rounds (`graph.max_challenger_rounds`). Unresolved objections stay OPEN, are printed in the CAM, and block approval per Nikhil's invariant (OPEN HARD always; OVERRIDABLE until answered).

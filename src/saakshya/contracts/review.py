@@ -29,6 +29,17 @@ from saakshya.contracts.risk import RiskAssessment
 _SHA256_HEX = r"^[0-9a-f]{64}$"
 
 
+def objection_blocks_approval(objection: Objection) -> bool:
+    """The one definition of "blocks approval" (CCR-002 item 5, decided): `True` only for an
+    `OPEN` objection with `origin == "RULE"`. An LLM-origin objection is advisory — shown to the
+    officer, answerable, included in the CAM — but never blocks, whatever its status. Every
+    site that decides whether a case can be approved must call this, not re-derive it:
+    `store.decisions` (the approval invariant), `store.lifecycle.get_review_packet`
+    (`ReviewPacket.blocking`), `api.lifecycle_services._blocking_view`, `api.dev_services
+    ._blocking`."""
+    return objection.status == ObjectionStatus.OPEN and objection.origin == "RULE"
+
+
 class BlockingSummary(BaseModel):
     """Whether the case is currently blocked from a decision, and why."""
 
@@ -82,9 +93,10 @@ class ReviewPacket(BaseModel):
 
     @model_validator(mode="after")
     def _blocking_objection_ids_are_open(self) -> Self:
-        open_ids = {o.objection_id for o in self.objections if o.status == ObjectionStatus.OPEN}
-        if set(self.blocking.blocking_objection_ids) != open_ids:
+        blocking_ids = {o.objection_id for o in self.objections if objection_blocks_approval(o)}
+        if set(self.blocking.blocking_objection_ids) != blocking_ids:
             raise ValueError(
-                "blocking.blocking_objection_ids must be exactly the OPEN objections' ids"
+                "blocking.blocking_objection_ids must be exactly the objections that "
+                "objection_blocks_approval() says block (OPEN and origin RULE)"
             )
         return self

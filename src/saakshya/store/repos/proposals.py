@@ -38,3 +38,15 @@ def latest_proposal(conn: sqlite3.Connection, case_id: CaseId, run_no: int) -> L
         (case_id, run_no),
     ).fetchone()
     return LoanProposal.model_validate_json(row["payload_json"]) if row is not None else None
+
+
+def list_proposals(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int
+) -> tuple[LoanProposal, ...]:
+    """Every proposal written for this run, oldest first (CCR-002 item 12: `CaseReader
+    .proposals()`)."""
+    rows = conn.execute(
+        "SELECT payload_json FROM proposals WHERE case_id = ? AND run_no = ? ORDER BY created_at",
+        (case_id, run_no),
+    ).fetchall()
+    return tuple(LoanProposal.model_validate_json(row["payload_json"]) for row in rows)

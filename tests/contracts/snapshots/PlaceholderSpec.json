@@ -1,0 +1,33 @@
+{
+  "additionalProperties": false,
+  "description": "One declared placeholder a CAM sentence template fills in. CCR-002 item 7.",
+  "properties": {
+    "kind": {
+      "enum": [
+        "PAISE",
+        "RATIO",
+        "COUNT",
+        "PERCENT_BP",
+        "DATE",
+        "TEXT"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "value_text": {
+      "title": "Value Text",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "value_text"
+  ],
+  "title": "PlaceholderSpec",
+  "type": "object"
+}

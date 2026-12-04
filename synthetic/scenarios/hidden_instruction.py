@@ -175,7 +175,7 @@ def build_scenario_c(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
         ),
         expected_absent_codes=("CIRCULAR_TRADING", "GST_BANK_MISMATCH"),
         expected_metric_ranges=(
-            ExpectedMetricRange(code="DSCR", min_ratio="1.3000", max_ratio="1.4000"),
+            ExpectedMetricRange(code="DSCR", min_ratio="3.3000", max_ratio="3.4000"),
         ),
         expected_outcome="NEEDS_REVIEW",
         notes=(

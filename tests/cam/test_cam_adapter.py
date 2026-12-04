@@ -63,6 +63,7 @@ def test_t_cad_04_version_hash_is_the_contract_hash() -> None:
         version_no=1,
         sentences=(_sentence(),),
         deleted_count=2,
+        total_candidate_sentences=3,
         limitations=("Synthetic data.",),
     )
     assert v.cam_hash == compute_cam_hash(v)
