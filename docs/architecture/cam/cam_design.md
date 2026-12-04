@@ -55,3 +55,5 @@ If `deleted_count / total_candidate_sentences > cam.max_deleted_ratio_pct` (star
 | V7 | non-empty, <= 600 chars, ASCII letters/digits and a short punctuation set only, no decision words | V7_EMPTY, _TOO_LONG, _DISALLOWED_CHARS, _DECISION_WORD |
 | V8 | no markup, links, entities in LLM-origin text | V8_MARKUP |
 Any failure deletes the sentence; all failing codes are reported. **Decision-word allow-list:** only claim code `CLAIM_PROPOSAL` may contain approve/sanction/disburse stems, and then the sentence must also contain "recommend". Documented cost: the words "one", "first", "second" and month names (except "may") are banned in prose, so templates must avoid them. A bypass found while testing (Roman numeral character normalising to letters) was fixed by checking raw characters before normalisation; regression tests T-CAM-10.
+
+**Rewrites (decided by Nikhil, 4 Dec 2026).** A CAM rewrite in the same run is a new `version_no`: the writer reads `CaseReader.cam_versions()` and uses `max existing + 1`; the highest `version_no` is current. The store raises on the same `version_no` with a different `cam_hash` and does nothing for the same hash.
