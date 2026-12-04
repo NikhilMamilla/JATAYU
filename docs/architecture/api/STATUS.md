@@ -30,7 +30,10 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Web design note (incl. decision-screen rules, token decision, a11y) | DONE (1 Dec) | `docs/architecture/web/web_design.md` |
 | Web dependencies recorded (versions, licences, dates, >= 14 days old) | DONE (1 Dec) | `docs/architecture/web/web_dependencies.md`; `npm audit`: 0 vulnerabilities |
 | React shell: login, protected routes, case list, case detail + review summary, synthetic banner, API health footer | DONE (1 Dec) | `web/src/`; `package-lock.json` committed; via the proxy: login + 3 cases (curl, R2) |
-| Web typecheck + tests | DONE (1 Dec) | `tsc --strict` clean; vitest 47 passed / 8 files (T-UI-01..14) |
+| Web typecheck + tests | DONE (1 Dec); updated 4 Dec | `tsc --strict` clean; vitest 59 passed / 9 files (T-UI-01..15), Fri 4 Dec on `feat/rishith-week1-slides-and-checks` |
+| OCR confidence wording (CCR-001 Addendum D.2) | DONE as a function + test (4 Dec); no screen shows it yet | `web/src/lib/ocrConfidence.ts`, T-UI-15: "Lowest page confidence: N%", "Pages flagged for review: N" and one neutral note; no comparison with a threshold; decision in `docs/architecture/web/web_design.md` section 10. The upload and evidence screens that will use it are PLANNED (Week 2) |
+| Store mode: applicant and amount on the case list | Checked on a real run (4 Dec) | API in store mode on a fresh database + web dev server; analyst1 created a case, officer1 read list and detail through the UI proxy: `applicant_label` as typed, `requested_amount_paise` null before and after the run was queued (no parsed loan application), shown as "—". One line in `docs/setup/SETUP.md` 7b. Not looked at in a browser window by me (WSL has no route to a Windows browser's debug port); rendering covered by T-UI-12 and `formatInrOrDash` |
+| Web API types (contracts 0.2.6) | DONE (4 Dec) | `npm run gen:api` from the unchanged snapshot: `AuditAction` gains `RECORD_REPLACED`; nothing else changed |
 | Decision screen (Approve for sanction / Reject / Send back) | PLANNED (Week 2/3) | rules written; `useIdempotencyKey` + `SubmitOnceButton` built and tested |
 | Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
 | Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check done (Chrome 158) |
@@ -51,10 +54,10 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | PAN / GSTIN / Udyam structure validators + name normaliser/matcher | DONE (1 Dec) | `agents/credit_risk/identity.py`; `tests/credit_risk/` 75 passed (T-KYC) |
 | Credit-Risk agent stub | STUB, DONE (2 Dec, contracts 0.2.2) | `agents/credit_risk/agent.py` (`IS_STUB = True`); T-CR-01..06: AgentOutput schema round trip, nothing fabricated, no port touched (incl. `ctx.llm`); recheck after v1.0 |
 | Real Credit-Risk agent | PLANNED (Week 2) | |
-| SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate run PENDING (Nikhil coordinates) |
+| SETUP guide v1 | DONE (1 Dec), validated on a fresh clone by Rishith | `docs/setup/SETUP.md` section 0; teammate fresh-clone run done by Saket, fixes applied by Nikhil (PR #62, 4 Dec) |
 | Demo script outline (incl. R-1 lockout recovery) | DONE (1 Dec) | `docs/demo/DEMO_SCRIPT.md`; status column per step |
 | `npm run build` (R-2) | DONE (1 Dec) | `web/package.json`; build ok, `web/dist` git-ignored |
-| Week-1 slides v1 (PDF) | DRAFT (1 Dec) | `docs/weekly/slides/week1.pdf`; built without Nikhil's outline (not published); screenshot added (headless Chrome 158); member lines PENDING |
+| Week-1 slides (PDF) | v4 DRAFT (4 Dec), built against Nikhil's outline | `docs/weekly/slides/week1_slides.md` + `week1.pdf` (8 slides, 38931 bytes, page text checked: no personal data or secrets); same slides and owners as `outline_week1.md`; counts re-measured on `integration` `52115ee`; each owner to check their slide before Checkpoint 2 (Sat 5 Dec) |
 | R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md` |
 | R4 rerun on Nikhil's synthetic scenarios A, B, B-single, C (seed 1) | DONE (3 Dec) | `spikes/rishith/r4_synthetic_rerun.py`, `spike_verdicts.md`; strict pass: all INCONCLUSIVE (no fraud detector: Fraud agent STUB); with ASSUMPTION stand-ins A = A, C = A (identical facts to A, instruction reaches no fact), B and B-single INCONCLUSIVE (bank-only bundles, 60 % data); bands not tuned; request #7. Rerun 4 Dec after PR #47 (A/C plain DSCR 1.3333 -> 3.3333): A pass 2 91 -> 92 pts, thin-file 81 -> 84 pts, no grade changes, B unchanged (`spike_verdicts.md`) |
 | R2 browser confirmation | DONE (1 Dec) | Chrome 158.0.8127.37 headless via DevTools: login, 3 cases, proxy, case B blocked, case C text-only, HMR 218 ms without reload, sign-out; `spike_verdicts.md` |
@@ -74,16 +77,16 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Answering an objection does not bump `case_version` in the store | adapter follows the store; question in request #5 |
 | New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
 | Analysts may start a run | yes |
-| Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1-#4 OPEN; workarounds documented |
+| Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1 and #4 DONE, #2 applied, #3 OPEN (`REQUESTS_TO_NIKHIL.md`) |
 
 ## Known limitations recorded from review
 - R-1: 5 failed logins lock a (username, client IP) pair for 15 minutes (`E-AUTH-005`); a presenter who mistypes can lock
-  themselves out. Recovery in dev: restart the API (also generates new dev passwords). To be written into
-  `docs/demo/DEMO_SCRIPT.md` and the SETUP troubleshooting table (PLANNED, Wed 2 Dec).
-- R-2: `web/package.json` has no `build` script (PLANNED, low priority, Thu 3 Dec).
+  themselves out. Recovery in dev: restart the API (also generates new dev passwords). DONE: written into
+  `docs/demo/DEMO_SCRIPT.md` (lockout warning) and `docs/setup/SETUP.md` section 7.
+- R-2: DONE (1 Dec): `npm run build` is `tsc --noEmit -p tsconfig.json && vite build`; `web/dist` git-ignored.
 - R-3: run tests only inside the dev container (Python 3.12); on Python 3.13 the OpenAPI snapshot test fails because the
   422 reason phrase changed. Noted in `tests/api/test_openapi_contract.py`; SETUP troubleshooting (PLANNED).
-- R-4: web checks are not in `make check` or CI: request #4 to Nikhil.
+- R-4: DONE by Nikhil (request #4): `make web-check` in the Makefile and in `.github/workflows/ci.yml`.
 - The decision probes in `test_decisions.py` test the DEV stand-in: they prove the API contract only. Since 3 Dec the real
   guarantee is tested through the API in `test_lifecycle_services.py` (store transaction, `finalize_decision`). The worker
   is still simulated there (TEST ONLY helper), so no test yet covers a run the real worker completed.
@@ -91,8 +94,9 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
-| 2026-12-04 | Contracts 0.2.5 and PR #39 (start_run guard) on `integration` (`41a2b5a`); adapted: applicant name tests, E-API-008 tests per status, RUN_STARTABLE equality test, E-API-009, error wording, web types and messages | this PR |
-| 2026-12-03 | Contracts 0.2.3 merged into `integration` (PR #27, `be89d13`); synced (fast-forward). Adapted: `create_user` (5c), fact table A6-A9 + determinism test, design rows (item 34), web types + E-UPL/E-ING messages; request #8 (username-taken code) | this PR |
+| 2026-12-04 | Batch B (`feat/rishith-week1-slides-and-checks`, from `integration` `52115ee`, contracts 0.2.6): deck rebuilt against the outline (8 slides), OCR confidence wording (D.2, T-UI-15), web types for 0.2.6, store-mode applicant/amount line in SETUP 7b; audit of the Week-1 deliverables: the rest were already DONE. `make check` 2096 passed (baseline on the fresh branch also 2096) | this PR |
+| 2026-12-04 | Contracts 0.2.5 and PR #39 (start_run guard) on `integration` (`41a2b5a`); adapted: applicant name tests, E-API-008 tests per status, RUN_STARTABLE equality test, E-API-009, error wording, web types and messages | PR #53 (merged) |
+| 2026-12-03 | Contracts 0.2.3 merged into `integration` (PR #27, `be89d13`); synced (fast-forward). Adapted: `create_user` (5c), fact table A6-A9 + determinism test, design rows (item 34), web types + E-UPL/E-ING messages; request #8 (username-taken code) | PR #29 (merged) |
 | 2026-12-03 | Step 2 (Nikhil's Thu plan): contract enums + audits in services (`e74affe`), `LifecycleServices` + 22 real-SQLite tests (`ac13cf2`), docs and requests #5/#6 | PR #24 (merged) |
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |
 | 2026-12-02 | contracts 0.2.2 + store merged into `integration` (PR #13, `a449ae8`); synced (fast-forward). Per Nikhil: API mirrors E-DEC-006/007 (and E-DEC-002 = any open objection), decision router maps `store.decisions` refusals to catalogue codes, DEV mimic follows the store's order; `Objection.raised_by` needs no change (the API builds no contract `Objection`) | this PR |
