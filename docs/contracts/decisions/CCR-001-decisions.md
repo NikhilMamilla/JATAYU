@@ -161,3 +161,16 @@ as read on branch `integration` at the top of this task (commit `8f446ea`).
 `CONTRACT_VERSION` moves to `"0.2.3"`, a new `## v0.2.3` entry goes in `docs/contracts/CHANGELOG.md`
 listing the above, and a JSON-schema snapshot test update rides in the same commit — a later,
 separate commit after this one, per the task scope (docs only here, no contract edits).
+
+## Addendum C decisions (Fri 4 Dec 2026)
+
+Source: Hansika's spike S3 (`docs/architecture/ingestion/spikes/S3-hidden-text.md`, PROPOSED config
+section) and Addendum C.1/C.2 of `docs/contracts/requests/CCR-001-ingestion.md`, both on her branch
+`feat/hansika-ingestion`. Decided by Nikhil. No contract file changes.
+
+| # | Item | Decision | Reason | Lands in | Affects |
+|---|---|---|---|---|---|
+| C.1 | Mapping of hiding tricks to `ScanSignalKind` | **ACCEPTED, option (a), no contract change.** Clipped text maps to `HIDDEN_TEXT_OFFPAGE`, horizontally squeezed text to `HIDDEN_TEXT_TINY`, any low-contrast text (including the same colour as a coloured box) to `HIDDEN_TEXT_WHITE`, documented as "low contrast against its background". `ScanSignal.detector_id` carries the exact rule (for example `hidden.clip.v1`, `hidden.hscale.v1`, `hidden.contrast.v1`). `ScanSignalKind` is not touched. | Option (b) renames `HIDDEN_TEXT_WHITE`, an enum value that has existed since 0.2.3, two days before the v1.0 freeze, for no information that `detector_id` does not already carry. | DOC | Hansika, Fraud |
+| C.2 | `ingestion.scan` thresholds | **ACCEPTED, with `offpage_margin_cpt` added.** `min_text_height_cpt` 250, `min_char_width_cpt` 141, `min_contrast_x100` 117, `covered_min_pct` 28, `offpage_margin_cpt` 0. All integers. **Caveat:** the benign corpus is synthetic, so real-document false-positive rates are unknown until real files are allowed; revisit these values if that changes. | Measured in S3: 19/19 hidden tricks caught, 0 false positives on 2,406 benign text objects. | CFG (`config/app.yaml`) | Hansika |
+| C.3 | Severity of each scan signal | **ACCEPTED as written** in the S3 severity table, on the contract's `Severity` scale (INFO, LOW, MEDIUM, HIGH, CRITICAL): visible-page hiding tricks (`HIDDEN_TEXT_WHITE`, `_TINY`, `_OFFPAGE`, `_COVERED`) MEDIUM; invisible render mode over an image LOW (raised to MEDIUM in Week 2 when the layer disagrees with our own OCR), not over an image MEDIUM; `ZERO_WIDTH_OR_HOMOGLYPH` LOW; `INJECTION_PHRASE` LOW; `JAVASCRIPT_ACTION` MEDIUM; `EMBEDDED_FILE` LOW; metadata signals LOW. **No scan signal is HIGH or CRITICAL**: combining signals is Fraud's and the Challenger's job. Three rows (`JAVASCRIPT_ACTION`, `EMBEDDED_FILE`, the metadata signals) are design-based, not measured. | A signal is a risk indicator, not an accusation. | DOC | Hansika, Fraud, Challenger |
+| C.4 | Rule definitions kept as code constants, not config | **ACCEPTED:** invisible render modes 3 and 7; the injection phrase list, rules 0-9; the allowed format code point U+00AD (soft hyphen). | These define what a rule is; they are not tuning values. | code (`ingestion`) | Hansika |

@@ -19,8 +19,12 @@ ingestion:
   max_pdf_objects: 200000                    # provisional pending spikes S1/S3 (Addendum B.2:
                                               # unchanged — a 1 GiB bomb already crashes
                                               # pypdfium2 under the 2 GiB child limit)
-  # scan: block (hidden-text detector thresholds) deferred until spike S3 measures them —
-  # see docs/contracts/decisions/0.2.3-checklist.md item 16.
+  scan:                              # hidden-text detector thresholds (CCR-001 Addendum C.2, spike S3)
+    min_text_height_cpt: 250         # glyph height < 2.50 pt -> HIDDEN_TEXT_TINY
+    min_char_width_cpt: 141          # avg char width < 1.41 pt (horizontal squeeze) -> HIDDEN_TEXT_TINY
+    min_contrast_x100: 117           # contrast ratio < 1.17 vs background, incl. same colour -> HIDDEN_TEXT_WHITE
+    covered_min_pct: 28              # >= 28 % of the text bbox under a later opaque shape -> HIDDEN_TEXT_COVERED
+    offpage_margin_cpt: 0            # bbox misses the CropBox grown by this margin -> HIDDEN_TEXT_OFFPAGE
 graph:
   recursion_limit: 60
   max_reroutes_to_fraud: 2
