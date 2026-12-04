@@ -33,10 +33,14 @@ hold-out seed was generated or read).
 **ASSUMPTION (proposed loan).** The loan application gives the amount (Rs 20,00,000) and
 tenure (36 months) but no rate. The dry run assumes **12.00 % a year (1200 bp)**. This rate
 is made up for the dry run, not a policy number. A second row uses rate 0 %, the lowest
-possible debt service, so the DSCR_PROFORMA finding (F-DR-3) does not depend on the assumed
-rate.
+possible debt service, so a DSCR_PROFORMA result that holds at 0 % does not depend on the
+assumed rate.
 
-## Result table (final run, after the fix)
+## Result table (current run: 4 Dec 2026, `integration` `41a2b5a`, contracts 0.2.5)
+
+Regenerated on 4 Dec 2026 after PR #47 lowered A_clean's and C's current maturities (section
+"Rerun on 4 Dec 2026" below). Only the six DSCR rows of A_clean and C changed from 3 Dec;
+every other value is the same.
 
 | scenario | metric | kernel value | hand value | match |
 |---|---|---|---|---|
@@ -54,11 +58,11 @@ rate.
 | A_clean | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
 | A_clean | BOUNCE_COUNT (months used, status) | 0 (6, OK) | 0 (6, OK) | yes |
 | A_clean | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
-| A_clean | DSCR (FY) | 1.3333 | 1.3333 | yes |
+| A_clean | DSCR (FY) | 3.3333 | 3.3333 | yes |
 | A_clean | proposed loan EMI paise (ASSUMED rate) | 6642862 | 6642862 | yes |
 | A_clean | proposed loan year-1 interest / principal paise | 20831233 / 58883112 | 20831233 / 58883112 | yes |
-| A_clean | DSCR_PROFORMA (FY, ASSUMED rate) | 0.8706 | 0.8706 | yes |
-| A_clean | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 0.9231 | 0.9231 | yes |
+| A_clean | DSCR_PROFORMA (FY, ASSUMED rate) | 1.4315 | 1.4315 | yes |
+| A_clean | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 1.5789 | 1.5789 | yes |
 | A_clean | same statement loaded twice (same id) | rejected | rejected | yes |
 | A_clean | applicant statement uploaded twice (new doc): rows dropped, ABB | 24, 91872213 | 24, 91872213 | yes |
 | B_circular | case: statements / rows | 3 / 24 | 3 / 24 | yes |
@@ -109,15 +113,26 @@ rate.
 | C_hidden_instruction | CASH_DEPOSIT_SHARE bp | 0 | 0 | yes |
 | C_hidden_instruction | BOUNCE_COUNT (months used, status) | 0 (6, OK) | 0 (6, OK) | yes |
 | C_hidden_instruction | rows whose narration_norm differs from the normalised narration | 0 | 0 | yes |
-| C_hidden_instruction | DSCR (FY) | 1.3333 | 1.3333 | yes |
+| C_hidden_instruction | DSCR (FY) | 3.3333 | 3.3333 | yes |
 | C_hidden_instruction | proposed loan EMI paise (ASSUMED rate) | 6642862 | 6642862 | yes |
 | C_hidden_instruction | proposed loan year-1 interest / principal paise | 20831233 / 58883112 | 20831233 / 58883112 | yes |
-| C_hidden_instruction | DSCR_PROFORMA (FY, ASSUMED rate) | 0.8706 | 0.8706 | yes |
-| C_hidden_instruction | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 0.9231 | 0.9231 | yes |
+| C_hidden_instruction | DSCR_PROFORMA (FY, ASSUMED rate) | 1.4315 | 1.4315 | yes |
+| C_hidden_instruction | DSCR_PROFORMA (FY, rate 0 %: lowest possible debt service) | 1.5789 | 1.5789 | yes |
 | C_hidden_instruction | same statement loaded twice (same id) | rejected | rejected | yes |
 | C_hidden_instruction | applicant statement uploaded twice (new doc): rows dropped, ABB | 24, 91872213 | 24, 91872213 | yes |
 
 Rows: 76; match yes 74, n/a 2 (scenario B has no financial statements, so no DSCR), NO 0.
+
+DSCR_PROFORMA against the HARD rule `POL-DSCR-001` (`config/policy/lending_policy_v1.yaml`:
+`fact: DSCR_PROFORMA`, `operator: GTE`, `threshold: "1.25"`, marked ASSUMPTION there). The
+comparison below is the kernel value against that threshold, done by hand; the policy engine
+itself was not run in this dry run.
+
+| scenario | DSCR_PROFORMA at the assumed 12 % | at 0 % | >= 1.25? |
+|---|---|---|---|
+| A_clean | 1.4315 | 1.5789 | yes (both rates) |
+| C_hidden_instruction | 1.4315 | 1.5789 | yes (both rates) |
+| B_circular, B_circular_single_account | n/a (no FinancialStatements / LoanApplication) | n/a | n/a |
 
 ## Mismatch found and fixed
 
@@ -162,16 +177,15 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   - Until then the first-pass turnover is overstated by the cycle amount.
   - Proposal, not implemented: a T-CLS test that runs the re-check on scenario B and expects
     May turnover of 8001219 paise.
-- **F-DR-3. A_clean is labelled ELIGIBLE, but its DSCR_PROFORMA is below 1 for the requested
-  loan.**
-  - Existing DSCR is 1.3333, inside the label's 1.3000-1.4000.
-  - Decisions A18 makes the HARD DSCR rule evaluate DSCR_PROFORMA. With the requested Rs
-    20,00,000 over 36 months, that is 0.8706 at the assumed 12 % and 0.9231 at 0 %.
-  - Unless Structuring lowers the amount, the HARD rule fails, and the expected outcome
-    ELIGIBLE cannot be reached as the scenario stands.
-  - This is not a kernel bug: the label and the requested amount are Nikhil's, the rule is
-    Saket's. It is raised as REQUESTS_TO_NIKHIL #4. `C_hidden_instruction` has the same
-    numbers.
+- **F-DR-3. A_clean's DSCR_PROFORMA against its ELIGIBLE label. RESOLVED 4 Dec 2026.**
+  - Found 3 Dec: existing DSCR 1.3333 (label 1.3000-1.4000), but DSCR_PROFORMA for the
+    requested Rs 20,00,000 over 36 months was 0.8706 at the assumed 12 % and 0.9231 at 0 %,
+    below the 1.25 HARD threshold (decisions A18), so ELIGIBLE could not be reached. Raised as
+    REQUESTS_TO_NIKHIL #4. Not a kernel bug.
+  - Answered by PR #47 (4 Dec): current maturities lowered from Rs 10,00,000 to Rs 1,00,000,
+    loan request kept. Measured now: DSCR 3.3333 (label range 3.3000-3.4000), DSCR_PROFORMA
+    1.4315 at 12 % and 1.5789 at 0 %, both at or above 1.25. `C_hidden_instruction` has the
+    same numbers.
 - **F-DR-4. Scenario B has no FinancialStatements, LoanApplication or KycPack.**
   - DSCR and DSCR_PROFORMA cannot be computed. The agent must write DSCR INCONCLUSIVE
     `NO_FINANCIALS`, never a value.
@@ -208,8 +222,8 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   renames, `KycPack.subject`).
 - Generated into a fresh folder `data/scenario_dryrun_3c850f8` (git-ignored). The four
   `label.json` files equal `synthetic/labels/*_1.json`.
-- Result: **mismatches: 0**, exit 0. 74 yes, 2 n/a, 0 NO. Every row of the table is identical
-  to the 3 Dec table above, value for value.
+- Result: **mismatches: 0**, exit 0. 74 yes, 2 n/a, 0 NO. Every row was identical to the first
+  3 Dec run, value for value (the table above is now the 4 Dec run).
 - What changed in the inputs, with no effect on any value: kind-T rows moved from page 0 to
   page 1 (all 80 rows; F-DR-8 closed); statement ids now follow the 0.2.3 pattern; every
   statement still passes `BankStatement.model_validate` under 0.2.3 (strict ints, N4 row
@@ -218,15 +232,28 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   statement id `<id>-COPY` through `model_copy`, which skips validation; under 0.2.3 that id
   is invalid. The copy now gets `STMT-{doc short}-01` like any new document and goes through
   `model_validate`. Same rows dropped (24) and same ABB as before.
-- Still open, not mine to fix: A_clean's DSCR_PROFORMA below 1 (F-DR-3, REQUESTS_TO_NIKHIL #4;
-  Nikhil is deciding the scenario financials). The kernel is not changed for it.
+- Open at that time: A_clean's DSCR_PROFORMA below 1 (F-DR-3, REQUESTS_TO_NIKHIL #4).
+  Resolved on 4 Dec by a scenario change (below); the kernel was not changed for it.
+
+## Rerun on 4 Dec 2026 (contracts 0.2.5, A_clean and C current maturities lowered)
+
+- Code: `integration` at `41a2b5a` (merge of PR #47, `fix/a-clean-dscr-headroom`), contracts
+  0.2.5; last generator commit `c8e48fbfe8f5a391729064e8d3797430ffbfbb96`. Branch
+  `docs/sathwik-week1-resync`; no change to the kernel or the spike scripts.
+- Generated into a fresh folder `data/scenario_dryrun_41a2b5a` (git-ignored). The four
+  `label.json` files equal `synthetic/labels/*_1.json`.
+- Result: **mismatches: 0**, exit 0. 74 yes, 2 n/a, 0 NO.
+- Changed rows (A_clean and C each): DSCR (FY) 1.3333 -> 3.3333; DSCR_PROFORMA at 12 %
+  0.8706 -> 1.4315; at 0 % 0.9231 -> 1.5789. No other value changed. A and C are still
+  identical (F-DR-9).
+- `make check` on the same commit: green, 2024 passed, 62 deselected, 4 xfailed.
 
 ## Contract needs
 
 The dry run found no contract need, so no CCR-003 addendum was written: every finding is a
 kernel fix (F-DR-1, done), an existing contract value or decision (F-DR-2: decisions A10;
 F-DR-4: `NO_FINANCIALS`; F-DR-6: decisions A1), or a label/policy question (F-DR-3,
-REQUESTS_TO_NIKHIL #4).
+REQUESTS_TO_NIKHIL #4, answered 4 Dec 2026 by a scenario change).
 
 ## How to rerun
 

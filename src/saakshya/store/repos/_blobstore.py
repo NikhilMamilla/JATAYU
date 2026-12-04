@@ -38,6 +38,27 @@ def insert_blob(
     return cursor.rowcount > 0
 
 
+def replace_payload(
+    conn: sqlite3.Connection,
+    table: str,
+    id_column: str,
+    id_value: str,
+    *,
+    payload_json: str,
+    created_at: str,
+    extra_columns: Mapping[str, object] | None = None,
+) -> None:
+    """Overwrite the payload of the existing row `id_value`, plus any `extra_columns` whose
+    value can change with the payload (case/run/agent/code never do, so most callers pass none).
+    Must run inside the caller's `db.transaction()`."""
+    extras = dict(extra_columns or {})
+    assignments = ", ".join(f"{c} = ?" for c in ("payload_json", "created_at", *extras))
+    conn.execute(
+        f"UPDATE {table} SET {assignments} WHERE {id_column} = ?",  # noqa: S608
+        (payload_json, created_at, *extras.values(), id_value),
+    )
+
+
 def fetch_payloads(
     conn: sqlite3.Connection,
     table: str,
@@ -55,6 +76,13 @@ def fetch_payloads(
         sql += f" ORDER BY {order_by}"
     rows = conn.execute(sql, tuple(where.values())).fetchall()
     return [row["payload_json"] for row in rows]
+
+
+def fetch_payload_by_id(
+    conn: sqlite3.Connection, table: str, id_column: str, id_value: str
+) -> str | None:
+    """Return the `payload_json` of the row whose `id_column` is `id_value`, or `None`."""
+    return fetch_one_payload(conn, table, where={id_column: id_value})
 
 
 def fetch_one_payload(

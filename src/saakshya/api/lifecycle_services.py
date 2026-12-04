@@ -140,8 +140,8 @@ class LifecycleServices:
         transaction and never records the hash. Returns the store's new user id. `created_by` is None only for the
         very first user (bootstrap). Used by DEV ONLY seeding and tests; the admin user screen is not built yet.
 
-        Errors: a taken username -> E-API-002 on `body.username` (a dedicated code is proposed in
-        REQUESTS_TO_NIKHIL #8); `created_by` missing after the first user is a caller bug -> E-SYS-001."""
+        Errors: a taken username -> E-API-009 (request #8, accepted in CCR-005 item 5, contracts 0.2.5);
+        `created_by` missing after the first user is a caller bug -> E-SYS-001."""
         try:
             return lifecycle.create_user(
                 self._conn(),
@@ -153,7 +153,7 @@ class LifecycleServices:
                 request_id=request_id,
             )
         except lifecycle.DuplicateUsernameError as exc:
-            raise ApiError("E-API-002", {"fields": "body.username"}) from exc
+            raise ApiError("E-API-009") from exc
         except lifecycle.CreatedByRequiredError as exc:
             raise ApiError("E-SYS-001") from exc
 
@@ -224,8 +224,10 @@ class LifecycleServices:
                 actor_user_id=actor.user_id,
                 max_job_attempts=self._max_job_attempts,
             )
-        except lifecycle.RunNotStartableError as exc:
-            raise ApiError("E-API-008", {"status": current.status.value}) from exc
+        except lifecycle.RunNotStartableError as exc:  # another call moved the case first
+            latest = lifecycle.get_status(conn, case_id)
+            status = current.status if latest is None else latest.status
+            raise ApiError("E-API-008", {"status": status.value}) from exc
         except ValueError as exc:  # the case vanished between the check and the transaction
             raise ApiError("E-API-005") from exc
         if record.current_run_no is None:  # pragma: no cover - start_run always sets it
@@ -457,7 +459,7 @@ def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
     blocking = _blocking_view(p.objections)
     if (
         blocking.blocked != p.blocking.blocked
-    ):  # pragma: no cover - both derive from OPEN objections
+    ):  # pragma: no cover - both use contracts `review.objection_blocks_approval`
         raise RuntimeError("blocking summary disagrees with the store's")
     return ReviewPacket(
         case_id=p.case.case_id,

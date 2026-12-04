@@ -53,3 +53,14 @@ def list_cam_versions(
         (case_id, run_no),
     ).fetchall()
     return tuple(CamVersion.model_validate_json(row["payload_json"]) for row in rows)
+
+
+def get_cam_hash(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int, version_no: int
+) -> str | None:
+    """The stored `cam_hash` for `(case_id, run_no, version_no)`, or `None` if no such row."""
+    row = conn.execute(
+        "SELECT cam_hash FROM cam_versions WHERE case_id = ? AND run_no = ? AND version_no = ?",
+        (case_id, run_no, version_no),
+    ).fetchone()
+    return row["cam_hash"] if row is not None else None

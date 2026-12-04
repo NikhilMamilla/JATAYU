@@ -22,7 +22,7 @@ from tests.api.helpers import TEST_SECRET, FakeClock, dev_settings
 import saakshya.api.lifecycle_services as lifecycle_services_module
 from saakshya.api.app import create_app
 from saakshya.api.auth import PasswordHasher
-from saakshya.api.deps import ApiSettings, AuthenticatedUser
+from saakshya.api.deps import RUN_STARTABLE, ApiSettings, AuthenticatedUser
 from saakshya.api.errors import ApiError
 from saakshya.api.lifecycle_services import LifecycleServices, seed_dev_users
 from saakshya.api.schemas import DecisionRequestBody, Role
@@ -305,6 +305,83 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
     )
 
 
+def _force_status(h: StoreHarness, case_id: str, status: CaseStatus) -> None:
+    """TEST ONLY: put a case in `status` directly through the repository, as the worker or a
+    decision would. The API never does this."""
+    record = cases.get_case(h.conn, case_id)
+    assert record is not None
+    with db.transaction(h.conn):
+        cases.update_case_status(
+            h.conn,
+            case_id=case_id,
+            status=status,
+            current_run_no=record.current_run_no,
+            at=h.clock.now(),
+        )
+
+
+@pytest.mark.parametrize(
+    "status",
+    [
+        CaseStatus.QUEUED,
+        CaseStatus.RUNNING,
+        CaseStatus.AWAITING_APPROVAL,
+        CaseStatus.APPROVED,
+        CaseStatus.REJECTED,
+    ],
+)
+def test_t_api_110_second_start_run_is_refused_in_every_non_startable_status(
+    h: StoreHarness, status: CaseStatus
+) -> None:
+    case_id = h.create_case()
+    h.start_run(case_id)
+    if status != CaseStatus.QUEUED:
+        _force_status(h, case_id, status)
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "E-API-008"
+    assert again.json()["error"]["details"] == {"status": status.value}
+    assert h.count("jobs", case_id) == 1
+
+
+def test_t_api_111_store_guard_refuses_when_the_api_pre_check_is_passed(
+    h: StoreHarness, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Request 5d: the race the API pre-check cannot close. With the pre-check opened up, the
+    store's own `RunNotStartableError` still refuses, and the API maps it to E-API-008."""
+    case_id = h.create_case()
+    h.start_run(case_id)
+    monkeypatch.setattr(lifecycle_services_module, "RUN_STARTABLE", frozenset(CaseStatus))
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    assert again.status_code == 409
+    assert again.json()["error"]["code"] == "E-API-008"
+    assert again.json()["error"]["details"] == {"status": "QUEUED"}
+    assert h.count("jobs", case_id) == 1
+    actions = [e.action.value for e in lifecycle.list_audit(h.conn, case_id)]
+    assert actions.count("RUN_STARTED") == 1
+
+
+def test_t_api_112_api_run_startable_matches_the_store() -> None:
+    """`api.deps.RUN_STARTABLE` is a copy (api may not import store: `.importlinter`); this keeps
+    it equal to the authoritative `store.lifecycle.RUN_STARTABLE` so the two cannot drift."""
+    assert RUN_STARTABLE == lifecycle.RUN_STARTABLE
+
+
+def test_t_api_113_applicant_name_comes_back_as_plain_text(h: StoreHarness) -> None:
+    """CaseRecord.applicant_name (request 5a, contracts 0.2.5) is untrusted: stored and returned
+    exactly as sent, never escaped, stripped or interpreted by the API."""
+    label = 'SYNTHETIC <b>Bold</b> & "Sons" <script>x</script>'
+    case_id = h.create_case(label)
+    headers = h.headers("analyst1")
+    detail = h.client.get(f"{CASES}/{case_id}", headers=headers).json()
+    assert detail["applicant_label"] == label
+    listing = h.client.get(CASES, headers=headers).json()
+    assert [c["applicant_label"] for c in listing["items"]] == [label]
+    record = cases.get_case(h.conn, case_id)
+    assert record is not None
+    assert record.applicant_name == label
+
+
 def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     first = h.create_case("SYNTHETIC ONE")
     second = h.create_case("SYNTHETIC TWO")
@@ -326,6 +403,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     assert page["total"] == 2
 
     detail = h.client.get(f"{CASES}/{second}", headers=headers).json()
+    assert detail["applicant_label"] == "SYNTHETIC TWO"
     assert detail["created_by"] == h.user_ids["analyst1"]
     assert [s["status"] for s in detail["status_history"]] == ["DRAFT", "QUEUED"]
     assert detail["requested_amount_paise"] is None
@@ -656,7 +734,7 @@ def test_t_api_109_create_user_refusals_map_to_api_codes(h: StoreHarness) -> Non
             created_by=h.user_ids["admin1"],
             request_id="req-dup",
         )
-    assert (taken.value.code, taken.value.details) == ("E-API-002", {"fields": "body.username"})
+    assert (taken.value.code, taken.value.details) == ("E-API-009", {})  # request #8, 0.2.5
     with pytest.raises(ApiError) as no_creator:
         h.services.create_user(
             username="officer2",

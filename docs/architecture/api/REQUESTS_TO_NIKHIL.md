@@ -76,11 +76,18 @@ shows less. Nothing is blocked; each item removes a workaround. Exact proposed s
 
 Question with 5g: answering an objection does not bump `case_version` in the store (the DEV stand-in did). Intended? A
 decision built before the answer then still matches; E-DEC-007 still forces a reason. The adapter follows the store.
-Status: OPEN for 5a, 5b, 5d, 5e, 5f, 5g (fallbacks above kept until each lands; 5d is Nikhil's separate PR).
+Status: OPEN for 5b, 5e, 5f, 5g (fallbacks above kept until each lands; checked against `store/lifecycle.py` Fri 4 Dec).
 **5c DONE** (contracts 0.2.3, `store.lifecycle.create_user`, seen Thu 3 Dec 2026): `LifecycleServices.create_user` calls it;
 `seed_dev_users` (DEV ONLY) creates admin1 first as the bootstrap user (`created_by` None) and the others with admin1 as
-creator, so every dev user has a USER_CREATED audit event. `DuplicateUsernameError` -> E-API-002 on `body.username` (see #8);
-`CreatedByRequiredError` -> E-SYS-001 (a caller bug: only the bootstrap user has no creator). Tests T-API-106, 108, 109.
+creator, so every dev user has a USER_CREATED audit event. `DuplicateUsernameError` -> E-API-009 since contracts 0.2.5 (see
+#8); `CreatedByRequiredError` -> E-SYS-001 (a caller bug: only the bootstrap user has no creator). Tests T-API-106, 108, 109.
+**5a DONE** (contracts 0.2.5, `CaseRecord.applicant_name`, CCR-005 item 2, seen Fri 4 Dec 2026): the case list and detail
+show it as `applicant_label`, plain text only. Tests T-API-92, T-API-113 (markup returned unchanged) and T-UI-12 (rendered
+as text, no element created).
+**5d DONE** (PR #39, `store.lifecycle.RunNotStartableError`, seen Fri 4 Dec 2026): the adapter maps it to E-API-008 and
+keeps its own status check only for the precise error. Tests T-API-110 (second start refused for QUEUED, RUNNING,
+AWAITING_APPROVAL, APPROVED, REJECTED; still one job), T-API-111 (with the API check opened, the store still refuses) and
+T-API-112 (`api.deps.RUN_STARTABLE` equals `store.lifecycle.RUN_STARTABLE`), all in `tests/api/test_lifecycle_services.py`.
 
 ## 6. `.env.example`: the two new API variables
 Reason: the API now reads `SAAKSHYA_SERVICES` and `SAAKSHYA_DB_PATH` (`api/deps.py`, `ApiSettings.from_env`). Proposed lines
@@ -106,5 +113,5 @@ Reason: `create_user` raises `DuplicateUsernameError`. No existing E-API code fi
 and E-API-008 is "action not allowed in this state". Today the adapter returns E-API-002 (422, validation failed) with
 `fields: body.username`, which is honest but not specific. Proposed: `E-API-009`, HTTP 409, `retryable=False`,
 `message_key="api.username_taken"`, used only by the admin user-creation path (not built yet; only admins call it, so it reveals
-nothing to an anonymous caller). Then `api/errors.py` and the `ErrorCode` literal mirror it (T-API-28/29). Status: OPEN; please
-decide before the freeze (Sun 6 Dec 12:00). If declined, E-API-002 stays.
+nothing to an anonymous caller). Then `api/errors.py` and the `ErrorCode` literal mirror it (T-API-28/29). Status: DONE
+(accepted in CCR-005 item 5, contracts 0.2.5). `LifecycleServices.create_user` raises E-API-009 since Fri 4 Dec (T-API-109).

@@ -2,7 +2,7 @@
 
 Owner: Rishith.
 Shape: {"error": {"code", "message", "retryable", "request_id", "details"}}.
-The code table below MIRRORS `saakshya.contracts.errors.ERROR_CATALOGUE` (contracts 0.2.2): same codes,
+The code table below MIRRORS `saakshya.contracts.errors.ERROR_CATALOGUE` (contracts 0.2.5): same codes,
 HTTP statuses and retryable flags (test T-API-29 fails on any drift); only the user-facing sentences are local.
 No raw exception text, stack trace, secret or document content ever reaches a response.
 """
@@ -70,70 +70,86 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-SYS-003": ErrorSpec(
             500, False, "Stored data could not be read under the current schema."
         ),
-        # E-UPL-*/E-ING-* (contracts 0.2.3, CCR-001 items 10/13): PROVISIONAL mirror, same
-        # codes/status/retryable as ERROR_CATALOGUE; wording is a placeholder for Rishith
-        # to review.
-        "E-UPL-001": ErrorSpec(404, False, "This upload session was not found, or it expired."),
-        "E-UPL-002": ErrorSpec(415, False, "This file does not look like a PDF."),
-        "E-UPL-003": ErrorSpec(
-            422, False, "This file is password-protected and the password is missing or wrong."
+        # E-UPL-*/E-ING-* (contracts 0.2.3, CCR-001 items 10/13). Codes, statuses and
+        # retryable flags mirror ERROR_CATALOGUE; the wording below was reviewed on 4 Dec
+        # against the meanings in CCR-001 and docs/architecture/ingestion/ingestion.md.
+        # E-ING-* never come back as an HTTP error: they are shown on a document's status.
+        "E-UPL-001": ErrorSpec(
+            404, False, "This upload was not found or has expired. Start the upload again."
         ),
-        "E-UPL-004": ErrorSpec(422, False, "This file is corrupted or could not be read."),
-        "E-UPL-005": ErrorSpec(413, False, "This file is too large."),
+        "E-UPL-002": ErrorSpec(415, False, "This file is not a PDF. Upload the document as a PDF."),
+        "E-UPL-003": ErrorSpec(
+            422, False, "This PDF is password-protected and the password is missing or wrong."
+        ),
+        "E-UPL-004": ErrorSpec(
+            422, False, "This file is damaged or incomplete and could not be read."
+        ),
+        "E-UPL-005": ErrorSpec(413, False, "This file is larger than the upload limit."),
         "E-UPL-006": ErrorSpec(
-            409, False, "The uploaded file did not match what was expected. Please retry."
+            409, False, "The file that arrived does not match the file that was sent."
         ),
         "E-UPL-007": ErrorSpec(422, False, "This file is empty."),
         "E-UPL-008": ErrorSpec(
-            409, False, "This part of the upload was already sent with different content."
+            409, False, "Part of this upload was already sent with different content."
         ),
-        "E-UPL-009": ErrorSpec(429, False, "Too many wrong passwords. Try again later."),
-        "E-UPL-010": ErrorSpec(409, False, "Another file in this case already has this content."),
-        "E-ING-001": ErrorSpec(422, False, "Document processing took too long and was stopped."),
+        "E-UPL-009": ErrorSpec(429, False, "Too many wrong passwords for this file."),
+        "E-UPL-010": ErrorSpec(
+            409,
+            False,
+            "This file's short id matches another file in this case. Re-save the file and "
+            "upload it again.",
+        ),
+        "E-ING-001": ErrorSpec(422, False, "Reading this document took too long and was stopped."),
         "E-ING-002": ErrorSpec(
-            422, False, "Document processing used too much memory and was stopped."
+            422, False, "Reading this document needed too much memory and was stopped."
         ),
-        "E-ING-003": ErrorSpec(422, False, "Document processing crashed unexpectedly."),
-        "E-ING-004": ErrorSpec(422, False, "This document's layout could not be recognised."),
+        "E-ING-003": ErrorSpec(422, False, "The document reader stopped unexpectedly."),
+        "E-ING-004": ErrorSpec(422, False, "The layout of this document is not supported."),
         "E-ING-005": ErrorSpec(
-            422, False, "This file has a structure that could not be safely processed."
+            422, False, "This file's internal structure could not be read safely."
         ),
         "E-ING-006": ErrorSpec(
-            422, False, "This document has too many rows or statements to process."
+            422, False, "This document has more rows or statements than can be read."
         ),
         "E-ING-007": ErrorSpec(
-            422, False, "This document shows a currency other than INR, which is not supported."
+            422, False, "This document is not in Indian rupees (INR), which is not supported."
         ),
         "E-ING-008": ErrorSpec(
-            422, False, "Some values in this document are ambiguous and could not be read."
+            422, False, "Some values in this document are ambiguous and were not used."
         ),
-        "E-ING-009": ErrorSpec(
-            422, False, "This document contains figures that conflict with each other."
-        ),
-        "E-ING-010": ErrorSpec(422, False, "Some fields in this document are not valid."),
+        "E-ING-009": ErrorSpec(422, False, "Some figures in this document contradict each other."),
+        "E-ING-010": ErrorSpec(422, False, "Some fields in this document have invalid values."),
         "E-ING-011": ErrorSpec(422, False, "Some text in this document could not be read."),
-        # E-LLM-*/E-POL-* (contracts 0.2.4, CCR-002 item 9): PROVISIONAL mirror, same
-        # codes/status/retryable as ERROR_CATALOGUE; wording is a placeholder for Rishith
-        # to review.
-        "E-LLM-001": ErrorSpec(503, True, "The assistant could not be reached."),
-        "E-LLM-002": ErrorSpec(504, True, "The assistant took too long to respond."),
-        "E-LLM-003": ErrorSpec(500, False, "The requested model is not available."),
+        # E-LLM-*/E-POL-* (contracts 0.2.4, CCR-002 item 9). Codes, statuses and retryable
+        # flags mirror ERROR_CATALOGUE; wording reviewed on 4 Dec. Never raised over HTTP
+        # today: a failed run or a bad policy file carries them.
+        "E-LLM-001": ErrorSpec(503, True, "The language model service could not be reached."),
+        "E-LLM-002": ErrorSpec(504, True, "The language model service did not answer in time."),
+        "E-LLM-003": ErrorSpec(500, False, "The configured language model is not installed."),
         "E-LLM-004": ErrorSpec(
-            500, False, "The assistant's response was not in the expected format."
+            500, False, "The language model's answer was not in the expected format."
         ),
-        "E-LLM-005": ErrorSpec(500, False, "This request is over its token budget."),
-        "E-LLM-006": ErrorSpec(500, False, "The assistant returned nothing usable."),
-        "E-LLM-007": ErrorSpec(500, False, "This input is too long for the assistant."),
-        "E-POL-001": ErrorSpec(500, False, "The lending policy file is invalid."),
-        "E-POL-002": ErrorSpec(500, False, "The lending policy file has a duplicate rule id."),
-        "E-POL-003": ErrorSpec(500, False, "The lending policy references an unknown fact."),
-        "E-POL-004": ErrorSpec(500, False, "A policy rule's threshold range is unsatisfiable."),
-        "E-POL-005": ErrorSpec(500, False, "A policy rule's type does not match its operator."),
+        "E-LLM-005": ErrorSpec(500, False, "This step went over its language model token budget."),
+        "E-LLM-006": ErrorSpec(500, False, "The language model returned an empty answer."),
+        "E-LLM-007": ErrorSpec(500, False, "The input is too long for the language model."),
+        "E-POL-001": ErrorSpec(500, False, "The lending policy file is not valid."),
+        "E-POL-002": ErrorSpec(500, False, "The lending policy file uses a rule id twice."),
+        "E-POL-003": ErrorSpec(
+            500, False, "A lending policy rule refers to a fact the system does not know."
+        ),
+        "E-POL-004": ErrorSpec(
+            500, False, "A lending policy rule has a threshold range that no value can meet."
+        ),
+        "E-POL-005": ErrorSpec(
+            500, False, "A lending policy rule uses an operator that does not fit its value type."
+        ),
         "E-POL-006": ErrorSpec(
-            500, False, "A HARD policy rule must fail closed on an unknown fact."
+            500, False, "A hard lending policy rule must fail when its fact is unknown."
         ),
-        "E-POL-007": ErrorSpec(500, False, "The lending policy exceeds a size or count limit."),
-        "E-POL-008": ErrorSpec(500, False, "A policy rule has an invalid section."),
+        "E-POL-007": ErrorSpec(
+            500, False, "The lending policy file is over a size or rule-count limit."
+        ),
+        "E-POL-008": ErrorSpec(500, False, "A lending policy rule names an unknown section."),
     }
 )
 
