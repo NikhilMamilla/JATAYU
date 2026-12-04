@@ -23,6 +23,8 @@ class IngestLimits:
     max_file_bytes: int = 25 * 1024 * 1024
     max_pages: int = 300
     parse_timeout_s: int = 120
+    ocr_page_timeout_s: int = 30
+    """Per-page OCR child timeout (CCR-001 Addendum D.1). Not enforced by any code yet (Week 2 child wrapper)."""
     parse_memory_bytes: int = 2 * 1024**3
     ocr_dpi: int = 300
     ocr_min_confidence: int = 70
