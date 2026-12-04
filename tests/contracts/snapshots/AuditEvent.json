@@ -1,0 +1,176 @@
+{
+  "$defs": {
+    "ActorKind": {
+      "description": "Who performed the audited action.",
+      "enum": [
+        "USER",
+        "SYSTEM"
+      ],
+      "title": "ActorKind",
+      "type": "string"
+    },
+    "AuditAction": {
+      "description": "Every action the audit log may record (CCR-004 item 6 table plus system actions).",
+      "enum": [
+        "AUTH_LOGIN_SUCCEEDED",
+        "AUTH_LOGIN_FAILED",
+        "AUTH_LOCKED_OUT",
+        "AUTH_LOGOUT",
+        "CASE_CREATED",
+        "RUN_STARTED",
+        "RUN_COMPLETED",
+        "RUN_FAILED",
+        "CASE_STATUS_CHANGED",
+        "DOCUMENT_REGISTERED",
+        "LEDGER_DRAFT_CREATED",
+        "OBJECTION_ANSWERED",
+        "DECISION_ACCEPTED",
+        "DECISION_REFUSED",
+        "AUDIT_CHAIN_VERIFIED",
+        "JOB_REQUEUED",
+        "JOB_ABANDONED",
+        "DOCUMENT_REJECTED",
+        "DOCUMENT_UNLOCK_FAILED",
+        "DOCUMENT_INGESTED",
+        "USER_CREATED",
+        "POLICY_RESULTS_REPLACED",
+        "RECORD_REPLACED"
+      ],
+      "title": "AuditAction",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One entry in the append-only, hash-chained audit log. Producer: the store, in the same\ntransaction as the state change it records. Consumer: audit routers, replay/debug.",
+  "properties": {
+    "action": {
+      "$ref": "#/$defs/AuditAction"
+    },
+    "actor_kind": {
+      "$ref": "#/$defs/ActorKind"
+    },
+    "actor_user_id": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Actor User Id"
+    },
+    "at": {
+      "format": "date-time",
+      "title": "At",
+      "type": "string"
+    },
+    "case_id": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Case Id"
+    },
+    "client_ip": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Client Ip"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "hash": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Hash",
+      "type": "string"
+    },
+    "prev_hash": {
+      "anyOf": [
+        {
+          "pattern": "^[0-9a-f]{64}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prev Hash"
+    },
+    "request_id": {
+      "minLength": 1,
+      "title": "Request Id",
+      "type": "string"
+    },
+    "run_no": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Run No"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "seq": {
+      "minimum": 0,
+      "title": "Seq",
+      "type": "integer"
+    },
+    "subject_ref": {
+      "anyOf": [
+        {
+          "maxLength": 64,
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Subject Ref"
+    }
+  },
+  "required": [
+    "seq",
+    "action",
+    "actor_kind",
+    "request_id",
+    "hash",
+    "at"
+  ],
+  "title": "AuditEvent",
+  "type": "object"
+}

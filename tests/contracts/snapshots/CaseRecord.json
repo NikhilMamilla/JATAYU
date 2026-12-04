@@ -1,0 +1,95 @@
+{
+  "$defs": {
+    "CaseStatus": {
+      "description": "Lifecycle status of a case.",
+      "enum": [
+        "DRAFT",
+        "UPLOADED",
+        "QUEUED",
+        "RUNNING",
+        "INTERRUPTED",
+        "NEEDS_DOCS",
+        "AGENT_FAILED",
+        "AWAITING_APPROVAL",
+        "APPROVED",
+        "REJECTED",
+        "SENT_BACK"
+      ],
+      "title": "CaseStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "One case's current read-model state. Producer: the store (`get_status`/`list_cases`).\nConsumer: the API, `ReviewPacket`. `case_version` increments on every state change\n(CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match.\n\n`applicant_name` (CCR-005 item 2, request 5a): a sanitised name, not the raw one \u2014 the\nstore applies the same control/bidi-override stripping principle CCR-001 J1 established\nfor document display names, so a crafted name cannot reorder or hide text on screen.\nMarked `UntrustedText` for that reason even though it is officer-entered, not\ndocument-derived.",
+  "properties": {
+    "applicant_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Applicant Name"
+    },
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "case_version": {
+      "minimum": 1,
+      "title": "Case Version",
+      "type": "integer"
+    },
+    "created_at": {
+      "format": "date-time",
+      "title": "Created At",
+      "type": "string"
+    },
+    "current_run_no": {
+      "anyOf": [
+        {
+          "minimum": 1,
+          "type": "integer"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Current Run No"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/CaseStatus"
+    },
+    "synthetic": {
+      "title": "Synthetic",
+      "type": "boolean"
+    },
+    "updated_at": {
+      "format": "date-time",
+      "title": "Updated At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "status",
+    "case_version",
+    "created_at",
+    "updated_at",
+    "synthetic"
+  ],
+  "title": "CaseRecord",
+  "type": "object"
+}

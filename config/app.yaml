@@ -5,11 +5,27 @@ ingestion:
   max_file_bytes: 26214400           # 25 MB
   max_pages: 300
   parse_timeout_s: 120
+  ocr_page_timeout_s: 30             # per-page OCR child timeout, CCR-001 Addendum D.1 (spike S2)
   parse_memory_bytes: 2147483648     # 2 GB
   ocr_dpi: 300
   ocr_min_confidence: 70             # integer 0-100
   max_password_attempts: 3
   upload_session_ttl_h: 24
+  max_statements_per_case: 6
+  max_txns_per_statement: 20000
+  max_decompressed_stream_bytes: 134217728   # 128 MiB, provisional — amended by spike S1
+                                              # (CCR-001 Addendum B.1): a legit A4 600 dpi RGB
+                                              # page image is 104,410,404 bytes, 0.4% under the
+                                              # old 100 MB cap
+  max_pdf_objects: 200000                    # provisional pending spikes S1/S3 (Addendum B.2:
+                                              # unchanged — a 1 GiB bomb already crashes
+                                              # pypdfium2 under the 2 GiB child limit)
+  scan:                              # hidden-text detector thresholds (CCR-001 Addendum C.2, spike S3)
+    min_text_height_cpt: 250         # glyph height < 2.50 pt -> HIDDEN_TEXT_TINY
+    min_char_width_cpt: 141          # avg char width < 1.41 pt (horizontal squeeze) -> HIDDEN_TEXT_TINY
+    min_contrast_x100: 117           # contrast ratio < 1.17 vs background, incl. same colour -> HIDDEN_TEXT_WHITE
+    covered_min_pct: 28              # >= 28 % of the text bbox under a later opaque shape -> HIDDEN_TEXT_COVERED
+    offpage_margin_cpt: 0            # bbox misses the CropBox grown by this margin -> HIDDEN_TEXT_OFFPAGE
 graph:
   recursion_limit: 60
   max_reroutes_to_fraud: 2
@@ -18,7 +34,45 @@ graph:
   cycle_max_len_deep: 6
   cycle_window_days: 90
   cycle_search_timeout_s: 60
-  reconcile_tolerance_pct: 10
+recon:
+  tolerance_bp: 1000                    # 10 %, replaces graph.reconcile_tolerance_pct
+  unit_anomaly_band_bp: 500             # ratio within 5 % of 100 / 1,000 / 1e5 / 1e7 -> UNIT_ANOMALY
+  round_trip_window_days: 30
+  round_trip_amount_tolerance_bp: 1000
+  round_trip_min_pairs: 2
+  round_trip_min_share_bp: 500          # or total above 5 % of turnover
+  window_dress_last_days: 3
+  window_dress_inflow_share_bp: 4000
+  party_possible_score_bp: 8500
+  cycle_max_ops: 2000000                # deterministic edge-expansion budget; value from spike F2 (1 Dec 2026)
+  cycle_max_cycles: 10000               # value set by spike F2
+  max_graph_nodes: 5000                 # value set by spike F2
+  max_graph_edges: 50000                # value set by spike F2
+  finding_ev_ids_cap: 60
+cashflow:
+  required_months: 12                   # fewer -> PARTIAL
+  bounce_lookback_months: 6
+  emi_min_occurrences: 3
+  emi_day_tolerance_days: 3
+  emi_amount_tolerance_bp: 200
+cam:
+  max_deleted_ratio_pct: 20          # provisional starting value (CCR-002 item 11)
+  max_sentence_chars: 600            # provisional starting value (CCR-002 item 11)
+challenger:
+  near_limit_pct: 10                 # provisional starting value (CCR-002 item 11)
+  # stale_bureau_days intentionally NOT here: POL-BUR-002 in the policy file is the single
+  # source for that limit; the Challenger reads it from the bundle (CCR-002 item 11, decided).
+api:
+  max_json_body_bytes: 1048576      # 1 MB; uploads are the chunked endpoint with its own limits
+  access_token_minutes: 60
+  login_max_failures: 5             # per username+IP
+  login_lockout_minutes: 15
+  page_size_default: 20
+  page_size_max: 100
+  idempotency_ttl_h: 24             # how long a stored idempotent response is replayed
+  bcrypt_cost: 13                   # spike R1 (1 Dec): 374 ms per check; tests use 4
+scoring:
+  bureau_stale_days: 90             # placeholder, synthetic assumption; reviewed with Saket
 agents_timeout_s:
   intake: 600
   cash_flow: 120

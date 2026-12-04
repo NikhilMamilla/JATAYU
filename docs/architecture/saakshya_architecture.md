@@ -34,7 +34,7 @@ Demo: scenarios A (genuine trader), B (circular trading), C (hidden instruction)
 
 ## 4. Architectural risks (highest first)
 R1 Integration big-bang: five parallel streams meeting late. Mitigation: walking skeleton with stub agents by end of Week 1.
-R2 Contract drift between five Claude environments. Mitigation: single owner for `contracts/`, v1.0 freeze, snapshot contract tests, CODEOWNERS.
+R2 Contract drift between five development environments. Mitigation: single owner for `contracts/`, v1.0 freeze, snapshot contract tests, CODEOWNERS.
 R3 Parser realism: we only test on our own generator. Mitigation: canonical-level fixtures first, PDF rendering second, limited layouts, honest "synthetic" labelling.
 R4 Generator and detector written by the same person give flattering metrics. Mitigation: ground truth (generator + labels) owned by Nikhil; fraud detection owned by Sathwik; only the generator side writes labels.
 R5 LangGraph feature uncertainty (gaps 2-3). Mitigation: Week-1 spike; agents are framework-agnostic pure functions.
@@ -176,7 +176,7 @@ D6 Claim-first CAM: code builds Claim objects (claim_code, params, ev_ids, basis
 D7 Decision binding: Decision stores case_version, run_no, proposal_hash, cam_hash; the DB transaction rejects mismatches.
 D8 Objection classes: HARD (policy hard-limit failure, confirmed tampering, failed agent) cannot be answered away, only reject/send back; OVERRIDABLE (e.g. missing GST, stale bureau) can be answered in writing by an officer, counts as cleared, and is printed in the CAM. Any OPEN critical objection blocks approval.
 D8b API / worker / ollama / web split with a durable job table.
-D9 LangGraph kept, but (a) agents are framework-agnostic pure functions, (b) timeouts via our own `run_with_budget` wrapper, (c) Week-1 spike: if `interrupt()` + SqliteSaver + resume-after-kill does not work reliably on the pinned version by Wed 2 Dec, switch to a thin deterministic state machine over our own DB (graph shape unchanged).
+D9 LangGraph kept (ADR 0003, finalized 2 Dec 2026), with four mandatory conditions: (1) checkpoint durability `"sync"` for the worker; (2) every replay-prone business-side-effect write is idempotent at the store boundary, keyed on a stable id — never assumed from checkpoint state; (3) timeouts are ours, not the framework's (`run_with_budget` for sync work, per-node `timeout=` for async nodes only); (4) one active job per `(case_id, run_no)` is enforced by the store's partial unique index. Agents stay framework-agnostic pure functions so the deterministic-state-machine fallback remains available.
 D10 Local login for the PoC (bcrypt users table, signed session token, roles officer/analyst/admin) so the approval role check is real.
 D11 Sequential execution (intake -> cash_flow -> fraud) in the PoC.
 D12 Backups/UPS/restore drills, IndexedDB upload resume, signed audit export: cut first.
@@ -231,11 +231,11 @@ Cut order if behind: backups/UPS -> upload resume -> signed audit export -> LLM 
 
 ## 14. Decisions log
 - 30 Nov 2026, Nikhil approved D1-D14 as recommended, the section 11 ownership, and the instruction that every member uses identical tool versions (D15). All members have Docker installed.
-- Still open: what exactly is judged on 31 Dec and the weekly presentation format; hardware (RAM/GPU) of Nikhil, Hansika and Rishith; whether the scaffold is made by Nikhil via Claude Code (assumed).
+- Still open: what exactly is judged on 31 Dec and the weekly presentation format; hardware (RAM/GPU) of Nikhil, Hansika and Rishith; whether the scaffold is made by Nikhil (assumed).
 
 ## 15. Toolchain baseline (identical on every machine)
 ### 15.1 Rule: nobody runs project code on the host
-The host needs only Docker, Git and an editor. Python, Tesseract, Node, uv, ruff, mypy, pytest and import-linter all run inside the project's dev image. Claude Code may run on the host but executes project commands through `make` targets, which call `docker compose run --rm dev ...`. This is what makes versions identical regardless of Windows/macOS/Linux.
+The host needs only Docker, Git and an editor. Python, Tesseract, Node, uv, ruff, mypy, pytest and import-linter all run inside the project's dev image. Developer tooling may run on the host but executes project commands through `make` targets, which call `docker compose run --rm dev ...`. This is what makes versions identical regardless of Windows/macOS/Linux.
 
 ### 15.2 What pins what
 | Layer | Mechanism | Owner |

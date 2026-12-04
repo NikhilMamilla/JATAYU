@@ -1,0 +1,267 @@
+"""The orchestrator's graph: the W1-09 walking skeleton (ADR 0003/D9: LangGraph kept).
+
+Owner: Nikhil. Allowed imports: contracts, store, llm, kernel, ingestion, agents.
+
+Nodes run in the order architecture.md section 6/7 gives for the agents (Intake, Cash-Flow,
+Fraud, Credit-Risk, Policy, Structuring, Challenger, CAM Writer), each wrapped by `guarded.py`
+so an exception never kills the run. Routing after each node reads only `GraphState`'s typed
+fields (`failed_agent`) — never an agent's free text. A `FAILED` node short-circuits straight to
+`fail_run` (the HARD `AGENT_FAILED` objection, architecture.md line 167); every other outcome
+(`OK`/`FALLBACK`/`INCONCLUSIVE`) continues to the next node. The graph never creates a ledger
+draft and never calls `finalize_decision` — it stops at `reach_human_gate` (`AWAITING_APPROVAL`)
+and returns.
+
+No checkpointer is wired here: this build's test list (W1-09 brief) has no mid-graph pause and
+resume across a crash — only across the JOB queue, which already requeues from the top on a
+crash (jobs.sweep_abandoned, idempotent writes make replaying safe, D9 condition 2). Wiring a
+real `SqliteSaver` for a future interrupt()-based human loop (ADR 0003's still-open items) is
+explicitly deferred, not fabricated as done — see `STATUS.md`.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import itertools
+import sqlite3
+from collections.abc import Callable
+from typing import Any, cast
+
+from langgraph.graph import END, START, StateGraph
+from langgraph.graph.state import CompiledStateGraph
+
+from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
+from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.ports import Clock
+from saakshya.contracts.state import CaseState
+from saakshya.orchestrator import guarded, registry
+from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
+from saakshya.orchestrator.state import GraphState
+from saakshya.store import lifecycle
+from saakshya.store.agent_writer import StoreAgentWriter
+from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.repos.evidence import StoreEvidenceResolver
+
+NODE_ORDER: tuple[AgentName, ...] = (
+    AgentName.INTAKE,
+    AgentName.CASH_FLOW,
+    AgentName.FRAUD,
+    AgentName.CREDIT_RISK,
+    AgentName.POLICY,
+    AgentName.STRUCTURING,
+    AgentName.CHALLENGER,
+    AgentName.CAM_WRITER,
+)
+"""architecture.md section 6/7's agent order (the non-agent steps — objection gate, claim
+builder, ledger draft, officer decision — are not graph nodes in this build)."""
+
+NODE_RUN_FAILED = "run_failed"
+NODE_HUMAN_GATE = "human_gate"
+
+_DEFAULT_AGENT_TIMEOUT_S = 30
+"""Fallback when `config/app.yaml`'s `agents_timeout_s` has no entry for an agent (it is
+missing `challenger` as of this session — a real gap, not invented away)."""
+
+PROVISIONAL_POLICY_HASH = hashlib.sha256(b"saakshya-no-policy-bundle-yet-v0").hexdigest()
+"""Placeholder for `AgentInput.policy_hash`/`CaseState.policy_hash` (both required, no `?`,
+DECISIONS_LOG 2026-12-01 entry 25) until Saket's `kernel/policy` + `config/policy/` exist to
+pin a real bundle hash. The `runs.policy_hash` DB column stores exactly this value for now
+(`lifecycle.begin_run`) — never confused with a real pinned policy, and trivially replaced by
+whatever the real Policy node computes once it exists, with no other code changing."""
+
+
+def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
+    return agents_timeout_s.get(agent.value, _DEFAULT_AGENT_TIMEOUT_S)
+
+
+def _make_agent_node(
+    agent: AgentName,
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    case_id: str,
+    run_no: int,
+    policy_hash: str,
+    correlation_id: str,
+    agents_timeout_s: dict[str, int],
+) -> Callable[[GraphState], dict[str, Any]]:
+    def _node(state: GraphState) -> dict[str, Any]:
+        resolver = StoreEvidenceResolver(conn)
+        writer = StoreAgentWriter(
+            conn, clock, resolver, case_id=case_id, run_no=run_no, agent=agent
+        )
+        reader = StoreCaseReader(conn, case_id=case_id, run_no=run_no)
+        ctx = AgentContext(
+            case=reader,
+            out=writer,
+            clock=clock,
+            budget=Budget(
+                max_tokens=0, max_llm_calls=0, max_wall_s=_node_timeout_s(agent, agents_timeout_s)
+            ),
+            llm=None,
+            resolver=resolver,
+            formulas=NotWiredFormulaPort(),
+            policy=NotWiredPolicyEnginePort(),
+        )
+        inp = AgentInput(
+            case_id=case_id,
+            run_id=state["run_id"],
+            run_no=run_no,
+            agent=agent,
+            correlation_id=correlation_id,
+            policy_hash=policy_hash,
+            budget=ctx.budget,
+            attempt=1,
+        )
+        output = guarded.call_agent(registry.resolve(agent), ctx, inp)
+        agent_status = dict(state.get("agent_status", {}))
+        agent_status[agent.value] = {
+            "status": output.status.value,
+            "missing": output.missing,
+            "errors": output.errors,
+        }
+        update: dict[str, Any] = {"agent_status": agent_status}
+        if output.status == AgentStatus.FAILED:
+            update["failed_agent"] = agent.value
+        return update
+
+    return _node
+
+
+def _run_failed_node(
+    conn: sqlite3.Connection, clock: Clock, *, case_id: str, run_no: int, correlation_id: str
+) -> Callable[[GraphState], dict[str, Any]]:
+    def _node(state: GraphState) -> dict[str, Any]:
+        failed = state["failed_agent"]
+        assert failed is not None  # only reached via the "failed" routing branch
+        lifecycle.fail_run(
+            conn, clock, case_id, run_no, failed_agent=AgentName(failed), request_id=correlation_id
+        )
+        return {"terminal_node": NODE_RUN_FAILED}
+
+    return _node
+
+
+def _human_gate_node(
+    conn: sqlite3.Connection, clock: Clock, *, case_id: str, run_no: int, correlation_id: str
+) -> Callable[[GraphState], dict[str, Any]]:
+    def _node(state: GraphState) -> dict[str, Any]:
+        del state
+        lifecycle.reach_human_gate(conn, clock, case_id, run_no, request_id=correlation_id)
+        return {"terminal_node": NODE_HUMAN_GATE}
+
+    return _node
+
+
+def _route_after(next_node: str) -> Callable[[GraphState], str]:
+    def _route(state: GraphState) -> str:
+        return NODE_RUN_FAILED if state.get("failed_agent") else next_node
+
+    return _route
+
+
+def build_graph(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    case_id: str,
+    run_no: int,
+    policy_hash: str,
+    correlation_id: str,
+    agents_timeout_s: dict[str, int] | None = None,
+) -> CompiledStateGraph[GraphState, None, GraphState, GraphState]:
+    """Compile one graph for this `(case_id, run_no)`. Cheap to call per run: nodes close over
+    the real connection/clock, never over mutable module state."""
+    timeouts = agents_timeout_s or {}
+    builder = StateGraph(GraphState)
+    for agent in NODE_ORDER:
+        builder.add_node(
+            agent.value,
+            _make_agent_node(
+                agent,
+                conn,
+                clock,
+                case_id=case_id,
+                run_no=run_no,
+                policy_hash=policy_hash,
+                correlation_id=correlation_id,
+                agents_timeout_s=timeouts,
+            ),
+        )  # type: ignore[call-overload]  # langgraph's add_node overloads don't match a plain Callable cleanly
+    builder.add_node(
+        NODE_RUN_FAILED,
+        _run_failed_node(
+            conn, clock, case_id=case_id, run_no=run_no, correlation_id=correlation_id
+        ),
+    )  # type: ignore[call-overload]
+    builder.add_node(
+        NODE_HUMAN_GATE,
+        _human_gate_node(
+            conn, clock, case_id=case_id, run_no=run_no, correlation_id=correlation_id
+        ),
+    )  # type: ignore[call-overload]
+
+    builder.add_edge(START, NODE_ORDER[0].value)
+    for current, nxt in itertools.pairwise(NODE_ORDER):
+        builder.add_conditional_edges(
+            current.value,
+            _route_after(nxt.value),
+            {nxt.value: nxt.value, NODE_RUN_FAILED: NODE_RUN_FAILED},
+        )
+    builder.add_conditional_edges(
+        NODE_ORDER[-1].value,
+        _route_after(NODE_HUMAN_GATE),
+        {NODE_HUMAN_GATE: NODE_HUMAN_GATE, NODE_RUN_FAILED: NODE_RUN_FAILED},
+    )
+    builder.add_edge(NODE_RUN_FAILED, END)
+    builder.add_edge(NODE_HUMAN_GATE, END)
+    return builder.compile()
+
+
+def run_once(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    *,
+    case_id: str,
+    run_no: int,
+    run_id: str,
+    correlation_id: str,
+    agents_timeout_s: dict[str, int] | None = None,
+) -> CaseState:
+    """Pin the run's policy hash, run the compiled graph to completion, and return the final
+    `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft."""
+    lifecycle.begin_run(
+        conn, clock, case_id, run_no, policy_hash=PROVISIONAL_POLICY_HASH, request_id=correlation_id
+    )
+    graph = build_graph(
+        conn,
+        clock,
+        case_id=case_id,
+        run_no=run_no,
+        policy_hash=PROVISIONAL_POLICY_HASH,
+        correlation_id=correlation_id,
+        agents_timeout_s=agents_timeout_s,
+    )
+    initial: GraphState = {
+        "case_id": case_id,
+        "run_id": run_id,
+        "run_no": run_no,
+        "policy_hash": PROVISIONAL_POLICY_HASH,
+        "agent_status": {},
+        "failed_agent": None,
+    }
+    final = cast(GraphState, graph.invoke(initial))
+    case = lifecycle.get_status(conn, case_id)
+    assert case is not None
+    errors = tuple(
+        error for result in final.get("agent_status", {}).values() for error in result["errors"]
+    )
+    return CaseState(
+        case_id=case_id,
+        run_id=run_id,
+        run_no=run_no,
+        status=case.status,
+        current_node=final.get("terminal_node", NODE_ORDER[0].value),
+        challenger_rounds=0,
+        policy_hash=PROVISIONAL_POLICY_HASH,
+        errors=errors,
+    )

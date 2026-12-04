@@ -1,0 +1,29 @@
+{
+  "additionalProperties": false,
+  "description": "Whether the case is currently blocked from a decision, and why.",
+  "properties": {
+    "blocked": {
+      "title": "Blocked",
+      "type": "boolean"
+    },
+    "blocking_objection_ids": {
+      "default": [],
+      "items": {
+        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+        "type": "string"
+      },
+      "title": "Blocking Objection Ids",
+      "type": "array"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "blocked"
+  ],
+  "title": "BlockingSummary",
+  "type": "object"
+}

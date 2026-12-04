@@ -1,0 +1,38 @@
+{
+  "$defs": {
+    "RiskGrade": {
+      "description": "Ordered best to worst; `INCONCLUSIVE` is not a grade.",
+      "enum": [
+        "A",
+        "B",
+        "C",
+        "D",
+        "E",
+        "INCONCLUSIVE"
+      ],
+      "title": "RiskGrade",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Rate by risk grade, A to E, all five required (CCR-002 item 3).",
+  "properties": {
+    "rate_bps": {
+      "additionalProperties": {
+        "type": "integer"
+      },
+      "maxProperties": 5,
+      "minProperties": 5,
+      "propertyNames": {
+        "$ref": "#/$defs/RiskGrade"
+      },
+      "title": "Rate Bps",
+      "type": "object"
+    }
+  },
+  "required": [
+    "rate_bps"
+  ],
+  "title": "PolicyPricing",
+  "type": "object"
+}

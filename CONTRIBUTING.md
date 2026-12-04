@@ -11,7 +11,8 @@
 8. Never commit real customer data, secrets, models or `.env`.
 
 ## Branches
-`feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam`, `feat/rishith-api-ui-risk`.
+Every branch is named `<type>/<your-name>-<topic>`, where type is feat, fix, docs or chore. Create it from the current `integration` (`git checkout integration && git pull`, then `git checkout -b ...`), give it one topic, and open a PR with base `integration`.
+The five old branches `feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam` and `feat/rishith-api-ui-risk` are retired as starting points: they are 5 to 193 commits behind `integration` (4 Dec 2026), they stay on GitHub, and nobody deletes them.
 Merges go branch -> `integration` (PR, CI green) -> `main` (Nikhil only).
 
 ## Commits

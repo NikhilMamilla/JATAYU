@@ -1,0 +1,109 @@
+{
+  "additionalProperties": false,
+  "description": "master.md 7.2 #7 (`case_id`/`doc_id`) plus the PROVISIONAL fields from CCR-004 decisions\nB8. Producer: ingestion (Udyam parser).",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "date_of_incorporation": {
+      "anyOf": [
+        {
+          "format": "date",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Date Of Incorporation"
+    },
+    "doc_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Doc Id",
+      "type": "string"
+    },
+    "enterprise_class": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Enterprise Class"
+    },
+    "field_ev_ids": {
+      "additionalProperties": {
+        "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+        "type": "string"
+      },
+      "title": "Field Ev Ids",
+      "type": "object"
+    },
+    "name": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Name"
+    },
+    "nic_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Nic Code"
+    },
+    "pan": {
+      "anyOf": [
+        {
+          "pattern": "^[A-Z]{5}\\d{4}[A-Z]$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Pan"
+    },
+    "registration_number": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Registration Number"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "case_id",
+    "doc_id"
+  ],
+  "title": "UdyamRecord",
+  "type": "object"
+}

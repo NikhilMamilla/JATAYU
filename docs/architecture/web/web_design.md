@@ -1,0 +1,100 @@
+# Saakshya web UI design note (v1, Tue 1 Dec 2026)
+Owner: Rishith. Code: `web/`. The UI is what the credit officer and the judges see; it must never make an unsafe action easy,
+and it must show the officer exactly what they are approving. **The server decides; the UI never relies on its own checks.**
+
+## 1. Screens and navigation
+```
+/login ──(signed in)──> /cases ──(click a case)──> /cases/:caseId ──(Week 2/3)──> decision panel on the same page
+   ^                       |                            |
+   └──── sign out / session expired (E-AUTH-002/004) ───┘
+```
+| # | Screen | Week 1 (built) | Later |
+|---|---|---|---|
+| 1 | **Login** | username/password form, error with code, redirect back to where the user was going | - |
+| 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | upload control (Week 2, Hansika's endpoint), status filter, paging controls |
+| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence placeholder panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
+| 3 | **Evidence and CAM viewer** | placeholder panel opened from an evidence chip | Week 2: real evidence excerpts (Hansika); full CAM view |
+| 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
+Always visible on every screen: the **synthetic-data banner** ("SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes
+every decision.") and the footer line showing whether the API is reachable (proves the proxy path at checkpoint 1).
+Cut order if short of time: polish, audit viewer, evidence side panel. **Never cut**: upload/status, CAM view, approve/reject.
+
+## 2. State management
+Plain React state and context only (no Redux or other state library). `AuthContext` holds the session and the single `ApiClient`;
+pages fetch their own data in `useEffect` with an `active` flag so a late answer for a page the user left is ignored.
+Every page has explicit `loading`, `error` and `ready` states (a discriminated union), so an error can never look like an empty list.
+
+## 3. Token handling (decision)
+**Decision:** the token is held in memory and mirrored to `sessionStorage` (key `saakshya.session`, with its expiry) so a page refresh
+keeps the session for that tab only; it is never put in a URL, `localStorage` or a cookie, and it is dropped on sign-out, on expiry,
+and on any `E-AUTH-002`/`E-AUTH-004` from the API.
+**Trade-off understood:** any script running in the page could read `sessionStorage` (XSS). Mitigations: no third-party scripts,
+fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere); document text treated as untrusted; a strict
+`Content-Security-Policy` when the UI is served statically (PLANNED; Vite dev mode needs inline scripts for hot reload).
+**Stage 3 alternative:** an httpOnly, SameSite=Strict cookie set by the API, plus CSRF protection.
+
+## 4. Error handling pattern
+- `ApiClient` turns every failure into one `ApiError` (`code`, `status`, `retryable`, `requestId`, `details`).
+- `web/src/errors.ts` maps every code to a friendly sentence. The API's codes come from the **generated enum**, and the table is a
+  `Record<code, string>`, so the TypeScript build fails if the API adds a code without a message.
+- The officer always sees the friendly message **and** the code and request id (for support), in an `role="alert"` region.
+- Two client-only codes: `E-NET-001` (API unreachable) and `E-NET-002` (unexpected answer, e.g. a proxy error page).
+- The client **never retries** automatically. A retry is a user action and, for writes, reuses the same idempotency key.
+
+## 5. Decision screen rules (to build in Week 2/3; written now so Week 2 is wiring, not design)
+1. Show the four **binding values** the decision will carry: `case_version`, `run_no`, and short forms of `proposal_hash` and
+   `cam_hash` (first 8 and last 4 hex characters), exactly as in the review packet the officer is looking at.
+2. List **every objection** with its class (HARD / OVERRIDABLE), severity and status, as words (colour is never the only signal).
+3. For each **OPEN OVERRIDABLE** objection show a required text box (at least 10 characters) and an "Answer objection" button.
+   HARD objections show no answer box and the text "Can only lead to reject or send back".
+4. **Disable "Approve for sanction" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
+   its error is shown (E-DEC-002 with the counts).
+5. **One idempotency key per decision attempt** (`useIdempotencyKey`): generated when the officer opens the decision panel, reused
+   on every retry of that attempt (network error, timeout), replaced only after a success or when the officer starts over.
+6. **Single submit** (`SubmitOnceButton`, R-UI-02): the button disables on the first click until the request settles.
+7. After **E-DEC-001** (stale): automatically reload the review packet, show what changed (which of the four values, using the
+   error's `details.fields`), reset the idempotency key, and ask the officer to review again. Never resubmit automatically.
+8. Reject and Send back require a written reason (the server also enforces it). **Approve also requires a reason when
+   any OVERRIDABLE objection on the case was answered** (contracts 0.2.2, E-DEC-007); a failing or unknown HARD policy
+   rule makes approval impossible (E-DEC-006), so the screen offers only Reject / Send back and says why.
+9. Wording: "Approve for sanction", "Reject", "Send back", and "Sanction (draft)" for the result. **Never** any word that suggests
+   moving money (a web test scans `web/src` for it, T-UI-14).
+10. **Provenance:** every CAM sentence shows its evidence chips (`ev:...`); clicking opens the evidence view (placeholder in Week 1,
+    Hansika's endpoint in Week 2). Sentences deleted for insufficient evidence are shown as such, not hidden.
+11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
+12. The officer's identity is never sent: the API takes it from the token.
+
+## 6. Accessibility basics (built; not yet checked with a screen reader or a contrast tool)
+Semantic headings per page; every input has a `<label>`; visible focus ring (`:focus-visible`, 3 px); status chips carry words, not
+just colour; text/background contrast from a dark-on-light palette; `aria-live` regions for loading, errors and the API status;
+tables use `<caption>` and `scope="col"`; everything is reachable with the keyboard (native links and buttons only).
+
+## 7. Money
+`formatInr(paise)` is the only formatter: integer paise (string, safe number or bigint) to `₹12,34,567.89` with Indian grouping;
+it throws on anything that is not an integer, so a float can never be silently rounded (T-UI-01, 27 cases). The UI computes no
+financial figure.
+
+## 8. Dev setup (decided by spike R2)
+Vite listens on `0.0.0.0:5173` in the container (published to `127.0.0.1:5173`) and proxies `/api` to `VITE_API_PROXY_TARGET`
+(`http://api:8000` in compose). File watching works through the bind mount **without polling** when the repo lives on the WSL2 Linux
+filesystem; `VITE_USE_POLLING=1` is the switch for machines where it does not (e.g. a repo under `/mnt/c`). API types are generated
+from the API's OpenAPI snapshot (`npm run gen:api`, spike R3). `npm run build` (review note R-2) type-checks and writes `web/dist/`
+(git-ignored; checked 1 Dec: 32 modules, 273 kB JS); serving a static build is not part of Week 1.
+
+## 9. Tests (vitest, `npm run test`)
+T-UI-01 formatInr table; T-UI-02 error table complete; T-UI-03..08 client (token header only, envelope mapping, sign-out on expired
+session, network/non-envelope errors, never retries, same-origin paths only); T-UI-09 protected routes and stored session;
+T-UI-10 idempotency key reuse; T-UI-11 single submit; T-UI-12 untrusted text; T-UI-13 login page; T-UI-14 no disbursal wording;
+T-UI-15 OCR confidence wording (section 10).
+
+## 10. OCR confidence wording (decision, Fri 4 Dec 2026)
+**Decision:** the `LOW_OCR_CONFIDENCE` finding's params are shown as plain facts, "Lowest page confidence: 74%" and "Pages flagged
+for review: 2", followed by one neutral sentence: "A page can also be flagged when its dates or balances do not add up, whatever
+its confidence." No label, tooltip or test name compares `min_confidence_pct` with a threshold ("below threshold", "too low" and
+the like are not used). The wording lives in one function, `web/src/lib/ocrConfidence.ts`; T-UI-15 pins it and rejects
+comparison words.
+**Reason:** CCR-001 Addendum D.2 (decided 4 Dec, option (a), no contract change): a page flagged by the date or balance check is
+counted in `pages_low` even when its OCR confidence is 70 or higher, so `min_confidence_pct` can be 70 or more while `pages_low`
+is greater than zero. "Below threshold" next to it would then be false.
+**Status:** the function and its test are built; no screen shows these values yet. The API's finding view carries no params today,
+and the upload and evidence screens are PLANNED (Week 2). When a screen shows them, it uses this function.

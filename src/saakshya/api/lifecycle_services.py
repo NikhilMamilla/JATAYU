@@ -1,0 +1,577 @@
+"""The real `Services`: an adapter over Nikhil's store (`store.lifecycle` and its read repositories).
+
+Owner: Rishith.
+- Every state change goes through a `store.lifecycle` function, which writes its own audit event in the same
+  transaction. The approval invariant is `store.decisions.finalize_decision` (via `lifecycle.submit_decision`);
+  nothing here re-implements it. Its typed refusals pass through untouched; `routers/decisions.py` maps them.
+- The API never runs agents: `start_run` only enqueues a job for the worker (`store.jobs`).
+- The checks in this file (case exists, run-startable status, objection belongs to the case) are conveniences
+  that give a precise error code before the store is called. They are never the only layer.
+- One SQLite connection per thread (`sqlite3` connections must not cross threads; `store/db.py`). The schema is
+  migrated once, when the services are created.
+- Gaps in what the store exposes today are listed as request #5 in docs/architecture/api/REQUESTS_TO_NIKHIL.md
+  (filtered/counted case and audit lists, a status history read). Until they land, the affected view fields are
+  null or computed here by paging through the store, and that is said where it happens. Users are created through
+  `store.lifecycle.create_user` (5c, landed 0.2.3); the applicant name is read from `CaseRecord.applicant_name`
+  (5a, landed contracts 0.2.5); `start_run`'s state guard is `store.lifecycle.RunNotStartableError` (5d, landed).
+"""
+
+from __future__ import annotations
+
+import secrets
+import sqlite3
+import threading
+from collections.abc import Iterator
+from typing import Final
+
+from pydantic import ValidationError
+
+from saakshya.api.auth import PasswordHasher
+from saakshya.api.deps import (
+    DECISION_STATUS,
+    RUN_STARTABLE,
+    AuditEntry,
+    AuthenticatedUser,
+    Clock,
+    UserRecord,
+)
+from saakshya.api.errors import ApiError
+from saakshya.api.schemas import (
+    AuditAction,
+    AuditEventView,
+    AuditVerifyResponse,
+    BlockerClass,
+    BlockingSummary,
+    CamSentenceView,
+    CamView,
+    CaseDetail,
+    CaseStatus,
+    CaseSummary,
+    CreateCaseRequest,
+    DecisionRequestBody,
+    DecisionView,
+    FindingView,
+    LoanProposalView,
+    MetricView,
+    ObjectionStatus,
+    ObjectionView,
+    PolicyOutcome,
+    PolicyResultView,
+    ProposalScenario,
+    ReviewPacket,
+    Role,
+    RunStarted,
+    Severity,
+    StatusChange,
+)
+from saakshya.contracts.audit import ActorKind, AuditEvent
+from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.decision import Decision, DecisionRequest
+from saakshya.contracts.findings import Finding
+from saakshya.contracts.metrics import Metric
+from saakshya.contracts.objections import Objection
+from saakshya.contracts.policy import PolicyResult
+from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
+from saakshya.contracts.review import objection_blocks_approval
+from saakshya.store import db, lifecycle
+from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.repos import audit_log, users
+
+_PAGE: Final = 500
+"""Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
+_AUDIT_SCAN_MAX: Final = 10_000
+"""Upper bound on audit events scanned for one filtered list (request #5: list_audit with action/offset/count)."""
+
+
+class LifecycleServices:
+    """`Services` over the store on one SQLite file. Thread-safe: one connection per thread."""
+
+    def __init__(
+        self,
+        database_path: str,
+        clock: Clock,
+        *,
+        max_job_attempts: int = 5,
+        synthetic_cases: bool = True,
+    ) -> None:
+        """Opens (and migrates) the database. `synthetic_cases`: cases created through the API are marked
+        synthetic; this PoC handles synthetic data only."""
+        self._path = database_path
+        self._clock = clock
+        self._max_job_attempts = max_job_attempts
+        self._synthetic_cases = synthetic_cases
+        self._local = threading.local()
+        self._local.conn = db.connect_and_migrate(database_path)
+
+    # ------------------------------------------------------------ plumbing
+    def _conn(self) -> sqlite3.Connection:
+        conn: sqlite3.Connection | None = getattr(self._local, "conn", None)
+        if conn is None:
+            conn = db.connect(self._path)
+            self._local.conn = conn
+        return conn
+
+    def is_ready(self) -> bool:
+        try:
+            self._conn().execute("SELECT 1").fetchone()
+        except sqlite3.Error:
+            return False
+        return True
+
+    # ------------------------------------------------------------ users and auth audit
+    def get_user_by_username(self, username: str) -> UserRecord | None:
+        stored = users.get_by_username(self._conn(), username.casefold())
+        return None if stored is None else _user_record(stored)
+
+    def get_user_by_id(self, user_id: str) -> UserRecord | None:
+        stored = users.get_by_id(self._conn(), user_id)
+        return None if stored is None else _user_record(stored)
+
+    def create_user(
+        self,
+        *,
+        username: str,
+        role: Role,
+        password_hash: bytes,
+        created_by: str | None,
+        request_id: str,
+    ) -> str:
+        """Create a user through `store.lifecycle.create_user` (request 5c), which writes USER_CREATED in the same
+        transaction and never records the hash. Returns the store's new user id. `created_by` is None only for the
+        very first user (bootstrap). Used by DEV ONLY seeding and tests; the admin user screen is not built yet.
+
+        Errors: a taken username -> E-API-009 (request #8, accepted in CCR-005 item 5, contracts 0.2.5);
+        `created_by` missing after the first user is a caller bug -> E-SYS-001."""
+        try:
+            return lifecycle.create_user(
+                self._conn(),
+                self._clock,
+                username=username.casefold(),
+                password_hash=password_hash.decode("ascii"),
+                role=role,
+                created_by=created_by,
+                request_id=request_id,
+            )
+        except lifecycle.DuplicateUsernameError as exc:
+            raise ApiError("E-API-009") from exc
+        except lifecycle.CreatedByRequiredError as exc:
+            raise ApiError("E-SYS-001") from exc
+
+    def record_audit(self, entry: AuditEntry) -> None:
+        """Login, logout and verification events: the store's `audit_auth_event`."""
+        lifecycle.audit_auth_event(
+            self._conn(),
+            self._clock,
+            action=entry.action,
+            actor_kind=ActorKind.USER if entry.actor_user_id else ActorKind.SYSTEM,
+            actor_user_id=entry.actor_user_id,
+            subject_ref=entry.subject_ref,
+            request_id=entry.request_id,
+            error_code=entry.error_code,
+        )
+
+    # ------------------------------------------------------------ cases (reads)
+    def list_cases(
+        self, status: CaseStatus | None, offset: int, limit: int
+    ) -> tuple[list[CaseSummary], int]:
+        """The store lists without a status filter or a total, so the adapter pages through it (request #5)."""
+        conn = self._conn()
+        matching = [r for r in self._all_cases(conn) if status is None or r.status == status]
+        page = matching[offset : offset + limit]
+        return [self._summary(conn, r) for r in page], len(matching)
+
+    def get_case(self, case_id: str) -> CaseDetail | None:
+        conn = self._conn()
+        record = lifecycle.get_status(conn, case_id)
+        return None if record is None else self._detail(conn, record)
+
+    def get_review_packet(self, case_id: str) -> ReviewPacket | None:
+        packet = lifecycle.get_review_packet(self._conn(), case_id)
+        return None if packet is None else _packet_view(packet)
+
+    # ------------------------------------------------------------ cases (writes; the store audits)
+    def create_case(
+        self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
+    ) -> CaseDetail:
+        conn = self._conn()
+        record = lifecycle.create_case(
+            conn,
+            self._clock,
+            applicant_name=request.applicant_label,
+            created_by=actor.user_id,
+            synthetic=self._synthetic_cases,
+            request_id=request_id,
+        )
+        return self._detail(conn, record)
+
+    def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
+        """Enqueues a job; the worker runs the agents. The pre-check below is only a precise
+        error before the store is touched; `store.lifecycle.start_run`'s own transaction-scoped
+        `RunNotStartableError` (request 5d) is what actually closes the race between two
+        concurrent calls."""
+        conn = self._conn()
+        current = lifecycle.get_status(conn, case_id)
+        if current is None:
+            raise ApiError("E-API-005")
+        if current.status not in RUN_STARTABLE:
+            raise ApiError("E-API-008", {"status": current.status.value})
+        try:
+            record = lifecycle.start_run(
+                conn,
+                self._clock,
+                case_id,
+                request_id=request_id,
+                actor_user_id=actor.user_id,
+                max_job_attempts=self._max_job_attempts,
+            )
+        except lifecycle.RunNotStartableError as exc:  # another call moved the case first
+            latest = lifecycle.get_status(conn, case_id)
+            status = current.status if latest is None else latest.status
+            raise ApiError("E-API-008", {"status": status.value}) from exc
+        except ValueError as exc:  # the case vanished between the check and the transaction
+            raise ApiError("E-API-005") from exc
+        if record.current_run_no is None:  # pragma: no cover - start_run always sets it
+            raise RuntimeError("start_run returned a case without a current run")
+        return RunStarted(
+            case_id=record.case_id,
+            run_no=record.current_run_no,
+            status=record.status,
+            case_version=record.case_version,
+        )
+
+    def answer_objection(
+        self,
+        actor: AuthenticatedUser,
+        case_id: str,
+        objection_id: str,
+        answer_text: str,
+        request_id: str,
+    ) -> ObjectionView:
+        """`lifecycle.answer_objection` takes only the objection id, so the adapter first checks that the
+        objection belongs to this case's current run (no answering another case's objection by id)."""
+        conn = self._conn()
+        case = lifecycle.get_status(conn, case_id)
+        if case is None:
+            raise ApiError("E-API-005")
+        if case.status != CaseStatus.AWAITING_APPROVAL or case.current_run_no is None:
+            raise ApiError("E-API-008", {"status": case.status.value})
+        reader = StoreCaseReader(conn, case_id=case_id, run_no=case.current_run_no)
+        objection = next((o for o in reader.objections() if o.objection_id == objection_id), None)
+        if objection is None:
+            raise ApiError("E-API-005")
+        if (
+            objection.blocker_class != BlockerClass.OVERRIDABLE
+            or objection.status != ObjectionStatus.OPEN
+        ):
+            raise ApiError(
+                "E-DEC-005",
+                {
+                    "blocker_class": objection.blocker_class.value,
+                    "status": objection.status.value,
+                },
+            )
+        try:
+            updated = lifecycle.answer_objection(
+                conn,
+                self._clock,
+                objection_id=objection_id,
+                answer_text=answer_text,
+                answered_by=actor.user_id,
+                request_id=request_id,
+            )
+        except ValueError as exc:  # the store refuses HARD objections itself
+            raise ApiError("E-DEC-005") from exc
+        return _objection_view(updated)
+
+    # ------------------------------------------------------------ decisions
+    def submit_decision(
+        self,
+        actor: AuthenticatedUser,
+        case_id: str,
+        body: DecisionRequestBody,
+        idempotency_key: str,
+        request_id: str,
+    ) -> DecisionView:
+        """Builds the contract `DecisionRequest` (no user field: the actor comes from the token) and calls
+        `lifecycle.submit_decision`. Store refusals (`store.decisions.*Error`) are NOT caught here."""
+        conn = self._conn()
+        if lifecycle.get_status(conn, case_id) is None:
+            raise ApiError("E-API-005")
+        try:
+            request = DecisionRequest(
+                case_id=case_id,
+                kind=body.kind,
+                case_version=body.case_version,
+                run_no=body.run_no,
+                proposal_hash=body.proposal_hash,
+                cam_hash=body.cam_hash,
+                reason_text=body.reason_text or None,
+                idempotency_key=idempotency_key,
+            )
+        except ValidationError as exc:
+            raise ApiError("E-API-002", {"fields": "body.reason_text"}) from exc
+        decision = lifecycle.submit_decision(
+            conn, self._clock, request, actor.user_id, request_id=request_id
+        )
+        return _decision_view(decision)
+
+    # ------------------------------------------------------------ audit
+    def list_audit(
+        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+    ) -> tuple[list[AuditEventView], int]:
+        """Newest first. The store has no action filter, offset or count, so the adapter filters the newest
+        `_AUDIT_SCAN_MAX` events itself (request #5)."""
+        events = lifecycle.list_audit(self._conn(), case_id, limit=_AUDIT_SCAN_MAX)
+        matching = [e for e in events if action is None or e.action == action]
+        return [_audit_view(e) for e in matching[offset : offset + limit]], len(matching)
+
+    def verify_audit_chain(self) -> AuditVerifyResponse:
+        conn = self._conn()
+        broken = lifecycle.verify_audit_chain(conn)
+        if broken is not None:
+            return AuditVerifyResponse(ok=False, events_checked=broken, first_broken_seq=broken)
+        return AuditVerifyResponse(ok=True, events_checked=len(audit_log.all_rows_in_order(conn)))
+
+    # ------------------------------------------------------------ view building
+    @staticmethod
+    def _all_cases(conn: sqlite3.Connection) -> Iterator[CaseRecord]:
+        offset = 0
+        while True:
+            batch = lifecycle.list_cases(conn, limit=_PAGE, offset=offset)
+            yield from batch
+            if len(batch) < _PAGE:
+                return
+            offset += _PAGE
+
+    @staticmethod
+    def _requested_amount(conn: sqlite3.Connection, record: CaseRecord) -> int | None:
+        """From the parsed loan application of the current run, when one exists."""
+        if record.current_run_no is None:
+            return None
+        reader = StoreCaseReader(conn, case_id=record.case_id, run_no=record.current_run_no)
+        applications = reader.loan_applications()
+        return applications[0].requested_amount_paise if applications else None
+
+    def _summary(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseSummary:
+        return CaseSummary(
+            case_id=record.case_id,
+            applicant_label=record.applicant_name,  # request 5a, CCR-005 item 2
+            status=record.status,
+            case_version=record.case_version,
+            current_run_no=record.current_run_no,
+            requested_amount_paise=self._requested_amount(conn, record),
+            updated_at=record.updated_at,
+            synthetic=record.synthetic,
+        )
+
+    def _detail(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseDetail:
+        """`created_by` comes from the case's CASE_CREATED audit event. The store keeps no status history
+        (request #5): the history shows creation (always DRAFT) and the current status only."""
+        events = lifecycle.list_audit(conn, record.case_id, limit=_AUDIT_SCAN_MAX)
+        created = next((e for e in events if e.action == AuditAction.CASE_CREATED), None)
+        history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
+        if record.status != CaseStatus.DRAFT:
+            history.append(StatusChange(status=record.status, at=record.updated_at))
+        return CaseDetail(
+            **self._summary(conn, record).model_dump(),
+            created_at=record.created_at,
+            created_by=None if created is None else created.actor_user_id,
+            status_history=history,
+        )
+
+
+# ---------------------------------------------------------------- contract record -> API view
+def _user_record(stored: users.StoredUser) -> UserRecord:
+    return UserRecord(
+        user_id=stored.user_id,
+        username=stored.username,
+        role=stored.role,
+        password_hash=stored.password_hash.encode("ascii"),
+        disabled=not stored.active,
+    )
+
+
+def _objection_view(o: Objection) -> ObjectionView:
+    return ObjectionView(
+        objection_id=o.objection_id,
+        code=o.code,
+        severity=o.severity,
+        blocker_class=o.blocker_class,
+        status=o.status,
+        owner_agent=o.owner_agent.value,
+        raised_by=o.raised_by.value,
+        text=o.summary,
+        ev_ids=list(o.ev_ids),
+        answer_text=o.answer_text,
+        answered_by=o.answered_by,
+        answered_at=o.answered_at,
+    )
+
+
+def _policy_view(r: PolicyResult) -> PolicyResultView:
+    return PolicyResultView(
+        rule_id=r.rule_id,
+        rule_kind=r.kind.value,  # RuleKind values are HARD / SOFT
+        outcome=PolicyOutcome(r.outcome),
+        observed_text=r.value_shown,
+        threshold_text=r.threshold_shown,
+        ev_ids=list(r.input_ev_ids),
+    )
+
+
+def _metric_view(m: Metric) -> MetricView:
+    return MetricView(
+        code=m.code,
+        value_text=None if m.value is None else str(m.value),
+        unit=m.unit,
+        status=m.status.value,  # OK / PARTIAL / INCONCLUSIVE
+        ev_ids=list(m.input_ev_ids),
+    )
+
+
+def _finding_view(f: Finding) -> FindingView:
+    return FindingView(
+        finding_id=f.finding_id,
+        code=f.code,
+        severity=f.severity,
+        agent=f.agent.value,
+        text=f.summary,
+        ev_ids=list(f.ev_ids),
+    )
+
+
+def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
+    """Counts for the UI. `blocked` has the store's meaning: any objection `objection_blocks_approval`
+    says blocks (OPEN and origin RULE; an LLM-origin objection is advisory, never a blocker)."""
+    open_ = [o for o in objections if objection_blocks_approval(o)]
+    return BlockingSummary(
+        blocked=bool(open_),
+        open_objections=len(open_),
+        open_hard=sum(1 for o in open_ if o.blocker_class == BlockerClass.HARD),
+        open_critical=sum(1 for o in open_ if o.severity == Severity.CRITICAL),
+        reasons=sorted({o.code for o in open_}),
+    )
+
+
+def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
+    proposal = p.proposal
+    cam = p.cam_version
+    blocking = _blocking_view(p.objections)
+    if (
+        blocking.blocked != p.blocking.blocked
+    ):  # pragma: no cover - both use contracts `review.objection_blocks_approval`
+        raise RuntimeError("blocking summary disagrees with the store's")
+    return ReviewPacket(
+        case_id=p.case.case_id,
+        status=p.case.status,
+        case_version=p.case_version,
+        run_no=p.run_no,
+        proposal_hash=p.proposal_hash,
+        cam_hash=p.cam_hash,
+        proposal=LoanProposalView(
+            proposal_id=proposal.proposal_id,
+            proposal_hash=proposal.proposal_hash,
+            amount_paise=proposal.amount_paise,
+            tenure_months=proposal.tenure_months,
+            emi_paise=proposal.emi_paise,
+            rate_bp=proposal.rate_bps,
+            risk_grade=proposal.risk_grade.value,  # same six values
+            binding_constraint=proposal.binding_constraint,
+            scenarios=[
+                ProposalScenario(
+                    label=s.label,
+                    amount_paise=s.amount_paise,
+                    tenure_months=s.tenure_months,
+                    emi_paise=s.emi_paise,
+                )
+                for s in proposal.scenarios
+            ],
+        ),
+        cam=CamView(
+            cam_version_no=cam.version_no,
+            cam_hash=cam.cam_hash,
+            sentences=[
+                CamSentenceView(
+                    sentence_id=s.sentence_id,
+                    section=s.section,
+                    text=s.rendered_text,
+                    claim_ids=list(s.claim_ids),
+                    ev_ids=list(s.ev_ids),
+                    status="OK",  # a CamVersion holds kept sentences only; removals are deleted_count
+                )
+                for s in cam.sentences
+            ],
+            limitations=list(cam.limitations),
+            deleted_count=cam.deleted_count,
+        ),
+        objections=[_objection_view(o) for o in p.objections],
+        policy_results=[_policy_view(r) for r in p.policy_results],
+        metrics=[_metric_view(m) for m in p.metrics],
+        findings=[_finding_view(f) for f in p.findings],
+        blocking=blocking,
+        synthetic=p.case.synthetic,
+    )
+
+
+def _decision_view(d: Decision) -> DecisionView:
+    return DecisionView(
+        decision_id=d.decision_id,
+        case_id=d.case_id,
+        kind=d.kind,
+        case_version=d.case_version,
+        run_no=d.run_no,
+        proposal_hash=d.proposal_hash,
+        cam_hash=d.cam_hash,
+        reason_text=d.reason_text or "",
+        decided_by=d.decided_by,
+        decided_by_role=d.decided_by_role,
+        decided_at=d.decided_at,
+        resulting_status=DECISION_STATUS[d.kind],
+    )
+
+
+def _audit_view(e: AuditEvent) -> AuditEventView:
+    return AuditEventView(
+        seq=e.seq,
+        at=e.at,
+        action=e.action,
+        actor_user_id=e.actor_user_id,
+        case_id=e.case_id,
+        subject_ref=e.subject_ref,
+        error_code=e.error_code,
+        request_id=e.request_id,
+        event_hash=e.hash,
+    )
+
+
+def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
+    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
+    not exist yet, each with a random password. Returns {username: password} for the users created now; users
+    that already exist keep the password shown when they were created (delete the dev database to reset).
+
+    Users go through `store.lifecycle.create_user` (USER_CREATED audit). The dev admin is created first, as the
+    bootstrap user (created_by None) when the database has no users; it is then the creator of the others."""
+    from saakshya.api.dev_services import DEV_USERS  # DEV ONLY module, imported only on this path
+
+    ordered = sorted(
+        DEV_USERS, key=lambda pair: pair[1] != Role.ADMIN
+    )  # admin first, order otherwise kept
+    created: dict[str, str] = {}
+    creator: str | None = None
+    for username, role in ordered:
+        existing = services.get_user_by_username(username)
+        if existing is None:
+            password = secrets.token_urlsafe(12)
+            user_id = services.create_user(
+                username=username,
+                role=role,
+                password_hash=hasher.hash(password),
+                created_by=creator,
+                request_id=f"dev-seed-{username}",
+            )
+            created[username] = password
+        else:
+            user_id = existing.user_id
+        if creator is None and role == Role.ADMIN:
+            creator = user_id
+    return created

@@ -1,0 +1,393 @@
+{
+  "$defs": {
+    "DocumentProfile": {
+      "additionalProperties": false,
+      "description": "Facts ingestion learns about one `(doc_id, run_no)` parse attempt: encryption, PDF\nmetadata, revision count, and how the pages were read. Additive \u2014 no change to `Document`\nor its table (CCR-001 item 1). Producer: ingestion. Consumer: Intake, Fraud (tamper\nsignals), UI.",
+      "properties": {
+        "case_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Case Id",
+          "type": "string"
+        },
+        "classified_by": {
+          "enum": [
+            "RULE",
+            "LLM_SUGGESTION",
+            "OFFICER"
+          ],
+          "title": "Classified By",
+          "type": "string"
+        },
+        "classifier_confidence_pct": {
+          "maximum": 100,
+          "minimum": 0,
+          "title": "Classifier Confidence Pct",
+          "type": "integer"
+        },
+        "display_name": {
+          "anyOf": [
+            {
+              "maxLength": 100,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Display Name",
+          "x-untrusted": true
+        },
+        "doc_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "encrypted": {
+          "title": "Encrypted",
+          "type": "boolean"
+        },
+        "error_code": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Error Code"
+        },
+        "pages_ocr": {
+          "minimum": 0,
+          "title": "Pages Ocr",
+          "type": "integer"
+        },
+        "pages_text": {
+          "minimum": 0,
+          "title": "Pages Text",
+          "type": "integer"
+        },
+        "parse_status": {
+          "enum": [
+            "PARSED",
+            "PARTIAL",
+            "FAILED",
+            "NEEDS_PASSWORD",
+            "REJECTED"
+          ],
+          "title": "Parse Status",
+          "type": "string"
+        },
+        "pdf_creation_date": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Creation Date"
+        },
+        "pdf_creator": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Creator",
+          "x-untrusted": true
+        },
+        "pdf_mod_date": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Mod Date"
+        },
+        "pdf_producer": {
+          "anyOf": [
+            {
+              "maxLength": 200,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Pdf Producer",
+          "x-untrusted": true
+        },
+        "revision_count": {
+          "minimum": 1,
+          "title": "Revision Count",
+          "type": "integer"
+        },
+        "run_no": {
+          "minimum": 1,
+          "title": "Run No",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "case_id",
+        "run_no",
+        "parse_status",
+        "encrypted",
+        "revision_count",
+        "pages_text",
+        "pages_ocr",
+        "classifier_confidence_pct",
+        "classified_by"
+      ],
+      "title": "DocumentProfile",
+      "type": "object"
+    },
+    "IngestionIssue": {
+      "additionalProperties": false,
+      "description": "One ingestion-quality problem Intake turns into a `Finding`. CCR-001 item 11.",
+      "properties": {
+        "code": {
+          "minLength": 1,
+          "title": "Code",
+          "type": "string"
+        },
+        "doc_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Ev Ids",
+          "type": "array"
+        },
+        "params": {
+          "additionalProperties": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer"
+              },
+              {
+                "type": "boolean"
+              }
+            ]
+          },
+          "title": "Params",
+          "type": "object"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "doc_id",
+        "code"
+      ],
+      "title": "IngestionIssue",
+      "type": "object"
+    },
+    "ScanSignal": {
+      "additionalProperties": false,
+      "description": "One detected signal, persisted by ingestion. CCR-001 item 8.2. `ev_id` is kind S; basis is\nalways RISK_INDICATOR; it is a signal, not an accusation. Producer: ingestion. Consumer:\nIntake (writes the HIDDEN_TEXT/TAMPER_METADATA/ACTIVE_CONTENT/INJECTION_PHRASE findings),\nFraud (consumes, never re-raises the same code).",
+      "properties": {
+        "affected_ev_ids": {
+          "default": [],
+          "items": {
+            "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+            "type": "string"
+          },
+          "title": "Affected Ev Ids",
+          "type": "array"
+        },
+        "bbox_cpt": {
+          "anyOf": [
+            {
+              "maxItems": 4,
+              "minItems": 4,
+              "prefixItems": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "integer"
+                }
+              ],
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Bbox Cpt"
+        },
+        "detail": {
+          "maxLength": 200,
+          "title": "Detail",
+          "type": "string",
+          "x-untrusted": true
+        },
+        "detector_id": {
+          "minLength": 1,
+          "title": "Detector Id",
+          "type": "string"
+        },
+        "doc_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+          "title": "Doc Id",
+          "type": "string"
+        },
+        "ev_id": {
+          "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",
+          "title": "Ev Id",
+          "type": "string"
+        },
+        "page": {
+          "minimum": 0,
+          "title": "Page",
+          "type": "integer"
+        },
+        "schema_version": {
+          "default": "0.1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "severity": {
+          "$ref": "#/$defs/Severity"
+        },
+        "signal_kind": {
+          "$ref": "#/$defs/ScanSignalKind"
+        }
+      },
+      "required": [
+        "ev_id",
+        "doc_id",
+        "signal_kind",
+        "page",
+        "severity",
+        "detector_id",
+        "detail"
+      ],
+      "title": "ScanSignal",
+      "type": "object"
+    },
+    "ScanSignalKind": {
+      "description": "CCR-001 item 8.2.",
+      "enum": [
+        "HIDDEN_TEXT_WHITE",
+        "HIDDEN_TEXT_TINY",
+        "HIDDEN_TEXT_OFFPAGE",
+        "HIDDEN_TEXT_COVERED",
+        "HIDDEN_TEXT_INVISIBLE_MODE",
+        "INJECTION_PHRASE",
+        "METADATA_ANOMALY",
+        "MULTIPLE_REVISIONS",
+        "EMBEDDED_FILE",
+        "JAVASCRIPT_ACTION",
+        "ZERO_WIDTH_OR_HOMOGLYPH",
+        "EDITOR_PRODUCER"
+      ],
+      "title": "ScanSignalKind",
+      "type": "string"
+    },
+    "Severity": {
+      "description": "Finding/objection/message severity, highest first when sorted by this enum's declaration order.",
+      "enum": [
+        "INFO",
+        "LOW",
+        "MEDIUM",
+        "HIGH",
+        "CRITICAL"
+      ],
+      "title": "Severity",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "Result of running one case's documents through ingestion. CCR-001 item 11.",
+  "properties": {
+    "case_id": {
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{2,63}$",
+      "title": "Case Id",
+      "type": "string"
+    },
+    "documents": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/DocumentProfile"
+      },
+      "title": "Documents",
+      "type": "array"
+    },
+    "quality": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/IngestionIssue"
+      },
+      "title": "Quality",
+      "type": "array"
+    },
+    "run_no": {
+      "minimum": 1,
+      "title": "Run No",
+      "type": "integer"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "signals": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/ScanSignal"
+      },
+      "title": "Signals",
+      "type": "array"
+    }
+  },
+  "required": [
+    "case_id",
+    "run_no"
+  ],
+  "title": "IngestionReport",
+  "type": "object"
+}

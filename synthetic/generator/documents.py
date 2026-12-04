@@ -1,0 +1,378 @@
+"""Deterministic synthetic non-bank documents: GST/ITR returns, financial statements, KYC,
+Udyam, bureau report and loan application, each with a `Document` + field-level `Evidence`.
+
+Owner: Nikhil. Every paise field is an exact integer; every ratio-bearing field these models
+carry (none do directly — DSCR itself is agent-computed, not generated here) would use Decimal.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import date
+from typing import Literal
+
+from pydantic import BaseModel
+
+from saakshya.contracts import (
+    BureauReport,
+    DocType,
+    Document,
+    Evidence,
+    ExtractionSource,
+    FinancialStatements,
+    GstReturn,
+    ItrReturn,
+    KycPack,
+    LoanApplication,
+    Period,
+    RelatedPerson,
+    UdyamRecord,
+)
+from synthetic.generator.bank import RUN_NO
+from synthetic.generator.ids import doc_sha256, ev_id
+from synthetic.generator.party import Party
+
+RelatedPersonRole = Literal[
+    "DIRECTOR", "PROMOTER", "PARTNER", "PROPRIETOR", "GROUP_ENTITY", "GUARANTOR"
+]
+"""Mirrors `RelatedPerson.role` (parsed.py); no named alias is exported there to import."""
+
+
+@dataclass(frozen=True)
+class DocBundle:
+    document: Document
+    evidence: list[Evidence]
+    field_ev_ids: dict[str, str]
+    model: BaseModel
+
+
+def _field_evidence(
+    case_id: str, doc_id: str, sha256: str, fields: dict[str, str]
+) -> tuple[list[Evidence], dict[str, str]]:
+    """One kind-F `Evidence` per named field, in a stable (sorted) order so row numbers never
+    depend on dict iteration order. Rows are 1-based (CCR-001 decision item 12(a)); row 0 is
+    reserved for kind-P (whole-document) evidence."""
+    evidence: list[Evidence] = []
+    field_ev_ids: dict[str, str] = {}
+    for row, name in enumerate(sorted(fields), start=1):
+        fev_id = ev_id(sha256, "F", page=1, row=row)
+        evidence.append(
+            Evidence(
+                ev_id=fev_id,
+                case_id=case_id,
+                doc_id=doc_id,
+                page=1,
+                row=row,
+                kind="F",
+                extraction_source=ExtractionSource.PDF_TEXT,
+                text_excerpt=fields[name][:200],
+                created_run_no=RUN_NO,
+            )
+        )
+        field_ev_ids[name] = fev_id
+    return evidence, field_ev_ids
+
+
+def build_gst_return(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    gstin_hash_value: str,
+    period: Period,
+    taxable_outward_paise: int,
+    igst_paise: int,
+    cgst_paise: int,
+    sgst_paise: int,
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {
+        "taxable_outward_paise": str(taxable_outward_paise),
+        "igst_paise": str(igst_paise),
+        "cgst_paise": str(cgst_paise),
+        "sgst_paise": str(sgst_paise),
+    }
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.GST_RETURN_3B,
+        page_count=1,
+        size_bytes=2048,
+    )
+    model = GstReturn(
+        form="GSTR3B",
+        gstin_hash=gstin_hash_value,
+        period=period,
+        filing_frequency="QUARTERLY",
+        filing_status="FILED",
+        taxable_outward_paise=taxable_outward_paise,
+        igst_paise=igst_paise,
+        cgst_paise=cgst_paise,
+        sgst_paise=sgst_paise,
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_itr_return(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    assessment_year: str,
+    period: Period,
+    gross_receipts_paise: int,
+    net_profit_paise: int,
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {
+        "gross_receipts_paise": str(gross_receipts_paise),
+        "net_profit_paise": str(net_profit_paise),
+    }
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.ITR,
+        page_count=1,
+        size_bytes=2048,
+    )
+    model = ItrReturn(
+        assessment_year=assessment_year,
+        period=period,
+        gross_receipts_paise=gross_receipts_paise,
+        net_profit_paise=net_profit_paise,
+        presumptive_scheme="NONE",
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_financial_statements(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    period: Period,
+    revenue_from_operations_paise: int,
+    profit_after_tax_paise: int,
+    depreciation_paise: int,
+    finance_cost_paise: int,
+    current_maturities_ltd_paise: int | None,
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {
+        "revenue_from_operations_paise": str(revenue_from_operations_paise),
+        "profit_after_tax_paise": str(profit_after_tax_paise),
+        "depreciation_paise": str(depreciation_paise),
+        "finance_cost_paise": str(finance_cost_paise),
+    }
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.FINANCIAL_STATEMENTS,
+        page_count=1,
+        size_bytes=2048,
+    )
+    model = FinancialStatements(
+        period=period,
+        months_in_period=12,
+        audited=False,
+        revenue_from_operations_paise=revenue_from_operations_paise,
+        profit_after_tax_paise=profit_after_tax_paise,
+        depreciation_paise=depreciation_paise,
+        finance_cost_paise=finance_cost_paise,
+        current_maturities_ltd_paise=current_maturities_ltd_paise,
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_kyc_pack(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    party: Party,
+    date_of_incorporation: date,
+    related_persons: tuple[tuple[Party, RelatedPersonRole], ...] = (),
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {"name": party.display_name, "pan": party.pan}
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    related: list[RelatedPerson] = []
+    # Own range (100+), clear of the 1-based named-field rows above, as long as a KYC pack
+    # names fewer than 99 fields -- always true here.
+    for idx, (related_party, role) in enumerate(related_persons):
+        related_ev_id = ev_id(sha256, "F", page=1, row=100 + idx)
+        evidence.append(
+            Evidence(
+                ev_id=related_ev_id,
+                case_id=case_id,
+                doc_id=doc_id,
+                page=1,
+                row=100 + idx,
+                kind="F",
+                extraction_source=ExtractionSource.PDF_TEXT,
+                text_excerpt=related_party.display_name[:200],
+                created_run_no=RUN_NO,
+            )
+        )
+        related.append(RelatedPerson(party_key=related_party.key, role=role, ev_id=related_ev_id))
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.KYC,
+        page_count=1,
+        size_bytes=2048,
+    )
+    model = KycPack(
+        subject="APPLICANT",
+        name=party.display_name,
+        pan=party.pan,
+        date_of_birth_or_incorporation=date_of_incorporation,
+        related_persons=tuple(related),
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_udyam_record(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    party: Party,
+    date_of_incorporation: date,
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {"name": party.display_name, "registration_number": f"UDYAM-SYN-{seed:04d}"}
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.UDYAM,
+        page_count=1,
+        size_bytes=1024,
+    )
+    model = UdyamRecord(
+        case_id=case_id,
+        doc_id=doc_id,
+        registration_number=f"UDYAM-SYN-{seed:04d}",
+        name=party.display_name,
+        pan=party.pan,
+        enterprise_class="MICRO",
+        date_of_incorporation=date_of_incorporation,
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_bureau_report(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    party: Party,
+    report_date: date,
+    bureau_score: int,
+    dpd30_12m_count: int,
+    dpd90_24m_count: int,
+    utilisation_bp: int,
+    enquiries_6m_count: int,
+    account_count: int,
+) -> DocBundle:
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {"bureau_score": str(bureau_score), "name": party.display_name}
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.BUREAU_REPORT,
+        page_count=1,
+        size_bytes=1024,
+    )
+    model = BureauReport(
+        case_id=case_id,
+        doc_id=doc_id,
+        bureau_score=bureau_score,
+        report_date=report_date,
+        dpd30_12m_count=dpd30_12m_count,
+        dpd90_24m_count=dpd90_24m_count,
+        utilisation_bp=utilisation_bp,
+        enquiries_6m_count=enquiries_6m_count,
+        account_count=account_count,
+        name=party.display_name,
+        pan=party.pan,
+        field_ev_ids=field_ev_ids,
+    )
+    return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+
+
+def build_loan_application(
+    scenario_id: str,
+    seed: int,
+    case_id: str,
+    doc_id: str,
+    party: Party,
+    requested_amount_paise: int,
+    tenure_months: int,
+    purpose: str,
+    date_of_commencement: date,
+    hidden_text_excerpt: str | None = None,
+) -> DocBundle:
+    """`hidden_text_excerpt`, when given, adds one extra kind-S (scan signal) `Evidence` row
+    carrying untrusted document text — never followed as an instruction by anything that reads
+    it (PROJECT_BRAIN.md "Security and privacy"). Used only by scenario C."""
+    sha256 = doc_sha256(scenario_id, seed, doc_id)
+    fields = {"requested_amount_paise": str(requested_amount_paise), "purpose": purpose}
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    hidden_ev_id: str | None = None
+    if hidden_text_excerpt is not None:
+        hidden_ev_id = ev_id(sha256, "S", page=1, row=1)
+        evidence.append(
+            Evidence(
+                ev_id=hidden_ev_id,
+                case_id=case_id,
+                doc_id=doc_id,
+                page=1,
+                row=1,
+                kind="S",
+                extraction_source=ExtractionSource.RULE,
+                text_excerpt=hidden_text_excerpt[:200],
+                created_run_no=RUN_NO,
+            )
+        )
+    document = Document(
+        doc_id=doc_id,
+        case_id=case_id,
+        sha256=sha256,
+        doc_type=DocType.LOAN_APPLICATION,
+        page_count=1,
+        size_bytes=1024,
+    )
+    model = LoanApplication(
+        case_id=case_id,
+        doc_id=doc_id,
+        requested_amount_paise=requested_amount_paise,
+        tenure_months=tenure_months,
+        purpose=purpose,
+        applicant_identifiers=(party.pan,),
+        applicant_name=party.display_name,
+        pan=party.pan,
+        gstin=party.gstin,
+        date_of_commencement=date_of_commencement,
+        field_ev_ids=field_ev_ids,
+    )
+    bundle = DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
+    if hidden_ev_id is not None:
+        bundle.field_ev_ids["_hidden_instruction_ev_id"] = hidden_ev_id
+    return bundle

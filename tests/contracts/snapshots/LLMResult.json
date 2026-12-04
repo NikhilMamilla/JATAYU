@@ -1,0 +1,104 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "LLMStatus": {
+      "description": "Whether a call produced usable output. CCR-002 item 1: a model failure is a value, never\nan exception.",
+      "enum": [
+        "OK",
+        "FALLBACK",
+        "FAILED"
+      ],
+      "title": "LLMStatus",
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The result of one `LLMPort.generate_text`/`generate_structured` call. A model failure\nnever raises; it comes back as `status=FALLBACK` or `FAILED` with an `error_code`.",
+  "properties": {
+    "cached": {
+      "default": false,
+      "title": "Cached",
+      "type": "boolean"
+    },
+    "duration_ms": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Duration Ms",
+      "type": "integer"
+    },
+    "error_code": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Error Code"
+    },
+    "model_digest": {
+      "default": "",
+      "title": "Model Digest",
+      "type": "string"
+    },
+    "parsed_json": {
+      "anyOf": [
+        {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Parsed Json"
+    },
+    "prompt_hash": {
+      "default": "",
+      "title": "Prompt Hash",
+      "type": "string"
+    },
+    "schema_version": {
+      "default": "0.1.0",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "$ref": "#/$defs/LLMStatus"
+    },
+    "text": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Text"
+    },
+    "tokens_in": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Tokens In",
+      "type": "integer"
+    },
+    "tokens_out": {
+      "default": 0,
+      "minimum": 0,
+      "title": "Tokens Out",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "status"
+  ],
+  "title": "LLMResult",
+  "type": "object"
+}

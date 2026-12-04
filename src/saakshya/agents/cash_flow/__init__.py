@@ -2,5 +2,5 @@
 
 Owner: Sathwik
 Allowed imports: contracts, kernel, ports
-Status: SCAFFOLD (empty).
+Status: STUB against contracts v0.1 (`agent.run`; 2 Dec 2026).
 """

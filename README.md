@@ -11,7 +11,7 @@ Final deadline: 31 Dec 2026.
    ```
    git clone https://github.com/NikhilMamilla/JATAYU.git
    cd JATAYU
-   git checkout -b feat/<your-branch>      # names are in CONTRIBUTING.md
+   git checkout integration && git checkout -b <type>/<your-name>-<topic>   # naming rule in CONTRIBUTING.md
    ```
 3. Build the shared toolchain and verify it:
    ```

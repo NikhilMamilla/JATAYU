@@ -1,0 +1,21 @@
+// Friendly names for the generated API types. Regenerate schema.d.ts with `npm run gen:api`
+// after any API change (the API's OpenAPI snapshot is the source).
+import type { components } from "./schema";
+
+type Schemas = components["schemas"];
+
+export type ErrorCode = Schemas["ErrorBody"]["code"];
+export type ErrorEnvelope = Schemas["ErrorEnvelope"];
+export type HealthResponse = Schemas["HealthResponse"];
+export type TokenResponse = Schemas["TokenResponse"];
+export type UserView = Schemas["UserView"];
+export type CaseSummary = Schemas["CaseSummary"];
+export type CaseListResponse = Schemas["CaseListResponse"];
+export type CaseDetail = Schemas["CaseDetail"];
+export type CaseStatus = Schemas["CaseSummary"]["status"];
+export type ReviewPacket = Schemas["ReviewPacket"];
+export type ObjectionView = Schemas["ObjectionView"];
+export type CamSentenceView = Schemas["CamSentenceView"];
+export type FindingView = Schemas["FindingView"];
+export type DecisionRequestBody = Schemas["DecisionRequestBody"];
+export type DecisionView = Schemas["DecisionView"];

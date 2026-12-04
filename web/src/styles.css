@@ -1,0 +1,49 @@
+/* Neutral light theme, high contrast. No external fonts, no CSS framework. */
+:root {
+  --fg: #111827;
+  --muted: #4b5563;
+  --bg: #ffffff;
+  --panel: #f3f4f6;
+  --line: #d1d5db;
+  --accent: #1d4ed8;
+  --bad-bg: #fef2f2;
+  --bad: #991b1b;
+  --ok-bg: #f0fdf4;
+  --ok: #166534;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+  line-height: 1.5;
+}
+body { margin: 0; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+a { color: var(--accent); }
+.banner { background: #fef3c7; color: #78350f; font-weight: 700; text-align: center; padding: 0.4rem; border-bottom: 1px solid #f59e0b; }
+.header { display: flex; justify-content: space-between; align-items: center; padding: 0.75rem 1.5rem; border-bottom: 1px solid var(--line); }
+.brand { font-weight: 700; }
+.main { max-width: 72rem; margin: 0 auto; padding: 1.5rem; }
+.footer { border-top: 1px solid var(--line); padding: 0.5rem 1.5rem; color: var(--muted); font-size: 0.9rem; }
+.card { border: 1px solid var(--line); border-radius: 6px; padding: 1.25rem; background: var(--bg); }
+.narrow { max-width: 24rem; margin: 2rem auto; }
+.muted { color: var(--muted); }
+form { display: grid; gap: 0.5rem; }
+input { font: inherit; padding: 0.45rem; border: 1px solid #6b7280; border-radius: 4px; }
+button { font: inherit; padding: 0.45rem 0.9rem; border: 1px solid var(--accent); background: var(--accent); color: #fff; border-radius: 4px; cursor: pointer; }
+button:disabled { background: #9ca3af; border-color: #9ca3af; cursor: not-allowed; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+caption { text-align: left; padding-bottom: 0.5rem; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.chip, .tag { display: inline-block; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font-size: 0.85rem; }
+.chip-approved { background: var(--ok-bg); color: var(--ok); border-color: var(--ok); }
+.chip-rejected, .chip-agent_failed { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
+.chip-awaiting_approval { background: #eff6ff; color: #1e3a8a; border-color: #1e3a8a; }
+.error { background: var(--bad-bg); color: var(--bad); border: 1px solid var(--bad); border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0.75rem 0; }
+.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid var(--ok); border-radius: 4px; padding: 0.5rem 0.75rem; margin: 0.75rem 0; }
+.error p { margin: 0.2rem 0; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+.facts dt { font-weight: 600; }
+.facts dd { margin: 0; }
+.list li { margin-bottom: 0.5rem; }
+.timeline { padding-left: 1.25rem; }
+.evidence { background: var(--panel); color: var(--accent); border: 1px solid var(--line); padding: 0 0.4rem; font-family: ui-monospace, monospace; font-size: 0.8rem; margin-left: 0.25rem; }

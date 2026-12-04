@@ -1,0 +1,38 @@
+{
+  "additionalProperties": false,
+  "description": "A calendar window. `label` must be the canonical string for `kind`/`start`/`end` \u2014 it is\nnever supplied freely, so two periods that mean the same window always compare equal.",
+  "properties": {
+    "end": {
+      "format": "date",
+      "title": "End",
+      "type": "string"
+    },
+    "kind": {
+      "enum": [
+        "MONTH",
+        "QUARTER",
+        "FY",
+        "RANGE"
+      ],
+      "title": "Kind",
+      "type": "string"
+    },
+    "label": {
+      "title": "Label",
+      "type": "string"
+    },
+    "start": {
+      "format": "date",
+      "title": "Start",
+      "type": "string"
+    }
+  },
+  "required": [
+    "kind",
+    "start",
+    "end",
+    "label"
+  ],
+  "title": "Period",
+  "type": "object"
+}
