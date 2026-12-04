@@ -1,7 +1,9 @@
 """Scenario A: a genuine small trader with 12 months of consistent bank activity, GST that
 reconciles with the bank within `recon.tolerance_bp`, and a healthy DSCR. No planted defects.
-master.md section 9.1 ("A_clean"); finance_design.md section 2.15 worked example T-RCN-01 and
-section 2.4 worked example T-DSCR-01 supply the reconciling numbers.
+master.md section 9.1 ("A_clean"); finance_design.md section 2.15 worked example T-RCN-01
+supplies the reconciling numbers. (4 Dec 2026: `CURRENT_MATURITIES_PAISE` no longer reproduces
+the finance_design.md T-DSCR-01 worked example — that example is independent of this scenario
+and lives on in finance_design.md section 2.4 and tests/finance/test_registry.py.)
 
 Owner: Nikhil.
 """
@@ -34,10 +36,12 @@ GST_TAXABLE_PAISE = 100_000_000  # Rs 10,00,000
 GST_CGST_PAISE = 9_000_000  # Rs 90,000
 GST_SGST_PAISE = 9_000_000  # Rs 90,000
 REVENUE_PAISE = 500_000_000  # Rs 50,00,000
-PAT_PAISE = 120_000_000  # Rs 12,00,000 (finance_design.md T-DSCR-01)
+PAT_PAISE = 120_000_000  # Rs 12,00,000
 DEPRECIATION_PAISE = 30_000_000  # Rs 3,00,000
 FINANCE_COST_PAISE = 50_000_000  # Rs 5,00,000
-CURRENT_MATURITIES_PAISE = 100_000_000  # Rs 10,00,000 — DSCR works out to 1.3333 (T-DSCR-01)
+CURRENT_MATURITIES_PAISE = 10_000_000  # Rs 1,00,000 (4 Dec 2026: lowered from Rs 10,00,000 so
+# DSCR_PROFORMA on the requested Rs 20,00,000/36-month loan clears the 1.25 HARD threshold with
+# headroom; plain DSCR 3.3333, DSCR_PROFORMA 1.4315 at the loan's 12 % assumed rate)
 
 
 def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
@@ -163,13 +167,17 @@ def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
             "HIDDEN_TEXT",
         ),
         expected_metric_ranges=(
-            ExpectedMetricRange(code="DSCR", min_ratio="1.3000", max_ratio="1.4000"),
+            ExpectedMetricRange(code="DSCR", min_ratio="3.3000", max_ratio="3.4000"),
         ),
         expected_outcome="ELIGIBLE",
         notes=(
-            "Clean baseline: bank/GST reconcile within recon.tolerance_bp (1000 bp); DSCR "
-            "computed on the finance_design.md T-DSCR-01 worked example (1.3333). Human review "
-            "is still required (PROJECT_BRAIN.md non-negotiable 4)."
+            "Clean baseline: bank/GST reconcile within recon.tolerance_bp (1000 bp); plain DSCR "
+            "3.3333 (debt-free of the proposed loan); DSCR_PROFORMA 1.4315 at the loan's 12 % "
+            "assumed rate, clearing the 1.25 HARD threshold with headroom (4 Dec 2026 decision). "
+            "These numbers no longer reproduce the finance_design.md T-DSCR-01 worked example; "
+            "that example is independent of this scenario (finance_design.md section 2.4, "
+            "tests/finance/test_registry.py). Human review is still required (PROJECT_BRAIN.md "
+            "non-negotiable 4)."
         ),
     )
     return bundle, label
