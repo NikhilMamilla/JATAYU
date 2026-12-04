@@ -739,6 +739,14 @@ Week 2 `tests/ingestion/scan/` asserts, on the S3 fixtures, that HX02-HX20 each 
 benign fixtures raise none. A config test compares `ingestion.scan` with the scanner's thresholds, in the same way
 `test_limits.py` does for `IngestLimits`.
 
+### C.5 Nikhil's decisions on C.1 and C.2, and the severity scale (Fri 4 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| C.1 | **ACCEPTED, option (a). No contract change.** Clipped text maps to `HIDDEN_TEXT_OFFPAGE`, squeezed text to `HIDDEN_TEXT_TINY`, and low-contrast text to `HIDDEN_TEXT_WHITE`, documented as "low contrast against its background". `detector_id` carries the exact rule. `ScanSignalKind` is not renamed or extended. | The Week 2 scanner emits the existing kinds with rule-specific `detector_id`s (for example `hidden.clip.v1`, `hidden.hscale.v1`, `hidden.contrast.v1`). Sathwik and Rishith are unaffected. |
+| C.2 | **ACCEPTED as proposed.** `ingestion.scan`: `min_text_height_cpt` 250, `min_char_width_cpt` 141, `min_contrast_x100` 117, `covered_min_pct` 28, `offpage_margin_cpt` 0. | Nikhil adds the `ingestion.scan` block to `config/app.yaml` himself, in a separate PR. Hansika does not edit config. The Week 2 scanner reads the five keys, and a config test compares them, as `test_limits.py` does for `IngestLimits`. |
+| Severity | **Use the contract's `Severity` enum exactly** (`enums.py`: INFO, LOW, MEDIUM, HIGH, CRITICAL), because `ScanSignal.severity` is typed with it. No other scale exists. The severity table in the S3 verdict's "PROPOSED config for Nikhil" section is **accepted as written**, including the three rows marked "not measured": `JAVASCRIPT_ACTION` MEDIUM, `EMBEDDED_FILE` LOW, and the metadata signals LOW. | No scan signal is HIGH or CRITICAL. S5 (Week 2) may revisit the metadata rows with measurements, through a new addendum. |
+
 ## Addendum D (Thu 3 Dec 2026, spike S2, for the Fri 4 Dec 12:00 deadline)
 
 Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S2-ocr.md` (measured numbers, run Thu 3 Dec 2026).
