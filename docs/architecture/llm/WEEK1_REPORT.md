@@ -1,5 +1,5 @@
 # Week 1 report: Saket (LLM layer, policy, structuring, challenger, CAM). Final, Fri 4 Dec 2026
-Branch `docs/saket-week1-final`, built on `integration` at PR #47, contracts 0.2.5. Machine: CPU only (no GPU, Nikhil's decision of 2 Dec). **SYNTHETIC:** every policy number is invented.
+Written on `integration` at PR #47 (contracts 0.2.5); answers section 5 added on contracts 0.2.6. Machine: CPU only (no GPU, Nikhil's decision of 2 Dec). **SYNTHETIC:** every policy number is invented.
 
 ## 1. Status of every item
 WORKING = implemented and tested. STUB = honest stub, does no work. PLANNED = designed, no code.
@@ -27,12 +27,13 @@ S1 PASS (`ollama/ollama:0.40.19`, `qwen3:4b`, 100% CPU, port unpublished). S2 30
 ## 4. Decisions received from Nikhil
 Policy numbers accepted as SYNTHETIC. Engine types stay internal (adapter at the boundary). Registry wins on tier and max tokens; a log event `llm.tier_mismatch` (`prompt_id`, `requested_tier`, `registry_tier`, `call_id`) is enough. CRITICAL definition approved (a floor, not a ceiling). `policy_results` second write now replaces per rule with an audit event (commit 5e317a0).
 
-## 5. Open questions for Nikhil (`REQUESTS_TO_NIKHIL.md`)
-- Item 14: add `CHK_CAM_INSUFFICIENT_EVIDENCE` to `OBJECTION_CODES`, or say which evidence ids it cites (contract change, before the freeze).
-- Item 15: what is `call_id` in the log event (no contract field has one).
-- Item 18: a second `LoanProposal` in the same run is silently dropped (my id uses `(case_id, run_no)`); I need replace, one proposal per run. Answer wanted by Sat 5 Dec 12:00. CAM needs nothing if rewrites are new `version_no`.
-- Items 1, 5, 6, 7 (Nikhil's wiring: Ollama service, LLM ports, policy bundle loading, Policy agent registration; the Challenger will need the same bundle wiring).
-- Item 16: a stale docstring in `ports.py`.
+## 5. Questions for Nikhil: answered 4 Dec 2026 (`REQUESTS_TO_NIKHIL.md`)
+- Item 14 ANSWERED: `CHK_CAM_INSUFFICIENT_EVIDENCE` is added to `OBJECTION_CODES` in contracts 0.2.6, so that objection needs no `ev_ids`. The other three post-CAM checks have no code; I tell Nikhil if one needs one.
+- Item 15 ANSWERED: `call_id` is made by the Week 2 LLM client and appears only in the log event. No contract change.
+- Item 16 ANSWERED: stale `CaseReader` docstring fixed in 0.2.6.
+- Item 18 ANSWERED: one proposal per `(case_id, run_no)`, a rewrite replaces it and writes `AuditAction.RECORD_REPLACED` (0.2.6). A CAM rewrite is a new `version_no` (max existing plus 1); the highest is current; the same `version_no` with a different `cam_hash` raises, the same hash is a no-op.
+- Item 20 (decided, Week 2 notes): metrics and risk assessments replace; objections and findings keep the first row and raise if material fields differ, so the Challenger must build the same id and fields for the same objection in round 2.
+- Still Nikhil's, open: items 1, 5, 6, 7 (Ollama service, LLM ports, policy bundle loading, Policy agent registration; the Challenger needs the same bundle wiring).
 
 ## 6. Risks
 Determinism is not guaranteed even at temperature 0. CPU speed makes live demos depend on the deterministic fallbacks. Six store tables still silently ignore a second write (Nikhil's call). A leftover container `docker-ollama-1` from my spikes still exists.

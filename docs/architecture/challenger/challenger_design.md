@@ -32,7 +32,7 @@ Inputs: claims and evidence ids only, never raw documents. Output schema `Challe
 Max 2 rounds (`graph.max_challenger_rounds`). Unresolved objections stay OPEN, are printed in the CAM, and block approval per Nikhil's invariant (OPEN HARD always; OVERRIDABLE until answered).
 
 ## 6. Objection ids
-Deterministic: hash of (case_id, run_no, code, sorted ev_ids, phase). Replays do not duplicate.
+Deterministic: hash of (case_id, run_no, code, sorted ev_ids, phase). Replays do not duplicate. The material fields (severity, blocker class, origin, status, phase) are also derived only from the checklist row and its inputs, never from time or an LLM, because the store raises when a re-raised objection differs in a material field and never overwrites a CLEARED objection with OPEN (Nikhil, 4 Dec; `REQUESTS_TO_NIKHIL.md` item 20). The same objection in round 2 must give the same id and the same material fields.
 
 ## 7. Tests planned
 One per checklist row (trigger and non-trigger); near-limit boundary in integer maths; LLM objection with unknown ev id dropped; severity capped; dedupe; max 5; LLM down; post-CAM ratio boundary; ids stable across replays; hostile critique text.
