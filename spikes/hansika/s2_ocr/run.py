@@ -242,7 +242,16 @@ def balance_check(tokens: list[Token], truth_rows, prev_balance: int) -> dict[in
         by_row.setdefault(t.row, {})[t.role] = t
     out = {}
     prev = prev_balance
+    prev_truth = prev_balance
     for r in range(len(truth_rows)):
+        _, _, t_dr, t_cr, t_bal = truth_rows[r]
+        if prev_truth + (t_cr or 0) - (t_dr or 0) != t_bal:
+            # The fixture concatenates one statement per seed. At a statement boundary the check starts from that
+            # statement's own opening balance (as if its printed opening line were read correctly), so the
+            # fixture's own seams are never counted as catches.
+            prev = t_bal - (t_cr or 0) + (t_dr or 0)
+            STATS["statement boundaries"] += 1
+        prev_truth = t_bal
         cells = by_row.get(r, {})
         vals = {}
         ok = True
@@ -267,6 +276,8 @@ def balance_check(tokens: list[Token], truth_rows, prev_balance: int) -> dict[in
         prev = vals["balance"]
     return out
 
+
+STATS: Counter = Counter()
 
 PERIOD = ("2025-04-01", "2026-03-31")  # scenario A statement period
 
@@ -361,6 +372,15 @@ def main() -> None:
                 phantom_total[cond.name] += len(phantoms)
                 checks = balance_check(toks, rows, prev)
                 prev = rows[-1][4]
+                if cond.name.split(" / ")[0] in USABLE:
+                    by_row = {}
+                    for t in toks:
+                        by_row.setdefault(t.row, []).append(t.status)
+                    for r, st in checks.items():
+                        clean_here = all(x == "correct" for x in by_row.get(r, []))
+                        clean_prev = r == 0 or all(x == "correct" for x in by_row.get(r - 1, []))
+                        if st == "BREAK" and clean_here and clean_prev:
+                            STATS["BREAK on a row whose OCR values are all correct"] += 1
                 for t in toks:
                     if (
                         t.status == "wrong"
@@ -478,6 +498,11 @@ def main() -> None:
             if w:
                 print(f"| {cond.name} | {w} | {c} |")
         print(f"\nTotal: {tot_c}/{tot_w} dangerous amount errors caught by the balance check.")
+        print(
+            f"Self-check: fixture statement boundaries handled as new openings: {STATS['statement boundaries']}; "
+            f"BREAK on a row whose OCR values, and the previous row's, are all correct (usable pipelines): "
+            f"{STATS['BREAK on a row whose OCR values are all correct']} (must be 0)."
+        )
         dates70 = [
             t
             for t in all_tokens

@@ -32,7 +32,11 @@ does the running-balance check (stage 7, R-OCR-02) catch?
   and the balance. That gives 240 tokens per condition. Text found in a cell that should be empty counts as "phantom".
 - **Balance check:** on the OCR values, previous balance + credit - debit must equal the stated balance, in integer
   paise. A row is BREAK if the sum fails and "unverifiable" if any value does not parse. A wrong amount counts as
-  caught if its row or the next row is BREAK or unverifiable.
+  caught if its row or the next row is BREAK or unverifiable. The fixture concatenates one statement per seed, so the
+  ground truth itself breaks where one statement ends and the next begins. At each such boundary the check restarts
+  from that statement's own opening balance, so a fixture seam is never counted as a catch. (Corrected on Fri 4 Dec
+  2026: the first version of the script did not handle the seams. Re-running with the correction left every count in
+  this note unchanged.)
 - **Date check (added in this spike):** an OCR date must parse as `dd-mm-yyyy`, fall inside the statement period
   (1 Apr 2025 to 31 Mar 2026) and not break row order against its neighbours.
 - **Usable pipelines:** "unruled" and "ruled, lines removed". "Ruled, as rendered" is shown for comparison but left
@@ -146,6 +150,9 @@ Wrong amounts with confidence >= 70, against rows flagged by the balance check (
 | ruled, lines removed | noise sigma 25 | 16 | 16 |
 | ruled, lines removed | JPEG quality 25 | 1 | 1 |
 | | **total** | **44** | **44** |
+
+Self-check: the run handled 90 statement boundaries as new openings. It found 0 BREAKs on a row whose own OCR values,
+and the previous row's, were all correct. The check therefore raises no false breaks on correctly read rows.
 
 **Dates:** 59 wrong dates had a confidence of 70 or more, and the balance check does not look at dates. The date check
 caught 58 of them, all as unparseable (outside the period: 0, out of order: 0). **One got through:** in "unruled, poor
