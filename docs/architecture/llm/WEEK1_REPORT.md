@@ -33,7 +33,7 @@ Policy numbers accepted as SYNTHETIC. Engine types stay internal (adapter at the
 - Item 16 ANSWERED: stale `CaseReader` docstring fixed in 0.2.6.
 - Item 18 ANSWERED: one proposal per `(case_id, run_no)`, a rewrite replaces it and writes `AuditAction.RECORD_REPLACED` (0.2.6). A CAM rewrite is a new `version_no` (max existing plus 1); the highest is current; the same `version_no` with a different `cam_hash` raises, the same hash is a no-op.
 - Item 20 (decided, Week 2 notes): metrics, risk assessments, proposals and findings replace (with a RECORD_REPLACED audit event; findings changed from keep-first on 4 Dec, DECISIONS_LOG entries 41 and 42); objections keep the first row and raise if material fields differ (severity, blocker class, origin, status, phase), so the Challenger must build the same id and fields for the same objection in round 2.
-- Saket's Week 1 docs are consistent with contracts 0.2.6 after this PR; his only remaining step is the post-freeze re-sync (merge integration once after Sun 6 Dec 12:00, nothing to edit unless a test fails).
+- Saket's Week 1 docs are consistent with contracts 0.2.6 after this PR. History (written before the freeze): his only remaining step was the post-freeze re-sync, planned for after Sun 6 Dec 12:00. It was done early, on Fri 4 Dec 2026; the result is in section 9.
 - Still Nikhil's, open: items 1, 5, 6, 7 (Ollama service, LLM ports, policy bundle loading, Policy agent registration; the Challenger needs the same bundle wiring).
 
 ## 6. Risks
@@ -42,8 +42,8 @@ Determinism is not guaranteed even at temperature 0. CPU speed makes live demos 
 ## 7. Not verified
 Policy agent against the new replace writer; threshold shapes that no shipped rule uses; how the verifier treats an applicant name with digits; GPU behaviour of any spike.
 
-## 8. After the freeze (Sun 6 Dec 12:00)
-Re-sync `integration` once, run `make check`, note the result here. Week 2 starts only with Nikhil's prompt on Mon 8 Dec. Done early: Nikhil froze the contracts on Fri 4 Dec (tag `contracts-v1.0`); the result is in section 9.
+## 8. After the freeze (planned for Sun 6 Dec 12:00; done early on Fri 4 Dec)
+History (the plan): re-sync `integration` once, run `make check`, note the result here. Week 2 starts only with Nikhil's prompt on Mon 7 Dec. Done early: Nikhil froze the contracts on Fri 4 Dec (tag `contracts-v1.0`); the result is in section 9.
 
 ## 9. Freeze sync result (2026-12-04, 12:36 UTC)
 - Verified by me: `git tag -l contracts-v1.0` prints `contracts-v1.0` (commit `36a09a3`); `CONTRACT_VERSION = "1.0.0"` on `origin/integration` (`src/saakshya/contracts/__init__.py:176`); `integration` at `0030146`.

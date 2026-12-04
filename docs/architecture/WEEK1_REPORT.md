@@ -267,6 +267,8 @@ All OPEN on Fri 4 Dec 2026:
 Week 2 starts Monday 7 Dec 2026. The weekly freeze is every Friday before 22:00 IST. From Week 2 work
 is Monday to Friday only. None of the items below is done.
 
+Every Friday after the freeze and a green `make check`, `integration` is promoted to `main` by a pull request merged with a merge commit; Week 2 branches start from `integration`.
+
 1. OPEN: objection `SUPERSEDED` step in the store (Nikhil).
 2. OPEN: `StoreCaseReader.findings()` must filter `SUPERSEDED` findings, with a test (Nikhil).
 3. OPEN: per-node timeout (D9) (Nikhil).
@@ -275,6 +277,17 @@ is Monday to Friday only. None of the items below is done.
 6. OPEN: Saket: per-`CHK_*` `ev_ids` test. Sathwik: write `SUPERSEDED` findings.
 7. OPEN: the Credit-Risk stub returns `status=ok` while the Intake and Challenger stubs return
    `inconclusive`; decide one behaviour in Week 2.
-8. OPEN, document fixes: Sathwik's `STATUS.md` has a stale "Post-freeze sync and rerun" row marked
-   PLANNED; Saket's report section 8 still says Mon 8 Dec (correct: Mon 7 Dec); Hansika's Week 2
+8. Document fixes: Sathwik's `STATUS.md` "Post-freeze sync and rerun" row (was PLANNED) and Saket's
+   report section 8 (said Mon 8 Dec) are fixed in the Week 1 clean-up PR. OPEN: Hansika's Week 2
    order is to be agreed on Monday.
+9. OPEN: store, APPROVE is not blocked when a run has no policy results at all (`store/decisions.py`,
+   about lines 174 to 190). Not reachable today because the stub agents write no proposal or CAM.
+   Week 2 fix, when the real Policy agent is wired: a missing HARD result counts as UNKNOWN (Nikhil,
+   with Saket).
+10. OPEN: no dedicated test that an LLM output cannot override a HARD policy rule. Add one in Week 2
+    (Saket).
+11. PLANNED: fraud flags traceable to transaction ids are not implemented. All 8 agents are stubs and
+    `kernel/recon` has no detectors (Sathwik, Week 2).
+12. OPEN: two old unmerged branches, `feat/saket-llm-policy-cam` and `spike/sathwik-gpu-llm`, are
+    redundant (their content is already on `integration`). Keep them (branches are never deleted);
+    decide after the final submission.
