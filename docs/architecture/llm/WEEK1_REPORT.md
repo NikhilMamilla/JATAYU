@@ -37,7 +37,7 @@ Policy numbers accepted as SYNTHETIC. Engine types stay internal (adapter at the
 - Still Nikhil's, open: items 1, 5, 6, 7 (Ollama service, LLM ports, policy bundle loading, Policy agent registration; the Challenger needs the same bundle wiring).
 
 ## 6. Risks
-Determinism is not guaranteed even at temperature 0. CPU speed makes live demos depend on the deterministic fallbacks. Six store tables still silently ignore a second write (Nikhil's call). A leftover container `docker-ollama-1` from my spikes still exists.
+Determinism is not guaranteed even at temperature 0. CPU speed makes live demos depend on the deterministic fallbacks. The six store tables that silently ignored a second write (metrics, risk assessments, proposals, CAM versions, objections, findings) now replace or fail closed (contracts 0.2.6, PR #50). A leftover container `docker-ollama-1` from my spikes still exists.
 
 ## 7. Not verified
 Policy agent against the new replace writer; threshold shapes that no shipped rule uses; how the verifier treats an applicant name with digits; GPU behaviour of any spike.
