@@ -1,12 +1,12 @@
 # Week 1 report: Sathwik (kernel/finance, kernel/recon, Cash-Flow and Fraud agents, benchmarks)
-**Status: up to date on 4 Dec 2026, against contracts v0.2.5; final after the v1.0 freeze sync (section 13).** Every Week 1 item is done. The items this report listed as waiting for contracts v1.0 were done on 2 Dec 2026 against v0.2.2:
+**Status: FINAL, 4 Dec 2026, against the frozen contracts 1.0.0 (tag `contracts-v1.0`, commit `36a09a3`); freeze sync result in section 13.** Every Week 1 item is done. The items this report listed as waiting for contracts v1.0 were done on 2 Dec 2026 against v0.2.2:
 1. the contracts v0.1 gap list: DONE (CCR-003 section 14, now superseded by section 15);
 2. the adaptation to the contract types: DONE. The calculators take the contract `Transaction`, `BankStatement` and `Period` directly; `kernel/finance/_temp_types.py` and the local `FormulaResult` are **deleted**;
 3. `FormulaPort.calc` (needed by Saket's Structuring): DONE, including `DSCR` and `DSCR_PROFORMA`;
 4. the Cash-Flow and Fraud agent stubs: DONE, tested through the real `StoreCaseReader` and `StoreAgentWriter` on in-memory SQLite (the orchestrator harness, W1-09, is not built yet, so not through it);
 5. Nikhil's CCR-003 decisions: received 2 Dec 2026, copied into CCR-003 section 15 and applied to both design notes.
-**Still to do in Week 1:** after the contracts v1.0 freeze (Sun 6 Dec 12:00), sync with `integration` once more, rerun everything and record the result in section 13 below. Not done yet: the freeze has not happened (this report is written Wed 2 Dec).
-Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); the work was done on 1-3 Dec 2026. Branches: `feat/sathwik-finance-fraud`, `feat/sathwik-week1-close`, `feat/sathwik-adapt-0.2.3`, `spike/sathwik-gpu-llm`, `docs/sathwik-week1-final`, `docs/sathwik-week1-resync` (section 10). Written 1 Dec, updated 2, 3 and 4 Dec 2026.
+**Week 1 closed:** the contracts v1.0 freeze happened on Fri 4 Dec 2026 (brought forward from Sun 6 Dec); the sync on the frozen contracts is recorded in section 13. Nothing in Week 1 is left open.
+Period: Week 1 (planned Tue 1 to Sun 6 Dec 2026); the work was done on 1-3 Dec 2026. Branches: `feat/sathwik-finance-fraud`, `feat/sathwik-week1-close`, `feat/sathwik-adapt-0.2.3`, `spike/sathwik-gpu-llm`, `docs/sathwik-week1-final`, `docs/sathwik-week1-resync`, `docs/sathwik-week1-freeze-sync` (section 10). Written 1 Dec, updated 2, 3 and 4 Dec 2026.
 All numbers below come from real runs inside the pinned dev container; nothing planned is reported as done.
 
 **2 to 3 Dec additions (3 Dec 2026, branch `feat/sathwik-week1-close`).**
@@ -62,11 +62,11 @@ Not implemented yet (by plan, Week 2): EMI detection, month-end spike ratio, the
 ## 3. Tests
 | | Count |
 |---|---|
-| Written and executed in `make check` | **397** (371 finance, 15 benchmarks, 5 Cash-Flow stub, 6 Fraud stub; counted 2 Dec 2026 on contracts v0.2.2) |
-| Passed | 397 (whole repository: `make check` 1080 passed) |
+| Written and executed in `make check` | **410** (377 finance, 15 benchmarks, 11 Cash-Flow incl. the 4 strict A6/A9 xfails, 7 Fraud, 0 recon; counted 4 Dec 2026 on contracts 1.0.0 with `pytest <folder> -q`; on 2 Dec, contracts v0.2.2, it was 397) |
+| Passed | 406, plus 4 expected strict xfails (whole repository: `make check` 2162 passed, 4 xfailed) |
 | Failed | 0 (one intermittent failure found and fixed on 1 Dec 2026, see section 6) |
 | Skipped | 0 |
-| Coverage | **100 % line and branch** on all 11 `kernel/finance` modules (909 statements, 280 branches), both agent stubs (66 statements, 6 branches) and `benchmarks/accuracy/scoring.py` (233 statements, 56 branches) |
+| Coverage | **100 % line and branch** on all 11 `kernel/finance` modules (913 statements, 280 branches), both agent stubs (66 statements, 6 branches) and `benchmarks/accuracy/scoring.py` (233 statements, 56 branches); total 1212 statements, 342 branches (re-measured 4 Dec 2026 on contracts 1.0.0) |
 | Stability | full unit suite green 6 times in a row after the fix |
 Types of tests: hand-derived golden values (every worked example in the design notes; the DSCR, pro-forma and capacity values by hand, the amortisation schedules with independent exact fractions), boundaries, invalid inputs, hostile narrations (NUL, newline, zero-width, look-alike letters, 100,000 characters), false-friend traps, Hypothesis properties (inverse EMI guarantees, shuffle invariance, partition sums, determinism), an independent month-by-month repayment oracle for EMIs, the stubs run against the real store (SQLite in memory), and static guards (no `float`; no `random`/`time`/`pandas`/`now()` in `kernel/finance` and `kernel/recon`).
 
@@ -113,7 +113,7 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 ## 8. Risks and blockers
 | Risk / blocker | Impact | Mitigation |
 |---|---|---|
-| v1.0 freeze (Sun 6 Dec 12:00) may change a type again | a small re-adaptation | the kernel now uses the contract types directly, so a change shows up as a mypy or test failure at the post-freeze sync |
+| v1.0 freeze may change a type again | a small re-adaptation | CLOSED 4 Dec 2026: the freeze to 1.0.0 changed nothing my code uses (section 13); no re-adaptation was needed |
 | Open needs N1-N4 | decided and shipped in contracts 0.2.3: strict ints (N1), the four new inconclusive reasons (N2), ingestion fills `narration_norm` (N3), row checks in `BankStatement` (N4) | adapted and merged (PR #28); the kernel keeps its own row checks as a second layer |
 | Few generated scenarios (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; seed 1 used) | detectors can only be checked on these; the generator does not yet exercise F3 names or F4 narrations | scenario dry run: 0 mismatches (`scenario_dryrun.md`); tuning only on dev seeds |
 | Same-author test corpora (F3, F4) | optimistic precision/recall | re-measured on the generator's output on 3 Dec: F3 0 % recall with 9 false POSSIBLE matches, F4 no positives to measure; nothing retuned (`spike_verdicts.md`) |
@@ -122,7 +122,7 @@ Week 2 is implementation; the definitions, budgets, tolerances and false-positiv
 | C: drive nearly full (Docker data moved to D:) | builds could fail again | keep C: above about 20 GB |
 
 ## 9. Integration status
-Compatible with contracts: **v0.2.5** (4 Dec 2026, `integration` at `41a2b5a`). My code did not change for 0.2.4 or 0.2.5 (nothing in my paths builds or reads a `CaseRecord`); the 0.2.3 adaptation (PR #28) passes unchanged. My tests (`pytest tests/finance tests/recon tests/cash_flow tests/fraud tests/benchmarks -q`): 406 passed, 4 xfailed (the strict A6/A9 test T-A69-01, one per scenario, expected until the real agents write metrics in Week 2); 100 % line+branch on kernel/finance, both agents and benchmarks (1212 statements, 342 branches). Whole repo on the same commit: `make check` green ("All checks passed!", "421 files already formatted", mypy "Success: no issues found in 165 source files", "Contracts: 5 kept, 0 broken.", 2024 passed, 62 deselected, 4 xfailed); `pytest -q` 2086 passed, 4 xfailed. Scenario dry run on the same commit: 0 mismatches; A_clean and C DSCR 3.3333, DSCR_PROFORMA 1.4315 at the assumed 12 % (`scenario_dryrun.md`). The agent stubs run through the real store and through the orchestrator graph (T-A69-01 runs every scenario through `graph.run_once`; with `--runxfail` it fails only on the missing metrics).
+Compatible with contracts: **1.0.0, frozen** (4 Dec 2026, tag `contracts-v1.0`; `integration` at `0030146`; details in section 13). Earlier on the same day, v0.2.5 (`integration` at `41a2b5a`): My code did not change for 0.2.4 or 0.2.5 (nothing in my paths builds or reads a `CaseRecord`); the 0.2.3 adaptation (PR #28) passes unchanged. My tests (`pytest tests/finance tests/recon tests/cash_flow tests/fraud tests/benchmarks -q`): 406 passed, 4 xfailed (the strict A6/A9 test T-A69-01, one per scenario, expected until the real agents write metrics in Week 2); 100 % line+branch on kernel/finance, both agents and benchmarks (1212 statements, 342 branches). Whole repo on the same commit: `make check` green ("All checks passed!", "421 files already formatted", mypy "Success: no issues found in 165 source files", "Contracts: 5 kept, 0 broken.", 2024 passed, 62 deselected, 4 xfailed); `pytest -q` 2086 passed, 4 xfailed. Scenario dry run on the same commit: 0 mismatches; A_clean and C DSCR 3.3333, DSCR_PROFORMA 1.4315 at the assumed 12 % (`scenario_dryrun.md`). The agent stubs run through the real store and through the orchestrator graph (T-A69-01 runs every scenario through `graph.run_once`; with `--runxfail` it fails only on the missing metrics).
 
 ## 10. Git status
 My pull requests merged into `integration` by Nikhil (merge commit, date):
@@ -131,9 +131,11 @@ My pull requests merged into `integration` by Nikhil (merge commit, date):
 - #28 `e4b0043` (3 Dec), branch `feat/sathwik-adapt-0.2.3`: `30d638e` merge of `feat/contracts-0.2.3`, `0e62788` N1/N2, `34094ce` A6/A9 guard, `3c850f8` dry-run copy contract-valid, `bc33069` FINANCE_INPUT path tests, `ead9bf2` notes.
 - #32 `f0219d5` (3 Dec), branch `spike/sathwik-gpu-llm`: `186d970` GPU results S1-S6.
 - #33 `903dd10` (3 Dec), branch `docs/sathwik-week1-final`: `d8d6aff` Week 1 documents for 0.2.4 and the GPU spikes.
-This update: branch `docs/sathwik-week1-resync` from `integration` `41a2b5a` (this report, STATUS.md, WEEK1_SLIDES.md, scenario_dryrun.md, REQUESTS_TO_NIKHIL.md). Every changed file is inside my owned paths.
+- `docs/sathwik-week1-resync` from `integration` `41a2b5a`: `1fe461a` resync to 0.2.5 and A_clean DSCR, `1b3f8a6` answer to the finding-id question (REQUESTS_TO_NIKHIL #5); merged into `integration` (contained in `e2ff7d2`).
 
-## 11. `make doctor` output (1 Dec 2026; re-run 2 Dec 2026 after the sync: same lock hash, ALL PINNED PACKAGES MATCH)
+This update: branch `docs/sathwik-week1-freeze-sync` from `integration` `0030146` (this report, STATUS.md, WEEK1_SLIDES.md). Every changed file is inside my owned paths.
+
+## 11. `make doctor` output (1 Dec 2026; re-run 2 Dec 2026 and on 4 Dec 2026 on the frozen contracts 1.0.0: same lock hash, ALL PINNED PACKAGES MATCH)
 ```
 == Saakshya toolchain doctor ==
 in dev container : True
@@ -152,9 +154,19 @@ ALL PINNED PACKAGES MATCH
 ```
 
 ## 12. What I need from others
-- **Nikhil:** the v1.0 freeze and the "sync with integration" call for section 13; the open requests in `REQUESTS_TO_NIKHIL.md` (#1 `recon:`/`cashflow:` config, #2 repo-wide kernel determinism guard; #4 was answered on 4 Dec 2026); more development seeds; generator name variants and narration vocabulary that exercise F3 and F4. (Decided since 2 Dec: N1-N4 in contracts 0.2.3; scenarios A, B, C exist; the orchestrator graph runs the stubs.)
+- **Nikhil:** the open requests in `REQUESTS_TO_NIKHIL.md` (#1 `recon:`/`cashflow:` config, #2 repo-wide kernel determinism guard; #4 was answered on 4 Dec 2026); more development seeds; generator name variants and narration vocabulary that exercise F3 and F4. (Decided since 2 Dec: N1-N4 in contracts 0.2.3; scenarios A, B, C exist; the orchestrator graph runs the stubs.)
 - **Hansika:** which optional fields parsers fill (`value_date`, `channel`, `instrument_ref`, `reversal_of`, `counterparty_raw`); whether a parser will fill `narration_norm` (N3); the `party_key` normalisation she applies.
 - **Saket:** the HARD DSCR rule wording on `DSCR_PROFORMA` (decisions A18); Structuring calls `registry.proforma_dscr_request` + `FormulaPort.calc`, or `registry.dscr_proforma`; the corrected inverse guarantee (`EMI_AMORT(MAX_PRINCIPAL_FOR_EMI(E)) <= E`); `DSCR_EMI_CAPACITY` returns 0 when there is no room and the shortfall is computed by the caller (`FormulaResult` has no params).
 
-## 13. Post-freeze sync (after Sun 6 Dec 12:00)
-**PLANNED, NOT DONE YET** (the freeze has not happened; this report is dated Wed 2 Dec 2026, additions 3 Dec). Planned: `git fetch origin && git merge origin/integration`, `make doctor`, `make check`, the finance/benchmark/stub tests with coverage; result and commit id recorded here.
+## 13. Post-freeze sync (4 Dec 2026)
+**DONE, Fri 4 Dec 2026, 12:04 to 12:20 UTC (17:34 to 17:50 IST).** The freeze was brought forward from Sun 6 Dec 12:00 to Fri 4 Dec.
+- Freeze checked: `git tag -l contracts-v1.0` prints the tag (commit `36a09a3`, PR #66); `git grep -n "CONTRACT_VERSION =" origin/integration -- src/saakshya/contracts` gives `src/saakshya/contracts/__init__.py:176:CONTRACT_VERSION = "1.0.0"`.
+- Branch `docs/sathwik-week1-freeze-sync` created from a fresh `origin/integration` at `0030146` (merge of PR #70).
+- What changed in contracts from 0.2.5 to 1.0.0 (`git diff 41a2b5a origin/integration -- src/saakshya/contracts`, 4 files): the version, `AuditAction.RECORD_REPLACED` (0.2.6: the store replaces a row of `metrics`, `risk_assessments`, `proposals` or `findings` within a run and audits it), the code `CHK_CAM_INSUFFICIENT_EVIDENCE`, and a `CaseReader` docstring. Nothing my code builds or reads changed; no code of mine changed. The store replacing findings within a run is what I asked for in REQUESTS_TO_NIKHIL #5.
+- `make doctor`: `uv.lock sha256 : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`, python 3.12.16, `ALL PINNED PACKAGES MATCH`.
+- `make check`: "All checks passed!", "444 files already formatted", mypy "Success: no issues found in 167 source files", "Contracts: 5 kept, 0 broken.", `2162 passed, 4 xfailed in 83.14s`.
+- `pytest -m unit -q`: `1705 passed, 457 deselected, 4 xfailed in 54.98s`.
+- `pytest -q` (full): `2162 passed, 4 xfailed in 78.51s`.
+- My folders, `pytest tests/finance tests/recon tests/cash_flow tests/fraud tests/benchmarks -q`: `406 passed, 4 xfailed in 17.12s` (377 finance, 0 recon, 7 + 4 xfailed Cash-Flow, 7 Fraud, 15 benchmarks). The 4 xfails are the strict A6/A9 test T-A69-01, one per scenario, expected until the real agents write metrics (Week 2).
+- Coverage of the same run with `--cov-branch`: 100 % line and branch, 1212 statements, 342 branches (kernel/finance, both agents, `benchmarks/accuracy/scoring.py`).
+- Nothing failed; nothing was fixed. This report is FINAL as of 4 Dec 2026.

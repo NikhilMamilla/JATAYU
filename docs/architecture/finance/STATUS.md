@@ -1,6 +1,6 @@
 # Finance / Recon / Fraud / Benchmarks: STATUS
 Owner: Sathwik. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" means implemented and tested, with evidence.
-Last updated: 4 Dec 2026 (contracts v0.2.5 on `integration` `41a2b5a`, whole repo green; my 0.2.3 adaptation merged as PR #28 `e4b0043`, GPU spikes as PR #32 `f0219d5`, the 3 Dec document update as PR #33 `903dd10`; request #4 answered by PR #47). Work recorded here was done on 1-3 Dec 2026, ahead of the plan dates in the Due column.
+Last updated: 4 Dec 2026 (contracts **1.0.0, frozen** (tag `contracts-v1.0`, `36a09a3`) on `integration` `0030146`, whole repo green; earlier the same day v0.2.5 on `41a2b5a`; my 0.2.3 adaptation merged as PR #28 `e4b0043`, GPU spikes as PR #32 `f0219d5`, the 3 Dec document update as PR #33 `903dd10`; request #4 answered by PR #47). Work recorded here was done on 1-3 Dec 2026, ahead of the plan dates in the Due column.
 
 ## Week 1 items
 | Item | Due | Status | Evidence |
@@ -28,7 +28,7 @@ Last updated: 4 Dec 2026 (contracts v0.2.5 on `integration` `41a2b5a`, whole rep
 | Design notes aligned with the decisions | 2 Dec (Nikhil) | DONE (2 Dec 2026) | `finance_design.md` v1.1, `recon_design.md` v1.1: BPS / MONTHS units, AVG_MONTHLY_TURNOVER, RANGE BANK_TO_GST_RATIO, DSCR_PROFORMA, ISSUE-1/ISSUE-2 accepted, ingestion limits |
 | Week-1 presentation input | Mon 7 Dec (presentation 6/7 Dec) | DONE (2 Dec 2026) | `WEEK1_SLIDES.md` (3 proposed slides + Q&A); owner line added to slide 4 of `docs/weekly/slides/week1_slides.md`; `week1.pdf` not rebuilt (Rishith's build) |
 | Week-1 exit gate: `make doctor` | Mon 7 Dec | DONE (2 Dec 2026) | ALL PINNED PACKAGES MATCH |
-| Week 1 report | Sun 6 Dec | FINAL (2 Dec 2026) | `WEEK1_REPORT.md`; section 13 (post-freeze sync after Sun 6 Dec 12:00) still to run |
+| Week 1 report | Sun 6 Dec | FINAL (4 Dec 2026) | `WEEK1_REPORT.md`; section 13 holds the freeze sync result on contracts 1.0.0 |
 | Week 1 slide status corrected | Thu 3 Dec | DONE (3 Dec 2026) | slide 4 line of `docs/weekly/slides/week1_slides.md` and `WEEK1_SLIDES.md`: contracts v0.2.2, real test counts, calculators and `FormulaPort.calc` WORKING, agents STUB, detectors PLANNED |
 | Scenario dry run on Nikhil's synthetic A, B, C (seed 1) | Thu 3 Dec | DONE (3 Dec 2026) | `scenario_dryrun.md`: 76 rows, kernel vs independent hand values, 0 mismatches after fix F-DR-1 (related-party rows were in the applicant's flows; `applicant_rows` + T-CLS-08, test first); findings F-DR-2..9; rerun after the generator's kind-T page move PENDING |
 | F3 / F4 re-measured on the generator's names and narrations | Thu 3 Dec | DONE (3 Dec 2026) | `spike_verdicts.md` "F3 and F4 re-measured" (dated 3 Dec): F3 0 / 6 same-party pairs found, 9 POSSIBLE false positives; F4 0 false matches on 80 rows, recall not measurable; proposals listed, nothing retuned |
@@ -37,6 +37,7 @@ Last updated: 4 Dec 2026 (contracts v0.2.5 on `integration` `41a2b5a`, whole rep
 | 0.2.3 adaptation (Nikhil's sync prompt, items A-I) | before Sun 6 Dec 12:00 | DONE (3 Dec 2026) except the real agents' metrics | section "0.2.3 adaptation: outcome" below; make check 1562 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch; dry run on the new generator: mismatches 0 |
 | Contracts v0.2.4 sync | Thu 3 Dec | DONE (3 Dec 2026) | on `integration` `f0219d5`: my tests `pytest tests/finance tests/recon tests/cash_flow tests/fraud tests/benchmarks -q` 406 passed, 4 xfailed (the 4 strict A6/A9 xfails, expected until the real agents exist in Week 2), 100 % line+branch; nothing failed in my paths (the repo-wide failures of that day were in Saket's adapters, fixed by PR #35) |
 | Contracts v0.2.5 resync and A_clean DSCR (PR #47) | Fri 4 Dec | DONE (4 Dec 2026) | on `integration` `41a2b5a`: `make check` green ("All checks passed!", "421 files already formatted", mypy "Success: no issues found in 165 source files", "Contracts: 5 kept, 0 broken.", 2024 passed, 62 deselected, 4 xfailed); `pytest -q` 2086 passed, 4 xfailed; my tests 406 passed, 4 xfailed (the 4 strict A6/A9 xfails, expected until Week 2), 100 % line+branch; no `CaseRecord` use in my code, nothing to change for 0.2.5; scenario dry run 0 mismatches, A_clean and C DSCR 3.3333, DSCR_PROFORMA 1.4315 at 12 % (`scenario_dryrun.md`); request #4 ANSWERED |
+| Contracts v1.0 freeze sync | Sun 6 Dec 12:00 (freeze brought forward to Fri 4 Dec) | DONE (4 Dec 2026) | on `integration` `0030146`, contracts 1.0.0 (tag `contracts-v1.0`): `make doctor` ALL PINNED PACKAGES MATCH (lock `1c059808...8975e`); `make check` 2162 passed, 4 xfailed; `pytest -m unit -q` 1705 passed, 457 deselected, 4 xfailed; `pytest -q` 2162 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch (1212 statements, 342 branches); no code change needed (`WEEK1_REPORT.md` section 13) |
 | GPU spikes S1-S6 for the local LLM | Sat 5 Dec | DONE (3 Dec 2026, PR #32) | `spikes/sathwik/llm/GPU_RESULTS.md`; verdicts in the Spikes table below |
 | Post-freeze sync and rerun | after Sun 6 Dec 12:00 | PLANNED | sync with `integration`, `make doctor`, `make check`, record in WEEK1_REPORT section 13 |
 
@@ -47,7 +48,7 @@ Last updated: 4 Dec 2026 (contracts v0.2.5 on `integration` `41a2b5a`, whole rep
 | `src/saakshya/kernel/finance/amortisation.py` | DONE | `test_amortisation.py` T-AMT-01..08, P-AMT-01..06 (incl. schedule oracle), 100 % line+branch |
 | `src/saakshya/kernel/finance/registry.py` | DONE | `FormulaPort` implementation on the contract requests and `FormulaResult`; 7 formulas incl. DSCR_PROFORMA; validated requests never raise; T-REG-01..10, T-DSCR, T-PRO, T-CAP; 100 % line+branch |
 | `src/saakshya/kernel/finance/cashflow.py` | PARTIAL | classify_credits (rules 1-6), monthly_flows, range_flows, cash_deposit_share, out_of_period; T-CLS, T-FLOW, T-CASH, P-CF-01..03; 100 % line+branch. Runs on the contract `Transaction` (v0.2.2) |
-| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.3; unchanged and passing on v0.2.5) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed; second layer behind N4), `applicant_rows` (3 Dec, design row 50) and `METRIC_REASON` (total and same-named since N2); T-ADP-01..10, T-CLS-08; 100 % line+branch |
+| `src/saakshya/kernel/finance/contract_adapter.py` | DONE (v0.2.3; unchanged and passing on 1.0.0) | `case_rows` (statement id, holder key, kind-T, uniqueness across the case; fail closed; second layer behind N4), `applicant_rows` (3 Dec, design row 50) and `METRIC_REASON` (total and same-named since N2); T-ADP-01..10, T-CLS-08; 100 % line+branch |
 | `src/saakshya/kernel/finance/rows.py` | DONE | `is_credit`, `signed_paise`, `narration_text` (kernel normalisation of the raw narration), `statement_bounds`, `canonical_order` over contract rows |
 | `src/saakshya/kernel/finance/_temp_types.py` | DELETED (2 Dec 2026) | replaced by the contract types, as decided by Nikhil on 1 Dec |
 | `src/saakshya/kernel/finance/narration.py` | DONE (rules v1) | cash, reversal, loan disbursal, interest, returns/bounces, EMI (+ SIP/insurance veto), salary, GST payment; T-NAR-01..08, P-NAR-01; F4 corpus |
@@ -56,8 +57,8 @@ Last updated: 4 Dec 2026 (contracts v0.2.5 on `integration` `41a2b5a`, whole rep
 | `src/saakshya/kernel/finance/dedupe.py` | DONE | T-DEDUP-01..04, P-CF-04; 100 % line+branch |
 | `src/saakshya/kernel/finance/periods.py` | DONE | builds the contract `Period`; T-PER-01..14, P-PER-01..02; 100 % line+branch |
 | `src/saakshya/kernel/recon/*` | PLANNED (Week 2 code; design Fri/Sat) | |
-| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.2.3; passing on v0.2.5) | T-CFA-01, -04, -04b, -05..-07 through the real store; A6/A9 guard T-A69-01 (strict xfail until the agent writes metrics); statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
-| `src/saakshya/agents/fraud/agent.py` | STUB (v0.2.3; passing on v0.2.5) | T-FRA-01..06 and -02b through the real store; A6 guard T-A69-01 (strict xfail); as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
+| `src/saakshya/agents/cash_flow/agent.py` | STUB (v0.2.3; passing on 1.0.0) | T-CFA-01, -04, -04b, -05..-07 through the real store; A6/A9 guard T-A69-01 (strict xfail until the agent writes metrics); statuses inconclusive / failed only, `missing` names BANK_STATEMENT and AGENT_STUB |
+| `src/saakshya/agents/fraud/agent.py` | STUB (v0.2.3; passing on 1.0.0) | T-FRA-01..06 and -02b through the real store; A6 guard T-A69-01 (strict xfail); as Cash-Flow, plus GST_RETURN in `missing` when no GST return |
 | `benchmarks/accuracy/scoring.py` | DONE | T-SCORE-01..15; 100 % line+branch; hold-out seeds refused without permission |
 | `tests/finance/test_kernel_guards.py` (no random/time/pandas/now in kernel/finance + recon) | DONE | T-GUARD-01..03 pass; repo-wide version requested (REQUESTS_TO_NIKHIL #2) |
 
@@ -153,7 +154,7 @@ the docs.
 ## 0.2.3 adaptation: outcome (3 Dec 2026)
 The adaptation was done on 3 Dec 2026 against the real 0.2.3 (a merge of `feat/contracts-0.2.3`,
 `30d638e`), before 0.2.3 reached `integration` as PR #27 (`be89d13`). It was merged as PR #28
-(`e4b0043`) and passes unchanged on v0.2.5.
+(`e4b0043`) and passes unchanged on v0.2.5 and on the frozen 1.0.0.
 Nikhil's branch already changed my test builders for the statement-id pattern and N4
 (`model_construct`), and T-CFA-04 / T-FRA-02 (now `STUB_INTERNAL`, left as they are).
 
@@ -185,3 +186,4 @@ Not done: the real Cash-Flow and Fraud agents (Week 2), so A6/A9 are guarded but
 | 3 Dec 2026 | Contracts 0.2.3 sync prompt: PR #23 already merged; new branch `feat/sathwik-adapt-0.2.3` from `integration` (`ec9e10e`, make check 1359 passed) plus a merge of `feat/contracts-0.2.3` (`30d638e`, make check 1554 passed). N1/N2 adapted (`0e62788`), A6/A9 guard (`34094ce`), dry-run copy contract-valid (`3c850f8`), FINANCE_INPUT path kept tested (`bc33069`), notes. make check 1562 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch; dry run mismatches 0 | `0e62788`, `34094ce`, `3c850f8`, `bc33069`, this commit |
 | 3 Dec 2026 | Week 1 documents brought up to date: PR #28 (0.2.3 adaptation) and PR #32 (GPU spikes S1-S6) merged; contracts v0.2.4 (PR #31) on `integration`. On `f0219d5`: `pytest -m unit -q` 16 failed, 1581 passed, 457 deselected, 4 xfailed; `pytest -q` 16 failed, 2038 passed, 4 xfailed; all 16 failures in Saket's `tests/policy`, `tests/structuring`, `tests/cam` (fixed by PR #35 since); my tests 406 passed, 4 xfailed, 100 % line+branch | this commit (branch `docs/sathwik-week1-final`) |
 | 4 Dec 2026 | Resync to `integration` `41a2b5a` (contracts v0.2.5, PR #47 merged): `make check` green ("All checks passed!", "421 files already formatted", mypy "Success: no issues found in 165 source files", "Contracts: 5 kept, 0 broken.", 2024 passed, 62 deselected, 4 xfailed); `pytest -q` 2086 passed, 4 xfailed; my tests 406 passed, 4 xfailed, 100 % line+branch; dry run rerun 0 mismatches with the new A_clean/C DSCR; request #4 marked ANSWERED; documents updated | this commit (branch `docs/sathwik-week1-resync`) |
+| 4 Dec 2026 | Contracts v1.0 freeze sync (tag `contracts-v1.0` on `36a09a3`, PR #66): branch `docs/sathwik-week1-freeze-sync` from `integration` `0030146`. `make doctor` ALL PINNED PACKAGES MATCH; `make check` ("All checks passed!", "444 files already formatted", mypy "Success: no issues found in 167 source files", "Contracts: 5 kept, 0 broken.") 2162 passed, 4 xfailed; `pytest -m unit -q` 1705 passed, 457 deselected, 4 xfailed; `pytest -q` 2162 passed, 4 xfailed; my folders 406 passed, 4 xfailed, 100 % line+branch. No code change; WEEK1_REPORT marked FINAL (section 13). |

@@ -11,7 +11,7 @@ modules. Scenario dry run on the same commit: 0 mismatches (`scenario_dryrun.md`
 numbers from `spikes/sathwik/llm/GPU_RESULTS.md`.
 
 ## Slide line for slide 4 (for Rishith to copy into the deck)
-- Sathwik: on contracts v0.2.5, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check` green: 2024 tests pass, 406 of them finance/agents/benchmarks, 100 % line+branch); scenario dry run WORKING (0 mismatches; request #4 resolved: A_clean DSCR 3.3333, DSCR_PROFORMA 1.4315 at 12 %, above the 1.25 HARD threshold); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final); GPU spike measured on a 4 GiB laptop: only qwen3:1.7b runs fully on the GPU, all three tested models gave 30/30 schema-valid JSON, 4 of 30 answers obeyed injected text
+- Sathwik: on contracts 1.0.0, money maths, 6 cash-flow calculators and FormulaPort.calc (EMI, DSCR, DSCR_PROFORMA) WORKING (`make check` green: 2162 tests pass, 406 of them finance/agents/benchmarks, 100 % line+branch); scenario dry run WORKING (0 mismatches; request #4 resolved: A_clean DSCR 3.3333, DSCR_PROFORMA 1.4315 at 12 %, above the 1.25 HARD threshold); Cash-Flow and Fraud agents STUB; recon/fraud detectors PLANNED (Week 2, design final); GPU spike measured on a 4 GiB laptop: only qwen3:1.7b runs fully on the GPU, all three tested models gave 30/30 schema-valid JSON, 4 of 30 answers obeyed injected text
 
 ## Proposed slide A. Finance kernel (Sathwik): WORKING
 - Money is integer paise; ratios are Decimal (4 places, half-even); no float anywhere (static guard)
