@@ -1,7 +1,7 @@
 # CCR-004: API, UI and Credit-Risk scoring needs from contracts v0.1/v1.0
 Requested by: Rishith   Date: Tue 1 Dec 2026   Needed by: input to v0.1 (Wed 2 Dec 18:00); must be settled by the v1.0 freeze (Sun 6 Dec)
 
-Status: **FINAL from the requester's side (Tue 1 Dec 2026)**; Nikhil's decisions pending (decision table at the end).
+Status: **FINAL from the requester's side (Tue 1 Dec 2026)**; decided by Nikhil, see docs/contracts/decisions/CCR-003-004-decisions.md and CCR-003-004-supplement.md; all accepted items are in contracts 1.0.0 (decision table at the end).
 Item numbers are stable so they can be referred to as `CCR-004/n`.
 Written before contracts v0.1 exists (`src/saakshya/contracts/` was still empty on every branch at the last fetch, 1 Dec),
 so every item is checked against `docs/architecture/saakshya_architecture.md` v0.3 (sections 5.5, 5.6, 5.8, 8, 9, 10)
@@ -406,12 +406,12 @@ Built from the fact-building table in `docs/architecture/scoring/credit_risk_des
 Source: `docs/contracts/decisions/CCR-001-decisions.md` (decided Thu 3 Dec 2026 by Nikhil; sections C, E, F).
 | # | Decision | Final shape | Lands in |
 |---|---|---|---|
-| A1 | **ACCEPTED** | `BureauReport.history_months: int \| None` (`None` = not printed, never guessed); the `oldest_account_opened` alternative is not taken | contracts 0.2.3 (PENDING) |
-| A2 | **ACCEPTED, RENAMED** | `dpd30_12m_count` (30+ days past due, last 12 months), `dpd90_24m_count` (90+, last 24 months) | contracts 0.2.3 (PENDING) |
-| A3 | **ACCEPTED** | every `field_ev_ids` key must be a field name of the model (validator on `BureauReport`, `KycPack`, `UdyamRecord`, `LoanApplication`) | contracts 0.2.3 (PENDING) |
-| A4 | **ACCEPTED** | `KycPack.subject: Literal["APPLICANT", "PROMOTER", "GUARANTOR", "OTHER"]` | contracts 0.2.3 (PENDING) |
-| A5 | **ACCEPTED** | `BureauReport.report_kind: Literal["COMMERCIAL", "CONSUMER"]` | contracts 0.2.3 (PENDING) |
-| A6-A9 | **PENDING** | not decided yet; Nikhil's supplement arrives Fri 4 Dec by 12:00; the proposals above stand unchanged | - |
+| A1 | **ACCEPTED** | `BureauReport.history_months: int \| None` (`None` = not printed, never guessed); the `oldest_account_opened` alternative is not taken | contracts 0.2.3 (landed Thu 3 Dec 2026, see `CHANGELOG.md` v0.2.3 and section 12.1 for the final shape) |
+| A2 | **ACCEPTED, RENAMED** | `dpd30_12m_count` (30+ days past due, last 12 months), `dpd90_24m_count` (90+, last 24 months) | contracts 0.2.3 (landed Thu 3 Dec 2026, see `CHANGELOG.md` v0.2.3 and section 12.1 for the final shape) |
+| A3 | **ACCEPTED** | every `field_ev_ids` key must be a field name of the model (validator on `BureauReport`, `KycPack`, `UdyamRecord`, `LoanApplication`) | contracts 0.2.3 (landed Thu 3 Dec 2026, see `CHANGELOG.md` v0.2.3 and section 12.1 for the final shape) |
+| A4 | **ACCEPTED** | `KycPack.subject: Literal["APPLICANT", "PROMOTER", "GUARANTOR", "OTHER"]` | contracts 0.2.3 (landed Thu 3 Dec 2026, see `CHANGELOG.md` v0.2.3 and section 12.1 for the final shape) |
+| A5 | **ACCEPTED** | `BureauReport.report_kind: Literal["COMMERCIAL", "CONSUMER"]` | contracts 0.2.3 (landed Thu 3 Dec 2026, see `CHANGELOG.md` v0.2.3 and section 12.1 for the final shape) |
+| A6-A9 | **ACCEPTED** (Thu 3 Dec 2026) | decided in `docs/contracts/decisions/CCR-003-004-supplement.md`, which wins where it differs from the proposals above | kernel/agent code, no contract change (supplement section A) |
 The new fields are not used in code before contracts 0.2.3 is on `integration` (fact table: "PENDING contracts 0.2.3").
 
 ## 11. Alignment with CCR-003 (Sathwik, finance/recon/fraud), checked Tue 1 Dec 2026

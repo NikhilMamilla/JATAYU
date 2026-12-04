@@ -3,7 +3,7 @@ Requested by: Sathwik   Date: Tue 1 Dec 2026   Needed by: before contracts v0.1 
 
 Scope: types and ports that `kernel/finance`, `kernel/recon`, the Cash-Flow agent and the Fraud agent need.
 Rules followed: no `float`, no `Any`, no free-text routing, pydantic and the standard library only.
-Status of this document: **FINAL from the requester's side (1 Dec 2026)**; Nikhil's decisions pending (section 15). Draft and items 16-19 written 1 Dec 2026 (items 16-18 while writing the finance design note, item 19 after spike F3). Item numbers are stable so they can be referred to as `CCR-003/n`.
+Status of this document: **FINAL from the requester's side (1 Dec 2026)**; decided by Nikhil, see docs/contracts/decisions/CCR-003-004-decisions.md and CCR-003-004-supplement.md; all accepted items are in contracts 1.0.0 (section 15). Draft and items 16-19 written 1 Dec 2026 (items 16-18 while writing the finance design note, item 19 after spike F3). Item numbers are stable so they can be referred to as `CCR-003/n`.
 Section 14 (v0.1 gap list) written 2 Dec 2026 against contracts v0.1. Nikhil's decisions file (`docs/contracts/decisions/`, section A) was not on any branch when this was written (2 Dec 2026, 06:30 UTC); section 15 is updated in a separate commit when it lands.
 
 **Two decisions are needed from Nikhil first: ISSUE-1 (item 1) and ISSUE-2 (item 2).** Everything else is field-level detail.
