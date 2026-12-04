@@ -5,6 +5,7 @@ ingestion:
   max_file_bytes: 26214400           # 25 MB
   max_pages: 300
   parse_timeout_s: 120
+  ocr_page_timeout_s: 30             # per-page OCR child timeout, CCR-001 Addendum D.1 (spike S2)
   parse_memory_bytes: 2147483648     # 2 GB
   ocr_dpi: 300
   ocr_min_confidence: 70             # integer 0-100
