@@ -1,7 +1,7 @@
 # Ingestion and Intake: STATUS
 
-Owner: Hansika. Version: **v1 (Thu 3 Dec 2026)**. Contracts on `integration`: 0.2.2 (0.2.3 expected Fri/Sat, 1.0.0 at
-the freeze, Sun 6 Dec 12:00). Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
+Owner: Hansika. Version: **v1 (Thu 3 Dec 2026), updated Fri 4 Dec 2026**. Contracts on `integration`: 0.2.5 (checked
+Fri 4 Dec 2026; 0.2.4 and 0.2.5 change nothing in ingestion's own types). 1.0.0 comes at the freeze, Sun 6 Dec 12:00. Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
 
 Labels: **DONE** (implemented and tested), **STUB** (placeholder that returns honest, contract-valid "nothing"),
 **PLANNED** (not started), **BLOCKED** (cannot start; reason given), **DEFERRED** (moved to a later week, reason
