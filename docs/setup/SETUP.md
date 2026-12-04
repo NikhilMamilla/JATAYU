@@ -113,6 +113,7 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
 ```
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
   are no demo cases; a run stays `QUEUED` because nothing starts the worker (`src/saakshya/orchestrator/worker.py` exists, but `docker/docker-compose.yml` has no worker service yet).
+- The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—", because it comes from a parsed loan application and nothing parses documents yet (checked Fri 4 Dec 2026).
 - In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
   They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.

@@ -84,4 +84,17 @@ from the API's OpenAPI snapshot (`npm run gen:api`, spike R3). `npm run build` (
 ## 9. Tests (vitest, `npm run test`)
 T-UI-01 formatInr table; T-UI-02 error table complete; T-UI-03..08 client (token header only, envelope mapping, sign-out on expired
 session, network/non-envelope errors, never retries, same-origin paths only); T-UI-09 protected routes and stored session;
-T-UI-10 idempotency key reuse; T-UI-11 single submit; T-UI-12 untrusted text; T-UI-13 login page; T-UI-14 no disbursal wording.
+T-UI-10 idempotency key reuse; T-UI-11 single submit; T-UI-12 untrusted text; T-UI-13 login page; T-UI-14 no disbursal wording;
+T-UI-15 OCR confidence wording (section 10).
+
+## 10. OCR confidence wording (decision, Fri 4 Dec 2026)
+**Decision:** the `LOW_OCR_CONFIDENCE` finding's params are shown as plain facts, "Lowest page confidence: 74%" and "Pages flagged
+for review: 2", followed by one neutral sentence: "A page can also be flagged when its dates or balances do not add up, whatever
+its confidence." No label, tooltip or test name compares `min_confidence_pct` with a threshold ("below threshold", "too low" and
+the like are not used). The wording lives in one function, `web/src/lib/ocrConfidence.ts`; T-UI-15 pins it and rejects
+comparison words.
+**Reason:** CCR-001 Addendum D.2 (decided 4 Dec, option (a), no contract change): a page flagged by the date or balance check is
+counted in `pages_low` even when its OCR confidence is 70 or higher, so `min_confidence_pct` can be 70 or more while `pages_low`
+is greater than zero. "Below threshold" next to it would then be false.
+**Status:** the function and its test are built; no screen shows these values yet. The API's finding view carries no params today,
+and the upload and evidence screens are PLANNED (Week 2). When a screen shows them, it uses this function.

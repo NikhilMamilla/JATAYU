@@ -1,30 +1,36 @@
 # Week 1 slides
 | File | What |
 |---|---|
-| `week1_slides.md` | slide text (source); edit this, then rebuild |
-| `week1.pdf` | the exported deck (13 slides, no personal data) |
-| `screenshot_cases.png` | slide 9 image: the real UI after login (case list), re-captured 3 Dec 2026 with headless Chrome 158 against the dev stack (demo data), after the switch to the contract statuses ("Awaiting approval"); synthetic data only, no password or address bar visible |
-| `nikhil_week1_input.md` | Nikhil's input (3 Dec night); placed into slides 4-7 |
+| `outline_week1.md` | Nikhil's outline (8 slides, claims per slide, likely judge questions); read only for Rishith |
+| `week1_slides.md` | slide text (source), built against the outline; edit this, then rebuild |
+| `week1.pdf` | the exported deck (8 slides, no personal data) |
+| `screenshot_cases.png` | slide 7 image: the real UI after login (case list), captured 3 Dec 2026 with headless Chrome 158 against the dev stack (demo data); synthetic data only, no password or address bar visible |
+| `nikhil_week1_input.md` | Nikhil's input (3 Dec night), used for slide 3 |
 Rebuild: `docker compose -f docker/docker-compose.yml run --rm -T dev python spikes/rishith/build_week1_slides.py`
 (stops with an error if a slide's text would run into the footer).
 
-**Status (4 Dec 2026): v3 DRAFT.** Nikhil's outline is published at `docs/weekly/slides/outline_week1.md` (PR #51); the deck follows the
-architecture document and the merged inputs and should be rebuilt against the outline.
-v3 changes: slide 4 has Sathwik's line copied from `docs/architecture/finance/WEEK1_SLIDES.md` and Nikhil's line from
-`nikhil_week1_input.md` (his WORKING / STUB / PLANNED labels kept; contracts 0.2.4 written as 0.2.5 with PR #45, PR #39 written
-as merged; store test count re-measured, 145 -> 151). Hansika's line now says her validators are merged (PR #19); Saket's line
-follows his merged `docs/architecture/llm/WEEK1_REPORT.md` (Policy agent partly real, local LLM on CPU). New slides 5-7 are
-Nikhil's proposed slides (contracts and store, orchestrator, synthetic data and CI). Slides 8-10 and 12 updated: contracts
-0.2.5, API 159 tests (32 on the real store), web 49, R4 rerun after PR #47, `make check` 2032 passed. Every count was
-re-measured on 4 Dec with `pytest -q <folder>` in the dev container. Each owner please check their own line.
+**Status (Fri 4 Dec 2026): v4 DRAFT, built against `outline_week1.md`.** Same 8 slides, order and owners as the outline. Its
+claims are kept with their WORKING / STUB / PLANNED labels, with these updates from merged files and measured runs:
+- Contracts 0.2.6 (PR #50 merged; the outline was written while it was open). The store's second-write rules
+  (`docs/architecture/store.md`) are on slide 3.
+- Sathwik's line says "contracts 0.2.6, freezing as 1.0" (his file still says v0.2.4).
+- Slide 4 uses Hansika's STATUS of Fri 4 Dec: spikes S1-S4 DONE, S5 deferred, evidence builder PLANNED.
+- The `make doctor` matrix is five of five rows (PR #60), so it is no longer listed as a need.
+- Every test count was re-measured on 4 Dec on `integration` at `52115ee`: `make check` 2096 passed and 4 xfailed; web 49.
+  Figures that only an owner measured (coverage, spike results) are quoted from their file with its date.
+
+Each owner please check their own slide before Saturday's Checkpoint 2.
 
 ## Who presents what
-Proposal (Nikhil decides; the mentor's format is still open). Each owner answers questions on their own module.
-| Slides | Presenter | Why |
-|---|---|---|
-| 1-3 (problem, approach, architecture) | Nikhil | lead; owns the architecture document |
-| 4 (team status) | Nikhil, each owner adds one sentence on their line | one voice for the overview, owners for detail |
-| 5-7 (contracts and store, orchestrator, synthetic data and CI) | Nikhil | owner |
-| 8-10 (API, UI, scorecard) | Rishith | owner |
-| 11 (safety) | Saket | policy-in-code and CAM verifier are his; API and store parts can be answered by Rishith / Nikhil |
-| 12-13 (status, next week, needs) | Nikhil | lead; owns the plan and the contracts freeze |
+Proposal (Nikhil decides). Presenters follow the outline's "Input from" column; each owner answers questions on their part.
+| Slide | Presenter |
+|---|---|
+| 1 The problem and what Saakshya is | Nikhil |
+| 2 Architecture in one picture | Nikhil |
+| 3 Contracts and the store | Nikhil |
+| 4 Ingestion and evidence | Hansika |
+| 5 Finance, fraud design and scorecard | Sathwik (finance, fraud design), then Rishith (scorecard) |
+| 6 Policy, LLM layer and CAM verifier | Saket |
+| 7 API, officer UI and walking skeleton | Rishith (API, UI), then Nikhil (orchestrator) |
+| 8 Status, next week, needs | Nikhil |
+Likely judge questions and short answers: `outline_week1.md`, last section.

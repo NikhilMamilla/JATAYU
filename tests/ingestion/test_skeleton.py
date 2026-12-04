@@ -44,12 +44,6 @@ def test_every_package_has_an_honest_docstring(name: str) -> None:
     assert "STATUS: see docs/architecture/ingestion/STATUS.md." in doc
 
 
-def test_intake_has_no_agent_module_yet() -> None:
-    # The stub lands in a separate PR after the orchestrator registry test change (Nikhil, A4).
-    with pytest.raises(ModuleNotFoundError):
-        importlib.import_module("saakshya.agents.intake.agent")
-
-
 BUILDERS: list[tuple[Callable[..., str], tuple[int, ...]]] = [
     (evidence_builder.page_ev_id, (1,)),
     (evidence_builder.transaction_ev_id, (1, 1)),

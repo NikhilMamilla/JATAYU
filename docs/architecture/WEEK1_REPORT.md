@@ -1,6 +1,6 @@
 # Week 1 report: Nikhil (contracts, store/ledger/audit, orchestrator, synthetic data, CI)
 
-**Status: draft, written Thu 3 Dec 2026 (night), updated Fri 4 Dec 2026 to `integration` at `f1e5c15`; final after the v1.0 freeze (Sun 6 Dec 12:00).** Scope: Week 1 only (Mon 30 Nov to Sun 6 Dec 2026). Thursday's facts are kept as history where they are marked so.
+**Status: draft, written Thu 3 Dec 2026 (night), updated Fri 4 Dec 2026 to `integration` at `52115ee`; final after the v1.0 freeze (Sun 6 Dec 12:00).** Scope: Week 1 only (Mon 30 Nov to Sun 6 Dec 2026). Thursday's facts are kept as history where they are marked so.
 Scope: `docs/ai-context/NIKHIL_ROLE.md`. Branches this block: `feat/contracts-0.2.4`,
 `fix/adapters-0.2.4`, `fix/start-run-guard`, `docs/week1-status-and-report` (this file).
 Evidence for every line is in `docs/architecture/STATUS.md`; data shown anywhere is synthetic.
@@ -21,8 +21,34 @@ Nothing in this report that is only planned is written as done.
 - `start_run` guard (request 5d): a case not in `RUN_STARTABLE` is refused inside the same
   transaction as the run insert, so two concurrent `start_run` calls on one case cannot both
   succeed (`5a77c47`, PR #39, merged Thu 3 Dec as `1130e6c`).
-- `docs/architecture/STATUS.md` row W1-06 and the Sathwik row corrected from the stale
-  `CONTRACT_VERSION = "0.2.2"` to `0.2.4`, with PR #31/#35 evidence (this branch).
+- `docs/architecture/STATUS.md` row W1-06 and the Sathwik row were corrected on Thu 3 Dec from the
+  stale `CONTRACT_VERSION = "0.2.2"` to `0.2.4` (PR #40). As of Fri 4 Dec contracts are at 0.2.6 on
+  `integration`; the freeze as 1.0.0 is due Sun 6 Dec 12:00 and has not happened.
+
+Friday 4 Dec 2026 (every item below is a merged PR; merge commits are in "Week 1 merged work"):
+
+- Contracts 0.2.5 (PR #45): CCR-005 item 2 request 5a, `E-SYS-003`, `E-API-009`, `policy_hash`
+  docstring. CCR-005 itself: draft PR #42, ACCEPTED PR #44.
+- Contracts 0.2.6 (PR #50): new `AuditAction.RECORD_REPLACED`; new objection code
+  `CHK_CAM_INSUFFICIENT_EVIDENCE` (the CAM as a whole has no single evidence id to cite). Store
+  second-write rules (`docs/architecture/store.md`): identical content is a no-op; metrics, risk
+  assessments, proposals, findings and policy results are replaced with one audit event per
+  replaced row (`RECORD_REPLACED`; `POLICY_RESULTS_REPLACED` for policy results), only while the
+  run is RUNNING; CAM versions and objections (material fields) fail closed with
+  `ConflictingWriteError`. DECISIONS_LOG entries 40 and 41 (PR #50), 42 and 43 (PR #52).
+- `A_clean` and scenario C clear the `DSCR_PROFORMA` HARD threshold with headroom (PR #47).
+- Ollama image pinned by index digest: `ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4` in `docker/docker-compose.gpu.yml` (PR #54).
+- Ingestion scan configuration (CCR-001 Addendum C, PR #56): `min_text_height_cpt` 250,
+  `min_char_width_cpt` 141, `min_contrast_x100` 117, `covered_min_pct` 28, `offpage_margin_cpt` 0.
+- OCR per-page timeout (CCR-001 Addendum D, PR #59): `ocr_page_timeout_s: 30` in
+  `config/app.yaml`; Hansika's `IngestLimits` mirror is PR #61.
+- Checkpoint files, the first doctor matrix and the Week 1 slide outline (PR #51); the matrix
+  rows of the other four members (PR #60).
+- `make doctor` matrix: five of five rows show `ALL PINNED PACKAGES MATCH`, `uv.lock` sha256
+  `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`, Python 3.12.16 in every
+  container (`docs/weekly/week1/doctor_matrix.md`).
+- Saket's run of `docs/setup/SETUP.md` from a fresh clone (nine findings) and the fixes (PR #62),
+  including the branch naming rule `<type>/<your-name>-<topic>`, created from `integration`.
 
 ## 2. Implemented (code that runs)
 
@@ -66,9 +92,10 @@ run --rm dev ...`), on `integration` at `787be3b` (Thursday record, before PR #3
 
 ## 5. Architecture or contract changes requested
 
-- None new this block. CCR-002 (contracts 0.2.4) was the change already in flight; request 5d
+- Thursday: none new. CCR-002 (contracts 0.2.4) was the change already in flight; request 5d
   (start_run race) is resolved by PR #39 without a contract or new error-code change — the
   existing `E-API-008` was reused.
+- Friday: CCR-005 (contracts 0.2.5, PR #45) and contracts 0.2.6 (PR #50); see section 1.
 
 ## 6. Edge cases addressed (highlights)
 
@@ -93,7 +120,7 @@ run --rm dev ...`), on `integration` at `787be3b` (Thursday record, before PR #3
 
 ## 9. Integration status (Fri 4 Dec 2026)
 
-- `integration` head is `f1e5c15` (PR #56). PRs #1 to #56 are merged except #9 (closed, never
+- `integration` head is `52115ee` (PR #62). PRs #1 to #62 are merged except #9 (closed, never
   merged); the full list with owners is in "Week 1 merged work".
 - PR #39 (`start_run` guard) is merged (`1130e6c`).
 
@@ -101,23 +128,23 @@ run --rm dev ...`), on `integration` at `787be3b` (Thursday record, before PR #3
 
 - `feat/contracts-0.2.4` merged (PR #31); `fix/adapters-0.2.4` merged (PR #35);
   `fix/start-run-guard` merged (PR #39); `docs/week1-status-and-report` merged (PR #40);
-  `feat/contracts-0.2.6` merged (PR #50).
+  `feat/contracts-0.2.6` merged (PR #50); the Friday docs and chore branches are merged as listed
+  in "Week 1 merged work".
 
 ## 11. `make doctor` output
 
 - Run Fri 4 Dec 2026 in the pinned dev container: `ALL PINNED PACKAGES MATCH`, `uv.lock`
   sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`, Python 3.12.16.
-  Only Nikhil's row of `docs/weekly/week1/doctor_matrix.md` is filled; see "Still open in Week 1".
+  All five rows of `docs/weekly/week1/doctor_matrix.md` are filled and match (PRs #51 and #60).
 
 ## 12. What I need from others
 
-- Each member's `make doctor` output for `doctor_matrix.md`.
-- Hansika's Week 1 report (not in the repository yet).
+- Hansika's Week 1 report (not in the repository yet); see "Waiting on".
 
 ## Week 1 merged work
 
 Every PR merged into `integration` during Week 1 (Mon 30 Nov to Fri 4 Dec 2026, the last merge
-so far), from `gh pr list --state merged` cross-checked against `git log --merges`. Owner is the
+so far, #62), from `gh pr list --state merged` cross-checked against `git log --merges`. Owner is the
 PR author's GitHub account (NikhilMamilla = Nikhil, Sai-Sathwik2718 = Sathwik, Rishith1705 =
 Rishith, Saket146 = Saket, hxlatte = Hansika). The delivered column is the PR title; where the
 title says nothing (reused branch names) it lists the top-level paths the PR changed, not more.
@@ -180,10 +207,16 @@ A title ending in "..." is truncated in GitHub itself.
 | #54 | `0542159` | Nikhil | chore(docker): pin the Ollama image to 0.40.19 by index digest |
 | #55 | `1034468` | Saket | docs(llm): record Nikhil's answers to items 14, 15, 16, 18 and the st... |
 | #56 | `f1e5c15` | Nikhil | chore(config): ingestion.scan thresholds and CCR-001 Addendum C decisions |
+| #57 | `6a834b5` | Nikhil | docs: Week 1 report and STATUS brought to integration of 4 Dec, outline paths fixed |
+| #58 | `e2ff7d2` | Hansika | Feat/hansika ingestion |
+| #59 | `ab9869a` | Nikhil | chore(config): ocr_page_timeout_s and CCR-001 Addendum D decisions |
+| #60 | `12bf9d6` | Nikhil | docs(weekly): fill the four pending make doctor rows |
+| #61 | `d387c03` | Hansika | feat(ingestion): add ocr_page_timeout_s to IngestLimits and record Ad... |
+| #62 | `52115ee` | Nikhil | docs(setup): apply the SETUP run fixes and the branch naming rule |
 
-Check: `git log --merges --oneline origin/integration` shows **79** merge commits, of which
-**55** are "Merge pull request" commits (the 55 rows above: #1 to #56 without #9) and 24 are
-branch syncs ("Merge remote-tracking branch ... into <feature branch>") that carry no PR of
+Check: `git log --merges --oneline origin/integration` shows **89** merge commits (counted Fri 4
+Dec at `52115ee`), of which **61** are "Merge pull request" commits (the 61 rows above: #1 to #62
+without #9) and 28 are branch syncs ("Merge remote-tracking branch ... into <feature branch>") that carry no PR of
 their own. PR #9 ("Feat/sathwik finance fraud") was closed without merging and is not listed.
 
 ## Still open in Week 1
@@ -191,10 +224,18 @@ their own. PR #9 ("Feat/sathwik finance fraud") was closed without merging and i
 | Item | Owner | Due |
 |---|---|---|
 | Contracts v1.0 freeze (version bump, snapshot job and `test-unit` exclusions become blocking, tag `contracts-v1.0`) | Nikhil | Sun 6 Dec 12:00 |
-| `doctor_matrix.md`: rows for Hansika, Sathwik, Saket, Rishith (only Nikhil's is filled) | each member | Sat 5 Dec evening (Checkpoint 2) |
-| Hansika's Week 1 report and her PR from `feat/hansika-ingestion` | Hansika | Sat 5 Dec |
-| `checkpoint2.md` (draft exists) | Nikhil | Sat 5 Dec evening |
-| Final version of this report | Nikhil | Sun 6 Dec |
+| `checkpoint2.md` (draft exists, unknowns marked "to fill Sat 5 Dec") | Nikhil | Sat 5 Dec evening |
+| Final version of this report (this is a draft; the `final` marker is not set) | Nikhil | Sun 6 Dec |
+
+## Waiting on
+
+All OPEN on Fri 4 Dec 2026:
+
+- Hansika's Week 1 report and her Intake stub PR.
+- Rishith's PR-B and PR-C.
+- The freeze steps on Sun 6 Dec 12:00 (Nikhil).
+- Saket's and Sathwik's post-freeze resyncs (merge `integration` once after the freeze).
+- The `final` marker for this report.
 
 ## Carried to Week 2
 
