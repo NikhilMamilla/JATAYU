@@ -73,8 +73,8 @@ class EvidenceResolver(Protocol):
 
 class CaseReader(Protocol):
     """Read-only view of a case, filtered to the current run. master.md 7.2 #20: "docs, evidence,
-    transactions, parsed docs, metrics, findings, objections, proposals". Everything except
-    `proposals` is implemented (see module docstring)."""
+    transactions, parsed docs, metrics, findings, objections, proposals". Every method is
+    implemented by `store.case_reader.StoreCaseReader` (see module docstring)."""
 
     def documents(self) -> tuple[Document, ...]: ...
 

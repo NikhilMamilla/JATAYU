@@ -236,6 +236,26 @@ def _guard_live_run(fn_name: str, case: CaseRecord, run_no: int) -> None:
         )
 
 
+def require_running_run(conn: sqlite3.Connection, case_id: CaseId, run_no: int, what: str) -> None:
+    """The guard every store *replace* path runs before overwriting a row: the case must be
+    `RUNNING` at exactly `run_no` and the run row itself `RUNNING` — the same two checks as
+    `reach_human_gate`. Raises `StaleRunError` otherwise; the caller then writes nothing. Must
+    run inside the caller's transaction, so the check and the write are one atomic step."""
+    case = cases.get_case(conn, case_id)
+    if case is None:
+        raise ValueError(f"no such case: {case_id!r}")
+    _guard_live_run("reach_human_gate", case, run_no)
+    run = cases.get_run(conn, case_id, run_no)
+    if run is None or run.status != "RUNNING":
+        raise StaleRunError(
+            f"{what} refused for case {case_id!r} run {run_no}: run status is "
+            f"{run.status if run is not None else 'MISSING'!r}",
+            case_id=case_id,
+            run_no=run_no,
+            status=case.status,
+        )
+
+
 def begin_run(
     conn: sqlite3.Connection,
     clock: Clock,

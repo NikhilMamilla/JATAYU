@@ -41,7 +41,8 @@
           "DOCUMENT_UNLOCK_FAILED",
           "DOCUMENT_INGESTED",
           "USER_CREATED",
-          "POLICY_RESULTS_REPLACED"
+          "POLICY_RESULTS_REPLACED",
+          "RECORD_REPLACED"
         ],
         "title": "AuditAction",
         "type": "string"
