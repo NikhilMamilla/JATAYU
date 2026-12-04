@@ -86,8 +86,9 @@ compares.
   fraud detector against, without the detector ever writing its own answer key.
 - **Saket** (policy/structuring/Challenger/CAM): `label.expected_outcome` and
   `expected_findings` are proposed expected behavior, not implemented policy; `expected_metric_ranges`
-  is populated only where finance_design.md already supplies an authoritative worked example
-  (`DSCR` from T-DSCR-01).
+  is populated with `A_clean`'s own numbers (plain `DSCR` 3.3333, `DSCR_PROFORMA` 1.4315 at the
+  12 percent assumed rate — these no longer reproduce the finance_design.md T-DSCR-01 worked
+  example, which is independent of this scenario).
 - **Rishith** (API/UI/demo): any scenario's `case_id` and `bundle.documents` are enough to
   demo an upload -> review flow; `expected_outcome` gives the case status a demo script should
   reach.

@@ -172,7 +172,7 @@ def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
         expected_outcome="ELIGIBLE",
         notes=(
             "Clean baseline: bank/GST reconcile within recon.tolerance_bp (1000 bp); plain DSCR "
-            "3.3333 (debt-free of the proposed loan); DSCR_PROFORMA 1.4315 at the loan's 12 % "
+            "3.3333 (excluding the proposed loan); DSCR_PROFORMA 1.4315 at the loan's 12 % "
             "assumed rate, clearing the 1.25 HARD threshold with headroom (4 Dec 2026 decision). "
             "These numbers no longer reproduce the finance_design.md T-DSCR-01 worked example; "
             "that example is independent of this scenario (finance_design.md section 2.4, "
