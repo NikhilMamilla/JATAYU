@@ -8,30 +8,33 @@ PowerShell / cmd are **not** supported for project commands. macOS and Linux wor
 | Date | Who / where | Result |
 |---|---|---|
 | 2026-12-01 | Rishith, fresh clone in a new folder `~/jatayu-fresh` (branch head `2a30987`) on the reference laptop | sections 2, 5, 6, 7 passed: build, doctor (team hash), `make check` 323 passed, web `npm ci` + typecheck + 47 tests, API + UI up, health through the proxy, login, 3 cases, `/docs` 200; lockout and restart recovery checked |
-| pending | one teammate on their own machine (Nikhil coordinates) | not yet done |
+| 2026-12-04 | Saket, fresh clone in a new folder (integration `ab9869a`), warm Docker cache, Ubuntu 26.04 on WSL2, Docker Desktop server 29.9.3 | sections 5, 6, 7, 7b and 8 passed (doctor with the team hash, `make check` 2091 passed, web 49 tests, health, 3 demo cases, `/docs` 200); nine findings fixed in this document |
+| pending | a truly new machine (cold Docker cache) and section 4 (token creation) by someone new | not yet done |
 **Friction found on 1 Dec and fixed in this document:** (1) the API needs about 10 s before sign-in works (section 7 now says to
 wait); (2) two clones on one machine share the compose project name `docker` and therefore containers and the `node_modules`
 volume (troubleshooting row added); (3) the exact port-conflict error text (troubleshooting row uses the real message);
 (4) earlier on Day 1: Docker Desktop's distro as WSL default, Docker not started, git push password refused, `compose run`
 swallowing script input, ruff formatting Markdown code blocks (all in section 11).
-**Not validated yet:** a truly new machine (on the reference laptop Docker images were already cached, so `make build` took
-5 s instead of several minutes) and section 4 (token creation) by someone new.
+**Not validated yet:** a truly new machine with a cold Docker cache (on the reference laptop and on Saket's machine Docker images were
+already cached, so `make build` was fast instead of several minutes) and section 4 (token creation) by someone new.
 
 ## 1. What you need first
 | Need | How to check (in the Ubuntu terminal) | Notes |
 |---|---|---|
-| WSL2 with Ubuntu | `wsl -l -v` in Windows shows `Ubuntu ... 2` | open the **Ubuntu** app; `wsl` alone may start Docker's own distro |
+| WSL2 with Ubuntu | `echo $WSL_DISTRO_NAME; uname -r` prints `Ubuntu` and a kernel ending in `microsoft-standard-WSL2` | open the **Ubuntu** app; `wsl` alone may start Docker's own distro |
 | Docker Desktop, WSL2 backend, **Ubuntu integration ON** | `docker info --format '{{.ServerVersion}}'` prints a version | Docker Desktop > Settings > Resources > WSL integration > Ubuntu |
 | Git and make | `git --version` and `make --version` | `sudo apt update && sudo apt install -y make git` |
 | A GitHub account with access to the repo | you accepted the collaborator invite | pushing needs a token (section 4) |
 Nothing else goes on your laptop: Python, Node, npm, Tesseract and every tool run inside Docker.
+If `which npm` inside Ubuntu prints a path under `/mnt/c/`, that is the Windows install. Do not use it for this project; web commands run in Docker (section 6).
 
 ## 2. Get the code (into the Linux filesystem, not `/mnt/c`)
 ```bash
 cd ~
 git clone https://github.com/NikhilMamilla/JATAYU.git
 cd JATAYU
-git checkout feat/<your-name>-<area>      # e.g. feat/rishith-api-ui-risk
+git checkout integration && git pull
+git checkout -b <type>/<your-name>-<topic>   # type: feat, fix, docs or chore; e.g. docs/saket-answers-4dec
 git config core.fileMode false
 ```
 Keep the clone under `~` (for example `~/JATAYU`). Under `/mnt/c/...` everything is much slower and hot reload of the UI may
@@ -42,19 +45,21 @@ not notice file changes.
 |---|---|---|
 | `main` | Nikhil only | protected; never push |
 | `integration` | Nikhil merges | every pull request targets this branch |
-| `feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam`, `feat/rishith-api-ui-risk` | one owner each | work and push only on your own |
+| `<type>/<your-name>-<topic>` (type: feat, fix, docs, chore) | you | always created from `integration`; one topic; one small pull request per branch, base `integration` |
+
+The five old `feat/<name>-<area>` branches (`feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam`, `feat/rishith-api-ui-risk`) are behind `integration` (5 to 193 commits on 4 Dec 2026) and must not be used as a starting point. They stay on GitHub; nobody deletes them.
 
 ## 4. Git identity and pushing (once per machine)
 ```bash
 git config --global user.name "<your GitHub username>"
 git config --global user.email "<an email on your GitHub account>"
-git config --global credential.helper store      # or: 'cache --timeout=36000' to keep it in memory only
+git config --global credential.helper store      # saves the token in plain text in ~/.git-credentials; or use 'cache --timeout=36000' to keep it in memory only
 ```
 GitHub does **not** accept your account password for `git push`. Create a **classic** personal access token
 (github.com > Settings > Developer settings > Personal access tokens > Tokens (classic), scope `repo`, expiry 30-60 days) and paste
 it as the password the first time you push. Never put the token in a file in the repo or in a chat.
 ```bash
-git push -u origin feat/<your-name>-<area>
+git push -u origin <type>/<your-name>-<topic>
 ```
 
 ## 5. Build and check the toolchain
@@ -64,6 +69,7 @@ make doctor     # versions + uv.lock hash; must end with "ALL PINNED PACKAGES MA
 make check      # ruff + mypy + import-linter + unit tests; must be green before every commit
 ```
 `make doctor` must show `uv.lock sha256 : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`.
+Note: `make build` re-tags `saakshya-dev:local` and `saakshya-web:local`. These image tags are shared by every clone on the machine; a compose project name (`-p`) separates containers, networks and volumes but not images.
 A different hash is a blocker: tell Nikhil, do not "fix" it.
 
 ## 6. The web project (first time on a machine)
@@ -95,8 +101,8 @@ Passwords change at every API start; nothing is stored.
 **Do not mistype a password 5 times**: 5 failures lock that username from your machine for 15 minutes (`E-AUTH-005`).
 Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. The footer of the UI says "API: reachable" when the proxy works.
 Stop with Ctrl+C in both terminals, then `docker compose -f docker/docker-compose.yml --profile app down`.
-The `api` service now reads `../.env` (request #1 applied; seen in `docker/docker-compose.yml` on 3 Dec), so the same
-variables can also be set in `.env` instead of with `-e`.
+If you closed terminal 1 without Ctrl+C, the API container is still running and `down` does not stop it: run `docker ps`, `docker stop <the name containing api-run>`, then `down` again.
+Optional: `cp .env.example .env` sets the same variables without `-e` (the `api` service reads `../.env` if it exists; `.env` is git-ignored).
 
 ### 7b. Run the API on the real store (SQLite) instead of the demo data
 Same two terminals; terminal 1 becomes:
@@ -106,10 +112,9 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
   -e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db api
 ```
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
-  are no demo cases; a run is only queued (`QUEUED`) because the worker that runs the agents does not exist yet.
+  are no demo cases; a run stays `QUEUED` because nothing starts the worker (`src/saakshya/orchestrator/worker.py` exists, but `docker/docker-compose.yml` has no worker service yet).
 - In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
   They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
-- The case list shows "—" for applicant and amount: the store does not expose them yet (request #5 to Nikhil).
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
   `SAAKSHYA_DEMO_DATA=1` together with `SAAKSHYA_SERVICES=store` refuses to start.
 
@@ -128,7 +133,7 @@ docker compose -f docker/docker-compose.yml run --rm web bash             # make
 2. Work only in the folders you own (`.github/CODEOWNERS`, `CONTRIBUTING.md`).
 3. `make check` (and the web checks in section 6 if you touched `web/`), then commit with `type(scope): message`.
 4. Push your branch; open a pull request with **base: integration** (never `main`). Nikhil reviews and merges.
-5. Do not push while your previous pull request is still open (new commits join that PR).
+5. Do not push while your previous pull request is still open (new commits from the same branch join that PR).
 
 ## 10. Rules that save time
 - Run tests **only inside the dev container** (Python 3.12). On a host Python 3.13 the API's OpenAPI snapshot test fails
