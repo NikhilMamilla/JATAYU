@@ -237,3 +237,15 @@ RGB page image at 104,410,404 bytes, only 0.4% under the old cap; `max_pdf_objec
 memory limit regardless of this cap). Both remain `# provisional`.
 
 **Removed:** nothing.
+
+## v1.0.0 (Sun 6 Dec 2026, 12:00: the freeze)
+
+`CONTRACT_VERSION = "1.0.0"`. The first frozen version. **No shape change from 0.2.6**: only the
+version value changes, and no snapshot file under `tests/contracts/snapshots/` changes. From
+this version a contract shape change needs a CCR approved by Nikhil and a new snapshot in the
+same PR (architecture.md 142). The contract snapshot tests are now blocking: the
+`continue-on-error` is removed from the CI step and `and not contract_snapshot` is removed from
+`make test-unit`. Note: 0.2.5 and 0.2.6 have no entries in this file; their changes are in
+PR #45 (0.2.5: CCR-005 request 5a, `E-SYS-003`, `E-API-009`, `policy_hash` docstring) and PR #50
+(0.2.6: `AuditAction.RECORD_REPLACED`, objection code `CHK_CAM_INSUFFICIENT_EVIDENCE`,
+`CaseReader` docstring) and in `DECISIONS_LOG.md` entries 40 to 43.

@@ -26,7 +26,7 @@ typecheck:
 arch:
 	lint-imports
 test-unit:
-	pytest -m "not slow and not integration and not chaos and not redteam and not contract_snapshot"
+	pytest -m "not slow and not integration and not chaos and not redteam"
 test-contract-snapshot:
 	pytest -m contract_snapshot
 test:

@@ -56,7 +56,7 @@ markers = [
     "slow: slow tests (excluded from make check)",
     "redteam: adversarial / security tests",
     "chaos: crash and fault-injection tests",
-    "contract_snapshot: contract JSON-schema snapshots (non-blocking until the v1.0 freeze, W1-06; excluded from make check)",
+    "contract_snapshot: contract JSON-schema snapshots (blocking since the v1.0 freeze, W1-06; part of make check)",
 ]
 
 [tool.coverage.run]
