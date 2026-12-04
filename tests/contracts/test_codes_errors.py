@@ -206,12 +206,11 @@ def test_every_code_named_in_the_challenger_design_is_registered() -> None:
     from pathlib import Path
 
     design = (
-        Path(__file__).resolve().parents[2]
-        / "docs/architecture/challenger/challenger_design.md"
+        Path(__file__).resolve().parents[2] / "docs/architecture/challenger/challenger_design.md"
     ).read_text(encoding="utf-8")
     import re
 
-    named = set(re.findall(r"CHK_[A-Z_]+", design))
+    named = set(re.findall(r"CHK_[A-Z_]+", design))
     assert named, "no CHK_ ids found in the design: the regex or the path is wrong"
     assert named <= OBJECTION_CODES, sorted(named - OBJECTION_CODES)
 
