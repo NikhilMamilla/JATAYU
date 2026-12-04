@@ -248,7 +248,8 @@ fallback), and every other finding here is ingestion-internal.
    - patterns for the opening, B/F, C/F and closing lines, the summary and the footer;
    - **no x coordinates**.
 
-   Columns are cut from the header found on each page, with right-edge alignment for right-aligned roles.
+   Columns are cut from the header found on each page, with right-edge alignment for right-aligned roles. The full
+   field list is in the proposed schema section below.
 2. Continuation lines attach to the last printed row and are joined with one space (B18). Info rows (`0.00`) are not
    transactions and are kept as R evidence (B27). B/F and C/F lines are checked against the running balance and are
    not transactions.
@@ -267,6 +268,70 @@ fallback), and every other finding here is ingestion-internal.
 6. Week 2 moves the spike renderers for L1 and L2 to `synthetic/renderers/` (README), with the same variants as
    T-BNK fixtures. The tampered and deleted cases become T-BAL tests, and the ambiguous-date case becomes a T-BNK test
    for B3.
+
+## Proposed `BankLayoutProfile` schema (Fri 4 Dec 2026)
+
+A `BankLayoutProfile` is ingestion-internal data, not a contract: one versioned file per layout, loaded and validated
+once at start-up. Week 2 validates it with a frozen pydantic model with `extra="forbid"` inside `parsers/bank/`. A
+bad profile is a start-up configuration error, never something a document can cause. The "S4" column says whether
+the spike exercised the field (**yes**) or whether it is carried over from the design note without measurement
+(**design**).
+
+| Field | Type | Meaning | S4 |
+|---|---|---|---|
+| `profile_id` | `str`, `^[A-Z0-9_]+_V[0-9]+$` | e.g. `SYN_L1_GRID_V1`, written to `BankStatement.layout_profile_id`; `GENERIC` is reserved for the fallback | yes |
+| `version` | `int >= 1` | bumped on any change; logged with each parse | yes |
+| `match.bank_line` | regex, anchored | must match a line on page 1 | yes (no cross-match, L3 matched nothing) |
+| `match.ifsc_prefix` | regex or `null` | optional extra page-1 check | design |
+| `columns` | ordered list of `{role, label, align}` | `role` in `date, value_date, narration, ref, debit, credit, amount, drcr, balance`; `label` is the exact header text; `align` is `left` or `right`. **No x coordinates:** columns are cut from the header found on each page | yes (fixed x: 84 silent wrong rows at +25 pt) |
+| `repeated_header` | `bool` | `true`: every page must show the header; `false`: a page without one reuses the previous page's columns | yes (`true`); `false` only via the generic parser on L3 |
+| `date_format` | one format string | exactly one format per profile, never a list to choose from (B3); month names from an explicit English table, not the locale (S4-R6) | yes (`%d/%m/%Y`, `%d-%b-%y`) |
+| `amount_style` | `TWO_COLUMN` \| `ONE_COLUMN_DRCR` \| `ONE_COLUMN_SIGNED` | where the direction comes from | yes for the first two; `ONE_COLUMN_SIGNED` design |
+| `direction_from_balance` | `bool`, default `false` | only for a `ONE_COLUMN_*` row with no marker (B11); recorded on the row when used | design |
+| `balance_style` | `sign` \| `suffix` \| `parentheses` | how a negative balance is printed (B7) | yes for `sign` (`-`) and `suffix` (`Cr`/`Dr`); `parentheses` design |
+| `markers.opening` / `bf` / `cf` / `closing` | regex or `null` each | text of a line that carries a balance and no amount; not a transaction. `bf`/`cf` are checked against the running balance | yes (48/48 B/F and C/F lines consistent) |
+| `summary.start` and `summary.closing_line` | regex or `null`; `closing_line` has one capture group | after `start`, table rows end; the closing balance is read from `closing_line` | yes (L1, 11/11 closing) |
+| `footer` | regex on the whole line | skipped wherever it appears | yes |
+| `header_block.account` and `header_block.period` | regex with capture groups | masked account number and statement period, read above the table header on page 1 | yes (11/11 per layout) |
+| `currency_markers` | list of `str` | anything outside INR, Rs. and ₹ in the header or amount columns raises `E-ING-007` (B6) | design |
+
+Fixed rules in code, not per profile, all exercised in S4:
+
+- Amounts use Indian grouping or none, with exactly two decimals and no float anywhere. `1,23,456.78` is
+  `12345678` paise. Any other shape does not parse (B23).
+- An amount of `0.00` is an info row, not a transaction (B27).
+- A continuation line joins the last printed row with one space (B18).
+- Stage 7 is exact to the paisa.
+
+The regexes are ours but run on untrusted text. They are anchored and have no nested quantifiers. A Week 2
+profile-loading test will reject any pattern that is not (PLANNED).
+
+Example (L2 profile, the spike's values):
+
+```yaml
+profile_id: SYN_L2_DRCR_V1
+version: 1
+match:
+  bank_line: '^SYNTHETIC BANK TWO - STATEMENT OF ACCOUNT'
+  ifsc_prefix: null
+columns:
+  - {role: date,       label: 'Txn Date',      align: left}
+  - {role: value_date, label: 'Value Date',    align: left}
+  - {role: narration,  label: 'Description',   align: left}
+  - {role: amount,     label: 'Amount (INR)',  align: right}
+  - {role: drcr,       label: 'Dr/Cr',         align: left}
+  - {role: balance,    label: 'Balance (INR)', align: right}
+repeated_header: true
+date_format: '%d-%b-%y'
+amount_style: ONE_COLUMN_DRCR
+direction_from_balance: false
+balance_style: suffix
+markers: {opening: '^OPENING BALANCE$', bf: '^Balance B/F$', cf: '^Balance C/F$', closing: '^CLOSING BALANCE$'}
+summary: {start: null, closing_line: null}
+footer: '^Page \d+ of \d+$'
+header_block: {account: 'Account No : (X{4,}\d{4})', period: 'Statement Period : (\S+) to (\S+)'}
+currency_markers: ['INR', 'Rs.', '₹']
+```
 
 ## Time spent
 
