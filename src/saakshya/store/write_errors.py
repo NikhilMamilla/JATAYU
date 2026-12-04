@@ -15,7 +15,7 @@ from saakshya.contracts.ids import CaseId
 
 class ConflictingWriteError(ValueError):
     """A write for an existing key carries different content where the store's rule for that
-    table is "never overwrite" (`cam_versions`, `objections`, `findings`)."""
+    table is "never overwrite" (`cam_versions` and `objections` only; `findings` replace)."""
 
     def __init__(self, message: str, *, case_id: CaseId, run_no: int, table: str, key: str) -> None:
         super().__init__(message)

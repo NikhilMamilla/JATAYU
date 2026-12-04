@@ -20,7 +20,9 @@ same key, all in one transaction with its audit events.
 - **Determinism check.** Every other finding is deterministic, so a rewritten finding shows up as
   an unexpected `RECORD_REPLACED`; a test asserts that writing the same batch twice produces zero
   audit events.
-- **Removal is not implemented** (a finding that no longer applies cannot be removed by replace).
+- **Removal is not implemented yet.** Decided (DECISIONS_LOG entry 42): a finding that no longer
+  applies is replaced with the same id and `status=SUPERSEDED` through the replace path.
+  `list_findings` still returns it; `StoreCaseReader.findings()` will exclude it (Week 2).
 
 - **Run guard.** Every replace path calls `lifecycle.require_running_run` first (case `RUNNING`
   at exactly this `run_no` and the run row `RUNNING`, the same checks as `reach_human_gate`).
@@ -60,6 +62,8 @@ element.
 - A step that marks an objection `SUPERSEDED` when a later Challenger round no longer raises it.
   No contract change is needed (the enum value exists) but nothing sets it today; a stale OPEN
   RULE-origin objection would block approval.
+- `StoreCaseReader.findings()` excludes `SUPERSEDED` findings while `list_findings` keeps them
+  (DECISIONS_LOG entry 42); a test pins both behaviours.
 - The graph does not loop yet (each node runs once), so none of these replace/conflict paths run
   in production code today; they are exercised by tests only.
 

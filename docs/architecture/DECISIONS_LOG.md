@@ -335,7 +335,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     own); `cam_versions` fails closed (same hash = no-op, different hash raises
     `ConflictingWriteError`; a CAM rewrite is a new `version_no`); `objections` keep the first
     and raise on a difference in a material field (severity, blocker class, origin, status,
-    phase), so a CLEARED answer can never be overwritten by an OPEN re-raise; `findings` keep
+    phase), so a CLEARED answer can never be overwritten by an OPEN re-raise; (superseded by entry 41) `findings` keep
     the first and raise on any difference (revisit after the freeze if Fraud legitimately
     rewrites). Every replace path first checks the run is still `RUNNING`
     (`lifecycle.require_running_run`), else `StaleRunError`, so a late worker cannot rewrite a
@@ -357,3 +357,29 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     identical content is a no-op with no event. Reason this is safe: every other finding is
     deterministic, so an unexpected `RECORD_REPLACED` now exposes a non-deterministic writer.
     Removal of a finding that no longer applies is NOT implemented (open question to Nikhil).
+
+42. **Findings removal: a withdrawn finding is REPLACED with status `SUPERSEDED`; not implemented
+    yet.** (Nikhil, 4 Dec 2026.) A finding that no longer applies (the first-pass
+    `BANK_ABOVE_GST` when the adjusted check comes out WITHIN) is marked by replacing it with the
+    same `finding_id` and `status=SUPERSEDED`, through the existing replace path; one
+    `RECORD_REPLACED` event records it. No contract field and no `AuditAction` is added.
+    `list_findings` (the raw store listing) is unchanged and still returns SUPERSEDED rows, so
+    the audit view and the officer UI can show what was withdrawn. `StoreCaseReader.findings()`
+    (the agents' view) will exclude SUPERSEDED findings, so Challenger, CAM Writer and the
+    scorecard never see them; a test must pin both behaviours (owner Nikhil, Week 2). Sathwik's
+    Fraud agent writes the SUPERSEDED version itself when a re-check withdraws a finding (his
+    Week 2 item; deterministic because the id is known). Rejected: Option B, a batch write that
+    replaces every finding of an agent, because it is a bigger change and a crash mid-batch would
+    drop findings.
+
+43. **Known limitation: all 12 objection codes are exempt from `ev_ids`.** The `Objection`
+    validator uses the whole `OBJECTION_CODES` set as the "no `ev_ids` needed" set, so every
+    code is currently exempt, although `challenger_design.md` says most `CHK_*` objections must
+    cite evidence. Accepted for contracts v1.0 because: the checklist is deterministic code that
+    builds its own `ev_ids`; the LLM path drops any objection with empty or unknown `ev_ids` in
+    post-processing; some checklist rows cite things that are not `EvidenceId`s
+    (`CHK_FALLBACK_USED` cites LLM call ids, `CHK_BINDING_NOT_REQUESTED` cites a proposal id),
+    so a clean split needs design work first. Mitigation required in Week 2 (owner Saket): a
+    test per `CHK_*` code asserting that the checklist emits non-empty `ev_ids` wherever
+    `challenger_design.md` section 2 names evidence. Revisit the exempt set after v1.0 through
+    a CCR if needed.
