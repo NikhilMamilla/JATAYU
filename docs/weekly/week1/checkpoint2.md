@@ -12,7 +12,7 @@
   store tables, `docs/architecture/store.md`. On its branch: `make check` 2045 passed,
   `pytest -q` 2107 passed, 4 xfailed. Not merged.
 - Merged since Checkpoint 1: PRs #44 to #47 (see `checkpoint1.md`).
-- `make doctor` on Nikhil's machine: ALL PINNED PACKAGES MATCH (see `doctor_matrix.md`).
+- `make doctor`: 5 of 5 rows filled, all ALL PINNED PACKAGES MATCH, same `uv.lock` sha256 (see `doctor_matrix.md`).
 
 ## To fill Sat 5 Dec
 
@@ -20,7 +20,7 @@
 |---|---|
 | PR #50 merged (commit on `integration`) | to fill Sat 5 Dec |
 | `make check` / `pytest -q` counts on `integration` after the last merge | to fill Sat 5 Dec |
-| Other members' `make doctor` rows | to fill Sat 5 Dec (see `doctor_matrix.md`) |
+| Other members' `make doctor` rows | DONE Fri 4 Dec: 4 of 4 filled, all match (see `doctor_matrix.md`) |
 | Contract-snapshot CI step state | to fill Sat 5 Dec (non-blocking until the freeze) |
 | Hansika's report merged | to fill Sat 5 Dec |
 | Findings removal | Decision recorded (entry 42); store change is Week 2, Nikhil |
