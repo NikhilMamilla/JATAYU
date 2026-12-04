@@ -264,7 +264,7 @@ export interface components {
          * @description Every action the audit log may record (CCR-004 item 6 table plus system actions).
          * @enum {string}
          */
-        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED";
+        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED";
         /** AuditEventView */
         AuditEventView: {
             action: components["schemas"]["AuditAction"];
@@ -318,7 +318,9 @@ export interface components {
         /**
          * BlockingSummary
          * @description Computed by the services layer (the store in Week 2), never by the API or the UI.
-         *     Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN.
+         *     Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN and RULE-origin
+         *     (contracts `review.objection_blocks_approval`). An LLM-origin objection is advisory: it is listed in
+         *     `objections` but never blocks. The counts and reasons cover the blocking objections only.
          */
         BlockingSummary: {
             /** Blocked */
@@ -371,7 +373,7 @@ export interface components {
         CaseDetail: {
             /**
              * Applicant Label
-             * @description null when the services layer cannot read it yet (store: request #5)
+             * @description from CaseRecord.applicant_name (request 5a, CCR-005 item 2); null when the case has none
              */
             applicant_label?: string | null;
             /** Case Id */
@@ -429,7 +431,7 @@ export interface components {
         CaseSummary: {
             /**
              * Applicant Label
-             * @description null when the services layer cannot read it yet (store: request #5)
+             * @description from CaseRecord.applicant_name (request 5a, CCR-005 item 2); null when the case has none
              */
             applicant_label?: string | null;
             /** Case Id */
@@ -523,7 +525,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011";
+            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
             /** Details */
             details?: {
                 [key: string]: string;

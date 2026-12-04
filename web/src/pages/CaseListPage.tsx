@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { CaseListResponse } from "../api/types";
+import type { CaseListResponse, CaseSummary } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
@@ -51,21 +51,28 @@ export function CaseListPage() {
           </thead>
           <tbody>
             {state.data.items.map((item) => (
-              <tr key={item.case_id}>
-                <td>
-                  <Link to={`/cases/${encodeURIComponent(item.case_id)}`}>{item.case_id}</Link>
-                </td>
-                <td>{item.applicant_label ?? "—"}</td>
-                <td>
-                  <StatusChip status={item.status} />
-                </td>
-                <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
-                <td>{new Date(item.updated_at).toLocaleString("en-IN")}</td>
-              </tr>
+              <CaseRow key={item.case_id} item={item} />
             ))}
           </tbody>
         </table>
       )}
     </section>
+  );
+}
+
+/** One case row. The applicant name is untrusted text (CaseRecord.applicant_name): rendered as plain text only. */
+export function CaseRow({ item }: { item: CaseSummary }) {
+  return (
+    <tr>
+      <td>
+        <Link to={`/cases/${encodeURIComponent(item.case_id)}`}>{item.case_id}</Link>
+      </td>
+      <td>{item.applicant_label ?? "—"}</td>
+      <td>
+        <StatusChip status={item.status} />
+      </td>
+      <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
+      <td>{new Date(item.updated_at).toLocaleString("en-IN")}</td>
+    </tr>
   );
 }
