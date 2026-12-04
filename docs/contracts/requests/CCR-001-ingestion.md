@@ -720,7 +720,11 @@ Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S3-hidden-tex
   12.6 ms a page.
 - **Caveat:** the benign corpus is synthetic (J2 gate), so real-document false-positive rates are unknown until real
   files are allowed.
-- **No other `scan:` key is proposed.** The phrase list stays a code constant. Invisible text over an image is
+- **Full proposal (Fri 4 Dec 2026):** the S3 verdict now ends with "PROPOSED config for Nikhil". It holds the YAML
+  block, the basis and false-positive count for each key, `offpage_margin_cpt: 0`, the Unicode rule (Cf except
+  U+00AD, mixed Latin with Cyrillic or Greek) and a severity for every `ScanSignalKind`. Nothing in it changes a
+  value above.
+- **No other numeric `scan:` key is proposed.** The phrase list stays a code constant. Invisible text over an image is
   handled by severity (LOW), not by a threshold.
 
 ### C.3 Who else is affected

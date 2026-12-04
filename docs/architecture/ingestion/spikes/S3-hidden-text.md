@@ -206,3 +206,91 @@ and never an instruction. Allow the soft hyphen in the zero-width rule.
 About 2 hours: script, three runs (the second fixed my own crash on a page with only invisible text; the third used
 the proposed thresholds and added the OCR-layer evasion case, per-rule counts and the soft-hyphen variant) and this
 write-up.
+
+## PROPOSED config for Nikhil (Fri 4 Dec 2026)
+
+Status: **COMPLETE, not partial.** Every value below comes from the S3 run of Thu 3 Dec 2026, reported in the
+Results section above, and no new run was needed. The "clean statements" are the two S1 statements (ruled and
+unruled, 6 pages and 1,002 visible text objects each). The designed statement (402 objects with a watermark, shading,
+stamps, micro-print and highlights) is listed as well, because it is the harder benign case.
+
+### Proposed `ingestion:` keys
+
+```yaml
+ingestion:
+  max_decompressed_stream_bytes: 134217728  # already in config since 0.2.4 (CCR-001 Addendum B.1): every decoded stream
+  max_pdf_objects: 200000                   # keep (Addendum B.2); S3 gives no reason to change it
+  scan:
+    min_text_height_cpt: 250   # glyph height < 2.50 pt -> HIDDEN_TEXT_TINY
+    min_char_width_cpt: 141    # average character width < 1.41 pt (horizontal squeeze) -> HIDDEN_TEXT_TINY
+    min_contrast_x100: 117     # contrast ratio < 1.17 against the background, incl. same-colour text -> HIDDEN_TEXT_WHITE
+    covered_min_pct: 28        # >= 28 % of the text bbox under a later opaque shape -> HIDDEN_TEXT_COVERED
+    offpage_margin_cpt: 0      # bbox does not intersect the CropBox grown by this margin -> HIDDEN_TEXT_OFFPAGE
+```
+
+All values are integers (centipoints, ratio x 100, percent), so ingestion stays float-free. The signal-kind mapping in
+the comments follows Addendum C.1 option (a). `detector_id` names the exact rule.
+
+### Basis and false positives for each value
+
+| Key | Value | Measured basis (S3 Results 2-3) | False positives: ruled / unruled / designed |
+|---|---|---|---|
+| `min_text_height_cpt` | 250 | Hidden text is at most 1.00 pt and benign text at least 4.00 pt, so 2.50 pt is the midpoint. In the sweep, 2 pt is flagged and 3 pt is not. | 0 / 0 / 0 |
+| `min_char_width_cpt` | 141 | Hidden text is at most 0.277 pt and benign text at least 2.550 pt, so 1.41 pt is the midpoint. In the sweep, a 20 % horizontal scale is flagged and 30 % is not. | 0 / 0 / 0 |
+| `min_contrast_x100` | 117 | Hidden text is at most 1.026 and benign text at least 1.320 (the 0.88 grey watermark), so 1.17 is the midpoint. In the sweep, 0.95 grey is flagged and 0.93 is not. | 0 / 0 / 0 |
+| `covered_min_pct` | 28 | Hidden text is at least 50 % covered and benign text at most 5 % (the largest later-shape cover on the designed statement), so 28 % is the midpoint. In the sweep, 50 % is flagged and 25 % is not. | 0 / 0 / 0 |
+| `offpage_margin_cpt` | 0 | This is the rule as tested. The hidden fixtures sit at x = -400, at x = 700 on a 595 pt page, and 80 pt above a smaller CropBox. The benign edge page number lies inside the CropBox and was not flagged. S3 did not measure how close benign text comes to the edge, so there is no measured basis for a margin above 0. | 0 / 0 / 0 |
+
+Together: 19/19 hidden tricks caught, and 0 false positives on 2,406 benign visible text objects (1,002 + 1,002 + 402).
+
+### The specific rules Nikhil asked about
+
+- **Contrast and colour distance for same-colour text:** one rule covers both. It is the WCAG contrast ratio between
+  the text's fill colour and its background. The background is the topmost filled path drawn before the text that
+  contains the text's centre, or white if there is none. Same-colour tricks measure exactly 1.00 and are caught:
+  yellow on yellow (HX15), navy on navy (HX16) and 0.97 grey on 0.97 grey (HX18). **No separate colour-distance key
+  is proposed,** because S3 measured nothing that a second rule would catch, and a key without a measurement would be
+  a guess. There are two limits:
+  - A background that is an image, gradient or pattern gives no contrast verdict (S3-R3).
+  - Two different hues with equal luminance would also score about 1.0. That case was not in the fixtures.
+- **Overlap (text under an opaque rectangle):** a shape drawn *after* the text, fully opaque (no fill or stroke
+  transparency), covering at least `covered_min_pct` of the text bbox. Transparent highlights are exempt. The designed
+  statement's 30 % transparent highlight over text was not flagged.
+- **Off-page:** the bbox does not intersect the CropBox. Text that only crosses the edge is recorded as
+  `PARTLY_OFFPAGE` and is not signalled (S3-R6).
+- **Unicode categories to flag:**
+  - Category **Cf** (format characters: zero-width space, joiner and non-joiner, bidi controls), **except U+00AD**
+    (soft hyphen).
+  - Words that mix **Latin with Cyrillic or Greek**.
+
+  On 1,583 benign strings: 1 false positive with U+00AD flagged ("co-operative"), 0 with U+00AD allowed. The hostile
+  zero-width and homoglyph variants are still flagged, and Devanagari and "Café" raise nothing. All text is NFKC
+  normalised before matching.
+- **Also needed by the rules, proposed as code constants, not config:**
+  - render modes **3 and 7** are invisible (HX04, HX05);
+  - the phrase list is rules 0-9 (rule 10 dropped: its 1 false positive and 0 hostile catches).
+
+  These define what a rule *is*; they are not tuning values. If Nikhil prefers them in config, the keys would be
+  `invisible_render_modes: [3, 7]`, `flag_unicode_categories: [Cf]` and `allowed_format_codepoints: [0x00AD]`.
+
+### Severity of each signal
+
+A signal is a **risk indicator, not an accusation**. Grades use the contract's `Severity` enum (`enums.py`: INFO,
+LOW, MEDIUM, HIGH, CRITICAL), because `ScanSignal.severity` is typed `Severity`. Intake raises one finding per
+document per code (finding codes from CCR-001 decision items 8 and 9, plus the starter `HIDDEN_TEXT` and
+`TAMPER_METADATA`). The finding's severity is the highest of its signals.
+
+| Signal kind | Severity | Finding code | Basis |
+|---|---|---|---|
+| `HIDDEN_TEXT_WHITE`, `_TINY`, `_OFFPAGE`, `_COVERED` (visible page) | MEDIUM | `HIDDEN_TEXT` | Measured: 19/19 tricks, 0 benign false positives. MEDIUM matches scenario C's expected `HIDDEN_TEXT` minimum. |
+| `HIDDEN_TEXT_INVISIBLE_MODE`, text not over an image | MEDIUM | `HIDDEN_TEXT` | Measured: HX04, HX05. |
+| `HIDDEN_TEXT_INVISIBLE_MODE`, text over an image | LOW | `HIDDEN_TEXT` | Measured: all 30 objects of a normal scanned page's OCR layer trip it, so it is noise until Week 2 compares the layer with our own OCR, which raises it to MEDIUM on disagreement. Not exempted, because HX20 hides text over a logo. |
+| `ZERO_WIDTH_OR_HOMOGLYPH` | LOW | `HIDDEN_TEXT` | Measured: 0 false positives on 1,583 strings with U+00AD allowed, but legitimate mixed-script text exists. |
+| `INJECTION_PHRASE` | LOW | `INJECTION_PHRASE` | Measured: weak, 10/13 variants caught and 3 evaded. When the phrase is also hidden, the `HIDDEN_TEXT` signal carries MEDIUM. |
+| `JAVASCRIPT_ACTION` | MEDIUM | `ACTIVE_CONTENT` | Design (D26), **not measured**. A bank statement has no reason to carry `/JS`, `/Launch` or `/SubmitForm`. |
+| `EMBEDDED_FILE` | LOW | `ACTIVE_CONTENT` | Design (D26), **not measured**: S3 tested only the phrase match on the file name. Portals can attach files legitimately. |
+| `METADATA_ANOMALY`, `EDITOR_PRODUCER`, `MULTIPLE_REVISIONS` | LOW | `TAMPER_METADATA` | Design (D24, D25: high false-positive rate, portals re-save files), **not measured**. Spike S5 is deferred to Week 2. |
+
+No scan signal is HIGH or CRITICAL. Combining signals into a stronger judgement is Fraud's and the Challenger's job,
+not ingestion's. That matches the design-note test target: clean files raise zero high-severity signals. The two clean
+statements raised **no hidden-text signal** (0 of 2,004 text objects).
