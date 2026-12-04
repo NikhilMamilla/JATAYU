@@ -32,7 +32,8 @@ Policy numbers accepted as SYNTHETIC. Engine types stay internal (adapter at the
 - Item 15 ANSWERED: `call_id` is made by the Week 2 LLM client and appears only in the log event. No contract change.
 - Item 16 ANSWERED: stale `CaseReader` docstring fixed in 0.2.6.
 - Item 18 ANSWERED: one proposal per `(case_id, run_no)`, a rewrite replaces it and writes `AuditAction.RECORD_REPLACED` (0.2.6). A CAM rewrite is a new `version_no` (max existing plus 1); the highest is current; the same `version_no` with a different `cam_hash` raises, the same hash is a no-op.
-- Item 20 (decided, Week 2 notes): metrics and risk assessments replace; objections and findings keep the first row and raise if material fields differ, so the Challenger must build the same id and fields for the same objection in round 2.
+- Item 20 (decided, Week 2 notes): metrics, risk assessments, proposals and findings replace (with a RECORD_REPLACED audit event; findings changed from keep-first on 4 Dec, DECISIONS_LOG entries 41 and 42); objections keep the first row and raise if material fields differ (severity, blocker class, origin, status, phase), so the Challenger must build the same id and fields for the same objection in round 2.
+- Saket's Week 1 docs are consistent with contracts 0.2.6 after this PR; his only remaining step is the post-freeze re-sync (merge integration once after Sun 6 Dec 12:00, nothing to edit unless a test fails).
 - Still Nikhil's, open: items 1, 5, 6, 7 (Ollama service, LLM ports, policy bundle loading, Policy agent registration; the Challenger needs the same bundle wiring).
 
 ## 6. Risks
