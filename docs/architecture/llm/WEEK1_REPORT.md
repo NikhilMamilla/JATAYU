@@ -1,4 +1,4 @@
-# Week 1 report: Saket (LLM layer, policy, structuring, challenger, CAM). Final, Fri 4 Dec 2026
+# Week 1 report: Saket (LLM layer, policy, structuring, challenger, CAM). FINAL, 2026-12-04
 Written on `integration` at PR #47 (contracts 0.2.5); answers section 5 added on contracts 0.2.6. Machine: CPU only (no GPU, Nikhil's decision of 2 Dec). **SYNTHETIC:** every policy number is invented.
 
 ## 1. Status of every item
@@ -18,8 +18,8 @@ WORKING = implemented and tested. STUB = honest stub, does no work. PLANNED = de
 | Spikes on CPU: S1 to S5 with `qwen3:4b` | DONE (verdict file); S6, large tier, GPU determinism: moved to Week 3 on Sathwik's GPU |
 | Design notes: LLM, policy, Structuring, Challenger (CRITICAL approved 3 Dec), CAM with claim catalogue | DONE |
 
-## 2. Tests (4 Dec, on `docs/saket-week1-final`)
-`make check`: ruff, mypy and import-linter pass; **2027 passed, 62 deselected, 4 xfailed**. `make test` (full): **2089 passed, 4 xfailed**. Mine, run by module: policy 165, CAM 94, LLM 41, structuring 18, challenger 7 (325 in total). `make doctor`: ALL PINNED PACKAGES MATCH, python 3.12.16, `uv.lock` sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`. The 4 xfailed are not mine (Cash-Flow and Fraud stubs).
+## 2. Tests (freeze sync, 2026-12-04 12:36 UTC, `integration` at `0030146`, contracts 1.0.0)
+`make check`: ruff, mypy (167 source files) and import-linter (5 kept, 0 broken) pass; **2162 passed, 4 xfailed** (nothing is deselected now: the `test-unit` marker filter in the Makefile no longer excludes `contract_snapshot`, so `make check` equals the full run). `make test` (full): **2162 passed, 4 xfailed**. Mine, run by module: policy 165, CAM 94, LLM 41, structuring 18, challenger 7 (325 in total, unchanged since the 4 Dec run before the freeze). `make doctor`: ALL PINNED PACKAGES MATCH, python 3.12.16, `uv.lock` sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`. The 4 xfailed are not mine (all four are `tests/cash_flow/test_a6_a9_one_metric_per_run.py`: Cash-Flow and Fraud stubs).
 
 ## 3. Spike results (CPU only)
 S1 PASS (`ollama/ollama:0.40.19`, `qwen3:4b`, 100% CPU, port unpublished). S2 30/30 schema-valid. S3 2 distinct outputs in 10 runs at temperature 0: not deterministic, reproducibility must come from the cache. S4 exact exception classes recorded. S5 smoke test: CAM 0/15 obeyed; Challenger 8/15 flagged (1 real obedience, 1 number in text, 6 echo), so the design now checks LLM objection text. Details: `spike_ollama_verdict.md`.
@@ -43,4 +43,10 @@ Determinism is not guaranteed even at temperature 0. CPU speed makes live demos 
 Policy agent against the new replace writer; threshold shapes that no shipped rule uses; how the verifier treats an applicant name with digits; GPU behaviour of any spike.
 
 ## 8. After the freeze (Sun 6 Dec 12:00)
-Re-sync `integration` once, run `make check`, note the result here. Week 2 starts only with Nikhil's prompt on Mon 8 Dec.
+Re-sync `integration` once, run `make check`, note the result here. Week 2 starts only with Nikhil's prompt on Mon 8 Dec. Done early: Nikhil froze the contracts on Fri 4 Dec (tag `contracts-v1.0`); the result is in section 9.
+
+## 9. Freeze sync result (2026-12-04, 12:36 UTC)
+- Verified by me: `git tag -l contracts-v1.0` prints `contracts-v1.0` (commit `36a09a3`); `CONTRACT_VERSION = "1.0.0"` on `origin/integration` (`src/saakshya/contracts/__init__.py:176`); `integration` at `0030146`.
+- Branch `docs/saket-week1-freeze-sync` created from that fresh `origin/integration`; docs only. `make doctor`: hash starts `1c059808`, ends `8975e`, ALL PINNED PACKAGES MATCH.
+- Tests: `make check` and `make test` both 2162 passed, 4 xfailed; my modules policy 165, CAM 94, LLM 41, structuring 18, challenger 7. No failure, nothing in my paths needed a change after the freeze.
+- Not verified: the Policy agent against the final replace writer (Week 2 test); GPU behaviour of any spike.
