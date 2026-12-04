@@ -62,7 +62,7 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | R4 extension (6 edge profiles) | DONE (1 Dec) | `spike_verdicts.md` |
 | R4 rerun on Nikhil's synthetic scenarios A, B, B-single, C (seed 1) | DONE (3 Dec) | `spikes/rishith/r4_synthetic_rerun.py`, `spike_verdicts.md`; strict pass: all INCONCLUSIVE (no fraud detector: Fraud agent STUB); with ASSUMPTION stand-ins A = A, C = A (identical facts to A, instruction reaches no fact), B and B-single INCONCLUSIVE (bank-only bundles, 60 % data); bands not tuned; request #7. Rerun 4 Dec after PR #47 (A/C plain DSCR 1.3333 -> 3.3333): A pass 2 91 -> 92 pts, thin-file 81 -> 84 pts, no grade changes, B unchanged (`spike_verdicts.md`) |
 | R2 browser confirmation | DONE (1 Dec) | Chrome 158.0.8127.37 headless via DevTools: login, 3 cases, proxy, case B blocked, case C text-only, HMR 218 ms without reload, sign-out; `spike_verdicts.md` |
-| Week-1 report | DRAFT 1 (1 Dec); final in batch C (Fri 4 Dec) | `docs/architecture/api/WEEK1_REPORT.md` |
+| Week-1 report | DONE, final (Fri 4 Dec) | `docs/architecture/api/WEEK1_REPORT.md`: 12 sections, every number from a command run on 4 Dec, `make doctor` output included |
 
 ## Assumptions recorded (section 19 questions not yet answered)
 - Browser for testing: Google Chrome 158.0.8127.37 (Edge 158 also installed), recorded 1 Dec.
