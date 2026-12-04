@@ -238,7 +238,7 @@ memory limit regardless of this cap). Both remain `# provisional`.
 
 **Removed:** nothing.
 
-## v1.0.0 (Sun 6 Dec 2026, 12:00: the freeze)
+## v1.0.0 (Fri 4 Dec 2026: the freeze)
 
 `CONTRACT_VERSION = "1.0.0"`. The first frozen version. **No shape change from 0.2.6**: only the
 version value changes, and no snapshot file under `tests/contracts/snapshots/` changes. From
