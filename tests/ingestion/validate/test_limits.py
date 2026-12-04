@@ -20,6 +20,9 @@ def test_defaults_match_the_spec_written_out_by_hand() -> None:
     assert limits.max_file_bytes == 26_214_400  # 25 MiB
     assert limits.max_pages == 300
     assert limits.parse_timeout_s == 120
+    assert (
+        limits.ocr_page_timeout_s == 30
+    )  # CCR-001 Addendum D.1 (spike S2: worst page 7.0 s, 4x margin)
     assert limits.parse_memory_bytes == 2_147_483_648  # 2 GiB
     assert limits.ocr_dpi == 300
     assert limits.ocr_min_confidence == 70
@@ -62,6 +65,11 @@ def test_is_frozen() -> None:
         ("max_pages", -1),
         ("max_file_bytes", True),
         ("parse_timeout_s", "120"),
+        ("ocr_page_timeout_s", 0),
+        ("ocr_page_timeout_s", -30),
+        ("ocr_page_timeout_s", "30"),
+        ("ocr_page_timeout_s", 30.0),
+        ("ocr_page_timeout_s", True),
         ("ocr_min_confidence", 101),
         ("ocr_min_confidence", 0),
         ("max_password_attempts", 3.0),

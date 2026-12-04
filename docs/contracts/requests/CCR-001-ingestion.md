@@ -795,3 +795,14 @@ Week 2 `tests/ingestion/ocr/` tests:
 - A page that times out under `ocr_page_timeout_s` (with a fake slow OCR) is flagged, and the document is not
   rejected.
 - `test_limits.py` compares the new key with `IngestLimits`.
+
+### D.4 Nikhil's decisions on D.1 and D.2 (Fri 4 Dec 2026)
+
+Recorded by Nikhil in `docs/contracts/decisions/CCR-001-decisions.md`, section "Addendum D decisions". No contract
+file changes.
+
+| # | Decision | Effect |
+|---|---|---|
+| D.1 | **ACCEPTED, option (a).** OCR runs in its own child process, one page at a time, and each page is limited by the new key `ingestion.ocr_page_timeout_s: 30` (the S2 worst case was 7.0 s a page, so this is a 4x margin). `parse_timeout_s` (120) stays and covers the non-OCR stages. A page that times out is flagged `LOW_OCR_CONFIDENCE` (the officer confirms it), and the document is **not** rejected. Options (b) and (c) are **rejected**. | Nikhil added the key to `config/app.yaml` (PR #59). `IngestLimits.ocr_page_timeout_s` defaults to 30, and `test_limits.py` compares it with config and rejects 0, negative and non-int values. Nothing enforces it yet; the Week 2 OCR child wrapper does. |
+| D.2 | **ACCEPTED, option (a). No contract change.** A page flagged by the date check or the balance check counts in `pages_low`, and `min_confidence_pct` stays the true minimum over the flagged pages, so it can be 70 or more. A balance break on an OCR row still also raises `BALANCE_BREAK`. Option (b), a new required param `low_reason`, is **rejected**. | `FINDING_CODE_META["LOW_OCR_CONFIDENCE"]` is unchanged. Consumers must not assume `min_confidence_pct` is below `ocr_min_confidence`. **Rishith:** the UI must not show "below threshold" next to it. |
+| D.3 | **UNCHANGED:** `ocr_dpi` 300 and `ocr_min_confidence` 70. | S2 supports both values, provided OCR rows also pass the balance check and the date check. |
