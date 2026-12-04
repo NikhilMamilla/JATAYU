@@ -10,9 +10,10 @@ Owner: Rishith.
 - One SQLite connection per thread (`sqlite3` connections must not cross threads; `store/db.py`). The schema is
   migrated once, when the services are created.
 - Gaps in what the store exposes today are listed as request #5 in docs/architecture/api/REQUESTS_TO_NIKHIL.md
-  (applicant name on `CaseRecord`, filtered/counted case and audit lists, a status history read, a state guard in
-  `start_run`). Until they land, the affected view fields are null or computed here by paging through the store,
-  and that is said where it happens. Users are created through `store.lifecycle.create_user` (5c, landed 0.2.3).
+  (filtered/counted case and audit lists, a status history read). Until they land, the affected view fields are
+  null or computed here by paging through the store, and that is said where it happens. Users are created through
+  `store.lifecycle.create_user` (5c, landed 0.2.3); the applicant name is read from `CaseRecord.applicant_name`
+  (5a, landed contracts 0.2.5); `start_run`'s state guard is `store.lifecycle.RunNotStartableError` (5d, landed).
 """
 
 from __future__ import annotations
@@ -352,7 +353,7 @@ class LifecycleServices:
     def _summary(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseSummary:
         return CaseSummary(
             case_id=record.case_id,
-            applicant_label=None,  # CaseRecord has no applicant name yet (request #5)
+            applicant_label=record.applicant_name,  # request 5a, CCR-005 item 2
             status=record.status,
             case_version=record.case_version,
             current_run_no=record.current_run_no,

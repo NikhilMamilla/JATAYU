@@ -49,6 +49,7 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-API-008": ErrorSpec(
             409, False, "This action is not allowed in the case's current state."
         ),
+        "E-API-009": ErrorSpec(409, False, "This username is already taken."),
         "E-DEC-001": ErrorSpec(
             409, False, "The case changed since you opened it. Reload and review again."
         ),
@@ -66,6 +67,9 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         ),
         "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
         "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
+        "E-SYS-003": ErrorSpec(
+            500, False, "Stored data could not be read under the current schema."
+        ),
         # E-UPL-*/E-ING-* (contracts 0.2.3, CCR-001 items 10/13): PROVISIONAL mirror, same
         # codes/status/retryable as ERROR_CATALOGUE; wording is a placeholder for Rishith
         # to review.

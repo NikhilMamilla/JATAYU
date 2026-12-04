@@ -17,12 +17,19 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from saakshya.contracts.enums import CaseStatus
 from saakshya.contracts.ids import CaseId
+from saakshya.contracts.text import UntrustedText
 
 
 class CaseRecord(BaseModel):
     """One case's current read-model state. Producer: the store (`get_status`/`list_cases`).
     Consumer: the API, `ReviewPacket`. `case_version` increments on every state change
-    (CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match."""
+    (CCR-004 item 4); it is the value `Decision`/`DecisionRequest.case_version` must match.
+
+    `applicant_name` (CCR-005 item 2, request 5a): a sanitised name, not the raw one — the
+    store applies the same control/bidi-override stripping principle CCR-001 J1 established
+    for document display names, so a crafted name cannot reorder or hide text on screen.
+    Marked `UntrustedText` for that reason even though it is officer-entered, not
+    document-derived."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -34,3 +41,4 @@ class CaseRecord(BaseModel):
     created_at: datetime
     updated_at: datetime
     synthetic: bool
+    applicant_name: UntrustedText | None = None
