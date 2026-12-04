@@ -25,11 +25,27 @@ tenure — nowhere near 1.25, or even 1.0, at any realistic rate. This is not a 
 threshold dispute; the requested amount is simply too large for this applicant's PAT to clear
 any plausible proforma threshold.
 
-**Decision: (a) — lower `requested_amount_paise` in the generator**, using the real
-`FormulaPort`, targeting `DSCR_PROFORMA` at least 1.40. Not (b) changing `expected_outcome`,
-and not touching the policy threshold. Check scenario C (which copies A_clean's numbers) and
-the labels; regenerate labels; run the synthetic tests. See the separate `A_clean` generator PR
-for the new amount (reported there for Sathwik to confirm).
+**Original decision (3 Dec 2026), withdrawn:** lower `requested_amount_paise` in the generator,
+targeting `DSCR_PROFORMA` at least 1.40. Withdrawn 4 Dec 2026 — with the scenario's constants
+the plain `DSCR` is only 1.3333 even with no new loan at all, so no realistic loan amount can
+reach 1.40 by this lever alone.
+
+**Decision (revised 4 Dec 2026):** keep the request at Rs 20,00,000 over 36 months. Change the
+scenario's existing obligations instead: lower `CURRENT_MATURITIES_PAISE` (Rs 10,00,000 to
+Rs 1,00,000) so plain DSCR is 3.3333 and DSCR_PROFORMA at an assumed 12 percent is 1.4315,
+clearing the 1.25 HARD threshold (`POL-5.1`) with headroom.
+
+PAT, depreciation, finance cost, the loan request, the policy and the contracts are not
+changed.
+
+**Re-checked:** label ranges for DSCR (A and C updated from 1.3000-1.4000 to 3.3000-3.4000),
+ITR-to-bank reconciliation (unchanged inputs), scenario C (imports A's constants), Sathwik's
+dry run (0 mismatches), synthetic, finance, cash_flow and benchmark tests.
+
+**Done in a separate PR** (`A_clean` generator fix), not in this one.
+
+**Follow-ups:** Sathwik regenerates `scenario_dryrun.md` and updates his request #4 text;
+Rishith reruns the scorecard and updates the `spike_verdicts.md` line about A and C DSCR.
 
 **Cost:** generator + label edit only, no contract or policy change, re-run the synthetic
 determinism/balance tests. Low cost, no ripple.
