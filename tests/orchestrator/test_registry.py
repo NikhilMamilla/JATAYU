@@ -4,7 +4,9 @@ graph (W1-09 brief)."""
 
 from __future__ import annotations
 
-from types import SimpleNamespace
+import sys
+from importlib.machinery import ModuleSpec
+from types import ModuleType, SimpleNamespace
 
 import pytest
 
@@ -14,10 +16,20 @@ from saakshya.orchestrator import registry, stub_agents
 pytestmark = pytest.mark.unit
 
 
-def test_resolve_finds_the_real_cash_flow_stub() -> None:
-    from saakshya.agents.cash_flow import agent as cash_flow_agent
+def test_resolve_finds_a_real_agents_run(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Independent of any real agent (unlike relying on cash_flow's own module staying a
+    stub with exactly this `run`): injects a throwaway module under a name no real agent
+    package uses, so this stays true whichever agents are real or stubs."""
 
-    assert registry.resolve(AgentName.CASH_FLOW) is cash_flow_agent.run
+    def fake_run(ctx: object) -> object:  # pragma: no cover - never actually called
+        raise NotImplementedError
+
+    fake_name = "definitely_not_a_real_agent_for_this_test"
+    monkeypatch.setitem(
+        sys.modules, f"saakshya.agents.{fake_name}.agent", SimpleNamespace(run=fake_run)
+    )
+    fake_agent = SimpleNamespace(value=fake_name)
+    assert registry.resolve(fake_agent) is fake_run  # type: ignore[arg-type]
 
 
 def test_resolve_falls_back_when_no_module_exists_for_the_name() -> None:
@@ -37,8 +49,29 @@ def test_resolve_returns_a_callable_for_every_agent_name() -> None:
         assert callable(registry.resolve(agent))
 
 
-def test_resolve_falls_back_for_an_agent_package_with_no_run() -> None:
-    """`agents.challenger` exists (`__init__.py` only, no `agent.py`/`run`) — same fallback
-    path as a missing package entirely."""
-    fn = registry.resolve(AgentName.CHALLENGER)
+def test_resolve_falls_back_for_an_agent_package_with_no_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Independent of any real agent (unlike relying on `agents.challenger` staying a
+    package with no `agent.py`): a stand-in package registered directly in `sys.modules`,
+    with no `.agent` submodule registered for it, so this stays true once Challenger (or any
+    other agent) gets a real `agent.py`. `registry.resolve` imports
+    `saakshya.agents.<name>.agent` with `importlib.import_module`: with the package itself
+    found (in `sys.modules`) but the `.agent` submodule missing, that raises
+    `ModuleNotFoundError` (an `ImportError`) — the same path a real package with no `agent.py`
+    takes, confirmed below rather than assumed. `__path__ = []` makes the stand-in behave like
+    a real (if empty) package for that submodule search; without it (and a matching
+    `__spec__`), `import_module` cannot even treat the stand-in as a package."""
+    fake_name = "definitely_not_a_real_agent_pkg_only"
+    package_fqname = f"saakshya.agents.{fake_name}"
+    stand_in = ModuleType(package_fqname)
+    stand_in.__path__ = []
+    stand_in.__spec__ = ModuleSpec(package_fqname, loader=None, is_package=True)
+    monkeypatch.setitem(sys.modules, package_fqname, stand_in)
+
+    assert package_fqname in sys.modules
+    assert f"{package_fqname}.agent" not in sys.modules
+
+    fake_agent = SimpleNamespace(value=fake_name)
+    fn = registry.resolve(fake_agent)  # type: ignore[arg-type]
     assert fn.__module__ == stub_agents.__name__
