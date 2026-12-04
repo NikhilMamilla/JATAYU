@@ -1,8 +1,8 @@
 # Ingestion and Intake: STATUS
 
-Owner: Hansika. Version: **v1 (Thu 3 Dec 2026), updated Fri 4 Dec 2026**. Contracts on `integration`: 0.2.5 (checked
-Fri 4 Dec 2026). The only ingestion-facing change in 0.2.4/0.2.5 is the optional `UdyamRecord.nic_code`, which the
-Week 2 Udyam parser fills. 1.0.0 comes at the freeze, Sun 6 Dec 12:00. Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
+Owner: Hansika. Version: **v1 (Thu 3 Dec 2026), updated Fri 4 Dec 2026**. Contracts on `integration`: 1.0.0, frozen (tag
+`contracts-v1.0`, checked Fri 4 Dec 2026 16:30 IST). The only ingestion-facing change in 0.2.4/0.2.5 is the optional `UdyamRecord.nic_code`, which the
+Week 2 Udyam parser fills. Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
 
 Labels: **DONE** (implemented and tested), **STUB** (placeholder that returns honest, contract-valid "nothing"),
 **PLANNED** (not started), **BLOCKED** (cannot start; reason given), **DEFERRED** (moved to a later week, reason

@@ -1,6 +1,6 @@
 # Week 1 report: Hansika (ingestion, Intake agent)
 
-Status: draft written Fri 4 Dec 2026 15:25 IST; FINAL after the freeze sync (section 13).
+Status: FINAL Fri 4 Dec 2026 16:30 IST, after the freeze sync on contracts 1.0.0 (section 13). Draft first written Fri 4 Dec 2026 15:25 IST.
 
 Period: Week 1 (Tue 1 to Fri 4 Dec 2026). Contracts on `integration`: 0.2.6. Every number below comes from a command run
 in the pinned dev container on Fri 4 Dec 2026 at `integration` `e7e231a`, unless another date is given. Anything not yet
@@ -54,7 +54,7 @@ Placeholders only, no behaviour:
 | Skipped | 0 |
 | In `make check` | All 164 are marked `unit`, so they run in `make check` (`pytest -m unit tests/ingestion tests/intake`: "164 passed") |
 | Coverage | **100 % line and branch** on `saakshya.ingestion` and `saakshya.agents.intake`: 205 statements, 36 branches, 0 missed (`pytest --cov=saakshya.ingestion --cov=saakshya.agents.intake --cov-branch tests/ingestion tests/intake`, Fri 4 Dec 2026) |
-| Whole repository | `make check`: 2100 passed, 62 deselected, 4 xfailed (Fri 4 Dec 2026, `e7e231a`) |
+| Whole repository | `make check`: 2162 passed, 4 xfailed (Fri 4 Dec 2026, `integration` `ce7d74b`, contracts 1.0.0; since the freeze the contract snapshot tests run in `make check`, so nothing is deselected) |
 
 The tests include:
 - fixed cases and boundary cases (exactly at the size limit and the page limit);
@@ -166,11 +166,12 @@ The rest moves to Week 3. This order is still to be agreed with Nikhil.
 
 ## 9. Integration status
 
-Contracts on `integration`: **0.2.6** (Fri 4 Dec 2026, `e7e231a`). On that commit:
-- `make check` is green: "All checks passed!", "443 files already formatted", mypy "Success: no issues found in 167 source files", "Contracts: 5 kept, 0 broken.", and 2100 passed, 62 deselected, 4 xfailed.
-- Ingestion: 159 passed. Intake: 5 passed.
-
-Freeze sync pending: PR 2 fills this in with the result on contracts 1.0.0.
+Compatible with contracts **1.0.0** (tag `contracts-v1.0` at `36a09a3`; checked Fri 4 Dec 2026 16:30 IST on
+`integration` `ce7d74b`). The freeze changed only `CONTRACT_VERSION` (0.2.6 to 1.0.0) and made the contract snapshot
+tests part of `make check`; no contract shape changed, and no ingestion or Intake code needed a change. On that commit:
+- `make check` is green: "All checks passed!", "444 files already formatted", mypy "Success: no issues found in 167 source files", "Contracts: 5 kept, 0 broken.", and 2162 passed, 4 xfailed.
+- `make test-module M=ingestion`: 159 passed. `make test-module M=intake`: 5 passed.
+- `pytest -q` (full): 2162 passed, 4 xfailed.
 
 ## 10. Git status
 
@@ -204,7 +205,7 @@ ALL PINNED PACKAGES MATCH
 ## 12. What I need from others
 
 - **Nikhil:**
-  - the contracts v1.0 freeze and the `contracts-v1.0` tag, for the sync in section 13;
+  - the contracts v1.0 freeze: DONE (tag `contracts-v1.0`, Fri 4 Dec 2026), synced in section 13;
   - agreement on the Week 2 order in section 7.
 - **Rishith:** nothing is owed to me.
 - **Owed by me (for Sathwik, from his Week 1 report section 12, PLANNED for the Week 2 parsers):**
@@ -214,4 +215,15 @@ ALL PINNED PACKAGES MATCH
 
 ## 13. Freeze sync result
 
-PENDING (filled in PR 2 after the contracts-v1.0 tag).
+DONE, Fri 4 Dec 2026 16:30 IST. Branch `docs/hansika-week1-freeze-sync`, cut from `integration` `ce7d74b`, which
+contains the `contracts-v1.0` tag (`36a09a3`, `CONTRACT_VERSION = "1.0.0"`) and this report (#67).
+
+| Check | Result |
+|---|---|
+| `make check` | All checks passed; mypy no issues in 167 source files; import-linter 5 kept, 0 broken; 2162 passed, 4 xfailed |
+| `make test-module M=ingestion` | 159 passed |
+| `make test-module M=intake` | 5 passed |
+| `pytest -q` (full) | 2162 passed, 4 xfailed |
+
+Nothing failed and no code changed: ingestion and the Intake stub are compatible with contracts 1.0.0 as they are. No
+CCR-005 addendum is needed.
