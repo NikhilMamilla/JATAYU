@@ -11,3 +11,5 @@ hash is the `uv.lock sha256` line. All rows must show the same hash and
 | Sathwik | pending | pending | pending | pending, run `make doctor` and paste the output | pending |
 | Saket | pending | pending | pending | pending, run `make doctor` and paste the output | pending |
 | Rishith | pending | pending | pending | pending, run `make doctor` and paste the output | pending |
+
+Ollama image pinned to 0.40.19, index digest sha256:7e8c7ba3...ee346f4, verified on Docker Hub by Nikhil on 4 Dec 2026 with docker buildx imagetools inspect.

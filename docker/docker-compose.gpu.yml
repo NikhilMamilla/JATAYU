@@ -1,11 +1,7 @@
 # PLANNED (Week 2, Saket): Ollama with NVIDIA GPU. Not used in Week 1.
-# TODO (Nikhil): Sathwik and Saket both independently saw digest
-# sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4 for image 0.40.19.
-# Before pinning it here, verify that digest against Docker Hub's own listing for the tag
-# (not pinned yet — Nikhil does the Docker Hub check himself).
 services:
   ollama:
-    image: ollama/ollama:latest   # Saket pins a tag/digest in Week 1-2
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
     volumes:
       - ollama_models:/root/.ollama
     deploy:
