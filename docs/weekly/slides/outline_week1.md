@@ -27,8 +27,8 @@ approval invariant; tests scan for disbursal wording, per Rishith's slide 8).
 that Cash-Flow, Fraud and Credit-Risk run honest stubs through the real graph and store.
 Money integer paise, no float in contracts or kernel: WORKING (static guards).
 
-**3.** Contracts v0.2.5 on `integration`: WORKING (PR #45); v0.2.6 in PR #50, open at the time of
-writing. Freeze Sun 6 Dec 12:00: PLANNED. Approval invariant (an LLM-origin objection never
+**3.** Contracts 1.0.0 on `integration`: WORKING (v0.2.5 was PR #45, v0.2.6 was PR #50). The freeze
+was planned for Sun 6 Dec 12:00 and done early on Fri 4 Dec (PR #66, tag `contracts-v1.0`). Approval invariant (an LLM-origin objection never
 blocks, one shared predicate, three call sites tested): WORKING. One decision per run, stale-run
 guards, `start_run` race closed: WORKING. Hash-chained audit log verified by test: WORKING.
 Second-write rules per table (replace with `RECORD_REPLACED`, or fail closed): WORKING in the

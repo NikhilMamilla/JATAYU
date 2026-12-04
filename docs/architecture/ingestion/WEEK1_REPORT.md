@@ -2,7 +2,7 @@
 
 Status: FINAL Fri 4 Dec 2026 16:30 IST, after the freeze sync on contracts 1.0.0 (section 13). Draft first written Fri 4 Dec 2026 15:25 IST.
 
-Period: Week 1 (Tue 1 to Fri 4 Dec 2026). Contracts on `integration`: 0.2.6. Every number below comes from a command run
+Period: Week 1 (Tue 1 to Fri 4 Dec 2026). Contracts on `integration`: 1.0.0 (frozen, tag `contracts-v1.0`, PR #66; the first draft of this report was written against 0.2.6). Every number below comes from a command run
 in the pinned dev container on Fri 4 Dec 2026 at `integration` `e7e231a`, unless another date is given. Anything not yet
 built is marked PLANNED. All data is synthetic: every fixture and spike document is generated at run time, and no real
 document was used.

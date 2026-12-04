@@ -28,6 +28,11 @@ files/
 backups/
 models/
 *.gguf
+*.safetensors
+*.onnx
+*.pt
+*.pfx
+*.p12
 # node
 node_modules/
 web/dist/
