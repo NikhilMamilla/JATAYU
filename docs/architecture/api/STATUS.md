@@ -1,5 +1,5 @@
 # Rishith module status (API, web UI, credit-risk scoring, setup/demo docs)
-Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" only with evidence.
+Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / CUT. "DONE" only with evidence.
 
 | Item | Status | Evidence / note |
 |---|---|---|
@@ -18,12 +18,13 @@ Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | `LifecycleServices`: the real `Services` over `store.lifecycle` | DONE (3 Dec, `ac13cf2`) | `api/lifecycle_services.py`; `SAAKSHYA_SERVICES=store` + `SAAKSHYA_DB_PATH`; any env, no demo data needed; decisions go through `finalize_decision` |
 | Real-store tests | DONE (3 Dec) | `tests/api/test_lifecycle_services.py` T-API-90..107 (22 tests) on a real SQLite file: login; one job per run, second start 409; E-DEC-001, E-DEC-002, E-DEC-004 (store's own), E-DEC-005, E-DEC-007; analyst 403 at API and store; idempotent replay from the store; ledger row only via `finalize_decision`; audit chain verifies; nothing named disburse. ASSUMPTION: a TEST ONLY helper stands in for the worker (proposal, CAM, objections, AWAITING_APPROVAL) |
 | Live check on the real store | DONE (3 Dec) | api container with `SAAKSHYA_SERVICES=store`: `/ready` ok, dev users created once, officer login, analyst creates a case (DRAFT, synthetic), case list shows it |
-| Cases list/detail, review packet | DONE on both services (3 Dec) | real store: applicant label null, status history = creation + current only, filter/count by paging (request #5a/b/e) |
+| Cases list/detail, review packet | DONE on both services (3 Dec) | real store: applicant label from `CaseRecord.applicant_name` since 4 Dec (5a); status history = creation + current only, filter/count by paging (request #5b/e) |
+| Contracts 0.2.5 sync | DONE (4 Dec), `integration` at `41a2b5a` | applicant name (5a) shown as plain text (T-API-92, T-API-113, T-UI-12); `start_run` store guard (5d, PR #39) mapped to E-API-008 (T-API-110..112); username taken -> E-API-009 (T-API-109); error wording reviewed for E-UPL / E-ING / E-LLM / E-POL (codes, statuses, retryable unchanged; E-UPL-010 text corrected: a `doc_short` clash, not identical content); web types rebuilt, UI messages for E-API-009, E-SYS-003, E-LLM-001..007, E-POL-001..008; OpenAPI snapshot unchanged |
 | Create case, start run | DONE on the store (3 Dec) | start_run enqueues one job, status QUEUED; no worker yet, so a case stays QUEUED outside tests |
 | Answer objection, decision (binding values, blocking, idempotency) | DONE on the store (3 Dec) | `finalize_decision` decides; router maps refusals (T-API-80/81) |
 | Audit list, audit verify | DONE on the store (3 Dec) | store hash chain; action filter and count done in the adapter (request #5f) |
 | API tests (3 Dec) | DONE | `make check` 1175 passed (incl. `tests/api` T-API-90..107); web: vitest 48 passed / 8 files, `tsc` clean |
-| Requests to Nikhil #5 (store reads/guards) and #6 (`.env.example`) | OPEN (3 Dec) | `REQUESTS_TO_NIKHIL.md`; nothing blocked, each removes an adapter workaround |
+| Requests to Nikhil #5 (store reads/guards) and #6 (`.env.example`) | #5a, #5c, #5d DONE; #5b, #5e, #5f, #5g and #6 OPEN (4 Dec) | `REQUESTS_TO_NIKHIL.md`; nothing blocked, each removes an adapter workaround; #8 DONE (E-API-009) |
 | General rate limiting (E-API-004), refresh tokens, CSP for static UI | PLANNED | api_design.md section 6 |
 | Requests to Nikhil #1-#4 (compose env, CODEOWNERS, app.yaml, web checks) | #1, #4 DONE; #2 applied (one new line asked); #3 OPEN | `docs/architecture/api/REQUESTS_TO_NIKHIL.md` |
 | Web design note (incl. decision-screen rules, token decision, a11y) | DONE (1 Dec) | `docs/architecture/web/web_design.md` |
@@ -90,6 +91,7 @@ Last updated: Thu 3 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 ## Review log
 | Date | Event | Commit |
 |---|---|---|
+| 2026-12-04 | Contracts 0.2.5 and PR #39 (start_run guard) on `integration` (`41a2b5a`); adapted: applicant name tests, E-API-008 tests per status, RUN_STARTABLE equality test, E-API-009, error wording, web types and messages | this PR |
 | 2026-12-03 | Contracts 0.2.3 merged into `integration` (PR #27, `be89d13`); synced (fast-forward). Adapted: `create_user` (5c), fact table A6-A9 + determinism test, design rows (item 34), web types + E-UPL/E-ING messages; request #8 (username-taken code) | this PR |
 | 2026-12-03 | Step 2 (Nikhil's Thu plan): contract enums + audits in services (`e74affe`), `LifecycleServices` + 22 real-SQLite tests (`ac13cf2`), docs and requests #5/#6 | PR #24 (merged) |
 | 2026-12-01 | PR (8 commits, `b9663db`..`2a30987`) reviewed by Nikhil: approved to merge into `integration`; notes R-1 to R-4 recorded | `2a30987` (head reviewed) |

@@ -180,7 +180,8 @@ RUN_STARTABLE: frozenset[CaseStatus] = frozenset(
 give a precise error before touching the store. `store.lifecycle.start_run` enforces the same set
 authoritatively inside its own transaction (request 5d) — this is a convenience, not the only
 check; kept as its own literal here rather than imported, so `api.deps` (used by the store-free
-`dev_services`) stays independent of `saakshya.store`."""
+`dev_services`) stays independent of `saakshya.store`. T-API-112
+(`tests/api/test_lifecycle_services.py`) fails if the two sets ever differ."""
 
 DECISION_STATUS: Mapping[DecisionKind, CaseStatus] = {
     DecisionKind.APPROVE: CaseStatus.APPROVED,
