@@ -1,9 +1,7 @@
 """JSON-schema snapshot tests for every public contract model (master.md 177, W1-10/CCR-003
-section D's schedule). NON-BLOCKING until the v1.0 freeze (W1-06, Sun 6 Dec — not yet
-performed, see `STATUS.md`): marked `contract_snapshot`, excluded from `make check`'s
-`test-unit` (`Makefile`), run instead by its own CI step
-(`.github/workflows/ci.yml`) that is allowed to fail. At the freeze, making these blocking is
-removing that allowance, not changing anything here.
+section D's schedule). BLOCKING since the v1.0 freeze (W1-06): marked `contract_snapshot`,
+part of `make check`'s `test-unit` (`Makefile`), and also run by its own CI step
+(`.github/workflows/ci.yml`) that is no longer allowed to fail.
 
 Regenerate after a deliberate, CCR-backed contract change:
     docker compose -f docker/docker-compose.yml run --rm -e SAAKSHYA_UPDATE_SNAPSHOTS=1 dev \
