@@ -13,9 +13,14 @@ same key, all in one transaction with its audit events.
 | `policy_results` | `(case_id, run_no, rule_id)` | REPLACE per rule | `POLICY_RESULTS_REPLACED`, `error_code` = old outcome | yes |
 | `cam_versions` | `(case_id, run_no, version_no)` | FAIL CLOSED: `ConflictingWriteError` | none | n/a |
 | `objections` | `objection_id` | KEEP FIRST; a difference in a material field raises `ConflictingWriteError` | none | n/a |
-| `findings` | `finding_id` | KEEP FIRST; any content difference raises `ConflictingWriteError` (switch to REPLACE after the freeze if Fraud legitimately rewrites; store-only change) | none | n/a |
+| `findings` | `finding_id` | REPLACE (changed 4 Dec 2026: the GST-versus-bank finding is legitimately re-checked on `TOTAL_INFLOW_ADJ`, so its params, severity and `ev_ids` can change under the same id) | `RECORD_REPLACED`, `error_code` = sha256 of old payload | yes |
 
 ## Rules
+
+- **Determinism check.** Every other finding is deterministic, so a rewritten finding shows up as
+  an unexpected `RECORD_REPLACED`; a test asserts that writing the same batch twice produces zero
+  audit events.
+- **Removal is not implemented** (a finding that no longer applies cannot be removed by replace).
 
 - **Run guard.** Every replace path calls `lifecycle.require_running_run` first (case `RUNNING`
   at exactly this `run_no` and the run row `RUNNING`, the same checks as `reach_human_gate`).
@@ -30,7 +35,7 @@ same key, all in one transaction with its audit events.
   phase. Free text (summary, evidence ids, basis) is ignored: the first is kept. A stored
   `CLEARED` objection re-raised as `OPEN` with the same id therefore raises; it is never
   overwritten, so an answer cannot be lost.
-- **`ConflictingWriteError`** (`store/write_errors.py`, a `ValueError` like `StaleRunError`)
+- **`ConflictingWriteError`** (raised for `cam_versions` and `objections`; `store/write_errors.py`, a `ValueError` like `StaleRunError`)
   carries `case_id`, `run_no`, `table`, `key`. It is raised before any write. No API error code
   is mapped to it: none of the existing codes fits, and no code was added.
 - **Proposal tie-break.** `latest_proposal` orders by `created_at DESC, proposal_id DESC`;

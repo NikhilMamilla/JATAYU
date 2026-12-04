@@ -156,11 +156,16 @@ OBJECTION_CODES: frozenset[str] = frozenset(
         "CHK_NEAR_LIMIT",
         "CHK_CONTRADICTION",
         "CHK_BINDING_NOT_REQUESTED",
+        "CHK_CAM_INSUFFICIENT_EVIDENCE",
     }
 )
 """`AGENT_FAILED` is the one "structural" code the master prompt names explicitly
 (objections.py, master.md 7.2 #10: an `Objection` without `ev_ids` is invalid unless its code is
-in this set). The 11 `CHK_*` ids are the Challenger's deterministic Layer-1 checklist
+in this set). `CHK_CAM_INSUFFICIENT_EVIDENCE` (contracts 0.2.6, `challenger_design.md` section
+3, the post-CAM checklist) is the second structural code: it is about the CAM as a whole, has no
+single evidence id to cite, and inventing ids from deleted sentences would make the trace
+arbitrary. Note the validator uses this whole set as the exempt set, so every code listed here
+is currently exempt from `ev_ids`, including the 11 `CHK_*` ids below. The 11 `CHK_*` ids are the Challenger's deterministic Layer-1 checklist
 (`challenger_design.md` section 2, CCR-002 item 8, owner: Saket) — copied verbatim, none
 invented; they double as objection codes and are not in the structural (no-`ev_ids`) set."""
 

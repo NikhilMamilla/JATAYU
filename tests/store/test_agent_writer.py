@@ -676,17 +676,55 @@ def test_objection_cleared_then_open_raises(conn: sqlite3.Connection, clock: Fak
     assert objections.get_objection(conn, open_obj.objection_id) == cleared
 
 
-def test_finding_identical_rewrite_is_noop_different_raises(
+def test_finding_changed_rewrite_replaces_and_audits(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
+    _make_running(conn, clock)
     writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
     writer.write_finding(_finding(AgentName.CASH_FLOW))
+    old_hash = hashlib.sha256(_finding(AgentName.CASH_FLOW).model_dump_json().encode()).hexdigest()
+    changed = _finding(AgentName.CASH_FLOW).model_copy(update={"severity": Severity.LOW})
+    writer.write_finding(changed)
+    (stored,) = findings.list_findings(conn, _CASE_ID, 1)
+    assert stored == changed
+    row = conn.execute("SELECT severity FROM findings").fetchone()
+    assert row["severity"] == "LOW"
+    (event,) = _replaced_events(conn)
+    assert event["subject_ref"] == "findings:FINDING-W1"
+    assert event["error_code"] == old_hash
+    assert audit_chain.verify_chain(conn) is None
+
+
+def test_same_finding_batch_twice_writes_zero_audit_events(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """A deterministic writer never triggers RECORD_REPLACED: an unexpected one exposes a
+    non-deterministic rewrite (Sathwik's requested store-level check)."""
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
+    batch = (
+        _finding(AgentName.CASH_FLOW),
+        _finding(AgentName.CASH_FLOW).model_copy(update={"finding_id": "FINDING-W2"}),
+    )
+    for _ in range(2):
+        for finding in batch:
+            writer.write_finding(finding)
+    assert len(findings.list_findings(conn, _CASE_ID, 1)) == 2
+    assert _replaced_events(conn) == []
+
+
+def test_finding_replace_refused_when_run_not_running(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
+    writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
     writer.write_finding(_finding(AgentName.CASH_FLOW))
     changed = _finding(AgentName.CASH_FLOW).model_copy(update={"severity": Severity.LOW})
-    with pytest.raises(ConflictingWriteError):
+    with pytest.raises(StaleRunError):
         writer.write_finding(changed)
     (stored,) = findings.list_findings(conn, _CASE_ID, 1)
     assert stored == _finding(AgentName.CASH_FLOW)
+    assert _replaced_events(conn) == []
 
 
 def test_policy_result_replace_refused_when_not_running(

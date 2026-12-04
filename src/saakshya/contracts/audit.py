@@ -77,9 +77,11 @@ class AuditAction(StrEnum):
     `error_code="SUPERSEDED"` elsewhere)."""
     RECORD_REPLACED = "RECORD_REPLACED"
     """Contracts 0.2.6 (4 Dec 2026): a store writer replaced an existing row of `metrics`,
-    `risk_assessments` or `proposals` for the same run (one generic action, not one per table).
+    `risk_assessments`, `proposals` or `findings` for the same run (one generic action, not one
+    per table).
     One event per replaced row. `case_id`/`run_no` are on the event itself. `subject_ref` is
-    `<table>:<id>` (`metrics:<metric_id>`, `proposals:<proposal_id>`); `risk_assessments` has no
+    `<table>:<id>` (`metrics:<metric_id>`, `proposals:<proposal_id>`,
+    `findings:<finding_id>`); `risk_assessments` has no
     id of its own (its key is `case_id`+`run_no`), so its `subject_ref` is the bare table name.
     `subject_ref` is capped at 64 characters: when `<table>:<id>` is longer, the id is cut to its
     first `64 - len(table) - 1` characters — a fixed-length id prefix, never anything else

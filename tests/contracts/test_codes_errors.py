@@ -97,6 +97,7 @@ def test_objection_codes_adds_the_11_challenger_checklist_ids() -> None:
                 "CHK_NEAR_LIMIT",
                 "CHK_CONTRADICTION",
                 "CHK_BINDING_NOT_REQUESTED",
+                "CHK_CAM_INSUFFICIENT_EVIDENCE",
             }
         )
         == OBJECTION_CODES
@@ -198,3 +199,35 @@ def test_every_e_pol_code_is_non_retryable() -> None:
     for code, spec in ERROR_CATALOGUE.items():
         if code.startswith("E-POL-"):
             assert spec.retryable is False, code
+
+
+def test_every_code_named_in_the_challenger_design_is_registered() -> None:
+    """Sections 2 (checklist ids) and 3 (post-CAM) of challenger_design.md name these codes."""
+    from pathlib import Path
+
+    design = (
+        Path(__file__).resolve().parents[2]
+        / "docs/architecture/challenger/challenger_design.md"
+    ).read_text(encoding="utf-8")
+    import re
+
+    named = set(re.findall(r"CHK_[A-Z_]+", design))
+    assert named, "no CHK_ ids found in the design: the regex or the path is wrong"
+    assert named <= OBJECTION_CODES, sorted(named - OBJECTION_CODES)
+
+
+def test_cam_insufficient_evidence_needs_no_ev_ids() -> None:
+    from saakshya.contracts.enums import AgentName, BlockerClass, ObjectionStatus, Severity
+    from saakshya.contracts.objections import Objection
+
+    objection = Objection(
+        objection_id="OBJ-CAMINS1",
+        code="CHK_CAM_INSUFFICIENT_EVIDENCE",
+        severity=Severity.HIGH,
+        blocker_class=BlockerClass.OVERRIDABLE,
+        owner_agent=AgentName.CAM_WRITER,
+        raised_by=AgentName.CHALLENGER,
+        summary="too many sentences deleted",
+        status=ObjectionStatus.OPEN,
+    )
+    assert objection.ev_ids == ()

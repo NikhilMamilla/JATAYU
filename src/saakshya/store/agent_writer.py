@@ -28,11 +28,12 @@ for the same key depends on the table (4 Dec 2026 decisions; full table in
 `docs/architecture/store.md`):
 
 - identical content: always a no-op, never an error.
-- `metrics`, `risk_assessments`, `proposals`, `policy_results`: different content REPLACES the
+- `metrics`, `risk_assessments`, `proposals`, `findings`, `policy_results`: different content
+  REPLACES the
   row, but only while the run is `RUNNING` (`lifecycle.require_running_run`, else
   `StaleRunError` and nothing is replaced), in one transaction with one audit event per
   replaced row (`RECORD_REPLACED`; `POLICY_RESULTS_REPLACED` for policy results).
-- `cam_versions`, `objections` (material fields), `findings`: different content raises
+- `cam_versions`, `objections` (material fields): different content raises
   `ConflictingWriteError`, never overwrites. Nothing is written.
 
 `write_policy_results` writes every result in its tuple inside one transaction (one evaluation,
@@ -176,7 +177,12 @@ class StoreAgentWriter:
             if old is None:
                 findings.insert_finding(self._conn, self._case_id, finding, at=self._clock.now())
             elif old != finding.model_dump_json():
-                raise self._conflict("findings", finding.finding_id)
+                now = self._clock.now()
+                self._guard_replace("finding replace")
+                findings.replace_finding(self._conn, finding, at=now)
+                self._audit_replaced(
+                    record_subject_ref("findings", finding.finding_id), _sha256(old), now
+                )
 
     def write_metric(self, metric: Metric) -> None:
         if metric.agent != self._agent:

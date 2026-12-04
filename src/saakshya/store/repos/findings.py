@@ -13,7 +13,12 @@ from datetime import datetime
 
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import CaseId
-from saakshya.store.repos._blobstore import fetch_payload_by_id, fetch_payloads, insert_blob
+from saakshya.store.repos._blobstore import (
+    fetch_payload_by_id,
+    fetch_payloads,
+    insert_blob,
+    replace_payload,
+)
 
 
 def insert_finding(
@@ -46,3 +51,17 @@ def list_findings(conn: sqlite3.Connection, case_id: CaseId, run_no: int) -> tup
 def get_finding_payload(conn: sqlite3.Connection, finding_id: str) -> str | None:
     """The stored canonical JSON for `finding_id`, or `None`."""
     return fetch_payload_by_id(conn, "findings", "finding_id", finding_id)
+
+
+def replace_finding(conn: sqlite3.Connection, finding: Finding, *, at: datetime) -> None:
+    """Overwrite the existing row for `finding.finding_id` (its `severity` column follows the
+    payload). Must run inside the caller's transaction."""
+    replace_payload(
+        conn,
+        "findings",
+        "finding_id",
+        finding.finding_id,
+        payload_json=finding.model_dump_json(),
+        created_at=at.isoformat(),
+        extra_columns={"severity": finding.severity.value},
+    )

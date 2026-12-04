@@ -46,13 +46,16 @@ def replace_payload(
     *,
     payload_json: str,
     created_at: str,
+    extra_columns: Mapping[str, object] | None = None,
 ) -> None:
-    """Overwrite the payload of the existing row `id_value` (the plain filter columns are
-    unchanged by construction: same id, same case/run/agent/code). Must run inside the
-    caller's `db.transaction()`."""
+    """Overwrite the payload of the existing row `id_value`, plus any `extra_columns` whose
+    value can change with the payload (case/run/agent/code never do, so most callers pass none).
+    Must run inside the caller's `db.transaction()`."""
+    extras = dict(extra_columns or {})
+    assignments = ", ".join(f"{c} = ?" for c in ("payload_json", "created_at", *extras))
     conn.execute(
-        f"UPDATE {table} SET payload_json = ?, created_at = ? WHERE {id_column} = ?",  # noqa: S608
-        (payload_json, created_at, id_value),
+        f"UPDATE {table} SET {assignments} WHERE {id_column} = ?",  # noqa: S608
+        (payload_json, created_at, *extras.values(), id_value),
     )
 
 

@@ -346,3 +346,14 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     prevent. Week 2 (owner Nikhil): a step marking objections `SUPERSEDED` when a later
     Challenger round no longer raises them. The graph does not loop yet, so none of these paths
     run in production code today.
+
+41. **Amendment to entry 40: `findings` REPLACE, not keep-first-and-raise.** (Nikhil, 4 Dec 2026,
+    from Sathwik's answer, finance REQUESTS item 5.) A Fraud re-run after a re-route rewrites
+    the same finding ids with the same content except the GST-versus-bank finding
+    (`BANK_ABOVE_GST`), re-checked on `TOTAL_INFLOW_ADJ`: its params, severity and `ev_ids`
+    change under one id, so "different content raises" would crash a legitimate re-check. Now
+    like `metrics`: a changed finding replaces the row in one transaction with one
+    `RECORD_REPLACED` event (old hash in `error_code`), only while the run is `RUNNING`;
+    identical content is a no-op with no event. Reason this is safe: every other finding is
+    deterministic, so an unexpected `RECORD_REPLACED` now exposes a non-deterministic writer.
+    Removal of a finding that no longer applies is NOT implemented (open question to Nikhil).
