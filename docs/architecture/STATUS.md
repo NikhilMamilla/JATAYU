@@ -83,4 +83,4 @@ block beyond what W1-09 itself touches (agents/cash_flow, agents/fraud, agents/c
 
 ## History
 
-- Fri 4 Dec 2026: Week 1 final pass (contracts 1.0.0 frozen, `contracts-v1.0` tag, STATUS, WEEK1_REPORT and Checkpoint 2 brought up to date). PR: to be filled after the PR is opened.
+- Fri 4 Dec 2026: Week 1 final pass (contracts 1.0.0 frozen, `contracts-v1.0` tag, STATUS, WEEK1_REPORT and Checkpoint 2 brought up to date). PR #74.
