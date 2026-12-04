@@ -9,7 +9,7 @@ was actually tried ahead of time, on a throwaway branch.
 1. **Confirm `integration` is green.** `make check` clean; no open PR with a contract change
    waiting to merge.
 2. **Set `CONTRACT_VERSION = "1.0.0"`** in `src/saakshya/contracts/__init__.py` (currently
-   `"0.2.5"`, after CCR-005's accepted items landed — PR for `feat/contracts-0.2.5`. With
+   `"0.2.6"`, after `AuditAction.RECORD_REPLACED` landed — PR for `feat/contracts-0.2.6`; CCR-005's accepted items landed in 0.2.5. With
    CCR-005 and request #8 both resolved pre-freeze, **the freeze itself is only this version
    bump** plus steps 3-7 below; no other contract decision is outstanding.).
 3. **Regenerate the JSON-schema snapshots:**

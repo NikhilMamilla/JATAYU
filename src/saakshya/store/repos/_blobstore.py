@@ -38,6 +38,24 @@ def insert_blob(
     return cursor.rowcount > 0
 
 
+def replace_payload(
+    conn: sqlite3.Connection,
+    table: str,
+    id_column: str,
+    id_value: str,
+    *,
+    payload_json: str,
+    created_at: str,
+) -> None:
+    """Overwrite the payload of the existing row `id_value` (the plain filter columns are
+    unchanged by construction: same id, same case/run/agent/code). Must run inside the
+    caller's `db.transaction()`."""
+    conn.execute(
+        f"UPDATE {table} SET payload_json = ?, created_at = ? WHERE {id_column} = ?",  # noqa: S608
+        (payload_json, created_at, id_value),
+    )
+
+
 def fetch_payloads(
     conn: sqlite3.Connection,
     table: str,
@@ -55,6 +73,13 @@ def fetch_payloads(
         sql += f" ORDER BY {order_by}"
     rows = conn.execute(sql, tuple(where.values())).fetchall()
     return [row["payload_json"] for row in rows]
+
+
+def fetch_payload_by_id(
+    conn: sqlite3.Connection, table: str, id_column: str, id_value: str
+) -> str | None:
+    """Return the `payload_json` of the row whose `id_column` is `id_value`, or `None`."""
+    return fetch_one_payload(conn, table, where={id_column: id_value})
 
 
 def fetch_one_payload(

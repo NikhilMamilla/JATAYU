@@ -323,3 +323,26 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     `run_one_job` checks right after the graph returns — a worker that has lost the job's lock
     never marks it complete. See the amendment to entry 37 above for condition 3's honest state
     and the heartbeat-cap mitigation this block also added.
+
+## 2026-12-04 — Silent-write tables: second-write rules (contracts 0.2.6)
+
+40. **`StoreAgentWriter` no longer silently drops a second write that differs.** Before this,
+    every table used `INSERT OR IGNORE`, so a re-run (Cash-Flow re-check, Structuring loop-back)
+    that produced different content under the same id was lost without a trace. Decisions, with
+    the full table in `docs/architecture/store.md`: `metrics`, `risk_assessments`, `proposals`
+    REPLACE with one `RECORD_REPLACED` audit event per replaced row (a new generic
+    `AuditAction`, contracts 0.2.6, instead of one member per table; `policy_results` keeps its
+    own); `cam_versions` fails closed (same hash = no-op, different hash raises
+    `ConflictingWriteError`; a CAM rewrite is a new `version_no`); `objections` keep the first
+    and raise on a difference in a material field (severity, blocker class, origin, status,
+    phase), so a CLEARED answer can never be overwritten by an OPEN re-raise; `findings` keep
+    the first and raise on any difference (revisit after the freeze if Fraud legitimately
+    rewrites). Every replace path first checks the run is still `RUNNING`
+    (`lifecycle.require_running_run`), else `StaleRunError`, so a late worker cannot rewrite a
+    decided run. `latest_proposal` got a deterministic tie-break. `subject_ref` is
+    `<table>:<id>` cut to the 64-character cap by a fixed-length id prefix (never silently any
+    other way); `error_code` carries the old hash as detail, not an error. No API error code
+    was added or mapped. Reason: silent loss is the failure mode the audit chain exists to
+    prevent. Week 2 (owner Nikhil): a step marking objections `SUPERSEDED` when a later
+    Challenger round no longer raises them. The graph does not loop yet, so none of these paths
+    run in production code today.
