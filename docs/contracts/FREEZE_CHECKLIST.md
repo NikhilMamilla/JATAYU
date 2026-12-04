@@ -1,6 +1,6 @@
 # Contracts v1.0 freeze checklist
 
-For the freeze itself, Sun 6 Dec 2026 12:00. This file is preparation, written Thu 3 Dec 2026
+For the freeze itself, Fri 4 Dec 2026. This file is preparation, written Thu 3 Dec 2026
 (night) — none of these steps are executed by this file; see section "Dry run" below for what
 was actually tried ahead of time, on a throwaway branch.
 
