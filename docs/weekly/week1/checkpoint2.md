@@ -23,7 +23,7 @@
 | Other members' `make doctor` rows | to fill Sat 5 Dec (see `doctor_matrix.md`) |
 | Contract-snapshot CI step state | to fill Sat 5 Dec (non-blocking until the freeze) |
 | Hansika's report merged | to fill Sat 5 Dec |
-| Sathwik answers on findings removal (store change after the freeze) | to fill Sat 5 Dec |
+| Findings removal | Decision recorded (entry 42); store change is Week 2, Nikhil |
 | Freeze checklist dry run on the final branch | to fill Sat 5 Dec |
 | Slide outline reviewed by owners | to fill Sat 5 Dec |
 
@@ -32,4 +32,4 @@
 - No production path exercises the store's replace and conflict rules: the graph runs each
   node once and does not loop yet (Week 2).
 - Nothing sets an objection to `SUPERSEDED` (Week 2, owner Nikhil).
-- Removal of a finding that no longer applies is not implemented.
+- Removal of a finding that no longer applies is decided but not implemented (entry 42): it will be a replace with status SUPERSEDED, and the agents' reader will hide it (Week 2, Nikhil).
