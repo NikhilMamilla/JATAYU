@@ -1,78 +1,145 @@
-# Rishith: Week 1 report (DRAFT 1, written Tue 1 Dec 2026; final after contracts v1.0, Sun 6 Dec)
-Scope: API + login, React UI, Credit-Risk scorecard and identity checks, setup/demo docs. Branch `feat/rishith-api-ui-risk`.
-Evidence for every line is in `docs/architecture/api/STATUS.md`. Data shown anywhere is synthetic; the API runs on DEV ONLY services.
+# Rishith: Week 1 report (final, Fri 4 Dec 2026)
+Scope: API + login, React officer UI, Credit-Risk scorecard, identity checks and agent stub, setup/demo docs, Week 1 slides.
+Branch for this batch: `feat/rishith-freeze-adapters-and-report`, from `integration` `36a09a3` (contracts 1.0.0, tag
+`contracts-v1.0`). Evidence for every line is in `docs/architecture/api/STATUS.md`. Every number below comes from a command run
+on Fri 4 Dec 2026 inside the dev or web container, unless a line names another date. All data is SYNTHETIC.
+
+**Read this first:** the 3 demo cases the API shows in dev come from DEV ONLY in-memory services, a stand-in for the store. The
+real approval guarantee (one decision per run, binding values, blocking objections) comes from the store
+(`store.lifecycle`, `finalize_decision`). The API already runs on the store with `SAAKSHYA_SERVICES=store` and is tested there
+(T-API-90..113), but a case reaches review only through a TEST ONLY helper until the real worker and agents land in Week 2.
 
 ## 1. Completed
-- Environment: both images built, `make doctor` matches the team lock hash; `spikes/rishith/ENV.md`.
-- CCR-004 (final from requester side, aligned with Sathwik's CCR-003).
-- API design note; web design note; scorecard design note; Credit-Risk design note.
-- SETUP guide v1 validated on a fresh clone; demo script outline; Week 1 slides v1 (PDF, draft).
-- Spikes R1, R2 (browser check pending), R3, R4 (+ extension; fixtures rerun pending).
-- Review notes R-1 to R-4 recorded and acted on (lockout documented, build script, Python 3.12 note, request #4).
+- Environment: both images build; `make doctor` matches the team lock hash (section 11).
+- CCR-004 (API, UI, scoring contracts) decided by Nikhil and all in contracts 1.0.0; addendum A1-A9 accepted.
+- Design notes: API, web, scorecard, Credit-Risk (incl. the fact-building table).
+- Spikes R1-R4, R4 extension and two R4 reruns on the synthetic scenarios (section 4).
+- SETUP guide validated on a fresh clone (1 Dec) and by a teammate (Saket, fixes in PR #62); final demo script (4 Dec, every
+  API step run); Week 1 slides v5 (8 slides, PDF).
+- Contracts 1.0.0 adaptation: suite green with no change needed in my paths; adapter and stub re-checked; OpenAPI snapshot and
+  web types rebuilt on purpose (no diff).
+- Review notes R-1 to R-4 acted on.
 
-## 2. Implemented (code that runs)
+## 2. Implemented (code actually working)
 | Part | Works on | Evidence |
 |---|---|---|
-| API: 13 endpoints, envelope, middleware, idempotency, login/lockout/tokens | DEV ONLY in-memory services (stand-in for the store) | `src/saakshya/api/`; live container + fresh clone |
-| React shell: login, protected routes, case list, case detail, banner, health footer | the API through the Vite proxy | `web/src/`; curl through 5173 |
-| Scorecard: strict loader, validation, hash, engine, synthetic `scorecard_v1.yaml` | pure kernel | `src/saakshya/kernel/scoring/`, `config/scoring/` |
-| Identity checks: PAN, GSTIN (structure only), Udyam, name matching | pure functions | `src/saakshya/agents/credit_risk/identity.py` |
-Not real yet: store/lifecycle wiring, decision screen, evidence viewer, uploads, the Credit-Risk agent.
+| API: 13 endpoints (14 operations; `/cases` has GET and POST), error envelope, middleware, idempotency, bcrypt login, lockout, token revocation, decision bound to case version, run, proposal and CAM hashes | the real store (`LifecycleServices`) and the DEV ONLY stand-in | `src/saakshya/api/`; `tests/api` 159 passed; demo run 4 Dec (DEMO_SCRIPT) |
+| React shell: login, protected routes, case list, case detail + review summary, synthetic banner, health footer, plain-text rendering of document text, OCR-confidence wording function | the API through the Vite proxy | `web/src/`; vitest 59 passed |
+| Scorecard: strict YAML loader, validation, hash, engine, thin-file card, knock-outs, INCONCLUSIVE, synthetic `scorecard_v1.yaml` | pure kernel, no float | `src/saakshya/kernel/scoring/`; `tests/scoring` 147 passed |
+| `ScoreResult` -> `RiskAssessment` adapter (CCR-004 item 1) | contracts 1.0.0 | `kernel/scoring/adapter.py`; T-SCR-90..99 |
+| Identity checks (PAN, GSTIN structure, Udyam, name matching) and the fact table | pure functions; not called by the agent yet | `agents/credit_risk/{identity,facts}.py` |
+| Credit-Risk agent | STUB: contract-valid empty output, nothing fabricated | `agents/credit_risk/agent.py`, T-CR-01..07 |
+Not real yet: the decision screen, the evidence viewer, uploads, the real Credit-Risk agent.
 
-## 3. Tests (1 Dec, all inside the containers)
-| Suite | Written | Executed | Passed | Failed | Skipped | Coverage |
+## 3. Tests (Fri 4 Dec, inside the containers)
+| Suite | Written | Executed | Passed | Failed | Skipped | Coverage (branch) |
 |---|---|---|---|---|---|---|
-| `tests/api` | 115 | 115 | 115 | 0 | 0 | `saakshya.api` 96 % |
-| `tests/scoring` | 130 | 130 | 130 | 0 | 0 | `kernel.scoring` 96 % |
-| `tests/credit_risk` | 75 | 75 | 75 | 0 | 0 | `identity.py` 99 % |
-| `make check` (all repo tests, after syncing with `integration`, incl. Sathwik's finance tests) | 484 | 484 | 484 | 0 | 0 | |
-| web vitest (8 files) | 47 | 47 | 47 | 0 | 0 | not measured |
-Also: ruff, ruff format, mypy (strict for kernel), import-linter (5 contracts kept), `tsc --strict`, `npm audit` 0 vulnerabilities.
+| `tests/api` | 159 | 159 | 159 | 0 | 0 | `saakshya.api` 95 % |
+| `tests/scoring` | 147 | 147 | 147 | 0 | 0 | `saakshya.kernel.scoring` 92 % |
+| `tests/credit_risk` | 109 | 109 | 109 | 0 | 0 | `saakshya.agents.credit_risk` 98 % |
+| web vitest (9 files, T-UI-01..15) | 59 | 59 | 59 | 0 | 0 | not measured |
+| `make check` (whole repo, this branch) | 2168 | 2168 | 2164 | 0 | 0 | 4 xfailed: expected, in the finance group, not mine |
+- On the fresh branch before my changes (= `integration` `36a09a3`): `make check` 2162 passed, 4 xfailed; contract snapshot
+  tests (`-m contract_snapshot`) 62 passed. My batch adds T-SCR-99 and T-CR-07.
+- Also green in every `make check`: ruff, ruff format, mypy (`Success: no issues found in 167 source files`), import-linter
+  (`Contracts: 5 kept, 0 broken.`); web `tsc` typecheck clean.
 
 ## 4. Spike results
-- R1 auth: bcrypt cost 13 (374 ms), >72-byte passwords rejected cleanly, dummy check needed, catch `jwt.PyJWTError`. [spike_verdicts.md]
-- R2 dev loop: proxy works, no polling needed on WSL2 Linux FS, Vite ready 437 ms; browser confirmation pending (Rishith).
-- R3 OpenAPI to TS: generated types work; a schema change breaks `typecheck` as intended; `x-untrusted` not carried into TS.
-- R4 scorecard: 18 synthetic profiles spread A3 B3 C3 D3 E4 INC2; two surprises sent for review (P12 70 % threshold; P14 inflated credits).
+- R1 auth: bcrypt cost 13, passwords over 72 bytes refused cleanly, a dummy hash check for unknown users, catch `jwt.PyJWTError`. [spike_verdicts.md](spike_verdicts.md)
+- R2 dev loop: Vite proxy works with no polling on the WSL2 Linux file system; browser check done in headless Chrome 158 (1 Dec). [spike_verdicts.md](spike_verdicts.md)
+- R3 OpenAPI to TypeScript: types from the snapshot work; a schema change breaks `typecheck` as intended. [spike_verdicts.md](spike_verdicts.md)
+- R4 scorecard sanity: 12 profiles spread A 1, B 2, C 3, D 2, E 4, 11 of 12 as expected; surprise P12 (70 % data is exactly the threshold); extension surprise P14 (inflated credits keep A unless Fraud raises GST_BANK_MISMATCH). [spike_verdicts.md](spike_verdicts.md)
+- R4 reruns on Nikhil's scenarios (3 Dec, 4 Dec after PR #47): strict runs INCONCLUSIVE (no fraud detector yet); with stand-in fraud counts A = A (92 points), C = A, B INCONCLUSIVE; no grade moved after PR #47; bands not tuned. [spike_verdicts.md](spike_verdicts.md)
 
-## 5. Contract changes requested
-CCR-004 items 1-9 and 11 (RiskAssessment, BOOL unit, finding codes, review-packet fields, error codes incl. requested E-API-008 and
-E-DEC-005, audit actions, config, interface needs, UntrustedText, CCR-003 alignment). **Nikhil's decisions: pending.**
-v0.1 gap list: **BLOCKED** (contracts v0.1 not published as of 1 Dec 16:49 UTC).
+## 5. Contract changes requested (and Nikhil's decisions)
+- CCR-004 (`docs/contracts/requests/CCR-004-api-scoring.md`), decided in `docs/contracts/decisions/CCR-003-004-decisions.md`
+  section B: items 1 (RiskAssessment types), 2 (BOOL unit), 3 (Credit-Risk finding codes; `KYC_IDENTITY_MISMATCH` is a HARD
+  blocker), 5 (error catalogue), 7 (config keys, CODEOWNERS), 9 (`UntrustedText`) and 11 ACCEPTED; 4 (review packet, new
+  `ReviewPacket` type) and 6 (audit) ACCEPTED with changes; 8 (interfaces) ANSWERED.
+- CCR-004 addendum A1-A9: A1-A5 in contracts 0.2.3; A6-A9 ACCEPTED (`CCR-003-004-supplement.md`).
+- Request 5a (applicant name on `CaseRecord`) and #8 (username-taken code `E-API-009`): landed in contracts 0.2.5 (CCR-005).
+- Nothing requested after the freeze; contracts 1.0.0 needed no change for my paths.
 
 ## 6. Edge cases addressed (examples; full tables in the design notes)
-Unknown user vs wrong password identical; >72-byte passwords; forged/expired/`alg:none` tokens; disabled or demoted users with old
-tokens; stale approvals (all four binding values); double submit and idempotency conflicts; HARD objection answers refused;
-oversized and streamed bodies; validation errors without echoing input; hidden `<script>` text rendered as text; YAML floats,
-duplicate keys, gaps/overlaps; missing data never imputed; Unicode look-alike identifiers; same-initials and legal-form false friends.
+Unknown user and wrong password look identical; passwords over 72 bytes; forged, expired and `alg:none` tokens; disabled or demoted
+users with old tokens; stale approvals (all four binding values); double submit and idempotency conflicts; HARD objection answers
+refused; approval after an answered objection needs a reason; second `start_run` on a queued case (E-API-008, store guard);
+oversized and streamed bodies; validation errors that do not echo input; hidden `<script>` text and applicant names rendered as
+text; YAML floats, duplicate keys, gaps and overlaps; missing data never imputed (INCONCLUSIVE); thin file never better than B;
+strict-int `scored_weight_pct`; no float anywhere in the scorecard core (T-SCR-99); the stub imports no LLM, store, ingestion,
+orchestrator or API module (T-CR-07); OCR wording never says "below threshold" (CCR-001 Addendum D.2); Unicode look-alike
+identifiers; same-initials and legal-form false friends.
 
 ## 7. Remaining work and Week 2 estimate
-Week 1 remaining: v0.1 gap list; contracts v1.0 adaptation (incl. `ScoreResult` -> `RiskAssessment` adapter); regenerate OpenAPI
-snapshot and TS types; Credit-Risk agent stub; R2 browser check; R4 rerun on fixtures; teammate run of SETUP; slides outline match,
-member lines and screenshot; final report. Week 2 (estimate, not a commitment): lifecycle adapter for `Services` (2 days), decision
-screen (2 days), evidence viewer with Hansika's endpoint (1 day), real Credit-Risk agent (2 days).
+Week 1: nothing open in my scope except the owners' slide corrections (due 19:00 today) and Nikhil's review of this batch.
+Week 2 (estimate, not a commitment): real Credit-Risk agent on the fact table, identity checks, scorecard and adapter (2 days);
+decision screen (2 days); evidence viewer on Hansika's endpoint (1 day); upload screen using the OCR wording (1 day); remove the
+adapter fallbacks as requests 5b, 5e, 5f and 5g land (half a day).
 
 ## 8. Risks and blockers
-- BLOCKER: contracts v0.1/v1.0 not yet published (gap list, stub, adapters wait).
-- RISK: the decision probes test the DEV stand-in; the real approval guarantee depends on Nikhil's store transaction.
-- RISK: lockout during a live demo (R-1): documented recovery (restart API).
-- RISK: web checks not in CI until request #4 is applied.
+- No blocker.
+- RISK: real grades need fraud findings: until the Fraud agent and detectors exist, a real run is INCONCLUSIVE (R4 rerun).
+- RISK: no test yet covers a case the real worker completed; the store tests use a TEST ONLY helper for the worker.
+- RISK: lockout during a live demo (R-1); recovery written in DEMO_SCRIPT (restart the API, about 10 seconds).
+- RISK: the demo shows DEV ONLY data; presenters must say so (DEMO_SCRIPT rule).
 
 ## 9. Integration status
-Compatible with contracts: **none yet** (no contracts published). PR #4 (8 commits) merged into `integration` by Nikhil on 1 Dec
-(`a0e904e`); branch synced with `integration` the same day (`bb317d2`), all checks green afterwards.
-Lifecycle functions: not available yet.
+Compatible with contracts **1.0.0** (tag `contracts-v1.0`, `36a09a3`): the whole suite passes on it, the OpenAPI snapshot and
+`web/src/api/schema.d.ts` rebuilt from it are byte-identical, the adapter and the stub validate against it. Merged into
+`integration`: PRs #4, #5, #8, #15, #16, #24, #29, #36, #53, #64. Lifecycle functions: in use through `LifecycleServices`.
 
-## 10. Git status (1 Dec)
-Branch `feat/rishith-api-ui-risk`. Merged: PR #4 (`b9663db`..`2a30987`). Next PR (batch A): `cab0eba`..HEAD
-(`git log --oneline origin/integration..HEAD`), pushed by Rishith, base `integration`.
+## 10. Git status
+- Remote branches: `feat/rishith-api-ui-risk`, `docs/rishith-blocking-docstring-0.2.4`, `feat/rishith-week1-resync`,
+  `feat/rishith-week1-slides-and-checks` (all merged).
+- This batch, `feat/rishith-freeze-adapters-and-report`, on `integration` `36a09a3`: **PR #69** (batch C, base `integration`,
+  open): `f393da6` adapter checked against 1.0.0, `e1be974` stub checked and imports pinned, `ce86ffd` slides v5, `afb5a8f`
+  final demo script and status, `33ab9c7` this report, then the owners' slide corrections.
 
-## 11. `make doctor`
-`python 3.12.16`, `uv 0.11.32`, `tesseract 5.3.0`, `uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`,
-`ALL PINNED PACKAGES MATCH` (1 Dec, again on the fresh clone).
+## 11. `make doctor` output (Fri 4 Dec 2026, on this branch)
+```
+== Saakshya toolchain doctor ==
+in dev container : True
+python           : 3.12.16 (x86_64)
+uv               : uv 0.11.32 (x86_64-unknown-linux-gnu)
+tesseract        : tesseract 5.3.0
+git branch       : feat/rishith-freeze-adapters-and-report
+uv.lock sha256   : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e
+  bcrypt                       5.0.0            ok
+  fastapi                      0.165.0          ok
+  httpx                        0.29.0           ok
+  hypothesis                   6.170.26         ok
+  import-linter                2.17             ok
+  langgraph                    1.2.24           ok
+  langgraph-checkpoint-sqlite  3.1.3            ok
+  mypy                         2.4.1            ok
+  networkx                     3.7              ok
+  ollama                       0.6.3            ok
+  pandas                       3.1.1            ok
+  pdfplumber                   0.11.11          ok
+  pillow                       13.0.0           ok
+  pydantic                     2.14.4           ok
+  pyjwt                        2.15.1           ok
+  pypdf                        7.2.0            ok
+  pypdfium2                    5.15.2           ok
+  pytesseract                  0.3.13           ok
+  pytest                       9.2.0            ok
+  pytest-cov                   7.1.0            ok
+  python-multipart             0.0.34           ok
+  pyyaml                       6.0.4            ok
+  reportlab                    5.1.2            ok
+  ruff                         0.17.6           ok
+  structlog                    26.1.0           ok
+  types-PyYAML                 6.0.12.20261122  ok
+  uvicorn                      0.55.0           ok
+ALL PINNED PACKAGES MATCH
+```
 
 ## 12. What I need from others
-- Nikhil: contracts v0.1/v1.0; lifecycle signatures; decisions on CCR-004; requests #1-#4; fixtures v0; the slides outline; merge of the open PR.
-- Sathwik: answers to CCR-004 item 8 (MONTHLY_TURNOVER range value, BANK_TO_GST window, DSCR for debt-free); severity of GST_BANK_MISMATCH (R4 P14).
-- Hansika: bureau/KYC/Udyam field names and F-kind evidence ids.
-- Saket: grade-to-rate pricing keys; Challenger mapping of my finding codes; the "risk grade available" policy rule.
+- Nikhil: review and merge of batch C by 22:00 today; requests 5b, 5e, 5f, 5g (and the answer on `case_version` when an
+  objection is answered), #2 (one CODEOWNERS line), #3 (`config/app.yaml`), #6 (`.env.example`), #7 (scenario B documents)
+  in `REQUESTS_TO_NIKHIL.md`; a decision on the older words containing "disburs" in other owners' files under `src/` and
+  `web/src` (found by the batch B check, not changed by me).
+- Sathwik: the fraud detectors (Week 2), so real runs get a grade; the severity of `GST_BANK_MISMATCH` (R4 P14).
+- Hansika: the parsed bureau, KYC and Udyam fields with F-kind evidence ids, and the evidence endpoint for the viewer (Week 2).
+- Saket: the "risk grade available" policy rule and grade-to-rate pricing keys for A to E, for the real agent (Week 2).
+- Every owner: corrections to their own slide by 19:00 today.
