@@ -3,8 +3,9 @@
 The defaults mirror the approved spec and the `ingestion:` block of `config/app.yaml`; will be loaded
 from config/app.yaml in Week 2. Ingestion may not import a config loader from another layer, so the
 caller (upload router or orchestrator) builds `IngestLimits` from config and passes it in (CCR-001
-decisions item 13). The two caps marked PROVISIONAL below are accepted in item 13 but not yet in
-`config/app.yaml` (Nikhil adds them in contracts 0.2.3); their final values come from spikes S1/S3.
+decisions item 13). The two structure caps below are in `config/app.yaml` with the values spike S1
+proposed and Nikhil accepted (CCR-001 Addendum B.1 and B.2); config still marks them provisional until the
+freeze.
 
 No other module in ingestion may hard-code any of these numbers.
 """
@@ -27,14 +28,14 @@ class IngestLimits:
     ocr_min_confidence: int = 70
     """Integer percentage, 0 to 100."""
     max_password_attempts: int = 3
-    # PROVISIONAL (CCR-001 decisions item 13): conservative placeholders, the values proposed in
-    # CCR-001 item 13, not measurements. Spike S1 measures what a normal 100-page statement needs
-    # and proposes final values for config/app.yaml. Not enforced by any code yet (Week 2: the
-    # child-process parse wrapper enforces them).
-    max_decompressed_stream_bytes: int = 100 * 1024 * 1024
-    """PROVISIONAL. Largest decoded size of any single content stream (decompression-bomb guard)."""
+    # Spike S1 values, accepted in CCR-001 Addendum B.1/B.2. Not enforced by any code yet (Week 2:
+    # the child-process parse wrapper enforces them).
+    max_decompressed_stream_bytes: int = 128 * 1024 * 1024
+    """Largest decoded size of any single stream: content, image, font or embedded file
+    (decompression-bomb guard). 128 MiB: a legitimate A4 600 dpi RGB page image decodes to
+    104,410,404 bytes (S1)."""
     max_pdf_objects: int = 200_000
-    """PROVISIONAL. Largest number of indirect objects in one file (pathological-structure guard)."""
+    """Largest number of indirect objects in one file (pathological-structure guard)."""
 
     def __post_init__(self) -> None:
         for f in fields(self):

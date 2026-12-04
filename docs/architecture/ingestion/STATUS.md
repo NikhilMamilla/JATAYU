@@ -1,7 +1,8 @@
 # Ingestion and Intake: STATUS
 
 Owner: Hansika. Version: **v1 (Thu 3 Dec 2026), updated Fri 4 Dec 2026**. Contracts on `integration`: 0.2.5 (checked
-Fri 4 Dec 2026; 0.2.4 and 0.2.5 change nothing in ingestion's own types). 1.0.0 comes at the freeze, Sun 6 Dec 12:00. Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
+Fri 4 Dec 2026). The only ingestion-facing change in 0.2.4/0.2.5 is the optional `UdyamRecord.nic_code`, which the
+Week 2 Udyam parser fills. 1.0.0 comes at the freeze, Sun 6 Dec 12:00. Decision record: `docs/contracts/decisions/CCR-001-decisions.md` (accepted Thu 3 Dec).
 
 Labels: **DONE** (implemented and tested), **STUB** (placeholder that returns honest, contract-valid "nothing"),
 **PLANNED** (not started), **BLOCKED** (cannot start; reason given), **DEFERRED** (moved to a later week, reason
@@ -11,7 +12,7 @@ given).
 
 | Item | Status | Tests | Notes |
 |---|---|---|---|
-| `limits.py` `IngestLimits` | DONE | `test_limits.py` | Defaults equal `config/app.yaml` for every key config has; a test compares them. Two PROVISIONAL caps added Thu 3 Dec (decision item 13): `max_decompressed_stream_bytes` = 104,857,600 (100 MiB) and `max_pdf_objects` = 200,000. These are the conservative values proposed in CCR-001, not measurements. Spike S1 (Thu 3 Dec) measured them; Nikhil accepted 134,217,728 (128 MiB, every decoded stream) and 200,000 (CCR-001 Addendum B.1, B.2). `config/app.yaml` (0.2.3) still has 104,857,600; Nikhil changes it to 134,217,728 in contracts 0.2.4, and the `IngestLimits` default moves in the same change, because `test_limits.py` requires the two to be equal. Not enforced yet (the child-process wrapper enforces them, PLANNED Week 2). Building `IngestLimits` from config is the caller's job (orchestrator / upload router), per item 13. |
+| `limits.py` `IngestLimits` | DONE | `test_limits.py` | Defaults equal `config/app.yaml` for every key config has; a test compares them. Two PROVISIONAL caps added Thu 3 Dec (decision item 13): `max_decompressed_stream_bytes` = 104,857,600 (100 MiB) and `max_pdf_objects` = 200,000. These are the conservative values proposed in CCR-001, not measurements. Spike S1 (Thu 3 Dec) measured them; Nikhil accepted 134,217,728 (128 MiB, every decoded stream) and 200,000 (CCR-001 Addendum B.1, B.2). `config/app.yaml` has 134,217,728 since contracts 0.2.4, and the `IngestLimits` default moved to the same value on Fri 4 Dec (after the merge of `integration`); `test_limits.py` now compares every limit, with no exemption. Not enforced yet (the child-process wrapper enforces them, PLANNED Week 2). Building `IngestLimits` from config is the caller's job (orchestrator / upload router), per item 13. |
 | `hashing.py` `sha256_hex`, `verify_chunk`, `doc_short` | DONE | `test_hashing.py`, T-VAL-10 | `doc_short` is derived through `contracts.ids` (no helper exists there). |
 | `filename.py` `sanitize_display_name` | DONE | `test_filename.py`, T-VAL-11 | The only producer of `display_name` (J1, accepted). The field itself is `DocumentProfile.display_name` (contracts 0.2.3); the default `"{doc_type} #{n}"` is applied by the upload stage (PLANNED Week 2). |
 | `file_checks.py` `check_pdf_bytes` | DONE | `test_file_checks.py`, T-VAL-01..09 | Runs in-process today; the child-process wrapper (R-ING-01, Q10) is PLANNED, Week 2. |
