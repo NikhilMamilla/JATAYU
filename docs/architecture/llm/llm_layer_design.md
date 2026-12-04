@@ -1,4 +1,4 @@
-# LLM layer design (Saket), written against contracts 0.2.2
+# LLM layer design (Saket), contracts 0.2.5 (LLM types unchanged since 0.2.4)
 Status: DESIGN. Code that exists: `llm/fakes.py` (on the contract types), `error_codes.py`, `keys.py`, `hardening.py`. The Ollama client is Week 2. Machine: CPU only for Saket; GPU measurements come from Sathwik's laptop in Week 3.
 
 ## 1. Purpose and non-goals
@@ -119,4 +119,4 @@ structlog, ids and sizes only. Never prompt text, document text, names or amount
 Done (T-LLM-01..33): FakeLLM, result validators, caller fallback pattern, cache and call-log fakes, cache key, delimiter escaping. Week 2: client against a fake HTTP server (down, 404, timeout, bad JSON, empty), re-ask logic, replay mode, registry front-matter parser. Week 3: red-team corpus, kill-ollama chaos, determinism and speed on the GPU machine.
 
 ## 10. Open questions and risks
-CCR-002 pending (without it the port cannot return a failed call). Where the orchestrator constructs the budgeted port instance and wires cache and log ports (Nikhil). CPU generation is slow, so demos without a GPU depend on the deterministic fallbacks. Thinking models need `think=False` on structured calls. Model licences: verified from the registry blobs on 2026-12-02 (see the spike verdict).
+CCR-002 is decided (D1..D12) and the port returns failures as values. Where the orchestrator constructs the budgeted port instance and wires cache and log ports (Nikhil). CPU generation is slow, so demos without a GPU depend on the deterministic fallbacks. Thinking models need `think=False` on structured calls. Model licences: verified from the registry blobs on 2026-12-02 (see the spike verdict).
