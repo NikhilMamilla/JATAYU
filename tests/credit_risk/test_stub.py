@@ -1,8 +1,10 @@
-"""T-CR-01..06: the honest Credit-Risk stub (contracts 0.2.2)."""
+"""T-CR-01..07: the honest Credit-Risk stub (checked against contracts 1.0.0)."""
 
 from __future__ import annotations
 
+import ast
 import inspect
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -93,3 +95,22 @@ def test_t_cr_06_has_the_agent_fn_shape() -> None:
     fn: AgentFn = agent.run
     params = list(inspect.signature(fn).parameters)
     assert params == ["ctx", "inp"]
+
+
+FORBIDDEN = ("llm", "store", "ingestion", "orchestrator", "api")
+
+
+def test_t_cr_07_stub_package_does_not_import_llm_store_ingestion_orchestrator_or_api() -> None:
+    # Every module of the credit_risk package; relative imports are resolved to absolute names first.
+    package = ["saakshya", "agents", "credit_risk"]
+    imported: list[str] = []
+    for path in sorted(Path(agent.__file__).parent.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if isinstance(node, ast.Import):
+                imported += [a.name for a in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                base = package[: len(package) - node.level + 1] if node.level else []
+                imported.append(".".join([*base, *(node.module or "").split(".")]).strip("."))
+    assert any(name.startswith("saakshya.contracts") for name in imported)
+    bad = [n for n in imported if n.split(".")[:2] in [["saakshya", f] for f in FORBIDDEN]]
+    assert bad == [], bad

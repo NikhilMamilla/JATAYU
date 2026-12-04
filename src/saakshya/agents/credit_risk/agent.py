@@ -1,7 +1,7 @@
 # STUB: replaced in Week 2 by the real agent
 """Credit-Risk agent (agent 4) - HONEST STUB for the walking skeleton.
 
-Owner: Rishith. Contracts 0.2.2 (`AgentFn = Callable[[AgentContext, AgentInput], AgentOutput]`).
+Owner: Rishith. Written on contracts 0.2.2, checked against the frozen 1.0.0 (`AgentFn = Callable[[AgentContext, AgentInput], AgentOutput]`).
 What this stub does: returns a contract-valid `AgentOutput` for the CREDIT_RISK agent with `status=ok` and nothing else.
 What it deliberately does NOT do: no findings, no metrics, no `RiskAssessment`, no writes through `ctx.out`, no LLM
 (`ctx.llm` is never read), no clock, no I/O. Nothing is fabricated: a stubbed run produces no credit-risk facts at all.
