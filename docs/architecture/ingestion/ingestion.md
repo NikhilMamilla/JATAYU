@@ -613,7 +613,8 @@ second and third bank layouts.
 
 ## Spike consequences
 
-Each verdict adds a line here. S1-S4 have run; S5 (P2) has not.
+Each verdict adds a line here. S1-S4 have run. S5 (P2) is deferred to Week 2 and runs before the scanner implements
+D24/D25; until then the metadata signals stay LOW (reason in STATUS).
 
 - **S1, extraction library (Thu 3 Dec 2026, `spikes/S1-extraction.md`):** pdfplumber for words, fonts, colours and
   table rows (720/720 tokens, 240/240 rows on both layouts). It does not expose render mode, drawing order or clip,
