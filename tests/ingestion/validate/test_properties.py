@@ -25,7 +25,7 @@ LIMITS = IngestLimits()
 # Written out by hand from CCR-001 item 10, not imported from the module under test.
 EXPECTED_CODE = {
     FileCheckOutcome.OK: None,
-    FileCheckOutcome.EMPTY: "E-UPL-002",
+    FileCheckOutcome.EMPTY: "E-UPL-007",
     FileCheckOutcome.TOO_LARGE: "E-UPL-005",
     FileCheckOutcome.NOT_PDF: "E-UPL-002",
     FileCheckOutcome.TRUNCATED_OR_CORRUPT: "E-UPL-004",

@@ -321,7 +321,7 @@ Already registered and reused by Intake: `BALANCE_BREAK`, `HIDDEN_TEXT`, `TAMPER
 | Code | Basis | Default severity | Required params | Required ev kinds | Meaning |
 |---|---|---|---|---|---|
 | `DOC_MISSING` | MISSING | HIGH | `doc_type: str`, `no_txn_reason: str` (= `"DOC_MISSING"`) | none | A required document type is absent for this case. |
-| `DOC_UNREADABLE` | MISSING | HIGH | `error_code: str`, `no_txn_reason: str` (= `"DOC_UNREADABLE"`) | none | The file was accepted at upload but could not be parsed (timeout, out of memory, crash, unsupported layout). |
+| ~~`DOC_UNREADABLE`~~ **WITHDRAWN** (addendum A.6, A3: use `EXTRACTION_FAILED` with `error_code`) | MISSING | HIGH | `error_code: str`, `no_txn_reason: str` (= `"DOC_UNREADABLE"`) | none | The file was accepted at upload but could not be parsed (timeout, out of memory, crash, unsupported layout). |
 | `DOC_DUPLICATE` | RISK_INDICATOR | INFO | `dup_kind: str` (`EXACT` \| `NEAR` \| `SAME_PERIOD`), `other_doc_short: str` | `{"P"}` | The same content, a re-saved copy, or two returns or statements for one period and account. |
 | `DOC_TYPE_UNCERTAIN` | INFERRED | MEDIUM | `slot: str`, `best_type: str`, `confidence_pct: int`, `classified_by: str` | `{"P"}` | Rule confidence < 80, or the slot chosen by the officer differs from the classifier. The officer confirms. |
 | `PAGE_SEQUENCE` | RISK_INDICATOR | MEDIUM | `issue: str` (`MISSING` \| `OUT_OF_ORDER` \| `DUPLICATE_PAGE`), `printed_numbers: str` | `{"P"}` | Printed "Page x of y" numbers are inconsistent. |
@@ -551,3 +551,247 @@ Additions requested (SHOULD). Values are provisional until spikes S1 and S3 meas
 
 ## Nikhil's decision (accepted / changed / rejected) and date
 _(to be filled by Nikhil)_
+
+Decided Thu 3 Dec 2026: see `docs/contracts/decisions/CCR-001-decisions.md` (ACCEPTED; it wins over this request).
+
+---
+
+## Addendum A (Thu 3 Dec 2026, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Compared against: contracts 0.2.2 on `integration@0a638c0` and
+`CCR-001-decisions.md`. This addendum records Nikhil's answers of Thu 3 Dec 2026 to the four questions left open by
+the ingestion design note v1, and lists the contract gaps those answers expose. Nothing else is new. The design note
+(`docs/architecture/ingestion/ingestion.md`, sections 4b, 6b, 10, 12) already applies all four answers.
+
+### A.0 Nikhil's answers (recorded; Nikhil adds the contract parts in 0.2.3)
+
+| # | Question | Decision (Nikhil, Thu 3 Dec 2026) | Contract change (Nikhil, 0.2.3) |
+|---|---|---|---|
+| N1 | `BureauReport.report_kind` and `KycPack.subject` had no "not stated" value | Add `UNKNOWN`: `report_kind: Literal["COMMERCIAL","CONSUMER","UNKNOWN"]`, `subject: Literal["APPLICANT","PROMOTER","GUARANTOR","OTHER","UNKNOWN"]`. The parser sets `UNKNOWN` whenever the document does not clearly state it and never guesses a default. `OTHER` = clearly none of the three; `UNKNOWN` = could not tell. `UNKNOWN` is never treated as the applicant's: the scorecard fact that needs it is `MISSING` (Rishith) and the identity check does not match against an `UNKNOWN` pack. Intake raises `DOC_TYPE_UNCERTAIN` for it. | `parsed.py`: the two literals (F-17, F-18) |
+| N2 | Who retries a parser crash (`E-ING-003`)? | Nobody. Ingestion never retries and the orchestrator does not retry document failures: parsing is deterministic. `E-ING-003` and the hard-timeout code `E-ING-001` are non-retryable. The document is marked rejected (`DOCUMENT_REJECTED` with the `error_code`), Intake raises `EXTRACTION_FAILED`, other documents continue, and the case goes to `NEEDS_DOCS` if a required type is now missing. Orchestrator retries apply only to infrastructure failures (worker death, sweeper). | `errors.py`: `retryable=False` on every `E-ING-*` (F-12) |
+| N3 | How do parse-time errors map to HTTP? | They do not. Only `E-UPL-*` are HTTP responses (the upload request validates synchronously and cheaply). `E-ING-*` surface as the document's status and `error_code` on the case documents endpoint, the `DOCUMENT_REJECTED` audit event, an Intake finding and the case status; the UI polls and shows the catalogue message. | none (see question A2) |
+| N4 | `EXTRACTION_FAILED` had no field for the reason | No new contract field. `EXTRACTION_FAILED` gets a required finding param `error_code` whose value must be an existing `ERROR_CATALOGUE` key (`E-ING-xxx`). Free-text reasons are never stored (they can carry untrusted document content). The officer sees the catalogue message for that code. Intake only emits it. | `findings.py` `FINDING_CODE_META["EXTRACTION_FAILED"]`: required param `error_code` |
+
+**For Rishith (from N3): no `E-ING-*` code will ever arrive as an HTTP status.** Render `E-ING-*` messages from
+`ERROR_CATALOGUE` when a document's status carries one; only `E-UPL-*` appear in HTTP error envelopes.
+
+### A.1 Question: four `EXTRACTION_FAILED` reasons have no `E-ING` code (MUST before the freeze)
+
+**File and field:** `src/saakshya/contracts/errors.py`, `ERROR_CATALOGUE`.
+**Gap:** N4 makes the reason an `E-ING` catalogue key, but `E-ING-001..007` cover only whole-document failures
+(timeout, memory, crash, layout, structure, row limits, currency). Eight failure rows in the design note have a
+reason that none of them describes, so the required `error_code` param cannot be filled:
+
+| Proposed code | http_status (catalogue value only, never sent) | retryable | message_key | Meaning | Rows |
+|---|---|---|---|---|---|
+| `E-ING-008` | 422 | false | `ingest.value_ambiguous` | A printed amount or date admits more than one reading (`1.234,56`, more than 2 decimals, dd/mm vs mm/dd with nothing in the document that settles it) | B3, B23 |
+| `E-ING-009` | 422 | false | `ingest.conflicting_values` | The document prints the same figure twice with different values, or a printed total differs from the sum of its printed parts | D29, G6, G7 |
+| `E-ING-010` | 422 | false | `ingest.field_invalid` | A printed value fails its contract field's rule (PAN/GSTIN pattern, length cap), or a marker the layout requires is missing (Dr/Cr) | B11, B18, PAN/GSTIN fields |
+| `E-ING-011` | 422 | false | `ingest.text_unreadable` | A page's text layer is unreadable and OCR of that page also fails | D34 |
+
+Unlike `E-ING-001..007`, these do not reject the whole document when only one value or page is affected. Full
+triggers and officer messages: design note section 6b, "PROPOSED extra codes". If rejected, the alternative is to
+reuse `E-ING-004` for all four, which tells the officer much less.
+
+### A.2 Question: `ErrorSpec.http_status` is required for codes that are never HTTP
+
+**File and field:** `src/saakshya/contracts/errors.py`, `ErrorSpec.http_status: int = Field(ge=400, le=599)`.
+**Gap:** after N3, `E-ING-*` never reach an HTTP response, but every `ErrorSpec` must carry an HTTP status. The design
+note fills in nominal values (422; 500 for the crash) marked "never sent". Options: (a) keep the nominal values and
+document that they are unused for `E-ING-*` (no contract change); (b) make `http_status: int | None` with a validator
+that it is set for every prefix except `E-ING`. I propose (a) for the freeze, as it changes nothing for Rishith's
+error envelope; (b) can follow after v1.0 if it confuses anyone.
+
+### A.3 Question: `DOC_UNREADABLE` overlaps `EXTRACTION_FAILED`
+
+**File and field:** `src/saakshya/contracts/codes.py` `FINDING_CODES` and `findings.py` `FINDING_CODE_META` (decision
+item 9, F-11).
+**Gap:** item 9 accepted `DOC_UNREADABLE` for "accepted at upload but could not be parsed (timeout, out of memory,
+crash, unsupported layout)". N2 says a crash or timeout raises `EXTRACTION_FAILED` with `error_code`. Both codes now
+describe the same event. Options: (a) drop `DOC_UNREADABLE` from the 0.2.3 list and use `EXTRACTION_FAILED` with
+`error_code` for every document failure (one code, one fact; my proposal); (b) keep `DOC_UNREADABLE` for
+whole-document rejection (`E-ING-001..007`) and `EXTRACTION_FAILED` only for partial failures (`E-ING-008..011`). The
+design note follows N2 as written, i.e. option (a), until Nikhil decides.
+
+### A.4 Who else is affected
+- **Rishith:** N1 (`UNKNOWN` facts are `MISSING`; identity check skips `UNKNOWN` packs), N3 (no `E-ING-*` over HTTP).
+- **Sathwik:** none.
+- **Nikhil:** A.1-A.3, and the 0.2.3 edits listed in A.0.
+
+### A.5 Test that proves it (once 0.2.3 lands)
+- `tests/contracts/`: `BureauReport(report_kind="UNKNOWN")` and `KycPack(subject="UNKNOWN")` validate; an
+  `EXTRACTION_FAILED` finding without `params["error_code"]`, or with a code not in `ERROR_CATALOGUE`, fails.
+- `tests/ingestion/`: every `E-ING-*` code emitted is in `ERROR_CATALOGUE` and has `retryable=False`.
+
+### A.6 Nikhil's decisions on A1-A3 (Thu 3 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| A1 | **ACCEPTED.** Add `E-ING-008` (ambiguous value), `E-ING-009` (conflicting values), `E-ING-010` (field invalid), `E-ING-011` (text unreadable), all non-retryable, surfaced as document status + finding (background). | The error-code table in the design note (section 6b) is final at **21 codes: 10 `E-UPL-*`, 11 `E-ING-*`**. |
+| A2 | **ACCEPTED.** Every `E-ING-*` carries a nominal `http_status` of 422, documented as "catalogue completeness only, never raised over HTTP". `E-UPL-*` keep their real statuses. | No change to `ErrorSpec`. The crash code `E-ING-003` moves from 500 to 422 with the rest. |
+| A3 | **ACCEPTED.** `DOC_UNREADABLE` is dropped. `EXTRACTION_FAILED` with its required `error_code` param is the single code for "document could not be extracted". | Intake's new finding codes are **10**, not 11 (the item 9 row above is marked WITHDRAWN). Nikhil removes it from the 0.2.3 list. |
+
+## Addendum B (Thu 3 Dec 2026, spike S1, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S1-extraction.md` (measured numbers, run Thu
+3 Dec 2026). Both questions are about config item F-16 of `CCR-001-decisions.md` (`config/app.yaml`, `ingestion:`
+block); no contract type changes. No new dependency: S1 uses pdfplumber, pypdf and pypdfium2, all already in
+`pyproject.toml`.
+
+### B.1 Question: `ingestion.max_decompressed_stream_bytes` value and scope (MUST before the freeze)
+
+- **File and field:** `config/app.yaml`, `ingestion.max_decompressed_stream_bytes` (F-16), and the trigger text of
+  `E-ING-005` in the design note, section 6b.
+- **Proposed value:** `134217728` (128 MiB) instead of the provisional `104857600` (100 MiB).
+- **Proposed scope:** every stream the pre-scan decodes (content, image, font, embedded file), not only content
+  streams as the `E-ING-005` trigger says today.
+- **Why (measured):** the largest legitimate stream in S1 is an A4 600 dpi RGB page image, 104,410,404 B, which is
+  only 447,196 B under 100 MiB. Content streams are tiny (largest 9,921 B in a 300-page statement), so a
+  content-only cap would miss image bombs. Those reach the renderer, and a 1 GiB bomb crashed pypdfium2 with SIGABRT
+  under the 2 GiB child limit (`E-ING-003` instead of `E-ING-005`). A 200 MiB bomb cost 440 MiB peak in pdfminer, so
+  128 MiB keeps one stream's decode well under `parse_memory_bytes`.
+- **If rejected:** keep 100 MiB and the content-only scope. A4 600 dpi RGB scans then pass only by 0.4 %, and image
+  bombs are caught by the memory limit as `E-ING-002`/`E-ING-003`, not `E-ING-005`.
+
+### B.2 Question: `ingestion.max_pdf_objects` value (SHOULD)
+
+- **File and field:** `config/app.yaml`, `ingestion.max_pdf_objects` (F-16).
+- **Proposed value:** `200000`, unchanged, but now measured rather than provisional.
+- **Why (measured):** the 300-page statement has 605 objects. 200,000 objects cost 2,580 ms and 116 MiB in
+  pdfplumber and 397 ms in pypdfium2; 500,000 cost 6,766 ms and 227 MiB. Both are well inside `parse_timeout_s` and
+  `parse_memory_bytes`. Object streams (more objects per byte) were not measured; Week 2 tests them.
+
+### B.3 Not asked: the `scan:` block
+
+S1 produces no `scan:` thresholds. They come only from spike S3's measured numbers, never guessed.
+
+### B.4 Who else is affected
+
+- **Nikhil:** B.1 and B.2 (config values in 0.2.3; the `E-ING-005` trigger wording if B.1's scope is accepted).
+- **Rishith, Sathwik:** none.
+
+### B.5 Test that proves it
+
+`tests/ingestion/validate/test_limits.py` already asserts that every `IngestLimits` default equals `config/app.yaml`
+for each key config has. When Nikhil adds the two keys, Hansika moves them out of `PROVISIONAL_NOT_YET_IN_CONFIG`
+and sets the `IngestLimits` defaults to the decided values. The test then fails on any mismatch.
+
+### B.6 Nikhil's decisions on B.1 and B.2 (Thu 3 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| B.1 | **ACCEPTED.** `ingestion.max_decompressed_stream_bytes` = `134217728` (128 MiB), applied to every decoded stream, not only content streams. | The `E-ING-005` trigger in design note section 6b now says "any decoded stream (content, image, font or embedded file)". Nikhil changes `config/app.yaml` in contracts 0.2.4; Hansika does not edit config. The `IngestLimits` default moves from 104,857,600 to 134,217,728 in the same change, because `test_limits.py` requires it to equal config. |
+| B.2 | **ACCEPTED.** `ingestion.max_pdf_objects` stays `200000`. | No change: config (0.2.3) and `IngestLimits` already hold 200,000. |
+
+## Addendum C (Thu 3 Dec 2026, spike S3, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S3-hidden-text.md` (measured numbers, run Thu
+3 Dec 2026). No new dependency.
+
+### C.1 Question: three measured tricks have no `ScanSignalKind` (MUST before the freeze)
+
+- **File and symbol:** `src/saakshya/contracts/ports.py`, `ScanSignalKind`.
+- **Gap:** S3 detects three tricks that no kind names:
+  - text outside its clip path (HX12);
+  - text squeezed by horizontal scaling (HX13, HX14);
+  - text in the same colour as a coloured box under it (HX15, HX16, HX18). `HIDDEN_TEXT_WHITE` implies white.
+- **Option (a), recommended, no contract change:** map clipped text to `HIDDEN_TEXT_OFFPAGE` (outside the visible
+  area), squeezed text to `HIDDEN_TEXT_TINY` (too small to read), and any low-contrast text to `HIDDEN_TEXT_WHITE`,
+  documented as "low contrast against its background". `ScanSignal.detector_id` carries the exact rule (for example
+  `hidden.clip.v1`, `hidden.hscale.v1`, `hidden.contrast.v1`), so nothing is lost. All of them still become one
+  `HIDDEN_TEXT` finding per document in Intake.
+- **Option (b):** add `HIDDEN_TEXT_CLIPPED` and `HIDDEN_TEXT_SQUEEZED`, and rename `HIDDEN_TEXT_WHITE` to
+  `HIDDEN_TEXT_LOW_CONTRAST`. This is clearer, but it renames an enum value already in 0.2.3.
+- **Who is affected:** Nikhil (contracts); Sathwik (Fraud consumes signals, reads `signal_kind` only); Rishith (UI
+  label, if the kinds are shown).
+
+### C.2 Question: the `scan:` block values (F-16, SHOULD before the freeze)
+
+- **File and keys:** `config/app.yaml`, `ingestion.scan`. All values are integers, so ingestion stays float-free:
+
+| Key | Value | Measured basis (S3 section 3) |
+|---|---|---|
+| `min_text_height_cpt` | `250` | hidden max 1.00 pt, benign min 4.00 pt; midpoint 2.50 pt |
+| `min_char_width_cpt` | `141` | hidden max 0.277 pt, benign min 2.550 pt; midpoint 1.41 pt |
+| `min_contrast_x100` | `117` | hidden max 1.026, benign min 1.320; midpoint 1.17 |
+| `covered_min_pct` | `28` | hidden min 50 %, benign max 5 %; midpoint 28 % |
+
+- **Result at these values:** 19/19 hidden tricks caught; 0 false positives on 2,406 visible benign text objects;
+  12.6 ms a page.
+- **Caveat:** the benign corpus is synthetic (J2 gate), so real-document false-positive rates are unknown until real
+  files are allowed.
+- **Full proposal (Fri 4 Dec 2026):** the S3 verdict now ends with "PROPOSED config for Nikhil". It holds the YAML
+  block, the basis and false-positive count for each key, `offpage_margin_cpt: 0`, the Unicode rule (Cf except
+  U+00AD, mixed Latin with Cyrillic or Greek) and a severity for every `ScanSignalKind`. Nothing in it changes a
+  value above.
+- **No other numeric `scan:` key is proposed.** The phrase list stays a code constant. Invisible text over an image is
+  handled by severity (LOW), not by a threshold.
+
+### C.3 Who else is affected
+
+- **Nikhil:** C.1 (contracts) and C.2 (config, in the same change as B.1's 0.2.4 config edit if convenient).
+- **Sathwik:** C.1 only if option (b) is chosen.
+- **Rishith:** C.1 only if signal kinds appear in the UI.
+
+### C.4 Test that proves it
+
+Week 2 `tests/ingestion/scan/` asserts, on the S3 fixtures, that HX02-HX20 each raise their mapped kind and that the
+benign fixtures raise none. A config test compares `ingestion.scan` with the scanner's thresholds, in the same way
+`test_limits.py` does for `IngestLimits`.
+
+### C.5 Nikhil's decisions on C.1 and C.2, and the severity scale (Fri 4 Dec 2026)
+
+| # | Decision | Effect |
+|---|---|---|
+| C.1 | **ACCEPTED, option (a). No contract change.** Clipped text maps to `HIDDEN_TEXT_OFFPAGE`, squeezed text to `HIDDEN_TEXT_TINY`, and low-contrast text to `HIDDEN_TEXT_WHITE`, documented as "low contrast against its background". `detector_id` carries the exact rule. `ScanSignalKind` is not renamed or extended. | The Week 2 scanner emits the existing kinds with rule-specific `detector_id`s (for example `hidden.clip.v1`, `hidden.hscale.v1`, `hidden.contrast.v1`). Sathwik and Rishith are unaffected. |
+| C.2 | **ACCEPTED as proposed.** `ingestion.scan`: `min_text_height_cpt` 250, `min_char_width_cpt` 141, `min_contrast_x100` 117, `covered_min_pct` 28, `offpage_margin_cpt` 0. | Nikhil adds the `ingestion.scan` block to `config/app.yaml` himself, in a separate PR. Hansika does not edit config. The Week 2 scanner reads the five keys, and a config test compares them, as `test_limits.py` does for `IngestLimits`. |
+| Severity | **Use the contract's `Severity` enum exactly** (`enums.py`: INFO, LOW, MEDIUM, HIGH, CRITICAL), because `ScanSignal.severity` is typed with it. No other scale exists. The severity table in the S3 verdict's "PROPOSED config for Nikhil" section is **accepted as written**, including the three rows marked "not measured": `JAVASCRIPT_ACTION` MEDIUM, `EMBEDDED_FILE` LOW, and the metadata signals LOW. | No scan signal is HIGH or CRITICAL. S5 (Week 2) may revisit the metadata rows with measurements, through a new addendum. |
+
+## Addendum D (Thu 3 Dec 2026, spike S2, for the Fri 4 Dec 12:00 deadline)
+
+Requested by: Hansika. Source: `docs/architecture/ingestion/spikes/S2-ocr.md` (measured numbers, run Thu 3 Dec 2026).
+No new dependency. `ocr_dpi` (300) and `ocr_min_confidence` (70) stay as they are in `config/app.yaml`. S2 supports
+both values, provided OCR rows also pass the balance check and a date check (S2 verdict).
+
+### D.1 Question: OCR does not fit in `parse_timeout_s` (SHOULD before the freeze)
+
+- **File and key:** `config/app.yaml`, `ingestion.parse_timeout_s` (120). Design note R-ING-01 runs stages 2 to 9 for
+  one document in one child with that timeout.
+- **Measured:** line removal plus OCR took 1.1-7.0 s a page across all S2 conditions, and 2.4-3.5 s on a clean
+  300 dpi page. At 2.4 s a page, 120 s covers about 49 scanned pages. A 300-page scanned statement (`max_pages`) would
+  need about 12 minutes and would be killed as `E-ING-001`.
+- **Option (a), recommended:** OCR pages run in their own child, one page at a time, each with a new key
+  `ocr_page_timeout_s: 30`. The basis is the measured maximum of 7.0 s a page with a 4x margin. The 120 s timeout
+  keeps covering the non-OCR stages. A page that times out is flagged `LOW_OCR_CONFIDENCE` (officer confirms), and the
+  document is not rejected. Total OCR time stays bounded by `max_pages` x `ocr_page_timeout_s`.
+- **Option (b):** raise `parse_timeout_s` to cover OCR. At 7.0 s x 300 pages that is about 35 minutes for one child,
+  which no longer works as a hang detector.
+- **Option (c):** add `max_ocr_pages` and reject larger scanned documents. This is simple, but it refuses legitimate
+  scanned statements.
+- **Contract impact of (a):** one new integer config key (Nikhil), mirrored in `IngestLimits` (Hansika) with a
+  `test_limits.py` check. No model or port changes.
+
+### D.2 Question: what `LOW_OCR_CONFIDENCE` means when a check, not confidence, flags the page (SHOULD before the freeze)
+
+- **File and symbol:** `src/saakshya/contracts/findings.py`, `FINDING_CODE_META["LOW_OCR_CONFIDENCE"]` (`pages_low: int`,
+  `min_confidence_pct: int`).
+- **Gap:** S2 found wrong OCR values with confidence up to 96. Week 2 therefore also flags OCR pages that fail the
+  date check, or whose rows the balance check marks unverifiable. On such a page, `min_confidence_pct` can be 70 or
+  more.
+- **Option (a), recommended, no contract change:** count those pages in `pages_low`, and keep `min_confidence_pct` as
+  the true minimum over the flagged pages. Document that consumers must not assume it is below
+  `ocr_min_confidence`. A balance break on an OCR row still raises `BALANCE_BREAK` as well.
+- **Option (b):** add a required param `low_reason: str` (`confidence`, `date_check`, `unverifiable` or `mixed`). This
+  is clearer for the UI text, but it adds a param in the freeze week.
+- **Who is affected:** Nikhil (contracts); Rishith (if the UI shows "low confidence" with the number); any consumer
+  that reads `min_confidence_pct`.
+
+### D.3 Test that proves it
+
+Week 2 `tests/ingestion/ocr/` tests:
+
+- On the S2 conditions, a page whose tokens are all at 70 or more but whose date fails the check raises
+  `LOW_OCR_CONFIDENCE`.
+- A page that times out under `ocr_page_timeout_s` (with a fake slow OCR) is flagged, and the document is not
+  rejected.
+- `test_limits.py` compares the new key with `IngestLimits`.

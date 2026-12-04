@@ -1,5 +1,5 @@
-"""T-VAL-01..09: check_pdf_bytes. Error codes are the CCR-001 item 10 codes, written out here as
-literals rather than imported, so a wrong constant in `_temp_codes.py` fails the test."""
+"""T-VAL-01..09: check_pdf_bytes. Error codes are written out here as literals rather than read
+from `ERROR_CATALOGUE`, so a validator that picks the wrong catalogue entry fails the test."""
 
 from __future__ import annotations
 
@@ -45,7 +45,7 @@ def test_val_02_empty_bytes() -> None:
     result = check_pdf_bytes(b"", LIMITS)
     assert result.outcome is FileCheckOutcome.EMPTY
     assert result.ok is False
-    assert result.error_code == "E-UPL-002"  # PENDING CCR-001 item 10: E-UPL-007 if accepted
+    assert result.error_code == "E-UPL-007"  # dedicated empty-file code (CCR-001 decisions item 10)
     assert result.sha256 == EMPTY_SHA256
     assert result.size_bytes == 0
     assert result.page_count is None

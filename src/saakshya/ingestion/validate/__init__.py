@@ -3,8 +3,9 @@
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (plus pypdf for reading the PDF structure)
-Status: see docs/architecture/ingestion/STATUS.md. Implemented: limits, hashing, filename, file_checks,
-password. Error codes are TEMP constants in `_temp_codes.py` (PENDING CCR-001 item 10).
+Status: DONE (tested, 100 % branch coverage): limits, hashing, filename, file_checks, password,
+_quiet_libraries. Error codes are read from `contracts.ERROR_CATALOGUE` (contracts 0.2.3).
+STATUS: see docs/architecture/ingestion/STATUS.md.
 """
 
 from saakshya.ingestion.validate.file_checks import (

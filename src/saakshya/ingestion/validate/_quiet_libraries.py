@@ -22,7 +22,9 @@ def _silence(name: str) -> None:
     logger = logging.getLogger(name)
     logger.propagate = False
     logger.setLevel(logging.CRITICAL)
-    if not any(isinstance(h, logging.NullHandler) for h in logger.handlers):
+    # Exact type, not isinstance: test runners attach their own NullHandler subclasses to
+    # non-propagating loggers, and those must not stop ours from being added.
+    if not any(type(h) is logging.NullHandler for h in logger.handlers):
         logger.addHandler(logging.NullHandler())
 
 
