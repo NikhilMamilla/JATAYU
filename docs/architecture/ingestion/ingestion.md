@@ -380,30 +380,36 @@ Thresholds (80, 20, 2,000) are [PROVISIONAL]; they move to config with the `scan
 
 ## 8. Layout-profile approach for bank statements
 
-Detailed design comes from spike S4 (P1). Draft:
+Design confirmed by spike S4 (Fri 4 Dec 2026, `spikes/S4-bank-tables.md`), with the changes it measured marked (S4).
 
 A **`BankLayoutProfile`** is ingestion-internal data (not a contract), versioned, one file per layout:
 - `profile_id` (e.g. `SYN_L1_GRID_V1`), `version`;
 - `match`: header text patterns, bank-name patterns, IFSC prefix patterns; a profile matches only if all its required
   patterns are found on page 1;
-- `columns`: ordered columns with header synonyms and x-anchor tolerance (integer hundredths of a point);
+- `columns`: ordered columns with their exact header labels and alignment (left or right). **No x coordinates (S4):**
+  columns are cut from the header found on each page. Fixed x anchors gave 84 silent wrong rows after a 25 pt
+  template shift;
 - `date_formats`: the exact formats this layout prints (e.g. `%d/%m/%Y`, `%d-%b-%y`); no guessing between them;
 - `amount_style`: `TWO_COLUMN` (withdrawal / deposit), `ONE_COLUMN_DRCR` (single amount with `Dr`/`Cr`) or
   `ONE_COLUMN_SIGNED`; `direction_from_balance: bool` (default false);
 - `balance_style`: suffix `Cr`/`Dr`, sign, or parentheses for negative balances;
 - `repeated_header`, `page_footer`, `opening_line`, `closing_summary` patterns;
-- `multi_line_narration`: rule for joining continuation lines (no date and no amount in the row);
+- `multi_line_narration`: continuation lines (no date and no amount) join the last printed row (transaction or info
+  row), across page breaks and B/F / C/F lines, with one space (S4: no join rule is exact; see B18);
 - `currency_markers`: anything other than INR/Rs./₹ triggers `E-ING-007`.
 
 The profile id used is recorded in `BankStatement.layout_profile_id` (`GENERIC` for the fallback).
 
-**Algorithm outline:** match a profile -> locate header row per page -> assign words to columns by x-anchors -> group
+**Algorithm outline:** match a profile -> locate header row per page -> cut columns from the header labels (right
+edge + 2 pt after a right-aligned label, otherwise the next label's left edge - 2 pt; a word whose right edge lines
+up with a right-aligned label belongs to it) -> assign words by centre -> group
 rows by y with continuation merging -> parse dates and amounts per the profile -> emit rows with page and ordinal ->
 stage 7 balance validation.
 
-**Generic fallback** (`profile_id = GENERIC`): header detection by synonym list, columns by x-clustering of the header
-words, two-column or Dr/Cr amount style detected from the header. The generic parser never infers direction from the
-balance change and never picks between dd/mm and mm/dd. Its output is accepted only if stage 7 passes for every row;
+**Generic fallback** (`profile_id = GENERIC`): header labels by the longest run of words that is a known synonym (S4:
+clustering by x gaps merged adjacent labels), columns cut as above with right-edge alignment, two-column or Dr/Cr amount style detected from the header. The generic parser never infers direction from the
+balance change and never picks between dd/mm and mm/dd: the date format must be the only candidate that parses every
+date cell, otherwise the document is refused. Its output is accepted only if stage 7 passes for every row;
 otherwise the document fails with `E-ING-004`. Accepting a generic parse with balance breaks would mean trusting a
 guess.
 
@@ -607,7 +613,7 @@ second and third bank layouts.
 
 ## Spike consequences
 
-Each verdict adds a line here. S4 (Sat 5 Dec) is still to run.
+Each verdict adds a line here. S1-S4 have run; S5 (P2) has not.
 
 - **S1, extraction library (Thu 3 Dec 2026, `spikes/S1-extraction.md`):** pdfplumber for words, fonts, colours and
   table rows (720/720 tokens, 240/240 rows on both layouts). It does not expose render mode, drawing order or clip,
@@ -633,3 +639,12 @@ Each verdict adds a line here. S4 (Sat 5 Dec) is still to run.
   need deskew and adaptive binarisation first. OCR costs 1.1-7.0 s a page, so it cannot share the 120 s parse child:
   CCR-001 Addendum D.1 proposes `ocr_page_timeout_s`, and D.2 asks what `LOW_OCR_CONFIDENCE` means for pages flagged
   by a check.
+- **S4, bank tables (Fri 4 Dec 2026, `spikes/S4-bank-tables.md`):** header-anchored layout profiles gave 0
+  substantive and 0 silent row errors on two layouts x six variants. Every expected break was found (8/8 tampered
+  amounts, 8/8 deleted rows per layout), and the opening and closing balances, info rows, account, period and B/F /
+  C/F lines were all correct. Fixed x anchors failed at a 25 pt shift (84 silent wrong rows on L1), so profiles store
+  labels, not coordinates. Narrations are joined with one space; no rule is exact, so `party_key` is
+  whitespace-insensitive. The generic fallback never accepted a wrong row (2,751 accepted rows). It needs
+  right-edge alignment for short labels, refuses ambiguous dd/mm dates (scenarios A and C), and refuses a
+  tampered unprofiled statement as `E-ING-004`. That refusal must say "could not be verified" (S4-R2). 111-122 ms a
+  page. No contract question.
