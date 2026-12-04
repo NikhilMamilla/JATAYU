@@ -1,10 +1,10 @@
-# STATUS (Saket's areas). Updated Fri 4 Dec 2026, contracts 0.2.5
+# STATUS (Saket's areas). Updated 2026-12-04 12:37 UTC, contracts 1.0.0
 DONE = implemented and tested. STUB = marker only. PLANNED = designed, no code. BLOCKED = cannot proceed. CUT = dropped.
 Machine: CPU only (no GPU on this laptop, by decision of 2 Dec). GPU work moves to Sathwik's laptop in Week 3.
 
 | Item | Status | Evidence |
 |---|---|---|
-| Merge of `origin/integration` (now contracts 0.2.5, `integration` at PR #47) | DONE, no conflicts | `make check` 2027 passed, 62 deselected, 4 xfailed; `make test` 2089 passed, 4 xfailed (4 Dec, with the Challenger stub) |
+| Merge of `origin/integration` (contracts 1.0.0, tag `contracts-v1.0`, `integration` at `0030146`) | DONE, no conflicts | `make check` 2162 passed, 4 xfailed; `make test` 2162 passed, 4 xfailed (2026-12-04) |
 | CCR-002 (gap list against 0.2.2) | DONE, decided by Nikhil (D1..D12, contracts 0.2.4) | `docs/contracts/requests/CCR-002-llm-policy-cam.md` |
 | REQUESTS_TO_NIKHIL | DONE | `REQUESTS_TO_NIKHIL.md` |
 | Ollama in Docker on CPU (S1) | DONE | image `ollama/ollama:0.40.19` (digest verified), `qwen3:4b` loaded, `ollama ps` = 100% CPU, port unpublished; verdict file |
