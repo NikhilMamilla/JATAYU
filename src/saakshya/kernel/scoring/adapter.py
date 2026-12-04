@@ -1,5 +1,8 @@
-"""`ScoreResult` (this kernel's local result) -> `contracts.risk.RiskAssessment` (contracts 0.2.2).
+"""`ScoreResult` (this kernel's local result) -> `contracts.risk.RiskAssessment` (CCR-004 item 1).
 
+Written against contracts 0.2.2 and checked against the frozen contracts 1.0.0 (tag `contracts-v1.0`).
+The only `risk.py` change since then is `scored_weight_pct` becoming a strict int (0.2.3); the engine already
+computes it with integer floor division, so no field mapping changed (tests T-SCR-90..99).
 Owner: Rishith. Pure: no I/O, no clock, no float. Lives in the kernel because L1 `kernel` may import L0 `contracts`.
 The mapping is 1:1; nothing is computed here:
 - grade, points, max points, scored weight %, thin-file flag, scorecard id / version / hash are copied;

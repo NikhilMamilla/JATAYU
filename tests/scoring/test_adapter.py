@@ -1,14 +1,18 @@
-"""T-SCR-90..: ScoreResult -> contracts RiskAssessment adapter (contracts 0.2.2, risk.py)."""
+"""T-SCR-90..: ScoreResult -> contracts RiskAssessment adapter (checked against contracts 1.0.0, risk.py)."""
 
 from __future__ import annotations
 
+import ast
+import json
 from dataclasses import replace
 from decimal import Decimal
+from pathlib import Path
 
 import pytest
 from pydantic import ValidationError
 from tests.scoring.helpers import real, strong_facts
 
+import saakshya.kernel.scoring as scoring_pkg
 from saakshya.contracts.enums import AgentName, FactBasis
 from saakshya.contracts.risk import RiskAssessment, RiskFactorStatus, RiskGrade, risk_grade_rank
 from saakshya.kernel.scoring import Fact, score
@@ -141,3 +145,29 @@ def test_t_scr_98_local_grades_equal_contract_grades() -> None:
     from saakshya.kernel.scoring.schema import GRADE_ORDER
 
     assert [g.value for g in RiskGrade if g != RiskGrade.INCONCLUSIVE] == list(GRADE_ORDER)
+
+
+def _numbers(value: object) -> list[object]:
+    if isinstance(value, dict):
+        return [n for v in value.values() for n in _numbers(v)]
+    if isinstance(value, list):
+        return [n for v in value for n in _numbers(v)]
+    return [value] if isinstance(value, int | float) and not isinstance(value, bool) else []
+
+
+def test_t_scr_99_no_float_in_scorecard_core_or_assessment_json() -> None:
+    # The scorecard core (engine, schema, loader, adapter) never uses binary floating point:
+    # no float literal and no `float` name anywhere in its source.
+    offenders = []
+    for path in sorted(Path(scoring_pkg.__file__).parent.glob("*.py")):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            if (isinstance(node, ast.Constant) and isinstance(node.value, float)) or (
+                isinstance(node, ast.Name) and node.id == "float"
+            ):
+                offenders.append(f"{path.name}:{node.lineno}")
+    assert offenders == []
+    # Every number in the contract JSON the adapter produces is an integer.
+    for facts in (strong_facts(), strong_facts(**AVERAGE), strong_facts(FRAUD_HIGH_COUNT=1)):
+        numbers = _numbers(json.loads(_assess(facts).model_dump_json()))
+        assert numbers
+        assert all(isinstance(n, int) for n in numbers)
