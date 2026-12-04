@@ -91,9 +91,9 @@ Compatible with contracts **1.0.0** (tag `contracts-v1.0`, `36a09a3`): the whole
 ## 10. Git status
 - Remote branches: `feat/rishith-api-ui-risk`, `docs/rishith-blocking-docstring-0.2.4`, `feat/rishith-week1-resync`,
   `feat/rishith-week1-slides-and-checks` (all merged).
-- This batch, `feat/rishith-freeze-adapters-and-report` (not pushed yet), on `integration` `36a09a3`:
-  `f393da6` adapter checked against 1.0.0, `e1be974` stub checked and imports pinned, `ce86ffd` slides v5, `afb5a8f` final demo
-  script and status, then this report. PR to `integration` is batch C.
+- This batch, `feat/rishith-freeze-adapters-and-report`, on `integration` `36a09a3`: **PR #69** (batch C, base `integration`,
+  open): `f393da6` adapter checked against 1.0.0, `e1be974` stub checked and imports pinned, `ce86ffd` slides v5, `afb5a8f`
+  final demo script and status, `33ab9c7` this report, then the owners' slide corrections.
 
 ## 11. `make doctor` output (Fri 4 Dec 2026, on this branch)
 ```

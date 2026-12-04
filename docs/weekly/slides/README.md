@@ -18,10 +18,13 @@ claims are kept with their WORKING / STUB / PLANNED labels, with these updates f
   is a STUB, merged in PR #65.
 - The `make doctor` matrix is five of five rows (PR #60), so it is no longer listed as a need.
 - Every test count was re-measured on 4 Dec on `integration` at `36a09a3`: `make check` 2162 passed and 4 xfailed; web 59
-  (T-UI-01..15); ingestion 159. Every other folder count was unchanged. Figures that only an owner measured (coverage,
+  (T-UI-01..15); ingestion 159. Every other folder count was unchanged. With the two tests PR #69 adds (T-SCR-99, T-CR-07)
+  the slides show scoring 147, identity/fact 109 and `make check` 2164. Figures that only an owner measured (coverage,
   spike results) are quoted from their file with its date.
 
-Each owner please send corrections for their own slide by 19:00 on Fri 4 Dec; they are applied exactly as sent.
+Owner check (Fri 4 Dec): Nikhil (slides 1, 2, 3, 8), Hansika (slide 4) and Sathwik (slide 5): correct, no change. Saket
+(slide 6): two lines replaced exactly as sent (LLM layer status; what the CAM verifier does); nothing else on slide 6 says
+the prompt registry works.
 
 ## Who presents what
 Proposal (Nikhil decides). Presenters follow the outline's "Input from" column; each owner answers questions on their part.
