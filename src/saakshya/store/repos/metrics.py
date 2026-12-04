@@ -13,7 +13,12 @@ from datetime import datetime
 
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
-from saakshya.store.repos._blobstore import fetch_payloads, insert_blob
+from saakshya.store.repos._blobstore import (
+    fetch_payload_by_id,
+    fetch_payloads,
+    insert_blob,
+    replace_payload,
+)
 
 
 def insert_metric(
@@ -41,3 +46,22 @@ def insert_metric(
 def list_metrics(conn: sqlite3.Connection, case_id: CaseId, run_no: int) -> tuple[Metric, ...]:
     payloads = fetch_payloads(conn, "metrics", where={"case_id": case_id, "run_no": run_no})
     return tuple(Metric.model_validate_json(p) for p in payloads)
+
+
+def get_metric_payload(conn: sqlite3.Connection, metric_id: str) -> str | None:
+    """The stored canonical JSON for `metric_id`, or `None` (used by the writer to classify a
+    second write as no-op or replace)."""
+    return fetch_payload_by_id(conn, "metrics", "metric_id", metric_id)
+
+
+def replace_metric(conn: sqlite3.Connection, metric: Metric, *, at: datetime) -> None:
+    """Overwrite the existing row for `metric.metric_id`. Must run inside the caller's
+    transaction."""
+    replace_payload(
+        conn,
+        "metrics",
+        "metric_id",
+        metric.metric_id,
+        payload_json=metric.model_dump_json(),
+        created_at=at.isoformat(),
+    )
