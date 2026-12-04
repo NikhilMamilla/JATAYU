@@ -1,7 +1,6 @@
 # Saakshya: Week 1 slides (source text, v3, 4 Dec 2026)
 Built by Rishith from `docs/architecture/saakshya_architecture.md` v0.3, the owners' STATUS files and merged inputs, because
-Nikhil's outline (`docs/weekly/week1/presentation_outline.md`) is not published yet (checked 4 Dec). Rebuild against the outline
-when it exists. Rendered to `week1.pdf` by `spikes/rishith/build_week1_slides.py`. Every slide is honest: WORKING / STUB / PLANNED.
+Nikhil's outline is published at `docs/weekly/slides/outline_week1.md` (PR #51); rebuild the deck against it. Rendered to `week1.pdf` by `spikes/rishith/build_week1_slides.py`. Every slide is honest: WORKING / STUB / PLANNED.
 Sources (4 Dec 2026, contracts 0.2.5, `integration` at `41a2b5a`): Sathwik's line copied from
 `docs/architecture/finance/WEEK1_SLIDES.md`; Nikhil's line and slides 5-7 from `docs/weekly/slides/nikhil_week1_input.md` (labels
 kept; PR #39 now merged, contracts now 0.2.5); Hansika's and Saket's lines from their merged STATUS / WEEK1_REPORT files. Test

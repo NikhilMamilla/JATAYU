@@ -62,8 +62,8 @@ element.
 - A step that marks an objection `SUPERSEDED` when a later Challenger round no longer raises it.
   No contract change is needed (the enum value exists) but nothing sets it today; a stale OPEN
   RULE-origin objection would block approval.
-- `StoreCaseReader.findings()` excludes `SUPERSEDED` findings while `list_findings` keeps them
-  (DECISIONS_LOG entry 42); a test pins both behaviours.
+- `StoreCaseReader.findings()` will exclude `SUPERSEDED` findings while `list_findings` keeps them
+  (DECISIONS_LOG entry 42); a test must pin both behaviours.
 - The graph does not loop yet (each node runs once), so none of these replace/conflict paths run
   in production code today; they are exercised by tests only.
 
