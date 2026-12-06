@@ -14,6 +14,7 @@ from __future__ import annotations
 import ast
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -414,3 +415,50 @@ def test_t_fra_15_plan_is_pure() -> None:
     first = agent.plan(inputs, bundle.case_id, 1)
     assert first == agent.plan(inputs, bundle.case_id, 1)  # deterministic, no store, no clock
     assert first.metrics == (first.ratio,) and first.records == ()
+
+
+class _CountingClock:
+    """FakeClock that raises on the calls listed in ``fail_on`` (1-based) and counts calls."""
+
+    def __init__(self, fail_on: frozenset[int] = frozenset()) -> None:
+        self.inner, self.fail_on, self.calls = FakeClock(), fail_on, 0
+
+    def now(self) -> Any:
+        self.calls += 1
+        if self.calls in self.fail_on:
+            raise RuntimeError("clock")
+        return self.inner.now()
+
+
+def _clock_run(conn: sqlite3.Connection, clock: _CountingClock) -> AgentOutput:
+    sc.seed(
+        conn,
+        FakeClock(),
+        statements=(sc.statement(),),
+        gst=(sc.gst_return(),),
+        statement_evidence=True,
+    )
+    ctx = sc.context(conn, cast(FakeClock, clock), ME)
+    return agent.run(ctx, sc.agent_input(ME))
+
+
+def test_t_fra_16_a_failing_clock_never_makes_run_raise() -> None:
+    # Nikhil's follow-up to W2-SW-04: the clock reads sit inside the try
+    counting = _CountingClock()
+    with closing(connect_and_migrate(":memory:")) as conn:
+        normal = _clock_run(conn, counting)
+    assert normal.status is AgentStatus.INCONCLUSIVE and counting.calls >= 2
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_start = _clock_run(conn, _CountingClock(frozenset({1})))
+        assert at_start.status is AgentStatus.FAILED
+        assert [(e.code, e.message, e.retryable) for e in at_start.errors] == [
+            ("STUB_INTERNAL", "RuntimeError", True)
+        ]
+        sc.assert_nothing_written(conn, at_start)
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_end = _clock_run(conn, _CountingClock(frozenset({counting.calls})))
+        assert (at_end.status, at_end.metrics, at_end.duration_ms) == (
+            AgentStatus.INCONCLUSIVE,
+            normal.metrics,
+            0,
+        )
