@@ -116,9 +116,12 @@ run inside one child invocation, so the limits apply to the whole parse of one d
 - The child never touches the database, the blob store or the network. It receives bytes (and, for encrypted files,
   the password) over a pipe and returns one serialised result. The parent **re-validates every returned object
   against the contracts** before writing: the child processes hostile input, so its output is untrusted.
-- Mechanics (Week 2, to verify on the dev image): `multiprocessing` with the `spawn` start method; in the child,
-  `resource.setrlimit(RLIMIT_AS, parse_memory_bytes)` before importing any PDF library; the parent joins with
-  `timeout=parse_timeout_s`, then kills. The caps `max_decompressed_stream_bytes` (128 MiB, every decoded stream,
+- Mechanics (built and measured Mon 7 Dec 2026, `ingestion/child/`): a fresh interpreter started with `python -m`
+  (the same isolation as the `spawn` start method, without re-running the parent's main module, and with a minimal
+  environment so no parent secret reaches the child); in the child,
+  `resource.setrlimit(RLIMIT_AS, parse_memory_bytes)` is the first thing done, before any PDF library is imported;
+  the parent reads and writes without blocking under one deadline, then kills the child's process group. The answer
+  is JSON, never pickle. The caps `max_decompressed_stream_bytes` (128 MiB, every decoded stream,
   CCR-001 Addendum B.1) and `max_pdf_objects` (200,000, B.2) are checked inside the child (`E-ING-005`).
 - Decrypted bytes exist only in the child's memory. The stored original and its SHA-256 are always the bytes the
   client uploaded (encrypted or not).
@@ -569,7 +572,7 @@ reported as measured. Today `ingestion/validate/` is at 100 % branch coverage (S
 | R3 | F/S evidence `row=0` collided | ambiguous citations | Nikhil | RESOLVED: 1-based ordinals (item 12a); docstring in 0.2.3 (F-8) |
 | R4 | Error-code meanings | API error mapping, catalogue | Hansika -> Nikhil | RESOLVED by section 6b; final once this note merges; catalogue in 0.2.3 (F-12) |
 | R5 | How Intake reaches ingestion | Intake agent shape | Nikhil | RESOLVED: `ctx.ingest` (Q9), lands in 0.2.3 (F-14) |
-| R6 | Child-process limits not yet proven on the dev image (`RLIMIT_AS` with pdfminer/pypdfium2; `spawn` cost) | R-ING-01 unmet if the limits do not bind | Hansika | OPEN: Week 2 T-RUN tests |
+| R6 | Child-process limits not yet proven on the dev image (`RLIMIT_AS` with pdfminer/pypdfium2; `spawn` cost) | R-ING-01 unmet if the limits do not bind | Hansika | RESOLVED Mon 7 Dec 2026: the cap binds and the libraries run under it (STATUS, `child/` row; T-RUN-04..08). A child costs 0.2 to 0.3 s to start without PDF libraries and 2.3 to 2.6 s for `validate_pdf` (pypdf is imported afresh in every child; measured 3 runs each), which is why stages 2 to 9 of one document share one child |
 | R7 | pdfplumber may not expose enough for hidden-text detection (covered text, clip paths) | blind spots in S3 | Hansika | RESOLVED for the library question (S1, Thu 3 Dec): pdfplumber does not expose render mode, drawing order or clip; pypdfium2 page objects do, and the scan is built on them. Detection rules and false-positive rates measured by S3 (Thu 3 Dec): 19/19 tricks caught, 0 false positives on 2,406 benign text objects; real-document rates unknown until the J2 gate clears |
 | R8 | OCR can produce wrong amounts with confidence >= 70 | wrong numbers pass unless the balance check catches them | Hansika | MITIGATED (Thu 3 Dec, S2): 44 of 2,174 accepted amounts were wrong at 70, and the balance check caught 44/44. Dates need the new date check (58/59). Residual: plausible wrong dates (S2-R1) |
 | R9 | `GstReturn`/`ItrReturn` have no revised flag | revised returns need the officer to choose every time | Nikhil | DEFERRED to Week 2 (decision item 7, GST amendments) |
