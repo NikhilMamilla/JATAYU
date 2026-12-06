@@ -494,9 +494,8 @@ def test_t_chl_20_round_2_raises_the_same_objections_and_the_store_keeps_one_row
     reader._kw["policy_results"] = (
         _result("POL-AMT-001", "FAIL", "600000000", RuleKind.HARD, ev=(ev,)),
     )
-    run = challenger_agent.make_run(
-        _bundle(), status_source=lambda: {AgentName.CASH_FLOW: AgentStatus.FAILED}
-    )
+    inp = inp.model_copy(update={"inputs_ref": {"agent_statuses": "CASH_FLOW=FAILED"}})
+    run = challenger_agent.make_run(_bundle())
     first = run(ctx, inp)
     second = run(ctx, inp)
     assert first.status is AgentStatus.OK and first.missing == ()
@@ -515,7 +514,7 @@ def test_t_chl_21_a_changed_severity_on_the_same_id_is_refused(conn: sqlite3.Con
         ctx.out.write_objection(first.model_copy(update={"severity": Severity.HIGH}))
 
 
-def test_t_chl_22_without_a_status_source_the_output_says_two_rows_cannot_fire(
+def test_t_chl_22_without_the_agent_statuses_key_the_output_says_two_rows_cannot_fire(
     conn: sqlite3.Connection,
 ) -> None:
     clock = FakeClock()
@@ -535,7 +534,7 @@ def test_t_chl_23_a_writer_failure_gives_failed_not_a_raise(conn: sqlite3.Connec
             )
         ),
     )
-    out = challenger_agent.make_run(_bundle(), status_source=dict)(ctx, inp)
+    out = challenger_agent.make_run(_bundle())(ctx, inp)
     assert (
         out.status is AgentStatus.FAILED and out.errors[0].code == challenger_agent.ERROR_INTERNAL
     )
