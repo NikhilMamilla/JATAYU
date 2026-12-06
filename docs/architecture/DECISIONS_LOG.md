@@ -464,3 +464,21 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       it. `tests/challenger/test_entry43.py` is the only guard that Challenger objections cite
       evidence (the contract exempts these codes from the `ev_ids` rule), so it is never
       weakened.
+    - **i. POL-RSK-001 trace closed.** `RISK_GRADE_AVAILABLE` is a BOOL
+      (`get_risk_assessment` is not None). It is False with no assessment, so the HARD rule
+      FAILs, which is correct. Real bug: an INCONCLUSIVE grade counts as available. Saket fixes
+      it in `case_facts.py`.
+    - **j. New W2-NK-03b:** `load_scorecard()` at worker start next to `load_active_bundle()`;
+      refuse to start if the hash differs from `SCORECARD_V1_HASH`; Rishith registers his Credit
+      Risk `make_run_from_text` using it (decision D-8: each owner registers their own agent).
+      P0, 0.25, due Wed 9 Dec. Nikhil's load becomes about 6.25 days; the cut order is
+      unchanged.
+    - **k. New W2-SW-12 (Sathwik):** one generator batch, backward compatible, dry run still 0
+      mismatches: bureau report `kind` and `history_months`; evidence for name, PAN, GSTIN and
+      commencement date; Udyam number in the portal format; a real GSTIN state code (not 00);
+      the F evidence id for `current_maturities_ltd_paise` (R-SW-05). P1, 1.0, after W2-SW-04,
+      due Fri 11 Dec; if he is more than a day behind at Wed 18:00 it returns to Nikhil. R-SW-05
+      is removed from W3-NK-03 (item e above is superseded on the owner and date).
+    - **l. "Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists
+      for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik
+      confirms that Fraud always writes it.
