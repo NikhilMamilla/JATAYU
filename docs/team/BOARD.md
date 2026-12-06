@@ -172,7 +172,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 
 | ID | Task | Pri | Days | Depends on | Fallback | Done when (acceptance test) | Due | Status |
 |---|---|---|---|---|---|---|---|---|
-| W2-RS-01 | Start-of-session checklist and acknowledgement; answer R-HK-02 (bureau row counting); confirm the estimate above | P0 | 0.25 | none | none | Acknowledgement posted; R-HK-02 answered in the requests table by Wed | Mon 7 Dec | TODO |
+| W2-RS-01 | Start-of-session checklist and acknowledgement; answer R-HK-02 (bureau row counting); confirm the estimate above | P0 | 0.25 | none | none | Acknowledgement posted; R-HK-02 answered in the requests table by Wed | Mon 7 Dec | IN_REVIEW |
 | W2-RS-02 | **Real Credit-Risk agent** (`IS_STUB = False`): read bureau, KYC, Udyam, application, Cash-Flow metrics and OPEN Fraud findings through `CaseReader`; `build_fact_table`; identity checks; scorecard; adapter; write the `RiskAssessment`, the `KYC_MATCH` and `UDYAM_VALID` facts and the findings `KYC_IDENTITY_MISMATCH`, `KYC_IDENTITY_POSSIBLE`, `UDYAM_INVALID`, `BUREAU_MISSING_THIN_FILE`, `BUREAU_STALE`, `RISK_INCONCLUSIVE`; no LLM; failure ladder (thin file, INCONCLUSIVE on missing data, fail closed on a bad or hash-mismatched scorecard) | P0 | 2.0 | Fixtures (exist); real Cash-Flow metrics (Sathwik W2-SW-03, Tue); real Fraud agent (Fri) | test fraud counts injected and labelled; the stub stays registered until his PR is merged | Scenarios A, B, C through the real agent: A grades A (with injected zero fraud counts), C gives exactly A's facts (document text cannot move the grade), B is capped by an injected CRITICAL or HIGH fraud count; missing facts give INCONCLUSIVE and Policy's "risk grade available" rule then blocks; the agent imports no LLM, store, ingestion, orchestrator or API module; same inputs give the same grade and scorecard hash; reruns of R4 profiles reproduce their Week 1 grades | Tue 8 Dec to Wed 9 Dec | TODO |
 | W2-RS-03 | **Decision screen** (the 10 written rules): four binding values shown, every objection with class, severity and status as words, required text for an answered OVERRIDABLE objection (10 characters or more), HARD objections shown as "can only lead to reject or send back", Approve disabled while the packet says blocked (the server still decides), one idempotency key per attempt, submit-once button, stale error reloads the packet and asks for a fresh review, written reason for Reject and Send back, wording "Approve for sanction" and never anything about money, evidence chips on every memo sentence, deleted sentences shown as deleted | P0 | 2.0 | Review packet on the real store (exists); real objections from Saket (W2-SK-03, Wed) | the three dev-service cases A, B, C | Browser run of the three cases: A approve works; B refused (`E-DEC-002`) and reject works; C answer then stale-screen refusal (`E-DEC-001`) then missing reason (`E-DEC-007`) then success; a test proves no disbursal wording in the source; vitest for each rule; screenshots or a short recording of the three flows | Thu 10 Dec to Fri 11 Dec | TODO |
 | W2-RS-04 | Remove adapter workarounds as Nikhil's requests 5b, 5e, 5f, 5g land (W2-NK-09), one small PR each | P1 | 0.5 | W2-NK-09 (Thu) | keep the workarounds | Each removed workaround has its test passing against the real read; the adapter test count does not drop | Fri 11 Dec | CUT: moved to Week 3 (after W3-NK-02) |
@@ -209,7 +209,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 | R-SW-01 | Sathwik | Nikhil | Decide: (1) `PERIOD_GAP` (Intake lists gaps in the uploaded documents) vs `MISSING_FILING` (Fraud raises the cross-document finding): proposed split as stated; (2) `BANK_TO_GST_RATIO` stays on raw business credits so the scorecard reads one stable value; (3) the exact wording of the `T-A69-01` replacement tests | Mon 7 Dec | ANSWERED Sun 6 Dec (7.1) |
 | R-SW-02 | Sathwik | Hansika | Intake findings (`HIDDEN_TEXT`, `TAMPER_METADATA`, `BALANCE_BREAK`) as real output for the Fraud integrity summary | Wed 9 Dec (fallback: fixtures) | OPEN |
 | R-HK-01 | Hansika | Nikhil | Wire `ctx.ingest` to the real `IngestionService` when the Intake agent lands (part of W2-NK-06); accept that the real Intake agent may finish Mon 14 Dec | Wed 9 Dec | OPEN |
-| R-HK-02 | Hansika | Rishith | Is counting printed bureau account rows acceptable extraction for `history_months` and the 30-day and 90-day delinquency counts, or must they be read only from a printed summary? | Wed 9 Dec | OPEN |
+| R-HK-02 | Hansika | Rishith | Is counting printed bureau account rows acceptable extraction for `history_months` and the 30-day and 90-day delinquency counts, or must they be read only from a printed summary? | Wed 9 Dec | ANSWERED Sun 6 Dec by Rishith: printed summary only, no row counting (reasons in his status block, section 9) |
 | R-SK-01 | Saket | Nikhil | Bundle available on `ctx` and Policy agent registered (W2-NK-03) by Tue 8 Dec evening; objection gate (W2-NK-05) by Thu for W2-SK-06 | Tue 8 Dec | OPEN |
 | R-SK-02 | Saket | Sathwik | Final metric names and the INFLOW_CONCENTRATION definition for CAM claims and `POL-CON-001`; the xfail replacement wording if it changes a claim | Wed 9 Dec | OPEN |
 | R-RS-01 | Rishith | Nikhil | Requests 5b, 5e, 5f, 5g (W2-NK-09, Thu); scenario B non-bank documents and `history_months` in the generator (W2-NK-10, Thu); `.env.example` and the `api:` and `scoring:` config sections | Thu 10 Dec | OPEN |
@@ -374,3 +374,26 @@ Review date for this whole list: Mon 21 Dec, when Week 4 starts.
 6. **Hardware.** Saket has no GPU, Sathwik's GPU holds about 4 GiB, and the three other machines are unknown (open item for Nikhil). The demo never depends on the model.
 
 ## 9. STATUS BLOCKS (append below, newest at the bottom; format in MASTER_PROMPT 13.1)
+
+### Rishith, Sun 6 Dec 2026 21:53 IST
+Done:
+- W2-RS-01: start-of-session checklist run on `origin/integration` `0c7a8db`; MASTER_PROMPT, my Week-2 prompt and this board read; acknowledgement posted. Estimate confirmed: rows 01, 02, 03, 06, 08 = 5.0 days against 5 available, no buffer; W2-RS-05 (0.5) in the tail on Tue 15 Dec, as in 8.4.
+- R-HK-02 answered (table in section 7 updated): **printed summary only; do not count account rows.** `history_months`, `dpd30_12m_count` and `dpd90_24m_count` are taken only from a value the report prints; if the report prints no such value, the field is `None` and the scorecard treats it as missing. Reasons: (1) `BureauReport.field_ev_ids` holds one evidence id per field, so a count over many rows could not cite the rows it counted, which breaks traceability; (2) a count over account rows is a derivation (which accounts, which window, which DPD bucket), and the contract rule is "not printed, never guessed"; (3) deriving `history_months` from the oldest account's open date is the same derivation and is also not allowed. This matches `ingestion.md` line 220 as written. If a later need appears, it comes as a CCR that lets a field cite several rows, not as parser logic. This also fixes the rule for my own W3-RS-07 parsers.
+Evidence:
+- `make doctor`: `ALL PINNED PACKAGES MATCH`; `uv.lock sha256 : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`
+- `make check`: exit 0; `Success: no issues found in 167 source files`; `Contracts: 5 kept, 0 broken.`; `2164 passed, 4 xfailed in 95.70s`
+- web: `Test Files 9 passed (9)`, `Tests 59 passed (59)`
+In progress:
+- W2-RS-02 (real Credit-Risk agent) starts next, on its own branch from `origin/integration`.
+Blocked:
+- Nothing blocked. W2-RS-02 runs on fixtures with injected fraud counts (labelled as test input) until Sathwik's real Cash-Flow (Tue) and Fraud (Fri) agents land.
+Next:
+- W2-RS-02 Tue 8 to Wed 9, in review by the Wed 18:00 checkpoint; W2-RS-08 decisions Wed 9; W2-RS-03 decision screen Thu 10 to Fri 11; W2-RS-06 deck Fri 11 before the freeze.
+Requests:
+- To Nikhil: (1) the scorecard is not yet wired to the agent context or pinned per case; for Week 2 the agent loads `config/scoring/scorecard_v1.yaml` and fails closed unless its hash equals a pinned constant. Please confirm, or say where pinning should live. (2) Signal that the Fraud agent finished for this run: I plan to use "Fraud wrote its one RANGE `BANK_TO_GST_RATIO` metric for this run" (decision A6). Please confirm with Sathwik. (3) Ownership: MASTER_PROMPT 1.3 and `.github/CODEOWNERS` differ on my directories; I follow CODEOWNERS until you say otherwise.
+Risks:
+- 5.0 days against 5 with no buffer; any slip on W2-RS-02 eats into the decision screen.
+- A strict real run stays INCONCLUSIVE until the real Fraud agent lands (Fri 11); the A/B/C grades this week rest on injected fraud counts.
+- Saket's real objections (W2-SK-03, Wed) are needed for the decision screen; fallback is the dev-service cases A, B, C.
+Not verified:
+- Nothing on W2-RS-02 is built or run yet. Browser checks: not run this week.
