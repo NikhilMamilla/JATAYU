@@ -22,6 +22,7 @@ from saakshya.contracts.enums import MetricStatus, Severity
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.ports import CaseReader
+from saakshya.contracts.risk import RiskGrade
 
 FactValue = int | Decimal | bool | str
 BOUNCE_METRIC = "BOUNCE_COUNT"
@@ -92,7 +93,11 @@ def build_pre_structuring_facts(
             ref = report.field_ev_ids.get("report_date")
             ev["BUREAU_AGE_DAYS"] = (ref,) if ref else ()
 
-    facts["RISK_GRADE_AVAILABLE"] = case.get_risk_assessment(case_id, run_no) is not None
+    # An assessment whose grade is INCONCLUSIVE is not a grade: pricing needs a real one (POL-RSK-001).
+    assessment = case.get_risk_assessment(case_id, run_no)
+    facts["RISK_GRADE_AVAILABLE"] = (
+        assessment is not None and assessment.grade != RiskGrade.INCONCLUSIVE
+    )
 
     mismatch = [
         f for f in case.findings() if f.code == "GST_BANK_MISMATCH" and f.severity in _MEDIUM_PLUS
