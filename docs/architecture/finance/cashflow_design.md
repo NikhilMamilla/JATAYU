@@ -25,10 +25,10 @@ Formula definitions are NOT repeated here: they are in `finance_design.md` (sect
 | 6 | `CASH_DEPOSIT_SHARE` | `cashflow.cash_deposit_share` | DONE |
 | 7 | `BOUNCE_COUNT` (+ received-cheque and ambiguous counts) | `bounces.bounce_count` | DONE |
 | 8 | `ABB` per applicant account and combined (the agent writes the combined value only: one RANGE `ABB` per run, A9) | `balances.average_daily_balance` | DONE |
-| 9 | `EMI_OUTFLOW` (recurring-debit detection) | `emi` module | Week 2 |
+| 9 | `EMI_OUTFLOW` (recurring-debit detection) | `emi.detect_emi_series`, `emi.emi_outflow` | DONE (Week 2) |
 | 10 | `MONTH_END_SPIKE_RATIO` | `cashflow` | Week 2 |
-| 11 | `DSCR` (financials) and `DSCR_BANK_PROXY` | `dscr` module | Week 2 |
-| 12 | If a re-check message is present: `TOTAL_INFLOW_ADJ` | `cashflow` | Week 2 (rules fixed below) |
+| 11 | `DSCR` (financials) and `DSCR_BANK_PROXY` | `dscr.dscr_from_financials`, `dscr.dscr_bank_proxy` | DONE (Week 2) |
+| 12 | If a re-check message is present: `TOTAL_INFLOW_ADJ` | `cashflow.total_inflow_adjusted` | kernel DONE (Week 2); message path open (R-SW-04) |
 | 13 | Build all metrics in memory, then write them through the writer | agent | Week 2 |
 Rule 7 of the classification (`EX_RETURNED_PAYMENT`: the credit leg that gives back the applicant's own failed payment) is applied after step 7: credits that belong to an OWN_PAYMENT bounce event are reclassified. Implemented with the agent in Week 2.
 
@@ -59,11 +59,12 @@ Catalogue (units, quantisation, period, inputs): `finance_design.md` section 3.
 | `CASH_DEPOSIT_SHARE` | 2.9 | DONE |
 | `BOUNCE_COUNT` | 2.10 (updated 1 Dec 2026: own vs received, ambiguous) | DONE |
 | `MONTHS_COVERED` | 2.12 | DONE (`coverage_of`) |
+| `AVG_MONTHLY_TURNOVER` | 2.12b | DONE (Week 2, `cashflow.avg_monthly_turnover`) |
 | `ABB` | 2.13 | DONE |
-| `EMI_OUTFLOW` | 2.11 | Week 2 |
+| `EMI_OUTFLOW` | 2.11 | DONE (Week 2) |
 | `MONTH_END_SPIKE_RATIO` | 2.14 | Week 2 |
-| `DSCR`, `DSCR_BANK_PROXY` | 2.4, 2.6 | Week 2 |
-| `TOTAL_INFLOW_ADJ` | 2.8 | Week 2 |
+| `DSCR`, `DSCR_BANK_PROXY` | 2.4, 2.6 | DONE (Week 2) |
+| `TOTAL_INFLOW_ADJ` | 2.8 | DONE (Week 2, kernel) |
 Metric ids are deterministic: a hash of `(case_id, run_no, code, period label, account or "*", formula_id, formula_version)`, so a replay writes the same ids and the store ignores the duplicate (idempotent).
 
 ## 6. Failure ladder (a deterministic agent has no LLM to fall back from)
