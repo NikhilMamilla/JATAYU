@@ -9,7 +9,8 @@ Rules of this module (fail closed):
 - No fact is invented. `SECTOR_CODE` and `INFLOW_CONCENTRATION` have no contract source yet
   (CCR-002), so they are never present.
 - Facts of the PROPOSAL stage (amount, tenure, DSCR_PROFORMA) come from Structuring's proposal and
-  are not built here.
+  its `DSCR_PROFORMA` metric; `build_proposal_facts` builds them. Exactly one proposal must exist
+  for the run, else there is no fact and the HARD rule is UNKNOWN (blocks).
 """
 
 from __future__ import annotations
@@ -101,4 +102,29 @@ def build_pre_structuring_facts(
         ev["GST_BANK_MISMATCH_MEDIUM_PLUS"] = tuple(sorted({e for f in mismatch for e in f.ev_ids}))
     elif _single(metrics, "BANK_TO_GST_RATIO") is not None:
         facts["GST_BANK_MISMATCH_MEDIUM_PLUS"] = False  # the check ran and found nothing
+    return facts, ev
+
+
+def build_proposal_facts(
+    case: CaseReader,
+) -> tuple[dict[str, FactValue], dict[str, tuple[str, ...]]]:
+    """Return (facts, ev_ids by fact code) for the PROPOSAL-stage rules (policy pass 2).
+
+    `PROPOSED_AMOUNT` and `PROPOSED_TENURE_MONTHS` come from the one `LoanProposal` of the run;
+    zero or several proposals give no fact. `DSCR_PROFORMA` comes from the metric of that code
+    written by Structuring (the proposal has no field for it); an INCONCLUSIVE, missing or
+    ambiguous metric gives no fact. A proposal has no evidence ids of its own, so those facts cite
+    none; the metric's own input evidence is cited for `DSCR_PROFORMA`."""
+    facts: dict[str, FactValue] = {}
+    ev: dict[str, tuple[str, ...]] = {}
+    proposals = case.proposals()
+    if len(proposals) == 1:
+        facts["PROPOSED_AMOUNT"] = proposals[0].amount_paise
+        facts["PROPOSED_TENURE_MONTHS"] = proposals[0].tenure_months
+        ev["PROPOSED_AMOUNT"] = ()
+        ev["PROPOSED_TENURE_MONTHS"] = ()
+    proforma = _single(case.metrics(), "DSCR_PROFORMA")
+    if proforma is not None and isinstance(proforma.value, Decimal):
+        facts["DSCR_PROFORMA"] = proforma.value
+        ev["DSCR_PROFORMA"] = tuple(proforma.input_ev_ids)
     return facts, ev
