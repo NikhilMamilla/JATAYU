@@ -482,3 +482,17 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **l. "Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists
       for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik
       confirms that Fraud always writes it.
+    - **m. R-SW-06 ANSWERED.** (a) Exception granted: Sathwik edits `synthetic/generator/` for
+      W2-SW-12 only, limited to: bureau `kind` and `history_months`; evidence for name, PAN,
+      GSTIN and commencement date; Udyam format; GSTIN state code; the F evidence id for
+      `current_maturities_ltd_paise`. Tier 1 review by Nikhil. The exception lapses when that PR
+      merges. Fraud injection and scenario definitions stay with Nikhil. (b) GSTIN state code 36;
+      the check digit stays invalid on purpose (privacy rule MASTER_PROMPT 3.7; Rishith's
+      validator does not check it). Generator tests: every generated GSTIN fails the real GSTIN
+      checksum (the algorithm lives inside the test only); the embedded PAN matches the pattern
+      with a valid holder-type letter. (c) `history_months` is the months of credit history in
+      the bureau report as the scorecard reads it (thin file: under 6 months); Rishith's
+      definition governs. The Fraud ratio rule (item l) is accepted. The real Intake agent's
+      acceptance test gains: a case with no applicant bank statement ends INCONCLUSIVE or
+      blocked and never reaches `AWAITING_APPROVAL`. Rishith's W2-RS-03 gains: "Fraud done"
+      means the ratio exists and the run is `AWAITING_APPROVAL`.
