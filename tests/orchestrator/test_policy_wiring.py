@@ -4,16 +4,19 @@ the Policy agent runs for real, and a hash mismatch fails closed (failure mode 5
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 import pytest
-from synthetic.scenarios import build_scenario_a
+from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import CaseStatus, ObjectionStatus
 from saakshya.kernel.policy import PolicyInvalid
 from saakshya.kernel.policy.schema import PolicyStage
 from saakshya.orchestrator import graph, policy_wiring, worker
+from saakshya.orchestrator import lifecycle as orch_lifecycle
 from saakshya.store import lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import cases
@@ -123,4 +126,43 @@ def test_worker_passes_the_bundle_through_and_pins_its_hash(
     assert worker.run_one_job(conn, clock, worker_id="w1", policy_bundle=policy)
     run = cases.get_run(conn, case_id, 1)
     assert run is not None and run.policy_hash == policy.policy_hash
+    assert len(StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()) == 11
+
+
+def test_start_and_run_with_a_bad_policy_file_refuses_before_any_write(
+    conn: sqlite3.Connection, clock: FakeClock, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    (tmp_path / "bad.yaml").write_text("rules: [unclosed", encoding="utf-8")
+    monkeypatch.setattr(policy_wiring, "POLICY_DIR", tmp_path)
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Bad Policy Co", created_by="user-1", request_id="req-1"
+    )
+    before = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
+    with pytest.raises(PolicyInvalid) as err:
+        orch_lifecycle.start_and_run(conn, clock, case.case_id, request_id="req-2")
+    assert err.value.code.startswith("E-POL-")
+    assert cases.latest_run_no(conn, case.case_id) is None
+    assert conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before
+
+
+def test_start_and_run_loads_the_real_bundle_by_default(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    case_id = seed_case_from_bundle(conn, clock, build_scenario_a(1)[0])
+    state = orch_lifecycle.start_and_run(conn, clock, case_id, request_id="req-1")
+    assert state.policy_hash == policy_wiring.load_active_bundle().policy_hash
+
+
+@pytest.mark.parametrize(
+    "builder", [build_scenario_a, build_scenario_b, build_scenario_c], ids=["A", "B", "C"]
+)
+def test_all_scenarios_reach_the_human_gate_with_the_real_policy_agent(
+    conn: sqlite3.Connection, clock: FakeClock, builder: Callable[[int], Any]
+) -> None:
+    """Upstream agents are still stubs, so many facts are UNKNOWN: the Policy agent still writes
+    one result per PRE_STRUCTURING rule and the run still ends at the gate (never auto-decided)."""
+    case_id = seed_case_from_bundle(conn, clock, builder(1)[0])
+    state = orch_lifecycle.start_and_run(conn, clock, case_id, request_id="req-1")
+    assert state.status == CaseStatus.AWAITING_APPROVAL
     assert len(StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()) == 11
