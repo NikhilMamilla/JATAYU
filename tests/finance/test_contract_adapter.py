@@ -163,6 +163,8 @@ def test_t_adp_09_metric_reason_mapping_is_total_and_never_guesses() -> None:
         "OVERFLOW": "OVERFLOW",
         "NON_FINITE": "NON_FINITE",
         "OUT_OF_RANGE": "OUT_OF_RANGE",
+        "INSUFFICIENT_PERIOD": "INSUFFICIENT_PERIOD",
+        "NO_FINANCIALS": "NO_FINANCIALS",
     }
     assert set(ca.METRIC_REASON.values()) <= set(get_args(MetricInconclusiveReason))
     for reason in ca.METRIC_REASON.values():
