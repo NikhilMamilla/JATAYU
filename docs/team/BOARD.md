@@ -5,7 +5,7 @@ Status of this file: COMPLETE DRAFT. All sections written; Nikhil confirms by Mo
 Last updated: Sun 6 Dec 2026, 21:40 IST (all sections written; section 8 decided; BOARD ready for Nikhil's read).
 
 ## 1. HOW TO USE THIS BOARD
-- Your Claude Code reads your rows, does the next open task, and updates the Status column in its own PR (and in a status block at the bottom, section 9).
+- Your Claude Code reads your rows, does the next open task, and updates the Status column in its own PR (and in your status file `docs/team/status/<name>.md`; section 9 links to it).
 - Never edit another person's rows. To change someone else's task, add a row to the Requests table (section 7).
 - A task is DONE only when the "Done when" test passes and the real output is pasted in your status block (MASTER_PROMPT section 7).
 - Times are IST. Defaults below can be changed by Nikhil in this header.
@@ -282,8 +282,8 @@ Capacity for each person is 5 days in Week 2 plus 2 "tail" days (Mon 14 and Tue 
 Three-week check (Week 2, Week 3, Week 4 = 15 working days each, Mon 7 to Fri 25 Dec), counting only tasks that exist on this board. Week 3 and Week 4 boards are written on Fri 11 Dec, so some new work will appear and the buffers below are what pays for it.
 | Person | Known demand after the plan (committed, without P2 and conditional) | Capacity (after meetings; Nikhil after reviews) | Buffer | Verdict |
 |---|---|---|---|---|
-| Nikhil | 11.75 (6.25 Week 2 and tail, NK-09 1.0, generator 1.0, Structuring 3.5) plus 1.0 conditional | 11.4 | about -0.35 (over) | **tight; the bottleneck of the team** |
-| Sathwik | 12.75 (P0 5.75, P1 2.5, benchmark 1.0, GST-3B and statements parsers 2.0, chaos suite 1.5) plus 2.5 conditional | 13.5 | about 0.75 | **tight; the conditional bundle only starts if time frees up** |
+| Nikhil | 11.75 (6.25 Week 2 and tail, NK-09 1.0, generator 1.0, Structuring 3.5; unchanged by W2-SW-12 and R-SW-05, which were never counted in his 1.0) plus 1.0 conditional | 11.4 | about -0.35 (over) | **tight; the bottleneck of the team** |
+| Sathwik | 13.75 (P0 5.75, P1 2.5, benchmark 1.0, GST-3B and statements parsers 2.0, chaos suite 1.5, W2-SW-12 generator batch 1.0) plus 2.5 conditional | 13.5 | about -0.25 (over) | **over; the conditional bundle does not start; W2-SW-12 returns to Nikhil if he is a day behind at Wed 18:00** |
 | Hansika | 13.25 (Week 2 and tail 7.0, scanner 1.5, upload 1.5, classification 1.0, evidence router 0.75, OCR 1.5) plus 1.5 P2 layouts | 13.5 | about 0.25 (about 1.75 without OCR slipping) | **tight; protect her focus** |
 | Saket | 12.25 (Week 2 and tail 6.25, client and replay 1.75, Week 3 items 2.75, LLM wiring 1.5) | 13.5 | about 1.25 | OK |
 | Rishith | 11.75 (Week 2 and tail 5.5, adapter cleanup 0.5, Week 3 items 3.25, parsers 2.5) plus 1.75 P2 | 13.5 | about 1.75 | OK |
@@ -404,7 +404,13 @@ Review date for this whole list: Mon 21 Dec, when Week 4 starts.
 5. **No real worker has run a case yet.** The first honest end-to-end run is the G2b test. Treat any scenario failure there as the top priority on Tue 15 Dec.
 6. **Hardware.** Saket has no GPU, Sathwik's GPU holds about 4 GiB, and the three other machines are unknown (open item for Nikhil). The demo never depends on the model.
 
-## 9. STATUS BLOCKS (append below, newest at the bottom; format in MASTER_PROMPT 13.1)
+## 9. STATUS BLOCKS (from Mon 7 Dec 2026 each person appends to their own file; format in MASTER_PROMPT 13.1)
+Blocks written before Mon 7 Dec stay below. New blocks go in the file of the person, newest at the bottom:
+- Nikhil: [status/nikhil.md](status/nikhil.md)
+- Sathwik: [status/sathwik.md](status/sathwik.md)
+- Hansika: [status/hansika.md](status/hansika.md)
+- Saket: [status/saket.md](status/saket.md)
+- Rishith: [status/rishith.md](status/rishith.md)
 
 ### Nikhil, Sun 6 Dec 2026 21:07 IST
 Acknowledgement: Nikhil (architecture lead). P0 order: NK-01 and NK-11 minimum, NK-02, NK-03, then NK-05 (gate by Fri 11, loop in the tail) and NK-06 (A/B/C test, Tue 15). Dependencies: NK-05 loop needs Sathwik's real Fraud agent (fallback: scripted test agents). Estimate: 5.0 days of work (board 8.1) against about 3.5 building days a week plus 2 tail days, so it is tight; order of cuts is in nikhil.md rule 3.
