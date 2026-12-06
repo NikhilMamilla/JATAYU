@@ -13,6 +13,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from saakshya.contracts.transactions import Transaction
+from saakshya.kernel.finance.bounces import bounce_events
 from saakshya.kernel.finance.cashflow import (
     CreditClass,
     Flows,
@@ -20,6 +21,7 @@ from saakshya.kernel.finance.cashflow import (
     classify_credits,
     coverage_status,
     monthly_flows,
+    reclassify_returned_payments,
     total_inflow_adjusted,
 )
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, InconclusiveReason
@@ -176,3 +178,25 @@ def test_t_cov_01_range_status() -> None:
     assert gap.gap_months and coverage_status(gap, 1) == "PARTIAL"
     with pytest.raises(FinanceInputError):
         coverage_status(year, 0)
+
+
+# ------------------------------------------------------------------------------ rule 7
+
+
+def test_t_cls_09_own_bounced_payment_credit_leg_is_not_turnover() -> None:
+    rows = [
+        row(1, date(2026, 6, 2), "CR", 5_00_000 * RS),
+        row(2, date(2026, 6, 10), "DR", 40_000 * RS, "NACH DR ACME LEASING 551"),
+        row(3, date(2026, 6, 10), "CR", 40_000 * RS, "NACH RTN INSUFF BAL 551"),
+        row(4, date(2026, 6, 14), "CR", 20_000 * RS, "CHQ DEP 7781"),
+        row(5, date(2026, 6, 16), "DR", 20_000 * RS, "O/W CHQ RET 7781 FUNDS INSUFFICIENT"),
+        row(6, date(2026, 6, 10), "DR", 590 * RS, "RETURN CHGS 551"),  # debit leg, no class
+    ]
+    _, _, classes = _flows(rows, date(2026, 6, 1), date(2026, 6, 30))
+    assert classes[rows[2].ev_id] is CreditClass.BUSINESS  # rules 1-6 cannot tell
+    after = reclassify_returned_payments(classes, bounce_events(rows))
+    assert after[rows[2].ev_id] is CreditClass.EX_RETURNED_PAYMENT
+    assert after[rows[3].ev_id] is CreditClass.BUSINESS  # a received cheque's deposit stays
+    assert after[rows[0].ev_id] is CreditClass.BUSINESS
+    assert rows[5].ev_id not in after  # the charges leg is a debit: never classified
+    assert classes[rows[2].ev_id] is CreditClass.BUSINESS  # the input mapping is not changed

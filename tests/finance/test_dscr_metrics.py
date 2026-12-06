@@ -20,6 +20,7 @@ from saakshya.kernel.finance.dscr import (
     DSCR_FIELDS,
     dscr_bank_proxy,
     dscr_from_financials,
+    fallback_fy_start,
 )
 from saakshya.kernel.finance.emi import EmiOutflow, MonthEmi, detect_emi_series, emi_outflow
 from saakshya.kernel.finance.numeric import (
@@ -239,3 +240,16 @@ def test_t_proxy_05_totals_above_the_paise_cap_are_overflow() -> None:
     emi = EmiOutflow((MonthEmi(june, 1, ()),), 1, ())
     result = dscr_bank_proxy([huge], emi, [june])
     assert result.value == Inconclusive(InconclusiveReason.OVERFLOW, "dscr_bank_proxy")
+
+
+def test_t_dscr_14_fallback_fy_for_a_case_without_financials() -> None:
+    # scenario A's window: FY2025-26 ended on its last day
+    assert fallback_fy_start(date(2025, 4, 1), date(2026, 3, 31)) == 2025
+    # 15 months: FY2025-26 ended inside the window
+    assert fallback_fy_start(date(2025, 1, 1), date(2026, 3, 31)) == 2025
+    # a window ending mid-year: the FY before, if it ended inside the window
+    assert fallback_fy_start(date(2025, 1, 1), date(2025, 6, 30)) == 2024
+    # scenario B's quarter (Apr-Jun 2025): no FY ended inside, so the FY of the start
+    assert fallback_fy_start(date(2025, 4, 1), date(2025, 6, 30)) == 2025
+    with pytest.raises(FinanceInputError):
+        fallback_fy_start(date(2025, 6, 30), date(2025, 4, 1))

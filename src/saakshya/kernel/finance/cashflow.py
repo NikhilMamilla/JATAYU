@@ -5,7 +5,7 @@ Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: PARTIAL (1 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
 ``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Week 2: ``coverage_status``,
 ``avg_monthly_turnover`` (2.12b) and ``total_inflow_adjusted`` (2.8, ``TOTAL_INFLOW_ADJ``). Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
-Rule 7 (EX_RETURNED_PAYMENT) arrives with bounce detection.
+Rule 7 (EX_RETURNED_PAYMENT) is ``reclassify_returned_payments``, run after bounce detection.
 
 Every function sorts its input with ``canonical_order`` first, so the input order never changes
 the output. Inputs are the APPLICANT's de-duplicated transactions (de-duplication of overlapping
@@ -23,6 +23,7 @@ from typing import Final, Literal
 
 from saakshya.contracts.enums import ChannelKind
 from saakshya.kernel.finance import narration
+from saakshya.kernel.finance.bounces import BounceEvent, ReturnKind
 from saakshya.kernel.finance.numeric import (
     FinanceInputError,
     Inconclusive,
@@ -387,3 +388,23 @@ def total_inflow_adjusted(
         already_excluded_ev_ids=already,
         bad_ev_ids=bad,
     )
+
+
+def reclassify_returned_payments(
+    classes: Mapping[str, CreditClass], events: Iterable[BounceEvent]
+) -> Mapping[str, CreditClass]:
+    """Rule 7 of design note 2.7 (``EX_RETURNED_PAYMENT``), applied after bounce detection.
+
+    A credit leg of an OWN_PAYMENT return event gives back the applicant's own failed payment:
+    it is not business turnover. Only BUSINESS credits change class (an earlier rule's reason is
+    kept); RECEIVED_CHEQUE events are left alone (that money never arrived in the first place, so
+    its credit leg is the deposit itself, already counted once). Returns a new read-only mapping.
+    """
+    result = dict(classes)
+    for event in events:
+        if event.kind is not ReturnKind.OWN_PAYMENT:
+            continue
+        for ev_id in event.ev_ids:
+            if result.get(ev_id) is CreditClass.BUSINESS:
+                result[ev_id] = CreditClass.EX_RETURNED_PAYMENT
+    return MappingProxyType(result)

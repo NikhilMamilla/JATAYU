@@ -25,6 +25,7 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import Decimal
 from typing import Final, Literal
 
@@ -40,7 +41,13 @@ from saakshya.kernel.finance.numeric import (
     quantize_ratio,
     safe_div,
 )
-from saakshya.kernel.finance.periods import Period, fy_period, fy_start_year, period_sort_key
+from saakshya.kernel.finance.periods import (
+    Period,
+    fy_bounds,
+    fy_period,
+    fy_start_year,
+    period_sort_key,
+)
 from saakshya.kernel.finance.registry import dscr_value
 
 DSCR_VERSION: Final = 1
@@ -83,6 +90,22 @@ def _choose(statements: Sequence[FinancialStatements]) -> tuple[FinancialStateme
     latest = max(_fy_of(s) for s in pool)
     chosen = {s.model_dump_json(): s for s in pool if _fy_of(s) == latest}
     return tuple(chosen[k] for k in sorted(chosen))
+
+
+def fallback_fy_start(window_start: date, window_end: date) -> int:
+    """The FY a ``DSCR`` without financial statements is written on (A9 needs exactly one).
+
+    The latest FY that ended inside the bank statement window (the year a lender would ask the
+    financial statements for); if no FY ended inside it, the FY of the window's start.
+    """
+    if window_start > window_end:
+        raise FinanceInputError("window_start is after window_end")
+    year = fy_start_year(window_end)
+    if window_end < fy_bounds(year)[1]:
+        year -= 1
+    if fy_bounds(year)[1] < window_start:
+        return fy_start_year(window_start)
+    return year
 
 
 def dscr_from_financials(
