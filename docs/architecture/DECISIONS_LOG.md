@@ -415,3 +415,52 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
 
 46. **D-R1 (6 Dec): R-SW-01 answered in `BOARD.md` section 7.1:** `PERIOD_GAP`/`MISSING_FILING` split,
     `BANK_TO_GST_RATIO` on raw credits, `T-A69-01` flipped by removing only the xfail marker.
+
+## 2026-12-06 — Answers of 6 Dec 2026
+
+47. **Answers of 6 Dec 2026** (Nikhil). Full text also in `docs/team/BOARD.md` section 7.1.
+    - **a. Structuring (to Saket, PR #83, handover note section 5):**
+      1. `DSCR_PROFORMA`: Structuring writes it as a CALCULATED metric using the existing
+         `dscr_proforma` formula, `agent=STRUCTURING`, the same period on every run, via the
+         metric replace path, so a Fraud re-route creates no duplicate. Policy pass 2 reads it
+         from `CaseReader.metrics()`.
+      2. Node order: Structuring, Policy pass 2, Challenger. Policy runs twice. A Fraud re-route
+         re-runs Structuring and pass 2.
+      3. `NONE_FEASIBLE`: keep the requested tenure, amount 0, `sanctionable=False`. A missing
+         risk grade also gives `NONE_FEASIBLE`.
+      4. `cfads_annual_paise` is OPEN. No metric code carries CFADS. Existing debt service can
+         come from `EMI_OUTFLOW` x 12. Recommended: a small CCR adding `CFADS_ANNUAL` as a
+         Cash-Flow metric. Wait for Sathwik's R-SK-02 answer; if there is none by Wed 9 Dec
+         12:00, Nikhil writes the CCR.
+      5. Requested tenure below 12: round up to 12 and record `TENURE_LIMIT`. Otherwise the
+         nearest allowed tenure at or below the request.
+      6. CONSERVATIVE scenario: accepted, with a property test (never larger than RECOMMENDED,
+         DSCR never lower).
+    - **b. R-SW-03 ANSWERED: agree.** The 4 xfail markers stay in the Cash-Flow PR; a new test
+      proves the five Cash-Flow metrics beside them; the markers (never the assertions) come off
+      in the W2-SW-04 PR with Fraud's RANGE `BANK_TO_GST_RATIO`. The G2a line "four xfailed
+      tests now passing" moves to Wed 9 Dec.
+    - **c. R-SW-04 ANSWERED: no CCR.** The graph reads the `REQUEST_RECHECK` message from typed
+      state and passes `inputs_ref` entries `recheck_message_id` and `recheck_ev_ids`
+      (comma-separated). Cash-Flow validates the ids (an unknown id or a debit gives
+      INCONCLUSIVE plus an error).
+    - **d. Policy stage:** the stage of Policy (pass 1 or pass 2) is passed in by the graph (two
+      nodes), not inferred from whether a proposal exists. Reason: after a Fraud re-route the
+      old proposal is still in the store, so pass 1 would run as pass 2.
+    - **e. R-SW-05 ANSWERED: agree.** `DSCR` keeps citing the 3 existing input ids and stays OK.
+      The generator gets the missing F evidence id for `current_maturities_ltd_paise` in W3-NK-03
+      (Nikhil's task). Priority P1, due Week 3 (not Fri 11 Dec). Before the final demo every
+      number must trace to all of its inputs.
+    - **f. Challenger retires its own stale objections.** After computing the new set, the
+      Challenger writes SUPERSEDED for any OPEN checklist-origin objection of this run whose id
+      is not in the new set. Never CLEARED. (This uses the OPEN to SUPERSEDED replace added in
+      PR #80, W2-NK-02.)
+    - **g. Agent statuses reach the Challenger through `inputs_ref["agent_statuses"]`**
+      (for example `"FRAUD=OK,CASH_FLOW=FAILED"`), written by the graph, because `make_run` is
+      built once at worker start and cannot see the statuses of one run.
+    - **h. Note: INCONCLUSIVE because an input is missing gives a HARD objection with no
+      evidence id** (scenario B `DSCR`: no financial statements). That is correct, not a gap:
+      there is nothing to cite. The UI and the CAM must show "required document missing" for
+      it. `tests/challenger/test_entry43.py` is the only guard that Challenger objections cite
+      evidence (the contract exempts these codes from the `ev_ids` rule), so it is never
+      weakened.

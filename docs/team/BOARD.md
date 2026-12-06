@@ -63,6 +63,7 @@ Capacity check (honest): P0 rows total about 6.25 days, P1 rows about 5.5, P2 ab
 | W2-NK-09 | CCR-005 items 5b, 5e, 5f, 5g (store reads and guards Rishith asked for; each removes an adapter workaround in his API); read the exact text in `CCR-005-decisions.md` first | P1 | 1.0 | none | adapter workarounds stay | Each item has a store test; Rishith's workaround for it is deleted in his PR; no contract shape change without a CCR | Thu 10 Dec | CUT: moved to Week 3 (W3-NK-02) |
 | W2-NK-10 | Generator realism: name variants and realistic bank narrations (Sathwik's request, so F3 and F4 are exercised); scenario B gets the same non-bank documents as A (Rishith's request 7); regenerate labels; never touch hold-out seeds 1000 to 1019 | P1 | 1.5 | none | Sathwik tests with his own fixtures | `tests/synthetic` green; labels updated and reviewed; scenario B grades from 100% of scorecard data; F3 EXACT now matches the planted same-party variants in the generator output | Thu 10 Dec | CUT: moved to Week 3, reduced (W3-NK-03) |
 | W2-NK-11 | Hygiene: `.gitignore` adds `*.safetensors`, `*.onnx`, `*.pt`, `*.pfx`; make the objection-code count 13 in `DECISIONS_LOG.md` entry 43 and docs; answer Hansika's Week-2 order (agree Monday); check Sathwik's request 1 (config keys `recon` and `cashflow` landed); ask owners to fix their stale Week-1 doc lines (section 7) | P2 | 0.5 | none | none | PR merged; `git check-ignore` confirms the four patterns; entry 43 says 13 | Fri 11 Dec | PARTIAL: `.gitignore` already had the four patterns; entry 43 says 13 (#78). Hansika's order, Sathwik's request 1 check and the stale-doc-line asks are still open. |
+| W2-NK-12 | Worker entry point: a process that claims jobs from the durable queue, calls `load_active_bundle()` at start-up (refuse to start on an invalid bundle), runs `start_and_run`, and runs the sweeper | P0 | 1.0 | W2-NK-03 | none | A started worker picks up an API-enqueued job, runs A/B/C to the human gate, and refuses to start on an invalid policy file; kill -9 mid-run is recovered by the sweeper | Tue 15 Dec | TODO |
 
 **Recurring duties (not tasks, but they take time):** review Tier 1 PRs the same day; answer CCRs and requests within one working day; Wed 18:00 mini-sync; Fri freeze and promotion to `main`.
 
@@ -236,6 +237,22 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 - New cases (PARTIAL, INCONCLUSIVE, an unreadable statement) are added as new tests next to them, never as replacements.
 - The PR description lists the four test ids and pastes the before and after pass counts: before, 4 xfailed; after, those four passing, with no other xfail added.
 
+**R-SW-03 (Sathwik to Nikhil): ANSWERED, agree.** The 4 xfail markers stay in the Cash-Flow PR; a new test proves the five Cash-Flow metrics beside them; the markers (never the assertions) come off in the W2-SW-04 PR with Fraud's RANGE `BANK_TO_GST_RATIO`. The G2a line "four xfailed tests now passing" moves to Wed 9 Dec.
+
+**R-SW-04 (Sathwik to Nikhil): ANSWERED, no CCR.** The graph reads the `REQUEST_RECHECK` message from typed state and passes `inputs_ref` entries `recheck_message_id` and `recheck_ev_ids` (comma-separated). Cash-Flow validates the ids (an unknown id or a debit gives INCONCLUSIVE plus an error).
+
+**R-SW-05 (Sathwik to Nikhil): ANSWERED, agree.** `DSCR` keeps citing the 3 existing input ids and stays OK. The generator gets the missing F evidence id for `current_maturities_ltd_paise` in W3-NK-03 (Nikhil's task). Priority P1, due Week 3 (not Fri 11 Dec). Before the final demo every number must trace to all of its inputs.
+
+**Policy stage (Saket, PR #84):** the stage of Policy (pass 1 or pass 2) is passed in by the graph (two nodes), not inferred from whether a proposal exists. Reason: after a Fraud re-route the old proposal is still in the store, so pass 1 would run as pass 2.
+
+**Structuring answers (Saket, handover note section 5, PR #83):**
+1. `DSCR_PROFORMA`: Structuring writes it as a CALCULATED metric using the existing `dscr_proforma` formula, `agent=STRUCTURING`, the same period on every run, via the metric replace path, so a Fraud re-route creates no duplicate. Policy pass 2 reads it from `CaseReader.metrics()`.
+2. Node order: Structuring, Policy pass 2, Challenger. Policy runs twice. A Fraud re-route re-runs Structuring and pass 2.
+3. `NONE_FEASIBLE`: keep the requested tenure, amount 0, `sanctionable=False`. A missing risk grade also gives `NONE_FEASIBLE`.
+4. `cfads_annual_paise` is OPEN. No metric code carries CFADS. Existing debt service can come from `EMI_OUTFLOW` x 12. Recommended: a small CCR adding `CFADS_ANNUAL` as a Cash-Flow metric. Wait for Sathwik's R-SK-02 answer; if there is none by Wed 9 Dec 12:00, Nikhil writes the CCR.
+5. Requested tenure below 12: round up to 12 and record `TENURE_LIMIT`. Otherwise the nearest allowed tenure at or below the request.
+6. CONSERVATIVE scenario: accepted, with a property test (never larger than RECOMMENDED, DSCR never lower).
+
 ## 8. CAPACITY, CUTS AND HANDOFFS
 Written by Claude on Nikhil's delegation on Sun 6 Dec 2026 ("you take care of everything"). Every decision below is recorded as a decision (D-8.x) so Nikhil can overrule any of them in `DECISIONS_LOG`. Nothing is dropped silently: each item is moved (with a new ID and a date), reassigned, or put on the conditional list in 8.7 with a decision date.
 
@@ -289,6 +306,7 @@ Moved out of the Week 2 gate: the per-agent timeout (now Week 4, see 8.4) and "A
 | Structuring agent | Stays with Nikhil in Week 3 (3.5 days), as he decided on 6 Dec. Sathwik is the fallback owner if Nikhil is more than 1 day behind on Wed 16 Dec | W3-NK-01 |
 | Chaos suite (kill -9 at each node) | **Reassigned to Sathwik** (he has the test harness habits and the benchmark runner); Nikhil writes the list of kill points (0.25) | W3-SW-02 (1.5), Week 4 |
 | Red-team corpus review | Moved to the hardening window Sat 26 to Thu 31 Dec | later |
+| W2-NK-12 (worker entry point; new row) | **Added on 6 Dec 2026** because W2-RS-05 (API test on a real-worker case) and gate G2b need a real worker. It adds 1.0 day to Nikhil's Week 2 and tail (8.1 shows 5.0 days against about 4.9; that table is not recomputed here). **If Nikhil is over capacity, the first row to move out of Week 2 is W2-NK-06.** | W2-NK-12, 1.0, due Tue 15 Dec |
 
 **Sathwik**
 | Row | Decision |
@@ -384,3 +402,5 @@ Blocked: none.
 Requests: R-SK-01 (bundle on `ctx`) is delivered once #81 merges; R-SW-01 answered in board 7.1.
 Risks: (1) Tier 1 review of #80 and #81 is mine, so merge before Saket and Sathwik build on them; (2) no worker entry point exists, so nothing passes the bundle in production until one is built; (3) NK-05's loop depends on the real Fraud agent landing Mon 14.
 Not verified: scenarios B and C with the real Policy agent; CI on #79 to #81; Saket's Structuring handover note (due Mon 12:00); whether the real Policy agent passes `AgentInput` hash checks on a requeued run in a live worker.
+
+Notes: PR chain (6 Dec 2026): #87 contains #88, and #88 contains #86. Merge #88 before #87 (merging #88 brings in #86).
