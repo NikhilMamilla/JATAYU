@@ -374,3 +374,12 @@ Review date for this whole list: Mon 21 Dec, when Week 4 starts.
 6. **Hardware.** Saket has no GPU, Sathwik's GPU holds about 4 GiB, and the three other machines are unknown (open item for Nikhil). The demo never depends on the model.
 
 ## 9. STATUS BLOCKS (append below, newest at the bottom; format in MASTER_PROMPT 13.1)
+
+### Saket, Sun 6 Dec (end of session, second block)
+Done: W2-SK-02 in review (PR #84), W2-SK-03 in review (PR #89), W2-SK-04 in review (PR #90, depends on #89), `RISK_GRADE_AVAILABLE` fix requested by Nikhil (on #84; chain test in PR #95, merge after #84, #89, #90). Nikhil's three answers on #89 done (statuses from `inputs_ref`, retire stale objections, scenario B DSCR test).
+Evidence: `make check` on the #95 branch: ruff pass, mypy `Success: no issues found in 168 source files`, import-linter `Contracts: 5 kept, 0 broken`, `2222 passed, 5 xfailed`. The 5th xfail is my own strict T-CHL-24.
+In progress: W2-SK-05 (CAM Writer): branch `feat/saket-cam-writer` created, design read, no code yet.
+Blocked: retiring stale objections does nothing in production until the store accepts OPEN to SUPERSEDED in `write_objection` (asked of Nikhil on #89). Bundle on `ctx` (W2-NK-03) still pending for Policy and Challenger.
+Next: W2-SK-05, scenario A claims first (due Fri 11 Dec; checkpoint Wed 9 Dec 18:00).
+Behind: no row is behind. Rows 02 to 04 finished 2 to 4 days before their dates.
+Not verified: Challenger and Policy against the real graph (needs W2-NK-03); mandatory-metric list for `CHK_AGENT_INCONCLUSIVE` (reconciliation metric names open, R-SK-02); the DSCR test uses a hand-built metric, not a real Cash-Flow agent run.
