@@ -390,3 +390,13 @@ Next: W2-SW-02, then W2-SW-03.
 Requests: R-SW-03 (xfail flip order), R-SW-04 (re-check message path), both to Nikhil.
 Risks: (1) the four xfails need Fraud's ratio, not only Cash-Flow (R-SW-03), so the G2a line "four xfailed tests passing" depends on W2-SW-04; (2) `Metric` has no params or excluded-ids field and no `RECHECK_BAD_EVIDENCE` reason, so the design note's excluded-credit reasons, `gap_months` and `balance_source` cannot be stored; I keep to the frozen shape and list the loss in STATUS (no CCR yet); (3) no slack: 4.75 committed days against about 5.
 Not verified: scenario runs with real agents (no real agent yet); hold-out seeds not touched.
+
+### Sathwik, Sun 6 Dec 2026 21:47 IST (end of session)
+Done: W2-SW-01 (branch `docs/sathwik-week2-ack`), W2-SW-02 (`feat/sathwik-cashflow-calculators`), W2-SW-03 (`feat/sathwik-cashflow-agent`); all three committed locally and stacked in that order, NOT pushed yet (no GitHub credentials in this session), so no PR numbers yet; status IN_REVIEW once pushed.
+Evidence: `make check` on `feat/sathwik-cashflow-agent`: "All checks passed!", "456 files already formatted", "Success: no issues found in 169 source files", "Contracts: 5 kept, 0 broken.", "2220 passed, 4 xfailed in 80.71s". Full `pytest -q`: 2220 passed, 4 xfailed. `kernel/finance` and `agents/cash_flow`: 100 % line and branch. Dry run (`spikes/sathwik/dryrun/compare.py` on regenerated seed-1 cases): 76 rows, 0 mismatches. Scenarios A, B, B-single, C through the real graph and store: all reach AWAITING_APPROVAL; Cash-Flow writes 71 metrics on A and C and 26 on B and B-single, with values equal to the dry run's hand values.
+In progress: none.
+Blocked: none. The four T-A69-01 xfails stay: each scenario fails only on Fraud's `BANK_TO_GST_RATIO` (R-SW-03).
+Next: W2-SW-04 (`kernel/recon` core, Wed 9 Dec), then W2-SW-05.
+Requests: R-SW-03, R-SW-04, R-SW-05 (all to Nikhil, open).
+Risks: (1) the G2a line "four xfailed tests passing" depends on W2-SW-04 writing the ratio (R-SW-03); (2) `TOTAL_INFLOW_ADJ` cannot run in the graph until R-SW-04 is answered; (3) scenario A's `DSCR` cites 3 of its 4 inputs until R-SW-05 lands.
+Not verified: the `BALANCE_BREAK` link on real Intake output (Hansika's agent is a stub; tested with injected finding ids); a PR review by anyone.
