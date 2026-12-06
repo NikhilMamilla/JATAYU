@@ -421,3 +421,26 @@ Risks:
 - The demo grade depends on three other owners' items above; if the generator fixes slip to Week 3, the Week 2 demo shows INCONCLUSIVE for A, which is correct but not the intended story.
 Not verified:
 - Date-of-incorporation comparison: PLANNED, not built. The agent has not run under the real worker (G2b, W2-RS-05). Browser checks: not run.
+
+### Rishith, Sun 6 Dec 2026 22:41 IST
+Done:
+- Nikhil's four answers recorded in my code and design note (branch `feat/rishith-credit-risk-agent`, commit `e7b1a6a`): "Fraud finished" = a RANGE `BANK_TO_GST_RATIO` for the run in any status (new tests T-CR-29, T-CR-30); scorecard wiring waits for his `load_scorecard()` (Wed 9), then I add the one registration line; generator fixes are Sathwik's W2-SW-12 (Fri 11).
+- W2-RS-08 prepared, not decided: decision paper `docs/architecture/scoring/W2-RS-08_scorecard_decisions.md` (branch `docs/rishith-scorecard-decisions`, `ba9f4b8`). No scorecard number changed.
+- W2-RS-03 built ahead of plan: decision screen, all rules in `web_design.md` section 5 (branch `feat/rishith-decision-screen`, `98f7c52`), plus a 30 s limit on every API call (E-NET-003) so no screen waits forever.
+Evidence:
+- `make check` exit 0 on each branch: credit-risk branch `2199 passed, 4 xfailed`; the other two `2164 passed, 4 xfailed`; mypy clean; `Contracts: 5 kept, 0 broken.`
+- Web on the decision-screen branch: typecheck clean; `Test Files 11 passed (11)`, `Tests 74 passed (74)` (new: T-UI-16, T-UI-20..31).
+- W2-RS-08 measurement (dev container): at `min_scored_weight_pct` 80 only R4 profile P12 changes (C to INCONCLUSIVE); any single missing factor still grades; 13 pairs of missing factors stop grading.
+In progress:
+- W2-RS-03 browser run of the dev cases A, B, C with screenshots: not yet done.
+Blocked:
+- W2-RS-08 needs Nikhil and Sathwik on Wed 9. The one-line scorecard registration waits for Nikhil's `load_scorecard()`.
+Next:
+- Browser run of A, B, C and screenshots; W2-RS-08 decision Wed 9 (if 80 is accepted: scorecard 1.1.0, new pinned hash, before or with `load_scorecard()`); W2-RS-06 deck Fri 11.
+Requests:
+- To Nikhil and Sathwik (W2-RS-08, Wed 9): Q1 accept `min_scored_weight_pct` 80 (proposed); Q2 CRITICAL for an EXACT circular-trading cycle (proposed, Sathwik decides). Details and numbers in the decision paper.
+- To Nikhil: if Q1 is accepted, the pinned hash changes; please pin the new `SCORECARD_V1_HASH` in `load_scorecard()`, or land my change first.
+Risks:
+- The C demo flow relies on the dev services bumping `case_version` after an answer; the real store does not yet (request 5g, Week 3), so on the real store step C.3 will not show the stale refusal.
+Not verified:
+- Browser run of the decision screen: not run. Screen reader and contrast check: not run (W3-RS-05).
