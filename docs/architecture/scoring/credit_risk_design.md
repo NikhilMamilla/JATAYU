@@ -126,10 +126,13 @@ Decisions taken in the code (each is open to review; none changes a contract):
 - **Scorecard wiring.** The scorecard cannot reach the agent through `AgentContext` and agents do no file I/O. `make_run`
   takes a loaded scorecard and the pinned hash (`SCORECARD_V1_HASH`, a test checks the file still hashes to it) and fails
   closed on a mismatch; `make_run_from_text` also fails closed on invalid text. The default `run`, which the registry finds
-  today, writes the identity facts and findings but **no** `RiskAssessment`, and reports `SCORECARD_NOT_WIRED`. Request to
-  Nikhil: build `make_run_from_text(text, pinned_hash=SCORECARD_V1_HASH)` at worker start (W2-NK-06).
-- **Fraud finished?** Read from the Fraud agent's one RANGE `BANK_TO_GST_RATIO` metric for the run (A6). No metric: fraud
-  counts are missing and the grade is INCONCLUSIVE. [ASSUMPTION, to confirm with Nikhil and Sathwik.]
+  today, writes the identity facts and findings but **no** `RiskAssessment`, and reports `SCORECARD_NOT_WIRED`.
+  **Answered by Nikhil (Sun 6 Dec 2026):** he adds `load_scorecard()` at worker start (hash must equal
+  `SCORECARD_V1_HASH`), due Wed 9 Dec; Rishith then registers `make_run_from_text` with it (one line, in his PR). Until
+  then the tests load the scorecard text themselves.
+- **Fraud finished?** **Decided by Nikhil (Sun 6 Dec 2026):** a RANGE `BANK_TO_GST_RATIO` metric exists for the run, in
+  any status (test T-CR-29). No metric: fraud counts are missing and the grade is INCONCLUSIVE. A failed Fraud agent is
+  shown by the Challenger's `CHK_AGENT_FAILED` objection.
 - **Evidence first.** A scored fact with no evidence id is dropped (`NO_EVIDENCE:<fact>`); an identity comparison whose
   two sides do not both cite field evidence is not used. `KYC_MATCH = 1` is never claimed without cited evidence.
 - **`KYC_MATCH` scope.** Required: name and PAN, KYC pack against the application. Optional: the applicant's COMMERCIAL
@@ -141,7 +144,8 @@ Decisions taken in the code (each is open to review; none changes a contract):
   MEDIUM over twice the limit.
 What the scenarios give today (T-CR-40, real store, no test input): A and C are INCONCLUSIVE (no Cash-Flow or Fraud
 output; bureau report of UNKNOWN kind; application fields without evidence) and raise `UDYAM_INVALID` (`FORMAT`: the
-generator writes `UDYAM-SYN-0001`). B has no identity documents. With labelled test input (T-CR-12..14) A grades A, C
+generator writes `UDYAM-SYN-0001`). B has no identity documents. The generator fixes are Sathwik's W2-SW-12 (due Fri 11
+Dec, Nikhil's answer); until then the tests build their own inputs. With labelled test input (T-CR-12..14) A grades A, C
 gives exactly A's facts, and an injected CRITICAL or HIGH fraud finding caps at E or D and is cited in the cap.
 
 ## 8. Fact-building table (written Wed 2 Dec 2026 against contracts 0.2.2; updated Thu 3 Dec 2026 for 0.2.3 and A6-A9)

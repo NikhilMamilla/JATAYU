@@ -16,8 +16,9 @@ Failure ladder (design section 4):
 - scorecard invalid or its hash is not the pinned one: status FAILED, nothing written.
 Fraud counts are read only when the Fraud agent finished this run, shown by its one RANGE `BANK_TO_GST_RATIO`
 metric (decision A6: written exactly once per run, even when INCONCLUSIVE). Otherwise they are missing, and the
-fraud knock-outs make the grade INCONCLUSIVE instead of assuming zero. [ASSUMPTION, to confirm with Nikhil and
-Sathwik.]
+fraud knock-outs make the grade INCONCLUSIVE instead of assuming zero. Decided by Nikhil (Sun 6 Dec 2026): "Fraud
+finished this run" means a RANGE `BANK_TO_GST_RATIO` metric exists for the run, in any status; a failed Fraud agent
+is shown to the officer by the Challenger's `CHK_AGENT_FAILED` objection, not by this agent.
 A fact that cites no evidence is not scored (`NO_EVIDENCE:<fact>` in `missing`): every scored factor must cite
 evidence (contract rule on `RiskFactorResult`). Knock-out facts are exempt: a zero fraud count cites nothing.
 Ids are deterministic (case, run, record key), so a rerun writes identical records.

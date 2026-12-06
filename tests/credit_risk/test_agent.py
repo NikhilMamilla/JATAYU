@@ -151,7 +151,7 @@ def test_t_cr_13_scenario_c_gives_exactly_scenario_a_facts() -> None:
 def test_t_cr_14_injected_fraud_finding_caps_the_grade_and_is_cited(
     severity: Severity, grade: RiskGrade, cap: str
 ) -> None:
-    """Scenario B's own bundle has no non-bank documents yet (W2-NK-10), so the cap is shown on A's documents
+    """Scenario B's own bundle has no non-bank documents yet (W2-SW-12), so the cap is shown on A's documents
     with an injected, labelled fraud finding of the kind B plants."""
     case_id, reader = _scenario_reader(build_scenario_a, severities=(severity,))
     out, writer = _run(case_id, reader)
@@ -184,6 +184,36 @@ def test_t_cr_16_fraud_agent_not_finished_gives_inconclusive_never_zero() -> Non
     assert assessment.grade == RiskGrade.INCONCLUSIVE
     (finding,) = [f for f in writer.findings if f.code == "RISK_INCONCLUSIVE"]
     assert finding.params["no_txn_reason"] == "MISSING_FRAUD_CRITICAL_COUNT"
+    assert "MISSING_SOURCE:FRAUD_CRITICAL_COUNT" in out.missing
+
+
+def _ratio_as(reader: FakeReader, **update: object) -> FakeReader:
+    metrics = tuple(
+        m.model_validate({**m.model_dump(), **update}) if m.code == "BANK_TO_GST_RATIO" else m
+        for m in reader.metric_list
+    )
+    return replace(reader, metric_list=metrics)
+
+
+def test_t_cr_29_inconclusive_fraud_ratio_still_means_fraud_finished() -> None:
+    """Nikhil, Sun 6 Dec 2026: a RANGE BANK_TO_GST_RATIO for the run, in any status, means Fraud finished."""
+    case_id, reader = _scenario_reader(build_scenario_a)
+    reader = _ratio_as(
+        reader, value=None, status="INCONCLUSIVE", inconclusive_reason="ZERO_DENOMINATOR"
+    )
+    out, writer = _run(case_id, reader)
+    (assessment,) = writer.assessments
+    assert assessment.grade != RiskGrade.INCONCLUSIVE  # fraud counts are present (zero)
+    assert "INCONCLUSIVE_METRIC:BANK_TO_GST_RATIO" in out.missing
+    assert not any(m.startswith("MISSING_SOURCE:FRAUD_") for m in out.missing)
+
+
+def test_t_cr_30_a_month_scope_ratio_does_not_mean_fraud_finished() -> None:
+    case_id, reader = _scenario_reader(build_scenario_a)
+    month = {"kind": "MONTH", "start": "2026-03-01", "end": "2026-03-31", "label": "2026-03"}
+    out, writer = _run(case_id, _ratio_as(reader, period=month))
+    (assessment,) = writer.assessments
+    assert assessment.grade == RiskGrade.INCONCLUSIVE
     assert "MISSING_SOURCE:FRAUD_CRITICAL_COUNT" in out.missing
 
 

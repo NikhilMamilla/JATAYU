@@ -6,7 +6,7 @@ it here and say so. Each addition names the upstream item that will make it unne
   agent (W2-SW-03). Fraud's RANGE BANK_TO_GST_RATIO and fraud findings: the real Fraud agent (W2-SW-07).
 - `complete_identity_documents`: the generator writes the bureau report as `report_kind="UNKNOWN"` with no
   `history_months`, cites no evidence for the application's name, PAN, GSTIN and commencement date, and writes the
-  Udyam number as `UDYAM-SYN-0001` (not the portal format). The scenario generator update (W2-NK-10, now Week 3)
+  Udyam number as `UDYAM-SYN-0001` (not the portal format). The scenario generator update (Sathwik's W2-SW-12, due Fri 11 Dec)
   and the parsers (W3-RS-07) replace this.
 """
 
