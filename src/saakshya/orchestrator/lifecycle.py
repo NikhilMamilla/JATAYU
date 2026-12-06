@@ -16,6 +16,7 @@ import sqlite3
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.ports import Clock
 from saakshya.contracts.state import CaseState
+from saakshya.kernel.policy import PolicyBundle
 from saakshya.orchestrator import graph, worker
 from saakshya.store import lifecycle as store_lifecycle
 from saakshya.store.repos import cases
@@ -29,6 +30,7 @@ def start_and_run(
     request_id: str,
     worker_id: str = "inline-worker",
     agents_timeout_s: dict[str, int] | None = None,
+    policy_bundle: PolicyBundle | None = None,
 ) -> CaseState:
     """Start the next run for `case_id` and drive it to completion in this call. Returns the
     `CaseState` snapshot `graph.run_once` produced."""
@@ -36,7 +38,11 @@ def start_and_run(
     assert case.current_run_no is not None
     run_no = case.current_run_no
     claimed = worker.run_one_job(
-        conn, clock, worker_id=worker_id, agents_timeout_s=agents_timeout_s
+        conn,
+        clock,
+        worker_id=worker_id,
+        agents_timeout_s=agents_timeout_s,
+        policy_bundle=policy_bundle,
     )
     if not claimed:  # pragma: no cover - defensive: start_run always enqueues a claimable job
         raise RuntimeError(
