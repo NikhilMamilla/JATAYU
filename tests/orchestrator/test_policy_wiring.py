@@ -11,15 +11,18 @@ from typing import Any
 import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
+from tests.store.test_decisions import _CAM_HASH, _PROPOSAL_HASH, _cam_version, _proposal
 
-from saakshya.contracts.enums import CaseStatus, ObjectionStatus
+from saakshya.contracts.decision import DecisionKind, DecisionRequest
+from saakshya.contracts.enums import CaseStatus, ObjectionStatus, Role, RuleKind
 from saakshya.kernel.policy import PolicyInvalid
 from saakshya.kernel.policy.schema import PolicyStage
 from saakshya.orchestrator import graph, policy_wiring, worker
 from saakshya.orchestrator import lifecycle as orch_lifecycle
-from saakshya.store import lifecycle
+from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import cases
+from saakshya.store.decisions import PolicyBlockedError, finalize_decision
+from saakshya.store.repos import cam_versions, cases, proposals, users
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
@@ -157,12 +160,55 @@ def test_start_and_run_loads_the_real_bundle_by_default(
 @pytest.mark.parametrize(
     "builder", [build_scenario_a, build_scenario_b, build_scenario_c], ids=["A", "B", "C"]
 )
-def test_all_scenarios_reach_the_human_gate_with_the_real_policy_agent(
+def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
     conn: sqlite3.Connection, clock: FakeClock, builder: Callable[[int], Any]
 ) -> None:
-    """Upstream agents are still stubs, so many facts are UNKNOWN: the Policy agent still writes
-    one result per PRE_STRUCTURING rule and the run still ends at the gate (never auto-decided)."""
+    """Invariants only (no counts, so real agents landing later cannot break it): the run ends
+    at the human gate with no agent error, one result per PRE_STRUCTURING rule exists, and APPROVE
+    is refused with E-DEC-006 exactly when some HARD result is FAIL or UNKNOWN."""
+    policy = policy_wiring.load_active_bundle()
     case_id = seed_case_from_bundle(conn, clock, builder(1)[0])
     state = orch_lifecycle.start_and_run(conn, clock, case_id, request_id="req-1")
     assert state.status == CaseStatus.AWAITING_APPROVAL
-    assert len(StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()) == 11
+    assert state.errors == ()
+    results = StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()
+    assert len(results) == len([r for r in policy.rules if r.stage == PolicyStage.PRE_STRUCTURING])
+    hard_blocked = any(
+        r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN") for r in results
+    )
+
+    # The stub Structuring/CAM agents write no proposal or CAM, so seed them as the decision
+    # check's freshness step needs them; the officer then tries to APPROVE.
+    with db.transaction(conn):
+        users.insert_user(
+            conn,
+            user_id="officer-1",
+            username="officer-1",
+            password_hash="x",
+            role=Role.OFFICER,
+            at=clock.now(),
+        )
+        proposals.insert_proposal(conn, _proposal(case_id=case_id), at=clock.now())
+        cam_versions.insert_cam_version(conn, _cam_version(case_id=case_id), at=clock.now())
+    case = cases.get_case(conn, case_id)
+    assert case is not None
+    request = DecisionRequest(
+        case_id=case_id,
+        kind=DecisionKind.APPROVE,
+        case_version=case.case_version,
+        run_no=1,
+        proposal_hash=_PROPOSAL_HASH,
+        cam_hash=_CAM_HASH,
+        idempotency_key="idem-key-0000001",
+    )
+    refused_by_policy = False
+    try:
+        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
+    except PolicyBlockedError:
+        refused_by_policy = True
+        last = conn.execute(
+            "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1",
+            (case_id,),
+        ).fetchone()
+        assert last["error_code"] == "E-DEC-006"
+    assert refused_by_policy == hard_blocked
