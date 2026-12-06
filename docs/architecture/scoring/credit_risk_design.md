@@ -118,6 +118,32 @@ contract-valid `AgentOutput` with `status=ok` and **no** fabricated findings or 
 contract-valid `AgentOutput` with `status=ok`, no findings/metrics/assessment, no writes, never reads `ctx`); tests
 `tests/credit_risk/test_stub.py` (T-CR-01..06, every port is a fail-on-touch spy). Re-check after the v1.0 freeze.
 
+## 6a. Real agent (W2-RS-02, Week 2; replaces the stub)
+Code: `agent.py` (`run`, `make_run`, `make_run_from_text`), `checks.py` (`KYC_MATCH`, `UDYAM_VALID`), with `facts.py` and
+`identity.py` unchanged in behaviour. Tests: `tests/credit_risk/test_agent.py` (T-CR-10..28, fake reader, labelled test input),
+`test_agent_store.py` (T-CR-40..43, real store, scenarios exactly as generated), `test_checks.py` (T-CRK-01..12).
+Decisions taken in the code (each is open to review; none changes a contract):
+- **Scorecard wiring.** The scorecard cannot reach the agent through `AgentContext` and agents do no file I/O. `make_run`
+  takes a loaded scorecard and the pinned hash (`SCORECARD_V1_HASH`, a test checks the file still hashes to it) and fails
+  closed on a mismatch; `make_run_from_text` also fails closed on invalid text. The default `run`, which the registry finds
+  today, writes the identity facts and findings but **no** `RiskAssessment`, and reports `SCORECARD_NOT_WIRED`. Request to
+  Nikhil: build `make_run_from_text(text, pinned_hash=SCORECARD_V1_HASH)` at worker start (W2-NK-06).
+- **Fraud finished?** Read from the Fraud agent's one RANGE `BANK_TO_GST_RATIO` metric for the run (A6). No metric: fraud
+  counts are missing and the grade is INCONCLUSIVE. [ASSUMPTION, to confirm with Nikhil and Sathwik.]
+- **Evidence first.** A scored fact with no evidence id is dropped (`NO_EVIDENCE:<fact>`); an identity comparison whose
+  two sides do not both cite field evidence is not used. `KYC_MATCH = 1` is never claimed without cited evidence.
+- **`KYC_MATCH` scope.** Required: name and PAN, KYC pack against the application. Optional: the applicant's COMMERCIAL
+  bureau report and the PAN inside the application's GSTIN. The Udyam record is checked only in `UDYAM_VALID`, so one fact
+  never raises two findings. A GSTIN failing for another reason (e.g. state code `00`) is listed, not decisive.
+- **PLANNED, not built:** the date-of-incorporation comparison (section 2.5). The fixtures cite no date evidence yet.
+- **`BUREAU_MISSING_THIN_FILE`:** `history_months` is 0 when no history is usable; `no_txn_reason` says which case.
+- **`BUREAU_STALE`:** limit 90 days (`config/app.yaml`, passed in by the caller once config is wired); LOW over the limit,
+  MEDIUM over twice the limit.
+What the scenarios give today (T-CR-40, real store, no test input): A and C are INCONCLUSIVE (no Cash-Flow or Fraud
+output; bureau report of UNKNOWN kind; application fields without evidence) and raise `UDYAM_INVALID` (`FORMAT`: the
+generator writes `UDYAM-SYN-0001`). B has no identity documents. With labelled test input (T-CR-12..14) A grades A, C
+gives exactly A's facts, and an injected CRITICAL or HIGH fraud finding caps at E or D and is cited in the cap.
+
 ## 8. Fact-building table (written Wed 2 Dec 2026 against contracts 0.2.2; updated Thu 3 Dec 2026 for 0.2.3 and A6-A9)
 Every scorecard fact (`kernel/scoring/schema.py` `KNOWN_FACTS`) and the identity inputs, with the exact contract field it is built
 from. Sources read: `contracts/parsed.py` (PROVISIONAL bureau/KYC/Udyam/application fields, decision B8), `contracts/metrics.py`,
