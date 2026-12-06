@@ -383,3 +383,11 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     test per `CHK_*` code asserting that the checklist emits non-empty `ev_ids` wherever
     `challenger_design.md` section 2 names evidence. Revisit the exempt set after v1.0 through
     a CCR if needed.
+
+## 2026-12-06 — Structuring agent ownership
+
+44. **Structuring agent ownership moves from Saket to Nikhil (6 Dec 2026).** Reason: Saket carried
+    four agents plus the LLM layer. Week 1 deliverables unchanged. Saket writes a short handover
+    note (inputs from Policy, binding-constraint rule, open questions). Structuring is
+    deterministic and built in Week 3. Fallback owner: Sathwik (owns `emi_amort` and
+    `max_principal_for_emi`).
