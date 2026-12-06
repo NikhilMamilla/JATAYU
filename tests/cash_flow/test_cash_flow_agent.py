@@ -142,7 +142,18 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
         "DSCR": ("OK", Decimal("3.3333"), None),
     }
     (dscr,) = [m for m in out.metrics if m.code == "DSCR"]
-    assert (dscr.period.label, len(dscr.input_ev_ids)) == ("FY2025-26", 3)  # R-SW-05
+    assert dscr.period.label == "FY2025-26"
+    # DSCR cites the evidence of every input the statements carry: 3 of 4 until the generator
+    # batch (W2-SW-12) adds the F id for current maturities (R-SW-05), 4 of 4 after it
+    (fs,) = _BUILDERS["A_clean"](1)[0].financial_statements
+    inputs = (
+        "profit_after_tax_paise",
+        "depreciation_paise",
+        "finance_cost_paise",
+        "current_maturities_ltd_paise",
+    )
+    cited = {fs.field_ev_ids[name] for name in inputs if name in fs.field_ev_ids}
+    assert set(dscr.input_ev_ids) == cited and len(cited) >= 3
 
 
 def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
