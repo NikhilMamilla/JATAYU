@@ -496,3 +496,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       acceptance test gains: a case with no applicant bank statement ends INCONCLUSIVE or
       blocked and never reaches `AWAITING_APPROVAL`. Rishith's W2-RS-03 gains: "Fraud done"
       means the ratio exists and the run is `AWAITING_APPROVAL`.
+    - **n. W2-RS-08 decided on 6 Dec.** Q1 (P12): `min_scored_weight_pct` 70 to 80, scorecard
+      version 1.1.0. Condition: a test that scenarios A and C score with all factors present.
+      Rishith's PR lands by Tue 8 Dec, before `load_scorecard()` pins `SCORECARD_V1_HASH`
+      (W2-NK-03b). Q2 (R-RS-02): an EXACT cycle gives CRITICAL (grade cap E, and `E-DEC-002`
+      refuses scenario B); a POSSIBLE match is at most MEDIUM and never caps the grade. Sathwik
+      implements it in the Fraud agent (W2-SW-07).

@@ -251,6 +251,10 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 (c) `history_months` = months of credit history in the bureau report as the scorecard reads it (thin file: under 6 months). Rishith's definition governs.
 Fraud ratio rule ("Fraud finished this run") accepted. The real Intake agent's acceptance test (W2-HK-06) gains: a case with no applicant bank statement ends INCONCLUSIVE or blocked and never reaches `AWAITING_APPROVAL`. Rishith's W2-RS-03 gains: "Fraud done" means the ratio exists and the run is `AWAITING_APPROVAL`.
 
+**W2-RS-08 DECIDED (6 Dec 2026).**
+- **Q1 (P12):** `min_scored_weight_pct` goes from 70 to 80; scorecard version 1.1.0. Condition: a test that scenarios A and C score with all factors present. Rishith's PR lands by Tue 8 Dec, before `load_scorecard()` pins `SCORECARD_V1_HASH` (W2-NK-03b).
+- **Q2 (R-RS-02):** an EXACT cycle gives CRITICAL (grade cap E, and `E-DEC-002` refuses scenario B). A POSSIBLE match is at most MEDIUM and never caps the grade. Sathwik implements it in the Fraud agent (W2-SW-07).
+
 **POL-RSK-001 trace closed (Nikhil, PR #81):** `RISK_GRADE_AVAILABLE` is a BOOL (`get_risk_assessment` is not None). It is False with no assessment, so the HARD rule FAILs, which is correct. Real bug: an INCONCLUSIVE grade counts as available. Saket fixes it in `case_facts.py`.
 
 **"Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik confirms that Fraud always writes it.
