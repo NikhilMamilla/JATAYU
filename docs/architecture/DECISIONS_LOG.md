@@ -372,7 +372,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     replaces every finding of an agent, because it is a bigger change and a crash mid-batch would
     drop findings.
 
-43. **Known limitation: all 12 objection codes are exempt from `ev_ids`.** The `Objection`
+43. **Known limitation: all 13 objection codes are exempt from `ev_ids`.** The `Objection`
     validator uses the whole `OBJECTION_CODES` set as the "no `ev_ids` needed" set, so every
     code is currently exempt, although `challenger_design.md` says most `CHK_*` objections must
     cite evidence. Accepted for contracts v1.0 because: the checklist is deterministic code that
@@ -391,3 +391,24 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     note (inputs from Policy, binding-constraint rule, open questions). Structuring is
     deterministic and built in Week 3. Fallback owner: Sathwik (owns `emi_amort` and
     `max_principal_for_emi`).
+
+## 2026-12-07 — Week 2 team setup (BOARD.md section 8)
+
+45. **Week 2 decisions D-8.1 to D-8.9, recorded from `docs/team/BOARD.md` section 8 (the detail
+    lives there; if a decision changes, section 8 is edited in the same PR).** Written by Claude
+    on Nikhil's delegation (6 Dec 2026); Nikhil may overrule any of them here.
+    - **D-8.1:** the Week 2 gate is split. G2a "spine" Fri 11 Dec 22:00 (tag `week2-done`);
+      G2b "tail" Tue 15 Dec 18:00 (tag `week2-tail-done`, one extra promotion to `main`).
+    - **D-8.2 to D-8.8:** reassignments and moves. Nikhil: NK-04 to Saket (W2-SK-10), NK-07 to
+      Saket (W3-SK-04), chaos suite to Sathwik (W3-SW-02), NK-08/09/10 to Weeks 3-4, owners
+      register their own agents. Hansika: GST-3B and financial-statements parsers to Sathwik
+      (W3-SW-01), KYC/Udyam/bureau/loan-application parsers to Rishith (W3-RS-07). Saket and
+      Rishith: rows moved to Week 3 as listed. Structuring stays with Nikhil in Week 3
+      (fallback Sathwik if Nikhil is more than 1 day behind on Wed 16 Dec).
+    - **D-8.9:** conditional list, built only if capacity remains: GST-1/ITR parsers and
+      reconciliations (Wed 16 Dec), real per-agent timeout, extra bank layouts, OCR and
+      store-backed login lockout (all Mon 21 Dec), realistic narrations (Thu 17 Dec), red-team
+      corpus review (hardening window). Anything not built by its date is removed from the deck
+      and README as a claim and listed as a known limitation.
+    Entry 43 corrected in the same PR: the objection-code count is 13, not 12
+    (`CHK_CAM_INSUFFICIENT_EVIDENCE` was added in contracts 0.2.6).
