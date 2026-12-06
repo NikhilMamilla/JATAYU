@@ -397,3 +397,27 @@ Risks:
 - Saket's real objections (W2-SK-03, Wed) are needed for the decision screen; fallback is the dev-service cases A, B, C.
 Not verified:
 - Nothing on W2-RS-02 is built or run yet. Browser checks: not run this week.
+
+### Rishith, Sun 6 Dec 2026 22:16 IST
+Done:
+- W2-RS-02 built ahead of plan on branch `feat/rishith-credit-risk-agent` (commits `a462fb8`, `0e11920`; PR to integration opened by me after this block). Real agent, `IS_STUB = False`: fact table, identity checks (`KYC_MATCH`, `UDYAM_VALID`), pinned scorecard, `RiskAssessment` and findings through `ctx.out`; no LLM. Status IN_REVIEW once the PR is open.
+Evidence:
+- `make check`: exit 0; `Success: no issues found in 168 source files`; `Contracts: 5 kept, 0 broken.`; `2197 passed, 4 xfailed in 88.08s`. Web: `Test Files 9 passed (9)`, `Tests 59 passed (59)`.
+- Acceptance with labelled test input (T-CR-12..14): A grades A with zero fraud counts; C gives exactly A's facts; an injected CRITICAL or HIGH fraud finding caps at E or D and is cited in the cap; missing fraud output gives INCONCLUSIVE (T-CR-16); hash mismatch and invalid scorecard fail closed and write nothing (T-CR-18, 19); same inputs in any order give the same records (T-CR-27); the package imports no LLM, store, ingestion, orchestrator or API module (T-CR-11).
+- R4 rerun (`spikes/rishith/r4_scorecard_sanity.py`, hash `83aef9d3e0fd36a7...`): all 18 profiles reproduce their Week 1 grades (A 3, B 3, C 3, D 3, E 4, INCONCLUSIVE 2).
+- Real store, scenarios exactly as generated (T-CR-40..43): every record accepted; A and C INCONCLUSIVE; B has no identity documents; rerun writes identical records; audit chain verifies. The orchestrator scenario tests still reach AWAITING_APPROVAL with the real agent registered.
+In progress:
+- Nothing. Next is W2-RS-08 (decisions, Wed 9) and W2-RS-03 (decision screen, Thu 10).
+Blocked:
+- No real grade for any scenario until (1) the worker wires the scorecard, (2) the real Cash-Flow and Fraud agents write their metrics, (3) the generator fixes below land. Each has a fallback in the tests, labelled.
+Next:
+- W2-RS-08 Wed 9; W2-RS-03 Thu 10 to Fri 11; W2-RS-06 deck Fri 11.
+Requests:
+- To Nikhil (wiring, part of W2-NK-06): at worker start, register `make_run_from_text(<config/scoring/scorecard_v1.yaml text>, pinned_hash=SCORECARD_V1_HASH)` from `saakshya.agents.credit_risk.agent` for CREDIT_RISK. Until then the default `run` writes the identity facts only, no `RiskAssessment`, and reports `SCORECARD_NOT_WIRED`.
+- To Nikhil (generator, W2-NK-10 or Week 3): the scenarios' bureau report has `report_kind` UNKNOWN and no `history_months` (so no scenario is ever the applicant's report); the loan application cites no evidence for `applicant_name`, `pan`, `gstin`, `date_of_commencement` (so `KYC_MATCH` cannot be shown); the Udyam number `UDYAM-SYN-0001` fails the portal format (so every scenario raises `UDYAM_INVALID`, `FORMAT`); the GSTIN state code `00` is not a real state code (listed, not decisive). The agent reports all of these honestly; it repairs none.
+- To Saket: `case_facts.py` sets `RISK_GRADE_AVAILABLE` true whenever a `RiskAssessment` exists, including grade INCONCLUSIVE. The design (CCR-004 item 3) expects INCONCLUSIVE to block. Please check the grade too.
+- To Nikhil and Sathwik: confirm "Fraud finished this run" = the Fraud agent's RANGE `BANK_TO_GST_RATIO` metric exists for the run (A6).
+Risks:
+- The demo grade depends on three other owners' items above; if the generator fixes slip to Week 3, the Week 2 demo shows INCONCLUSIVE for A, which is correct but not the intended story.
+Not verified:
+- Date-of-incorporation comparison: PLANNED, not built. The agent has not run under the real worker (G2b, W2-RS-05). Browser checks: not run.
