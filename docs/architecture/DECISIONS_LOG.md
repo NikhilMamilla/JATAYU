@@ -412,3 +412,6 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       and README as a claim and listed as a known limitation.
     Entry 43 corrected in the same PR: the objection-code count is 13, not 12
     (`CHK_CAM_INSUFFICIENT_EVIDENCE` was added in contracts 0.2.6).
+
+46. **D-R1 (6 Dec): R-SW-01 answered in `BOARD.md` section 7.1:** `PERIOD_GAP`/`MISSING_FILING` split,
+    `BANK_TO_GST_RATIO` on raw credits, `T-A69-01` flipped by removing only the xfail marker.
