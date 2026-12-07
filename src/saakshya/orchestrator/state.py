@@ -15,7 +15,7 @@ from typing import TypedDict
 
 from saakshya.contracts.agent_io import AgentError
 from saakshya.contracts.ids import CaseId, RunId
-from saakshya.orchestrator.loop import Recheck
+from saakshya.orchestrator.loop import Challenge, Recheck
 
 
 class AgentStepResult(TypedDict):
@@ -42,6 +42,12 @@ class GraphState(TypedDict, total=False):
     """Fraud re-routes done so far (each is one Cash-Flow recheck then one Fraud run)."""
     recheck: Recheck | None
     """Fraud's latest REQUEST_RECHECK from its last run, or None."""
-    pending_messages: tuple[str, ...]
-    """Requests left unanswered because the re-route limit was reached."""
+    challenger_rounds: int
+    """Challenger runs so far."""
+    challenge: Challenge | None
+    """The Challenger's latest objection to an answering agent, or None."""
+    pending_recheck: tuple[str, ...]
+    """Fraud's request left unanswered because the re-route limit was reached."""
+    pending_challenge: tuple[str, ...]
+    """The Challenger's objection left unanswered because the round limit was reached."""
     terminal_node: str

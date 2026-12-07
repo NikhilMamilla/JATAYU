@@ -75,7 +75,21 @@ are not graph nodes in this build."""
 
 RECHECK_NODE = Node("cash_flow_recheck", AgentName.CASH_FLOW)
 """Cash-Flow run again on Fraud's REQUEST_RECHECK (decision 47 c); it is followed by Fraud."""
+RECURSION_LIMIT = 60
+"""`config/app.yaml` `graph.recursion_limit`. The worst case (every limit reached) is 21 steps."""
 NODE_FRAUD = "fraud"
+NODE_CHALLENGER = "challenger"
+NODE_CAM_WRITER = "cam_writer"
+ANSWER_NODE: dict[AgentName, str] = {
+    AgentName.CASH_FLOW: "cash_flow",
+    AgentName.FRAUD: NODE_FRAUD,
+    AgentName.CREDIT_RISK: "credit_risk",
+    AgentName.POLICY: "policy_pass1",
+    AgentName.STRUCTURING: "structuring",
+}
+"""Where the run goes back to when the Challenger objects to an agent: the first node of that
+agent, and every node after it runs again (decision 47 a2: a re-route re-runs Credit Risk,
+Policy and Structuring)."""
 NODE_RUN_FAILED = "run_failed"
 NODE_HUMAN_GATE = "human_gate"
 
@@ -107,6 +121,12 @@ def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
     """What the graph tells an agent beyond the case: the Policy stage, or the recheck."""
     if node.stage is not None:
         return {loop.STAGE_KEY: node.stage.value}
+    if node.name == NODE_CHALLENGER:
+        statuses = {
+            AgentName(agent): AgentStatus(result["status"])
+            for agent, result in state.get("agent_status", {}).items()
+        }
+        return {loop.AGENT_STATUSES_KEY: loop.agent_statuses_ref(statuses)}
     if node.name == RECHECK_NODE.name:
         recheck = state.get("recheck")
         assert recheck is not None  # only reached through the "recheck" routing branch
@@ -182,8 +202,18 @@ def _make_agent_node(
             recheck = loop.pick_recheck(output.messages)
             update["recheck"] = recheck
             # A request past the limit is not answered: it stays visible as pending.
-            update["pending_messages"] = (
+            update["pending_recheck"] = (
                 (recheck.msg_id,) if recheck is not None and not loop.may_reroute(reroutes) else ()
+            )
+        elif node.name == NODE_CHALLENGER:
+            rounds = state.get("challenger_rounds", 0) + 1
+            challenge = loop.pick_challenge(output.messages)
+            update["challenger_rounds"] = rounds
+            update["challenge"] = challenge
+            update["pending_challenge"] = (
+                (challenge.msg_id,)
+                if challenge is not None and not loop.may_run_challenger_again(rounds)
+                else ()
             )
         return update
 
@@ -223,6 +253,22 @@ def _route_after_fraud(next_node: str) -> Callable[[GraphState], str]:
             return NODE_RUN_FAILED
         if state.get("recheck") is not None and loop.may_reroute(state.get("reroutes", 0)):
             return RECHECK_NODE.name
+        return next_node
+
+    return _route
+
+
+def _route_after_challenger(next_node: str) -> Callable[[GraphState], str]:
+    """Typed state only: a failure, else the answering agent while Challenger rounds are left."""
+
+    def _route(state: GraphState) -> str:
+        if state.get("failed_agent"):
+            return NODE_RUN_FAILED
+        challenge = state.get("challenge")
+        if challenge is not None and loop.may_run_challenger_again(
+            state.get("challenger_rounds", 0)
+        ):
+            return ANSWER_NODE[challenge.target]
         return next_node
 
     return _route
@@ -290,6 +336,17 @@ def build_graph(
                     nxt.name: nxt.name,
                     RECHECK_NODE.name: RECHECK_NODE.name,
                     NODE_RUN_FAILED: NODE_RUN_FAILED,
+                },
+            )
+            continue
+        if current.name == NODE_CHALLENGER:
+            builder.add_conditional_edges(
+                current.name,
+                _route_after_challenger(nxt.name),
+                {
+                    nxt.name: nxt.name,
+                    NODE_RUN_FAILED: NODE_RUN_FAILED,
+                    **{name: name for name in ANSWER_NODE.values()},
                 },
             )
             continue
@@ -362,9 +419,12 @@ def run_once(
         "failed_agent": None,
         "reroutes": 0,
         "recheck": None,
-        "pending_messages": (),
+        "challenger_rounds": 0,
+        "challenge": None,
+        "pending_recheck": (),
+        "pending_challenge": (),
     }
-    final = cast(GraphState, graph.invoke(initial))
+    final = cast(GraphState, graph.invoke(initial, {"recursion_limit": RECURSION_LIMIT}))
     case = lifecycle.get_status(conn, case_id)
     assert case is not None
     errors = tuple(
@@ -377,8 +437,11 @@ def run_once(
         status=case.status,
         current_node=final.get("terminal_node", NODES[0].name),
         reroute_counts={AgentName.FRAUD: final["reroutes"]} if final.get("reroutes") else {},
-        challenger_rounds=0,
-        pending_messages=tuple(final.get("pending_messages", ())),
+        challenger_rounds=final.get("challenger_rounds", 0),
+        pending_messages=(
+            *final.get("pending_recheck", ()),
+            *final.get("pending_challenge", ()),
+        ),
         policy_hash=policy_hash,
         errors=errors,
     )

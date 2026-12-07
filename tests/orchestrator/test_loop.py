@@ -123,3 +123,47 @@ def test_a_challenger_round_is_allowed_only_below_the_limit(done: int, may: bool
 def test_limits_can_be_overridden() -> None:
     assert loop.may_reroute(2, limit=3) and not loop.may_reroute(3, limit=3)
     assert loop.may_run_challenger_again(2, limit=3)
+
+
+def challenge(
+    msg_id: str = "MSG-C1",
+    *,
+    to: AgentName = AgentName.FRAUD,
+    frm: AgentName = AgentName.CHALLENGER,
+    kind: MessageKind = MessageKind.OBJECTION,
+) -> AgentMessage:
+    return message(msg_id, frm=frm, to=to, kind=kind, ev_ids=())
+
+
+def test_pick_challenge_takes_a_challenger_objection_to_an_agent_that_can_answer() -> None:
+    assert loop.pick_challenge((challenge(to=AgentName.CREDIT_RISK),)) == loop.Challenge(
+        msg_id="MSG-C1", target=AgentName.CREDIT_RISK
+    )
+
+
+def test_pick_challenge_takes_the_last_one() -> None:
+    found = loop.pick_challenge((challenge("MSG-C1"), challenge("MSG-C2", to=AgentName.POLICY)))
+    assert found == loop.Challenge(msg_id="MSG-C2", target=AgentName.POLICY)
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        challenge(kind=MessageKind.FINDING),
+        challenge(frm=AgentName.FRAUD),
+        challenge(to=AgentName.INTAKE),
+        challenge(to=AgentName.CHALLENGER),
+        challenge(to=AgentName.CAM_WRITER),
+        challenge(to=AgentName.ORCHESTRATOR),
+    ],
+    ids=["finding", "not-from-challenger", "intake", "itself", "cam-writer", "orchestrator"],
+)
+def test_pick_challenge_ignores_every_other_message(other: AgentMessage) -> None:
+    assert loop.pick_challenge((other,)) is None
+
+
+def test_recursion_limit_equals_config_app_yaml() -> None:
+    from saakshya.orchestrator import graph
+
+    cfg = yaml.safe_load((Path(__file__).parents[2] / "config" / "app.yaml").read_text("utf-8"))
+    assert cfg["graph"]["recursion_limit"] == graph.RECURSION_LIMIT

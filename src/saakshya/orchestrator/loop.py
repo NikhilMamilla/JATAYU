@@ -72,3 +72,37 @@ def may_reroute(done: int, limit: int = MAX_REROUTES_TO_FRAUD) -> bool:
 def may_run_challenger_again(done: int, limit: int = MAX_CHALLENGER_ROUNDS) -> bool:
     """True while fewer than ``limit`` Challenger rounds have run."""
     return done < limit
+
+
+ANSWERING_AGENTS: Final = frozenset(
+    {
+        AgentName.CASH_FLOW,
+        AgentName.FRAUD,
+        AgentName.CREDIT_RISK,
+        AgentName.POLICY,
+        AgentName.STRUCTURING,
+    }
+)
+"""Agents a Challenger objection can be sent back to. Intake, the CAM Writer and the Challenger
+itself are not re-run for an objection."""
+
+
+@dataclass(frozen=True, slots=True)
+class Challenge:
+    """The Challenger's request that ``target`` answers an objection; the run goes back to it."""
+
+    msg_id: str
+    target: AgentName
+
+
+def pick_challenge(messages: Iterable[AgentMessage]) -> Challenge | None:
+    """The last ``OBJECTION`` message from the Challenger to an answering agent, or None."""
+    found: Challenge | None = None
+    for msg in messages:
+        if (
+            msg.kind == MessageKind.OBJECTION
+            and msg.frm == AgentName.CHALLENGER
+            and msg.to in ANSWERING_AGENTS
+        ):
+            found = Challenge(msg_id=msg.msg_id, target=msg.to)
+    return found
