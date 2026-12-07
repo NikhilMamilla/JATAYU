@@ -332,3 +332,11 @@ Checked, no error:
 Blocked:
 - #99: no review from Rishith yet, so its one merge of `integration` waits.
 - T-FRA-21 and the real loop wait for #107 to merge.
+
+### Sathwik, Mon 7 Dec 2026 16:32 IST (plan: W2-SW-03 rest, `TOTAL_INFLOW_ADJ` on re-check)
+Row: W2-SW-03, the part left open: "handles `REQUEST_RECHECK`". #107 merged the graph side (`inputs_ref` keys `recheck_message_id` and `recheck_ev_ids`, R-SW-04) and `integration` is green again at 60d233a (#117). Branch `feat/sathwik-recheck-inflow-adj` from `integration`. Estimate 0.5 day, three parts:
+1. Cash-Flow reads the two keys and writes one RANGE `TOTAL_INFLOW_ADJ` (applicant window, `cashflow.total_inflow_adjusted`, finance design 2.8). It cites the business credits that stay and the statements. A message id is not an evidence id in the contract, so it is not cited. An unknown id, a debit or only one of the two keys makes the metric INCONCLUSIVE (`MISSING_INPUT`) with an `AgentError` `RECHECK_BAD_EVIDENCE`, and the agent INCONCLUSIVE: never skipped. No key: nothing changes (84 and 30 metrics as now). Tests T-CFA-18..20, hand values.
+2. Through the real graph: Nikhil's real-Fraud loop case writes exactly one `TOTAL_INFLOW_ADJ` equal to the hand value, with 0 `RECORD_REPLACED`; a replay writes nothing; a second, larger re-check set replaces it (exactly one `RECORD_REPLACED`, store rule). Tests T-CFA-21..22.
+3. Docs: cash-flow design (step 12, section 7, section 9), finance STATUS.md, the metric handover row, the board cell.
+
+Out of this row: Fraud reading `TOTAL_INFLOW_ADJ` (`params.adjusted`, the "already applied" set, recon note 8.6). That is the Fraud agent, which #127 changes, so it follows after #127 merges.
