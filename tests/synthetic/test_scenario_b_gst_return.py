@@ -1,0 +1,81 @@
+"""W2-SW-13: scenario B as generated carries one quarterly GSTR-3B for its statement quarter, so
+the Fraud re-check loop fires on B with no hand-added return (the loop itself: T-FRA-51).
+
+Written exception to "do not edit the generator" (board W2-SW-13, Nikhil, 7 Dec 2026): a new
+document and its evidence rows only; nothing of B's statements moves; B-single, A and C unchanged.
+
+Hand values: taxable 20,000,000 + CGST 1,800,000 + SGST 1,800,000 = invoice value 23,600,000
+paise. A's credits on B are 29,002,022 (the cycle's 5,000,000 included): 1863 bp above GST, OUTSIDE
+the 1000 bp tolerance; without the cycle's credit 24,002,022, 167 bp, within.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+from synthetic.generator.version import GENERATOR_VERSION
+from synthetic.labels import ScenarioLabel
+from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
+
+from saakshya.contracts.enums import DocType
+from saakshya.contracts.ids import parse_ev_id
+
+LABEL_B = Path(__file__).resolve().parents[2] / "synthetic" / "labels" / "B_circular_1.json"
+GST_DOC = "SYN-CASE-B_circular-0001-DOC-GST"
+BANK_DOCS = [f"SYN-CASE-B_circular-0001-DOC-BANK-{x}" for x in "ABC"]
+
+
+def test_b_has_one_filed_quarterly_return_for_its_statement_quarter() -> None:
+    bundle, _ = build_scenario_b(1)
+    (gst,) = bundle.gst_returns
+    applicant = bundle.bank_statements[0]
+    assert (gst.period.kind, gst.period.label) == ("QUARTER", "FY2025-26-Q1")
+    assert (gst.period.start, gst.period.end) == (date(2025, 4, 1), date(2025, 6, 30))
+    assert (gst.period.start, gst.period.end) == (applicant.period_start, applicant.period_end)
+    assert (gst.form, gst.filing_frequency, gst.filing_status) == ("GSTR3B", "QUARTERLY", "FILED")
+    assert (gst.taxable_outward_paise, gst.igst_paise, gst.cgst_paise, gst.sgst_paise) == (
+        20_000_000,
+        0,
+        1_800_000,
+        1_800_000,
+    )
+    credits = sum(t.amount_paise for t in applicant.transactions if t.direction == "CR")
+    assert credits == 29_002_022  # 1863 bp above the 23,600,000 invoice value
+    # its own document, last in the bundle, and every field cites an F row of that document
+    assert [d.doc_id for d in bundle.documents] == [*BANK_DOCS, GST_DOC]
+    doc = bundle.documents[-1]
+    assert doc.doc_type is DocType.GST_RETURN_3B
+    rows = {e.ev_id: e for e in bundle.evidence}
+    assert sorted(gst.field_ev_ids) == [
+        "cgst_paise",
+        "igst_paise",
+        "sgst_paise",
+        "taxable_outward_paise",
+    ]
+    for ev_id in gst.field_ev_ids.values():
+        assert rows[ev_id].doc_id == doc.doc_id and parse_ev_id(ev_id).kind == "F"
+
+
+def test_nothing_of_bs_statements_moved() -> None:
+    bundle, label = build_scenario_b(1)
+    committed = ScenarioLabel.model_validate_json(LABEL_B.read_text(encoding="utf-8"))
+    # the committed label (generator 0.2.0) still names the same cycle rows, ids and amounts
+    assert label.planted_defects == committed.planted_defects
+    assert label.expected_findings == committed.expected_findings
+    assert label.expected_outcome == committed.expected_outcome == "BLOCKED"
+    # every evidence row is a statement's, except the new return's own
+    assert {e.doc_id for e in bundle.evidence} == {*BANK_DOCS, GST_DOC}
+
+
+def test_b_single_a_and_c_get_no_new_return() -> None:
+    single, label = build_scenario_b(1, include_related_statements=False)
+    assert single.gst_returns == [] and label.expected_outcome == "MULTIHOP_NOT_ASSESSABLE"
+    for build in (build_scenario_a, build_scenario_c):
+        (gst,) = build(1)[0].gst_returns  # their one FY return, as before
+        assert gst.period.kind == "FY"
+
+
+def test_generator_version_is_bumped() -> None:
+    assert GENERATOR_VERSION == "0.3.0"
+    assert build_scenario_b(1)[0].generator_version == GENERATOR_VERSION

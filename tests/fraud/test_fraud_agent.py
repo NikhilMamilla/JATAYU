@@ -176,7 +176,8 @@ def test_t_fra_05_statement_without_gst_still_writes_the_ratio(conn: sqlite3.Con
 def test_t_fra_07_every_scenario_writes_one_ratio_and_a_replay_writes_nothing() -> None:
     expected = {
         "A_clean": (MetricStatus.OK, Decimal("1.0169"), None),
-        "B_circular": (MetricStatus.INCONCLUSIVE, None, "INSUFFICIENT_PERIOD"),
+        # W2-SW-13 (generator 0.3.0): B has its quarterly return; 29,002,022 / 23,600,000
+        "B_circular": (MetricStatus.OK, Decimal("1.2289"), None),
         "B_circular_single_account": (MetricStatus.INCONCLUSIVE, None, "INSUFFICIENT_PERIOD"),
         "C_hidden_instruction": (MetricStatus.OK, Decimal("1.0169"), None),
     }

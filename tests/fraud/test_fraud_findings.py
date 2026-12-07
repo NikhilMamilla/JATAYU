@@ -94,9 +94,10 @@ def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
     case_id, label = _graph_run(conn, related=True)
     defect = label.planted_defects[0]
     found = {f.code: f for f in _fraud(conn, case_id)}
-    # B has no GST return: one MISSING_FILING over its three bank months; no POSSIBLE link
-    # between B and C, which each have their own statement (known different parties)
-    assert sorted(found) == ["CIRCULAR_TRADING", "MISSING_FILING"]
+    # B has its quarterly GST return since W2-SW-13 (generator 0.3.0; before: one MISSING_FILING
+    # over its three bank months): bank above GST. No POSSIBLE link between B and C, which each
+    # have their own statement (known different parties)
+    assert sorted(found) == ["CIRCULAR_TRADING", "GST_BANK_MISMATCH"]
     cycle = found["CIRCULAR_TRADING"]
     assert (cycle.severity, cycle.basis, cycle.status) == (
         Severity.CRITICAL,  # decision Q2: an EXACT cycle, whatever its size
@@ -108,12 +109,20 @@ def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
     assert set(cycle.ev_ids) == set(defect.ev_ids)
     assert all(parse_ev_id(e).kind == "T" for e in cycle.ev_ids)
     assert cycle.params["match_level"] == "EXACT" and cycle.params["cycle_len"] == 3
-    filing = found["MISSING_FILING"]
-    assert (filing.basis, filing.params["form"], filing.params["period_label"]) == (
-        FactBasis.MISSING,
-        "GSTR3B",
-        "2025-04-01..2025-06-30",
+    # 29,002,022 against 23,600,000: 1863 bp, beyond 1000 but within 2 x 1000 (MEDIUM), one
+    # level higher because the cycle's credit into A is in the window: HIGH
+    mismatch = found["GST_BANK_MISMATCH"]
+    assert (mismatch.severity, mismatch.basis, mismatch.status) == (
+        Severity.HIGH,
+        FactBasis.RISK_INDICATOR,
+        ObjectionStatus.OPEN,
     )
+    assert {k: mismatch.params[k] for k in ("period_label", "gst_paise", "bank_paise")} == {
+        "period_label": "FY2025-26-Q1",
+        "gst_paise": 23_600_000,
+        "bank_paise": 29_002_022,
+    }
+    assert (mismatch.params["ratio_bp"], mismatch.params["direction"]) == (1863, "BANK_ABOVE_GST")
 
 
 @pytest.mark.xfail(

@@ -509,3 +509,32 @@ Row W2-SW-13 (P0, 0.5 day, due Mon 14 Dec; needed for G2b on Tue 15 Dec). It is 
   - B-single, A and C unchanged;
   - the loop through the real graph: 1 or 2 re-checks, ends at `AWAITING_APPROVAL`.
 - Then every B golden re-checked and listed value by value.
+
+### Sathwik, Mon 7 Dec 2026 21:41 IST (W2-SW-13 built: scenario B's quarterly GST return)
+Built on `feat/sathwik-b-quarterly-gst` as planned at 21:26, tests first.
+- Generator 0.3.0. B gets one FILED quarterly GSTR-3B for FY2025-26-Q1: taxable 20,000,000, CGST 1,800,000, SGST 1,800,000. It comes with its own document `...-DOC-GST` and 4 F evidence rows, and is added after the three statements with no RNG draw. A new helper `quarter_period` sits in `synthetic/generator/periods.py`.
+- **Nothing moved.** I generated all four scenarios with the old generator (`integration`, a temporary worktree, removed after) and the new one, and diffed them field by field:
+  - B gains 1 document, 4 evidence rows and 1 return, appended after the old rows, which are unchanged; its statements are identical;
+  - A, C and B-single are identical;
+  - both labels are identical except `generator_version` (labels not edited; Nikhil moves that line in review).
+  - Dry run on A, B, B-single and C: 0 mismatches.
+- On B as generated, through the real graph (T-FRA-51):
+  - the ratio is OK 1.2289 (was INCONCLUSIVE `INSUFFICIENT_PERIOD`);
+  - `GST_BANK_MISMATCH` HIGH: 29,002,022 against 23,600,000, 1863 bp, `BANK_ABOVE_GST` (was `MISSING_FILING`);
+  - one `REQUEST_RECHECK` naming only the cycle's credit into A; `TOTAL_INFLOW_ADJ` 24,002,022 (PARTIAL, three months);
+  - the run ends at `AWAITING_APPROVAL`; `CIRCULAR_TRADING` stays CRITICAL.
+- B goldens re-checked:
+  - tests/synthetic pass (4 new tests);
+  - the T-CFA B values do not move (Cash-Flow reads no GST);
+  - recon goldens pass;
+  - Nikhil's `test_graph_real_recheck_b.py` passes unchanged (it replaces B's returns with its own);
+  - T-FRA-21 is still a strict xfail;
+  - the policy, API and orchestrator scenario tests pass.
+- Two of my goldens moved, both with the exact new values:
+  - T-FRA-07 B ratio: INCONCLUSIVE `INSUFFICIENT_PERIOD` to OK 1.2289;
+  - T-FRA-20 B findings: `MISSING_FILING` to `GST_BANK_MISMATCH` HIGH 1863 bp.
+- Evidence (Docker): ruff, format, mypy, 5 of 5 contracts; `pytest` 2960 passed, 5 xfailed; Fraud agent and `kernel/recon` 100 % line and branch.
+- Questions for Nikhil in the PR:
+  - should B-single get the same return? Today it has none, and its outcome is unchanged;
+  - #139 also takes 0.3.0, so whichever merges second moves to 0.4.0.
+- With the Fraud read-back merged as well, B's mismatch stands, because the metric is PARTIAL. It then carries `adjusted=true`, adjusted bank 24,002,022 and 167 bp.
