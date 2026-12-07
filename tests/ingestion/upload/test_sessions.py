@@ -10,6 +10,7 @@ import pytest
 import yaml
 from tests.ingestion.upload.fakes import (
     MemoryDirectory,
+    MemoryOriginals,
     MemorySessions,
     MutableClock,
     RecordingAudit,
@@ -33,6 +34,7 @@ def build(**kw: object) -> tuple[UploadService, MemorySessions, MutableClock]:
     service = UploadService(
         sessions=sessions,
         directory=MemoryDirectory(),
+        originals=MemoryOriginals(),
         audit=RecordingAudit(),
         clock=clock,
         **kw,  # type: ignore[arg-type]

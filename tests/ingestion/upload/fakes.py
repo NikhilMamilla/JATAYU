@@ -89,3 +89,39 @@ class RecordingAudit:
         self.records.append(
             AuditRecord(action, case_id, subject_ref, actor_user_id, request_id, error_code)
         )
+
+
+class MemoryOriginals:
+    """An in-memory `OriginalFileStore`: content-addressed, idempotent, with a call log."""
+
+    def __init__(self) -> None:
+        self.files: dict[tuple[str, str], bytes] = {}
+        self.puts = 0
+
+    def put_original(self, case_id: str, data: bytes) -> str:
+        import hashlib
+
+        digest = hashlib.sha256(data).hexdigest()
+        self.puts += 1
+        self.files.setdefault((case_id, digest), data)
+        return digest
+
+    def get_original(self, case_id: str, sha256: str) -> bytes:
+        return self.files[(case_id, sha256)]
+
+
+def in_process_runner(task, data, *, limits, result_model, **_):  # type: ignore[no-untyped-def]
+    """Runs a child task in this process (the same code, without the process), for fast tests."""
+    from dataclasses import asdict
+
+    from saakshya.ingestion.child import tasks
+    from saakshya.ingestion.child.parent import ChildOutcome
+
+    raw = getattr(tasks, task.split(":")[1])(data, {"limits": asdict(limits)})
+    return ChildOutcome(result=result_model.model_validate_json(raw), error_code=None, detail="ok")
+
+
+def failing_runner(*_args, **_kwargs):  # type: ignore[no-untyped-def]
+    from saakshya.ingestion.child.parent import ChildOutcome
+
+    return ChildOutcome(result=None, error_code="E-ING-003", detail="the parser stopped abnormally")

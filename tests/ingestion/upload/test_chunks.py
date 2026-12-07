@@ -10,6 +10,7 @@ from hypothesis import given, settings
 from hypothesis import strategies as st
 from tests.ingestion.upload.fakes import (
     MemoryDirectory,
+    MemoryOriginals,
     MemorySessions,
     MutableClock,
     RecordingAudit,
@@ -34,6 +35,7 @@ def rig(data: bytes, chunk: int = CHUNK):  # type: ignore[no-untyped-def]
     service = UploadService(
         sessions=sessions,
         directory=MemoryDirectory(),
+        originals=MemoryOriginals(),
         audit=RecordingAudit(),
         clock=clock,
         chunk_bytes=chunk,
