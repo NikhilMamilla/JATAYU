@@ -149,7 +149,7 @@ Decision from spike F2: **own bounded DFS** (networkx only as a test oracle).
 - Candidate cycles of length 2 to `graph.cycle_max_len` (5); 6 on the deep check (`graph.cycle_max_len_deep`).
 - Algorithm (F2): for each start node in sorted order, depth-first over sorted neighbours that sort after the start and are not on the path; report when an edge returns to the start. Each cycle is found once, rooted at its smallest node; the order is independent of insertion order.
 - Week-2 optimisation: search only inside strongly connected components of size >= 2 (computed deterministically, Tarjan with sorted adjacency).
-- **Budgets:** `recon.cycle_max_ops` (2,000,000 edge examinations) and `recon.cycle_max_cycles` (10,000). When hit, the cycles found so far are returned with `truncated=True` and a `CYCLE_SEARCH_TRUNCATED` finding (`budget_kind` OPS or CYCLES, `reproducible=true`). The budgets are counted in operations, not seconds, so a replay on any machine gives the same result.
+- **Budgets:** `recon.cycle_max_ops` (2,000,000 edge examinations) and `recon.cycle_max_cycles` (10,000). When hit, the cycles found so far are returned with `truncated=True` and a `CYCLE_SEARCH_TRUNCATED` finding (`budget_kind` OPS or CYCLES, `reproducible=true`). The budgets are counted in operations, not seconds, so a replay on any machine gives the same result. Implementation note (W2-SW-06, 7 Dec 2026): validation (V1 to V5) has a budget of its own of the same size, one operation per transfer examined, so many transfers on one edge cannot run unbounded after the search and the cycles a truncated search found are still validated; `ops_used` reports both. Starting hops are tried in date order over every rotation of the cycle, and a kept trip uses its transfers once (`repeats` counts disjoint trips).
 - **Wall-time guard:** an optional `should_stop()` callable, supplied by the agent from its Clock and `graph.cycle_search_timeout_s` (60), polled every 1024 operations. A time-stopped result is marked `budget_kind="WALL_TIME"`, `reproducible=false`.
 
 ### Validity: when is a cycle suspicious rather than ordinary business?
@@ -162,7 +162,7 @@ A candidate cycle `P1 -> P2 -> ... -> Pk -> P1` is validated by choosing one tra
 A candidate that fails any rule is dropped (ordinary trade networks contain cycles too).
 
 ### Severity and evidence
-- MEDIUM by default; HIGH if the cycle passes through the applicant and its amount >= 1000 bp of turnover; CRITICAL if >= 2500 bp of turnover or the same cycle repeats 3 or more times. A cycle that needs a POSSIBLE party match is capped at MEDIUM.
+- **Decision Q2** (`docs/architecture/scoring/W2-RS-08_scorecard_decisions.md`, R-RS-02; confirmed by Nikhil 7 Dec 2026): a cycle over **EXACT** party keys is **CRITICAL** whatever its size or repeats, so the grade caps at E and scenario B ends BLOCKED. A cycle that needs a POSSIBLE party match is capped at **MEDIUM** (decision A4). The amount bands (HIGH from 1000 bp of turnover, CRITICAL from 2500 bp or 3 repeats) apply only to POSSIBLE matches, which the cap keeps at MEDIUM, and to other fraud signals; they never lower an EXACT cycle. (v1.1 said MEDIUM by default with these bands for every cycle; that gave scenario B HIGH, 1724 bp of the applicant's credits.)
 - `CIRCULAR_TRADING` cites the chosen transaction of every hop first, then the other transactions on the cycle's edges, up to the cap of 60; `params.cycle_party_keys` lists the nodes in cycle order.
 - Tests: T-CYC-01 planted 3-cycle across three statements found; T-CYC-02 single statement -> no search + `MULTIHOP_NOT_ASSESSABLE`; T-CYC-03 amounts 11 % apart -> dropped; T-CYC-04 91 days -> dropped; T-CYC-05 out-of-order dates -> dropped; T-CYC-06 budget hit -> truncated finding, identical on replay; T-CYC-07 oversized graph refused; P-CYC-01 any insertion order -> same cycle list; P-CYC-02 matches networkx / brute force (same set) on random small graphs.
 
@@ -198,6 +198,26 @@ Where the code is more precise than 8.3 and 8.5:
 - **Termination argument.** (1) The orchestrator caps re-routes at `graph.max_reroutes_to_fraud` (2). (2) Independently of the cap, Fraud only emits a new request if its exclusion set is a **strict superset** of the set already applied (read from the current `TOTAL_INFLOW_ADJ` metric). Exclusion sets are subsets of the case's finite set of credits and strictly grow, so the loop cannot run more than (number of credits) times even without the cap; with the cap, at most 2 times. Test T-LOOP-01 runs the agents with a fake orchestrator for 10 rounds and asserts at most 2 re-check messages, and that a repeated identical request is never emitted.
 - Both agents are idempotent (deterministic ids; a replay writes nothing new), report `status` honestly (`ok`, `inconclusive`, `failed`), and never raise through `run`: exceptions become `AgentError`s.
 - LLM: none needed. The optional plain-language explanation of a finding is **skipped in Week 2** (default answer to question 4 of the brief); if added later, numbers come only from placeholders and no finding depends on it.
+
+### W2-SW-07 implementation notes (7 Dec 2026)
+The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it makes that this note did not fix before:
+- **Write order:** messages, then the `SUPERSEDED` versions of withdrawn findings, then findings, and last the RANGE `BANK_TO_GST_RATIO`. A write failing half-way leaves no ratio, and the retry writes the same ids.
+- **Severities not given above:**
+  - `MISSING_FILING`: MEDIUM.
+  - `UNIT_ANOMALY`: LOW (a data slip, and the mismatch is suppressed).
+  - `POSSIBLE_SAME_PARTY`: LOW.
+  - `MULTIHOP_NOT_ASSESSABLE` and `CYCLE_SEARCH_TRUNCATED`: MEDIUM, basis MISSING. Both also go into the output's `missing`, so the run is INCONCLUSIVE, never a clean bill.
+- **`GST_BANK_MISMATCH` params:**
+  - `params.ratio_bp` is the measured gap `diff_bp`, the number compared with `params.tolerance_bp`, and is also given as `params.diff_bp`. Unlike bank / GST, it is defined when the GST side is 0.
+  - `params.adjusted` stays `false` until Cash-Flow writes `TOTAL_INFLOW_ADJ` (R-SW-04).
+- **Re-check "already applied" set:** 8.6 reads it from `TOTAL_INFLOW_ADJ`, which does not exist yet (R-SW-04). Until then it is the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING` and `CIRCULAR_TRADING` findings of the run.
+  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29).
+  - The orchestrator's cap of 2 re-routes still applies.
+- **Integrity summary:** one `AgentMessage` to the Challenger (`kind = FINDING`, `code = INTEGRITY_SUMMARY`). Its text lists Intake's OPEN `HIDDEN_TEXT`, `TAMPER_METADATA` and `BALANCE_BREAK` finding ids, and its `ev_ids` are theirs. `AgentMessage.code` is not a registered code, so this is no contract change; the Challenger owner should confirm the code.
+- **Known account holders:** every account holder with its own statement in the case is a known, different party, and two of them are never a POSSIBLE link (`resolve_parties(known_distinct=...)`). Scenario B's related entities `...-B` and `...-C` are alike by name but each has a statement. In B-single, only A's statement is present, so B and C are just names and the LOW link stands.
+- **Scenario B end to end:** Fraud writes `CIRCULAR_TRADING` CRITICAL with the label's transaction ids (T-FRA-20). "The case ends BLOCKED" (T-FRA-21, strict xfail) needs two things outside Fraud:
+  - an OPEN objection from that finding (the Challenger is a stub);
+  - Credit-Risk registered with its scorecard in the graph. Run by hand on B, it grades INCONCLUSIVE with no cap listed, because B's KYC-based knockout is missing.
 
 ## 8.7 Changes from the draft (1 Dec 2026)
 - Returned payments: the bounce rules are implemented (`narration.is_return`, `kernel/finance/bounces.py`) with the OWN_PAYMENT / RECEIVED_CHEQUE naming, because bank wording "I/W RTN" means the holder's own cheque and "O/W RTN" a deposited cheque (finance design 2.10). The table in 8.2 is updated accordingly: BOUNCE/RETURN is done; EMI, SALARY and GST PAYMENT remain for F4.
