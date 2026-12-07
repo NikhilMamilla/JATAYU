@@ -30,6 +30,9 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from saakshya.agents.credit_risk import agent as credit_risk_agent
+from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
+from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
@@ -38,7 +41,8 @@ from saakshya.contracts.state import CaseState
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
 from saakshya.kernel.policy.schema import PolicyStage
-from saakshya.orchestrator import guarded, loop, registry
+from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
+from saakshya.orchestrator import guarded, loop, registry, scorecard_wiring
 from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
@@ -109,12 +113,17 @@ def _resolve(
     agent: AgentName, policy_bundle: PolicyBundle | None, agents: Mapping[AgentName, AgentFn] | None
 ) -> AgentFn:
     """A caller's override first (scripted agents in tests), then the real Policy agent when a
-    bundle is wired, then the registry."""
+    bundle is wired, then the registry. For Credit Risk the registry is still asked first (so a
+    hook on `registry.resolve`, such as the kill-9 tests' kill point, still fires); only its
+    default `run` is swapped for the agent with the pinned scorecard (decision j)."""
     if agents is not None and agent in agents:
         return agents[agent]
     if agent == AgentName.POLICY and policy_bundle is not None:
         return make_policy_run(policy_bundle)
-    return registry.resolve(agent)
+    resolved = registry.resolve(agent)
+    if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
+        return _credit_risk_run()
+    return resolved
 
 
 def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
@@ -136,6 +145,18 @@ def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
 
 def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
     return agents_timeout_s.get(agent.value, _DEFAULT_AGENT_TIMEOUT_S)
+
+
+def _credit_risk_run() -> AgentFn:
+    """The Credit-Risk agent with the pinned scorecard (decision j, DECISIONS_LOG 47; registered
+    by its owner, Rishith, decision D-8). `start_and_run` already refused to start on a bad
+    scorecard; if the file still cannot be loaded here, the agent fails closed (FAILED,
+    `SCORECARD_INVALID`, nothing written) instead of the node raising."""
+    try:
+        active = scorecard_wiring.load_scorecard()
+    except (ScorecardInvalid, ScorecardHashMismatch):
+        return make_credit_risk_run_from_text("", pinned_hash=SCORECARD_V1_HASH)
+    return make_credit_risk_run_from_text(active.text, pinned_hash=SCORECARD_V1_HASH)
 
 
 def _make_agent_node(
