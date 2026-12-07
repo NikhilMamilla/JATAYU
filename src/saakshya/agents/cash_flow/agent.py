@@ -352,14 +352,17 @@ def _error(code: str, exc: Exception, *, retryable: bool) -> AgentError:
 
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """``AgentFn`` for the Cash-Flow agent (contracts.ports.AgentFn)."""
-    started = ctx.clock.now()
+    started: datetime | None = None
     status = AgentStatus.FAILED
     metrics: tuple[Metric, ...] = ()
     missing: tuple[str, ...] = ()
     errors: tuple[AgentError, ...] = ()
     try:
+        started = ctx.clock.now()  # inside the try: a failing clock must not make run raise
         inputs = read_inputs(ctx.case)
-    except Exception as exc:  # run never raises (design note 6); e.g. a store read failure
+    except (
+        Exception
+    ) as exc:  # run never raises (design note 6); e.g. a store read failure; or the clock
         errors = (_error(ERROR_INTERNAL, exc, retryable=True),)
         return _output(ctx, inp, started, AgentStatus.FAILED, (), (), errors)
     try:
@@ -384,13 +387,18 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
 def _output(
     ctx: AgentContext,
     inp: AgentInput,
-    started: datetime,
+    started: datetime | None,
     status: AgentStatus,
     metrics: tuple[Metric, ...],
     missing: tuple[str, ...],
     errors: tuple[AgentError, ...],
 ) -> AgentOutput:
-    elapsed = (ctx.clock.now() - started) // timedelta(milliseconds=1)
+    elapsed = 0
+    if started is not None:
+        try:
+            elapsed = (ctx.clock.now() - started) // timedelta(milliseconds=1)
+        except Exception:  # a clock failing at the end never hides the run's real outcome
+            elapsed = 0
     return AgentOutput(
         case_id=inp.case_id,
         run_id=inp.run_id,
