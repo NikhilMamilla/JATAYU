@@ -273,3 +273,33 @@ Parts:
    - correct my R-SK-02 note: `MONTH_END_SPIKE_RATIO` is BPS per MONTH (CCR-003), not "RATIO, not defined";
    - STATUS.md, board row, R-SW-09 and R-SW-10;
    - dry run still 0 mismatches. 0.1 day.
+
+### Sathwik, Mon 7 Dec 2026 14:00 IST (W2-SW-10 done, IN_REVIEW)
+Done: W2-SW-10 on `feat/sathwik-inflow-concentration` (#109 has since merged, so the PR goes straight to `integration`), all four parts of the 13:43 plan. Used about 0.5 day, as estimated.
+- Kernel: `cashflow.month_end_spikes` (`MONTH_END_SPIKE_RATIO`, design 2.14) and `cashflow.inflow_concentration` (`INFLOW_CONCENTRATION` v1, new design 2.16, the R-SK-02 definition unchanged).
+- Cash-Flow agent: one MONTH `MONTH_END_SPIKE_RATIO` per month (BPS) and one RANGE `INFLOW_CONCENTRATION` per run. `month_end_last_days` is pinned to `recon.window_dress_last_days` by T-CFA-10.
+- Two changes from the plan:
+  - POL-CON-001 PASS and FAIL are proven on scenario A's real statement with payer names set (T-CFA-17), not on hand-built rows.
+  - Both metrics cite the denominator's rows after the numerator's, so a reviewer can rebuild the fraction. My R-SK-02 note, section 3, now says so.
+- Docs: finance design 2.14 and 2.16, the failure and test-plan tables; R-SK-02 note rows (`MONTH_END_SPIKE_RATIO` is BPS per MONTH, as CCR-003 says) and run counts; STATUS.md; board row W2-SW-10; new R-SW-09 (Nikhil) and R-SW-10 (Saket).
+
+Evidence:
+- `make check`: "All checks passed!", "499 files already formatted", "Success: no issues found in 183 source files", "Contracts: 5 kept, 0 broken.", "2689 passed, 1 xfailed" (the xfail is T-FRA-21, unchanged, waiting for #107).
+- `kernel/finance` and `agents/cash_flow`: 100 % line and branch (1478 statements, 410 branches).
+- Golden values:
+  - T-SPK-01 4500 bp; T-CON-01 0.4000; 2,000,001 / 4,000,000 gives 0.5001.
+  - T-CFA-17 through the real engine and the real rule: 0.4167 PASS, 0.5834 FAIL, A as generated UNKNOWN. Hand values 4,99,94,986 / 11,99,97,070 and 6,99,99,365 / 11,99,97,070.
+- Real graph, seed 1, all four scenarios end in AWAITING_APPROVAL with 0 `RECORD_REPLACED`:
+  - A and C: 87 metrics (Cash-Flow 84); `INFLOW_CONCENTRATION` INCONCLUSIVE `MISSING_INPUT`; `MONTH_END_SPIKE_RATIO` 0 bp OK in all 12 months.
+  - B and B-single: 33 metrics (Cash-Flow 30); `INFLOW_CONCENTRATION` 0.1725 PARTIAL. Hand value: 5,000,000 / 29,002,022 = 0.172401, rounded up. `MONTH_END_SPIKE_RATIO` 0 bp OK in all 3 months.
+  - The hand values were computed from the raw bundle by a separate script, not through the kernel.
+- Dry run (`spikes/sathwik/dryrun/compare.py`, regenerated seed-1 cases): mismatches 0.
+
+In progress: none.
+Blocked: POL-CON-001 on scenario A as generated stays UNKNOWN (WARN) until R-SW-09 (buyer names in the generator, Nikhil) and R-SW-10 (`case_facts.py` reads the metric, Saket). The board's third acceptance item is PARTIAL until then; the assertion is not weakened.
+
+Next: W2-SW-08 (window dressing, related party, reversal pattern); plan first, here.
+
+Requests: R-SW-09 (Nikhil), R-SW-10 (Saket), both new.
+Risks: Once A's credits carry buyer names, A's `INFLOW_CONCENTRATION` gets a value and POL-CON-001 can FAIL if one buyer has more than half. R-SW-09 asks that the top buyer stay below 50 %.
+Not verified: Saket's `case_facts.py` reading of the metric (his file, not changed).

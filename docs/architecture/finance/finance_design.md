@@ -180,10 +180,14 @@ Each credit in an **applicant** account (`holder_role = APPLICANT`) gets exactly
 - **Half-up example (T-ABB-03):** daily balances 1 and 2 paise over 2 days -> 1.5 -> **2 paise**; 1, 1, 2 over 3 days -> 1.33 -> **1 paise**.
 - **Edge rules:** overdraft balances are negative and included as they are; no balance column but an opening balance -> running balance derived from signed amounts (`params.balance_source = DERIVED`); no balance column and no opening balance -> `INCONCLUSIVE`; stated balances inconsistent -> ABB from the stated balances, status OK, `related_finding_ids` = Intake's `BALANCE_BREAK` finding; days not covered by any statement are excluded (never carried across a gap) and the status is `PARTIAL`. With several applicant accounts, the kernel computes ABB per account and combined (sum of the accounts' daily closings over days covered by all of them); the agent writes only the combined value as the run's one RANGE `ABB` metric (A9), never a second RANGE `ABB` per account.
 
-### 2.14 `MONTH_END_SPIKE_RATIO` v1 (code Week 2)
+### 2.14 `MONTH_END_SPIKE_RATIO` v1 (IMPLEMENTED 7 Dec 2026, W2-SW-10, `cashflow.month_end_spikes`)
 - **Definition:** per month, `share_bps(credits in the last window_dress_last_days (3) calendar days, credits in the month)`. Written as a MONTH metric; the Fraud agent decides whether it is window dressing (recon note 8.3).
-- **Failures:** month with zero credits, or whose last 3 days are not covered by a statement -> `INCONCLUSIVE` for that month.
-- **Worked example (T-SPK-01):** June credits Rs 10,00,000, of which 28-30 June Rs 4,50,000 -> **4500 bp**.
+- **Which credits:** all of the month's credits, the same set as that month's `TOTAL_INFLOW` (not only business credits): an own-account transfer or a loan landing on the last day is exactly what window dressing uses. Debits never count.
+- **N:** `recon.window_dress_last_days` in `app.yaml` (3), the one value the Fraud agent's window-dressing check also reads; the Cash-Flow agent's `month_end_last_days` is pinned to it by T-CFA-10. Allowed 1..28. February 2028 (leap year): the last 3 days are 27-29 Feb.
+- **Failures:** month with zero credits -> `INCONCLUSIVE` (`ZERO_DENOMINATOR`); last N days not all covered by a statement -> `INCONCLUSIVE` (`INSUFFICIENT_PERIOD`), never a share of a part-seen tail. A month whose last N days are covered but whose start is not (a statement starting on 15 Jun) gets its value with status `PARTIAL`.
+- **Evidence:** the credits in the last N days (numerator), then the month's other credits (denominator), then the statements' document evidence ids. A 0 bp month still cites its credits and the statement.
+- **Worked example (T-SPK-01):** June credits Rs 10,00,000, of which 28-30 June Rs 4,50,000 -> **4500 bp**. On the agent (T-CFA-14): scenario A's June credit moved to 29 Jun -> **10000 bp**, the other 11 months 0.
+- **Measured (seed 1, real graph):** A and C 12 months, B and B-single 3 months, all 0 bp OK (the generator puts every credit on the 5th).
 
 ### 2.15 Reconciliation ratios (`BANK_TO_GST_RATIO`, `ITR_TO_GST_RATIO`, `FS_TO_GST_RATIO`)
 Written by the Fraud agent; the full rules (period alignment, legitimate gaps, direction, unit anomaly) are in the recon design note (`recon_design.md`, written 1 Dec 2026). The finance side fixes the arithmetic:
@@ -193,6 +197,17 @@ Written by the Fraud agent; the full rules (period alignment, legitimate gaps, d
 - Mismatch size: `abs(left - right) / max(left, right)` in bp, half-even.
 - Bank credits are tax-inclusive, so the GST side used against the bank is the invoice value: taxable + zero-rated + nil/exempt + non-GST outward + IGST + CGST + SGST + cess (whatever the return provides; missing parts are listed in params).
 - **Worked example (T-RCN-01):** bank business credits Rs 1.08 crore; GST taxable Rs 1.00 crore + tax Rs 18 lakh = Rs 1.18 crore. Ratio 108 / 118 = 0.915254 -> **0.9153**. Mismatch = 10 lakh / 1.18 crore = 847.46 bp -> **847 bp**, within the 1000 bp tolerance.
+
+### 2.16 `INFLOW_CONCENTRATION` v1 (IMPLEMENTED 7 Dec 2026, W2-SW-10, `cashflow.inflow_concentration`)
+The definition handed to Saket in `R-SK-02_metric_handover.md` section 3, unchanged:
+- **Definition:** `max over counterparties (business credits from that counterparty) / business credits` over the applicant statement window. Business credits are the `CASH_DEPOSIT_SHARE` base (2.7: not excluded by rules 1-7).
+- **Counterparty:** a node of `kernel.recon.parties.resolve_parties` (EXACT only: the same Intake `party_key` or an identical canonical name). POSSIBLE matches never merge, so the value is a lower bound when one buyer appears under spellings that only POSSIBLE-match; the agent skips the POSSIBLE search here (it cannot change the value). Cash credits and credits that name no counterparty count in the denominator and are never attributed, even when a cash row's narration names something.
+- **Rounding:** RATIO, 4 dp, rounded **up** (exact integer ceiling, no float): 2,000,001 / 4,000,000 -> **0.5001**, so `POL-CON-001` (at most 0.50) FAILs where half-even would show 0.5000 and PASS. The only RATIO rounded up.
+- **Status:** business credits 0 -> `INCONCLUSIVE` (`ZERO_DENOMINATOR`); no business credit attributable -> `INCONCLUSIVE` (`MISSING_INPUT`), never 0; otherwise the window's range status (`coverage_status`). Ties: the smaller node key.
+- **Evidence:** the top counterparty's credits (numerator), then the other business credits (denominator), then the statements' document evidence ids.
+- **Worked example (T-CON-01):** business credits Rs 50,00,000: SHAKTI TEXTILES PVT LTD and M/S SHAKTI TEXTILES (one EXACT node) Rs 20,00,000, MEHTA STEEL WORKS Rs 15,00,000, cash Rs 5,00,000, unnamed Rs 10,00,000 (a loan disbursal of Rs 7,00,000 is not business) -> **0.4000**.
+- **POL-CON-001 through the real policy engine (T-CFA-15, scenario A's real statement with payer names set):** Shakti Apr-Aug, Mehta Sep-Dec: 4,99,94,986 / 11,99,97,070 = 0.416635 -> **0.4167 PASS**; Shakti Apr-Oct: 6,99,99,365 / 11,99,97,070 = 0.583342 -> **0.5834 FAIL**; A as generated -> INCONCLUSIVE, rule UNKNOWN (WARN).
+- **Measured (seed 1, real graph):** A and C INCONCLUSIVE `MISSING_INPUT` (no credit names its payer: request R-SW-09); B and B-single PARTIAL **0.1725** (hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22).
 
 ## 3. Metric catalogue
 | Code | Unit | Quantisation | Period | Writer | Formula id v | Inputs (evidence) |
@@ -205,7 +220,8 @@ Written by the Fraud agent; the full rules (period alignment, legitimate gaps, d
 | `CASH_DEPOSIT_SHARE` | BPS | int, half-even | RANGE, one per run (A9) | Cash-Flow | `CASH_DEPOSIT_SHARE` v1 | cash credit T ids |
 | `BOUNCE_COUNT` | COUNT | exact | RANGE (6 m), one per run (A9) | Cash-Flow | `BOUNCE_COUNT` v1 | return-event T ids |
 | `EMI_OUTFLOW` | PAISE | half-up (average) | MONTH, RANGE | Cash-Flow | `EMI_OUTFLOW` v1 | series T ids |
-| `MONTH_END_SPIKE_RATIO` | BPS | int, half-even | MONTH | Cash-Flow | `MONTH_END_SPIKE_RATIO` v1 | credit T ids |
+| `MONTH_END_SPIKE_RATIO` | BPS | int, half-even | MONTH | Cash-Flow | `MONTH_END_SPIKE_RATIO` v1 | last-N-day credit T ids, then the month's other credit T ids, + statement doc ev ids |
+| `INFLOW_CONCENTRATION` | RATIO | 4 dp, rounded **up** | RANGE, one per run | Cash-Flow | `INFLOW_CONCENTRATION` v1 | top party's credit T ids, then other business credit T ids, + statement doc ev ids |
 | `MONTHS_COVERED` | MONTHS | exact | RANGE, one per run (A9) | Cash-Flow | `MONTHS_COVERED` v1 | statement doc ev ids |
 | `AVG_MONTHLY_TURNOVER` | PAISE | half-up | RANGE | Cash-Flow | `AVG_MONTHLY_TURNOVER` v1 | business credit T ids |
 | `ABB` | PAISE (signed) | half-up | RANGE, one per run: combined over the applicant accounts (A9) | Cash-Flow | `ABB` v1 | T ids (balances) + statement doc ev ids |
@@ -274,7 +290,8 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 39 | Capacity negative | sign | 0 with `capacity_shortfall_paise` | T-CAP-02 |
 | 40 | No EMI detected | zero denominator | DSCR_BANK_PROXY INCONCLUSIVE | T-PROXY-02 |
 | 41 | Month with zero credits | zero denominator | spike ratio INCONCLUSIVE for that month | T-SPK-02 |
-| 42 | Month's last 3 days not covered | coverage | spike ratio INCONCLUSIVE for that month | T-SPK-03 |
+| 42 | Month's last 3 days not covered | coverage | spike ratio INCONCLUSIVE (`INSUFFICIENT_PERIOD`) for that month; only the month's start not covered: value kept, PARTIAL | T-SPK-03 |
+| 42b | No business credit names a counterparty | missing input | `INFLOW_CONCENTRATION` INCONCLUSIVE `MISSING_INPUT`, never 0 | T-CON-03 |
 | 43 | Loan rate > 60 % | range | EMI INCONCLUSIVE OUT_OF_RANGE | T-AMT-04 |
 | 44 | Tenure 0 or > 360 | range | EMI INCONCLUSIVE OUT_OF_RANGE | T-AMT-04 |
 | 45 | Huge or non-finite Decimal | guards | OVERFLOW / NON_FINITE | T-NUM-07, T-NUM-19 |
@@ -300,7 +317,9 @@ Planned (golden values are the worked examples above; every module also gets the
 | T-ABB-01..10 | `average_daily_balance` | Sat 5 Dec |
 | T-MC-01..03 | `months_covered` | Fri 4 Dec (with spike F5 periods) |
 | T-DEDUP-01..03 | overlap de-duplication | Sat 5 Dec |
-| T-EMI-01..07, T-SPK-01..03 | EMI detection, spike ratio | Week 2 |
+| T-EMI-01..07 | EMI detection | Week 2 |
+| T-SPK-01..05, P-SPK-01, T-CFA-16 | `MONTH_END_SPIKE_RATIO` (2.14) | DONE 7 Dec (W2-SW-10) |
+| T-CON-01..03, P-CON-01, T-CFA-17 | `INFLOW_CONCENTRATION` (2.16), POL-CON-001 PASS/FAIL/UNKNOWN through the real policy engine | DONE 7 Dec (W2-SW-10) |
 | T-DSCR-04..06, T-PROXY-01..02, T-AVGT-01 | DSCR metric from FS, bank proxy, average turnover | Week 2 (the pure DSCR, pro-forma and capacity formulas are done) |
 | T-RCN-01.. | reconciliation arithmetic | Week 2 (with recon) |
 | P-CF-01 | shuffled input gives identical output | every calculator |
