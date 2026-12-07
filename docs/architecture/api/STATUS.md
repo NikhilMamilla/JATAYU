@@ -43,7 +43,7 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Strict YAML loader (duplicate keys, floats, dates, tags refused) | DONE (1 Dec) | `kernel/scoring/safe_yaml.py`; T-SCR-01..06 |
 | Scorecard loader + validation | DONE (1 Dec) | `kernel/scoring/{schema,loader,hashing}.py`; T-SCR-10..19 |
 | Scorecard engine | DONE (1 Dec) | `kernel/scoring/engine.py`; T-SCR-40..55; property tests T-SCR-70..74 (hypothesis) |
-| `scorecard_v1.yaml` (synthetic, standard + thin-file) | DONE (1 Dec) | `config/scoring/`; validated by the loader; hash `83aef9d3e0fd36a7...` |
+| `scorecard_v1.yaml` (synthetic, standard + thin-file) | DONE (1 Dec); 1.1.0 on 7 Dec (W2-RS-08: min weight 80) | `config/scoring/`; validated by the loader; hash `f5d69ba95f5046a9...` (1.0.0 was `83aef9d3e0fd36a7...`) |
 | Scoring tests | DONE (1 Dec) | `tests/scoring/`: 130 passed, 0 failed, 0 skipped; coverage `kernel.scoring` 96% (branch); mypy strict clean; no-float test green; `make check` 248 passed. Fri 4 Dec: 147 passed, `kernel.scoring` 92 % (branch) |
 | `ScoreResult` -> contracts `RiskAssessment` adapter | DONE (2 Dec, contracts 0.2.2); checked against 1.0.0 (4 Dec) | `kernel/scoring/adapter.py`; T-SCR-90..98 (grades A-E, INCONCLUSIVE, caps + finding ids, JSON round trip, hash pinned / mismatch refused, contract validators); only `risk.py` change since 0.2.2 is `scored_weight_pct` strict int (0.2.3), already an int; T-SCR-99: no float in the scorecard core source, every number in the adapter's JSON an int |
 | Spike R4: scorecard sanity | DONE (1 Dec) | `spike_verdicts.md`; 12 profiles, spread A1 B2 C3 D2 E4; P12 surprise sent for review |

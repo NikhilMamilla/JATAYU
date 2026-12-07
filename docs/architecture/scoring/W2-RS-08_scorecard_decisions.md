@@ -1,6 +1,12 @@
 # W2-RS-08: two open scorecard questions, for decision on Wed 9 Dec 2026
-Owner: Rishith. Decide with: Nikhil and Sathwik. Status: **PROPOSED, not decided.** Nothing in `config/scoring/` has changed.
-Scorecard today: `SAAKSHYA_MSME` 1.0.0, hash `83aef9d3e0fd36a7...`. All numbers are SYNTHETIC.
+Owner: Rishith. Decide with: Nikhil and Sathwik. Status: **DECIDED Sun 6 Dec 2026 (DECISIONS_LOG entry 47 item n).**
+Q1 accepted (80, scorecard 1.1.0), applied in the scorecard 1.1.0 PR (Mon 7 Dec): final hash
+`f5d69ba95f5046a9085bf84fdacf0ceb5b6a1614dcba2df03edb88449901fc7a`, R4 rerun in `docs/architecture/api/spike_verdicts.md`,
+T-SCR-44 moved to 80, T-SCR-44b added (the old 70 % case is INCONCLUSIVE), T-CR-13b added (the decision's condition: A and C
+score with every factor present). Q2 decided as proposed below: an EXACT cycle is CRITICAL (cap E), a POSSIBLE match is at
+most MEDIUM; Sathwik implements it in the Fraud agent (W2-SW-07), no scorecard change.
+The text below is the proposal as written on Sun 6 Dec (scorecard then `SAAKSHYA_MSME` 1.0.0, hash `83aef9d3e0fd36a7...`). All
+numbers are SYNTHETIC.
 
 ## Q1 (P12): raise `min_scored_weight_pct` from 70 to 80?
 **Why it is asked.** R4 profile P12 (no bureau score, no DSCR, no GST ratio) is graded C with 30 % of the points missing,

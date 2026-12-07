@@ -244,3 +244,91 @@ Next: W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`), pulled forward
 Requests: none new.
 Risks: Cash-Flow ignores `recheck_message_id` and `recheck_ev_ids` until I implement `TOTAL_INFLOW_ADJ` on recheck (W2-SW-03 rest, unblocked by #107).
 Not verified: #107's Policy-stage change (Saket's file; not mine to review).
+
+### Sathwik, Mon 7 Dec 2026 13:43 IST (plan: W2-SW-10, pulled forward on Nikhil's instruction)
+Branch `feat/sathwik-inflow-concentration`, stacked on #109 (open) so the status file does not conflict. Estimate [ESTIMATE]: 0.5 day.
+
+Acceptance (board) and what I can prove alone:
+- golden values: yes;
+- metric id deterministic: yes;
+- "POL-CON-001 evaluates PASS or FAIL on scenario A": **not on A as generated today**. All 12 of A's credits carry the same narration naming the applicant itself, with no `counterparty_raw` or `party_key`. So there is no buyer to measure, and v1 is INCONCLUSIVE `MISSING_INPUT` there, never a guess. Reading a "buyer" out of that narration would merge all 12 credits into one party: 100 %, a false FAIL.
+  - Needs: buyer names on A's and C's credits (generator, Nikhil, new R-SW-09), and Policy reading the metric (`case_facts.py`, Saket, new R-SW-10).
+  - Until then I prove PASS and FAIL through the real policy engine on hand-built cases.
+
+Parts:
+1. Kernel `MONTH_END_SPIKE_RATIO` (finance design 2.14): per month, BPS = credits in the last `window_dress_last_days` (3) days over the month's credits.
+   - OK for a full month, PARTIAL for a partial one;
+   - INCONCLUSIVE `INSUFFICIENT_PERIOD` when the last days are not covered;
+   - INCONCLUSIVE `ZERO_DENOMINATOR` with no credit.
+   - Golden T-SPK-01 (4500 bp) and a property test. 0.1 day.
+2. Kernel `INFLOW_CONCENTRATION` v1 (R-SK-02 note, section 3): top EXACT counterparty's business credits over business credits, 4 dp rounded **up**.
+   - Cash and unnamed credits stay in the denominator only.
+   - INCONCLUSIVE `ZERO_DENOMINATOR` or `MISSING_INPUT`.
+   - Golden worked example (0.4000), the 0.5001 boundary, and a property test. 0.15 day.
+3. Cash-Flow agent: one RANGE `INFLOW_CONCENTRATION` (parties from `kernel.recon.parties`, EXACT only) and one MONTH `MONTH_END_SPIKE_RATIO` per month; the config equals `recon.window_dress_last_days` (test).
+   - Scenarios A, B, B-single and C through the real graph.
+   - POL-CON-001 PASS and FAIL through `kernel.policy` on hand-built cases. 0.15 day.
+4. Docs:
+   - finance design 2.14 and a new 2.16;
+   - correct my R-SK-02 note: `MONTH_END_SPIKE_RATIO` is BPS per MONTH (CCR-003), not "RATIO, not defined";
+   - STATUS.md, board row, R-SW-09 and R-SW-10;
+   - dry run still 0 mismatches. 0.1 day.
+
+### Sathwik, Mon 7 Dec 2026 14:00 IST (W2-SW-10 done, IN_REVIEW)
+Done: W2-SW-10 on `feat/sathwik-inflow-concentration` (#109 has since merged, so the PR goes straight to `integration`), all four parts of the 13:43 plan. Used about 0.5 day, as estimated.
+- Kernel: `cashflow.month_end_spikes` (`MONTH_END_SPIKE_RATIO`, design 2.14) and `cashflow.inflow_concentration` (`INFLOW_CONCENTRATION` v1, new design 2.16, the R-SK-02 definition unchanged).
+- Cash-Flow agent: one MONTH `MONTH_END_SPIKE_RATIO` per month (BPS) and one RANGE `INFLOW_CONCENTRATION` per run. `month_end_last_days` is pinned to `recon.window_dress_last_days` by T-CFA-10.
+- Two changes from the plan:
+  - POL-CON-001 PASS and FAIL are proven on scenario A's real statement with payer names set (T-CFA-17), not on hand-built rows.
+  - Both metrics cite the denominator's rows after the numerator's, so a reviewer can rebuild the fraction. My R-SK-02 note, section 3, now says so.
+- Docs: finance design 2.14 and 2.16, the failure and test-plan tables; R-SK-02 note rows (`MONTH_END_SPIKE_RATIO` is BPS per MONTH, as CCR-003 says) and run counts; STATUS.md; board row W2-SW-10; new R-SW-09 (Nikhil) and R-SW-10 (Saket).
+
+Evidence:
+- `make check`: "All checks passed!", "499 files already formatted", "Success: no issues found in 183 source files", "Contracts: 5 kept, 0 broken.", "2689 passed, 1 xfailed" (the xfail is T-FRA-21, unchanged, waiting for #107).
+- `kernel/finance` and `agents/cash_flow`: 100 % line and branch (1478 statements, 410 branches).
+- Golden values:
+  - T-SPK-01 4500 bp; T-CON-01 0.4000; 2,000,001 / 4,000,000 gives 0.5001.
+  - T-CFA-17 through the real engine and the real rule: 0.4167 PASS, 0.5834 FAIL, A as generated UNKNOWN. Hand values 4,99,94,986 / 11,99,97,070 and 6,99,99,365 / 11,99,97,070.
+- Real graph, seed 1, all four scenarios end in AWAITING_APPROVAL with 0 `RECORD_REPLACED`:
+  - A and C: 87 metrics (Cash-Flow 84); `INFLOW_CONCENTRATION` INCONCLUSIVE `MISSING_INPUT`; `MONTH_END_SPIKE_RATIO` 0 bp OK in all 12 months.
+  - B and B-single: 33 metrics (Cash-Flow 30); `INFLOW_CONCENTRATION` 0.1725 PARTIAL. Hand value: 5,000,000 / 29,002,022 = 0.172401, rounded up. `MONTH_END_SPIKE_RATIO` 0 bp OK in all 3 months.
+  - The hand values were computed from the raw bundle by a separate script, not through the kernel.
+- Dry run (`spikes/sathwik/dryrun/compare.py`, regenerated seed-1 cases): mismatches 0.
+
+In progress: none.
+Blocked: POL-CON-001 on scenario A as generated stays UNKNOWN (WARN) until R-SW-09 (buyer names in the generator, Nikhil) and R-SW-10 (`case_facts.py` reads the metric, Saket). The board's third acceptance item is PARTIAL until then; the assertion is not weakened.
+
+Next: W2-SW-08 (window dressing, related party, reversal pattern); plan first, here.
+
+Requests: R-SW-09 (Nikhil), R-SW-10 (Saket), both new.
+Risks: Once A's credits carry buyer names, A's `INFLOW_CONCENTRATION` gets a value and POL-CON-001 can FAIL if one buyer has more than half. R-SW-09 asks that the top buyer stay below 50 %.
+Not verified: Saket's `case_facts.py` reading of the metric (his file, not changed).
+
+### Sathwik, Mon 7 Dec 2026 14:35 IST (self-check, Monday to Thursday rows and today's work)
+Checked on GitHub and `integration` 3585c01.
+
+Found and fixed (in this PR):
+- Board W2-SW-02 still said IN_REVIEW. Its property tests merged in #108, so it is now DONE.
+- Board W2-SW-01, 02 and 03 cited #94, which only carried the stacked branches. They now name the PRs themselves: #86, #88 and #87.
+- Board W2-SW-03: `TOTAL_INFLOW_ADJ` on re-check no longer "waits for R-SW-04". R-SW-04 is answered; the work waits for #107 to merge.
+- Board R-SW-03, R-SW-04 and R-SW-05 still said OPEN, but all three were answered in section 7. Now ANSWERED, with where each landed: #98; #107 (open); #99 (open).
+- STATUS.md: the cycle-search row still said PLANNED (merged in #103), and the Fraud agent row still said STUB (#104, REAL; the row is PARTIAL). Both are rewritten from today's test runs; the header is dated 7 Dec.
+
+Checked, no error:
+- `test_cycles.py` has 39 tests, not the 44 in my W2-SW-06 evidence. Both are right: decision Q2 replaced the 7 severity-band cases with 2 tests after #103.
+- Rules:
+  - no AI attribution in any of my commits since 5 Dec;
+  - no contract, `pyproject.toml` or `uv.lock` change;
+  - no float in `kernel/`;
+  - no hold-out seed generated;
+  - files outside my areas only in #99, under the written exception (R-SW-06, R-SW-08);
+  - no local branch unpushed.
+- `feat/sathwik-fraud-agent` still holds the stray `59bbcfb` (its content reached `integration` through #109). There is no PR from it; Nikhil deletes it.
+- Both open PRs, merged with today's `integration` (with #113 and #115), in throwaway worktrees:
+  - #116: `make check` "2695 passed, 1 xfailed".
+  - #99: `make check` "2690 passed, 1 xfailed"; dry run 74 yes, mismatches 0.
+- #107 re-reviewed at `a3ed0bc`: the pending-recheck fix works. The new test fails without it and passes with it; `make check` gives 2739 passed, 1 xfailed. Approval drafted for Sathwik to post.
+
+Blocked:
+- #99: no review from Rishith yet, so its one merge of `integration` waits.
+- T-FRA-21 and the real loop wait for #107 to merge.

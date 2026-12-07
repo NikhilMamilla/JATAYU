@@ -19,7 +19,9 @@ One run, in this order (design note section 2):
 Metrics written (finance_design.md section 3). One each per run (A9): RANGE ``ABB``,
 ``BOUNCE_COUNT``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED``, FY ``DSCR``. Also: MONTH and RANGE
 ``TOTAL_INFLOW``, ``TOTAL_OUTFLOW``, ``NET_INFLOW``; MONTH ``MONTHLY_TURNOVER``; MONTH (full
-months) and RANGE ``EMI_OUTFLOW``; RANGE ``AVG_MONTHLY_TURNOVER`` and ``DSCR_BANK_PROXY``.
+months) and RANGE ``EMI_OUTFLOW``; RANGE ``AVG_MONTHLY_TURNOVER`` and ``DSCR_BANK_PROXY``;
+MONTH ``MONTH_END_SPIKE_RATIO`` (BPS, 2.14) and RANGE ``INFLOW_CONCENTRATION`` (RATIO, 2.16),
+both W2-SW-10.
 
 Periods: ``ABB``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED`` and the range flows use the
 applicant statement window; ``AVG_MONTHLY_TURNOVER``, ``EMI_OUTFLOW`` and ``DSCR_BANK_PROXY`` the
@@ -37,7 +39,7 @@ otherwise ``ok``. ``missing`` names ``BANK_STATEMENT`` and ``FINANCIAL_STATEMENT
 
 Not yet here (written down, not hidden): ``TOTAL_INFLOW_ADJ`` on a ``REQUEST_RECHECK`` waits for
 the message path (request R-SW-04; the kernel function ``total_inflow_adjusted`` is done and
-tested); ``MONTH_END_SPIKE_RATIO`` is W2-SW-10 (Week 3). Config: the values below equal
+tested). Config: the values below equal
 ``config/app.yaml`` ``cashflow.*`` and a test pins them (agents get no config port yet).
 
 ``run`` never raises. Errors carry an exception class name only, never a narration, a name, an
@@ -66,15 +68,20 @@ from saakshya.kernel.finance.applicant import applicant_bank
 from saakshya.kernel.finance.balances import average_daily_balance
 from saakshya.kernel.finance.bounces import bounce_count
 from saakshya.kernel.finance.cashflow import (
+    CreditClass,
     avg_monthly_turnover,
     cash_deposit_share,
     coverage_status,
+    inflow_concentration,
+    is_cash,
+    month_end_spikes,
     range_flows,
 )
 from saakshya.kernel.finance.dscr import dscr_bank_proxy, dscr_from_financials, fallback_fy_start
 from saakshya.kernel.finance.emi import detect_emi_series, emi_outflow
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive
 from saakshya.kernel.finance.periods import range_period
+from saakshya.kernel.recon.parties import resolve_parties
 
 IS_STUB: Final = False
 AGENT: Final = AgentName.CASH_FLOW
@@ -103,6 +110,9 @@ class CashFlowConfig:
     emi_min_occurrences: int = 3
     emi_day_tolerance_days: int = 3
     emi_amount_tolerance_bp: int = 200
+    month_end_last_days: int = 3
+    """``recon.window_dress_last_days`` (one value: the Fraud agent's window-dressing check
+    reads the same last N days, finance design 2.14)."""
 
 
 DEFAULT_CONFIG: Final = CashFlowConfig()
@@ -302,6 +312,26 @@ def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Per
     for month in emi.monthly:
         out.add("EMI_OUTFLOW", "PAISE", month.period, month.emi_paise, "OK", (*month.ev_ids, *docs))
     out.add("EMI_OUTFLOW", "PAISE", full_range, emi.range_value, range_status, (*emi.ev_ids, *docs))
+
+    # evidence: the numerator's rows first, then the denominator's, then the statements
+    month_credits = {f.period: f.credit_ev_ids for f in months}
+    for spike in month_end_spikes(txns, months, periods, cfg.month_end_last_days):
+        spike_ids = (*spike.tail_ev_ids, *month_credits[spike.period], *docs)
+        out.add("MONTH_END_SPIKE_RATIO", "BPS", spike.period, spike.share, spike.status, spike_ids)
+
+    # INFLOW_CONCENTRATION (2.16): EXACT party nodes over the named, non-cash business credits.
+    # POSSIBLE links never merge (parties.py), so the search for them is skipped here.
+    named = [t for t in txns if classes.get(t.ev_id) is CreditClass.BUSINESS and not is_cash(t)]
+    party_of = resolve_parties(named, max_nodes_for_possible=0).node_of
+    conc = inflow_concentration(txns, classes, party_of)
+    out.add(
+        "INFLOW_CONCENTRATION",
+        "RATIO",
+        window,
+        conc.value,
+        range_status,
+        (*conc.top_ev_ids, *conc.business_ev_ids, *docs),
+    )
 
     proxy = dscr_bank_proxy(months, emi, full)
     out.add(

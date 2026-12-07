@@ -2,6 +2,8 @@
 
 Owner: Sathwik. Written Mon 7 Dec 2026 (due Wed 9 Dec 12:00). Also answers board section 7, Structuring item 4 (`cfads_annual_paise`).
 
+Updated Mon 7 Dec by W2-SW-10: the `INFLOW_CONCENTRATION` and `MONTH_END_SPIKE_RATIO` rows and the run counts below are measured on `feat/sathwik-inflow-concentration` through the real graph; the evidence line of section 3 now also lists the denominator's rows.
+
 Measured, not recalled. Every scenario (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; seed 1) was run through the real graph and store on `integration` 897476e plus #104, the real Fraud agent (since merged, `integration` 3aaddc8). The metrics were listed with `list_metrics`, and `build_pre_structuring_facts` was called on A and B.
 
 ## 1. Final metric names (what the agents write today)
@@ -22,10 +24,10 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 | `MONTHLY_TURNOVER` | Cash-Flow | PAISE, int | MONTH only | OK | Monthly trend chart |
 | `TOTAL_INFLOW_ADJ` | Cash-Flow | PAISE | RANGE | Not written until R-SW-04 (re-check delivery) | Nothing yet |
 | `BANK_TO_GST_RATIO` | **Fraud** | RATIO, Decimal 4 dp | RANGE, exactly 1, period = whole applicant window (A6) | OK 1.0169 / INCONCLUSIVE `INSUFFICIENT_PERIOD` | `CLAIM_GST_BANK_RECON`. Its existence in any status means "Fraud finished this run" |
-| `INFLOW_CONCENTRATION` | Cash-Flow | RATIO | RANGE, 1 | **Not written yet** (W2-SW-10, Week 3 unless Nikhil pulls it forward) | `POL-CON-001` stays UNKNOWN, giving WARN |
-| `MONTH_END_SPIKE_RATIO` | Cash-Flow | RATIO (contract) | Not defined yet | Not written yet (W2-SW-10) | Nothing yet |
+| `INFLOW_CONCENTRATION` | Cash-Flow | RATIO, Decimal 4 dp (rounded up) | RANGE, exactly 1 | INCONCLUSIVE `MISSING_INPUT` (no credit of A or C names its payer, R-SW-09) / PARTIAL 0.1725 | `POL-CON-001`: stays UNKNOWN (WARN) until `case_facts.py` reads it (R-SW-10); written from W2-SW-10 |
+| `MONTH_END_SPIKE_RATIO` | Cash-Flow | **BPS, int** (CCR-003 section 5; finance design 2.14) | **MONTH**, 1 per month | OK 0 bp every month on all four | Nothing in policy; the Fraud agent's window-dressing check (W2-SW-08) |
 
-Run counts: 74 metrics on A and C, 29 on B and B-single. Of those, Cash-Flow writes 71 and 26, Fraud 1, Credit-Risk 2.
+Run counts (W2-SW-10): 87 metrics on A and C, 33 on B and B-single. Of those, Cash-Flow writes 84 and 30 (before W2-SW-10: 71 and 26; it adds 1 RANGE `INFLOW_CONCENTRATION` and 1 `MONTH_END_SPIKE_RATIO` per month), Fraud 1, Credit-Risk 2.
 
 Evidence: every bank metric cites its transaction rows **plus the statement's document evidence id**. So a `BOUNCE_COUNT` of 0 cites the statement's page evidence id (kind P), not a transaction; measured on A (`EMI_OUTFLOW` 0 is the same). `CLAIM_BOUNCES` must accept that.
 
@@ -73,7 +75,7 @@ Evidence: every bank metric cites its transaction rows **plus the statement's do
   - no business credit names a counterparty: INCONCLUSIVE `MISSING_INPUT` (a 0 would be a guess);
   - otherwise the window's status (PARTIAL when the window is partial, as with the other RANGE metrics).
 - **Period and count:** RANGE, the applicant statement window, exactly one per run.
-- **Evidence:** the top counterparty's credit transaction ids (date order) plus the statements' document evidence ids. On a tie, the smaller node key wins; the value is the same either way.
+- **Evidence:** the top counterparty's credit transaction ids, then the other business credits' (the denominator, so the fraction can be rebuilt from the evidence), then the statements' document evidence ids. On a tie, the smaller node key wins; the value is the same either way.
 - **Worked example (golden test in W2-SW-10).** Business credits are Rs 50,00,000:
   - SHAKTI TEXTILES PVT LTD and M/S Shakti Textiles, one EXACT node: Rs 20,00,000;
   - MEHTA STEEL WORKS: Rs 15,00,000;

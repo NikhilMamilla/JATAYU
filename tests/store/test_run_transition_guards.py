@@ -10,6 +10,7 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import seed_passing_hard_result
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import DecisionRequest
@@ -197,6 +198,7 @@ def test_late_begin_run_after_approval_is_refused_and_leaves_one_decision(
             ),
             at=clock.now(),
         )
+        seed_passing_hard_result(conn, case.case_id, 1, clock.now())
         users.insert_user(
             conn,
             user_id="officer-guard1",
