@@ -156,8 +156,9 @@ def _env_path(name: str) -> Path | None:
 def main() -> int:
     """Run one worker process. Settings come from the environment: `SAAKSHYA_DB_PATH` (required),
     `SAAKSHYA_WORKER_ID` (default `worker-<pid>`), `SAAKSHYA_POLICY_DIR` and
-    `SAAKSHYA_SCORECARD_PATH` (default: the repo's `config/`). The timing numbers are the
-    `worker:` block of `config/app.yaml`: abandoned after 60 s, sweep every 30 s, 5 attempts.
+    `SAAKSHYA_SCORECARD_PATH` (default: the repo's `config/`), `SAAKSHYA_ABANDONED_AFTER_S` and
+    `SAAKSHYA_SWEEP_EVERY_S`. The defaults are the `worker:` block of `config/app.yaml`: abandoned
+    after 60 s, sweep every 30 s, 5 attempts.
 
     Start-up is refused (exit 2, one line on stderr, nothing claimed, store not opened) when the
     database path is missing or the policy bundle or scorecard fails `prepare()`. SIGTERM or
@@ -186,8 +187,8 @@ def main() -> int:
             SystemClock(),
             startup,
             stop=stop,
-            sweep_every_s=30.0,
-            abandoned_after_s=60,
+            sweep_every_s=float(os.environ.get("SAAKSHYA_SWEEP_EVERY_S", "30")),
+            abandoned_after_s=int(os.environ.get("SAAKSHYA_ABANDONED_AFTER_S", "60")),
             max_attempts=5,
             worker_id=worker_id,
             heartbeat_database=database,
