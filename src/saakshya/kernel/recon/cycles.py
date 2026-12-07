@@ -76,11 +76,9 @@ DEFAULT_WINDOW_DAYS: Final = 90
 DEFAULT_AMOUNT_TOLERANCE_BP: Final = 1000
 LEG_LINK_DAYS: Final = 3
 STOP_POLL_OPS: Final = 1024
-HIGH_SHARE_BP: Final = 1000
-CRITICAL_SHARE_BP: Final = 2500
-CRITICAL_REPEATS: Final = 3
 EV_IDS_CAP: Final = 60
 MATCH_LEVEL: Final = "EXACT"
+POSSIBLE: Final = "POSSIBLE"
 PARTY_KEYS_SEPARATOR: Final = ">"
 RELEVANT_ROLES: Final = frozenset({"APPLICANT", "PROMOTER", "RELATED_ENTITY"})
 _ROLE_RANK: Final = {"APPLICANT": 0, "PROMOTER": 1, "RELATED_ENTITY": 2, "OTHER": 3}
@@ -562,25 +560,18 @@ def search_cycles(
 # ---------------------------------------------------------------------------- finding inputs
 
 
-def cycle_severity(
-    cycle: CircularCycle, applicant_keys: frozenset[str], applicant_turnover_paise: int | None
-) -> Severity:
-    """8.4 "Severity": MEDIUM; HIGH when the cycle passes through the applicant and carries at
-    least ``HIGH_SHARE_BP`` of its turnover; CRITICAL at ``CRITICAL_SHARE_BP`` (through the
-    applicant) or at ``CRITICAL_REPEATS`` disjoint trips. Only EXACT keys meet in the graph, so
-    the POSSIBLE cap at MEDIUM does not arise here. Boundaries are exact integer comparisons;
-    no turnover (None or 0) gives no share, so MEDIUM unless the repeats make it CRITICAL."""
-    if cycle.repeats >= CRITICAL_REPEATS:
+def cycle_severity(cycle: CircularCycle, match_level: str = MATCH_LEVEL) -> Severity:
+    """Decision Q2 (``W2-RS-08_scorecard_decisions.md``, R-RS-02; Nikhil, 7 Dec 2026): a cycle
+    over EXACT party keys is CRITICAL whatever its size or repeats (the grade caps at E). A
+    cycle that needs a POSSIBLE party match is capped at MEDIUM (decision A4). The amount bands
+    of 8.4 apply only there and to other fraud signals, so they cannot raise a cycle above MEDIUM.
+    Only EXACT keys meet in this module's graph, so it always gives CRITICAL today."""
+    del cycle  # the severity does not depend on the cycle's amount, length or repeats
+    if match_level == MATCH_LEVEL:
         return Severity.CRITICAL
-    turnover = applicant_turnover_paise
-    if applicant_keys.isdisjoint(cycle.party_keys) or turnover is None or turnover <= 0:
+    if match_level == POSSIBLE:
         return Severity.MEDIUM
-    moved = cycle.total_paise * BPS_PER_UNIT  # exact: moved / turnover >= band / 10000
-    if moved >= CRITICAL_SHARE_BP * turnover:
-        return Severity.CRITICAL
-    if moved >= HIGH_SHARE_BP * turnover:
-        return Severity.HIGH
-    return Severity.MEDIUM
+    raise FinanceInputError(f"unknown match level {match_level!r}")
 
 
 def circular_trading_params(cycle: CircularCycle) -> dict[str, int | str]:

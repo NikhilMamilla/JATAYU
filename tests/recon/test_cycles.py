@@ -468,24 +468,22 @@ def test_repeats_count_disjoint_trips() -> None:
         ]
     (found,) = search_cycles(case(moves)).cycles
     assert found.repeats == 3 and found.total_paise == 3 * LEG
-    assert cycle_severity(found, frozenset({"A"}), None) == Severity.CRITICAL
 
 
-@pytest.mark.parametrize(
-    ("turnover", "applicants", "expected"),
-    [
-        (LEG * 10_000 // 999, {"A"}, Severity.MEDIUM),  # 999 bp
-        (LEG * 10, {"A"}, Severity.HIGH),  # exactly 1000 bp
-        (LEG * 4 + 1, {"A"}, Severity.HIGH),  # 2499.99... bp: exact comparison, still below
-        (LEG * 4, {"A"}, Severity.CRITICAL),  # exactly 2500 bp
-        (LEG, {"Z"}, Severity.MEDIUM),  # not through the applicant
-        (None, {"A"}, Severity.MEDIUM),
-        (0, {"A"}, Severity.MEDIUM),
-    ],
-)
-def test_severity_bands(turnover: int | None, applicants: set[str], expected: Severity) -> None:
+def test_decision_q2_an_exact_cycle_is_critical_whatever_its_size() -> None:
+    bundle, _ = build_scenario_b(1, include_related_statements=True)
+    (planted,) = search_cycles(bundle.bank_statements).cycles
+    assert cycle_severity(planted) == Severity.CRITICAL  # scenario B: grade caps at E
+    (tiny,) = search_cycles(triangle(a=100, b=100, c=100)).cycles
+    assert cycle_severity(tiny) == Severity.CRITICAL
+    assert circular_trading_params(tiny)["match_level"] == "EXACT"
+
+
+def test_decision_q2_a_possible_match_is_capped_at_medium() -> None:
     (found,) = search_cycles(triangle()).cycles
-    assert cycle_severity(found, frozenset(applicants), turnover) == expected
+    assert cycle_severity(found, "POSSIBLE") == Severity.MEDIUM
+    with pytest.raises(FinanceInputError):
+        cycle_severity(found, "DIFFERENT")
 
 
 def test_evidence_lists_the_chosen_hops_first_then_the_rest_up_to_the_cap() -> None:

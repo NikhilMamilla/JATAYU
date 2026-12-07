@@ -424,6 +424,6 @@ Evidence: #99 `make check`: "All checks passed!", "Success: no issues found in 1
 In progress: none.
 Blocked: none.
 Next: W2-SW-05 PR (round-trip, stacked on #98, local), then W2-SW-07 (Fraud agent).
-Requests: R-SW-03, R-SW-04, R-SW-07 (open). A new question for Nikhil and Rishith, raised here: scenario B's cycle is 5,000,000 paise. On all of A's credits (29,002,022 paise) that is 1724 bp, which is **HIGH** under 8.4 (HIGH from 1000 bp, CRITICAL from 2500 bp or 3 repeats), not CRITICAL. If BLOCKED needs CRITICAL, B will not block with these bands. I have not tuned anything.
+Requests: R-SW-03, R-SW-04, R-SW-07 (open). A new question for Nikhil and Rishith, raised here: scenario B's cycle is 5,000,000 paise. On all of A's credits (29,002,022 paise) that is 1724 bp, which is **HIGH** under 8.4 (HIGH from 1000 bp, CRITICAL from 2500 bp or 3 repeats), not CRITICAL. If BLOCKED needs CRITICAL, B will not block with these bands. I have not tuned anything. **Answered by Nikhil, 7 Dec: decision Q2, an EXACT cycle is CRITICAL whatever its size; applied. Later blocks: `docs/team/status/sathwik.md`.**
 Risks: (1) the point above for W2-SW-07's "Scenario B is BLOCKED"; (2) this branch's board block and #98's both append at the end of BOARD.md, so the second to merge resolves a trivial conflict (keep both).
 Not verified: the turnover basis for severity (W2-SW-07 decides it; the figure above uses all applicant credits); hold-out seeds not touched.
