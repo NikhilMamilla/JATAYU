@@ -144,3 +144,20 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 - Nikhil: write ACCEPTED on #111 (both confirmations are in); merge #95 and #144 (classifier denied me); decide B-single on #143.
 - A non-author reviewer: #146, #139.
 - Hansika: #131 Tier 1 fixes. Saket: retarget #141.
+## Running log, Mon 7 Dec 2026, end of day
+- Merged #150 (this log, docs only; --admin; CI green on d3c4906) at 8af348d. Fresh check on 8af348d: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2955 passed, 5 xfailed.
+- Read #148 (Fraud read-back) and #149 (B's quarterly GST return) from Sathwik; both CI green, neither approved by anyone yet. Order set on #149: #139, then #148, then #149; #149 then merges integration, sets generator 0.4.0 plus the four label lines, runs the full check, pushes once. B-single gets no return (row names B only).
+- Did not post the "#111 needs Saket" comment: Saket (14:14Z) and Sathwik (14:01Z) had both already confirmed f553371, so it would have been wrong. #145 now shows APPROVED by a non-author; it stays on HOLD until your ACCEPTED line is on #111. Not merged.
+- R-HK-01 not started: integration has no IngestionService and Intake is still the stub; it waits on #131.
+
+## Open PRs and what each waits for (end of Mon 7 Dec 2026)
+- #146 (R-HK-07, head 4e763cf), #139 (head 0cf5a57), #148 (Sathwik): each needs a non-author approval; then merge with --match-head-commit and a fresh check. Order: #139, #148, #149. After #139: close #137.
+- #149: after #139 and #148, Sathwik's merge of integration and 0.4.0, then approval.
+- #145 (approved, HOLD), #147 (HOLD until #145), #111, #133 (HOLD): you.
+- #131 then #134 (Hansika); R-HK-01 starts after #131.
+- #141 (Saket retarget), #143 (B-single decision), #95 and #144 (you or a non-author), #138.
+
+## Blocked, needs Nikhil (end of Mon 7 Dec)
+- Nikhil: ACCEPTED line on #111 (both confirmations are in), then #145 is merged; merge #95 and #144 yourself; decide B-single on #143.
+- A non-author reviewer (Saket, Sathwik, Rishith or Hansika): #146, #139, #148.
+- Hansika: #131 Tier 1 fixes. Saket: retarget #141.
