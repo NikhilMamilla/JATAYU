@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from datetime import date
+from random import Random
 
 import pytest
 from hypothesis import given, settings
@@ -100,6 +101,39 @@ def test_t_avgt_02_partial_months_are_left_out_and_none_is_inconclusive() -> Non
     assert nothing.value == Inconclusive(InconclusiveReason.INSUFFICIENT_PERIOD, "months")
     with pytest.raises(FinanceInputError):
         avg_monthly_turnover(flows, [month_period(2026, 7)])
+
+
+@settings(max_examples=60, deadline=None)
+@given(
+    st.lists(
+        st.lists(st.integers(min_value=1, max_value=10**9), min_size=0, max_size=3),
+        min_size=1,
+        max_size=12,
+    ),
+    st.randoms(use_true_random=False),
+)
+def test_p_avgt_01_half_up_mean_of_full_months_whatever_the_order(
+    months: list[list[int]], rng: Random
+) -> None:
+    # W2-SW-02 acceptance: a property test for AVG_MONTHLY_TURNOVER. Months are full calendar
+    # months from Apr 2025; a month may have no credit (turnover 0, still counted).
+    rows: list[Transaction] = []
+    for m, amounts in enumerate(months):
+        year, month = 2025 + (3 + m) // 12, (3 + m) % 12 + 1
+        for d, amount in enumerate(amounts):
+            rows.append(row(len(rows) + 1, date(year, month, 1 + d), "CR", amount))
+    last = month_period(2025 + (2 + len(months)) // 12, (2 + len(months)) % 12 + 1)
+    flows, cov, _ = _flows(rows, date(2025, 4, 1), last.end)
+    result = avg_monthly_turnover(flows, cov.full_months)
+    totals = [sum(amounts) for amounts in months]
+    n, total = len(totals), sum(totals)
+    assert result.value == (2 * total + n) // (2 * n)  # half-up, worked by hand
+    assert min(totals) <= result.value <= max(totals)
+    assert len(result.months) == n
+    assert set(result.business_ev_ids) == {r.ev_id for r in rows}
+    shuffled = list(flows)
+    rng.shuffle(shuffled)
+    assert avg_monthly_turnover(shuffled, reversed(cov.full_months)) == result
 
 
 # ------------------------------------------------------------------------------ TOTAL_INFLOW_ADJ
