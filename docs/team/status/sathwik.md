@@ -332,3 +332,21 @@ Checked, no error:
 Blocked:
 - #99: no review from Rishith yet, so its one merge of `integration` waits.
 - T-FRA-21 and the real loop wait for #107 to merge.
+
+### Sathwik, Mon 7 Dec 2026 14:40 IST (plan: W2-SW-08, pulled forward on Nikhil's instruction)
+Branch `feat/sathwik-remaining-detectors`, stacked on #116 (open) so the status file does not conflict. Estimate (board): 1.0 day.
+
+What I checked first:
+- The three finding codes and their params (`WINDOW_DRESSING`, `RELATED_PARTY`, `REVERSAL_PATTERN`) are already registered in the contracts, so no CCR is needed.
+- `config/app.yaml` (Nikhil's) has only `recon.window_dress_last_days` (3) and `window_dress_inflow_share_bp` (4000). The other thresholds in recon note 8.3 (payout days 5, related-party 2500 bp, reversal count 3, share 500 / 1500 bp, near-end 3 days) become named kernel constants, as for round-trip's HIGH thresholds. I do not edit his file; there is a request to add the keys if he wants them in config.
+- Scenarios A, B, B-single and C have no KYC related persons, no reversals and no month-end credits. So none of the three detectors fires on them; every positive case is hand-built, and the four scenarios must stay unchanged.
+
+Parts:
+1. Kernel `kernel/recon/window_dressing.py` (8.3 item 3). A month whose last-3-day credits are at least 4000 bp of its credits (exact comparison, from `cashflow.month_end_spikes`), with at least half of that spike paid out to the same EXACT parties in the first 5 days of the next month. MEDIUM; HIGH in 3 or more months. Evidence: the spike credits, then the outflows. T-REC-20..23 (spike plus outflow, no outflow, 4000 vs 3999 bp, a month-end salary debit spike) and a property test. 0.25 day.
+2. Kernel `kernel/recon/related_party.py` (8.3 item 4).
+   - EXACT: a KYC related person's `party_key` on a party node.
+   - POSSIBLE: a PROMOTER or GUARANTOR KYC pack's name against counterparty names, with the existing party matcher. `RelatedPerson` has no name in the contract, so this is the only name source.
+   - Severity: INFO with both shares below 2500 bp; LOW from 2500 bp; MEDIUM from 5000 bp (8.3 says "LOW/MEDIUM above" without a split, so I set one and write it down); one level higher when the party is in a round-trip or cycle finding; POSSIBLE capped at MEDIUM.
+   - T-REC-30..33. 0.25 day.
+3. Kernel `kernel/recon/reversals.py` (8.3 item 5). A credit is reversed by a debit with `reversal_of` naming it, or by a debit with a REVERSAL narration of the same amount within 30 days after it (greedy, earliest first). Reported at 3 or more reversals, at least 500 bp of credits, and at least half of the credits in the last 3 days of a month (a quarter end is a month end). MEDIUM; HIGH from 1500 bp. Both legs as evidence. T-REC-40..43. 0.2 day.
+4. Fraud agent: writes the three findings; reversal credits join the re-check set (8.6 lists reversal among the flagged credits). Scenarios A, B, B-single and C through the real graph with no change in their findings. Docs: recon note "as built", STATUS.md, board row. 0.3 day.
