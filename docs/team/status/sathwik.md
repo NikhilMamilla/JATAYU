@@ -244,3 +244,172 @@ Next: W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`), pulled forward
 Requests: none new.
 Risks: Cash-Flow ignores `recheck_message_id` and `recheck_ev_ids` until I implement `TOTAL_INFLOW_ADJ` on recheck (W2-SW-03 rest, unblocked by #107).
 Not verified: #107's Policy-stage change (Saket's file; not mine to review).
+
+### Sathwik, Mon 7 Dec 2026 13:43 IST (plan: W2-SW-10, pulled forward on Nikhil's instruction)
+Branch `feat/sathwik-inflow-concentration`, stacked on #109 (open) so the status file does not conflict. Estimate [ESTIMATE]: 0.5 day.
+
+Acceptance (board) and what I can prove alone:
+- golden values: yes;
+- metric id deterministic: yes;
+- "POL-CON-001 evaluates PASS or FAIL on scenario A": **not on A as generated today**. All 12 of A's credits carry the same narration naming the applicant itself, with no `counterparty_raw` or `party_key`. So there is no buyer to measure, and v1 is INCONCLUSIVE `MISSING_INPUT` there, never a guess. Reading a "buyer" out of that narration would merge all 12 credits into one party: 100 %, a false FAIL.
+  - Needs: buyer names on A's and C's credits (generator, Nikhil, new R-SW-09), and Policy reading the metric (`case_facts.py`, Saket, new R-SW-10).
+  - Until then I prove PASS and FAIL through the real policy engine on hand-built cases.
+
+Parts:
+1. Kernel `MONTH_END_SPIKE_RATIO` (finance design 2.14): per month, BPS = credits in the last `window_dress_last_days` (3) days over the month's credits.
+   - OK for a full month, PARTIAL for a partial one;
+   - INCONCLUSIVE `INSUFFICIENT_PERIOD` when the last days are not covered;
+   - INCONCLUSIVE `ZERO_DENOMINATOR` with no credit.
+   - Golden T-SPK-01 (4500 bp) and a property test. 0.1 day.
+2. Kernel `INFLOW_CONCENTRATION` v1 (R-SK-02 note, section 3): top EXACT counterparty's business credits over business credits, 4 dp rounded **up**.
+   - Cash and unnamed credits stay in the denominator only.
+   - INCONCLUSIVE `ZERO_DENOMINATOR` or `MISSING_INPUT`.
+   - Golden worked example (0.4000), the 0.5001 boundary, and a property test. 0.15 day.
+3. Cash-Flow agent: one RANGE `INFLOW_CONCENTRATION` (parties from `kernel.recon.parties`, EXACT only) and one MONTH `MONTH_END_SPIKE_RATIO` per month; the config equals `recon.window_dress_last_days` (test).
+   - Scenarios A, B, B-single and C through the real graph.
+   - POL-CON-001 PASS and FAIL through `kernel.policy` on hand-built cases. 0.15 day.
+4. Docs:
+   - finance design 2.14 and a new 2.16;
+   - correct my R-SK-02 note: `MONTH_END_SPIKE_RATIO` is BPS per MONTH (CCR-003), not "RATIO, not defined";
+   - STATUS.md, board row, R-SW-09 and R-SW-10;
+   - dry run still 0 mismatches. 0.1 day.
+
+### Sathwik, Mon 7 Dec 2026 14:00 IST (W2-SW-10 done, IN_REVIEW)
+Done: W2-SW-10 on `feat/sathwik-inflow-concentration` (#109 has since merged, so the PR goes straight to `integration`), all four parts of the 13:43 plan. Used about 0.5 day, as estimated.
+- Kernel: `cashflow.month_end_spikes` (`MONTH_END_SPIKE_RATIO`, design 2.14) and `cashflow.inflow_concentration` (`INFLOW_CONCENTRATION` v1, new design 2.16, the R-SK-02 definition unchanged).
+- Cash-Flow agent: one MONTH `MONTH_END_SPIKE_RATIO` per month (BPS) and one RANGE `INFLOW_CONCENTRATION` per run. `month_end_last_days` is pinned to `recon.window_dress_last_days` by T-CFA-10.
+- Two changes from the plan:
+  - POL-CON-001 PASS and FAIL are proven on scenario A's real statement with payer names set (T-CFA-17), not on hand-built rows.
+  - Both metrics cite the denominator's rows after the numerator's, so a reviewer can rebuild the fraction. My R-SK-02 note, section 3, now says so.
+- Docs: finance design 2.14 and 2.16, the failure and test-plan tables; R-SK-02 note rows (`MONTH_END_SPIKE_RATIO` is BPS per MONTH, as CCR-003 says) and run counts; STATUS.md; board row W2-SW-10; new R-SW-09 (Nikhil) and R-SW-10 (Saket).
+
+Evidence:
+- `make check`: "All checks passed!", "499 files already formatted", "Success: no issues found in 183 source files", "Contracts: 5 kept, 0 broken.", "2689 passed, 1 xfailed" (the xfail is T-FRA-21, unchanged, waiting for #107).
+- `kernel/finance` and `agents/cash_flow`: 100 % line and branch (1478 statements, 410 branches).
+- Golden values:
+  - T-SPK-01 4500 bp; T-CON-01 0.4000; 2,000,001 / 4,000,000 gives 0.5001.
+  - T-CFA-17 through the real engine and the real rule: 0.4167 PASS, 0.5834 FAIL, A as generated UNKNOWN. Hand values 4,99,94,986 / 11,99,97,070 and 6,99,99,365 / 11,99,97,070.
+- Real graph, seed 1, all four scenarios end in AWAITING_APPROVAL with 0 `RECORD_REPLACED`:
+  - A and C: 87 metrics (Cash-Flow 84); `INFLOW_CONCENTRATION` INCONCLUSIVE `MISSING_INPUT`; `MONTH_END_SPIKE_RATIO` 0 bp OK in all 12 months.
+  - B and B-single: 33 metrics (Cash-Flow 30); `INFLOW_CONCENTRATION` 0.1725 PARTIAL. Hand value: 5,000,000 / 29,002,022 = 0.172401, rounded up. `MONTH_END_SPIKE_RATIO` 0 bp OK in all 3 months.
+  - The hand values were computed from the raw bundle by a separate script, not through the kernel.
+- Dry run (`spikes/sathwik/dryrun/compare.py`, regenerated seed-1 cases): mismatches 0.
+
+In progress: none.
+Blocked: POL-CON-001 on scenario A as generated stays UNKNOWN (WARN) until R-SW-09 (buyer names in the generator, Nikhil) and R-SW-10 (`case_facts.py` reads the metric, Saket). The board's third acceptance item is PARTIAL until then; the assertion is not weakened.
+
+Next: W2-SW-08 (window dressing, related party, reversal pattern); plan first, here.
+
+Requests: R-SW-09 (Nikhil), R-SW-10 (Saket), both new.
+Risks: Once A's credits carry buyer names, A's `INFLOW_CONCENTRATION` gets a value and POL-CON-001 can FAIL if one buyer has more than half. R-SW-09 asks that the top buyer stay below 50 %.
+Not verified: Saket's `case_facts.py` reading of the metric (his file, not changed).
+
+### Sathwik, Mon 7 Dec 2026 14:35 IST (self-check, Monday to Thursday rows and today's work)
+Checked on GitHub and `integration` 3585c01.
+
+Found and fixed (in this PR):
+- Board W2-SW-02 still said IN_REVIEW. Its property tests merged in #108, so it is now DONE.
+- Board W2-SW-01, 02 and 03 cited #94, which only carried the stacked branches. They now name the PRs themselves: #86, #88 and #87.
+- Board W2-SW-03: `TOTAL_INFLOW_ADJ` on re-check no longer "waits for R-SW-04". R-SW-04 is answered; the work waits for #107 to merge.
+- Board R-SW-03, R-SW-04 and R-SW-05 still said OPEN, but all three were answered in section 7. Now ANSWERED, with where each landed: #98; #107 (open); #99 (open).
+- STATUS.md: the cycle-search row still said PLANNED (merged in #103), and the Fraud agent row still said STUB (#104, REAL; the row is PARTIAL). Both are rewritten from today's test runs; the header is dated 7 Dec.
+
+Checked, no error:
+- `test_cycles.py` has 39 tests, not the 44 in my W2-SW-06 evidence. Both are right: decision Q2 replaced the 7 severity-band cases with 2 tests after #103.
+- Rules:
+  - no AI attribution in any of my commits since 5 Dec;
+  - no contract, `pyproject.toml` or `uv.lock` change;
+  - no float in `kernel/`;
+  - no hold-out seed generated;
+  - files outside my areas only in #99, under the written exception (R-SW-06, R-SW-08);
+  - no local branch unpushed.
+- `feat/sathwik-fraud-agent` still holds the stray `59bbcfb` (its content reached `integration` through #109). There is no PR from it; Nikhil deletes it.
+- Both open PRs, merged with today's `integration` (with #113 and #115), in throwaway worktrees:
+  - #116: `make check` "2695 passed, 1 xfailed".
+  - #99: `make check` "2690 passed, 1 xfailed"; dry run 74 yes, mismatches 0.
+- #107 re-reviewed at `a3ed0bc`: the pending-recheck fix works. The new test fails without it and passes with it; `make check` gives 2739 passed, 1 xfailed. Approval drafted for Sathwik to post.
+
+Blocked:
+- #99: no review from Rishith yet, so its one merge of `integration` waits.
+- T-FRA-21 and the real loop wait for #107 to merge.
+
+### Sathwik, Mon 7 Dec 2026 14:40 IST (plan: W2-SW-08, pulled forward on Nikhil's instruction)
+Branch `feat/sathwik-remaining-detectors`, stacked on #116 (open) so the status file does not conflict. Estimate (board): 1.0 day.
+
+What I checked first:
+- The three finding codes and their params (`WINDOW_DRESSING`, `RELATED_PARTY`, `REVERSAL_PATTERN`) are already registered in the contracts, so no CCR is needed.
+- `config/app.yaml` (Nikhil's) has only `recon.window_dress_last_days` (3) and `window_dress_inflow_share_bp` (4000). The other thresholds in recon note 8.3 (payout days 5, related-party 2500 bp, reversal count 3, share 500 / 1500 bp, near-end 3 days) become named kernel constants, as for round-trip's HIGH thresholds. I do not edit his file; there is a request to add the keys if he wants them in config.
+- Scenarios A, B, B-single and C have no KYC related persons, no reversals and no month-end credits. So none of the three detectors fires on them; every positive case is hand-built, and the four scenarios must stay unchanged.
+
+Parts:
+1. Kernel `kernel/recon/window_dressing.py` (8.3 item 3). A month whose last-3-day credits are at least 4000 bp of its credits (exact comparison, from `cashflow.month_end_spikes`), with at least half of that spike paid out to the same EXACT parties in the first 5 days of the next month. MEDIUM; HIGH in 3 or more months. Evidence: the spike credits, then the outflows. T-REC-20..23 (spike plus outflow, no outflow, 4000 vs 3999 bp, a month-end salary debit spike) and a property test. 0.25 day.
+2. Kernel `kernel/recon/related_party.py` (8.3 item 4).
+   - EXACT: a KYC related person's `party_key` on a party node.
+   - POSSIBLE: a PROMOTER or GUARANTOR KYC pack's name against counterparty names, with the existing party matcher. `RelatedPerson` has no name in the contract, so this is the only name source.
+   - Severity: INFO with both shares below 2500 bp; LOW from 2500 bp; MEDIUM from 5000 bp (8.3 says "LOW/MEDIUM above" without a split, so I set one and write it down); one level higher when the party is in a round-trip or cycle finding; POSSIBLE capped at MEDIUM.
+   - T-REC-30..33. 0.25 day.
+3. Kernel `kernel/recon/reversals.py` (8.3 item 5). A credit is reversed by a debit with `reversal_of` naming it, or by a debit with a REVERSAL narration of the same amount within 30 days after it (greedy, earliest first). Reported at 3 or more reversals, at least 500 bp of credits, and at least half of the credits in the last 3 days of a month (a quarter end is a month end). MEDIUM; HIGH from 1500 bp. Both legs as evidence. T-REC-40..43. 0.2 day.
+4. Fraud agent: writes the three findings; reversal credits join the re-check set (8.6 lists reversal among the flagged credits). Scenarios A, B, B-single and C through the real graph with no change in their findings. Docs: recon note "as built", STATUS.md, board row. 0.3 day.
+
+### Sathwik, Mon 7 Dec 2026 14:55 IST (W2-SW-08 done, IN_REVIEW)
+Done: W2-SW-08 on `feat/sathwik-remaining-detectors` (stacked on #116), all four parts of the 14:40 plan, well inside the 1.0-day estimate.
+- Kernel: `kernel/recon/window_dressing.py`, `related_party.py` and `reversals.py`, one commit each.
+- The Fraud agent writes `WINDOW_DRESSING`, `RELATED_PARTY` and `REVERSAL_PATTERN`. Reversal credits join the re-check set (recon note 8.6). `FraudConfig` gains the two `window_dress_*` values, pinned to `app.yaml` by T-FRA-10.
+- Decisions written into recon note 8.3 ("as built"):
+  - Related-party severity split: INFO below 2500 bp, LOW from 2500, MEDIUM from 5000; +1 with a round-trip or cycle; POSSIBLE capped at MEDIUM.
+  - Related-party names come only from promoter and guarantor KYC packs, because `RelatedPerson` has no name. Statement holders marked `RELATED_ENTITY` are not used: the definition is the KYC packs.
+  - Window dressing matches EXACT parties only. Months whose last days or payout days are not covered are listed as not assessable, never guessed.
+  - Reversals: `reversal_of` links first, then REVERSAL narrations to the nearest same-amount credit within 30 days; "near a month end" means the credit is in the last 3 days of its month.
+
+Evidence:
+- `make check`: "All checks passed!", "506 files already formatted", "Success: no issues found in 186 source files", "Contracts: 5 kept, 0 broken.", "2725 passed, 1 xfailed" (T-FRA-21, unchanged).
+- Coverage, 100 % line and branch: `kernel/recon`, `kernel/finance` and both agents (2886 statements, 806 branches). The new modules: `window_dressing.py` 79/16, `related_party.py` 82/20, `reversals.py` 80/16, `agents/fraud/agent.py` 274/56.
+- New tests: 33, all pass. T-REC-20..23, 30..33 and 40..43 as the design lists them, plus T-WD-01..04, T-RP-01..03, T-RV-01..03, P-WD-01, P-RP-01, P-RV-01 and T-FRA-40..44.
+- Real graph, seed 1: Fraud's findings on A, B, B-single and C are identical before and after the wiring (`diff` of the two runs: no difference), 0 `RECORD_REPLACED`.
+  - A and C: `MULTIHOP_NOT_ASSESSABLE`.
+  - B: `CIRCULAR_TRADING` CRITICAL and `MISSING_FILING`.
+  - B-single: `MISSING_FILING`, `MULTIHOP_NOT_ASSESSABLE` and `POSSIBLE_SAME_PARTY`.
+- Dry run: mismatches 0.
+- Two of my own fixtures were wrong at first and the detectors were right; I fixed the tests, not the rules: 28 Dec is not in the last 3 days of a 31-day month, and a statement ending 4 Jul leaves July itself not assessable.
+
+In progress: none.
+Blocked: nothing for this row.
+
+Next: W2-SW-11 if still open (board check first).
+
+Requests: R-SW-11 (Nikhil), new:
+- (a) config keys for the new thresholds, or keep them as constants;
+- (b) a credit reversed by a debit naming the same party also pairs as a round-trip (W2-SW-05 rule); I propose a small follow-up so round-trip skips such debits.
+
+Risks: until R-SW-11 (b) is answered, one reversal to a named party can raise both `ROUND_TRIPPING` and `REVERSAL_PATTERN` (see T-FRA-42's comment).
+Not verified: none of the three detectors on real bank statements (synthetic only, as 8.2 says for every rule).
+
+### Sathwik, Mon 7 Dec 2026 16:32 IST (plan: W2-SW-03 rest, `TOTAL_INFLOW_ADJ` on re-check)
+Row: W2-SW-03, the part left open: "handles `REQUEST_RECHECK`". #107 merged the graph side (`inputs_ref` keys `recheck_message_id` and `recheck_ev_ids`, R-SW-04) and `integration` is green again at 60d233a (#117). Branch `feat/sathwik-recheck-inflow-adj` from `integration`. Estimate 0.5 day, three parts:
+1. Cash-Flow reads the two keys and writes one RANGE `TOTAL_INFLOW_ADJ` (applicant window, `cashflow.total_inflow_adjusted`, finance design 2.8). It cites the business credits that stay and the statements. A message id is not an evidence id in the contract, so it is not cited. An unknown id, a debit or only one of the two keys makes the metric INCONCLUSIVE (`MISSING_INPUT`) with an `AgentError` `RECHECK_BAD_EVIDENCE`, and the agent INCONCLUSIVE: never skipped. No key: nothing changes (84 and 30 metrics as now). Tests T-CFA-18..20, hand values.
+2. Through the real graph: Nikhil's real-Fraud loop case writes exactly one `TOTAL_INFLOW_ADJ` equal to the hand value, with 0 `RECORD_REPLACED`; a replay writes nothing; a second, larger re-check set replaces it (exactly one `RECORD_REPLACED`, store rule). Tests T-CFA-21..22.
+3. Docs: cash-flow design (step 12, section 7, section 9), finance STATUS.md, the metric handover row, the board cell.
+
+Out of this row: Fraud reading `TOTAL_INFLOW_ADJ` (`params.adjusted`, the "already applied" set, recon note 8.6). That is the Fraud agent, which #127 changes, so it follows after #127 merges.
+
+### Sathwik, Mon 7 Dec 2026 16:41 IST (W2-SW-03 rest done, IN_REVIEW: `TOTAL_INFLOW_ADJ` on re-check)
+Done: all three parts of the 16:32 plan on `feat/sathwik-recheck-inflow-adj` (from `integration` 60d233a), inside the 0.5-day estimate.
+- Cash-Flow reads `inputs_ref` `recheck_message_id` and `recheck_ev_ids` and writes one RANGE `TOTAL_INFLOW_ADJ` (applicant window). It cites the business credits that stay, then the statements. Every other metric keeps the first pass's id and value.
+- Fail closed: an unknown id, a debit, an empty id, one key missing or an empty message id gives INCONCLUSIVE `MISSING_INPUT`, the error `RECHECK_BAD_EVIDENCE` and the agent INCONCLUSIVE.
+- Docs: cash-flow design sections 7 and 9 ("as built", with the limit that `Metric` cannot list the excluded ids), finance design table, finance STATUS.md, the R-SK-02 handover row, the board cell.
+
+Evidence:
+- `make check`: "All checks passed!", "519 files already formatted", "Success: no issues found in 185 source files", "Contracts: 5 kept, 0 broken.", "2793 passed, 1 xfailed" (T-FRA-21, unchanged).
+- `agents/cash_flow/agent.py`: 100 % line and branch (209 statements, 22 branches).
+- Hand value, scenario A seed 1 without credits seq 0 and 2: 119,997,070 - 9,996,033 - 9,996,931 = 100,004,106 paise (T-CFA-18). With seq 4 too: 90,001,742 (T-CFA-21).
+- Real graph, real Fraud agent (Nikhil's planted case from `test_graph_real_fraud.py`): one re-route, the request names credits seq 0 and 2, exactly one `TOTAL_INFLOW_ADJ` = 100,004,106, 0 `RECORD_REPLACED` (T-CFA-22).
+- Real store: a replay writes nothing; a second, larger set replaces the one metric with exactly one `RECORD_REPLACED` (T-CFA-21).
+- First pass unchanged: 84 metrics on A (T-CFA-18); dry run: mismatches 0.
+
+In progress: none.
+Blocked: nothing for this row.
+
+Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, "already applied" set, recon 8.6) after #127 merges, with Nikhil's nit on `window_dressing.py` line 119 in the same PR; W2-SW-11 is CUT to Week 3 on the board.
+Requests: R-SW-10 and R-SW-11 still open.
+Risks: this PR and #127/#128 each add a block at the end of this file, so whichever merges second needs one merge of `integration` (status file only).
+Not verified: a second re-route through the real graph (the real Fraud agent sends one request on the planted case; the replace path is proven through the store, T-CFA-21).
