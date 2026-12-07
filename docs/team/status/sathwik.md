@@ -213,3 +213,34 @@ Next: the W2-SW-12 closing check (Fri 11 Dec).
 Requests: none new.
 Risks: C's label expects `HIDDEN_TEXT` (Intake's finding). It is absent while Intake is a stub (Hansika, real Intake due Tue 15 Dec); not a Fraud gap.
 Not verified: round-tripping on real parsed bank statements (no real Intake yet).
+
+### Sathwik, Mon 7 Dec 2026 13:27 IST (review of #107; CCR-006)
+Done:
+- **#107 reviewed (W2-NK-05, Nikhil's re-route loop): REQUEST CHANGES, one item.**
+  - `graph.py` lines 205-207 replace `pending_recheck` on every Fraud run, so a request left unanswered at the re-route limit drops out of `pending_messages` after a Challenger re-route to Fraud.
+  - Reproduced with the PR's scripted agents: MSG-3 never reached Cash-Flow, yet `pending_messages == ()`. A fix and a test are in the review.
+  - Everything else matches my design.
+- **CCR-006 (#111) answered:** I agree with `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL`; the formulas match my R-SK-02 note. Three value-rule corrections:
+  - debt service 0 is a true value, not INCONCLUSIVE;
+  - a missing current maturities affects only `DEBT_SERVICE_ANNUAL`;
+  - evidence is per code, and the current-maturities F id comes with #99, not W3-NK-03.
+
+  I build nothing before it is ACCEPTED.
+
+Evidence:
+- Real Cash-Flow and Fraud through #107's loop (777ebc4), on scenario A with two planted round-trip pairs and GST cut 20%:
+  - one `REQUEST_RECHECK` (2 credit ids), one Cash-Flow recheck, and Fraud's second run sends nothing;
+  - `reroute_counts {FRAUD: 1}`, `AWAITING_APPROVAL`;
+  - one RANGE `BANK_TO_GST_RATIO` (1.2245) and 0 `RECORD_REPLACED`.
+- `make check` on 777ebc4: "All checks passed!", "491 files already formatted", "Success: no issues found in 178 source files", "Contracts: 5 kept, 0 broken.", "2482 passed, 1 xfailed".
+
+In progress: none.
+Blocked:
+- #99's integration merge waits for Rishith's review (none yet).
+- The W2-SW-12 closing check waits for #99 to merge.
+
+Next: W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`), pulled forward on Nikhil's instruction; plan first, here.
+
+Requests: none new.
+Risks: Cash-Flow ignores `recheck_message_id` and `recheck_ev_ids` until I implement `TOTAL_INFLOW_ADJ` on recheck (W2-SW-03 rest, unblocked by #107).
+Not verified: #107's Policy-stage change (Saket's file; not mine to review).
