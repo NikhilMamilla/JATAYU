@@ -210,3 +210,27 @@ Not verified:
 | 2 | Worker process path: `python -m saakshya.orchestrator.main` on the API's own database file, stopped by SIGTERM | T-API-123 A, B, C pass. DONE in `ea4acc5` |
 | 3 | Push #121 after #122 merges: merge origin/integration, run make check, push once | `make check` green on the merged branch; push exit 0 |
 | 4 | When R-RS-04 is answered and the packet exists: T-API-121 (packet fields match the store) and T-API-122 (B gets E-DEC-002, reject works) pass | The strict xfails turn into XPASS; remove the markers; `make check` green |
+
+### Rishith, Mon 7 Dec 2026 19:21 IST
+Done:
+- T-CR-40 for generator 0.3.0: commit `17e8c69` cherry-picked onto Nikhil's `feat/nikhil-bureau-evidence` (#139) as `0cf5a57`, under Nikhil's written exception (that one file, that one branch); nothing else pushed there.
+  - New values: 65 points at 65 % weight; still INCONCLUSIVE with `RISK_INCONCLUSIVE`, because the agent alone has no Cash-Flow or Fraud data; the four `NO_EVIDENCE:BUREAU_*` entries gone from `missing`.
+  - #137 is to be closed with a pointer to #139. #139 needs a non-author approval and CI green; I do not merge it.
+- W2-RS-03: checked the board row; it is DONE (#96, #118). Every point in the decision-screen list has a test on integration: T-UI-20 to T-UI-33 (rules R1 to R12; the four binding values, words for class/severity/status, HARD "can only lead to reject or send back", Approve disabled while blocked, one key per attempt, submit once, stale reload). No new work.
+- W2-RS-05 part 4: R-RS-04 is answered as PROPOSED in #132 (open): the API names the reason; not built. T-API-121 and T-API-122 keep their strict xfail markers until Structuring and the CAM Writer write a real packet.
+- W2-RS-06: the stale lines Nikhil noted (W2-NK-12 "planned" on slides 02 and 08; the demo-data rule POL-NO-CRITICAL-FRAUD on slide 06, real rule POL-FRD-001) are fixed in #138, with the demo clip.
+Evidence:
+- #139 with `0cf5a57`: `make check` `2967 passed, 5 xfailed in 292.70s`; mypy `Success: no issues found in 195 source files`; `Contracts: 5 kept, 0 broken.` Focused run: `tests/credit_risk tests/synthetic tests/api/test_real_worker.py` `235 passed, 4 xfailed`.
+- #138: `2951 passed, 5 xfailed in 298.75s`; web `Tests 78 passed (78)`.
+In progress:
+- W2-RS-06 final deck: Fri 11 Dec from the 16:00 status blocks, every number re-measured on the integration tip. With #139 merged, slide 04's risk line changes: A and C grade A through the real graph (97 points, 100 %; simulated before #139 existed).
+Blocked:
+- T-API-121, T-API-122: no real review packet (Structuring, CAM Writer).
+Next:
+- Wed 9 Dec 18:00 mini-sync; Fri 11 Dec final deck.
+Requests:
+- R-RS-04: Nikhil decides on #132's proposal.
+Risks:
+- If #139 waits, T-CR-40 on integration keeps the 30/30 values; nothing breaks, the two land together.
+Not verified:
+- The real-graph grade A on Nikhil's real 0.3.0 branch: measured only with my simulation; to re-measure on Friday.
