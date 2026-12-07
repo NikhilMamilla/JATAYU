@@ -29,16 +29,20 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from saakshya.agents.policy.agent import make_run as make_policy_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.ports import Clock
 from saakshya.contracts.state import CaseState
+from saakshya.kernel.policy import PolicyBundle
+from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
 from saakshya.orchestrator import guarded, registry
 from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.repos import cases
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 NODE_ORDER: tuple[AgentName, ...] = (
@@ -83,6 +87,7 @@ def _make_agent_node(
     policy_hash: str,
     correlation_id: str,
     agents_timeout_s: dict[str, int],
+    policy_bundle: PolicyBundle | None = None,
 ) -> Callable[[GraphState], dict[str, Any]]:
     def _node(state: GraphState) -> dict[str, Any]:
         resolver = StoreEvidenceResolver(conn)
@@ -100,7 +105,9 @@ def _make_agent_node(
             llm=None,
             resolver=resolver,
             formulas=NotWiredFormulaPort(),
-            policy=NotWiredPolicyEnginePort(),
+            policy=KernelPolicyEngine(policy_bundle)
+            if policy_bundle is not None
+            else NotWiredPolicyEnginePort(),
         )
         inp = AgentInput(
             case_id=case_id,
@@ -112,7 +119,12 @@ def _make_agent_node(
             budget=ctx.budget,
             attempt=1,
         )
-        output = guarded.call_agent(registry.resolve(agent), ctx, inp)
+        agent_fn = (
+            make_policy_run(policy_bundle)
+            if agent == AgentName.POLICY and policy_bundle is not None
+            else registry.resolve(agent)
+        )
+        output = guarded.call_agent(agent_fn, ctx, inp)
         agent_status = dict(state.get("agent_status", {}))
         agent_status[agent.value] = {
             "status": output.status.value,
@@ -168,6 +180,7 @@ def build_graph(
     policy_hash: str,
     correlation_id: str,
     agents_timeout_s: dict[str, int] | None = None,
+    policy_bundle: PolicyBundle | None = None,
 ) -> CompiledStateGraph[GraphState, None, GraphState, GraphState]:
     """Compile one graph for this `(case_id, run_no)`. Cheap to call per run: nodes close over
     the real connection/clock, never over mutable module state."""
@@ -185,6 +198,7 @@ def build_graph(
                 policy_hash=policy_hash,
                 correlation_id=correlation_id,
                 agents_timeout_s=timeouts,
+                policy_bundle=policy_bundle,
             ),
         )  # type: ignore[call-overload]  # langgraph's add_node overloads don't match a plain Callable cleanly
     builder.add_node(
@@ -226,26 +240,40 @@ def run_once(
     run_id: str,
     correlation_id: str,
     agents_timeout_s: dict[str, int] | None = None,
+    policy_bundle: PolicyBundle | None = None,
 ) -> CaseState:
     """Pin the run's policy hash, run the compiled graph to completion, and return the final
-    `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft."""
+    `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft.
+
+    The hash is the bundle's, pinned write-once on the first call for this run. A requeued run
+    keeps its pinned hash, so every agent sees the hash the run was pinned to; if the worker now
+    holds a different bundle, the Policy agent fails with `POLICY_HASH_MISMATCH` and the run ends
+    in `AGENT_FAILED` (failure mode 5) rather than evaluating against the wrong policy. Without
+    a bundle the run is pinned to `PROVISIONAL_POLICY_HASH` (no real Policy agent)."""
+    run = cases.get_run(conn, case_id, run_no)
+    policy_hash = (
+        run.policy_hash
+        if run is not None and run.policy_hash is not None
+        else (policy_bundle.policy_hash if policy_bundle is not None else PROVISIONAL_POLICY_HASH)
+    )
     lifecycle.begin_run(
-        conn, clock, case_id, run_no, policy_hash=PROVISIONAL_POLICY_HASH, request_id=correlation_id
+        conn, clock, case_id, run_no, policy_hash=policy_hash, request_id=correlation_id
     )
     graph = build_graph(
         conn,
         clock,
         case_id=case_id,
         run_no=run_no,
-        policy_hash=PROVISIONAL_POLICY_HASH,
+        policy_hash=policy_hash,
         correlation_id=correlation_id,
         agents_timeout_s=agents_timeout_s,
+        policy_bundle=policy_bundle,
     )
     initial: GraphState = {
         "case_id": case_id,
         "run_id": run_id,
         "run_no": run_no,
-        "policy_hash": PROVISIONAL_POLICY_HASH,
+        "policy_hash": policy_hash,
         "agent_status": {},
         "failed_agent": None,
     }
@@ -262,6 +290,6 @@ def run_once(
         status=case.status,
         current_node=final.get("terminal_node", NODE_ORDER[0].value),
         challenger_rounds=0,
-        policy_hash=PROVISIONAL_POLICY_HASH,
+        policy_hash=policy_hash,
         errors=errors,
     )
