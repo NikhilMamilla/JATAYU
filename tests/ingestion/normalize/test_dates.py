@@ -59,7 +59,7 @@ def test_nrm_11_unreadable_or_impossible_dates_are_refused(text: str, fmt: str, 
 
 def test_nrm_12_an_undeclared_format_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="format"):
-        parse_date("05/04/2025", "%m/%d/%Y")
+        parse_date("2025/04/05", "%Y/%m/%d")
 
 
 @pytest.mark.parametrize(
@@ -93,20 +93,7 @@ def test_nrm_14_an_unsettled_order_is_refused_as_e_ing_008(samples: list[str]) -
 @given(st.dates(min_value=date(2000, 1, 1), max_value=date(2099, 12, 31)))
 def test_nrm_15_every_date_round_trips_in_every_format(day: date) -> None:
     for fmt in DATE_FORMATS:
-        text = f"{day.day:02d}/{day.month:02d}/{day.year}" if fmt == "%d/%m/%Y" else None
-        if fmt == "%d-%m-%Y":
-            text = f"{day.day:02d}-{day.month:02d}-{day.year}"
-        elif fmt == "%d.%m.%Y":
-            text = f"{day.day:02d}.{day.month:02d}.{day.year}"
-        elif fmt in ("%d-%b-%y", "%d-%b-%Y"):
-            month = day.strftime("%b")
-            text = (
-                f"{day.day:02d}-{month}-{day.year % 100:02d}"
-                if fmt == "%d-%b-%y"
-                else f"{day.day:02d}-{month}-{day.year}"
-            )
-        assert text is not None
-        assert parse_date(text, fmt).value == day
+        assert parse_date(day.strftime(fmt), fmt).value == day, fmt
 
 
 @given(st.text(max_size=30), st.sampled_from(sorted(DATE_FORMATS)))

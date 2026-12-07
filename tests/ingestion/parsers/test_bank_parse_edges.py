@@ -90,9 +90,15 @@ def test_bnk_31_a_row_with_both_amounts_or_none_is_dropped_as_e_ing_010() -> Non
     assert none.rows == () and [(i.code, i.kind) for i in none.issues] == [("E-ING-010", "AMOUNT")]
 
 
-def test_bnk_32_a_zero_amount_is_not_a_transaction() -> None:
-    got = ok([OPENING, txn(credit="0.00", balance="1,000.00")])
-    assert got.rows == () and [(i.code, i.kind) for i in got.issues] == [("E-ING-010", "AMOUNT")]
+def test_bnk_32_a_zero_amount_row_that_keeps_the_balance_is_an_information_row() -> None:
+    got = ok([OPENING, txn(credit="0.00", balance="1,000.00"), txn()])
+    assert got.info_rows == 1 and len(got.rows) == 1 and got.issues == () and got.balance.clean
+    moved = ok(
+        [OPENING, txn(credit="0.00", balance="1,001.00")]
+    )  # a balance that moved is not info
+    assert moved.rows == () and [(i.code, i.kind) for i in moved.issues] == [
+        ("E-ING-010", "AMOUNT")
+    ]
 
 
 def test_bnk_33_an_unreadable_balance_drops_the_row() -> None:
@@ -183,7 +189,24 @@ def test_bnk_43_memory_error_is_never_converted(monkeypatch: pytest.MonkeyPatch)
 
 def test_bnk_44_words_far_from_every_column_belong_to_none() -> None:
     anchors = {"date": parse._Anchor(2400, 3000), "narration": parse._Anchor(7700, 9000)}
-    profile = parse.SYNTHETIC_BANK_ONE
-    assert parse._role_of(Word("x", 100, 200, 0), anchors, profile) is None
-    assert parse._role_of(Word("x", 2500, 2600, 0), anchors, profile) == "date"
-    assert parse._role_of(Word("x", 7800, 8000, 0), anchors, profile) == "narration"
+    assert parse._cells([Word("x", 100, 200, 0)], anchors) is None
+    assert parse._cells([Word("x", 2500, 2600, 0)], anchors) == {"date": "x"}
+    assert parse._cells([Word("x", 7800, 8000, 0)], anchors) == {"narration": "x"}
+
+
+def test_bnk_45_in_a_one_column_layout_the_direction_comes_from_a_dr_cr_cell_or_the_amount_text() -> (
+    None
+):
+    builder = parse._Builder(parse.GENERIC, "%d/%m/%Y")
+    assert builder._direction_and_amount({"amount": "500.00", "drcr": "Cr"}) == ("CR", 50000)
+    assert builder._direction_and_amount({"amount": "500.00", "drcr": "dr"}) == ("DR", 50000)
+    assert builder._direction_and_amount({"amount": "500.00 Cr"}) == ("CR", 50000)
+    assert builder._direction_and_amount({"amount": "(500.00)"}) == (None, "E-ING-010")  # no Dr/Cr
+    assert builder._direction_and_amount({"amount": "500.00"}) == (None, "E-ING-010")
+    assert builder._direction_and_amount({"amount": "1.5,00", "drcr": "Cr"}) == (None, "E-ING-008")
+
+
+def test_bnk_46_the_generic_fallback_refuses_a_table_with_no_rows() -> None:
+    result = parse_bank_statement(pdf([OPENING]), parse.GENERIC)
+    assert result.statement is None and result.failure is not None
+    assert result.failure.code == "E-ING-004"
