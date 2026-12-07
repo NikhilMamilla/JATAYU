@@ -16,10 +16,8 @@ place that parses it, so a store record can replace it later). A missing key kee
 
 Retiring: after the new set is computed, every OPEN, RULE-origin, PRE_CAM checklist objection that
 the Challenger wrote earlier and that is not in the new set is rewritten as SUPERSEDED. A CLEARED
-objection is never touched. KNOWN GAP: the store's `write_objection` treats `status` as a material
-field and raises `ConflictingWriteError` for that rewrite (it has no supersede path today). The agent
-reports each refusal in `missing` as `OBJECTION_RETIRE_REFUSED:<n>` and keeps going; it does not
-hide it. It works once the store accepts OPEN to SUPERSEDED (request to Nikhil).
+objection is never touched. The store accepts exactly that change (PR #80) and only while the run
+is RUNNING; a write it refuses makes the whole call return FAILED, never a silent skip.
 
 The default `run` never raises, never reads `ctx.llm`, fabricates no finding, metric, objection or message,
 and reports status `inconclusive` with `missing` = AGENT_STUB so the orchestrator and the officer
@@ -50,7 +48,6 @@ AGENT: Final = AgentName.CHALLENGER
 MISSING_STUB: Final = "AGENT_STUB"
 MISSING_STATUS_SOURCE: Final = "AGENT_STATUS_SOURCE"
 MISSING_STATUS_IGNORED: Final = "AGENT_STATUS_IGNORED"
-MISSING_RETIRE_REFUSED: Final = "OBJECTION_RETIRE_REFUSED"
 ERROR_INTERNAL: Final = "CHALLENGER_INTERNAL"
 STATUS_KEY: Final = "agent_statuses"
 
@@ -142,17 +139,8 @@ def make_run(
             )
             for objection in objections:
                 ctx.out.write_objection(objection)
-            refused = 0
             for retired in stale_objections(ctx.case.objections(), objections):
-                try:
-                    ctx.out.write_objection(retired)
-                except Exception as exc:
-                    # agents may not import the store, so its error is recognised by name
-                    if type(exc).__name__ != "ConflictingWriteError":
-                        raise
-                    refused += 1
-            if refused:
-                missing.append(f"{MISSING_RETIRE_REFUSED}:{refused}")
+                ctx.out.write_objection(retired)
         except Exception as exc:  # the agent must never raise
             error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=True)
             return AgentOutput(

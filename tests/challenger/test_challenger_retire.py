@@ -2,9 +2,7 @@
 
 Retiring (Nikhil, 6 Dec): after the new checklist set is computed, every OPEN, RULE-origin,
 PRE_CAM checklist objection of this run that is not in it is rewritten as SUPERSEDED; a CLEARED
-one is never touched. The REAL store refuses that rewrite today (`status` is a material field in
-`StoreAgentWriter.write_objection`), so the end-to-end test is a strict xfail that starts failing
-the day the store accepts it, and the agent's behaviour against the refusal is tested as it is."""
+one is never touched. The real store accepts that rewrite since PR #80, while the run is RUNNING."""
 
 from __future__ import annotations
 
@@ -22,7 +20,6 @@ from tests.challenger.test_checklist import (
     _inputs,
     _metric,
     _Reader,
-    _stored_objections,
 )
 from tests.orchestrator.conftest import FakeClock
 
@@ -39,6 +36,7 @@ from saakshya.contracts.enums import (
 )
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.review import objection_blocks_approval
+from saakshya.store import lifecycle
 from saakshya.store.db import connect_and_migrate
 from saakshya.store.repos import objections as objection_repo
 
@@ -97,6 +95,10 @@ def _two_evs(conn: sqlite3.Connection, clock: FakeClock) -> tuple[Any, Any, str,
     ctx, inp, ev1 = _challenger_ctx(conn, clock, reader)
     row = conn.execute("SELECT ev_id FROM evidence WHERE ev_id != ? LIMIT 1", (ev1,)).fetchone()
     reader._case_id = inp.case_id
+    lifecycle.start_run(conn, clock, inp.case_id, request_id="REQ-CHL-START")
+    lifecycle.begin_run(
+        conn, clock, inp.case_id, 1, policy_hash="H" * 64, request_id="REQ-CHL-BEGIN"
+    )  # a supersede is only allowed while the run is RUNNING, as in production
     inp = inp.model_copy(update={"inputs_ref": {"agent_statuses": ""}})
     return ctx, inp, ev1, row[0], reader
 
@@ -118,27 +120,22 @@ def test_t_chl_24_round_2_supersedes_the_old_objection_and_raises_the_new_one(
     assert stored[old.objection_id] is ObjectionStatus.SUPERSEDED
 
 
-test_t_chl_24_round_2_supersedes_the_old_objection_and_raises_the_new_one = pytest.mark.xfail(
-    strict=True,
-    reason="StoreAgentWriter.write_objection refuses OPEN to SUPERSEDED (status is material); "
-    "needs Nikhil's store change. Remove this marker in the same PR as that change.",
-)(test_t_chl_24_round_2_supersedes_the_old_objection_and_raises_the_new_one)
-
-
-def test_t_chl_25_against_the_real_store_the_refusal_is_reported_not_hidden(
+def test_t_chl_25_a_cleared_objection_in_the_real_store_is_never_overwritten(
     conn: sqlite3.Connection,
 ) -> None:
     ctx, inp, ev1, ev2, reader = _two_evs(conn, FakeClock())
     run = challenger_agent.make_run(_bundle())
     reader._kw["findings"] = (_contradiction(ev1),)
-    first = run(ctx, inp)
-    reader._kw["findings"] = (_contradiction(ev2),)
+    first = run(ctx, inp).objections[0]
+    # the officer answers the OVERRIDABLE objection: the store row becomes CLEARED
+    cleared = _cleared(first).model_copy(update={"objection_id": first.objection_id})
+    objection_repo.replace_objection(conn, cleared, at=datetime(2026, 12, 8, tzinfo=UTC))
+    reader._kw["findings"] = (_contradiction(ev2),)  # round 2 no longer raises the old one
     second = run(ctx, inp)
-    assert second.status is AgentStatus.OK  # the new objection is still raised
-    assert f"{challenger_agent.MISSING_RETIRE_REFUSED}:1" in second.missing
+    assert second.status is AgentStatus.OK and second.errors == ()
     stored = {o.objection_id: o.status for o in reader.objections()}
-    assert stored[first.objections[0].objection_id] is ObjectionStatus.OPEN  # not retired
-    assert len(_stored_objections(conn)) == 2
+    assert stored[first.objection_id] is ObjectionStatus.CLEARED  # untouched
+    assert stored[second.objections[0].objection_id] is ObjectionStatus.OPEN
 
 
 def _cleared(base: Objection) -> Objection:
