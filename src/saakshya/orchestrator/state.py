@@ -15,6 +15,7 @@ from typing import TypedDict
 
 from saakshya.contracts.agent_io import AgentError
 from saakshya.contracts.ids import CaseId, RunId
+from saakshya.orchestrator.loop import Recheck
 
 
 class AgentStepResult(TypedDict):
@@ -37,4 +38,10 @@ class GraphState(TypedDict, total=False):
     policy_hash: str
     agent_status: dict[str, AgentStepResult]
     failed_agent: str | None
+    reroutes: int
+    """Fraud re-routes done so far (each is one Cash-Flow recheck then one Fraud run)."""
+    recheck: Recheck | None
+    """Fraud's latest REQUEST_RECHECK from its last run, or None."""
+    pending_messages: tuple[str, ...]
+    """Requests left unanswered because the re-route limit was reached."""
     terminal_node: str

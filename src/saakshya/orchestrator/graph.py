@@ -73,6 +73,9 @@ NODES: tuple[Node, ...] = (
 Structuring, pass 2 after it. The non-agent steps (claim builder, ledger draft, officer decision)
 are not graph nodes in this build."""
 
+RECHECK_NODE = Node("cash_flow_recheck", AgentName.CASH_FLOW)
+"""Cash-Flow run again on Fraud's REQUEST_RECHECK (decision 47 c); it is followed by Fraud."""
+NODE_FRAUD = "fraud"
 NODE_RUN_FAILED = "run_failed"
 NODE_HUMAN_GATE = "human_gate"
 
@@ -98,6 +101,17 @@ def _resolve(
     if agent == AgentName.POLICY and policy_bundle is not None:
         return make_policy_run(policy_bundle)
     return registry.resolve(agent)
+
+
+def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
+    """What the graph tells an agent beyond the case: the Policy stage, or the recheck."""
+    if node.stage is not None:
+        return {loop.STAGE_KEY: node.stage.value}
+    if node.name == RECHECK_NODE.name:
+        recheck = state.get("recheck")
+        assert recheck is not None  # only reached through the "recheck" routing branch
+        return loop.recheck_refs(recheck)
+    return {}
 
 
 def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
@@ -146,7 +160,7 @@ def _make_agent_node(
             agent=agent,
             correlation_id=correlation_id,
             policy_hash=policy_hash,
-            inputs_ref={loop.STAGE_KEY: node.stage.value} if node.stage is not None else {},
+            inputs_ref=_inputs_ref(node, state),
             budget=ctx.budget,
             attempt=1,
         )
@@ -161,6 +175,16 @@ def _make_agent_node(
         update: dict[str, Any] = {"agent_status": agent_status}
         if output.status == AgentStatus.FAILED:
             update["failed_agent"] = agent.value
+        reroutes = state.get("reroutes", 0)
+        if node.name == RECHECK_NODE.name:
+            update["reroutes"] = reroutes + 1
+        elif node.name == NODE_FRAUD:
+            recheck = loop.pick_recheck(output.messages)
+            update["recheck"] = recheck
+            # A request past the limit is not answered: it stays visible as pending.
+            update["pending_messages"] = (
+                (recheck.msg_id,) if recheck is not None and not loop.may_reroute(reroutes) else ()
+            )
         return update
 
     return _node
@@ -191,6 +215,19 @@ def _human_gate_node(
     return _node
 
 
+def _route_after_fraud(next_node: str) -> Callable[[GraphState], str]:
+    """Typed state only: a failure, else a pending recheck while re-routes are left."""
+
+    def _route(state: GraphState) -> str:
+        if state.get("failed_agent"):
+            return NODE_RUN_FAILED
+        if state.get("recheck") is not None and loop.may_reroute(state.get("reroutes", 0)):
+            return RECHECK_NODE.name
+        return next_node
+
+    return _route
+
+
 def _route_after(next_node: str) -> Callable[[GraphState], str]:
     def _route(state: GraphState) -> str:
         return NODE_RUN_FAILED if state.get("failed_agent") else next_node
@@ -214,7 +251,7 @@ def build_graph(
     the real connection/clock, never over mutable module state."""
     timeouts = agents_timeout_s or {}
     builder = StateGraph(GraphState)
-    for node in NODES:
+    for node in (*NODES, RECHECK_NODE):
         builder.add_node(
             node.name,
             _make_agent_node(
@@ -245,11 +282,27 @@ def build_graph(
 
     builder.add_edge(START, NODES[0].name)
     for current, nxt in itertools.pairwise(NODES):
+        if current.name == NODE_FRAUD:
+            builder.add_conditional_edges(
+                current.name,
+                _route_after_fraud(nxt.name),
+                {
+                    nxt.name: nxt.name,
+                    RECHECK_NODE.name: RECHECK_NODE.name,
+                    NODE_RUN_FAILED: NODE_RUN_FAILED,
+                },
+            )
+            continue
         builder.add_conditional_edges(
             current.name,
             _route_after(nxt.name),
             {nxt.name: nxt.name, NODE_RUN_FAILED: NODE_RUN_FAILED},
         )
+    builder.add_conditional_edges(
+        RECHECK_NODE.name,
+        _route_after(NODE_FRAUD),
+        {NODE_FRAUD: NODE_FRAUD, NODE_RUN_FAILED: NODE_RUN_FAILED},
+    )
     builder.add_conditional_edges(
         NODES[-1].name,
         _route_after(NODE_HUMAN_GATE),
@@ -307,6 +360,9 @@ def run_once(
         "policy_hash": policy_hash,
         "agent_status": {},
         "failed_agent": None,
+        "reroutes": 0,
+        "recheck": None,
+        "pending_messages": (),
     }
     final = cast(GraphState, graph.invoke(initial))
     case = lifecycle.get_status(conn, case_id)
@@ -320,7 +376,9 @@ def run_once(
         run_no=run_no,
         status=case.status,
         current_node=final.get("terminal_node", NODES[0].name),
+        reroute_counts={AgentName.FRAUD: final["reroutes"]} if final.get("reroutes") else {},
         challenger_rounds=0,
+        pending_messages=tuple(final.get("pending_messages", ())),
         policy_hash=policy_hash,
         errors=errors,
     )
