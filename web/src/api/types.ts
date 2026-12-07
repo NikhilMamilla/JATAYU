@@ -19,3 +19,4 @@ export type CamSentenceView = Schemas["CamSentenceView"];
 export type FindingView = Schemas["FindingView"];
 export type DecisionRequestBody = Schemas["DecisionRequestBody"];
 export type DecisionView = Schemas["DecisionView"];
+export type PolicyResultView = Schemas["PolicyResultView"];
