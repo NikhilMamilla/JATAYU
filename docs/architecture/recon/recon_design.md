@@ -199,6 +199,26 @@ Where the code is more precise than 8.3 and 8.5:
 - Both agents are idempotent (deterministic ids; a replay writes nothing new), report `status` honestly (`ok`, `inconclusive`, `failed`), and never raise through `run`: exceptions become `AgentError`s.
 - LLM: none needed. The optional plain-language explanation of a finding is **skipped in Week 2** (default answer to question 4 of the brief); if added later, numbers come only from placeholders and no finding depends on it.
 
+### W2-SW-07 implementation notes (7 Dec 2026)
+The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it makes that this note did not fix before:
+- **Write order:** messages, then the `SUPERSEDED` versions of withdrawn findings, then findings, and last the RANGE `BANK_TO_GST_RATIO`. A write failing half-way leaves no ratio, and the retry writes the same ids.
+- **Severities not given above:**
+  - `MISSING_FILING`: MEDIUM.
+  - `UNIT_ANOMALY`: LOW (a data slip, and the mismatch is suppressed).
+  - `POSSIBLE_SAME_PARTY`: LOW.
+  - `MULTIHOP_NOT_ASSESSABLE` and `CYCLE_SEARCH_TRUNCATED`: MEDIUM, basis MISSING. Both also go into the output's `missing`, so the run is INCONCLUSIVE, never a clean bill.
+- **`GST_BANK_MISMATCH` params:**
+  - `params.ratio_bp` is the measured gap `diff_bp`, the number compared with `params.tolerance_bp`, and is also given as `params.diff_bp`. Unlike bank / GST, it is defined when the GST side is 0.
+  - `params.adjusted` stays `false` until Cash-Flow writes `TOTAL_INFLOW_ADJ` (R-SW-04).
+- **Re-check "already applied" set:** 8.6 reads it from `TOTAL_INFLOW_ADJ`, which does not exist yet (R-SW-04). Until then it is the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING` and `CIRCULAR_TRADING` findings of the run.
+  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29).
+  - The orchestrator's cap of 2 re-routes still applies.
+- **Integrity summary:** one `AgentMessage` to the Challenger (`kind = FINDING`, `code = INTEGRITY_SUMMARY`). Its text lists Intake's OPEN `HIDDEN_TEXT`, `TAMPER_METADATA` and `BALANCE_BREAK` finding ids, and its `ev_ids` are theirs. `AgentMessage.code` is not a registered code, so this is no contract change; the Challenger owner should confirm the code.
+- **Known account holders:** every account holder with its own statement in the case is a known, different party, and two of them are never a POSSIBLE link (`resolve_parties(known_distinct=...)`). Scenario B's related entities `...-B` and `...-C` are alike by name but each has a statement. In B-single, only A's statement is present, so B and C are just names and the LOW link stands.
+- **Scenario B end to end:** Fraud writes `CIRCULAR_TRADING` CRITICAL with the label's transaction ids (T-FRA-20). "The case ends BLOCKED" (T-FRA-21, strict xfail) needs two things outside Fraud:
+  - an OPEN objection from that finding (the Challenger is a stub);
+  - Credit-Risk registered with its scorecard in the graph. Run by hand on B, it grades INCONCLUSIVE with no cap listed, because B's KYC-based knockout is missing.
+
 ## 8.7 Changes from the draft (1 Dec 2026)
 - Returned payments: the bounce rules are implemented (`narration.is_return`, `kernel/finance/bounces.py`) with the OWN_PAYMENT / RECEIVED_CHEQUE naming, because bank wording "I/W RTN" means the holder's own cheque and "O/W RTN" a deposited cheque (finance design 2.10). The table in 8.2 is updated accordingly: BOUNCE/RETURN is done; EMI, SALARY and GST PAYMENT remain for F4.
 - Duplicate rows from overlapping statements are removed before any detector runs (`kernel/finance/dedupe.py`), so a transfer printed twice can never look like a round-trip pair.
