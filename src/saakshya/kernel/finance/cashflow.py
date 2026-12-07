@@ -4,7 +4,9 @@ Owner: Sathwik
 Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: PARTIAL (1 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
 ``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Week 2: ``coverage_status``,
-``avg_monthly_turnover`` (2.12b) and ``total_inflow_adjusted`` (2.8, ``TOTAL_INFLOW_ADJ``). Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
+``avg_monthly_turnover`` (2.12b) and ``total_inflow_adjusted`` (2.8, ``TOTAL_INFLOW_ADJ``).
+W2-SW-10: ``month_end_spikes`` (2.14, ``MONTH_END_SPIKE_RATIO``) and ``inflow_concentration``
+(2.16, ``INFLOW_CONCENTRATION``). Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
 Rule 7 (EX_RETURNED_PAYMENT) is ``reclassify_returned_payments``, run after bounce detection.
 
 Every function sorts its input with ``canonical_order`` first, so the input order never changes
@@ -17,6 +19,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from types import MappingProxyType
 from typing import Final, Literal
@@ -25,6 +28,8 @@ from saakshya.contracts.enums import ChannelKind
 from saakshya.kernel.finance import narration
 from saakshya.kernel.finance.bounces import BounceEvent, ReturnKind
 from saakshya.kernel.finance.numeric import (
+    BPS_PER_UNIT,
+    RATIO_PLACES,
     FinanceInputError,
     Inconclusive,
     InconclusiveReason,
@@ -35,6 +40,8 @@ from saakshya.kernel.finance.periods import (
     Coverage,
     Period,
     coverage_of,
+    last_n_days,
+    merge_ranges,
     month_period_of,
     period_sort_key,
 )
@@ -272,6 +279,126 @@ def cash_deposit_share(
         cash_paise=cash_paise,
         business_paise=business_paise,
         cash_ev_ids=tuple(t.ev_id for t in cash),
+        business_ev_ids=tuple(t.ev_id for t in business),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class MonthEndSpike:
+    """``MONTH_END_SPIKE_RATIO`` for one month (design note 2.14)."""
+
+    period: Period
+    share: int | Inconclusive
+    """Basis points of the month's credits that fall in its last ``last_days`` days."""
+    status: Literal["OK", "PARTIAL"]
+    """PARTIAL when the statements cover only part of the month (the value is still computed
+    when its last days are covered); an Inconclusive ``share`` overrides it."""
+    tail_paise: int
+    month_paise: int
+    tail_ev_ids: tuple[str, ...]
+
+
+def month_end_spikes(
+    txns: Iterable[Transaction],
+    months: Iterable[Flows],
+    periods: StatementPeriods,
+    last_days: int,
+) -> tuple[MonthEndSpike, ...]:
+    """One ``MONTH_END_SPIKE_RATIO`` per month of ``months`` (``monthly_flows`` of the same rows):
+    ``share_bps(credits in the month's last last_days days, the month's credits)``.
+
+    The month's credits are exactly ``Flows.credit_ev_ids`` (the ``TOTAL_INFLOW`` of that month),
+    so all credits count: an own-account transfer or a loan landing at month end is the kind of
+    inflow window dressing uses. Last days not all covered by a statement -> Inconclusive
+    (INSUFFICIENT_PERIOD), never a share of a part-seen tail; no credit -> Inconclusive
+    (ZERO_DENOMINATOR). Whether a spike is window dressing is the Fraud agent's call (recon
+    note section 3), not this function's.
+    """
+    if isinstance(last_days, bool) or not isinstance(last_days, int) or not 1 <= last_days <= 28:
+        raise FinanceInputError("last_days must be an int in 1..28")
+    by_id = {t.ev_id: t for t in canonical_order(txns)}
+    covered = merge_ranges(periods.values())
+    out: list[MonthEndSpike] = []
+    for flows in sorted(months, key=lambda f: period_sort_key(f.period)):
+        month = flows.period
+        if month.kind != "MONTH":
+            raise FinanceInputError("month_end_spikes needs MONTH flows")
+        tail = last_n_days(month, last_days)
+        whole = any(start <= month.start and month.end <= end for start, end in covered)
+        status: Literal["OK", "PARTIAL"] = "OK" if whole else "PARTIAL"
+        missing = [e for e in flows.credit_ev_ids if e not in by_id]
+        if missing:
+            raise FinanceInputError("credit in flows without its row: pass the same input")
+        in_tail = tuple(
+            e for e in flows.credit_ev_ids if tail.start <= by_id[e].txn_date <= tail.end
+        )
+        tail_paise = sum(by_id[e].amount_paise for e in in_tail)
+        if not any(start <= tail.start and tail.end <= end for start, end in covered):
+            share: int | Inconclusive = Inconclusive(
+                InconclusiveReason.INSUFFICIENT_PERIOD, "month_end_days"
+            )
+        else:
+            share = share_bps(tail_paise, flows.total_inflow)
+        out.append(MonthEndSpike(month, share, status, tail_paise, flows.total_inflow, in_tail))
+    return tuple(out)
+
+
+@dataclass(frozen=True, slots=True)
+class InflowConcentration:
+    """``INFLOW_CONCENTRATION`` v1 (design note 2.16)."""
+
+    value: Decimal | Inconclusive
+    top_party: str | None
+    top_paise: int
+    business_paise: int
+    top_ev_ids: tuple[str, ...]
+    """The top counterparty's credits (the numerator), in canonical order."""
+    business_ev_ids: tuple[str, ...]
+    """Every business credit (the denominator), in canonical order."""
+
+
+def inflow_concentration(
+    txns: Iterable[Transaction],
+    classes: Mapping[str, CreditClass],
+    party_of: Mapping[str, str],
+) -> InflowConcentration:
+    """Share of business credits from the single largest counterparty, 4 dp rounded UP.
+
+    ``party_of`` maps a credit's ev id to its counterparty (the caller's EXACT party resolution,
+    ``kernel.recon.parties``); a POSSIBLE match never merges, so the value is a lower bound when
+    one buyer appears under spellings that only POSSIBLE-match. The denominator is every business
+    credit (the ``CASH_DEPOSIT_SHARE`` base); cash credits and credits naming no counterparty
+    count there but are never attributed to a party, even if ``party_of`` names one. Rounded up so
+    a share just above a "less than or equal" limit is never shown at the limit (2,000,001 of
+    4,000,000 -> 0.5001, not 0.5000). Ties: the smaller party key, the value is the same.
+    Business credits 0 -> Inconclusive (ZERO_DENOMINATOR); no attributable credit ->
+    Inconclusive (MISSING_INPUT): 0 would claim "no concentration" with nothing measured.
+    """
+    credits = tuple(t for t in canonical_order(txns) if is_credit(t))
+    _classes_cover(credits, classes)
+    business = tuple(t for t in credits if classes[t.ev_id] is CreditClass.BUSINESS)
+    business_paise = sum(t.amount_paise for t in business)
+    if business_paise == 0:
+        missing = Inconclusive(InconclusiveReason.ZERO_DENOMINATOR, "business_credits")
+        return InflowConcentration(missing, None, 0, 0, (), ())
+    per_party: dict[str, list[Transaction]] = {}
+    for txn in business:
+        party = party_of.get(txn.ev_id)
+        if party is not None and not is_cash(txn):
+            per_party.setdefault(party, []).append(txn)
+    if not per_party:
+        unnamed = Inconclusive(InconclusiveReason.MISSING_INPUT, "counterparty")
+        ids = tuple(t.ev_id for t in business)
+        return InflowConcentration(unnamed, None, 0, business_paise, (), ids)
+    totals = {party: sum(t.amount_paise for t in rows) for party, rows in per_party.items()}
+    top = min(totals, key=lambda party: (-totals[party], party))
+    scaled = -((-totals[top] * BPS_PER_UNIT) // business_paise)  # ceiling, exact integers
+    return InflowConcentration(
+        value=Decimal(scaled).scaleb(-RATIO_PLACES),
+        top_party=top,
+        top_paise=totals[top],
+        business_paise=business_paise,
+        top_ev_ids=tuple(t.ev_id for t in per_party[top]),
         business_ev_ids=tuple(t.ev_id for t in business),
     )
 
