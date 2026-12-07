@@ -1,9 +1,10 @@
 """T-CR-40..43: the real Credit-Risk agent against the real store (in-memory SQLite) on scenarios A, B, C exactly
 as generated: no test input. Rishith. All data is synthetic.
 
-What this shows honestly: with today's fixtures (no Cash-Flow or Fraud output yet, bureau report of unknown kind,
-application fields without evidence, Udyam number not in the portal format) no scenario can be graded. The agent
-says so (INCONCLUSIVE, with reasons) instead of guessing, and every record it writes is accepted by the store.
+What this shows honestly: with today's fixtures (no Cash-Flow or Fraud output yet, bureau report without DPD,
+utilisation, enquiry or report-date evidence, Udyam record without enterprise-class or PAN evidence) no scenario can
+be graded. The agent says so (INCONCLUSIVE, with reasons) instead of guessing, and every record it writes is accepted
+by the store. The earlier thin-file and Udyam-format gaps are closed by W2-SW-12 (generator 0.2.0).
 """
 
 from __future__ import annotations
@@ -75,18 +76,34 @@ def _call(conn: sqlite3.Connection, clock: FakeClock, case_id: str) -> AgentOutp
 def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     conn: sqlite3.Connection, builder: Builder
 ) -> None:
+    # W2-SW-12 closed the old thin-file gap (the bureau report is now COMMERCIAL with 60 months of history) and
+    # the old Udyam gap (the number is now in the portal format, and the application cites its name and PAN).
+    # Expected from config/scoring/scorecard_v1.yaml, standard card: bureau score 760 is band BS_GE_750 (20 of
+    # 20); commencement 2015-06-01 to the clock's 2026-12-02 is 138 months, band VIN_GE_60 (10 of 10); every
+    # other factor has no data, so 30 % of the weight is scored, below min_scored_weight_pct 70: INCONCLUSIVE.
     case_id, out, _ = _run_on_store(conn, builder)
     assert out.status == AgentStatus.INCONCLUSIVE, out.errors
-    assert out.risk_assessment is not None
-    assert out.risk_assessment.grade == RiskGrade.INCONCLUSIVE
-    assert (
-        out.risk_assessment.thin_file is True
-    )  # the bureau report's kind is UNKNOWN: never the applicant's
+    risk = out.risk_assessment
+    assert risk is not None
+    assert risk.grade == RiskGrade.INCONCLUSIVE
+    assert risk.thin_file is False
+    assert (risk.score_points, risk.scored_weight_pct) == (30, 30)
+    scored = {f.factor_code: (f.band_label, f.points) for f in risk.factors if f.points}
+    assert scored == {"BUREAU_SCORE_F": ("BS_GE_750", 20), "VINTAGE_F": ("VIN_GE_60", 10)}
     codes = sorted(f.code for f in out.findings)
-    assert codes == ["BUREAU_MISSING_THIN_FILE", "RISK_INCONCLUSIVE", "UDYAM_INVALID"]
-    assert {"MISSING_SOURCE:FRAUD_CRITICAL_COUNT", "MISSING_METRIC:ABB"} <= set(out.missing)
-    kyc = next(m for m in out.metrics if m.code == "KYC_MATCH")
-    assert kyc.value is None  # application name and PAN cite no evidence yet
+    assert codes == ["RISK_INCONCLUSIVE"]
+    assert out.findings[0].params["scored_weight_pct"] == 30
+    assert {
+        "MISSING_SOURCE:FRAUD_CRITICAL_COUNT",
+        "MISSING_METRIC:ABB",
+        "NO_EVIDENCE:BUREAU_DPD30_12M",
+        "UNCHECKED:UDYAM_VALID:ENTERPRISE_CLASS",
+    } <= set(out.missing)
+    metrics = {m.code: m.value for m in out.metrics}
+    assert metrics == {
+        "KYC_MATCH": 1,
+        "UDYAM_VALID": None,
+    }  # Udyam: format passes, class and PAN unchecked
     reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
     assert reader.get_risk_assessment(case_id, 1) == out.risk_assessment
     assert sorted(f.code for f in reader.findings()) == codes
