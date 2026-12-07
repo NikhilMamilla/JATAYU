@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import seed_passing_hard_result
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -404,6 +405,7 @@ def test_submit_decision_calls_finalize_decision(
             ),
             at=clock.now(),
         )
+        seed_passing_hard_result(conn, case.case_id, 1, clock.now())
         users.insert_user(
             conn,
             user_id="officer-lc1",

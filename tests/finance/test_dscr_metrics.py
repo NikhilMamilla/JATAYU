@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from fractions import Fraction
 from typing import Any
 
 import pytest
@@ -145,6 +146,46 @@ def test_t_dscr_13_negative_cash_profit_is_a_true_number() -> None:
     assert result is not None
     assert result.value == Decimal("-0.1333")  # T-DSCR-03
     assert result.status == "OK"
+
+
+@settings(max_examples=80, deadline=None)
+@given(
+    st.integers(min_value=-(10**12), max_value=10**12),
+    st.integers(min_value=0, max_value=10**12),
+    st.integers(min_value=0, max_value=10**12),
+    st.integers(min_value=0, max_value=10**12),
+    st.sampled_from([12, 12, 12, 6, 11]),  # mostly full years, so the formula branch is exercised
+    st.booleans(),
+)
+def test_p_dscr_01_matches_the_formula_by_hand(
+    pat: int, dep: int, fin: int, principal: int, months: int, older_first: bool
+) -> None:
+    # W2-SW-02 acceptance: a property test for the FY DSCR. Expected value by hand: exact
+    # fraction, 4 dp, ties to even (Python's round on a Fraction is half-even).
+    latest = fs(
+        profit_after_tax_paise=pat,
+        depreciation_paise=dep,
+        finance_cost_paise=fin,
+        current_maturities_ltd_paise=principal,
+        months_in_period=months,
+    )
+    older = fs(period=fy_period(2024), profit_after_tax_paise=pat - 1)
+    statements = [older, latest] if older_first else [latest, older]
+    result = dscr_from_financials(statements, fallback_fy_start=None)
+    assert result is not None
+    if months < 12:  # a full older year beats a part year (2.4, "latest full financial year")
+        assert result.period == fy_period(2024)
+        return
+    assert result.period == fy_period(2025)
+    debt_service = fin + principal
+    if debt_service == 0:
+        assert result.value == Inconclusive(InconclusiveReason.ZERO_DENOMINATOR, "debt_service")
+        assert result.status == "INCONCLUSIVE"
+        return
+    scaled = round(Fraction((pat + dep + fin) * 10_000, debt_service))
+    assert result.value == Decimal(scaled).scaleb(-4)
+    assert result.status == "OK"
+    assert result.input_ev_ids == tuple(sorted(FIELD_EV.values()))
 
 
 # ------------------------------------------------------------------------------ DSCR_BANK_PROXY
