@@ -28,9 +28,9 @@ def test_the_real_scorecard_loads_and_hashes_to_the_pinned_constant() -> None:
 
 def test_a_changed_threshold_is_refused(tmp_path: Path) -> None:
     text = scorecard_wiring.SCORECARD_PATH.read_text(encoding="utf-8")
-    assert "min_scored_weight_pct: 70" in text
+    assert "min_scored_weight_pct: 80" in text
     changed = tmp_path / "scorecard.yaml"
-    changed.write_text(text.replace("min_scored_weight_pct: 70", "min_scored_weight_pct: 80"))
+    changed.write_text(text.replace("min_scored_weight_pct: 80", "min_scored_weight_pct: 70"))
     with pytest.raises(ScorecardHashMismatch):
         scorecard_wiring.load_scorecard(changed)
 
@@ -56,7 +56,7 @@ def test_start_and_run_with_a_changed_scorecard_refuses_before_any_write(
 ) -> None:
     text = scorecard_wiring.SCORECARD_PATH.read_text(encoding="utf-8")
     changed = tmp_path / "scorecard.yaml"
-    changed.write_text(text.replace("min_scored_weight_pct: 70", "min_scored_weight_pct: 80"))
+    changed.write_text(text.replace("min_scored_weight_pct: 80", "min_scored_weight_pct: 70"))
     monkeypatch.setattr(scorecard_wiring, "SCORECARD_PATH", changed)
     case = lifecycle.create_case(
         conn, clock, applicant_name="Bad Scorecard Co", created_by="user-1", request_id="req-1"

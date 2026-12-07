@@ -101,11 +101,22 @@ def test_t_scr_43_too_much_missing_weight_is_inconclusive_not_a_guess() -> None:
 
 
 def test_t_scr_44_exactly_at_min_weight_is_graded() -> None:
-    result = score(
-        real(), strong_facts(BUREAU_SCORE=None, DPD30_12M=None, BUREAU_DPD90_24M=None)
-    )  # 30 missing
-    assert result.scored_weight_pct == 70
+    # Scorecard 1.1.0 (W2-RS-08, DECISIONS_LOG 47 n): the threshold moved from 70 to 80, so this test now sits on 80.
+    assert real().scorecard.min_scored_weight_pct == 80
+    result = score(real(), strong_facts(BUREAU_SCORE=None))  # 20 missing
+    assert result.scored_weight_pct == 80
     assert result.grade != "INCONCLUSIVE"
+
+
+def test_t_scr_44b_the_old_70_percent_case_is_now_inconclusive() -> None:
+    """R4 P12 under 1.1.0: 30 % of the points missing no longer gets a grade."""
+    result = score(real(), strong_facts(BUREAU_SCORE=None, BUREAU_DPD90_24M=None))  # 30 missing
+    assert result.scored_weight_pct == 70
+    assert (result.grade, result.inconclusive_reason, result.caps) == (
+        "INCONCLUSIVE",
+        "INSUFFICIENT_DATA",
+        (),
+    )
 
 
 @pytest.mark.parametrize("history", [None, 0, 5])

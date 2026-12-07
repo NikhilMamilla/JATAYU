@@ -31,7 +31,7 @@ from saakshya.agents.credit_risk import agent
 from saakshya.contracts.agent_io import AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, Severity
 from saakshya.contracts.ports import AgentFn
-from saakshya.contracts.risk import RiskAssessment, RiskGrade
+from saakshya.contracts.risk import RiskAssessment, RiskFactorStatus, RiskGrade
 
 pytestmark = pytest.mark.unit
 
@@ -139,6 +139,26 @@ def test_t_cr_13_scenario_c_gives_exactly_scenario_a_facts() -> None:
     assert _codes(c_writer) == _codes(a_writer)
     assert [m.value for m in c_writer.metrics] == [m.value for m in a_writer.metrics]
     assert c_out.status == AgentStatus.OK
+
+
+@pytest.mark.parametrize("builder", [build_scenario_a, build_scenario_c], ids=["A", "C"])
+def test_t_cr_13b_scenarios_a_and_c_score_with_every_factor_present_on_1_1_0(
+    builder: Callable[[int], tuple[CaseBundle, object]],
+) -> None:
+    """Condition of decision W2-RS-08 (DECISIONS_LOG 47 n): with `min_scored_weight_pct` at 80, the clean scenarios
+    still score, because every factor of the card has data (inputs labelled TEST INPUT in `agent_helpers.py`)."""
+    assert real().scorecard.version == "1.1.0"
+    assert real().scorecard.min_scored_weight_pct == 80
+    case_id, reader = _scenario_reader(builder)
+    out, writer = _run(case_id, reader)
+    (assessment,) = writer.assessments
+    assert out.status == AgentStatus.OK
+    assert assessment.scorecard_version == "1.1.0"
+    assert assessment.scorecard_hash == agent.SCORECARD_V1_HASH
+    assert assessment.factors
+    assert [f.factor_code for f in assessment.factors if f.status != RiskFactorStatus.OK] == []
+    assert assessment.scored_weight_pct == 100
+    assert assessment.grade == RiskGrade.A
 
 
 @pytest.mark.parametrize(
