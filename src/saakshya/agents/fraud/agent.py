@@ -31,13 +31,23 @@ Detectors (all in ``kernel.recon``, pure):
   whatever its size** (decision Q2, grade cap E); ``CYCLE_SEARCH_TRUNCATED`` when a budget is hit
   and ``MULTIHOP_NOT_ASSESSABLE`` with one account holder (both MEDIUM, basis MISSING; never a
   clean bill: they also go into ``missing``).
+- Window dressing (``window_dressing``, W2-SW-08): ``WINDOW_DRESSING`` per month whose last 3
+  days hold at least 4000 bp of its credits and at least half of that went back to the same EXACT
+  parties in the first 5 days of the next month (MEDIUM; HIGH when 3 or more months).
+- Related party (``related_party``, W2-SW-08): ``RELATED_PARTY`` per party node a KYC pack names
+  (related person's party key EXACT; a promoter or guarantor pack's name EXACT or POSSIBLE).
+  INFO below 2500 bp of credits and of debits, LOW from 2500, MEDIUM from 5000, one level higher
+  when the party is in a round-trip or cycle detection; POSSIBLE capped at MEDIUM.
+- Reversal pattern (``reversals``, W2-SW-08): one ``REVERSAL_PATTERN`` when at least 3 credits are
+  reversed, at least 500 bp of credits, at least half at a month end (MEDIUM; HIGH from 1500 bp).
+  Its credits join the re-check set (8.6).
 
 Re-check loop (8.6). When a GST window is OUTSIDE with ``BANK_ABOVE_GST`` and the run flagged
-applicant credits (round-trip pairs, or a cycle's legs into the applicant), it asks Cash-Flow to
-re-check inflow excluding them, **only when the flagged set strictly grows** over the credits it
-already asked about. Until R-SW-04 gives Fraud a way to read what Cash-Flow applied, "already
-asked about" is the applicant credits cited by its own OPEN ``ROUND_TRIPPING`` and
-``CIRCULAR_TRADING`` findings of this run: the message is written before those findings, so a
+applicant credits (round-trip pairs, a cycle's legs into the applicant, or reported reversals), it
+asks Cash-Flow to re-check inflow excluding them, **only when the flagged set strictly grows**
+over the credits it already asked about. Until R-SW-04 gives Fraud a way to read what Cash-Flow
+applied, "already asked about" is the applicant credits cited by its own OPEN ``ROUND_TRIPPING``,
+``CIRCULAR_TRADING`` and ``REVERSAL_PATTERN`` findings of this run: the message is written before those findings, so a
 replay or a later round that flags nothing new sends nothing. The orchestrator's cap of 2
 re-routes still applies on top.
 
@@ -76,7 +86,7 @@ from saakshya.contracts.enums import (
 from saakshya.contracts.findings import Finding, FindingParamValue
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
-from saakshya.contracts.parsed import BankStatement, GstReturn
+from saakshya.contracts.parsed import BankStatement, GstReturn, KycPack
 from saakshya.contracts.period import Period
 from saakshya.contracts.ports import CaseReader
 from saakshya.kernel.finance import contract_adapter
@@ -103,7 +113,15 @@ from saakshya.kernel.recon.gst_bank import (
     ReconStatus,
     reconcile_gst_bank,
 )
+from saakshya.kernel.recon.related_party import RelatedParty, find_related_parties
+from saakshya.kernel.recon.reversals import ReversalResult, find_reversal_pattern
 from saakshya.kernel.recon.round_trip import RoundTripResult, find_round_trips
+from saakshya.kernel.recon.window_dressing import (
+    DEFAULT_INFLOW_SHARE_BP,
+    DEFAULT_LAST_DAYS,
+    WindowDressingResult,
+    find_window_dressing,
+)
 
 IS_STUB: Final = False
 AGENT: Final = AgentName.FRAUD
@@ -120,7 +138,7 @@ ERROR_INTERNAL: Final = "AGENT_INTERNAL"
 RECHECK_CODE: Final = "RECHECK_INFLOW_EXCLUDING"
 INTEGRITY_CODE: Final = "INTEGRITY_SUMMARY"
 INTEGRITY_CODES: Final = frozenset({"HIDDEN_TEXT", "TAMPER_METADATA", "BALANCE_BREAK"})
-FLAGGING_CODES: Final = frozenset({"ROUND_TRIPPING", "CIRCULAR_TRADING"})
+FLAGGING_CODES: Final = frozenset({"ROUND_TRIPPING", "CIRCULAR_TRADING", "REVERSAL_PATTERN"})
 GST_PAIR: Final = "GST_BANK"
 GST_FORM: Final = "GSTR3B"
 MESSAGE_EV_IDS_CAP: Final = 5000
@@ -142,6 +160,8 @@ class FraudConfig:
     round_trip_min_pairs: int = round_trip.DEFAULT_MIN_PAIRS
     round_trip_min_share_bp: int = round_trip.DEFAULT_MIN_SHARE_BP
     cycle_limits: CycleLimits = field(default_factory=CycleLimits)
+    window_dress_last_days: int = DEFAULT_LAST_DAYS
+    window_dress_inflow_share_bp: int = DEFAULT_INFLOW_SHARE_BP
 
 
 DEFAULT_CONFIG: Final = FraudConfig()
@@ -176,20 +196,25 @@ class CaseInputs:
     findings: tuple[Finding, ...] = ()
     """The run's findings as agents see them (SUPERSEDED hidden): Intake's for the integrity
     summary, Fraud's own from an earlier round for withdrawal and the re-check rule."""
+    kyc_packs: tuple[KycPack, ...] = ()
+    """For the related-party detector: related persons by party key, promoter and guarantor
+    packs by name."""
 
 
 def read_inputs(case: CaseReader) -> CaseInputs:
     """Read the case through the port (a read failure is the store's, reported as such)."""
+    packs = case.kyc_packs()
     return CaseInputs(
         statements=case.bank_statements(),
         gst_returns=case.gst_returns(),
         promoter_keys=frozenset(
             person.party_key
-            for pack in case.kyc_packs()
+            for pack in packs
             for person in pack.related_persons
             if person.role in PROMOTER_ROLES
         ),
         findings=case.findings(),
+        kyc_packs=packs,
     )
 
 
@@ -429,17 +454,101 @@ def _cycle_findings(b: _Builder, result: CycleSearchResult) -> list[str]:
     return missing
 
 
+def _window_dressing_findings(b: _Builder, result: WindowDressingResult) -> None:
+    for found in result.detections:
+        label = found.period.label
+        b.add(
+            "WINDOW_DRESSING",
+            label,
+            found.severity,
+            FactBasis.RISK_INDICATOR,
+            f"In {label}, {found.spike_share_bp} bp of the month's credits came in its last "
+            f"{found.last_days} days, and at least half went back to the same parties in the "
+            f"first {found.payout_days} days of the next month.",
+            {
+                "period_label": label,
+                "spike_share_bp": found.spike_share_bp,
+                "spike_credit_paise": found.spike_credit_paise,
+                "reversed_out_paise": found.payout_paise,
+                "last_days": found.last_days,
+                "payout_days": found.payout_days,
+                "month_credit_paise": found.month_credit_paise,
+                "party_count": len(found.party_keys),
+                "match_level": "EXACT",
+            },
+            found.ev_ids,
+        )
+
+
+def _related_party_findings(b: _Builder, found: Sequence[RelatedParty]) -> None:
+    for link in found:
+        b.add(
+            "RELATED_PARTY",
+            link.party_key,
+            link.severity,
+            FactBasis.RISK_INDICATOR,
+            f"Transactions with a party the KYC names as related ({link.role}): "
+            f"{link.inflow_share_bp} bp of credits, {link.outflow_share_bp} bp of debits.",
+            {
+                "party_key": link.party_key,
+                "role": link.role,
+                "inflow_share_bp": link.inflow_share_bp,
+                "outflow_share_bp": link.outflow_share_bp,
+                "match_level": link.match_level.value,
+                "inflow_paise": link.inflow_paise,
+                "outflow_paise": link.outflow_paise,
+                "in_round_trip_or_cycle": link.in_round_trip_or_cycle,
+            },
+            link.ev_ids,
+        )
+
+
+def _reversal_findings(b: _Builder, result: ReversalResult) -> None:
+    pattern = result.pattern
+    if pattern is None:
+        return
+    b.add(
+        "REVERSAL_PATTERN",
+        "*",
+        pattern.severity,
+        FactBasis.RISK_INDICATOR,
+        f"{pattern.reversal_count} credits were reversed ({pattern.share_of_credits_bp} bp of "
+        f"credits), {pattern.near_period_end_count} of them dated at a month end.",
+        {
+            "reversal_count": pattern.reversal_count,
+            "reversed_paise": pattern.reversed_paise,
+            "share_of_credits_bp": pattern.share_of_credits_bp,
+            "near_period_end_count": pattern.near_period_end_count,
+        },
+        pattern.ev_ids,
+    )
+
+
+def _flagged_parties(
+    trips: RoundTripResult | None, cycles: CycleSearchResult | None
+) -> frozenset[str]:
+    """Party keys in the run's round-trip and cycle detections (related-party escalation)."""
+    keys = {k for r in (trips.round_trips if trips else ()) for k in r.party_key.split("|")}
+    keys.update(k for c in (cycles.cycles if cycles else ()) for k in c.party_keys)
+    return frozenset(keys)
+
+
 # ------------------------------------------------------------------------------ messages
 
 
 def _flagged_credits(
-    bank: ApplicantBank | None, trips: RoundTripResult | None, cycles: CycleSearchResult | None
+    bank: ApplicantBank | None,
+    trips: RoundTripResult | None,
+    cycles: CycleSearchResult | None,
+    reversals: ReversalResult | None = None,
 ) -> frozenset[str]:
-    """Applicant credits flagged this run: round-trip pairs and cycle legs into the applicant."""
+    """Applicant credits flagged this run: round-trip pairs, cycle legs into the applicant and
+    the credits of a reported reversal pattern (recon note 8.6)."""
     if bank is None:
         return frozenset()
     credits = {t.ev_id for t in bank.txns if is_credit(t)}
     flagged = set(trips.recheck_credit_ev_ids if trips is not None else ())
+    flagged.update(reversals.reversed_credit_ev_ids if reversals is not None else ())
     for cycle in cycles.cycles if cycles is not None else ():
         flagged.update(
             t.credit_ev_id for chain in cycle.chains for t in chain if t.credit_ev_id in credits
@@ -555,6 +664,7 @@ def plan(
     recon: GstBankResult | None = None
     trips: RoundTripResult | None = None
     cycles: CycleSearchResult | None = None
+    reversals: ReversalResult | None = None
     ratio: Metric | None = None
 
     if inputs.statements:
@@ -581,8 +691,27 @@ def plan(
             known_distinct=frozenset(s.account_holder_key for s in inputs.statements),
         )
         _round_trip_findings(builder, trips, cfg)
+        holders = frozenset(s.account_holder_key for s in inputs.statements)
+        dressing = find_window_dressing(
+            bank.txns,
+            bank.months,
+            bank.periods,
+            last_days=cfg.window_dress_last_days,
+            inflow_share_bp=cfg.window_dress_inflow_share_bp,
+            known_distinct=holders,
+        )
+        _window_dressing_findings(builder, dressing)
+        related = find_related_parties(
+            bank.txns,
+            inputs.kyc_packs,
+            flagged_party_keys=_flagged_parties(trips, cycles),
+            known_distinct=holders,
+        )
+        _related_party_findings(builder, related)
+        reversals = find_reversal_pattern(bank.txns)
+        _reversal_findings(builder, reversals)
         ratio = _ratio_metric(bank, recon, case_id, run_no)
-    flagged = _flagged_credits(bank, trips, cycles)
+    flagged = _flagged_credits(bank, trips, cycles, reversals)
     if recon is not None:
         _gst_findings(builder, recon, flagged, cfg)
 

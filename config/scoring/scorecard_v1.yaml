@@ -5,11 +5,13 @@
 # no duplicate keys, bands [from, to) contiguous from null to null, each card totals exactly 100 points.
 # Money is integer paise (1 lakh rupees = 10,000,000 paise). Shares are basis points (100 bp = 1 %).
 
+# 1.1.0 (decided 6 Dec 2026, DECISIONS_LOG entry 47 item n, W2-RS-08 Q1): min_scored_weight_pct 70 -> 80, so a card with
+# more than 20 % of its points missing gets no grade (R4 profile P12). No other number changed.
 scorecard_id: SAAKSHYA_MSME
-version: "1.0.0"
+version: "1.1.0"
 synthetic: true
 description: "Synthetic MSME working-capital scorecard (standard + thin-file) for the Saakshya PoC. Not a real lender's model."
-min_scored_weight_pct: 70          # below this share of points with data present: INCONCLUSIVE, no grade
+min_scored_weight_pct: 80          # below this share of points with data present: INCONCLUSIVE, no grade
 thin_file_min_history_months: 6    # bureau history shorter than this (or no bureau): thin-file card
 
 grades:                            # best first; a score gets the first grade whose min_points it reaches

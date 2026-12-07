@@ -414,6 +414,10 @@ def test_t_fra_10_configuration_equals_app_yaml() -> None:
     recon = config["recon"]
     assert agent.DEFAULT_CONFIG.tolerance_bp == recon["tolerance_bp"]
     assert agent.DEFAULT_CONFIG.unit_anomaly_band_bp == recon["unit_anomaly_band_bp"]
+    assert agent.DEFAULT_CONFIG.window_dress_last_days == recon["window_dress_last_days"]
+    assert (
+        agent.DEFAULT_CONFIG.window_dress_inflow_share_bp == recon["window_dress_inflow_share_bp"]
+    )
 
 
 def test_t_fra_11_agent_imports_only_contracts_kernel_and_ports() -> None:
