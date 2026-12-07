@@ -61,3 +61,37 @@ Risks:
 - The BLOCKED acceptance test also needs Rishith's grade cap and the policy path in the graph. If either is missing, I say so; I do not weaken the assertion.
 
 Not verified: scenario B ending BLOCKED through the graph (that is W2-SW-07, part 6).
+
+### Sathwik, Mon 7 Dec 2026 12:03 IST (W2-SW-07)
+Done: W2-SW-07, all six plan parts, on `feat/sathwik-fraud-agent`. The branch is stacked on #103, with `origin/integration` ea385f6 (#98, #100) merged in. Committed, not pushed yet.
+- The Fraud agent is real (`IS_STUB = False`, no LLM). It writes reconciliation, round-trip and cycle findings, the re-check request, superseded findings and the integrity summary, with the ratio last.
+- Decision Q2 is in: an EXACT cycle is CRITICAL.
+- Party matching no longer links two known account holders as POSSIBLE.
+
+Evidence: `make check`: "All checks passed!", "483 files already formatted", "Success: no issues found in 177 source files", "Contracts: 5 kept, 0 broken.", "2421 passed, 1 xfailed". The xfail is T-FRA-21, strict. `agents/fraud/agent.py` and `kernel/recon/*` are 100 % line and branch. Tests:
+- T-FRA-20: scenario B through the real graph gives `CIRCULAR_TRADING` CRITICAL, citing the label's six transaction ids in hop order.
+- T-FRA-22: B-single gives `MULTIHOP_NOT_ASSESSABLE`, never clean.
+- T-LOOP-01: 10 fake re-check rounds send exactly 1 request, with the ratio last.
+- T-FRA-29: a strictly larger flagged set asks again.
+- T-FRA-30, -31: a withdrawn finding is SUPERSEDED with the same id, through the real store (1 `RECORD_REPLACED`).
+- T-FRA-35: a failing agent ends the run `AGENT_FAILED`.
+- T-FRA-07: replaying A, B, B-single and C writes no new audit event.
+
+In progress: none.
+
+Blocked: "scenario B ends BLOCKED" (T-FRA-21, strict xfail) needs pieces outside Fraud:
+- an OPEN objection from a CRITICAL fraud finding (the Challenger is a stub; Saket);
+- Credit-Risk registered with its scorecard in the graph (Rishith, D-8);
+- on B, Credit-Risk run by hand grades INCONCLUSIVE with `caps_applied` empty: B's missing KYC knockout comes first, so the cycle's E cap is not shown. That is a question for Rishith.
+
+Next: the W2-SW-12 closing check (Fri 11 Dec); then, before final review, merge integration into #99 and #103 once.
+
+Requests: R-SW-03, R-SW-04 and R-SW-07 (open). Two new questions:
+- For Saket: confirm the `INTEGRITY_SUMMARY` message code to the Challenger.
+- For Nikhil: the severities I chose for the limitation findings (MEDIUM) and for `UNIT_ANOMALY` (LOW), recorded in `recon_design.md` (W2-SW-07 notes).
+
+Risks:
+- The re-check "already applied" set is read from Fraud's own findings until R-SW-04.
+- `GST_BANK_MISMATCH` `params.adjusted` stays false until Cash-Flow writes `TOTAL_INFLOW_ADJ`.
+
+Not verified: real Intake integrity findings (Intake is a stub; tested with injected findings); the re-check loop through the real graph (it has no re-check edge yet).

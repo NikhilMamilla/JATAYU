@@ -154,6 +154,23 @@ def test_t_pty_08_a_party_with_two_names_links_by_its_best_name() -> None:
     assert link.right_ev_id == rows[1].ev_id  # the name that matched, not a later weaker one
 
 
+def test_t_pty_09_two_known_account_holders_are_never_a_possible_link() -> None:
+    # W2-SW-07: scenario B's related entities B and C each have their own statement, so they are
+    # different parties however alike their names; a holder and an unknown name can still link.
+    rows = [
+        row(1, "SYN-PARTY-B_circular-B", party_key="SYN-PARTY-B_circular-B"),
+        row(2, "SYN-PARTY-B_circular-C", party_key="SYN-PARTY-B_circular-C"),
+        row(3, "SYN PARTY B CIRCULAR D"),
+    ]
+    assert len(resolve_parties(rows).possible) == 3  # names alone: all alike
+    known = frozenset({"SYN-PARTY-B_circular-B", "SYN-PARTY-B_circular-C"})
+    links = resolve_parties(rows, known_distinct=known).possible
+    assert {(link.left, link.right) for link in links} == {
+        ("NAME:B CIRCULAR D PARTY SYN", "SYN-PARTY-B_circular-B"),
+        ("NAME:B CIRCULAR D PARTY SYN", "SYN-PARTY-B_circular-C"),
+    }
+
+
 @settings(max_examples=40, deadline=None)
 @given(st.permutations(list(range(6))))
 def test_p_pty_01_input_order_never_changes_the_index(order: list[int]) -> None:
