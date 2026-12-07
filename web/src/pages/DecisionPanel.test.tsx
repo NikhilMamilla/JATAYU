@@ -1,4 +1,4 @@
-// T-UI-20..31: the decision screen rules (docs/architecture/web/web_design.md section 5, R1..R12), one or more tests each.
+// T-UI-20..33: the decision screen rules (docs/architecture/web/web_design.md section 5, R1..R12), one or more tests each.
 // The client is a fake: these tests prove what the screen shows and sends; the server's own rules are tested in tests/api.
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -185,6 +185,38 @@ describe("decision screen", () => {
     await userEvent.setup().click(within(second.container).getByRole("button", { name: "Approve for sanction" }));
     expect(within(second.container).getByRole("alert").textContent).toContain("There is an open objection");
     expect(within(second.container).getByText(/Open objections: 1/)).toBeTruthy();
+  });
+
+  it("R4 (T-UI-32): answering the only open objection enables Approve on the same screen; the server still decides", async () => {
+    // Found in the W2-RS-03 browser run (Mon 7 Dec): Approve stayed disabled after the answer, so demo step C.3 was
+    // impossible. "Blocked" means an OPEN rule objection (API BlockingSummary); with none OPEN nothing can block.
+    const blocking = { blocked: true, open_objections: 1, open_hard: 0, open_critical: 1, reasons: ["HIDDEN_TEXT"] };
+    const submitDecision = vi.fn(async () => Promise.reject(refusal("E-DEC-001")));
+    const client = fakeClient({ submitDecision, getReview: vi.fn(async () => packet({ case_version: 4 })) });
+    renderPanel(packet({ blocking, objections: [objection()] }), client);
+    expect(button("Approve for sanction").disabled).toBe(true);
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: the hidden text is not evidence.");
+    await user.click(button("Answer objection"));
+    expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
+    expect(screen.queryByText(/Approve for sanction is unavailable/)).toBeNull();
+    expect(button("Approve for sanction").disabled).toBe(false);
+    await user.click(button("Approve for sanction"));
+    // the screen still carries version 3, so the server refuses the stale values and the packet is reloaded
+    expect((submitDecision.mock.calls[0] as unknown as unknown[])[1]).toMatchObject({ case_version: 3 });
+    expect(await screen.findByText(/The case changed after you opened it. Changed: case version 3 to 4/)).toBeTruthy();
+  });
+
+  it("R4 (T-UI-33): Approve stays disabled while any objection on the screen is still open", async () => {
+    const blocking = { blocked: true, open_objections: 2, open_hard: 1, open_critical: 1, reasons: ["A", "B"] };
+    const hard = objection({ objection_id: "O2", blocker_class: "HARD", code: "CIRCULAR_TRADING" });
+    renderPanel(packet({ blocking, objections: [objection(), hard] }));
+    const user = userEvent.setup();
+    await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: the hidden text is not evidence.");
+    await user.click(button("Answer objection"));
+    expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
+    expect(button("Approve for sanction").disabled).toBe(true);
+    expect(screen.getByText(/Approve for sanction is unavailable: 2 open objection/)).toBeTruthy();
   });
 
   it("R5 (T-UI-24): one key per attempt, reused on a network retry, new after a refusal or a changed request", async () => {

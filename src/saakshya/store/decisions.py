@@ -19,7 +19,7 @@ after the `with` block has already committed.
 
 Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role, `E-DEC-004`
 idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
-open objection, `E-DEC-006` a failing or unknown HARD policy result, `E-DEC-007` APPROVE with a
+open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
 rule is store's job, not the contract's). Every refusal, `E-DEC-007` included, is recorded by
 the same `DECISION_REFUSED` audit event below.
@@ -175,7 +175,12 @@ def finalize_decision(
                         results = policy_results.list_policy_results(
                             conn, request.case_id, request.run_no
                         )
-                        hard_failed = any(
+                        # A run with no policy results at all has no HARD result to read: it counts
+                        # as UNKNOWN and blocks, exactly like a failing one (W2-SK-10). The store
+                        # holds no rule list, so a PARTIAL set is not caught here (it is the
+                        # Policy agent's job to write every rule of its stage).
+                        no_policy_results = not results
+                        hard_failed = no_policy_results or any(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
                             for r in results
                         )
@@ -185,7 +190,9 @@ def finalize_decision(
                         elif hard_failed:
                             refusal_code = "E-DEC-006"
                             refusal_message = (
-                                "a failing or unknown HARD policy result blocks APPROVE"
+                                "no policy results for this run block APPROVE"
+                                if no_policy_results
+                                else "a failing or unknown HARD policy result blocks APPROVE"
                             )
                         else:
                             cleared_overridable = any(

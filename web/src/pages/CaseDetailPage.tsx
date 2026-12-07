@@ -11,10 +11,18 @@ import { type ApiError, toApiError } from "../errors";
 import { formatInr, formatInrOrDash } from "../lib/formatInr";
 import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./DecisionPanel";
 
-type State =
+export type CaseDetailState =
   | { kind: "loading" }
   | { kind: "error"; error: ApiError }
   | { kind: "ready"; detail: CaseDetail; packet: ReviewPacket | null };
+type State = CaseDetailState;
+
+/** A freshly loaded packet (after a stale refusal) replaces the old one, and the header's case version follows it,
+ * so the page never shows two versions at once (found in the W2-RS-03 browser run, Mon 7 Dec). */
+export function withFreshPacket(prev: State, packet: ReviewPacket): State {
+  if (prev.kind !== "ready") return prev;
+  return { ...prev, packet, detail: { ...prev.detail, case_version: packet.case_version } };
+}
 
 export function CaseDetailPage() {
   const { caseId = "" } = useParams();
@@ -43,7 +51,7 @@ export function CaseDetailPage() {
   }, [client, caseId, reloads]);
 
   const onPacket = useCallback(
-    (packet: ReviewPacket) => setState((prev) => (prev.kind === "ready" ? { ...prev, packet } : prev)),
+    (packet: ReviewPacket) => setState((prev) => withFreshPacket(prev, packet)),
     [],
   );
   const onDecided = useCallback((decision: DecisionView) => {
