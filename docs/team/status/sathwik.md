@@ -474,3 +474,24 @@ Blocked: CFADS on CCR-006 (#111) merging.
 Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, the "already applied" set, recon 8.6), with Nikhil's nit on `window_dressing.py` line 119.
 Requests: R-SW-10 (Saket) and R-SW-11 (Nikhil) still open.
 Not verified: the five items on development seeds 2 to 20 (seed 1 only).
+
+### Sathwik, Mon 7 Dec 2026 19:55 IST (self-check of Monday to Thursday; stale cells fixed)
+Checked every row due Mon 7 to Thu 10 Dec against `integration` e5105c8 (CI green; `pytest` 2952 passed, 5 xfailed, 0 failed):
+- W2-SW-01, 02, 03 (with the re-check rest, #129), 04, 05, 06: DONE and merged; nothing open.
+- W2-SW-07 (due Fri 11 Dec), still PARTIAL, honestly:
+  - (1) "scenario B BLOCKED": T-FRA-21 is still a strict xfail after #126. With `--runxfail` it still fails: "scenario B must refuse APPROVE (E-DEC-002)", "assert []".
+  - (2) "the re-check loop terminates": now proven through the real graph (#117, #130, T-CFA-22).
+  - Left: Fraud reading `TOTAL_INFLOW_ADJ` back. Stopped at 19:39: on Nikhil's planted case the adjusted bank side is within tolerance (200 bp), so the mismatch would be withdrawn and his `test_graph_real_fraud.py` assertion `replaced == []` would no longer hold. Asked Nikhil before writing code; empty local branch `feat/sathwik-fraud-reads-inflow-adj`.
+- The 5 xfails: T-FRA-21 and 4 API tests (T-API-121 A/B/C, T-API-122; Rishith's, they need Structuring and the CAM Writer). No unexpected pass, no failure.
+- Local branches: every `sathwik` branch is merged or pushed; nothing unpushed. `feat/sathwik-fraud-agent` still exists on GitHub (stray; Nikhil deletes it, no PR from it).
+
+Mistakes found, all mine and stale only, fixed in this PR:
+- Board W2-SW-10 still said IN_REVIEW after #116 merged. It is PARTIAL, not DONE: R-SW-09 says DONE needs `POL-CON-001` PASS or FAIL on A through the real graph (W3-SW-03, R-SW-10).
+- Board W2-SW-07 still said the loop was proven with a fake store only.
+- Requests R-SW-04, R-SW-05 and R-SW-08 still said #107 and #99 "(open)"; both are merged.
+- R-NK-03, my two lines:
+  - `finance/WEEK1_REPORT.md` item 4 still described both agents as stubs; it now says both are real since Week 2.
+  - `finance/STATUS.md` "Post-freeze sync" row said "planned after Sun 6 Dec 12:00; done Fri 4 Dec"; it now just says Fri 4 Dec.
+  - The other owners' lines in R-NK-03 are theirs, so the request stays OPEN.
+
+Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
