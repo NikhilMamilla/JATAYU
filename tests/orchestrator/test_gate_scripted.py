@@ -31,12 +31,14 @@ from saakshya.contracts.enums import (
     MetricStatus,
     ObjectionStatus,
     Role,
+    RuleKind,
     Severity,
 )
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.period import Period
+from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.orchestrator import graph
 from saakshya.store import db, lifecycle
@@ -92,6 +94,24 @@ def _cam_writer(ctx: AgentContext, inp: AgentInput, n: int) -> None:
     ctx.out.write_cam_version(_cam_version(case_id=inp.case_id, run_no=inp.run_no))
 
 
+def _policy(ctx: AgentContext, inp: AgentInput, n: int) -> None:
+    del inp, n
+    ctx.out.write_policy_results(
+        (
+            PolicyResult(
+                rule_id="RULE-SCRIPTED",
+                outcome="PASS",
+                kind=RuleKind.HARD,
+                value_shown="1",
+                threshold_shown="1",
+                reason_code="PASS",
+                clause_ref="POL-9",
+                stage="PROPOSAL",
+            ),
+        )
+    )
+
+
 def _objection(
     oid: str, blocker: BlockerClass, severity: Severity, ev: tuple[str, ...]
 ) -> Objection:
@@ -112,6 +132,7 @@ def _agents(calls: list[Call], *, fraud: Any = None, challenger: Any = None) -> 
     agents = all_ok(calls)
     agents[C] = scripted(C, calls, act=_cash_flow)
     agents[S] = scripted(S, calls, act=_structuring)
+    agents[AgentName.POLICY] = scripted(AgentName.POLICY, calls, act=_policy)
     agents[CAM] = scripted(CAM, calls, act=_cam_writer)
     if fraud is not None:
         agents[F] = scripted(F, calls, act=fraud)
