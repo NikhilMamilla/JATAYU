@@ -28,6 +28,9 @@ from saakshya.ingestion.service import IngestionService, StatementContext
 pytestmark = pytest.mark.unit
 
 CASE = "SYN-CASE-SVC-0001"
+TEST_ONLY_FILE_KEY = (
+    "synthetic-test-only-not-a-secret"  # ggignore: a made-up value for a generated test PDF
+)
 A = build_scenario_a(1)[0].bank_statements[0]
 
 
@@ -181,7 +184,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
 
 
 def test_svc_05_an_encrypted_statement_needs_a_password_and_nothing_is_guessed() -> None:
-    rig = Rig([bank("DOC-A-ENC", make_pdf(encrypt_password="synthetic-pw"))])
+    rig = Rig([bank("DOC-A-ENC", make_pdf(encrypt_password=TEST_ONLY_FILE_KEY))])
     report = rig.run()
     (profile,) = report.documents
     assert (profile.parse_status, profile.error_code) == ("NEEDS_PASSWORD", "E-UPL-003")
