@@ -178,10 +178,15 @@ def resolve_parties(
     *,
     possible_score_bp: int = DEFAULT_POSSIBLE_SCORE_BP,
     max_nodes_for_possible: int = DEFAULT_MAX_NODES_FOR_POSSIBLE,
+    known_distinct: frozenset[str] = frozenset(),
 ) -> PartyIndex:
     """Group rows by counterparty. Two rows are the same party (EXACT) when they share an
     Intake ``party_key`` or have identical non-empty canonical names. Rows that name no
-    counterparty belong to no node. Input order never changes the result."""
+    counterparty belong to no node. Input order never changes the result.
+
+    ``known_distinct``: party keys known to be different parties (each account holder with its
+    own statement in the case, W2-SW-07). Two nodes that each carry one of them are never a
+    POSSIBLE link, however alike their names (``SYN-PARTY-X-B`` and ``SYN-PARTY-X-C``)."""
     _check_score(possible_score_bp)
     rows = sorted(txns, key=lambda t: t.ev_id)
     parent: dict[str, str] = {}
@@ -214,7 +219,7 @@ def resolve_parties(
         node_of.update(dict.fromkeys(evs, key))
     nodes.sort(key=lambda n: n.key)
     searched = len(nodes) <= max_nodes_for_possible
-    possible = _possible_links(nodes, by_ev, possible_score_bp) if searched else ()
+    possible = _possible_links(nodes, by_ev, possible_score_bp, known_distinct) if searched else ()
     return PartyIndex(tuple(nodes), node_of, possible, searched)
 
 
@@ -229,12 +234,19 @@ def _names(node: PartyNode, by_ev: dict[str, Transaction]) -> list[tuple[str, st
 
 
 def _possible_links(
-    nodes: Sequence[PartyNode], by_ev: dict[str, Transaction], possible_score_bp: int
+    nodes: Sequence[PartyNode],
+    by_ev: dict[str, Transaction],
+    possible_score_bp: int,
+    known_distinct: frozenset[str],
 ) -> tuple[PossibleLink, ...]:
     named = [(node, _names(node, by_ev)) for node in nodes]
     links: list[PossibleLink] = []
     for i, (left, left_names) in enumerate(named):
         for right, right_names in named[i + 1 :]:
+            if not known_distinct.isdisjoint(left.party_keys) and not known_distinct.isdisjoint(
+                right.party_keys
+            ):
+                continue  # two known, different account holders
             best: tuple[int, str, str] | None = None
             for left_raw, left_ev in left_names:
                 for right_raw, right_ev in right_names:
