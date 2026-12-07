@@ -152,6 +152,7 @@ Key design facts to keep in mind (from his guide): LLM text never decides a numb
 | W2-SK-08 | Replay mode and re-ask: a recorded run replays with no model call and gives the same result (reproducibility comes from the cache, not the model: S3 gave 2 distinct outputs in 10) | P1 | 0.25 | W2-SK-07 | none | A run recorded once and replayed gives identical CAM and objections | Fri 11 Dec or Mon 14 Dec | CUT: moved to Week 3 (section 8) |
 | W2-SK-09 | Hygiene: fix the stale line in `llm/WEEK1_REPORT` (R-NK-03, due Mon 8 Dec), remove the leftover `docker-ollama-1` container, confirm the CPU compose request is closed once W2-NK-07 lands | P2 | 0.25 | none | none | Docs lines fixed; no stray container | Tue 8 Dec | TODO |
 | W2-SK-10 | **APPROVE with no policy results is blocked** (reassigned from W2-NK-04): in `store/decisions.py` a missing HARD result counts as UNKNOWN; Tier 1 review by Nikhil | P0 | 0.5 | W2-NK-03 (bundle) and W2-SK-02 | none | A run with zero policy results and a human APPROVE returns `E-DEC-006`; a run where every HARD result PASSes still approves; existing decision tests unchanged | Mon 14 Dec | TODO |
+| W2-SK-11 | **Fix `CASH_DEPOSIT_SHARE` read as a Decimal** (found by Sathwik, `R-SK-02_metric_handover.md` section 2, item 1): the metric is BPS, an int (CCR-003 section 5), but `agents/policy/case_facts.py` keeps it only when `isinstance(value, Decimal)`, so `POL-CSH-001` is always UNKNOWN (WARN) even on clean A where the value is 0. Convert exactly (`Decimal(value) / 10000`, compare with `"0.40"`) or compare in bps, and keep the metric-reading rule: one RANGE metric, an INCONCLUSIVE or missing one gives no fact. Saket's file; Tier 1 review by Nikhil | P0 | 0.25 | W2-SK-02 | none | New test on scenarios A, B and C through `build_pre_structuring_facts`: A has `CASH_DEPOSIT_SHARE` and `POL-CSH-001` is PASS (or FAIL if the value exceeds the threshold, shown with a boundary case), B and C give the rule's result from the real metric (B and C PARTIAL or OK as measured, never silently UNKNOWN while the metric exists); an INCONCLUSIVE metric still gives no fact | Wed 9 Dec | TODO |
 
 **Not in Week 2, scheduled for Week 3 (needed for Week 4 feature-complete on Fri 25 Dec).** Nothing is dropped.
 | ID | Task | Pri | Days | Target week | Reason for the order |
@@ -224,6 +225,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 | R-RS-01 | Rishith | Nikhil | Requests 5b, 5e, 5f, 5g (W2-NK-09, Thu); scenario B non-bank documents and `history_months` in the generator (W2-NK-10, Thu); `.env.example` and the `api:` and `scoring:` config sections | Thu 10 Dec | OPEN |
 | R-RS-02 | Rishith | Sathwik, Nikhil | Which severity does the Fraud agent emit for circular trading (HIGH caps at D, CRITICAL caps at E)? Decide in W2-RS-08; the demo line depends on it | Wed 9 Dec | OPEN |
 | R-NK-03 | Nikhil | owners | Fix stale lines in Week-1 docs: `llm/WEEK1_REPORT` (Mon 8 Dec), `finance/STATUS` row 42, `finance/WEEK1_REPORT` line 6, `ingestion/WEEK1_REPORT` line 5 (0.2.6), `slides/outline_week1.md` line 31 | Fri 11 Dec | OPEN |
+| R-NK-04 | Nikhil | Saket, Sathwik | Confirm or correct CCR-006 (`docs/ccr/CCR-006_cfads_metric_codes.md`): add `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` as Cash-Flow FY PAISE metrics (Sathwik's answer to R-SK-02 item 4). Status PROPOSED; `contracts/` is not edited until Nikhil accepts. If no answer by the due time, it goes in as written (decision 47 a4) | Wed 9 Dec 12:00 | OPEN |
 
 ### 7.1 Answers to requests (decided by Claude on Nikhil's delegation, Sun 6 Dec 2026; Nikhil may overrule in `DECISIONS_LOG`)
 **R-SW-01 (Sathwik to Nikhil), decision D-R1: all three accepted, with the rules below written down so no one has to guess.**
@@ -295,7 +297,7 @@ Capacity for each person is 5 days in Week 2 plus 2 "tail" days (Mon 14 and Tue 
 | Nikhil | 12.25 | 6.25 | No (about 3.5 building days) | P1 rows moved or reassigned; one P0 row reassigned (NK-04); owners register their own agents. Week 2 plus tail now about 6.25 days (5.0 plus W2-NK-12 at 1.0 plus W2-NK-03b at 0.25) against about 5.0 available, so about 1.25 days over; cut order unchanged (the first row to move out of Week 2 is W2-NK-06) |
 | Sathwik | 8.75 | 5.75 | No | P0 rows 01 to 06 (4.75) by Fri 11, Fraud agent Mon 14, P1 rows moved to Week 3 and 4 |
 | Hansika | 6.5 | 6.5 | No | rows 01 to 05 (5.0) by Fri 11, evidence builder and real Intake agent Mon 14 to Tue 15 (1.5), parser guide (0.5) |
-| Saket | 7.5 | 5.5 | No | rows 01 to 05 (5.0) by Fri 11, proof test and NK-04 in the tail, client and replay moved to Week 3 |
+| Saket | 7.75 | 5.75 | No | rows 01 to 05 (5.0) by Fri 11, W2-SK-11 (0.25, Wed 9 Dec, added 7 Dec), proof test and NK-04 in the tail, client and replay moved to Week 3 |
 | Rishith | 6.5 | 4.75 | No | rows 01, 02, 03, 06, 08 (5.0) by Fri 11, real-worker API test in the tail, rest moved |
 | **Team** | **41.5** | | | demand was 16.5 days over capacity before any cut |
 
@@ -305,7 +307,7 @@ Three-week check (Week 2, Week 3, Week 4 = 15 working days each, Mon 7 to Fri 25
 | Nikhil | 11.75 (6.25 Week 2 and tail, NK-09 1.0, generator 1.0, Structuring 3.5; unchanged by W2-SW-12 and R-SW-05, which were never counted in his 1.0) plus 1.0 conditional | 11.4 | about -0.35 (over) | **tight; the bottleneck of the team** |
 | Sathwik | 13.75 (P0 5.75, P1 2.5, benchmark 1.0, GST-3B and statements parsers 2.0, chaos suite 1.5, W2-SW-12 generator batch 1.0) plus 2.5 conditional | 13.5 | about -0.25 (over) | **over; the conditional bundle does not start; W2-SW-12 returns to Nikhil if he is a day behind at Wed 18:00** |
 | Hansika | 13.25 (Week 2 and tail 7.0, scanner 1.5, upload 1.5, classification 1.0, evidence router 0.75, OCR 1.5) plus 1.5 P2 layouts | 13.5 | about 0.25 (about 1.75 without OCR slipping) | **tight; protect her focus** |
-| Saket | 12.25 (Week 2 and tail 6.25, client and replay 1.75, Week 3 items 2.75, LLM wiring 1.5) | 13.5 | about 1.25 | OK |
+| Saket | 12.5 (Week 2 and tail 6.5 with W2-SK-11, client and replay 1.75, Week 3 items 2.75, LLM wiring 1.5) | 13.5 | about 1.0 | OK |
 | Rishith | 11.75 (Week 2 and tail 5.5, adapter cleanup 0.5, Week 3 items 3.25, parsers 2.5) plus 1.75 P2 | 13.5 | about 1.75 | OK |
 
 ### 8.2 Rules used to decide
