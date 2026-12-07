@@ -102,3 +102,29 @@ Risks:
 - If the 1.1.0 PR waits, `load_scorecard()` keeps pinning 1.0.0. Nothing breaks; the old threshold just stays live.
 Not verified:
 - Browser run of the decision screen: not run. Credit-Risk under the real worker: not run (registration PR next).
+
+### Rishith, Mon 7 Dec 2026 14:10 IST
+Done:
+- W2-RS-03 browser run of A, B and C passed in headless Chrome 158 on the dev stack. Branch `fix/rishith-decision-screen-browser-run` (`52fc69c`); screenshots and run log in `docs/demo/w2-rs-03/`.
+  - The run found one bug, fixed in the same PR: Approve stayed disabled after the only open objection was answered, so step C.3 could not happen. New tests T-UI-32 and T-UI-33.
+  - The board row stays IN_REVIEW until that PR is merged.
+- Correction to the block above: the integration baseline is now verified, no longer an assumption. `make check` on the #92 branch (integration `5efa2d4` plus docs only): `2646 passed, 1 xfailed in 120.14s`.
+Evidence:
+- Browser run: `RESULT: all three flows passed`.
+  - B approve sent from the same browser: `HTTP 409 {"error":{"code":"E-DEC-002",...}}`.
+  - C: E-DEC-001 with "Changed: case version 4 to 5", then E-DEC-007, then "Decision recorded".
+- `make check`: `2646 passed, 1 xfailed in 111.78s`; mypy `no issues found in 183 source files`; `Contracts: 5 kept, 0 broken.` Web: `Test Files 11 passed (11)`, `Tests 76 passed (76)`.
+In progress:
+- Nothing.
+Blocked:
+- Nothing.
+Next:
+- Credit-Risk registration with `load_scorecard()` (decision j).
+- Then W2-RS-06 deck (Fri 11), then W2-RS-05 test and fallback.
+Requests:
+- None new.
+Risks:
+- None new.
+Not verified:
+- The decision screen on the real store or the real worker (W2-RS-05).
+- The header line "version 4" after a reload: cosmetic, seen, not fixed.
