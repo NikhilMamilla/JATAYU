@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Iterable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Final
 
 from saakshya.agents.credit_risk.checks import FlagResult, Issue, kyc_match, udyam_valid
@@ -135,12 +135,19 @@ def _execute(
     pinned_hash: str,
     stale_days: int,
 ) -> AgentOutput:
-    started = ctx.clock.now()
+    started: datetime | None = None
 
     def elapsed_ms() -> int:
-        return (ctx.clock.now() - started) // timedelta(milliseconds=1)
+        start = started
+        if start is None:
+            return 0
+        try:
+            return (ctx.clock.now() - start) // timedelta(milliseconds=1)
+        except Exception:  # a clock failing at the end never hides the run's real outcome
+            return 0
 
     try:
+        started = ctx.clock.now()  # inside the try: a failing clock must not make run raise
         return _assess(ctx, inp, loaded, pinned_hash, stale_days, started.date(), elapsed_ms)
     except Exception as exc:  # the agent must never raise
         error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=False)

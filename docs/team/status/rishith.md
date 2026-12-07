@@ -1,1 +1,130 @@
 # Rishith: status blocks (from Mon 7 Dec 2026; newest at the bottom; format in MASTER_PROMPT 13.1)
+
+The three blocks of Sun 6 Dec below were written in BOARD section 9 on PR #92 before that PR merged; they moved here on Mon 7 Dec (MASTER_PROMPT 13.1). Text unchanged.
+
+### Rishith, Sun 6 Dec 2026 21:53 IST
+Done:
+- W2-RS-01: start-of-session checklist run on `origin/integration` `0c7a8db`; MASTER_PROMPT, my Week-2 prompt and this board read; acknowledgement posted. Estimate confirmed: rows 01, 02, 03, 06, 08 = 5.0 days against 5 available, no buffer; W2-RS-05 (0.5) in the tail on Tue 15 Dec, as in 8.4.
+- R-HK-02 answered (table in section 7 updated): **printed summary only; do not count account rows.** `history_months`, `dpd30_12m_count` and `dpd90_24m_count` are taken only from a value the report prints; if the report prints no such value, the field is `None` and the scorecard treats it as missing. Reasons: (1) `BureauReport.field_ev_ids` holds one evidence id per field, so a count over many rows could not cite the rows it counted, which breaks traceability; (2) a count over account rows is a derivation (which accounts, which window, which DPD bucket), and the contract rule is "not printed, never guessed"; (3) deriving `history_months` from the oldest account's open date is the same derivation and is also not allowed. This matches `ingestion.md` line 220 as written. If a later need appears, it comes as a CCR that lets a field cite several rows, not as parser logic. This also fixes the rule for my own W3-RS-07 parsers.
+Evidence:
+- `make doctor`: `ALL PINNED PACKAGES MATCH`; `uv.lock sha256 : 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`
+- `make check`: exit 0; `Success: no issues found in 167 source files`; `Contracts: 5 kept, 0 broken.`; `2164 passed, 4 xfailed in 95.70s`
+- web: `Test Files 9 passed (9)`, `Tests 59 passed (59)`
+In progress:
+- W2-RS-02 (real Credit-Risk agent) starts next, on its own branch from `origin/integration`.
+Blocked:
+- Nothing blocked. W2-RS-02 runs on fixtures with injected fraud counts (labelled as test input) until Sathwik's real Cash-Flow (Tue) and Fraud (Fri) agents land.
+Next:
+- W2-RS-02 Tue 8 to Wed 9, in review by the Wed 18:00 checkpoint; W2-RS-08 decisions Wed 9; W2-RS-03 decision screen Thu 10 to Fri 11; W2-RS-06 deck Fri 11 before the freeze.
+Requests:
+- To Nikhil: (1) the scorecard is not yet wired to the agent context or pinned per case; for Week 2 the agent loads `config/scoring/scorecard_v1.yaml` and fails closed unless its hash equals a pinned constant. Please confirm, or say where pinning should live. (2) Signal that the Fraud agent finished for this run: I plan to use "Fraud wrote its one RANGE `BANK_TO_GST_RATIO` metric for this run" (decision A6). Please confirm with Sathwik. (3) Ownership: MASTER_PROMPT 1.3 and `.github/CODEOWNERS` differ on my directories; I follow CODEOWNERS until you say otherwise.
+Risks:
+- 5.0 days against 5 with no buffer; any slip on W2-RS-02 eats into the decision screen.
+- A strict real run stays INCONCLUSIVE until the real Fraud agent lands (Fri 11); the A/B/C grades this week rest on injected fraud counts.
+- Saket's real objections (W2-SK-03, Wed) are needed for the decision screen; fallback is the dev-service cases A, B, C.
+Not verified:
+- Nothing on W2-RS-02 is built or run yet. Browser checks: not run this week.
+
+### Rishith, Sun 6 Dec 2026 22:16 IST
+Done:
+- W2-RS-02 built ahead of plan on branch `feat/rishith-credit-risk-agent` (commits `a462fb8`, `0e11920`; PR to integration opened by me after this block). Real agent, `IS_STUB = False`: fact table, identity checks (`KYC_MATCH`, `UDYAM_VALID`), pinned scorecard, `RiskAssessment` and findings through `ctx.out`; no LLM. Status IN_REVIEW once the PR is open.
+Evidence:
+- `make check`: exit 0; `Success: no issues found in 168 source files`; `Contracts: 5 kept, 0 broken.`; `2197 passed, 4 xfailed in 88.08s`. Web: `Test Files 9 passed (9)`, `Tests 59 passed (59)`.
+- Acceptance with labelled test input (T-CR-12..14): A grades A with zero fraud counts; C gives exactly A's facts; an injected CRITICAL or HIGH fraud finding caps at E or D and is cited in the cap; missing fraud output gives INCONCLUSIVE (T-CR-16); hash mismatch and invalid scorecard fail closed and write nothing (T-CR-18, 19); same inputs in any order give the same records (T-CR-27); the package imports no LLM, store, ingestion, orchestrator or API module (T-CR-11).
+- R4 rerun (`spikes/rishith/r4_scorecard_sanity.py`, hash `83aef9d3e0fd36a7...`): all 18 profiles reproduce their Week 1 grades (A 3, B 3, C 3, D 3, E 4, INCONCLUSIVE 2).
+- Real store, scenarios exactly as generated (T-CR-40..43): every record accepted; A and C INCONCLUSIVE; B has no identity documents; rerun writes identical records; audit chain verifies. The orchestrator scenario tests still reach AWAITING_APPROVAL with the real agent registered.
+In progress:
+- Nothing. Next is W2-RS-08 (decisions, Wed 9) and W2-RS-03 (decision screen, Thu 10).
+Blocked:
+- No real grade for any scenario until (1) the worker wires the scorecard, (2) the real Cash-Flow and Fraud agents write their metrics, (3) the generator fixes below land. Each has a fallback in the tests, labelled.
+Next:
+- W2-RS-08 Wed 9; W2-RS-03 Thu 10 to Fri 11; W2-RS-06 deck Fri 11.
+Requests:
+- To Nikhil (wiring, part of W2-NK-06): at worker start, register `make_run_from_text(<config/scoring/scorecard_v1.yaml text>, pinned_hash=SCORECARD_V1_HASH)` from `saakshya.agents.credit_risk.agent` for CREDIT_RISK. Until then the default `run` writes the identity facts only, no `RiskAssessment`, and reports `SCORECARD_NOT_WIRED`.
+- To Nikhil (generator, W2-NK-10 or Week 3): the scenarios' bureau report has `report_kind` UNKNOWN and no `history_months` (so no scenario is ever the applicant's report); the loan application cites no evidence for `applicant_name`, `pan`, `gstin`, `date_of_commencement` (so `KYC_MATCH` cannot be shown); the Udyam number `UDYAM-SYN-0001` fails the portal format (so every scenario raises `UDYAM_INVALID`, `FORMAT`); the GSTIN state code `00` is not a real state code (listed, not decisive). The agent reports all of these honestly; it repairs none.
+- To Saket: `case_facts.py` sets `RISK_GRADE_AVAILABLE` true whenever a `RiskAssessment` exists, including grade INCONCLUSIVE. The design (CCR-004 item 3) expects INCONCLUSIVE to block. Please check the grade too.
+- To Nikhil and Sathwik: confirm "Fraud finished this run" = the Fraud agent's RANGE `BANK_TO_GST_RATIO` metric exists for the run (A6).
+Risks:
+- The demo grade depends on three other owners' items above; if the generator fixes slip to Week 3, the Week 2 demo shows INCONCLUSIVE for A, which is correct but not the intended story.
+Not verified:
+- Date-of-incorporation comparison: PLANNED, not built. The agent has not run under the real worker (G2b, W2-RS-05). Browser checks: not run.
+
+### Rishith, Sun 6 Dec 2026 22:41 IST
+Done:
+- Nikhil's four answers recorded in my code and design note (branch `feat/rishith-credit-risk-agent`, commit `e7b1a6a`): "Fraud finished" = a RANGE `BANK_TO_GST_RATIO` for the run in any status (new tests T-CR-29, T-CR-30); scorecard wiring waits for his `load_scorecard()` (Wed 9), then I add the one registration line; generator fixes are Sathwik's W2-SW-12 (Fri 11).
+- W2-RS-08 prepared, not decided: decision paper `docs/architecture/scoring/W2-RS-08_scorecard_decisions.md` (branch `docs/rishith-scorecard-decisions`, `ba9f4b8`). No scorecard number changed.
+- W2-RS-03 built ahead of plan: decision screen, all rules in `web_design.md` section 5 (branch `feat/rishith-decision-screen`, `98f7c52`), plus a 30 s limit on every API call (E-NET-003) so no screen waits forever.
+Evidence:
+- `make check` exit 0 on each branch: credit-risk branch `2199 passed, 4 xfailed`; the other two `2164 passed, 4 xfailed`; mypy clean; `Contracts: 5 kept, 0 broken.`
+- Web on the decision-screen branch: typecheck clean; `Test Files 11 passed (11)`, `Tests 74 passed (74)` (new: T-UI-16, T-UI-20..31).
+- W2-RS-08 measurement (dev container): at `min_scored_weight_pct` 80 only R4 profile P12 changes (C to INCONCLUSIVE); any single missing factor still grades; 13 pairs of missing factors stop grading.
+In progress:
+- W2-RS-03 browser run of the dev cases A, B, C with screenshots: not yet done.
+Blocked:
+- W2-RS-08 needs Nikhil and Sathwik on Wed 9. The one-line scorecard registration waits for Nikhil's `load_scorecard()`.
+Next:
+- Browser run of A, B, C and screenshots; W2-RS-08 decision Wed 9 (if 80 is accepted: scorecard 1.1.0, new pinned hash, before or with `load_scorecard()`); W2-RS-06 deck Fri 11.
+Requests:
+- To Nikhil and Sathwik (W2-RS-08, Wed 9): Q1 accept `min_scored_weight_pct` 80 (proposed); Q2 CRITICAL for an EXACT circular-trading cycle (proposed, Sathwik decides). Details and numbers in the decision paper.
+- To Nikhil: if Q1 is accepted, the pinned hash changes; please pin the new `SCORECARD_V1_HASH` in `load_scorecard()`, or land my change first.
+Risks:
+- The C demo flow relies on the dev services bumping `case_version` after an answer; the real store does not yet (request 5g, Week 3), so on the real store step C.3 will not show the stale refusal.
+Not verified:
+- Browser run of the decision screen: not run. Screen reader and contrast check: not run (W3-RS-05).
+
+### Rishith, Mon 7 Dec 2026 13:47 IST
+Done:
+- W2-RS-08 applied: scorecard 1.1.0 (`min_scored_weight_pct` 70 to 80). Branch `feat/rishith-scorecard-1-1-0` (`59d4e19`), PR to integration opened after this block.
+  - New `SCORECARD_V1_HASH` `f5d69ba95f5046a9085bf84fdacf0ceb5b6a1614dcba2df03edb88449901fc7a`.
+  - T-SCR-44 moved to 80, and T-SCR-44b added.
+  - Nikhil's wiring test flips its 70/80 literal; same meaning.
+  - T-CR-13b added: A and C score with every factor present.
+  - R4 rerun recorded in `spike_verdicts.md`.
+- Credit-Risk agent never raises on a failing clock: branch `fix/rishith-credit-risk-clock` (`01f32f4`), with tests T-CR-31 and T-CR-32.
+- #92 cleaned: integration merged in. BOARD section 9 holds no block of mine any more; the three Sun 6 Dec blocks are above in this file. BOARD rows W2-RS-01, 02, 03, 08 and R-HK-02 carry their current status.
+Evidence:
+- Scorecard branch: `make check` exit 0; `Success: no issues found in 183 source files`; `Contracts: 5 kept, 0 broken.`; `2649 passed, 1 xfailed in 110.13s`. Web: `Test Files 11 passed (11)`, `Tests 74 passed (74)`.
+- R4 profiles on 1.1.0: only P12 moves (C to INCONCLUSIVE `INSUFFICIENT_DATA`). Distribution: A 3, B 3, C 2, D 3, E 4, INCONCLUSIVE 3. The synthetic-scenario rerun is identical to the 4 Dec one.
+- Clock branch:
+  - With the fix stashed, the three new cases fail with `OSError: clock broken 98765` raised out of `run`. With the fix, `tests/credit_risk`: `147 passed`.
+  - `make check`: `2649 passed, 1 xfailed in 112.32s`.
+- Integration baseline today (`5efa2d4`) is 2646 passed, 1 xfailed. [ASSUMPTION] This is inferred from the two branch runs minus their 3 new tests each; it was not run on integration itself.
+In progress:
+- W2-RS-03 browser run of A, B and C with screenshots: NOT RUN. This session has no browser; steps are written for Rishith to run by hand. The row stays IN_REVIEW.
+Blocked:
+- Nothing blocked.
+Next:
+- PR: register `make_run_from_text(load_scorecard().text, pinned_hash=SCORECARD_V1_HASH)` for CREDIT_RISK (decision j). It touches Nikhil's `orchestrator/graph.py` in the same way Policy is registered there. Sathwik's T-FRA-21 strict xfail waits on it.
+- Then W2-RS-06 deck (Fri 11), then W2-RS-05 test and fallback (Tue 15).
+Requests:
+- To Nikhil: review the one-line literal flip in `tests/orchestrator/test_scorecard_wiring.py` in the scorecard 1.1.0 PR. Decision n asked that every test pinning 70 change in that PR.
+Risks:
+- If the 1.1.0 PR waits, `load_scorecard()` keeps pinning 1.0.0. Nothing breaks; the old threshold just stays live.
+Not verified:
+- Browser run of the decision screen: not run. Credit-Risk under the real worker: not run (registration PR next).
+
+### Rishith, Mon 7 Dec 2026 14:10 IST
+Done:
+- W2-RS-03 browser run of A, B and C passed in headless Chrome 158 on the dev stack. Branch `fix/rishith-decision-screen-browser-run` (`52fc69c`); screenshots and run log in `docs/demo/w2-rs-03/`.
+  - The run found one bug, fixed in the same PR: Approve stayed disabled after the only open objection was answered, so step C.3 could not happen. New tests T-UI-32 and T-UI-33.
+  - The board row stays IN_REVIEW until that PR is merged.
+- Correction to the block above: the integration baseline is now verified, no longer an assumption. `make check` on the #92 branch (integration `5efa2d4` plus docs only): `2646 passed, 1 xfailed in 120.14s`.
+Evidence:
+- Browser run: `RESULT: all three flows passed`.
+  - B approve sent from the same browser: `HTTP 409 {"error":{"code":"E-DEC-002",...}}`.
+  - C: E-DEC-001 with "Changed: case version 4 to 5", then E-DEC-007, then "Decision recorded".
+- `make check`: `2646 passed, 1 xfailed in 111.78s`; mypy `no issues found in 183 source files`; `Contracts: 5 kept, 0 broken.` Web: `Test Files 11 passed (11)`, `Tests 76 passed (76)`.
+In progress:
+- Nothing.
+Blocked:
+- Nothing.
+Next:
+- Credit-Risk registration with `load_scorecard()` (decision j).
+- Then W2-RS-06 deck (Fri 11), then W2-RS-05 test and fallback.
+Requests:
+- None new.
+Risks:
+- None new.
+Not verified:
+- The decision screen on the real store or the real worker (W2-RS-05).
+- The header line "version 4" after a reload: cosmetic, seen, not fixed.

@@ -17,6 +17,7 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import seed_passing_hard_result
 
 from saakshya.api.lifecycle_services import _blocking_view
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -93,6 +94,7 @@ def _seed_ready_case(conn: sqlite3.Connection, clock: FakeClock) -> None:
             ),
             at=clock.now(),
         )
+        seed_passing_hard_result(conn, _CASE_ID, 1, clock.now())
         users.insert_user(
             conn,
             user_id="officer-1",
