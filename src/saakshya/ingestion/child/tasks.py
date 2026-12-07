@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from saakshya.ingestion.child.results import FileCheckReport
+from saakshya.ingestion.scan.document import scan_pdf
 from saakshya.ingestion.validate.file_checks import check_pdf_bytes
 from saakshya.ingestion.validate.limits import IngestLimits
 from saakshya.ingestion.validate.structure import check_structure
@@ -46,3 +47,10 @@ def validate_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
         detail=result.detail,
     )
     return report.model_dump_json().encode()
+
+
+def scan_document(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`scan_pdf` on `data`, as a `ScanReport`. Not for unchecked bytes: run `validate_pdf` first.
+    The scan thresholds are the accepted defaults of `ScanConfig`, constants in the scan module."""
+    limits = IngestLimits(**params["limits"])
+    return scan_pdf(data, max_pages=limits.max_pages).model_dump_json().encode()

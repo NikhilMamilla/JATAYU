@@ -32,6 +32,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, IndirectObject
 from saakshya.contracts.enums import Severity
 from saakshya.contracts.ports import ScanSignalKind
 from saakshya.ingestion.scan import text_rules
+from saakshya.ingestion.scan.report import Section
 from saakshya.ingestion.validate import _quiet_libraries  # noqa: F401  (silences parser logs)
 
 WHOLE_DOCUMENT: Final = 0
@@ -80,7 +81,7 @@ class RawSignal:
 @dataclass(frozen=True, slots=True)
 class StructureResult:
     signals: tuple[RawSignal, ...]
-    incomplete: tuple[str, ...]
+    incomplete: tuple[Section, ...]
     """Fixed names of the sections that could not run to the end. Empty means the whole file was looked at."""
 
 
@@ -298,14 +299,14 @@ def structure_signals(data: bytes) -> StructureResult:
         raise
     except Exception:
         return StructureResult((), ("OPEN",))
-    sections: tuple[tuple[str, Callable[[], list[RawSignal]]], ...] = (
+    sections: tuple[tuple[Section, Callable[[], list[RawSignal]]], ...] = (
         ("JAVASCRIPT", lambda: _javascript(reader)),
         ("EMBEDDED", lambda: _embedded_and_annotations(reader)),
         ("REVISIONS", lambda: _revisions(data)),
         ("METADATA", lambda: _metadata(reader)),
     )
     signals: list[RawSignal] = []
-    incomplete: list[str] = []
+    incomplete: list[Section] = []
     for name, run in sections:
         try:
             signals += run()
