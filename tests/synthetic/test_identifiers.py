@@ -11,7 +11,6 @@ from __future__ import annotations
 import re
 from collections.abc import Iterator
 
-import pytest
 from synthetic.generator.bundle import CaseBundle
 from tests.synthetic.conftest import ALL_SCENARIOS
 
@@ -48,11 +47,6 @@ def test_checksum_helper_against_a_published_sample() -> None:
     assert not gstin_checksum_ok("27AAPFU0939F1ZW")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R-SW-08: the check digit is a random draw, so some seeds (12 with state code 36, "
-    "19 with 00) pass the real checksum by accident; Nikhil decides the fix",
-)
 def test_every_generated_gstin_fails_the_real_checksum() -> None:
     valid = [
         (name, seed, app.gstin)
@@ -61,6 +55,15 @@ def test_every_generated_gstin_fails_the_real_checksum() -> None:
         if app.gstin is not None and gstin_checksum_ok(app.gstin)
     ]
     assert valid == []
+
+
+def test_gstin_has_state_code_36_and_the_company_pan() -> None:
+    # R-SW-06 (b) state code 36; R-SW-08 (c) holder letter C (the applicants are companies)
+    for name, seed, bundle in bundles():
+        for app in bundle.loan_applications:
+            assert app.gstin is not None and app.pan is not None, (name, seed)
+            assert app.gstin[:2] == "36" and app.gstin[12:14] == "1Z", (name, seed)
+            assert app.pan[3] == "C", (name, seed)
 
 
 def test_embedded_pan_is_well_formed_and_is_the_applicants() -> None:
