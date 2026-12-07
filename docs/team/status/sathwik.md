@@ -384,6 +384,36 @@ Requests: R-SW-11 (Nikhil), new:
 Risks: until R-SW-11 (b) is answered, one reversal to a named party can raise both `ROUND_TRIPPING` and `REVERSAL_PATTERN` (see T-FRA-42's comment).
 Not verified: none of the three detectors on real bank statements (synthetic only, as 8.2 says for every rule).
 
+### Sathwik, Mon 7 Dec 2026 16:28 IST (T-FRA-21 and the real loop after #107 merged; integration red)
+As Nikhil asked: #107 is merged (`integration` 36e9890), so I ran T-FRA-21 and the real re-route loop on it. I did not edit T-FRA-21.
+
+T-FRA-21 (`tests/fraud/test_fraud_findings.py`), on 36e9890:
+- As written: "17 deselected, 1 xfailed" (strict xfail, reason unchanged: the Challenger is a stub and `run_once` has no policy bundle, so nothing turns a CRITICAL fraud finding into an OPEN objection).
+- With `--runxfail`: "1 failed". The assertion: "AssertionError: scenario B must refuse APPROVE (E-DEC-002)", "assert []" (no blocking objection on scenario B).
+- So it does not flip yet. It needs the Challenger and the policy bundle in the graph, not a Fraud change; Fraud's part (T-FRA-20) passes. It has to pass unweakened at G2b (Tue 15 Dec 18:00).
+
+Real loop on 36e9890 (real Cash-Flow and Fraud agents through `graph.run_once`; scenario A seed 1 with two planted round-trip pairs to one party and GST lowered to 80 %, so bank is above GST):
+- "status: AWAITING_APPROVAL node: human_gate reroute_counts: {fraud: 1} pending: ()".
+- Messages: one `REQUEST_RECHECK` from fraud to cash_flow, code `RECHECK_INFLOW_EXCLUDING`, 2 ev ids.
+- Fraud findings: `GST_BANK_MISMATCH` HIGH, `MULTIHOP_NOT_ASSESSABLE` MEDIUM, `ROUND_TRIPPING` HIGH, all OPEN.
+- `BANK_TO_GST_RATIO` RANGE 1.2245, OK. `RECORD_REPLACED`: 0.
+- `TOTAL_INFLOW_ADJ` written: none. Cash-Flow does not yet read `recheck_message_id` / `recheck_ev_ids`; that is the rest of W2-SW-03, now unblocked by #107.
+
+Integration is red (stop-and-ask rule; told Nikhil):
+- `make check` on 36e9890 and CI on #127: "2 failed, 2794 passed, 1 xfailed". Both failures are in `tests/orchestrator/test_gate_scripted.py` (scenario A approve; scenario C approve after an answered objection): "PolicyBlockedError: no policy results for this run block APPROVE" (E-DEC-006 from #113 against the scripted gate test from #107). Not caused by my code.
+- #127 merged with #117 (Nikhil's test-only fix) in a scratch worktree: "All checks passed!", "519 files already formatted", "Success: no issues found in 187 source files", "Contracts: 5 kept, 0 broken.", "2798 passed, 1 xfailed".
+
+#127 (W2-SW-08): approved by Nikhil, head a75e684; he merges after #117. His nit (the comment on `window_dressing.py` line 119 describes the wrong branch) goes in my next PR, as he asked, so the approval stays.
+
+In progress: none.
+Blocked: new code waits for integration to go green (#117), or for Nikhil's go-ahead.
+
+Next: TOTAL_INFLOW_ADJ on re-check (W2-SW-03 rest), then W2-SW-11 if still open.
+
+Requests: R-SW-09, R-SW-10 and R-SW-11 still open.
+Risks: T-FRA-21 depends on the Challenger and policy wiring, which I do not own, before G2b.
+Not verified: the loop on B, B-single and C (only the planted A case above).
+
 ### Sathwik, Mon 7 Dec 2026 16:32 IST (plan: W2-SW-03 rest, `TOTAL_INFLOW_ADJ` on re-check)
 Row: W2-SW-03, the part left open: "handles `REQUEST_RECHECK`". #107 merged the graph side (`inputs_ref` keys `recheck_message_id` and `recheck_ev_ids`, R-SW-04) and `integration` is green again at 60d233a (#117). Branch `feat/sathwik-recheck-inflow-adj` from `integration`. Estimate 0.5 day, three parts:
 1. Cash-Flow reads the two keys and writes one RANGE `TOTAL_INFLOW_ADJ` (applicant window, `cashflow.total_inflow_adjusted`, finance design 2.8). It cites the business credits that stay and the statements. A message id is not an evidence id in the contract, so it is not cited. An unknown id, a debit or only one of the two keys makes the metric INCONCLUSIVE (`MISSING_INPUT`) with an `AgentError` `RECHECK_BAD_EVIDENCE`, and the agent INCONCLUSIVE: never skipped. No key: nothing changes (84 and 30 metrics as now). Tests T-CFA-18..20, hand values.
@@ -413,3 +443,55 @@ Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, "already applied" 
 Requests: R-SW-10 and R-SW-11 still open.
 Risks: this PR and #127/#128 each add a block at the end of this file, so whichever merges second needs one merge of `integration` (status file only).
 Not verified: a second re-route through the real graph (the real Fraud agent sends one request on the planted case; the replace path is proven through the store, T-CFA-21).
+
+### Sathwik, Mon 7 Dec 2026 19:17 IST (W2-SW-12 closing check after #99 merged; board cells)
+#99 merged (17:39 IST), so the generator exception has lapsed. Closing check on `integration` dc2b485 (CI green), seed 1, through the generator's own builders (`GENERATOR_VERSION` 0.2.0). Real output:
+
+| Item | A | C | B, B-single |
+|---|---|---|---|
+| 1. Bureau kind, `history_months` | `COMMERCIAL`, 60 | `COMMERCIAL`, 60 | no bureau report (by design) |
+| 2. Application F evidence: name, PAN, GSTIN, commencement | r003, r006, r005, r004; all four in the evidence list | the same | no application |
+| 3. Udyam | `UDYAM-TS-00-0000001`, portal format yes | the same | no Udyam record |
+| 4. GSTIN | state 36; embedded PAN valid, holder letter C, equal to the application PAN; checksum valid: **False** (invalid on purpose) | the same | no GSTIN |
+| 5. F id for `current_maturities_ltd_paise` | `ev:DE4FD6:F:p001:r005`, in the evidence list; `DSCR` OK 3.3333 citing **4** ids | `ev:F05C81:F:p001:r005`; `DSCR` OK 3.3333, 4 ids | no financial statements; `DSCR` INCONCLUSIVE `NO_FINANCIALS` |
+
+- B and B-single are not a gap: before #99 (`60d233a`) and after (`dc2b485`) both scenarios have only bank statements (B 3, B-single 1) and the same evidence count (27 and 9). A and C gained exactly 7 evidence rows each (43 to 50, 44 to 51).
+- Dry run on `integration`: mismatches 0.
+- Hold-out seeds 1000 to 1019: not generated (seed 1 only).
+
+Board cells updated in this PR (all three rows merged): W2-SW-12 DONE (#99), W2-SW-08 DONE (#127), W2-SW-03 rest DONE (#129).
+
+Nikhil's list, where each item stands:
+1. #107 review: done (approved after the fix; merged).
+2. CCR-006 (#111): confirmed at 13:27 (formulas match R-SK-02, three value-rule corrections); still open, so CFADS is not built.
+3. #99: merged without needing my merge of `integration`.
+4. W2-SW-12 closing check: this block.
+5. T-FRA-21 and the real loop: the 16:28 block. T-FRA-21 is still a strict xfail and I do not edit it; G2b is Tue 15 Dec 18:00.
+6. W2-SW-10 (#116), W2-SW-08 (#127) merged; W2-SW-11 is CUT to Week 3 on the board, so not open; W3-SW-02 waits for Wed 16 Dec, W3-SW-01 for Hansika's parser guide (Tue 15 Dec); W2-SW-09 not built.
+
+In progress: none.
+Blocked: CFADS on CCR-006 (#111) merging.
+Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, the "already applied" set, recon 8.6), with Nikhil's nit on `window_dressing.py` line 119.
+Requests: R-SW-10 (Saket) and R-SW-11 (Nikhil) still open.
+Not verified: the five items on development seeds 2 to 20 (seed 1 only).
+
+### Sathwik, Mon 7 Dec 2026 19:55 IST (self-check of Monday to Thursday; stale cells fixed)
+Checked every row due Mon 7 to Thu 10 Dec against `integration` e5105c8 (CI green; `pytest` 2952 passed, 5 xfailed, 0 failed):
+- W2-SW-01, 02, 03 (with the re-check rest, #129), 04, 05, 06: DONE and merged; nothing open.
+- W2-SW-07 (due Fri 11 Dec), still PARTIAL, honestly:
+  - (1) "scenario B BLOCKED": T-FRA-21 is still a strict xfail after #126. With `--runxfail` it still fails: "scenario B must refuse APPROVE (E-DEC-002)", "assert []".
+  - (2) "the re-check loop terminates": now proven through the real graph (#117, #130, T-CFA-22).
+  - Left: Fraud reading `TOTAL_INFLOW_ADJ` back. Stopped at 19:39: on Nikhil's planted case the adjusted bank side is within tolerance (200 bp), so the mismatch would be withdrawn and his `test_graph_real_fraud.py` assertion `replaced == []` would no longer hold. Asked Nikhil before writing code; empty local branch `feat/sathwik-fraud-reads-inflow-adj`.
+- The 5 xfails: T-FRA-21 and 4 API tests (T-API-121 A/B/C, T-API-122; Rishith's, they need Structuring and the CAM Writer). No unexpected pass, no failure.
+- Local branches: every `sathwik` branch is merged or pushed; nothing unpushed. `feat/sathwik-fraud-agent` still exists on GitHub (stray; Nikhil deletes it, no PR from it).
+
+Mistakes found, all mine and stale only, fixed in this PR:
+- Board W2-SW-10 still said IN_REVIEW after #116 merged. It is PARTIAL, not DONE: R-SW-09 says DONE needs `POL-CON-001` PASS or FAIL on A through the real graph (W3-SW-03, R-SW-10).
+- Board W2-SW-07 still said the loop was proven with a fake store only.
+- Requests R-SW-04, R-SW-05 and R-SW-08 still said #107 and #99 "(open)"; both are merged.
+- R-NK-03, my two lines:
+  - `finance/WEEK1_REPORT.md` item 4 still described both agents as stubs; it now says both are real since Week 2.
+  - `finance/STATUS.md` "Post-freeze sync" row said "planned after Sun 6 Dec 12:00; done Fri 4 Dec"; it now just says Fri 4 Dec.
+  - The other owners' lines in R-NK-03 are theirs, so the request stays OPEN.
+
+Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
