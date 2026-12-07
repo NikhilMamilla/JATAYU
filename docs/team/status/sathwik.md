@@ -350,3 +350,36 @@ Parts:
    - T-REC-30..33. 0.25 day.
 3. Kernel `kernel/recon/reversals.py` (8.3 item 5). A credit is reversed by a debit with `reversal_of` naming it, or by a debit with a REVERSAL narration of the same amount within 30 days after it (greedy, earliest first). Reported at 3 or more reversals, at least 500 bp of credits, and at least half of the credits in the last 3 days of a month (a quarter end is a month end). MEDIUM; HIGH from 1500 bp. Both legs as evidence. T-REC-40..43. 0.2 day.
 4. Fraud agent: writes the three findings; reversal credits join the re-check set (8.6 lists reversal among the flagged credits). Scenarios A, B, B-single and C through the real graph with no change in their findings. Docs: recon note "as built", STATUS.md, board row. 0.3 day.
+
+### Sathwik, Mon 7 Dec 2026 14:55 IST (W2-SW-08 done, IN_REVIEW)
+Done: W2-SW-08 on `feat/sathwik-remaining-detectors` (stacked on #116), all four parts of the 14:40 plan, well inside the 1.0-day estimate.
+- Kernel: `kernel/recon/window_dressing.py`, `related_party.py` and `reversals.py`, one commit each.
+- The Fraud agent writes `WINDOW_DRESSING`, `RELATED_PARTY` and `REVERSAL_PATTERN`. Reversal credits join the re-check set (recon note 8.6). `FraudConfig` gains the two `window_dress_*` values, pinned to `app.yaml` by T-FRA-10.
+- Decisions written into recon note 8.3 ("as built"):
+  - Related-party severity split: INFO below 2500 bp, LOW from 2500, MEDIUM from 5000; +1 with a round-trip or cycle; POSSIBLE capped at MEDIUM.
+  - Related-party names come only from promoter and guarantor KYC packs, because `RelatedPerson` has no name. Statement holders marked `RELATED_ENTITY` are not used: the definition is the KYC packs.
+  - Window dressing matches EXACT parties only. Months whose last days or payout days are not covered are listed as not assessable, never guessed.
+  - Reversals: `reversal_of` links first, then REVERSAL narrations to the nearest same-amount credit within 30 days; "near a month end" means the credit is in the last 3 days of its month.
+
+Evidence:
+- `make check`: "All checks passed!", "506 files already formatted", "Success: no issues found in 186 source files", "Contracts: 5 kept, 0 broken.", "2725 passed, 1 xfailed" (T-FRA-21, unchanged).
+- Coverage, 100 % line and branch: `kernel/recon`, `kernel/finance` and both agents (2886 statements, 806 branches). The new modules: `window_dressing.py` 79/16, `related_party.py` 82/20, `reversals.py` 80/16, `agents/fraud/agent.py` 274/56.
+- New tests: 33, all pass. T-REC-20..23, 30..33 and 40..43 as the design lists them, plus T-WD-01..04, T-RP-01..03, T-RV-01..03, P-WD-01, P-RP-01, P-RV-01 and T-FRA-40..44.
+- Real graph, seed 1: Fraud's findings on A, B, B-single and C are identical before and after the wiring (`diff` of the two runs: no difference), 0 `RECORD_REPLACED`.
+  - A and C: `MULTIHOP_NOT_ASSESSABLE`.
+  - B: `CIRCULAR_TRADING` CRITICAL and `MISSING_FILING`.
+  - B-single: `MISSING_FILING`, `MULTIHOP_NOT_ASSESSABLE` and `POSSIBLE_SAME_PARTY`.
+- Dry run: mismatches 0.
+- Two of my own fixtures were wrong at first and the detectors were right; I fixed the tests, not the rules: 28 Dec is not in the last 3 days of a 31-day month, and a statement ending 4 Jul leaves July itself not assessable.
+
+In progress: none.
+Blocked: nothing for this row.
+
+Next: W2-SW-11 if still open (board check first).
+
+Requests: R-SW-11 (Nikhil), new:
+- (a) config keys for the new thresholds, or keep them as constants;
+- (b) a credit reversed by a debit naming the same party also pairs as a round-trip (W2-SW-05 rule); I propose a small follow-up so round-trip skips such debits.
+
+Risks: until R-SW-11 (b) is answered, one reversal to a named party can raise both `ROUND_TRIPPING` and `REVERSAL_PATTERN` (see T-FRA-42's comment).
+Not verified: none of the three detectors on real bank statements (synthetic only, as 8.2 says for every rule).
