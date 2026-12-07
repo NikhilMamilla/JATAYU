@@ -68,6 +68,8 @@ class WindowDressing:
     """Debits to the spike's parties in the first ``payout_days`` days of the next month."""
     party_keys: tuple[str, ...]
     """The EXACT party nodes paid back, sorted."""
+    last_days: int
+    payout_days: int
     severity: Severity
     ev_ids: tuple[str, ...]
     """Spike credits of the paid-back parties, the payouts, then the other spike credits; at most
@@ -141,6 +143,8 @@ def find_window_dressing(
                 month_credit_paise=spike.month_paise,
                 payout_paise=payout_paise,
                 party_keys=tuple(sorted(paid)),
+                last_days=last_days,
+                payout_days=payout_days,
                 severity=Severity.MEDIUM,
                 ev_ids=(*matched, *(t.ev_id for t in payouts), *rest)[:EV_IDS_CAP],
             )
