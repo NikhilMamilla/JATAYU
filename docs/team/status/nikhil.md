@@ -58,3 +58,32 @@ Finding (not a defect in the loop): scenario B as generated has NO GST return, s
 Evidence: the test passes alone; the full `make check` result is in the PR.
 Next: W2-NK-06 stays not started; the Wed 9 Dec 18:00 capacity check.
 Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket), #111 (Saket, Sathwik), #99, #121 and #122 (Rishith's rebase), #128 (Sathwik merges integration).
+
+## Running log, Mon 7 Dec 2026 (append-only; times IST; every merge is followed by `make check` in a fresh worktree on the exact tip)
+- Merged #127 at 50b6380. Fresh check: all checks passed, 2818 passed, 1 xfailed.
+- Merged #99 at 25d73c7. Fresh check: all checks passed, mypy 188 files, contracts 5 kept 0 broken, 2836 passed, 1 xfailed.
+- Merged #122 at 2edf81d (Credit-Risk registered in the graph; the node fails closed to SCORECARD_INVALID on a bad scorecard, re-read before merge). Fresh check: all checks passed, mypy 188 files, 2844 passed, 1 xfailed.
+- Merged #124 at f07742f (deck, docs only; slides 3, 5 and 8 checked against integration). Fresh check: all checks passed, mypy 188 files, 2844 passed, 1 xfailed.
+- Merged #121 at 16cebc1 and #85 at 4c23ba5 (Tier 1 on #85 passed, test names on the PR). My own mistake: I started the #85 merge while #121's fresh check was running; both use ~/wt/fresh, so #121's own check was lost. One fresh check on 4c23ba5, which contains both: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2951 passed, 5 xfailed. No separate line exists for 16cebc1. From now on one merge, then its check to the end, then the next.
+- Merged earlier by others: #117 7a880b3, #120 7beb676, #125 60d233a, #129 af24b31.
+- Integration tip: 4c23ba5.
+
+## Open PRs and what each waits for (Mon 7 Dec 2026)
+- #126 (board rows, W2-SK-12): a non-author approval.
+- #130 (real re-check loop test on scenario B): a non-author approval.
+- #132 (answers to the board requests): a non-author approval.
+- #133 (G2b tests, skipped with reasons): a non-author approval, and it must not merge until Saket's rule, the real Challenger and real Intake exist (W2-SK-12, W2-SK-05, W2-HK-06).
+- #128 (Sathwik): Sathwik merges integration into the branch, then CI.
+- #95 (Saket): Saket merges integration into the branch, then CI. After it merges I close #89 and #90 with a pointer to #95.
+- #111 (CCR-006): Sathwik and Saket both confirm the final text f553371. Until then contracts/ is untouched.
+- #131 (Hansika, evidence builder, IngestionService, real Intake): her integration merge, the GitGuardian false positive in tests/ingestion/test_service.py (`synthetic-pw`) removed, then my Tier 1 review. I have read bank_evidence.py, evidence_builder.py and the bank parser changes; I have not read service.py, the Intake agent or their tests.
+
+## Blocked, needs Nikhil
+- R-RS-03 (generator 0.3.0: evidence rows for the four bureau counts): committed locally on feat/nikhil-bureau-evidence, not pushed. With it, scenarios A and C score 65 of 65 weight instead of 30 of 30, so Rishith's T-CR-40 (tests/credit_risk/test_agent_store.py) fails for A and C. I may not edit his assertion. Rishith is told on #121. Decision for you: let Rishith update T-CR-40 in the same change, or hold the generator change.
+- CCR-006 (#111): the contracts/ change to 1.1.0 (CFADS_ANNUAL, DEBT_SERVICE_ANNUAL) is skipped until both confirmations of f553371 are on the PR. Sathwik's confirmation was on the earlier text.
+- Observation for your judgement: scenario B has no quarterly GST return, so the re-check loop does not start on B as generated; #130 tests the loop with an added return. G2b on Tue 15 Dec will need that generator change (W3-SW-03 family) or the loop will not fire on B.
+
+## Next three actions
+1. Merge-queue polls every 10 minutes; merge #126, #130, #132 once a non-author approves (one merge, then its fresh check, then the next).
+2. W2-NK-06 A and B part, 45 minutes at most, stop at a clean commit.
+3. Housekeeping: remove leftover worktrees after confirming nothing is unpushed (be has one unpushed commit and stays), and refresh the stale IN_REVIEW board rows in one docs PR.
