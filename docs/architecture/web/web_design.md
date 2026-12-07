@@ -64,6 +64,19 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
 
+**Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
+vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.
+Choices made while building (open to review):
+- After an objection is answered, the screen updates that objection but does **not** refresh the four binding values by
+  itself: the officer reviewed those. Submitting then meets E-DEC-001 (the answer changed the case), and rule 7 applies.
+- An idempotency key belongs to one request body: a retry of the same body (network error, E-NET-003) reuses it; a refusal,
+  a success or a changed body (e.g. a reason added after E-DEC-007) starts a new attempt, so the server never sees one key
+  with two bodies (E-DEC-004).
+- Reject and Send back are disabled until the reason has 10 characters. For Approve after an answered objection the label
+  says the reason is required, but the button is not disabled: the server's E-DEC-007 is the authority and is shown.
+- No screen waits forever: every API call has a 30 s limit and then fails with the client code E-NET-003 (retryable;
+  T-UI-16).
+
 ## 6. Accessibility basics (built; not yet checked with a screen reader or a contrast tool)
 Semantic headings per page; every input has a `<label>`; visible focus ring (`:focus-visible`, 3 px); status chips carry words, not
 just colour; text/background contrast from a dark-on-light palette; `aria-live` regions for loading, errors and the API status;

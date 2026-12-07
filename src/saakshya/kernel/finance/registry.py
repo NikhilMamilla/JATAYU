@@ -138,6 +138,11 @@ def _dscr_value(req: DscrReq) -> Decimal | Inconclusive:
     return quantize_ratio(quotient, RATIO_PLACES)
 
 
+def dscr_value(req: DscrReq) -> Decimal | Inconclusive:
+    """``DSCR`` v1 as a value (finance_design.md 2.4), for the Cash-Flow agent's FY metric."""
+    return _dscr_value(req)
+
+
 @dataclass(frozen=True, slots=True)
 class FirstYearService:
     """The proposed loan's payments in its first 12 months (or its whole tenure if shorter)."""

@@ -1,14 +1,15 @@
-// Case header + a read-only summary of the review packet. Week 1: no decision buttons yet
-// (the decision screen is Week 2/3; its rules are in docs/architecture/web/web_design.md).
+// Case header, the review packet and the decision screen (W2-RS-03; rules in docs/architecture/web/web_design.md
+// section 5). The decision panel appears only while the case awaits approval; the server decides everything.
 // Every document-derived string is rendered as plain text by React; nothing is rendered as HTML.
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { CaseDetail, ObjectionView, ReviewPacket } from "../api/types";
+import type { CaseDetail, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip, shortHash } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInr, formatInrOrDash } from "../lib/formatInr";
+import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./DecisionPanel";
 
 type State =
   | { kind: "loading" }
@@ -20,6 +21,8 @@ export function CaseDetailPage() {
   const { client } = useAuth();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [evidence, setEvidence] = useState<string | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -37,7 +40,16 @@ export function CaseDetailPage() {
     return () => {
       active = false;
     };
-  }, [client, caseId]);
+  }, [client, caseId, reloads]);
+
+  const onPacket = useCallback(
+    (packet: ReviewPacket) => setState((prev) => (prev.kind === "ready" ? { ...prev, packet } : prev)),
+    [],
+  );
+  const onDecided = useCallback((decision: DecisionView) => {
+    setLastDecision(decision);
+    setReloads((n) => n + 1);
+  }, []);
 
   if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
   if (state.kind === "error") {
@@ -64,6 +76,12 @@ export function CaseDetailPage() {
         {detail.applicant_label ?? "—"} · requested {formatInrOrDash(detail.requested_amount_paise)} · version{" "}
         {detail.case_version}
       </p>
+      {lastDecision && (
+        <div className="ok" role="status">
+          Decision recorded: {KIND_LABELS[lastDecision.kind]} · decision {lastDecision.decision_id}
+          {lastDecision.kind === "APPROVE" ? " · Sanction (draft)" : ""}
+        </div>
+      )}
       <h2>Status history</h2>
       <ol className="timeline">
         {detail.status_history.map((change) => (
@@ -76,14 +94,32 @@ export function CaseDetailPage() {
       {packet === null ? (
         <p className="muted">No review packet yet: the analysis has not produced one in this state.</p>
       ) : (
-        <ReviewSummary packet={packet} onEvidence={setEvidence} />
+        <>
+          <ReviewSummary packet={packet} onEvidence={setEvidence} />
+          {packet.status === "AWAITING_APPROVAL" ? (
+            <DecisionPanel
+              caseId={detail.case_id}
+              packet={packet}
+              client={client}
+              onPacket={onPacket}
+              onDecided={onDecided}
+              onEvidence={setEvidence}
+            />
+          ) : (
+            <>
+              <h2>Objections</h2>
+              <ObjectionList objections={packet.objections} onEvidence={setEvidence} />
+              <p className="muted">No decision can be made in this state.</p>
+            </>
+          )}
+        </>
       )}
 
       {evidence && (
         <aside className="card" aria-label="Evidence viewer">
           <h2>Evidence {evidence}</h2>
           <p className="muted">
-            Placeholder: the evidence viewer arrives in Week 2 with the evidence endpoint (Hansika).
+            Placeholder: the evidence viewer arrives in Week 3 with the evidence endpoint (Hansika, W3-RS-02).
           </p>
           <button type="button" onClick={() => setEvidence(null)}>
             Close
@@ -94,8 +130,8 @@ export function CaseDetailPage() {
   );
 }
 
-function ReviewSummary({ packet, onEvidence }: { packet: ReviewPacket; onEvidence: (ev: string) => void }) {
-  const { proposal, blocking } = packet;
+export function ReviewSummary({ packet, onEvidence }: { packet: ReviewPacket; onEvidence: (ev: string) => void }) {
+  const { proposal, blocking, cam } = packet;
   return (
     <>
       <h2>Review packet</h2>
@@ -125,55 +161,58 @@ function ReviewSummary({ packet, onEvidence }: { packet: ReviewPacket; onEvidenc
           : "No open blocking objections."}
       </div>
 
-      <h2>Objections</h2>
-      {packet.objections.length === 0 ? (
-        <p>None.</p>
-      ) : (
-        <ul className="list">
-          {packet.objections.map((objection) => (
-            <ObjectionItem key={objection.objection_id} objection={objection} onEvidence={onEvidence} />
-          ))}
-        </ul>
-      )}
-
       <h2>Credit appraisal memo (summary)</h2>
+      {/* R10: every sentence shows its evidence chips; deleted sentences are shown as deleted, never hidden. */}
       <ul className="list">
-        {packet.cam.sentences.map((sentence) => (
-          <li key={sentence.sentence_id}>
-            <strong>{sentence.section}:</strong> {sentence.text}{" "}
-            {sentence.ev_ids.map((ev) => (
-              <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />
-            ))}
-          </li>
-        ))}
+        {cam.sentences.map((sentence) =>
+          sentence.status === "DELETED_INSUFFICIENT_EVIDENCE" ? (
+            <li key={sentence.sentence_id} className="muted">
+              <strong>{sentence.section}:</strong> <del>{sentence.text}</del> (deleted: not enough evidence)
+            </li>
+          ) : (
+            <li key={sentence.sentence_id}>
+              <strong>{sentence.section}:</strong> {sentence.text}{" "}
+              {sentence.ev_ids.length === 0 ? (
+                <span className="tag">No evidence cited</span>
+              ) : (
+                sentence.ev_ids.map((ev) => <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />)
+              )}
+            </li>
+          ),
+        )}
       </ul>
-
-      <h2>Decision</h2>
-      <p className="muted">
-        The decision screen (Approve for sanction / Reject / Send back) is built in Week 2/3. A human officer
-        decides; approval creates a draft sanction record only.
-      </p>
+      {cam.deleted_count > 0 && (
+        <p className="muted">{cam.deleted_count} sentence(s) were deleted for lack of evidence.</p>
+      )}
+      {cam.limitations.length > 0 && (
+        <>
+          <h3>Limitations</h3>
+          <ul className="list">
+            {cam.limitations.map((text) => (
+              <li key={text}>{text}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </>
+  );
+}
+
+function ObjectionList({ objections, onEvidence }: { objections: ObjectionView[]; onEvidence: (ev: string) => void }) {
+  if (objections.length === 0) return <p>None.</p>;
+  return (
+    <ul className="list">
+      {objections.map((objection) => (
+        <ObjectionItem key={objection.objection_id} objection={objection} onEvidence={onEvidence} />
+      ))}
+    </ul>
   );
 }
 
 export function ObjectionItem({ objection, onEvidence }: { objection: ObjectionView; onEvidence: (ev: string) => void }) {
   return (
     <li>
-      <span className="tag">{objection.blocker_class}</span> <span className="tag">{objection.severity}</span>{" "}
-      <span className="tag">{objection.status}</span> {objection.text}{" "}
-      {objection.ev_ids.map((ev) => (
-        <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />
-      ))}
-      {objection.answer_text ? <p className="muted">Answer: {objection.answer_text}</p> : null}
+      <ObjectionLine objection={objection} onEvidence={onEvidence} />
     </li>
-  );
-}
-
-function EvidenceChip({ ev, onOpen }: { ev: string; onOpen: (ev: string) => void }) {
-  return (
-    <button type="button" className="evidence" onClick={() => onOpen(ev)} aria-label={`Open evidence ${ev}`}>
-      {ev}
-    </button>
   );
 }

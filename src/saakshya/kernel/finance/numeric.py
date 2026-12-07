@@ -72,6 +72,10 @@ class InconclusiveReason(StrEnum):
     OVERFLOW = "OVERFLOW"
     NON_FINITE = "NON_FINITE"
     OUT_OF_RANGE = "OUT_OF_RANGE"
+    INSUFFICIENT_PERIOD = "INSUFFICIENT_PERIOD"
+    """No full calendar month to compute a per-month or range figure over (Week 2)."""
+    NO_FINANCIALS = "NO_FINANCIALS"
+    """``DSCR`` without any financial statements in the case (Week 2)."""
 
 
 @dataclass(frozen=True, slots=True)

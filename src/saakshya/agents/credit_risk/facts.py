@@ -1,8 +1,7 @@
 """Scorecard fact table: contract records in, scorecard `Fact`s out (credit_risk_design.md section 8).
 
 Owner: Rishith. Pure and deterministic: no I/O, no wall clock (today comes from `ctx.clock`), no LLM.
-The real Credit-Risk agent (Week 2) calls `build_fact_table` with what `ctx.case` returns; until then the agent
-stays a STUB and this module is exercised by tests only.
+The real Credit-Risk agent (`agent.py`, W2-RS-02) calls `build_fact_table` with what `ctx.case` returns.
 
 Rules (contracts 0.2.3, CCR-003/004 supplement A6-A9):
 - A6/A9: each metric fact reads exactly one candidate: same code, written by its producer agent, for this run,
