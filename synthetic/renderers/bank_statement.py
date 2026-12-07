@@ -162,9 +162,11 @@ def render_bank_statement(
     row: int = 0,
     tamper_delta_paise: int = DEFAULT_TAMPER_DELTA_PAISE,
     hidden_text: str | None = None,
+    column_shift: int = 0,
 ) -> Rendered:
     """Render `statement`. `row` (0-based position in the statement) picks the victim of TAMPERED or
-    DELETED; `hidden_text` is required for HIDDEN_TEXT and refused for the others."""
+    DELETED; `hidden_text` is required for HIDDEN_TEXT and refused for the others; `column_shift` moves
+    every table column sideways by that many points (the S4 shifted-columns variants)."""
     if (variant is Variant.HIDDEN_TEXT) != (hidden_text is not None):
         raise ValueError("hidden_text is required for HIDDEN_TEXT and only then")
     if statement.opening_balance_paise is None:
@@ -233,7 +235,13 @@ def render_bank_statement(
         lines.append(("summary", {"text": text}, None))
 
     pages = _paginate(lines)
-    pdf = _draw(statement, account, pages, hidden_text if variant is Variant.HIDDEN_TEXT else None)
+    pdf = _draw(
+        statement,
+        account,
+        pages,
+        hidden_text if variant is Variant.HIDDEN_TEXT else None,
+        column_shift,
+    )
     return Rendered(
         pdf=pdf,
         variant=variant,
@@ -260,8 +268,12 @@ def _draw(
     account: str,
     pages: list[list[_Line]],
     hidden_text: str | None,
+    shift: int,
 ) -> bytes:
     import io
+
+    columns = tuple((role, label, x0 + shift, x1 + shift) for role, label, x0, x1 in COLUMNS)
+    left, right = LEFT + shift, RIGHT + shift
 
     buffer = io.BytesIO()
     pdf = canvas.Canvas(buffer, pagesize=(PAGE_W, PAGE_H), invariant=1)
@@ -282,7 +294,7 @@ def _draw(
             pdf.setFillColorRGB(0, 0, 0)
         y = PAGE_H - 76
         pdf.setFont(BOLD, SIZE)
-        for role, label, x0, x1 in COLUMNS:
+        for role, label, x0, x1 in columns:
             if role in RIGHT_ALIGNED:
                 pdf.drawRightString(x1 - 3, y, label)
             else:
@@ -292,9 +304,9 @@ def _draw(
         for index, (kind, cells, _) in enumerate(page):
             y -= PITCH
             if kind == "summary":
-                pdf.drawString(COLUMNS[1][2] + 3, y, cells["text"])
+                pdf.drawString(columns[1][2] + 3, y, cells["text"])
                 continue
-            for role, _label, x0, x1 in COLUMNS:
+            for role, _label, x0, x1 in columns:
                 text = cells.get(role)
                 if not text:
                     continue
@@ -307,8 +319,8 @@ def _draw(
                 rules.append(y - 4)
         pdf.setLineWidth(1)
         for rule_y in rules:
-            pdf.line(LEFT, rule_y, RIGHT, rule_y)
-        for x in [c[2] for c in COLUMNS] + [RIGHT]:
+            pdf.line(left, rule_y, right, rule_y)
+        for x in [c[2] for c in columns] + [right]:
             pdf.line(x, rules[0], x, rules[-1])
         pdf.drawCentredString(PAGE_W // 2, 24, f"Page {number + 1} of {total}")
         pdf.showPage()

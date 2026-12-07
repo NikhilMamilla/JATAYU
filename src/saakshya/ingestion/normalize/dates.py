@@ -40,6 +40,10 @@ DATE_FORMATS: dict[str, re.Pattern[str]] = {
     "%d/%m/%Y": re.compile(r"^(?P<d>\d{2})/(?P<m>\d{2})/(?P<y>\d{4})$"),
     "%d-%m-%Y": re.compile(r"^(?P<d>\d{2})-(?P<m>\d{2})-(?P<y>\d{4})$"),
     "%d.%m.%Y": re.compile(r"^(?P<d>\d{2})\.(?P<m>\d{2})\.(?P<y>\d{4})$"),
+    "%m/%d/%Y": re.compile(r"^(?P<m>\d{2})/(?P<d>\d{2})/(?P<y>\d{4})$"),
+    "%m-%d-%Y": re.compile(r"^(?P<m>\d{2})-(?P<d>\d{2})-(?P<y>\d{4})$"),
+    "%m.%d.%Y": re.compile(r"^(?P<m>\d{2})\.(?P<d>\d{2})\.(?P<y>\d{4})$"),
+    "%Y-%m-%d": re.compile(r"^(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})$"),
     "%d-%b-%y": re.compile(r"^(?P<d>\d{2})-(?P<m>[A-Za-z]{3})-(?P<y>\d{2})$"),
     "%d-%b-%Y": re.compile(r"^(?P<d>\d{2})-(?P<m>[A-Za-z]{3})-(?P<y>\d{4})$"),
 }
