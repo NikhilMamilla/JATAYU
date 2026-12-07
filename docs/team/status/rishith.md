@@ -161,3 +161,52 @@ Risks:
 Not verified:
 - The registration seen in the browser: not run.
 - The real worker as a separate process: not run (W2-NK-12).
+
+### Rishith, Mon 7 Dec 2026 18:16 IST
+Done:
+- #122 (Credit-Risk registration, decision j): integration `25d73c7` merged in after #107. Pushed `6e6bb79`.
+  - The three graph.py edits now sit in #107's `_resolve`, and every #107 change is kept.
+  - My first resolution broke Nikhil's two kill-9 tests. They hook `registry.resolve` at Credit Risk, and my selection skipped the registry.
+  - Fixed: the registry is asked first, and only its default `run` is swapped for the scored agent. New test T-CR-53 covers it. Nikhil's tests are unchanged.
+- #124 (deck, W2-RS-06), draft v0.2 pushed `08a2804`:
+  - slides 02, 03, 05 and 08 updated: #80, #81, #84, #107, #116 and #120 are merged;
+  - slide 07's 33-of-33 figure checked against Hansika's block of Mon 7 Dec 13:15 and cited;
+  - "in review" written into every WORKING line about unmerged code.
+- #121 (W2-RS-05), committed `ea4acc5`, **not pushed**: Nikhil's comment says push after #122 merges.
+  - The test runs Nikhil's worker entry point: `main.prepare()` then `main.serve(until_idle=True)` (T-API-120).
+  - New T-API-123 runs the real `python -m saakshya.orchestrator.main` process on the API's database for A, B and C.
+- #99 review checked after its merge:
+  - T-CR-24, T-CR-25 and T-CR-40 keep their intent and none is weakened.
+  - T-CR-40's values follow `scorecard_v1.yaml` 1.1.0: `BS_GE_750` 20/20 and `VIN_GE_60` 10/10 give 30 of 100, below 80.
+  - Review text handed to Rishith to post on the PR. The comment nit (70 to 80) is fixed in #121.
+Evidence:
+- Integration `25d73c7`: `make check` `2836 passed, 1 xfailed in 248.44s`; mypy `Success: no issues found in 188 source files`; `Contracts: 5 kept, 0 broken.`; web `Tests 78 passed (78)`.
+- #122 at `6e6bb79`: `2844 passed, 1 xfailed in 257.92s`.
+  - Before the fix, the two kill-9 tests failed (`assert 0 == -<Signals.SIGKILL: 9>`; `TimeoutExpired` after 120 s); on integration alone they gave `2 passed`.
+- #122 real graph: A and C INCONCLUSIVE, standard card, 62 points at 65 % weight. DPD30, DPD90, utilisation and enquiries are MISSING with 0 evidence ids (R-RS-03).
+- #121 at `ea4acc5`: `2850 passed, 5 xfailed in 298.09s`. `tests/api/test_real_worker.py` + `test_agent_store.py`: `11 passed, 4 xfailed`.
+- #124: `2836 passed, 1 xfailed in 252.94s`; build `docs/team/week2_deck.pdf: 11 slides`; all pages rendered and checked by eye.
+In progress:
+- W2-RS-05: waits on #122's merge (push) and on R-RS-04 (packet checks).
+- W2-RS-06: final version Fri 11 Dec.
+Blocked:
+- T-API-121 and T-API-122: no review packet from the real worker (R-RS-04, open).
+Next:
+- Push #121 after #122 merges: merge origin/integration, run make check, push once.
+- Deck refresh Fri 11 Dec from the 16:00 blocks; every number re-measured on the integration tip.
+- Week 3 rows after the Wed 16 Dec planning.
+Requests:
+- R-RS-03 and R-RS-04 to Nikhil: still OPEN on the board.
+Risks:
+- If R-RS-04 is not answered by Tue 15 Dec, W2-RS-05 closes with the packet checks as strict xfails, not DONE.
+Not verified:
+- The review packet through the API on a real-worker case: blocked by R-RS-04.
+- The worker process on Windows: T-API-123 is skipped there, as Nikhil's kill-9 tests are.
+
+#### Plan: W2-RS-05 (written Mon 7 Dec 2026; due Tue 15 Dec)
+| Part | What | Test, done when |
+|---|---|---|
+| 1 | In-process path on the real worker loop: `main.prepare()` and `main.serve(until_idle=True)`, no TEST ONLY stand-in | T-API-120 A, B, C pass. DONE in `ea4acc5` |
+| 2 | Worker process path: `python -m saakshya.orchestrator.main` on the API's own database file, stopped by SIGTERM | T-API-123 A, B, C pass. DONE in `ea4acc5` |
+| 3 | Push #121 after #122 merges: merge origin/integration, run make check, push once | `make check` green on the merged branch; push exit 0 |
+| 4 | When R-RS-04 is answered and the packet exists: T-API-121 (packet fields match the store) and T-API-122 (B gets E-DEC-002, reject works) pass | The strict xfails turn into XPASS; remove the markers; `make check` green |
