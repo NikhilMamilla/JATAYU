@@ -383,3 +383,33 @@ Requests: R-SW-11 (Nikhil), new:
 
 Risks: until R-SW-11 (b) is answered, one reversal to a named party can raise both `ROUND_TRIPPING` and `REVERSAL_PATTERN` (see T-FRA-42's comment).
 Not verified: none of the three detectors on real bank statements (synthetic only, as 8.2 says for every rule).
+
+### Sathwik, Mon 7 Dec 2026 16:28 IST (T-FRA-21 and the real loop after #107 merged; integration red)
+As Nikhil asked: #107 is merged (`integration` 36e9890), so I ran T-FRA-21 and the real re-route loop on it. I did not edit T-FRA-21.
+
+T-FRA-21 (`tests/fraud/test_fraud_findings.py`), on 36e9890:
+- As written: "17 deselected, 1 xfailed" (strict xfail, reason unchanged: the Challenger is a stub and `run_once` has no policy bundle, so nothing turns a CRITICAL fraud finding into an OPEN objection).
+- With `--runxfail`: "1 failed". The assertion: "AssertionError: scenario B must refuse APPROVE (E-DEC-002)", "assert []" (no blocking objection on scenario B).
+- So it does not flip yet. It needs the Challenger and the policy bundle in the graph, not a Fraud change; Fraud's part (T-FRA-20) passes. It has to pass unweakened at G2b (Tue 15 Dec 18:00).
+
+Real loop on 36e9890 (real Cash-Flow and Fraud agents through `graph.run_once`; scenario A seed 1 with two planted round-trip pairs to one party and GST lowered to 80 %, so bank is above GST):
+- "status: AWAITING_APPROVAL node: human_gate reroute_counts: {fraud: 1} pending: ()".
+- Messages: one `REQUEST_RECHECK` from fraud to cash_flow, code `RECHECK_INFLOW_EXCLUDING`, 2 ev ids.
+- Fraud findings: `GST_BANK_MISMATCH` HIGH, `MULTIHOP_NOT_ASSESSABLE` MEDIUM, `ROUND_TRIPPING` HIGH, all OPEN.
+- `BANK_TO_GST_RATIO` RANGE 1.2245, OK. `RECORD_REPLACED`: 0.
+- `TOTAL_INFLOW_ADJ` written: none. Cash-Flow does not yet read `recheck_message_id` / `recheck_ev_ids`; that is the rest of W2-SW-03, now unblocked by #107.
+
+Integration is red (stop-and-ask rule; told Nikhil):
+- `make check` on 36e9890 and CI on #127: "2 failed, 2794 passed, 1 xfailed". Both failures are in `tests/orchestrator/test_gate_scripted.py` (scenario A approve; scenario C approve after an answered objection): "PolicyBlockedError: no policy results for this run block APPROVE" (E-DEC-006 from #113 against the scripted gate test from #107). Not caused by my code.
+- #127 merged with #117 (Nikhil's test-only fix) in a scratch worktree: "All checks passed!", "519 files already formatted", "Success: no issues found in 187 source files", "Contracts: 5 kept, 0 broken.", "2798 passed, 1 xfailed".
+
+#127 (W2-SW-08): approved by Nikhil, head a75e684; he merges after #117. His nit (the comment on `window_dressing.py` line 119 describes the wrong branch) goes in my next PR, as he asked, so the approval stays.
+
+In progress: none.
+Blocked: new code waits for integration to go green (#117), or for Nikhil's go-ahead.
+
+Next: TOTAL_INFLOW_ADJ on re-check (W2-SW-03 rest), then W2-SW-11 if still open.
+
+Requests: R-SW-09, R-SW-10 and R-SW-11 still open.
+Risks: T-FRA-21 depends on the Challenger and policy wiring, which I do not own, before G2b.
+Not verified: the loop on B, B-single and C (only the planted A case above).
