@@ -3,7 +3,7 @@
 Owner: Nikhil. Allowed imports: contracts, store, llm, kernel, ingestion, agents.
 
 Nodes run in the order architecture.md section 6/7 gives for the agents (Intake, Cash-Flow,
-Fraud, Credit-Risk, Policy, Structuring, Challenger, CAM Writer), each wrapped by `guarded.py`
+Fraud, Credit-Risk, Policy pass 1, Structuring, Policy pass 2, Challenger, CAM Writer), each wrapped by `guarded.py`
 so an exception never kills the run. Routing after each node reads only `GraphState`'s typed
 fields (`failed_agent`) — never an agent's free text. A `FAILED` node short-circuits straight to
 `fail_run` (the HARD `AGENT_FAILED` objection, architecture.md line 167); every other outcome
@@ -23,7 +23,8 @@ from __future__ import annotations
 import hashlib
 import itertools
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass
 from typing import Any, cast
 
 from langgraph.graph import END, START, StateGraph
@@ -32,11 +33,12 @@ from langgraph.graph.state import CompiledStateGraph
 from saakshya.agents.policy.agent import make_run as make_policy_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
-from saakshya.contracts.ports import Clock
+from saakshya.contracts.ports import AgentFn, Clock
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
-from saakshya.orchestrator import guarded, registry
+from saakshya.kernel.policy.schema import PolicyStage
+from saakshya.orchestrator import guarded, loop, registry
 from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
@@ -45,18 +47,31 @@ from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import cases
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
-NODE_ORDER: tuple[AgentName, ...] = (
-    AgentName.INTAKE,
-    AgentName.CASH_FLOW,
-    AgentName.FRAUD,
-    AgentName.CREDIT_RISK,
-    AgentName.POLICY,
-    AgentName.STRUCTURING,
-    AgentName.CHALLENGER,
-    AgentName.CAM_WRITER,
+
+@dataclass(frozen=True, slots=True)
+class Node:
+    """One agent step. ``stage`` is set only for the two Policy nodes: the graph passes it in
+    (``inputs_ref["stage"]``), the Policy agent never infers it from the store (decision 47 d)."""
+
+    name: str
+    agent: AgentName
+    stage: PolicyStage | None = None
+
+
+NODES: tuple[Node, ...] = (
+    Node("intake", AgentName.INTAKE),
+    Node("cash_flow", AgentName.CASH_FLOW),
+    Node("fraud", AgentName.FRAUD),
+    Node("credit_risk", AgentName.CREDIT_RISK),
+    Node("policy_pass1", AgentName.POLICY, PolicyStage.PRE_STRUCTURING),
+    Node("structuring", AgentName.STRUCTURING),
+    Node("policy_pass2", AgentName.POLICY, PolicyStage.PROPOSAL),
+    Node("challenger", AgentName.CHALLENGER),
+    Node("cam_writer", AgentName.CAM_WRITER),
 )
-"""architecture.md section 6/7's agent order (the non-agent steps — objection gate, claim
-builder, ledger draft, officer decision — are not graph nodes in this build)."""
+"""architecture.md section 6/7's agent order with Policy twice (decision 47 a2): pass 1 before
+Structuring, pass 2 after it. The non-agent steps (claim builder, ledger draft, officer decision)
+are not graph nodes in this build."""
 
 NODE_RUN_FAILED = "run_failed"
 NODE_HUMAN_GATE = "human_gate"
@@ -73,12 +88,24 @@ pin a real bundle hash. The `runs.policy_hash` DB column stores exactly this val
 whatever the real Policy node computes once it exists, with no other code changing."""
 
 
+def _resolve(
+    agent: AgentName, policy_bundle: PolicyBundle | None, agents: Mapping[AgentName, AgentFn] | None
+) -> AgentFn:
+    """A caller's override first (scripted agents in tests), then the real Policy agent when a
+    bundle is wired, then the registry."""
+    if agents is not None and agent in agents:
+        return agents[agent]
+    if agent == AgentName.POLICY and policy_bundle is not None:
+        return make_policy_run(policy_bundle)
+    return registry.resolve(agent)
+
+
 def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
     return agents_timeout_s.get(agent.value, _DEFAULT_AGENT_TIMEOUT_S)
 
 
 def _make_agent_node(
-    agent: AgentName,
+    node: Node,
     conn: sqlite3.Connection,
     clock: Clock,
     *,
@@ -88,7 +115,10 @@ def _make_agent_node(
     correlation_id: str,
     agents_timeout_s: dict[str, int],
     policy_bundle: PolicyBundle | None = None,
+    agents: Mapping[AgentName, AgentFn] | None = None,
 ) -> Callable[[GraphState], dict[str, Any]]:
+    agent = node.agent
+
     def _node(state: GraphState) -> dict[str, Any]:
         resolver = StoreEvidenceResolver(conn)
         writer = StoreAgentWriter(
@@ -116,14 +146,11 @@ def _make_agent_node(
             agent=agent,
             correlation_id=correlation_id,
             policy_hash=policy_hash,
+            inputs_ref={loop.STAGE_KEY: node.stage.value} if node.stage is not None else {},
             budget=ctx.budget,
             attempt=1,
         )
-        agent_fn = (
-            make_policy_run(policy_bundle)
-            if agent == AgentName.POLICY and policy_bundle is not None
-            else registry.resolve(agent)
-        )
+        agent_fn = _resolve(agent, policy_bundle, agents)
         output = guarded.call_agent(agent_fn, ctx, inp)
         agent_status = dict(state.get("agent_status", {}))
         agent_status[agent.value] = {
@@ -181,16 +208,17 @@ def build_graph(
     correlation_id: str,
     agents_timeout_s: dict[str, int] | None = None,
     policy_bundle: PolicyBundle | None = None,
+    agents: Mapping[AgentName, AgentFn] | None = None,
 ) -> CompiledStateGraph[GraphState, None, GraphState, GraphState]:
     """Compile one graph for this `(case_id, run_no)`. Cheap to call per run: nodes close over
     the real connection/clock, never over mutable module state."""
     timeouts = agents_timeout_s or {}
     builder = StateGraph(GraphState)
-    for agent in NODE_ORDER:
+    for node in NODES:
         builder.add_node(
-            agent.value,
+            node.name,
             _make_agent_node(
-                agent,
+                node,
                 conn,
                 clock,
                 case_id=case_id,
@@ -199,6 +227,7 @@ def build_graph(
                 correlation_id=correlation_id,
                 agents_timeout_s=timeouts,
                 policy_bundle=policy_bundle,
+                agents=agents,
             ),
         )  # type: ignore[call-overload]  # langgraph's add_node overloads don't match a plain Callable cleanly
     builder.add_node(
@@ -214,15 +243,15 @@ def build_graph(
         ),
     )  # type: ignore[call-overload]
 
-    builder.add_edge(START, NODE_ORDER[0].value)
-    for current, nxt in itertools.pairwise(NODE_ORDER):
+    builder.add_edge(START, NODES[0].name)
+    for current, nxt in itertools.pairwise(NODES):
         builder.add_conditional_edges(
-            current.value,
-            _route_after(nxt.value),
-            {nxt.value: nxt.value, NODE_RUN_FAILED: NODE_RUN_FAILED},
+            current.name,
+            _route_after(nxt.name),
+            {nxt.name: nxt.name, NODE_RUN_FAILED: NODE_RUN_FAILED},
         )
     builder.add_conditional_edges(
-        NODE_ORDER[-1].value,
+        NODES[-1].name,
         _route_after(NODE_HUMAN_GATE),
         {NODE_HUMAN_GATE: NODE_HUMAN_GATE, NODE_RUN_FAILED: NODE_RUN_FAILED},
     )
@@ -241,6 +270,7 @@ def run_once(
     correlation_id: str,
     agents_timeout_s: dict[str, int] | None = None,
     policy_bundle: PolicyBundle | None = None,
+    agents: Mapping[AgentName, AgentFn] | None = None,
 ) -> CaseState:
     """Pin the run's policy hash, run the compiled graph to completion, and return the final
     `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft.
@@ -268,6 +298,7 @@ def run_once(
         correlation_id=correlation_id,
         agents_timeout_s=agents_timeout_s,
         policy_bundle=policy_bundle,
+        agents=agents,
     )
     initial: GraphState = {
         "case_id": case_id,
@@ -288,7 +319,7 @@ def run_once(
         run_id=run_id,
         run_no=run_no,
         status=case.status,
-        current_node=final.get("terminal_node", NODE_ORDER[0].value),
+        current_node=final.get("terminal_node", NODES[0].name),
         challenger_rounds=0,
         policy_hash=policy_hash,
         errors=errors,
