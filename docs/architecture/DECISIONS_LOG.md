@@ -525,3 +525,21 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       exception to the file-ownership rule), not the agent or #80; no assertion was weakened.
       Lesson: a PR that changes a shared reader method must grep the tests for callers
       (CONTRIBUTING, "Before you merge").
+
+## 2026-12-07 — Answers of 7 Dec 2026
+
+48. **Answers of 7 Dec 2026** (Claude, in Nikhil's absence, on his standing delegation; Nikhil may
+    overrule). Full text in `docs/team/BOARD.md` section 7.1.
+    - **R-HK-01 accepted:** `ctx.ingest` is wired to the real `IngestionService` with the real
+      Intake agent (W2-NK-06); Intake may finish Mon 14 Dec.
+    - **R-HK-04:** worker containers need an init process; recorded as a requirement for the
+      worker compose service, not built (no such service this week).
+    - **R-HK-05 PROPOSED, needs Nikhil:** the contract (1-based T rows, CCR-001 item 12a) wins;
+      recommend one dedicated generator PR changing `row=seq` to `row=seq + 1`.
+    - **R-SW-11 (a):** the recon note 8.3 thresholds stay kernel constants. **(b) PROPOSED, needs
+      Nikhil:** a reversal raises `REVERSAL_PATTERN` and not also `ROUND_TRIPPING` (D-R1, one
+      fact one finding), with the tests listed in 7.1.
+    - **R-RS-03 accepted:** four F evidence ids for the bureau fields in `build_bureau_report`,
+      additive, in a separate generator PR.
+    - **R-RS-04 PROPOSED, needs Nikhil:** the API names the reason for a case with no review
+      packet and never offers Approve; the worker still moves the case to `AWAITING_APPROVAL`.
