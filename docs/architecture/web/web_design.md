@@ -48,7 +48,10 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 3. For each **OPEN OVERRIDABLE** objection show a required text box (at least 10 characters) and an "Answer objection" button.
    HARD objections show no answer box and the text "Can only lead to reject or send back".
 4. **Disable "Approve for sanction" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
-   its error is shown (E-DEC-002 with the counts).
+   its error is shown (E-DEC-002 with the counts). Exception, added after the browser run on 7 Dec: once an objection has been
+   answered on this screen and no objection on it is still OPEN, Approve is enabled. "Blocked" means an OPEN rule objection
+   (API `BlockingSummary`), and the answers are the server's own replies. The screen still carries the old binding values,
+   so the server refuses them with E-DEC-001 and the stale-screen flow (rule 7) follows. Tests: T-UI-32 and T-UI-33.
 5. **One idempotency key per decision attempt** (`useIdempotencyKey`): generated when the officer opens the decision panel, reused
    on every retry of that attempt (network error, timeout), replaced only after a success or when the officer starts over.
 6. **Single submit** (`SubmitOnceButton`, R-UI-02): the button disables on the first click until the request settles.

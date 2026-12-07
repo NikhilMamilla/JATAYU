@@ -216,7 +216,7 @@ The definition handed to Saket in `R-SK-02_metric_handover.md` section 3, unchan
 | `TOTAL_OUTFLOW` | PAISE | exact | MONTH, RANGE | Cash-Flow | `TOTAL_OUTFLOW` v1 | all debit T ids |
 | `NET_INFLOW` | PAISE (signed) | exact | MONTH, RANGE | Cash-Flow | `NET_INFLOW` v1 | credit + debit T ids |
 | `MONTHLY_TURNOVER` | PAISE | exact | MONTH | Cash-Flow | `MONTHLY_TURNOVER` v1 | business credit T ids |
-| `TOTAL_INFLOW_ADJ` | PAISE | exact | RANGE | Cash-Flow | `TOTAL_INFLOW_ADJ` v1 | business credit T ids + message id |
+| `TOTAL_INFLOW_ADJ` | PAISE | exact | RANGE | Cash-Flow | `TOTAL_INFLOW_ADJ` v1 | business credit T ids that stay (a message id is not an evidence id, so it is not cited) |
 | `CASH_DEPOSIT_SHARE` | BPS | int, half-even | RANGE, one per run (A9) | Cash-Flow | `CASH_DEPOSIT_SHARE` v1 | cash credit T ids |
 | `BOUNCE_COUNT` | COUNT | exact | RANGE (6 m), one per run (A9) | Cash-Flow | `BOUNCE_COUNT` v1 | return-event T ids |
 | `EMI_OUTFLOW` | PAISE | half-up (average) | MONTH, RANGE | Cash-Flow | `EMI_OUTFLOW` v1 | series T ids |

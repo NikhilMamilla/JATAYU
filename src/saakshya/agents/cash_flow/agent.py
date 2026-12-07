@@ -21,7 +21,7 @@ Metrics written (finance_design.md section 3). One each per run (A9): RANGE ``AB
 ``TOTAL_INFLOW``, ``TOTAL_OUTFLOW``, ``NET_INFLOW``; MONTH ``MONTHLY_TURNOVER``; MONTH (full
 months) and RANGE ``EMI_OUTFLOW``; RANGE ``AVG_MONTHLY_TURNOVER`` and ``DSCR_BANK_PROXY``;
 MONTH ``MONTH_END_SPIKE_RATIO`` (BPS, 2.14) and RANGE ``INFLOW_CONCENTRATION`` (RATIO, 2.16),
-both W2-SW-10.
+both W2-SW-10. On a re-check only: RANGE ``TOTAL_INFLOW_ADJ`` (2.8, below).
 
 Periods: ``ABB``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED`` and the range flows use the
 applicant statement window; ``AVG_MONTHLY_TURNOVER``, ``EMI_OUTFLOW`` and ``DSCR_BANK_PROXY`` the
@@ -37,10 +37,18 @@ agent is ``inconclusive`` when there is no applicant statement, or when one of t
 metrics is INCONCLUSIVE (scenario B: no financial statements, so ``DSCR`` NO_FINANCIALS);
 otherwise ``ok``. ``missing`` names ``BANK_STATEMENT`` and ``FINANCIAL_STATEMENTS`` when absent.
 
-Not yet here (written down, not hidden): ``TOTAL_INFLOW_ADJ`` on a ``REQUEST_RECHECK`` waits for
-the message path (request R-SW-04; the kernel function ``total_inflow_adjusted`` is done and
-tested). Config: the values below equal
-``config/app.yaml`` ``cashflow.*`` and a test pins them (agents get no config port yet).
+Re-check (design note section 7; R-SW-04): when the graph re-routes Fraud's ``REQUEST_RECHECK``,
+``inputs_ref`` carries ``recheck_message_id`` and ``recheck_ev_ids`` (comma-separated). The run
+then also writes one RANGE ``TOTAL_INFLOW_ADJ`` over the applicant window: business credits
+minus exactly those ids (``cashflow.total_inflow_adjusted``), citing the business credits that
+stay and the statements (a message id is not an evidence id, so it is not cited). Every other
+metric is the same id and value as the first pass. Fail closed: an id that is not a credit of the
+applicant's rows, or only one of the two keys, makes ``TOTAL_INFLOW_ADJ`` INCONCLUSIVE
+(``MISSING_INPUT``; the contract has no ``RECHECK_BAD_EVIDENCE`` reason) with the ``AgentError``
+``RECHECK_BAD_EVIDENCE``, and the agent INCONCLUSIVE; an id is never silently skipped.
+
+Config: the values below equal ``config/app.yaml`` ``cashflow.*`` and a test pins them (agents
+get no config port yet).
 
 ``run`` never raises. Errors carry an exception class name only, never a narration, a name, an
 amount or exception text (pydantic and sqlite messages can echo input values).
@@ -49,7 +57,7 @@ amount or exception text (pydantic and sqlite messages can echo input values).
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -76,10 +84,11 @@ from saakshya.kernel.finance.cashflow import (
     is_cash,
     month_end_spikes,
     range_flows,
+    total_inflow_adjusted,
 )
 from saakshya.kernel.finance.dscr import dscr_bank_proxy, dscr_from_financials, fallback_fy_start
 from saakshya.kernel.finance.emi import detect_emi_series, emi_outflow
-from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive
+from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, InconclusiveReason
 from saakshya.kernel.finance.periods import range_period
 from saakshya.kernel.recon.parties import resolve_parties
 
@@ -92,6 +101,11 @@ ERROR_FINANCE_INPUT: Final = "FINANCE_INPUT"
 ERROR_CONTRACT: Final = "METRIC_CONTRACT"
 ERROR_WRITE: Final = "STORE_WRITE"
 ERROR_INTERNAL: Final = "AGENT_INTERNAL"
+ERROR_RECHECK: Final = "RECHECK_BAD_EVIDENCE"
+RECHECK_MESSAGE_ID_KEY: Final = "recheck_message_id"
+RECHECK_EV_IDS_KEY: Final = "recheck_ev_ids"
+"""``inputs_ref`` keys of a re-check (``orchestrator.loop``; agents may not import it, so a test
+keeps the two pairs equal)."""
 PROMOTER_ROLES: Final = frozenset({"DIRECTOR", "PROMOTER", "PARTNER", "PROPRIETOR"})
 """KYC related-person roles whose money in is promoter capital (design note 2.7 rule 6)."""
 BALANCE_BREAK: Final = "BALANCE_BREAK"
@@ -179,12 +193,37 @@ class _Metrics:
 
 
 @dataclass(frozen=True, slots=True)
+class Recheck:
+    """Fraud's ``REQUEST_RECHECK`` as the graph passes it in ``inputs_ref``."""
+
+    message_id: str
+    ev_ids: tuple[str, ...]
+    """The credits to leave out, as sent (a set for the calculation)."""
+    complete: bool
+    """Both keys present and the message id not empty."""
+
+
+def read_recheck(inputs_ref: Mapping[str, str]) -> Recheck | None:
+    """The re-check in ``inputs_ref``, or None on a first pass (neither key)."""
+    message_id = inputs_ref.get(RECHECK_MESSAGE_ID_KEY)
+    ev_ids = inputs_ref.get(RECHECK_EV_IDS_KEY)
+    if message_id is None and ev_ids is None:
+        return None
+    return Recheck(
+        message_id=message_id or "",
+        ev_ids=tuple(ev_ids.split(",")) if ev_ids else (),
+        complete=bool(message_id) and ev_ids is not None,
+    )
+
+
+@dataclass(frozen=True, slots=True)
 class Plan:
     """What one run will write, and how the agent reports it."""
 
     metrics: tuple[Metric, ...]
     missing: tuple[str, ...]
     status: AgentStatus
+    errors: tuple[AgentError, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,7 +253,9 @@ def read_inputs(case: CaseReader) -> CaseInputs:
     )
 
 
-def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Period | None:
+def _bank_metrics(
+    out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig, recheck: Recheck | None
+) -> Period | None:
     """Every bank metric of the run; returns the applicant window (None: no applicant statement)."""
     bank = applicant_bank(inputs.statements, inputs.promoter_keys)
     if bank is None:
@@ -342,17 +383,29 @@ def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Per
         range_status,
         (*proxy.input_ev_ids, *docs),
     )
+
+    if recheck is not None:  # design note section 7: the credits that stay, then the statements
+        adjusted = total_inflow_adjusted(txns, classes, recheck.ev_ids)
+        value: Value = adjusted.value
+        if not recheck.complete:
+            value = Inconclusive(InconclusiveReason.MISSING_INPUT, RECHECK_MESSAGE_ID_KEY)
+        kept = (*adjusted.kept_ev_ids, *docs)
+        out.add("TOTAL_INFLOW_ADJ", "PAISE", window, value, range_status, kept)
     return window
 
 
 def plan(
-    inputs: CaseInputs, case_id: str, run_no: int, cfg: CashFlowConfig = DEFAULT_CONFIG
+    inputs: CaseInputs,
+    case_id: str,
+    run_no: int,
+    cfg: CashFlowConfig = DEFAULT_CONFIG,
+    recheck: Recheck | None = None,
 ) -> Plan:
-    """Build every metric in memory from what was read. Raises ``FinanceInputError`` on a
-    case-level input violation and pydantic ``ValidationError`` on a metric that breaks the
-    contract; writes nothing."""
+    """Build every metric in memory from what was read (and the re-check, if the graph passed
+    one). Raises ``FinanceInputError`` on a case-level input violation and pydantic
+    ``ValidationError`` on a metric that breaks the contract; writes nothing."""
     out = _Metrics(case_id, run_no)
-    window = _bank_metrics(out, inputs, cfg)
+    window = _bank_metrics(out, inputs, cfg, recheck)
     financials = inputs.financials
     fallback = None if window is None else fallback_fy_start(window.start, window.end)
     dscr = dscr_from_financials(financials, fallback)
@@ -371,9 +424,21 @@ def plan(
         for m in out.items
         if (m.code in A9_RANGE and m.period.kind == "RANGE") or (m.code == "DSCR")
     ]
-    inconclusive = window is None or any(m.status is MetricStatus.INCONCLUSIVE for m in a9)
+    # a re-check that could not be applied (bad id, one key, no applicant statement) is an error
+    recheck_failed = recheck is not None and not any(
+        m.code == "TOTAL_INFLOW_ADJ" and m.status is not MetricStatus.INCONCLUSIVE
+        for m in out.items
+    )
+    errors = (
+        (AgentError(code=ERROR_RECHECK, message="re-check ids not applied", retryable=False),)
+        if recheck_failed
+        else ()
+    )
+    inconclusive = (
+        window is None or recheck_failed or any(m.status is MetricStatus.INCONCLUSIVE for m in a9)
+    )
     status = AgentStatus.INCONCLUSIVE if inconclusive else AgentStatus.OK
-    return Plan(tuple(out.items), missing, status)
+    return Plan(tuple(out.items), missing, status, errors)
 
 
 def _error(code: str, exc: Exception, *, retryable: bool) -> AgentError:
@@ -396,7 +461,7 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         errors = (_error(ERROR_INTERNAL, exc, retryable=True),)
         return _output(ctx, inp, started, AgentStatus.FAILED, (), (), errors)
     try:
-        built = plan(inputs, inp.case_id, inp.run_no)
+        built = plan(inputs, inp.case_id, inp.run_no, recheck=read_recheck(inp.inputs_ref))
     except FinanceInputError as exc:
         errors = (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
     except ValidationError as exc:
@@ -411,6 +476,7 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
             errors = (_error(ERROR_WRITE, exc, retryable=True),)
         else:
             status, metrics, missing = built.status, built.metrics, built.missing
+            errors = built.errors
     return _output(ctx, inp, started, status, metrics, missing, errors)
 
 
