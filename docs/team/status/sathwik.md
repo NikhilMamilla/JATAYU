@@ -141,3 +141,25 @@ Risks:
 3. The integrity summary is tested on injected Intake findings only (Intake is a stub; R-SW-02).
 
 Not verified: CI on #104 and #99; a reviewer's reading of #104.
+
+### Sathwik, Mon 7 Dec 2026 13:05 IST (Wednesday's ready-by items, done early)
+Done:
+- R-SK-02 answered (due Wed 9 Dec 12:00): `docs/architecture/finance/R-SK-02_metric_handover.md`, on branch `docs/sathwik-r-sk-02-handover` (PR to open after the push). It covers the final metric names (measured on A, B, B-single and C through the real graph), `INFLOW_CONCENTRATION` v1, and the CFADS answer for Structuring item 4.
+- R-RS-02 marked answered (decision Q2, #103).
+- Wednesday's own row, W2-SW-04, merged in #98.
+
+Evidence: `make check` on that branch: "All checks passed!", "483 files already formatted", "Success: no issues found in 177 source files", "Contracts: 5 kept, 0 broken.", "2403 passed". On A, Policy's `build_pre_structuring_facts` has no `CASH_DEPOSIT_SHARE`, though Cash-Flow wrote it OK (0 bps).
+
+In progress: none.
+Blocked: none.
+Next: the #104 review; the W2-SW-12 closing check (Fri 11 Dec).
+
+Requests: for Saket (in the note):
+- `case_facts.py` must read `CASH_DEPOSIT_SHARE` as BPS (`POL-CSH-001` is UNKNOWN on A today);
+- three `cam_design.md` names or units;
+- the `CLAIM_NO_FRAUD_SIGNALS` rule.
+
+For Nikhil: the `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` CCR, and the `POL-BNC-001` and CCR-002 "whole window" wording.
+
+Risks: Structuring would overstate A's capacity by 60,000,000 paise a year of debt service if it used `EMI_OUTFLOW` x 12.
+Not verified: `INFLOW_CONCENTRATION` values on the scenarios (definition only; the code is W2-SW-10).
