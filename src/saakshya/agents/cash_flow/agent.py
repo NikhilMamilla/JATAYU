@@ -1,34 +1,365 @@
-"""Agent 2: Cash-Flow, STUB against contracts v0.2.2 (CCR-003 section 14.2 item 4).
+"""Agent 2: Cash-Flow (real, Week 2, W2-SW-03). Design: docs/architecture/finance/cashflow_design.md.
 
 Owner: Sathwik
 Allowed imports: contracts, kernel, ports
-Status: STUB (2 Dec 2026). Writes no metric and no finding (the real agent is Week 2 work,
-cashflow_design.md). What it does already, so the walking skeleton exercises the real input path:
-- no bank statement -> status ``inconclusive``, ``missing`` = BANK_STATEMENT (T-CFA-05);
-- statements that break the kernel's case-level rules (``contract_adapter.case_rows``) -> status
-  ``failed`` with one ``FINANCE_INPUT`` error, nothing written (T-CFA-04);
-- any other error (e.g. a store read failure) -> status ``failed``, ``STUB_INTERNAL``;
-- otherwise -> status ``inconclusive``, ``missing`` = AGENT_STUB (never a made-up metric).
-``run`` never raises. ``ctx.llm`` is never used. Error messages carry no narration, amount or
-exception text (T-CFA-06): pydantic and sqlite messages can echo input values.
+Status: REAL (6 Dec 2026). Deterministic: every number comes from ``kernel/finance``; no LLM
+(``ctx.llm`` is never touched).
+
+One run, in this order (design note section 2):
+1. read the case through ``ctx.case``: bank statements, financial statements, KYC packs and
+   Intake's findings (``BALANCE_BREAK``, linked to ``ABB``);
+2. case-level checks (``contract_adapter.case_rows``, fail closed), APPLICANT rows only,
+   overlapping statements of one account de-duplicated;
+3. classify credits (rules 1-6, then rule 7 after bounce detection), monthly and range flows,
+   cash share, bounces, coverage, ABB, EMI series, the bank proxy and the FY ``DSCR``;
+4. build every ``Metric`` in memory; only if all of them are contract-valid, write them
+   through ``ctx.out`` (a contract violation writes nothing).
+
+Metrics written (finance_design.md section 3). One each per run (A9): RANGE ``ABB``,
+``BOUNCE_COUNT``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED``, FY ``DSCR``. Also: MONTH and RANGE
+``TOTAL_INFLOW``, ``TOTAL_OUTFLOW``, ``NET_INFLOW``; MONTH ``MONTHLY_TURNOVER``; MONTH (full
+months) and RANGE ``EMI_OUTFLOW``; RANGE ``AVG_MONTHLY_TURNOVER`` and ``DSCR_BANK_PROXY``.
+
+Periods: ``ABB``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED`` and the range flows use the
+applicant statement window; ``AVG_MONTHLY_TURNOVER``, ``EMI_OUTFLOW`` and ``DSCR_BANK_PROXY`` the
+full months covered (the window if there is none); ``BOUNCE_COUNT`` its look-back window.
+
+Evidence: every bank metric cites the rows it was computed from plus the applicant statements'
+``doc_ev_id`` (so a count of 0 or a month without rows still cites the statement that shows it).
+``DSCR`` cites the financial-statement field ids.
+
+Statuses: a RANGE bank metric is PARTIAL with fewer than ``required_months`` full months or a
+gap month (``cashflow.coverage_status``); ``MONTHS_COVERED`` is a plain count and always OK. The
+agent is ``inconclusive`` when there is no applicant statement, or when one of the five A9
+metrics is INCONCLUSIVE (scenario B: no financial statements, so ``DSCR`` NO_FINANCIALS);
+otherwise ``ok``. ``missing`` names ``BANK_STATEMENT`` and ``FINANCIAL_STATEMENTS`` when absent.
+
+Not yet here (written down, not hidden): ``TOTAL_INFLOW_ADJ`` on a ``REQUEST_RECHECK`` waits for
+the message path (request R-SW-04; the kernel function ``total_inflow_adjusted`` is done and
+tested); ``MONTH_END_SPIKE_RATIO`` is W2-SW-10 (Week 3). Config: the values below equal
+``config/app.yaml`` ``cashflow.*`` and a test pins them (agents get no config port yet).
+
+``run`` never raises. Errors carry an exception class name only, never a narration, a name, an
+amount or exception text (pydantic and sqlite messages can echo input values).
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
-from typing import Final
+import hashlib
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+from datetime import datetime, timedelta
+from decimal import Decimal
+from typing import Final, Literal
+
+from pydantic import ValidationError
 
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus
+from saakshya.contracts.metrics import Metric, MetricUnit
+from saakshya.contracts.parsed import BankStatement, FinancialStatements
+from saakshya.contracts.period import Period
+from saakshya.contracts.ports import CaseReader
 from saakshya.kernel.finance import contract_adapter
-from saakshya.kernel.finance.numeric import FinanceInputError
+from saakshya.kernel.finance.balances import average_daily_balance
+from saakshya.kernel.finance.bounces import bounce_count, bounce_events
+from saakshya.kernel.finance.cashflow import (
+    avg_monthly_turnover,
+    cash_deposit_share,
+    classify_credits,
+    coverage_status,
+    monthly_flows,
+    range_flows,
+    reclassify_returned_payments,
+)
+from saakshya.kernel.finance.dedupe import dedupe_overlapping
+from saakshya.kernel.finance.dscr import dscr_bank_proxy, dscr_from_financials, fallback_fy_start
+from saakshya.kernel.finance.emi import detect_emi_series, emi_outflow
+from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive
+from saakshya.kernel.finance.periods import coverage_of, range_period
+from saakshya.kernel.finance.rows import statement_bounds
 
-IS_STUB: Final = True
+IS_STUB: Final = False
 AGENT: Final = AgentName.CASH_FLOW
+FORMULA_VERSION: Final = 1
 MISSING_STATEMENT: Final = "BANK_STATEMENT"
-MISSING_STUB: Final = "AGENT_STUB"
+MISSING_FINANCIALS: Final = "FINANCIAL_STATEMENTS"
 ERROR_FINANCE_INPUT: Final = "FINANCE_INPUT"
-ERROR_INTERNAL: Final = "STUB_INTERNAL"
+ERROR_CONTRACT: Final = "METRIC_CONTRACT"
+ERROR_WRITE: Final = "STORE_WRITE"
+ERROR_INTERNAL: Final = "AGENT_INTERNAL"
+PROMOTER_ROLES: Final = frozenset({"DIRECTOR", "PROMOTER", "PARTNER", "PROPRIETOR"})
+"""KYC related-person roles whose money in is promoter capital (design note 2.7 rule 6)."""
+BALANCE_BREAK: Final = "BALANCE_BREAK"
+A9_RANGE: Final = frozenset({"ABB", "BOUNCE_COUNT", "CASH_DEPOSIT_SHARE", "MONTHS_COVERED"})
+
+KernelStatus = Literal["OK", "PARTIAL", "INCONCLUSIVE"]
+Value = int | Decimal | Inconclusive
+
+
+@dataclass(frozen=True, slots=True)
+class CashFlowConfig:
+    """``config/app.yaml`` ``cashflow.*`` (pinned by T-CFA-10)."""
+
+    required_months: int = 12
+    bounce_lookback_months: int = 6
+    emi_min_occurrences: int = 3
+    emi_day_tolerance_days: int = 3
+    emi_amount_tolerance_bp: int = 200
+
+
+DEFAULT_CONFIG: Final = CashFlowConfig()
+
+
+def metric_id(case_id: str, run_no: int, code: str, period: Period) -> str:
+    """Deterministic id (design note 5): a replay writes the same id, so the store sees a no-op."""
+    key = f"{case_id}|{run_no}|{code}|{period.label}|*|{code}|{FORMULA_VERSION}"
+    return "MET-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:40]
+
+
+def _unique(ev_ids: Iterable[str]) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(ev_ids))
+
+
+def _partial_if_any(*statuses: KernelStatus) -> KernelStatus:
+    """PARTIAL if any status is PARTIAL. INCONCLUSIVE needs no rule here: ``_Metrics.add`` makes a
+    metric INCONCLUSIVE whenever its value is an ``Inconclusive``, whatever status is passed."""
+    return "PARTIAL" if "PARTIAL" in statuses else "OK"
+
+
+class _Metrics:
+    """Builds the run's metrics in memory (nothing is written here)."""
+
+    def __init__(self, case_id: str, run_no: int) -> None:
+        self.case_id = case_id
+        self.run_no = run_no
+        self.items: list[Metric] = []
+
+    def add(
+        self,
+        code: str,
+        unit: MetricUnit,
+        period: Period,
+        value: Value,
+        status: KernelStatus,
+        ev_ids: Iterable[str],
+        related: Sequence[str] = (),
+    ) -> Metric:
+        if isinstance(value, Inconclusive):
+            final = MetricStatus.INCONCLUSIVE
+            stored: int | Decimal | None = None
+            reason = contract_adapter.METRIC_REASON[value.reason]
+        else:
+            final = MetricStatus.PARTIAL if status == "PARTIAL" else MetricStatus.OK
+            stored, reason = value, None
+        metric = Metric(
+            metric_id=metric_id(self.case_id, self.run_no, code, period),
+            code=code,
+            value=stored,
+            unit=unit,
+            formula_id=code,
+            formula_version=FORMULA_VERSION,
+            input_ev_ids=_unique(ev_ids),
+            period=period,
+            status=final,
+            inconclusive_reason=reason,
+            related_finding_ids=tuple(sorted(related)),
+            agent=AGENT,
+            run_no=self.run_no,
+        )
+        self.items.append(metric)
+        return metric
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """What one run will write, and how the agent reports it."""
+
+    metrics: tuple[Metric, ...]
+    missing: tuple[str, ...]
+    status: AgentStatus
+
+
+@dataclass(frozen=True, slots=True)
+class CaseInputs:
+    """Everything the agent reads from the case, read once before any calculation."""
+
+    statements: tuple[BankStatement, ...]
+    financials: tuple[FinancialStatements, ...]
+    promoter_keys: frozenset[str]
+    balance_break_ids: tuple[str, ...]
+
+
+def read_inputs(case: CaseReader) -> CaseInputs:
+    """Read the case through the port (a read failure is the store's, reported as such)."""
+    return CaseInputs(
+        statements=case.bank_statements(),
+        financials=case.financial_statements(),
+        promoter_keys=frozenset(
+            person.party_key
+            for pack in case.kyc_packs()
+            for person in pack.related_persons
+            if person.role in PROMOTER_ROLES
+        ),
+        balance_break_ids=tuple(
+            sorted(f.finding_id for f in case.findings() if f.code == BALANCE_BREAK)
+        ),
+    )
+
+
+def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Period | None:
+    """Every bank metric of the run; returns the applicant window (None: no applicant statement)."""
+    applicant = contract_adapter.applicant_rows(contract_adapter.case_rows(inputs.statements))
+    if not applicant.statements:
+        return None
+    txns = dedupe_overlapping(applicant.statements, applicant.txns).kept
+    periods = {s.statement_id: statement_bounds(s) for s in applicant.statements}
+    holders = frozenset(s.account_holder_key for s in applicant.statements)
+    docs = tuple(sorted({s.doc_ev_id for s in applicant.statements}))
+    window = range_period(
+        min(s.period_start for s in applicant.statements),
+        max(s.period_end for s in applicant.statements),
+    )
+    cov = coverage_of(periods.values())
+    full = cov.full_months
+    full_range = range_period(full[0].start, full[-1].end) if full else window
+    range_status = coverage_status(cov, cfg.required_months)
+
+    events = bounce_events(txns)
+    classes = reclassify_returned_payments(
+        classify_credits(txns, periods, holders, inputs.promoter_keys), events
+    )
+    months = monthly_flows(txns, periods, classes)
+    for flows in months:
+        st: KernelStatus = "OK" if flows.period in full else "PARTIAL"
+        p = flows.period
+        out.add("TOTAL_INFLOW", "PAISE", p, flows.total_inflow, st, (*flows.credit_ev_ids, *docs))
+        out.add("TOTAL_OUTFLOW", "PAISE", p, flows.total_outflow, st, (*flows.debit_ev_ids, *docs))
+        both = (*flows.credit_ev_ids, *flows.debit_ev_ids, *docs)
+        out.add("NET_INFLOW", "PAISE", p, flows.net_inflow, st, both)
+        turnover_ids = (*flows.business_ev_ids, *docs)
+        out.add("MONTHLY_TURNOVER", "PAISE", p, flows.turnover, st, turnover_ids)
+    whole = range_flows(months, window)
+    out.add(
+        "TOTAL_INFLOW",
+        "PAISE",
+        window,
+        whole.total_inflow,
+        range_status,
+        (*whole.credit_ev_ids, *docs),
+    )
+    out.add(
+        "TOTAL_OUTFLOW",
+        "PAISE",
+        window,
+        whole.total_outflow,
+        range_status,
+        (*whole.debit_ev_ids, *docs),
+    )
+    out.add(
+        "NET_INFLOW",
+        "PAISE",
+        window,
+        whole.net_inflow,
+        range_status,
+        (*whole.credit_ev_ids, *whole.debit_ev_ids, *docs),
+    )
+
+    cash = cash_deposit_share(txns, classes)
+    out.add(
+        "CASH_DEPOSIT_SHARE",
+        "BPS",
+        window,
+        cash.share,
+        range_status,
+        (*cash.business_ev_ids, *docs),
+    )
+
+    bounces = bounce_count(txns, periods, cfg.bounce_lookback_months)
+    out.add(
+        "BOUNCE_COUNT",
+        "COUNT",
+        bounces.window or window,
+        bounces.count,
+        bounces.status,
+        (*(e for ev in bounces.events for e in ev.ev_ids), *docs),
+    )
+
+    out.add("MONTHS_COVERED", "MONTHS", window, len(full), "OK", docs)
+
+    avg = avg_monthly_turnover(months, full)
+    out.add(
+        "AVG_MONTHLY_TURNOVER",
+        "PAISE",
+        full_range,
+        avg.value,
+        range_status,
+        (*avg.business_ev_ids, *docs),
+    )
+
+    abb = average_daily_balance(applicant.statements, txns)
+    out.add(
+        "ABB",
+        "PAISE",
+        window,
+        abb.value,
+        _partial_if_any(abb.status, range_status),
+        (*(t.ev_id for t in txns), *docs),
+        related=inputs.balance_break_ids,
+    )
+
+    series = detect_emi_series(
+        txns,
+        min_occurrences=cfg.emi_min_occurrences,
+        day_tolerance_days=cfg.emi_day_tolerance_days,
+        amount_tolerance_bp=cfg.emi_amount_tolerance_bp,
+    )
+    emi = emi_outflow(series, txns, full)
+    for month in emi.monthly:
+        out.add("EMI_OUTFLOW", "PAISE", month.period, month.emi_paise, "OK", (*month.ev_ids, *docs))
+    out.add("EMI_OUTFLOW", "PAISE", full_range, emi.range_value, range_status, (*emi.ev_ids, *docs))
+
+    proxy = dscr_bank_proxy(months, emi, full)
+    out.add(
+        "DSCR_BANK_PROXY",
+        "RATIO",
+        full_range,
+        proxy.value,
+        range_status,
+        (*proxy.input_ev_ids, *docs),
+    )
+    return window
+
+
+def plan(
+    inputs: CaseInputs, case_id: str, run_no: int, cfg: CashFlowConfig = DEFAULT_CONFIG
+) -> Plan:
+    """Build every metric in memory from what was read. Raises ``FinanceInputError`` on a
+    case-level input violation and pydantic ``ValidationError`` on a metric that breaks the
+    contract; writes nothing."""
+    out = _Metrics(case_id, run_no)
+    window = _bank_metrics(out, inputs, cfg)
+    financials = inputs.financials
+    fallback = None if window is None else fallback_fy_start(window.start, window.end)
+    dscr = dscr_from_financials(financials, fallback)
+    if dscr is not None:
+        out.add("DSCR", "RATIO", dscr.period, dscr.value, dscr.status, dscr.input_ev_ids)
+    missing = tuple(
+        name
+        for name, absent in (
+            (MISSING_STATEMENT, window is None),
+            (MISSING_FINANCIALS, not financials),
+        )
+        if absent
+    )
+    a9 = [
+        m
+        for m in out.items
+        if (m.code in A9_RANGE and m.period.kind == "RANGE") or (m.code == "DSCR")
+    ]
+    inconclusive = window is None or any(m.status is MetricStatus.INCONCLUSIVE for m in a9)
+    status = AgentStatus.INCONCLUSIVE if inconclusive else AgentStatus.OK
+    return Plan(tuple(out.items), missing, status)
 
 
 def _error(code: str, exc: Exception, *, retryable: bool) -> AgentError:
@@ -38,25 +369,50 @@ def _error(code: str, exc: Exception, *, retryable: bool) -> AgentError:
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """``AgentFn`` for the Cash-Flow agent (contracts.ports.AgentFn)."""
     started = ctx.clock.now()
-    status = AgentStatus.INCONCLUSIVE
-    missing: tuple[str, ...] = (MISSING_STUB,)
+    status = AgentStatus.FAILED
+    metrics: tuple[Metric, ...] = ()
+    missing: tuple[str, ...] = ()
     errors: tuple[AgentError, ...] = ()
     try:
-        statements = ctx.case.bank_statements()
-        if not statements:
-            missing = (MISSING_STATEMENT, MISSING_STUB)
-        else:
-            contract_adapter.case_rows(statements)
+        inputs = read_inputs(ctx.case)
+    except Exception as exc:  # run never raises (design note 6); e.g. a store read failure
+        errors = (_error(ERROR_INTERNAL, exc, retryable=True),)
+        return _output(ctx, inp, started, AgentStatus.FAILED, (), (), errors)
+    try:
+        built = plan(inputs, inp.case_id, inp.run_no)
     except FinanceInputError as exc:
-        status, errors = AgentStatus.FAILED, (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
-    except Exception as exc:  # the stub must never raise (cashflow_design.md section 5)
-        status, errors = AgentStatus.FAILED, (_error(ERROR_INTERNAL, exc, retryable=True),)
+        errors = (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
+    except ValidationError as exc:
+        errors = (_error(ERROR_CONTRACT, exc, retryable=False),)
+    except Exception as exc:  # a programmer error in the agent: never raised to the graph
+        errors = (_error(ERROR_INTERNAL, exc, retryable=False),)
+    else:
+        try:
+            for metric in built.metrics:
+                ctx.out.write_metric(metric)
+        except Exception as exc:  # a replay rewrites the same ids, so a retry is safe
+            errors = (_error(ERROR_WRITE, exc, retryable=True),)
+        else:
+            status, metrics, missing = built.status, built.metrics, built.missing
+    return _output(ctx, inp, started, status, metrics, missing, errors)
+
+
+def _output(
+    ctx: AgentContext,
+    inp: AgentInput,
+    started: datetime,
+    status: AgentStatus,
+    metrics: tuple[Metric, ...],
+    missing: tuple[str, ...],
+    errors: tuple[AgentError, ...],
+) -> AgentOutput:
     elapsed = (ctx.clock.now() - started) // timedelta(milliseconds=1)
     return AgentOutput(
         case_id=inp.case_id,
         run_id=inp.run_id,
         agent=AGENT,
         status=status,
+        metrics=metrics,
         missing=missing,
         errors=errors,
         duration_ms=max(0, elapsed),

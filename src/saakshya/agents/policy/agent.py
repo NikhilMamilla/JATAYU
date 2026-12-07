@@ -1,38 +1,56 @@
-"""Agent 5: Policy & Compliance. Real engine, stub everything else.
+"""Agent 5: Policy & Compliance. Real engine, two passes, findings.
 
 Owner: Saket
 Allowed imports: contracts, kernel, ports
-Status: STUB (Week 1). REAL: `make_run(bundle)` evaluates the PRE_STRUCTURING rules of a pinned,
-validated policy bundle against facts built from the store (`case_facts`), and writes one contract
-`PolicyResult` per rule. NOT YET: the second pass over PROPOSAL-stage rules (needs the proposal and
-the `CaseReader.proposals()` addition, CCR-002), policy findings (the codes are not in the contract
-registry yet), the exceptions list, and wiring of the bundle by the orchestrator.
+Status: `make_run(bundle)` is REAL for both passes; the default `run` (what the registry finds
+until the orchestrator wires the bundle, W2-NK-03) is still the honest stub, so `IS_STUB` stays True
+until that wiring lands and Nikhil's marker test is updated.
 
-`run` is what the registry finds. The agent has no way to receive the policy bundle through
-`AgentContext` today, so the default `run` reports INCONCLUSIVE with `POLICY_BUNDLE_NOT_WIRED`
-instead of guessing or reading a file (agents do no file I/O). The orchestrator is expected to build
-the real function once at worker start: `make_run(load_policy_from_text(text))`.
+Pass 1 (no proposal in the run yet) evaluates the PRE_STRUCTURING rules against facts built from the
+store (`case_facts`). Pass 2 (a proposal exists) evaluates only the PROPOSAL-stage rules
+(`POL-AMT-001`, `POL-TEN-001`, `POL-DSCR-001`) against the proposal and its `DSCR_PROFORMA` metric.
+Each pass writes one contract `PolicyResult` per rule it judged. A second write of the same rule
+replaces it (store rule, contracts 1.0.0), so pass 2 never touches pass 1 rows and the latest pass 2
+wins.
+
+Findings (decisions D4): one deterministic finding per rule that did not PASS (`POLICY_HARD_FAIL`,
+`POLICY_SOFT_FAIL`, `POLICY_UNKNOWN_FACT`), and `NO_FEASIBLE_STRUCTURE` when the proposal says no
+structure is feasible. A rule that later passes supersedes its earlier finding. The findings are
+also returned in `AgentOutput.findings`: that is the exceptions list for the officer.
+
+The agent has no way to receive the policy bundle through `AgentContext` today, so the default `run`
+reports INCONCLUSIVE with `POLICY_BUNDLE_NOT_WIRED` instead of guessing or reading a file (agents do
+no file I/O). The orchestrator is expected to build the real function once at worker start:
+`make_run(load_policy_from_text(text))`.
 
 Never raises. Never uses `ctx.llm`. Error messages carry the exception class only, never values.
 """
 
 from __future__ import annotations
 
+import hashlib
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Final
 
-from saakshya.agents.policy.case_facts import build_pre_structuring_facts
+from saakshya.agents.policy.case_facts import build_pre_structuring_facts, build_proposal_facts
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, ObjectionStatus, Severity
+from saakshya.contracts.findings import Finding
+from saakshya.contracts.ids import parse_ev_id
 from saakshya.contracts.ports import AgentFn
+from saakshya.contracts.proposal import LoanProposal
 from saakshya.kernel.policy import PolicyBundle, evaluate
 from saakshya.kernel.policy.contract_adapter import to_contract_results
-from saakshya.kernel.policy.schema import PolicyStage
+from saakshya.kernel.policy.schema import Outcome, PolicyResult, PolicyRule, PolicyStage
 
 IS_STUB: Final = True
 AGENT: Final = AgentName.POLICY
 MISSING_BUNDLE: Final = "POLICY_BUNDLE_NOT_WIRED"
 MISSING_PROPOSAL_STAGE: Final = "PROPOSAL_STAGE_RULES"
+NO_REASON_UNKNOWN: Final = "FACT_UNKNOWN"
+NO_REASON_NO_EVIDENCE: Final = "RULE_INPUT_HAS_NO_EVIDENCE"
+NO_REASON_NONE_FEASIBLE: Final = "NO_FEASIBLE_STRUCTURE"
 ERROR_INTERNAL: Final = "POLICY_INTERNAL"
 ERROR_HASH_MISMATCH: Final = "POLICY_HASH_MISMATCH"
 
@@ -56,6 +74,58 @@ def _output(
     )
 
 
+def _finding_id(case_id: str, run_no: int, key: str) -> str:
+    """Deterministic: the same case, run and rule (or code) always give the same id."""
+    digest = hashlib.sha256(f"{case_id}|{run_no}|{key}".encode()).hexdigest()
+    return f"FND-{digest[:16]}"
+
+
+def _policy_finding(
+    result: PolicyResult, rule: PolicyRule, case_id: str, run_no: int
+) -> Finding | None:
+    """The finding for one rule result, or None for a PASS. HARD UNKNOWN blocks like a FAIL and
+    keeps the rule's severity; a SOFT UNKNOWN is LOW. Basis follows decision D4: CONTRADICTION when
+    the rule cites a transaction or field id, else MISSING with a reason."""
+    if result.outcome is Outcome.PASS:
+        return None
+    hard = rule.kind.value == "HARD"
+    ev_ids = tuple(result.input_ev_ids)
+    has_evidence = any(parse_ev_id(e).kind in ("T", "F") for e in ev_ids)
+    params: dict[str, str | int | bool]
+    if result.outcome is Outcome.UNKNOWN:
+        code = "POLICY_UNKNOWN_FACT"
+        severity = Severity(rule.severity_on_fail.value) if hard else Severity.LOW
+        params = {"fact_code": rule.fact_code, "rule_id": rule.rule_id}
+        summary = f"Rule {rule.rule_id} could not be judged: the fact {rule.fact_code} is unknown."
+        reason = NO_REASON_UNKNOWN
+    else:
+        code = "POLICY_HARD_FAIL" if hard else "POLICY_SOFT_FAIL"
+        severity = Severity(rule.severity_on_fail.value)
+        params = {"rule_id": rule.rule_id, "clause_ref": rule.clause_ref}
+        summary = f"Rule {rule.rule_id} ({rule.clause_ref}) failed."
+        reason = NO_REASON_NO_EVIDENCE
+    if result.outcome is Outcome.FAIL and has_evidence:
+        basis = FactBasis.CONTRADICTION
+    else:
+        basis = FactBasis.MISSING
+        params = {**params, "no_txn_reason": reason}
+    return Finding(
+        finding_id=_finding_id(case_id, run_no, f"RULE|{rule.rule_id}"),
+        code=code,
+        severity=severity,
+        basis=basis,
+        agent=AGENT,
+        run_no=run_no,
+        summary=summary,
+        params=params,
+        ev_ids=ev_ids if basis is not FactBasis.MISSING else (),
+    )
+
+
+def _supersede(existing: Finding) -> Finding:
+    return existing.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+
+
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """Default `AgentFn`: the bundle is not wired, so nothing is evaluated or written."""
     del ctx
@@ -71,7 +141,9 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
 
 def make_run(bundle: PolicyBundle) -> AgentFn:
     """An `AgentFn` closed over one validated bundle. Refuses to run if the run is pinned to a
-    different `policy_hash` (fail closed)."""
+    different `policy_hash` (fail closed). Pass 1 or pass 2 is chosen from the store: no proposal
+    in the run yet means pass 1, a proposal means pass 2."""
+    rules = {r.rule_id: r for r in bundle.rules}
 
     def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         started = ctx.clock.now()
@@ -83,14 +155,73 @@ def make_run(bundle: PolicyBundle) -> AgentFn:
             error = AgentError(code=ERROR_HASH_MISMATCH, message="policy hash", retryable=False)
             return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
         try:
-            facts, ev_ids = build_pre_structuring_facts(
-                ctx.case, inp.case_id, inp.run_no, started.date()
-            )
-            results = evaluate(bundle, facts, ev_ids, PolicyStage.PRE_STRUCTURING)
+            proposals = ctx.case.proposals()
+            if proposals:
+                stage = PolicyStage.PROPOSAL
+                facts, ev_ids = build_proposal_facts(ctx.case)
+            else:
+                stage = PolicyStage.PRE_STRUCTURING
+                facts, ev_ids = build_pre_structuring_facts(
+                    ctx.case, inp.case_id, inp.run_no, started.date()
+                )
+            results = evaluate(bundle, facts, ev_ids, stage)
             ctx.out.write_policy_results(to_contract_results(results))
+            findings = _write_findings(ctx, inp, rules, results, proposals)
         except Exception as exc:  # the agent must never raise
             error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=True)
             return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
-        return _output(inp, elapsed_ms(), AgentStatus.OK, missing=(MISSING_PROPOSAL_STAGE,))
+        missing = (MISSING_PROPOSAL_STAGE,) if stage is PolicyStage.PRE_STRUCTURING else ()
+        return AgentOutput(
+            case_id=inp.case_id,
+            run_id=inp.run_id,
+            agent=AGENT,
+            status=AgentStatus.OK,
+            findings=findings,
+            missing=missing,
+            duration_ms=max(0, elapsed_ms()),
+        )
 
     return _run
+
+
+def _write_findings(
+    ctx: AgentContext,
+    inp: AgentInput,
+    rules: dict[str, PolicyRule],
+    results: Sequence[PolicyResult],
+    proposals: tuple[LoanProposal, ...],
+) -> tuple[Finding, ...]:
+    """Write one finding per rule that did not PASS, supersede the finding of a rule that now
+    passes, and add `NO_FEASIBLE_STRUCTURE` when the proposal says nothing is feasible."""
+    existing = {f.finding_id: f for f in ctx.case.findings() if f.agent is AGENT}
+    raised: list[Finding] = []
+    for result in results:
+        rule = rules[result.rule_id]
+        finding = _policy_finding(result, rule, inp.case_id, inp.run_no)
+        if finding is not None:
+            ctx.out.write_finding(finding)
+            raised.append(finding)
+            continue
+        old = existing.get(_finding_id(inp.case_id, inp.run_no, f"RULE|{rule.rule_id}"))
+        if old is not None and old.status is ObjectionStatus.OPEN:
+            ctx.out.write_finding(_supersede(old))
+    none_feasible_id = _finding_id(inp.case_id, inp.run_no, "NO_FEASIBLE_STRUCTURE")
+    infeasible = len(proposals) == 1 and proposals[0].binding_constraint == "NONE_FEASIBLE"
+    if infeasible:
+        finding = Finding(
+            finding_id=none_feasible_id,
+            code="NO_FEASIBLE_STRUCTURE",
+            severity=Severity.HIGH,
+            basis=FactBasis.MISSING,
+            agent=AGENT,
+            run_no=inp.run_no,
+            summary="Structuring found no feasible loan structure.",
+            params={"no_txn_reason": NO_REASON_NONE_FEASIBLE},
+        )
+        ctx.out.write_finding(finding)
+        raised.append(finding)
+    else:
+        old = existing.get(none_feasible_id)
+        if old is not None and old.status is ObjectionStatus.OPEN:
+            ctx.out.write_finding(_supersede(old))
+    return tuple(raised)
