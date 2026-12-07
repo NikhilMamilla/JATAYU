@@ -139,10 +139,12 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     )
 
 
-def make_run(bundle: PolicyBundle) -> AgentFn:
+def make_run(bundle: PolicyBundle, stage: PolicyStage | None = None) -> AgentFn:
     """An `AgentFn` closed over one validated bundle. Refuses to run if the run is pinned to a
-    different `policy_hash` (fail closed). Pass 1 or pass 2 is chosen from the store: no proposal
-    in the run yet means pass 1, a proposal means pass 2."""
+    different `policy_hash` (fail closed). With `stage=None` pass 1 or pass 2 is inferred from the
+    store: no proposal in the run yet means pass 1, a proposal means pass 2. The graph can pass the
+    stage explicitly instead (W2-NK-05): PRE_STRUCTURING is pass 1, PROPOSAL is pass 2."""
+    forced = stage
     rules = {r.rule_id: r for r in bundle.rules}
 
     def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
@@ -156,7 +158,7 @@ def make_run(bundle: PolicyBundle) -> AgentFn:
             return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
         try:
             proposals = ctx.case.proposals()
-            if proposals:
+            if (proposals and forced is None) or forced is PolicyStage.PROPOSAL:
                 stage = PolicyStage.PROPOSAL
                 facts, ev_ids = build_proposal_facts(ctx.case)
             else:
