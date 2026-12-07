@@ -141,3 +141,106 @@ Risks:
 3. The integrity summary is tested on injected Intake findings only (Intake is a stub; R-SW-02).
 
 Not verified: CI on #104 and #99; a reviewer's reading of #104.
+
+### Sathwik, Mon 7 Dec 2026 12:35 IST (Wednesday's ready-by items, done early)
+Done:
+- R-SK-02 answered (due Wed 9 Dec 12:00): `docs/architecture/finance/R-SK-02_metric_handover.md`, on branch `docs/sathwik-r-sk-02-handover` (PR to open after the push). It covers the final metric names (measured on A, B, B-single and C through the real graph), `INFLOW_CONCENTRATION` v1, and the CFADS answer for Structuring item 4.
+- R-RS-02 marked answered (decision Q2, #103).
+- Wednesday's own row, W2-SW-04, merged in #98.
+
+Evidence: `make check` on that branch: "All checks passed!", "483 files already formatted", "Success: no issues found in 177 source files", "Contracts: 5 kept, 0 broken.", "2403 passed". On A, Policy's `build_pre_structuring_facts` has no `CASH_DEPOSIT_SHARE`, though Cash-Flow wrote it OK (0 bps).
+
+In progress: none.
+Blocked: none.
+Next: the #104 review; the W2-SW-12 closing check (Fri 11 Dec).
+
+Requests: for Saket (in the note):
+- `case_facts.py` must read `CASH_DEPOSIT_SHARE` as BPS (`POL-CSH-001` is UNKNOWN on A today);
+- three `cam_design.md` names or units;
+- the `CLAIM_NO_FRAUD_SIGNALS` rule.
+
+For Nikhil: the `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` CCR, and the `POL-BNC-001` and CCR-002 "whole window" wording.
+
+Risks: Structuring would overstate A's capacity by 60,000,000 paise a year of debt service if it used `EMI_OUTFLOW` x 12.
+Not verified: `INFLOW_CONCENTRATION` values on the scenarios (definition only; the code is W2-SW-10).
+
+### Sathwik, Mon 7 Dec 2026 12:45 IST (self-check of Monday to Wednesday; corrections)
+Corrections to my earlier blocks today and to my message to Nikhil:
+- **W2-SW-12 (#99) has all 5 items, not 4 of 5.** Commit 47236f0 implements Nikhil's R-SW-08 answer (never-valid GSTIN check character, state 36, company PAN, generator 0.2.0). #99's own board row still says "4 of 5"; corrected on #99's branch.
+- **R-SW-07 and R-SW-08 are answered, not open** (board section 7). Still open with Nikhil: R-SW-04, plus R-SW-05, which closes when #99 merges. R-SW-03 is settled in practice by #98.
+- **W2-SW-02 was not DONE.** Its acceptance test asks for property tests for each calculator; `AVG_MONTHLY_TURNOVER` and the FY `DSCR` had golden tests only. P-AVGT-01 and P-DSCR-01 are added on `test/sathwik-sw02-property-tests`, and the row is back to IN_REVIEW.
+- **W2-SW-07 is merged (#104) but not DONE.** Two acceptance items are still open: "Scenario B is BLOCKED" (T-FRA-21) and the re-check loop through the real graph. The row now says PARTIAL.
+
+Evidence:
+- `make check` on `test/sathwik-sw02-property-tests`: "All checks passed!", "483 files already formatted", "Success: no issues found in 177 source files", "Contracts: 5 kept, 0 broken.", "2423 passed, 1 xfailed".
+- `make doctor`: "ALL PINNED PACKAGES MATCH", uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e (same as Sun 6 Dec).
+- Checked and fine:
+  - acceptance tests of W2-SW-03, 05 and 06 exist and pass;
+  - no AI attribution in any commit;
+  - no forbidden file;
+  - hold-out seeds untouched.
+
+In progress: none.
+Blocked: W2-SW-07's two open items (above).
+Next: the W2-SW-12 closing check (Fri 11 Dec).
+
+Requests: R-SW-04 (Nikhil), R-SW-02 (Hansika).
+Risks: none new.
+Not verified: CI on the three new or updated branches.
+
+### Sathwik, Mon 7 Dec 2026 13:01 IST (Thursday row re-checked: W2-SW-05)
+Done: Thursday's row, round-tripping and party matching (W2-SW-05), merged in #100. It was re-checked today on `integration` 3aaddc8 with the real Fraud agent (#104). No code change was needed. Thursday has no ready-by item of mine.
+
+Evidence:
+- `tests/recon` and `tests/fraud`: 125 passed, 1 xfailed (T-FRA-21, strict). `kernel/recon/parties.py`, `kernel/recon/round_trip.py` and `agents/fraud/agent.py` are each 100 % line and branch; TOTAL 100 %.
+- W2-SW-05 acceptance, test by test:
+  - the planted round-trip found, citing both legs: T-REC-10;
+  - refund and reversal not flagged: T-REC-14;
+  - regular supplier and month-end salary not flagged: T-REC-16;
+  - POSSIBLE capped at MEDIUM: T-REC-15;
+  - HIGH at 5 pairs or 1500 bp: T-RT-01;
+  - input order never matters: P-RT-01;
+  - finding and `REQUEST_RECHECK` with the credit ev ids through the agent: T-FRA-24 and T-LOOP-01.
+- Scenario labels against the real graph (seed 1, all four scenarios): 0 mismatches for Fraud.
+  - B: `CIRCULAR_TRADING` CRITICAL (label: at least HIGH) with all six labelled ev ids.
+  - A and C: no `CIRCULAR_TRADING` or `GST_BANK_MISMATCH` (expected absent).
+  - A and C: `DSCR` 3.3333, inside the label range 3.3000 to 3.4000.
+  - No scenario plants a round-trip, so the unit fixtures carry that acceptance item.
+
+In progress: none.
+Blocked: none for this row.
+Next: the W2-SW-12 closing check (Fri 11 Dec).
+Requests: none new.
+Risks: C's label expects `HIDDEN_TEXT` (Intake's finding). It is absent while Intake is a stub (Hansika, real Intake due Tue 15 Dec); not a Fraud gap.
+Not verified: round-tripping on real parsed bank statements (no real Intake yet).
+
+### Sathwik, Mon 7 Dec 2026 13:27 IST (review of #107; CCR-006)
+Done:
+- **#107 reviewed (W2-NK-05, Nikhil's re-route loop): REQUEST CHANGES, one item.**
+  - `graph.py` lines 205-207 replace `pending_recheck` on every Fraud run, so a request left unanswered at the re-route limit drops out of `pending_messages` after a Challenger re-route to Fraud.
+  - Reproduced with the PR's scripted agents: MSG-3 never reached Cash-Flow, yet `pending_messages == ()`. A fix and a test are in the review.
+  - Everything else matches my design.
+- **CCR-006 (#111) answered:** I agree with `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL`; the formulas match my R-SK-02 note. Three value-rule corrections:
+  - debt service 0 is a true value, not INCONCLUSIVE;
+  - a missing current maturities affects only `DEBT_SERVICE_ANNUAL`;
+  - evidence is per code, and the current-maturities F id comes with #99, not W3-NK-03.
+
+  I build nothing before it is ACCEPTED.
+
+Evidence:
+- Real Cash-Flow and Fraud through #107's loop (777ebc4), on scenario A with two planted round-trip pairs and GST cut 20%:
+  - one `REQUEST_RECHECK` (2 credit ids), one Cash-Flow recheck, and Fraud's second run sends nothing;
+  - `reroute_counts {FRAUD: 1}`, `AWAITING_APPROVAL`;
+  - one RANGE `BANK_TO_GST_RATIO` (1.2245) and 0 `RECORD_REPLACED`.
+- `make check` on 777ebc4: "All checks passed!", "491 files already formatted", "Success: no issues found in 178 source files", "Contracts: 5 kept, 0 broken.", "2482 passed, 1 xfailed".
+
+In progress: none.
+Blocked:
+- #99's integration merge waits for Rishith's review (none yet).
+- The W2-SW-12 closing check waits for #99 to merge.
+
+Next: W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`), pulled forward on Nikhil's instruction; plan first, here.
+
+Requests: none new.
+Risks: Cash-Flow ignores `recheck_message_id` and `recheck_ev_ids` until I implement `TOTAL_INFLOW_ADJ` on recheck (W2-SW-03 rest, unblocked by #107).
+Not verified: #107's Policy-stage change (Saket's file; not mine to review).
