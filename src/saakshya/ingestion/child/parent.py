@@ -39,9 +39,12 @@ from dataclasses import asdict, dataclass
 from pydantic import BaseModel, ValidationError
 
 from saakshya.contracts import ERROR_CATALOGUE
+from saakshya.ingestion.child.allowlist import is_allowed
 from saakshya.ingestion.validate.limits import IngestLimits
 
 CHILD_MODULE = "saakshya.ingestion.child.worker"
+CHILD_PATH = "/usr/bin:/bin"
+"""A fixed PATH for the child, never the parent's: nothing the parent has installed or added is found."""
 DEFAULT_ALLOWED_PREFIXES: tuple[str, ...] = ("saakshya.ingestion.child.tasks",)
 DEFAULT_MAX_RESULT_BYTES = 32 * 1024 * 1024
 
@@ -83,7 +86,7 @@ def _child_env() -> dict[str, str]:
     """The only environment the child sees. Everything else, secrets included, is left out."""
     paths = [os.path.abspath(p) for p in sys.path if p]
     return {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PATH": CHILD_PATH,
         "PYTHONPATH": os.pathsep.join(paths),
         "PYTHONHASHSEED": "0",
         "LANG": "C.UTF-8",
@@ -155,7 +158,7 @@ def run_in_child[M: BaseModel](
     failure of the child itself is returned as a `ChildOutcome`, never raised.
     """
     module_name, _, function_name = task.partition(":")
-    if not module_name.startswith(allowed_prefixes) or not function_name:
+    if not is_allowed(module_name, allowed_prefixes) or not function_name:
         raise ValueError("task is not an allowed 'module:function'")
 
     header = json.dumps(

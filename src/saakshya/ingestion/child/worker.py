@@ -19,8 +19,14 @@ from __future__ import annotations
 import importlib
 import json
 import os
-import resource
 import sys
+
+from saakshya.ingestion.child.allowlist import is_allowed
+
+try:
+    import resource
+except ImportError:  # pragma: no cover  (Windows: the runner is Linux and Docker only)
+    resource = None  # type: ignore[assignment]
 
 _STATUS_MEMORY = b'{"status":"memory"}'
 _STATUS_ERROR = b'{"status":"error"}'
@@ -39,7 +45,7 @@ def _run(raw: bytes) -> bytes:
     data = raw[8 + header_len :]
     module_name, _, function_name = str(header["task"]).partition(":")
     allowed = tuple(str(p) for p in header["allowed"])
-    if not module_name.startswith(allowed) or not function_name:
+    if not is_allowed(module_name, allowed) or not function_name:
         raise ValueError("task not allowed")
     task = getattr(importlib.import_module(module_name), function_name)
     result: bytes = task(data, header["params"])
@@ -48,6 +54,8 @@ def _run(raw: bytes) -> bytes:
 
 def main(argv: list[str]) -> int:
     cap = int(argv[1])
+    if resource is None:  # pragma: no cover
+        raise RuntimeError("the child runner needs the resource module (Linux and Docker only)")
     resource.setrlimit(resource.RLIMIT_AS, (cap, cap))
     out_fd = os.dup(1)
     os.dup2(2, 1)

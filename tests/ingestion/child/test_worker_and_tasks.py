@@ -140,3 +140,16 @@ def test_run_47_validate_pdf_reports_a_file_check_failure() -> None:
         validate_pdf(b"", {"limits": asdict(IngestLimits())})
     )
     assert (report.ok, report.outcome, report.error_code) == (False, "EMPTY", "E-UPL-007")
+
+
+@pytest.mark.parametrize(
+    "task",
+    [
+        "tests.ingestion.child.hostile_tasksX:echo_ok",
+        "tests.ingestion.child.hostile_tasks_evil:echo_ok",
+        "tests.ingestion.child:echo_ok",
+    ],
+)
+def test_run_48_the_child_refuses_a_look_alike_module_even_if_the_parent_did_not(task: str) -> None:
+    with pytest.raises(ValueError, match="not allowed"):
+        worker._run(request(task, ALLOWED))

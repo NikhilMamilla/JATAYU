@@ -43,6 +43,7 @@ class Strict(BaseModel):
 
 class EnvReport(BaseModel):
     env: list[str]
+    path: str
     cwd: str
 
 
@@ -70,7 +71,7 @@ def hostile[M: BaseModel](
 
 
 def child_processes_of_this_test() -> list[int]:
-    """Pids of live worker children of this process, read from /proc."""
+    """Pids of live worker children of this process, and of ANY zombie child, read from /proc."""
     found: list[int] = []
     me = os.getpid()
     for entry in os.listdir("/proc"):
@@ -83,7 +84,39 @@ def child_processes_of_this_test() -> list[int]:
                 cmdline = cmd.read()
         except OSError:
             continue
-        if fields[1] == str(me) and fields[0] != "Z" and b"ingestion.child.worker" in cmdline:
+        is_ours = fields[1] == str(me)
+        if is_ours and (fields[0] == "Z" or b"ingestion.child.worker" in cmdline):
+            found.append(int(entry))
+    return found
+
+
+def reap_orphans() -> None:
+    """Collect zombies re-parented to this process. Only needed when this process is PID 1 (the dev
+    container has no init), where the runner's dead grandchildren end up; in production the worker
+    container should run with an init process (compose `init: true`, request R-HK-04)."""
+    while True:
+        try:
+            pid, _status = os.waitpid(-1, os.WNOHANG)
+        except ChildProcessError:
+            return
+        if pid == 0:
+            return
+
+
+def processes_with_argument(marker: bytes) -> list[int]:
+    """Pids of any live process whose command line contains `marker`."""
+    found: list[int] = []
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            with open(f"/proc/{entry}/stat", encoding="utf-8") as stat:
+                state = stat.read().rsplit(")", 1)[1].split()[0]
+            with open(f"/proc/{entry}/cmdline", "rb") as cmd:
+                cmdline = cmd.read()
+        except OSError:
+            continue
+        if state != "Z" and marker in cmdline:
             found.append(int(entry))
     return found
 
@@ -297,3 +330,51 @@ def test_run_18_a_child_that_stops_reading_its_input_does_not_break_the_parent()
 def test_run_19_odd_answers_are_e_ing_003(raw: bytes) -> None:
     outcome = parent._validate(raw, Strict)
     assert (outcome.result, outcome.error_code) == (None, "E-ING-003")
+
+
+def test_run_20_a_look_alike_module_name_is_refused_before_anything_starts() -> None:
+    for task, prefixes in (
+        ("saakshya.ingestionX.evil:run", ("saakshya.ingestion",)),
+        ("saakshya.ingestion_evil:run", ("saakshya.ingestion",)),
+        (f"{HOSTILE}X:echo_ok", PREFIXES),
+        ("saakshya.ingestion.child.tasksX:validate_pdf", ("saakshya.ingestion.child.tasks",)),
+    ):
+        with pytest.raises(ValueError, match="allowed"):
+            run_in_child(task, b"", limits=FAST, result_model=Loose, allowed_prefixes=prefixes)
+    assert child_processes_of_this_test() == []
+
+
+def test_run_21_the_child_gets_a_fixed_path_never_the_parents(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PATH", "/tmp/not-the-real-path:/usr/local/bin:/usr/bin")
+    outcome = hostile("report_environment", EnvReport, limits=IngestLimits(parse_timeout_s=30))
+    assert outcome.result is not None
+    assert outcome.result.path == parent.CHILD_PATH == "/usr/bin:/bin"
+
+
+def test_run_22_a_timeout_kills_the_childs_whole_process_group() -> None:
+    marker = b"4242"
+    outcome = hostile("spawn_grandchild_then_hang", Loose)
+    assert outcome.error_code == "E-ING-001"
+    deadline = time.monotonic() + 5
+    while processes_with_argument(b"sleep\x00" + marker) and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert processes_with_argument(b"sleep\x00" + marker) == []  # the grandchild did not outlive it
+    reap_orphans()  # in the dev container pytest is PID 1, so the dead grandchild is re-parented to it
+
+
+def test_run_23_no_zombie_is_left_after_a_timeout_a_crash_a_memory_hit_or_a_bad_answer() -> None:
+    for task in ("loop_forever", "hard_crash", "eat_memory", "not_json", "exit_silently"):
+        hostile(task, Loose, limits=IngestLimits(parse_timeout_s=2))
+        assert child_processes_of_this_test() == [], task
+
+
+def test_run_24_a_memory_limit_hit_returns_a_structured_outcome_and_never_raises() -> None:
+    outcome = hostile("eat_memory", Loose, limits=IngestLimits(parse_timeout_s=30))
+    assert isinstance(outcome, ChildOutcome)
+    assert (outcome.result, outcome.error_code, outcome.detail) == (
+        None,
+        "E-ING-002",
+        parent.DETAIL_MEMORY,
+    )

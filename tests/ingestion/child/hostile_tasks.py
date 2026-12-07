@@ -59,7 +59,9 @@ def noisy_stdout(data: bytes, params: Mapping[str, Any]) -> bytes:
 
 
 def report_environment(data: bytes, params: Mapping[str, Any]) -> bytes:
-    return json.dumps({"env": sorted(os.environ), "cwd": os.getcwd()}).encode()
+    return json.dumps(
+        {"env": sorted(os.environ), "path": os.environ.get("PATH", ""), "cwd": os.getcwd()}
+    ).encode()
 
 
 def report_limit_and_libraries(data: bytes, params: Mapping[str, Any]) -> bytes:
@@ -93,5 +95,14 @@ def render_a_huge_page(data: bytes, params: Mapping[str, Any]) -> bytes:
 def close_output_then_hang(data: bytes, params: Mapping[str, Any]) -> bytes:
     """Closes the answer pipe (the parent sees end-of-file) but keeps running."""
     os.closerange(3, 64)
+    while True:
+        pass
+
+
+def spawn_grandchild_then_hang(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """Starts a grandchild (a distinctive `sleep`) and then hangs: the whole group must die."""
+    import subprocess
+
+    subprocess.Popen(["sleep", "4242"])
     while True:
         pass

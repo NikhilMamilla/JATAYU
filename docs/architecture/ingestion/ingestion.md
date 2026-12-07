@@ -121,7 +121,8 @@ run inside one child invocation, so the limits apply to the whole parse of one d
   environment so no parent secret reaches the child); in the child,
   `resource.setrlimit(RLIMIT_AS, parse_memory_bytes)` is the first thing done, before any PDF library is imported;
   the parent reads and writes without blocking under one deadline, then kills the child's process group. The answer
-  is JSON, never pickle. The caps `max_decompressed_stream_bytes` (128 MiB, every decoded stream,
+  is JSON, never pickle. The child gets a fixed `PATH` (`/usr/bin:/bin`), not the parent's. **The runner is Linux and
+  Docker only** (it needs the `resource` module and `/proc`); its tests skip with a reason elsewhere. The caps `max_decompressed_stream_bytes` (128 MiB, every decoded stream,
   CCR-001 Addendum B.1) and `max_pdf_objects` (200,000, B.2) are checked inside the child (`E-ING-005`).
 - Decrypted bytes exist only in the child's memory. The stored original and its SHA-256 are always the bytes the
   client uploaded (encrypted or not).
