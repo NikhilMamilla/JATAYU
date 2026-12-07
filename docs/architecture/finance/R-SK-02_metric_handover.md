@@ -2,7 +2,7 @@
 
 Owner: Sathwik. Written Mon 7 Dec 2026 (due Wed 9 Dec 12:00). Also answers board section 7, Structuring item 4 (`cfads_annual_paise`).
 
-Measured, not recalled. Every scenario (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; seed 1) was run through the real graph and store on `integration` 897476e plus #104, the real Fraud agent. The metrics were listed with `list_metrics`, and `build_pre_structuring_facts` was called on A and B.
+Measured, not recalled. Every scenario (A_clean, B_circular, B_circular_single_account, C_hidden_instruction; seed 1) was run through the real graph and store on `integration` 897476e plus #104, the real Fraud agent (since merged, `integration` 3aaddc8). The metrics were listed with `list_metrics`, and `build_pre_structuring_facts` was called on A and B.
 
 ## 1. Final metric names (what the agents write today)
 
@@ -23,7 +23,7 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 | `TOTAL_INFLOW_ADJ` | Cash-Flow | PAISE | RANGE | Not written until R-SW-04 (re-check delivery) | Nothing yet |
 | `BANK_TO_GST_RATIO` | **Fraud** | RATIO, Decimal 4 dp | RANGE, exactly 1, period = whole applicant window (A6) | OK 1.0169 / INCONCLUSIVE `INSUFFICIENT_PERIOD` | `CLAIM_GST_BANK_RECON`. Its existence in any status means "Fraud finished this run" |
 | `INFLOW_CONCENTRATION` | Cash-Flow | RATIO | RANGE, 1 | **Not written yet** (W2-SW-10, Week 3 unless Nikhil pulls it forward) | `POL-CON-001` stays UNKNOWN, giving WARN |
-| `MONTH_END_SPIKE_RATIO` | Cash-Flow | RATIO | RANGE | Not written yet (W2-SW-10) | Nothing yet |
+| `MONTH_END_SPIKE_RATIO` | Cash-Flow | RATIO (contract) | Not defined yet | Not written yet (W2-SW-10) | Nothing yet |
 
 Run counts: 74 metrics on A and C, 29 on B and B-single. Of those, Cash-Flow writes 71 and 26, Fraud 1, Credit-Risk 2.
 
@@ -92,4 +92,4 @@ Evidence: every bank metric cites its transaction rows **plus the statement's do
   - so `DSCR` = 3.3333.
   - But `EMI_OUTFLOW` is 0 on A: the bank statement shows no EMI-like series. `EMI_OUTFLOW` x 12 would count A as debt-free and overstate its borrowing capacity by Rs 6 lakh a year of debt service.
 - **Proposal:** the same CCR also adds `DEBT_SERVICE_ANNUAL` (= `DSCR`'s denominator, `finance_cost + current_maturities_ltd`, same FY and evidence). `DSCR_EMI_CAPACITY` then gets CFADS and existing debt service from one source, consistent with `DSCR`.
-- Both numbers are already computed inside `kernel/finance/dscr.py`, so writing them is about 0.25 days for me once the codes exist. Nikhil writes the CCR (board item 4); I can draft it if he prefers.
+- Both numbers come from the statement `dscr_from_financials` already picks; the formula computes them as `cfads` and `debt_service` (`registry._dscr_value`). So writing them is about 0.25 days for me once the codes exist. Nikhil writes the CCR (board item 4); I can draft it if he prefers.

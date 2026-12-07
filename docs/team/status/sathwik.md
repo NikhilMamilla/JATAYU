@@ -163,3 +163,27 @@ For Nikhil: the `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` CCR, and the `POL-BNC-0
 
 Risks: Structuring would overstate A's capacity by 60,000,000 paise a year of debt service if it used `EMI_OUTFLOW` x 12.
 Not verified: `INFLOW_CONCENTRATION` values on the scenarios (definition only; the code is W2-SW-10).
+
+### Sathwik, Mon 7 Dec 2026 12:45 IST (self-check of Monday to Wednesday; corrections)
+Corrections to my earlier blocks today and to my message to Nikhil:
+- **W2-SW-12 (#99) has all 5 items, not 4 of 5.** Commit 47236f0 implements Nikhil's R-SW-08 answer (never-valid GSTIN check character, state 36, company PAN, generator 0.2.0). #99's own board row still says "4 of 5"; corrected on #99's branch.
+- **R-SW-07 and R-SW-08 are answered, not open** (board section 7). Still open with Nikhil: R-SW-04, plus R-SW-05, which closes when #99 merges. R-SW-03 is settled in practice by #98.
+- **W2-SW-02 was not DONE.** Its acceptance test asks for property tests for each calculator; `AVG_MONTHLY_TURNOVER` and the FY `DSCR` had golden tests only. P-AVGT-01 and P-DSCR-01 are added on `test/sathwik-sw02-property-tests`, and the row is back to IN_REVIEW.
+- **W2-SW-07 is merged (#104) but not DONE.** Two acceptance items are still open: "Scenario B is BLOCKED" (T-FRA-21) and the re-check loop through the real graph. The row now says PARTIAL.
+
+Evidence:
+- `make check` on `test/sathwik-sw02-property-tests`: "All checks passed!", "483 files already formatted", "Success: no issues found in 177 source files", "Contracts: 5 kept, 0 broken.", "2423 passed, 1 xfailed".
+- `make doctor`: "ALL PINNED PACKAGES MATCH", uv.lock sha256 1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e (same as Sun 6 Dec).
+- Checked and fine:
+  - acceptance tests of W2-SW-03, 05 and 06 exist and pass;
+  - no AI attribution in any commit;
+  - no forbidden file;
+  - hold-out seeds untouched.
+
+In progress: none.
+Blocked: W2-SW-07's two open items (above).
+Next: the W2-SW-12 closing check (Fri 11 Dec).
+
+Requests: R-SW-04 (Nikhil), R-SW-02 (Hansika).
+Risks: none new.
+Not verified: CI on the three new or updated branches.
