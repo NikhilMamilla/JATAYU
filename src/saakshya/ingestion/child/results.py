@@ -138,3 +138,16 @@ class BankParseReport(_Report):
         if (self.statement is None) == (self.failure_code is None):
             raise ValueError("exactly one of statement and failure_code is set")
         return self
+
+
+class BankIngestReport(_Report):
+    """One document's whole child run: the file and structure check, then the parse if the file passed."""
+
+    check: FileCheckReport
+    parse: BankParseReport | None
+
+    @model_validator(mode="after")
+    def _parse_only_after_a_passing_check(self) -> Self:
+        if (self.parse is not None) != self.check.ok:
+            raise ValueError("the parse is present exactly when the file check passed")
+        return self

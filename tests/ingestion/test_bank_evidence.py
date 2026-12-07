@@ -248,3 +248,27 @@ def test_evb_22_a_parse_report_is_exactly_a_statement_or_a_failure() -> None:
         ).statement
         is None
     )
+
+
+def test_evb_23_an_ingest_report_has_a_parse_exactly_when_the_file_check_passed() -> None:
+    from saakshya.ingestion.child.results import BankIngestReport, FileCheckReport
+
+    failed_check = FileCheckReport(
+        ok=False,
+        outcome="NOT_PDF",
+        error_code="E-UPL-002",
+        sha256="a" * 64,
+        size_bytes=3,
+        page_count=None,
+        encrypted=False,
+        detail="file does not start with a PDF header",
+    )
+    parse = BankParseReport(statement=None, failure_code="E-ING-004", failure_detail="no table")
+    with pytest.raises(ValidationError):
+        BankIngestReport(check=failed_check, parse=parse)  # a parse after a failed check
+    passed_check = failed_check.model_copy(
+        update={"ok": True, "outcome": "OK", "error_code": None, "page_count": 1, "detail": "ok"}
+    )
+    with pytest.raises(ValidationError):
+        BankIngestReport(check=passed_check, parse=None)  # a passed check with no parse
+    assert BankIngestReport(check=failed_check, parse=None).parse is None

@@ -12,6 +12,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from saakshya.ingestion.child.results import (
+    BankIngestReport,
     BankParseReport,
     BreakReport,
     FileCheckReport,
@@ -105,7 +106,8 @@ def _statement_report(parsed: ParsedBankStatement) -> StatementReport:
 
 
 def parse_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
-    """`parse_bank_statement` on `data`, as a `BankParseReport`. A bad file is a failure, not a raise."""
+    """`parse_bank_statement` on `data`, as a `BankParseReport`. A bad file is a failure, not a raise.
+    Not for unchecked bytes: the service calls `ingest_bank`, which validates first."""
     limits = IngestLimits(**params["limits"])
     result = parse_bank_statement(data, max_pages=limits.max_pages)
     if result.statement is None:
@@ -125,3 +127,13 @@ def parse_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
             statement=_statement_report(result.statement), failure_code=None, failure_detail=None
         )
     return report.model_dump_json().encode()
+
+
+def ingest_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """The whole child run for one bank statement document: the file and structure check, then
+    `parse_bank` only if the file passed. This is the task the ingestion service uses: bytes are parsed
+    only after the decompression-bomb and object-count guards, and one child pays the library import
+    once (design note section 2: stages 2 to 9 of one document share one child)."""
+    check = FileCheckReport.model_validate_json(validate_pdf(data, params))
+    parse = BankParseReport.model_validate_json(parse_bank(data, params)) if check.ok else None
+    return BankIngestReport(check=check, parse=parse).model_dump_json().encode()
