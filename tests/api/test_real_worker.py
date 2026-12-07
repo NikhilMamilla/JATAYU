@@ -4,18 +4,20 @@ Path per scenario A, B, C:
 1. TEST INPUT, labelled: the scenario's documents are loaded with `seed_case_from_bundle`. The upload router
    (Hansika, W3-HK-02) does not exist yet; this is the only stand-in left in the path.
 2. HTTP: `POST /cases/{id}/runs` queues the job.
-3. The real worker code: `orchestrator.worker.run_one_job` with the active policy bundle and the pinned scorecard
-   (as `start_and_run` loads them). When Nikhil's worker entry point lands (W2-NK-12), it replaces this one call.
+3. The real worker (W2-NK-12, #120): in process, `main.prepare()` (the start-up gate: active policy bundle and
+   pinned scorecard) then `main.serve(..., until_idle=True)` (the claim loop); as a process, T-API-123 starts
+   `python -m saakshya.orchestrator.main` on the API's own database file.
 4. HTTP: case detail, review packet, decision, audit verify.
 
 Today (Mon 7 Dec) the real worker reaches AWAITING_APPROVAL, but Structuring and the CAM Writer are still stubs and
-write no `LoanProposal` or `CamVersion`. So the store has no review packet, and `GET /review` answers 409. The two
-acceptance checks that need the packet are strict xfails naming that dependency; they flip on their own once it lands.
-The TEST ONLY worker stand-in in `test_lifecycle_services.py` stays the labelled fallback until then.
+write no `LoanProposal` or `CamVersion`. So the store has no review packet, and `GET /review` answers 409 (R-RS-04).
+The two acceptance checks that need the packet are strict xfails naming that dependency; they flip on their own once it
+lands. The TEST ONLY worker stand-in in `test_lifecycle_services.py` stays the labelled fallback until then.
 """
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, cast
@@ -25,10 +27,11 @@ from synthetic.generator.bundle import CaseBundle
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.api.test_lifecycle_services import CASES, StoreHarness, _decision_body, _err
 from tests.orchestrator.conftest import seed_case_from_bundle
+from tests.orchestrator.test_worker_process_kill9 import _stop, _wait_for_gate, _worker
 
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.orchestrator import policy_wiring, scorecard_wiring, worker
+from saakshya.orchestrator import main
 from saakshya.store.repos import cam_versions, cases, proposals, risk_assessments
 from saakshya.store.repos import objections as objections_repo
 
@@ -42,8 +45,8 @@ SCENARIOS = [
 ]
 NEEDS_PACKET = (
     "Needs a LoanProposal and a CamVersion from the real Structuring and CAM Writer agents (Nikhil W3, Saket "
-    "W2-SK-05) and the real-worker wiring W2-NK-06/W2-NK-12; until then the store has no review packet for a run "
-    "the worker completed (GET /review is 409)."
+    "W2-SK-05); until then the store has no review packet for a run the real worker completed and GET /review "
+    "is 409 E-API-008 (R-RS-04)."
 )
 
 
@@ -52,24 +55,24 @@ def h(tmp_path: Path) -> StoreHarness:
     return StoreHarness(tmp_path / "saakshya.db")
 
 
-def _complete_with_the_real_worker(h: StoreHarness, builder: Builder, name: str) -> str:
+def _queue_through_the_api(h: StoreHarness, builder: Builder, name: str) -> str:
     bundle, _label = builder(1)
     # TEST INPUT: documents loaded without the upload router (Week 3). The API's id pattern needs a plain id.
     case_id = seed_case_from_bundle(h.conn, cast(Any, h.clock), bundle, case_id=f"CASE-RW-{name}")
     started = h.start_run(case_id)  # HTTP
     assert (started["status"], started["run_no"]) == ("QUEUED", 1)
-    # worker start: the same two loads as `start_and_run`, then the real worker claims and runs the job
-    bundle_policy = policy_wiring.load_active_bundle()
-    scorecard_wiring.load_scorecard()
-    assert worker.run_one_job(h.conn, h.clock, worker_id="worker-rs05", policy_bundle=bundle_policy)
     return case_id
 
 
-@pytest.mark.parametrize(("builder", "name"), SCENARIOS)
-def test_t_api_120_the_real_worker_completes_a_run_queued_through_the_api(
-    h: StoreHarness, builder: Builder, name: str
-) -> None:
-    case_id = _complete_with_the_real_worker(h, builder, name)
+def _complete_with_the_real_worker(h: StoreHarness, builder: Builder, name: str) -> str:
+    case_id = _queue_through_the_api(h, builder, name)
+    startup = main.prepare()  # the worker's start-up gate: active policy bundle, pinned scorecard
+    ran = main.serve(h.conn, h.clock, startup, until_idle=True, worker_id="worker-rs05")
+    assert ran == 1
+    return case_id
+
+
+def _assert_completed_through_the_api(h: StoreHarness, case_id: str) -> None:
     detail = h.client.get(f"{CASES}/{case_id}", headers=h.headers("officer1"))
     assert detail.status_code == 200, detail.text
     assert detail.json()["status"] == "AWAITING_APPROVAL"
@@ -83,6 +86,27 @@ def test_t_api_120_the_real_worker_completes_a_run_queued_through_the_api(
     assert assessment is not None and assessment.scorecard_hash == SCORECARD_V1_HASH
     verify = h.client.get("/api/v1/audit/verify", headers=h.headers("admin1"))
     assert verify.status_code == 200 and verify.json()["ok"] is True
+
+
+@pytest.mark.parametrize(("builder", "name"), SCENARIOS)
+def test_t_api_120_the_real_worker_completes_a_run_queued_through_the_api(
+    h: StoreHarness, builder: Builder, name: str
+) -> None:
+    case_id = _complete_with_the_real_worker(h, builder, name)
+    _assert_completed_through_the_api(h, case_id)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="needs POSIX signals to stop the worker")
+@pytest.mark.parametrize(("builder", "name"), SCENARIOS)
+def test_t_api_123_the_worker_process_completes_a_run_queued_through_the_api(
+    h: StoreHarness, builder: Builder, name: str
+) -> None:
+    """The real `python -m saakshya.orchestrator.main` process on the API's own database file."""
+    case_id = _queue_through_the_api(h, builder, name)
+    proc = _worker(Path(h.db_path), f"worker-rs05-{name}")
+    _wait_for_gate(Path(h.db_path), case_id, proc)
+    _stop(proc)
+    _assert_completed_through_the_api(h, case_id)
 
 
 @pytest.mark.xfail(strict=True, reason=NEEDS_PACKET)

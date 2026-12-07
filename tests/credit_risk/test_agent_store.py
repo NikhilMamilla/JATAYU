@@ -80,7 +80,7 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     # the old Udyam gap (the number is now in the portal format, and the application cites its name and PAN).
     # Expected from config/scoring/scorecard_v1.yaml, standard card: bureau score 760 is band BS_GE_750 (20 of
     # 20); commencement 2015-06-01 to the clock's 2026-12-02 is 138 months, band VIN_GE_60 (10 of 10); every
-    # other factor has no data, so 30 % of the weight is scored, below min_scored_weight_pct 70: INCONCLUSIVE.
+    # other factor has no data, so 30 % of the weight is scored, below min_scored_weight_pct 80: INCONCLUSIVE.
     case_id, out, _ = _run_on_store(conn, builder)
     assert out.status == AgentStatus.INCONCLUSIVE, out.errors
     risk = out.risk_assessment
