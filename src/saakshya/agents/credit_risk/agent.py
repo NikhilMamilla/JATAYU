@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import hashlib
 from collections.abc import Callable, Iterable
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Final
 
 from saakshya.agents.credit_risk.checks import FlagResult, Issue, kyc_match, udyam_valid
@@ -48,8 +48,9 @@ from saakshya.kernel.scoring.engine import ScoreResult
 
 IS_STUB: Final = False
 AGENT: Final = AgentName.CREDIT_RISK
-SCORECARD_V1_HASH: Final = "83aef9d3e0fd36a75f09112669d1b4681c0f81d57b7c0ee6f604f9ef12e10ae0"
-"""Hash of `config/scoring/scorecard_v1.yaml` (SAAKSHYA_MSME 1.0.0). A test checks the file still hashes to it."""
+SCORECARD_V1_HASH: Final = "f5d69ba95f5046a9085bf84fdacf0ceb5b6a1614dcba2df03edb88449901fc7a"
+"""Hash of `config/scoring/scorecard_v1.yaml` (SAAKSHYA_MSME 1.1.0, decision W2-RS-08). A test checks the file still
+hashes to it; `orchestrator.scorecard_wiring.load_scorecard` refuses to start the worker on any other hash."""
 BUREAU_STALE_DAYS: Final = 90
 """`config/app.yaml` `scoring.bureau_stale_days`; the caller passes the configured value once config is wired."""
 MISSING_SCORECARD: Final = "SCORECARD_NOT_WIRED"
@@ -134,12 +135,19 @@ def _execute(
     pinned_hash: str,
     stale_days: int,
 ) -> AgentOutput:
-    started = ctx.clock.now()
+    started: datetime | None = None
 
     def elapsed_ms() -> int:
-        return (ctx.clock.now() - started) // timedelta(milliseconds=1)
+        start = started
+        if start is None:
+            return 0
+        try:
+            return (ctx.clock.now() - start) // timedelta(milliseconds=1)
+        except Exception:  # a clock failing at the end never hides the run's real outcome
+            return 0
 
     try:
+        started = ctx.clock.now()  # inside the try: a failing clock must not make run raise
         return _assess(ctx, inp, loaded, pinned_hash, stale_days, started.date(), elapsed_ms)
     except Exception as exc:  # the agent must never raise
         error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=False)

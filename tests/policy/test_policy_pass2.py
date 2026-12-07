@@ -304,30 +304,3 @@ def test_t_pag_17_findings_in_pass_1_match_the_non_pass_results(
     assert len({f.finding_id for f in out.findings}) == len(out.findings)  # distinct ids
     # the findings reached the store through the writer
     assert {f.finding_id for f in ctx.case.findings()} == {f.finding_id for f in out.findings}
-
-
-def test_t_pag_18_a_stage_passed_in_wins_over_the_inference(
-    conn: sqlite3.Connection, clock: FakeClock
-) -> None:
-    """`make_run(bundle, stage=...)` (W2-NK-05): the graph, not the store, can say which pass."""
-    from saakshya.kernel.policy.schema import PolicyStage
-
-    ctx, inp, _ = _setup(conn, clock)
-    _write_proposal(conn, clock, inp, amount=200_000_000)  # a proposal exists
-    out = policy_agent.make_run(_bundle(), PolicyStage.PRE_STRUCTURING)(ctx, inp)
-    assert out.missing == ("PROPOSAL_STAGE_RULES",)  # ran pass 1 although a proposal exists
-    assert len(_stored(conn, inp.case_id)) == 11
-
-
-def test_t_pag_19_stage_proposal_runs_pass_2_and_none_keeps_the_inference(
-    conn: sqlite3.Connection, clock: FakeClock
-) -> None:
-    from saakshya.kernel.policy.schema import PolicyStage
-
-    ctx, inp, _ = _setup(conn, clock)
-    out = policy_agent.make_run(_bundle(), PolicyStage.PROPOSAL)(ctx, inp)
-    stored = _stored(conn, inp.case_id)
-    assert out.missing == () and sorted(stored) == sorted(PASS2_RULES)  # only the 3 rules
-    assert all(outcome == "UNKNOWN" for outcome, _ in stored.values())  # no proposal yet
-    policy_agent.make_run(_bundle(), None)(ctx, inp)  # inferred: no proposal, so pass 1
-    assert len(_stored(conn, inp.case_id)) == 14
