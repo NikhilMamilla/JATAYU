@@ -303,3 +303,32 @@ Next: W2-SW-08 (window dressing, related party, reversal pattern); plan first, h
 Requests: R-SW-09 (Nikhil), R-SW-10 (Saket), both new.
 Risks: Once A's credits carry buyer names, A's `INFLOW_CONCENTRATION` gets a value and POL-CON-001 can FAIL if one buyer has more than half. R-SW-09 asks that the top buyer stay below 50 %.
 Not verified: Saket's `case_facts.py` reading of the metric (his file, not changed).
+
+### Sathwik, Mon 7 Dec 2026 14:35 IST (self-check, Monday to Thursday rows and today's work)
+Checked on GitHub and `integration` 3585c01.
+
+Found and fixed (in this PR):
+- Board W2-SW-02 still said IN_REVIEW. Its property tests merged in #108, so it is now DONE.
+- Board W2-SW-01, 02 and 03 cited #94, which only carried the stacked branches. They now name the PRs themselves: #86, #88 and #87.
+- Board W2-SW-03: `TOTAL_INFLOW_ADJ` on re-check no longer "waits for R-SW-04". R-SW-04 is answered; the work waits for #107 to merge.
+- Board R-SW-03, R-SW-04 and R-SW-05 still said OPEN, but all three were answered in section 7. Now ANSWERED, with where each landed: #98; #107 (open); #99 (open).
+- STATUS.md: the cycle-search row still said PLANNED (merged in #103), and the Fraud agent row still said STUB (#104, REAL; the row is PARTIAL). Both are rewritten from today's test runs; the header is dated 7 Dec.
+
+Checked, no error:
+- `test_cycles.py` has 39 tests, not the 44 in my W2-SW-06 evidence. Both are right: decision Q2 replaced the 7 severity-band cases with 2 tests after #103.
+- Rules:
+  - no AI attribution in any of my commits since 5 Dec;
+  - no contract, `pyproject.toml` or `uv.lock` change;
+  - no float in `kernel/`;
+  - no hold-out seed generated;
+  - files outside my areas only in #99, under the written exception (R-SW-06, R-SW-08);
+  - no local branch unpushed.
+- `feat/sathwik-fraud-agent` still holds the stray `59bbcfb` (its content reached `integration` through #109). There is no PR from it; Nikhil deletes it.
+- Both open PRs, merged with today's `integration` (with #113 and #115), in throwaway worktrees:
+  - #116: `make check` "2695 passed, 1 xfailed".
+  - #99: `make check` "2690 passed, 1 xfailed"; dry run 74 yes, mismatches 0.
+- #107 re-reviewed at `a3ed0bc`: the pending-recheck fix works. The new test fails without it and passes with it; `make check` gives 2739 passed, 1 xfailed. Approval drafted for Sathwik to post.
+
+Blocked:
+- #99: no review from Rishith yet, so its one merge of `integration` waits.
+- T-FRA-21 and the real loop wait for #107 to merge.
