@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 
-SILENCED_LOGGERS: tuple[str, ...] = ("pypdf",)
+SILENCED_LOGGERS: tuple[str, ...] = ("pypdf", "pdfplumber", "pdfminer")
 
 
 def _silence(name: str) -> None:

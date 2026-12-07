@@ -16,7 +16,7 @@ Rules:
   fonts, no clock, no random).
 - Money formatting here (`inr`) is written independently of the parser on purpose. If the parser shared
   this code, a bug in one would hide a bug in the other.
-- Variants. CLEAN prints every row as it is. TAMPERED prints a different amount on one row while
+- The summary block always prints the original totals and closing balance. Variants. CLEAN prints every row as it is. TAMPERED prints a different amount on one row while
   leaving every balance as it was (the running balance then breaks at that row). DELETED leaves one
   row out while leaving every balance as it was (the break shows on the next row). HIDDEN_TEXT is CLEAN
   plus one line of white text on page 1, for scenario C: it extracts as text but cannot be seen.
@@ -185,8 +185,6 @@ def render_bank_statement(
         )
     ]
     printed: list[PrintedRow] = []
-    debits = credits = 0
-    last_balance = opening
     for txn in rows:
         if txn.balance_after_paise is None:
             raise ValueError("every transaction needs balance_after_paise to be printed")
@@ -202,13 +200,8 @@ def render_bank_statement(
             cells["value_date"] = txn.value_date.strftime(DATE_FORMAT)
         if txn.instrument_ref:
             cells["ref"] = txn.instrument_ref
-        if txn.direction == "DR":
-            debits += amount
-        else:
-            credits += amount
         lines.append(("first", cells, txn.balance_after_paise))
         lines.extend(("cont", {"narration": part}, None) for part in wrapped[1:])
-        last_balance = txn.balance_after_paise
         printed.append(
             PrintedRow(
                 seq=txn.seq,
@@ -219,13 +212,23 @@ def render_bank_statement(
                 balance_text=cells["balance"],
             )
         )
+    # The summary block prints the ORIGINAL totals and closing balance, as a real bank's would: a
+    # tampered or deleted row then disagrees with it (a deleted last row shows only here).
+    original = statement.transactions
+    original_debits = sum(t.amount_paise for t in original if t.direction == "DR")
+    original_credits = sum(t.amount_paise for t in original if t.direction == "CR")
+    original_closing = (
+        statement.closing_balance_paise
+        if statement.closing_balance_paise is not None
+        else (original[-1].balance_after_paise if original else opening)
+    )
     lines += [("blank", {}, None), ("blank", {}, None)]
     for text in (
         "STATEMENT SUMMARY",
         f"Opening Balance : {inr(opening)}",
-        f"Total Debits : {inr(debits)}",
-        f"Total Credits : {inr(credits)}",
-        f"Closing Balance : {inr(last_balance)}",
+        f"Total Debits : {inr(original_debits)}",
+        f"Total Credits : {inr(original_credits)}",
+        f"Closing Balance : {inr(original_closing or 0)}",
     ):
         lines.append(("summary", {"text": text}, None))
 
