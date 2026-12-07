@@ -17,7 +17,7 @@
 |---|---|
 | Card, sign in, case list | The synthetic-data banner and the three demo cases |
 | A | No open objection, so Approve for sanction is enabled; the decision is recorded |
-| B | The hard rule POL-NO-CRITICAL-FRAUD failed, so there is no Approve button. An approve sent anyway gets `HTTP 409 E-DEC-002`: a text card quoting `run_log.txt`, because the screen has no button to press. Reject with a reason is recorded. |
+| B | The demo-data hard rule POL-NO-CRITICAL-FRAUD failed, so there is no Approve button. That rule id exists only in the DEV ONLY demo data (`api/dev_services.py`); the real rule is POL-FRD-001 (Saket, W2-SK-12, not built yet). An approve sent anyway gets `HTTP 409 E-DEC-002`: a text card quoting `run_log.txt`, because the screen has no button to press. Reject with a reason is recorded. |
 | C | The hidden instruction is shown as plain text in an objection and answered. Approve on the stale screen gets E-DEC-001 with "Changed: case version 4 to 5". Approve without a reason gets E-DEC-007. With a reason, the decision is recorded. |
 | Card | The RESULT line |
 

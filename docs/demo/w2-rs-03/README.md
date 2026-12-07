@@ -6,7 +6,7 @@ This is the acceptance run of the decision screen in a real browser. It used hea
 |---|---|---|
 | Sign in | `01-login.png`, `02-case-list.png` | synthetic banner, "API: reachable", the three demo cases |
 | A | `A1-review.png`, `A2-approved.png` | no open objection, Approve for sanction enabled, decision recorded |
-| B | `B1-blocked.png` | no Approve button: hard rule POL-NO-CRITICAL-FRAUD failed; HARD objection "Can only lead to reject or send back." |
+| B | `B1-blocked.png` | no Approve button: demo-data hard rule POL-NO-CRITICAL-FRAUD failed (the real rule is POL-FRD-001, W2-SK-12); HARD objection "Can only lead to reject or send back." |
 | B | (run log) | an approve request sent from the same browser through the UI proxy: `HTTP 409` `E-DEC-002` |
 | B | `B3-rejected.png` | Reject needs a reason, then decision recorded |
 | C | `C1-open-objection.png`, `C2-answered.png` | the hidden-instruction objection shown as plain text, then answered |

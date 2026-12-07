@@ -39,7 +39,7 @@ STEPS: tuple[tuple[str, str, str], ...] = (
     (
         "B1-blocked",
         "B · CIRCULAR TRADING",
-        "Hard rule POL-NO-CRITICAL-FRAUD failed: no Approve button, only reject or send back.",
+        "No Approve button: a demo-data hard rule failed (the real rule POL-FRD-001 is planned).",
     ),
     (
         "@B-refused",
