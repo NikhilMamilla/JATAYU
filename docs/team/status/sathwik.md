@@ -95,3 +95,49 @@ Risks:
 - `GST_BANK_MISMATCH` `params.adjusted` stays false until Cash-Flow writes `TOTAL_INFLOW_ADJ`.
 
 Not verified: real Intake integrity findings (Intake is a stub; tested with injected findings); the re-check loop through the real graph (it has no re-check edge yet).
+
+### Sathwik, Mon 7 Dec 2026 12:17 IST (Monday: acknowledgement and estimate, re-issued because the plan changed)
+Acknowledgement: Sathwik, Cash-Flow and Fraud (`kernel/finance`, `kernel/recon`, `agents/cash_flow`, `agents/fraud`). Monday's row (ack and calculators, W2-SW-02) is done. The plan from Sun 6 Dec ran ahead: W2-SW-03 to W2-SW-06 merged early, and W2-SW-07 (timetable: tail Mon 14 Dec 18:00) is already in review.
+Done:
+- W2-SW-01, W2-SW-02 and W2-SW-03: #94, merged.
+- W2-SW-04: #98, merged.
+- W2-SW-05: #100, merged.
+- W2-SW-06: #103, merged.
+- W2-SW-07: #104, open.
+- W2-SW-12, 4 of 5 items: #99, open.
+
+Evidence: re-checked today on `integration` 897476e and on #104 (df241d6):
+- `make doctor`: "ALL PINNED PACKAGES MATCH".
+- Dry run (`spikes/sathwik/dryrun/compare.py` on regenerated seed-1 A, B, B-single and C): 76 rows, "mismatches: 0", exit 0.
+- `tests/finance` and `tests/cash_flow`: 443 passed; `kernel/finance` TOTAL 100 % line and branch.
+- SW-02 tests (`test_emi.py`, `test_cashflow_week2.py`, `test_dscr_metrics.py`) and both no-float guards: 46 passed.
+- `make check` on #104: "2421 passed, 1 xfailed". The xfail is T-FRA-21, strict.
+
+Plan (P0, in order) and estimate [ESTIMATE]:
+1. Review fixes on #104: 0.25 to 0.5 days.
+2. Merge `integration` into #99 once, just before final review: 0.1 days.
+3. W2-SW-12 closing check on the merged `integration` (Fri 11 Dec): 0.25 days.
+
+Total: about 0.6 to 0.85 days against about 4.5 available. No cut is needed.
+
+Spare capacity: I propose pulling W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`, 0.5 days) back from Week 3, because Saket's POL-CON-001 stays UNKNOWN until it exists. Then W2-SW-08 or W2-SW-11. I will not start either until Nikhil confirms (a scope change is his call).
+
+Ready-by for others:
+- Rishith, circular-trading severity (Wed 9 Dec 12:00): already answered by decision Q2 (CRITICAL for an EXACT cycle; #103).
+- Saket, final metric names and the `INFLOW_CONCENTRATION` definition (Wed 9 Dec 12:00): on track.
+- Nikhil, real Fraud agent with `REQUEST_RECHECK` for the loop (Mon 14 Dec 18:00): in review now (#104).
+
+In progress: none.
+Blocked: W2-SW-07's "scenario B ends BLOCKED" (T-FRA-21, strict xfail). It needs the Challenger's objection on a CRITICAL fraud finding (Saket) and Credit-Risk registered with its scorecard in the graph (Rishith, D-8). The fallback in use: CRITICAL proven through the real graph (T-FRA-20).
+Next: answer the #104 review; R-SK-02 metric names to Saket by Wed 9 Dec 12:00.
+Requests:
+- Open with Nikhil: R-SW-03 (in effect settled by #98: the four markers are off), R-SW-04, R-SW-07 and R-SW-08.
+- Open with Hansika: R-SW-02.
+- New: Nikhil to confirm the spare-capacity proposal above.
+
+Risks:
+1. G2b "scenario B BLOCKED" depends on two other owners (above).
+2. The re-check loop is proven only with a fake store: there is no graph edge yet (R-SW-04, W2-NK-05).
+3. The integrity summary is tested on injected Intake findings only (Intake is a stub; R-SW-02).
+
+Not verified: CI on #104 and #99; a reviewer's reading of #104.
