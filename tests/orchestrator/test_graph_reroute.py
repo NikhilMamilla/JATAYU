@@ -124,6 +124,41 @@ def test_a_request_that_never_stops_ends_at_the_human_gate_after_the_limit(
     assert state.pending_messages == ("MSG-3",)  # the request nobody answered
 
 
+def test_an_unanswered_request_stays_pending_when_a_later_fraud_run_sends_nothing(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    # Fraud asks on runs 1 to 3 (the third is past the limit and goes unanswered), then nothing.
+    # A Challenger objection to FRAUD sends the run back to Fraud, whose 4th run sends nothing.
+    calls: list[Call] = []
+    agents = _agents(calls, 3)
+    agents[CH] = scripted(
+        CH,
+        calls,
+        messages=lambda n: (
+            (
+                AgentMessage(
+                    msg_id="MSG-CH1",
+                    run_id="RUN-1",
+                    frm=CH,
+                    to=F,
+                    kind=MessageKind.OBJECTION,
+                    severity=Severity.HIGH,
+                    code="CHK_CONTRADICTION",
+                    text="",
+                ),
+            )
+            if n == 1
+            else ()
+        ),
+    )
+    _, state = _run(conn, clock, agents=agents)
+    assert [a for a, _ in calls].count(F) == 4
+    assert [refs for a, refs in calls if a is C].count({}) == 1  # only the first plain run
+    assert state.status == CaseStatus.AWAITING_APPROVAL
+    assert state.reroute_counts == {F: 2}
+    assert state.pending_messages == ("MSG-3",)
+
+
 def _objection() -> Objection:
     return Objection(
         objection_id="OBJ-FRAUD-1",

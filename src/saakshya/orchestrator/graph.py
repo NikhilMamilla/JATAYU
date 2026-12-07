@@ -201,15 +201,22 @@ def _make_agent_node(
         elif node.name == NODE_FRAUD:
             recheck = loop.pick_recheck(output.messages)
             update["recheck"] = recheck
-            # A request past the limit is not answered: it stays visible as pending.
-            update["pending_recheck"] = (
-                (recheck.msg_id,) if recheck is not None and not loop.may_reroute(reroutes) else ()
-            )
+            # A request past the limit is not answered: it stays visible as pending. Re-routes
+            # never reset, so a later Fraud run that sends nothing must not clear it.
+            pending = state.get("pending_recheck", ())
+            if (
+                recheck is not None
+                and not loop.may_reroute(reroutes)
+                and recheck.msg_id not in pending
+            ):
+                pending = (*pending, recheck.msg_id)
+            update["pending_recheck"] = pending
         elif node.name == NODE_CHALLENGER:
             rounds = state.get("challenger_rounds", 0) + 1
             challenge = loop.pick_challenge(output.messages)
             update["challenger_rounds"] = rounds
             update["challenge"] = challenge
+            # No Challenger run follows the round limit, so this cannot overwrite a pending id.
             update["pending_challenge"] = (
                 (challenge.msg_id,)
                 if challenge is not None and not loop.may_run_challenger_again(rounds)
