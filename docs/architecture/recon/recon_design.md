@@ -172,6 +172,26 @@ A candidate that fails any rule is dropped (ordinary trade networks contain cycl
 - Graphs merge **only EXACT**. POSSIBLE links become `POSSIBLE_SAME_PARTY` findings (LOW) and may form separate "possible" cycles, capped at MEDIUM. Never merged silently.
 - Deterministic: same inputs, same scores, on every machine (difflib is pure Python; candidate pairs are compared in sorted order).
 
+### Party matching and round-tripping: as built (6 Dec 2026, W2-SW-05)
+Code: `kernel/recon/parties.py` and `kernel/recon/round_trip.py`. Tests: `tests/recon/test_parties.py` (T-PTY-01..08, P-PTY-01) and `tests/recon/test_round_trip.py` (T-REC-10..16, T-RT-01..10, P-RT-01). 100 % line and branch coverage.
+
+Where the code is more precise than 8.3 and 8.5:
+- **Matching.** Canonicalisation is F3 v2, with one addition from F3 verdict item 5: the score also compares the de-spaced names in written order, so `ravikumar@okhdfcbank` now meets `RAVI KUMAR` as POSSIBLE.
+  - Measured on the F3 corpus (synthetic, same-author): 31 of 56 same-party pairs are EXACT, and 52 of 56 are POSSIBLE or better (F3 had 51).
+  - No different-party pair is EXACT. 17 of 53 different-party pairs are POSSIBLE (F3 had 16); these are report-only and LOW.
+- **Untrusted text.** Names go through NFKC, so full-width letters match. A character outside A-Z and 0-9 (a Cyrillic look-alike, for example) stays inside its token, so it can never produce an EXACT merge. An empty canonical name never matches.
+- **Party nodes.** Two rows are the same party when they share Intake's `party_key` or have identical canonical names (union of both layers).
+  - A node's key is its smallest `party_key`, or `NAME:` + its canonical name.
+  - A row that names no counterparty belongs to no node and never pairs.
+  - POSSIBLE links are searched pairwise only up to 500 nodes. Above that, the result says `possible_searched = False`; it is never silent.
+- **Which rows can pair.**
+  - Credits: only business turnover or promoter capital. A refund (`EX_REVERSAL`), loan disbursal, interest, own transfer, returned payment or out-of-period credit never pairs.
+  - Debits: never an EMI narration, and never a transfer to the applicant's own account. A monthly supplier with nothing coming back makes no pair.
+- **Order.** EXACT parties are paired first, then each POSSIBLE link, strongest first, over the rows still unused. A POSSIBLE pair must join the two sides of the link. Its key is `left|right`, it carries `match_level = POSSIBLE` and its severity is capped at MEDIUM.
+- **Boundaries.** All are exact integer comparisons: 1000 bp amount tolerance, 30 days, 500 bp share, and HIGH at 5 pairs or 1500 bp. With zero turnover there is no share, and a party is reported by pair count only.
+- **Evidence and re-check.** Both legs of every pair are cited, largest pair first, capped at 60. The re-check set holds every paired credit of the reported parties and is never capped. The kernel only computes it; the Fraud agent writes `ROUND_TRIPPING` and `POSSIBLE_SAME_PARTY` and sends `REQUEST_RECHECK` in W2-SW-07. A test builds the contract `Finding` from the kernel output, which proves the kind-T evidence rule and the POSSIBLE cap hold.
+- **Scenarios.** The generator plants no round-trip. Scenario B's applicant pays B and is paid by C, which is a 3-party cycle (8.4, W2-SW-06), so A, B, B-single and C give no pair (T-RT-06).
+
 ## 8.6 Fraud and Cash-Flow agent flow
 - Order (D11): `intake -> cash_flow -> fraud`. Cash-Flow writes metrics; Fraud reads transactions, parsed returns, Intake's findings and Cash-Flow's metrics.
 - **Re-check loop.** When `GST_BANK` is OUTSIDE with direction `BANK_ABOVE_GST` and Fraud has flagged credits (round-trip, circular, reversal), it emits one `AgentMessage(kind=REQUEST_RECHECK, to=cash_flow, code="RECHECK_INFLOW_EXCLUDING", ev_ids=<those credits>)`. The orchestrator routes back to Cash-Flow; Cash-Flow writes `TOTAL_INFLOW_ADJ` = business credits minus exactly those ids (finance design 2.8); Fraud reruns reconciliation using the adjusted inflow. If the mismatch persists, the finding stands and cites the adjusted numbers (`params.adjusted=true`).
