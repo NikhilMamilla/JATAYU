@@ -109,3 +109,8 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 
 ## Blocked, needs Nikhil (added Mon 7 Dec evening)
 - The auto-mode classifier denied `gh pr merge 132 --merge --admin --match-head-commit <head>` (PR #132, docs only: BOARD.md and DECISIONS_LOG.md, CI green on 350c349, mergeable). Reason given: "Destructive or Unwanted Actions". I did not retry it and did not try the same --admin action on #130 or #140. #132, #130 and #140 therefore wait for a non-author approval (or your decision to allow --admin for them). #126 and #136 had merged the same way earlier without a block.
+
+## Running log, Mon 7 Dec 2026, night
+- Merged #135 (Rishith, docs only) at 8064a74 with my approval, normal merge. Fresh check: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2952 passed, 5 xfailed.
+- Merged #128 (Sathwik, docs only: BOARD.md and docs/team/status/sathwik.md) at a64821d with my approval, normal merge. Slip: its head moved from 9cecc22 to 9911f63 after my review and the merge script read the new head and merged it before I had read the new commit. Read afterwards: one commit, docs only (BOARD cells refreshed, 21 lines in his status file), no path outside docs/. No harm; rule going forward: read the delta before running the merge script. Fresh check on a64821d is recorded in the final block.
+- The approve-and-merge of #95 was denied by the classifier earlier; #135 and #128 went through. Nothing was retried for #95.
