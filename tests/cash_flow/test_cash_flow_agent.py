@@ -7,6 +7,9 @@ code ``STUB_INTERNAL`` renamed ``AGENT_INTERNAL``); T-CFA-08 a contract violatio
 T-CFA-09 a store write failure is reported; T-CFA-10 the configuration equals config/app.yaml;
 T-CFA-11 the agent imports no store, llm, ingestion or orchestrator module; T-CFA-12 the
 Cash-Flow half of A6/A9 holds on every scenario (the new test next to T-A69-01, board 7.1 (3)).
+W2-SW-10: T-CFA-16 ``MONTH_END_SPIKE_RATIO`` on scenario A's real statement; T-CFA-17
+``INFLOW_CONCENTRATION`` through the real policy engine and rule ``POL-CON-001`` (PASS, FAIL,
+UNKNOWN).
 """
 
 from __future__ import annotations
@@ -14,7 +17,9 @@ from __future__ import annotations
 import ast
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import replace
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any, cast
@@ -31,8 +36,12 @@ from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, B
 from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus
 from saakshya.contracts.metrics import Metric
+from saakshya.contracts.parsed import BankStatement
 from saakshya.contracts.ports import AgentFn
+from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance.registry import KernelFormulaPort
+from saakshya.kernel.policy.engine import evaluate_rule
+from saakshya.kernel.policy.loader import load_policy_from_text
 from saakshya.store import lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
@@ -119,7 +128,9 @@ def test_t_cfa_01_real_output_is_contract_valid_and_written(conn: sqlite3.Connec
     assert (out.status, out.missing, out.errors) == (AgentStatus.OK, (), ())
     stored = {m.metric_id: m for m in ctx.case.metrics() if m.agent == ME}
     assert stored == {m.metric_id: m for m in out.metrics}
-    assert len(out.metrics) == 71  # 12 months x (4 flows + EMI) + 10 RANGE + 1 FY
+    # 12 months x (4 flows + EMI + MONTH_END_SPIKE_RATIO) + 11 RANGE + 1 FY (W2-SW-10 added
+    # the 12 monthly MONTH_END_SPIKE_RATIO and the RANGE INFLOW_CONCENTRATION: 71 -> 84)
+    assert len(out.metrics) == 84
     for metric in out.metrics:
         if metric.status is not MetricStatus.INCONCLUSIVE:
             assert metric.input_ev_ids, metric.code  # every number cites its evidence
@@ -140,6 +151,8 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
         "EMI_OUTFLOW": ("OK", 0, None),  # the generator plants no loan instalments
         "DSCR_BANK_PROXY": ("INCONCLUSIVE", None, "ZERO_DENOMINATOR"),
         "DSCR": ("OK", Decimal("3.3333"), None),
+        # no credit of A names its payer (no counterparty_raw, no party_key): request R-SW-09
+        "INFLOW_CONCENTRATION": ("INCONCLUSIVE", None, "MISSING_INPUT"),
     }
     (dscr,) = [m for m in out.metrics if m.code == "DSCR"]
     assert dscr.period.label == "FY2025-26"
@@ -173,7 +186,11 @@ def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
         "EMI_OUTFLOW": ("PARTIAL", 0, None),
         "DSCR_BANK_PROXY": ("INCONCLUSIVE", None, "ZERO_DENOMINATOR"),
         "DSCR": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
+        # hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22
+        # business credits = 0.172401..., rounded up to 4 dp
+        "INFLOW_CONCENTRATION": ("PARTIAL", Decimal("0.1725"), None),
     }
+    assert len(out.metrics) == 30  # 3 months x 6 + 11 RANGE + 1 FY (W2-SW-10: 26 -> 30)
 
 
 def test_t_cfa_02c_related_statements_and_document_text_do_not_move_numbers(
@@ -342,6 +359,7 @@ def test_t_cfa_10_configuration_equals_app_yaml() -> None:
     assert cfg.emi_min_occurrences == cashflow["emi_min_occurrences"]
     assert cfg.emi_day_tolerance_days == cashflow["emi_day_tolerance_days"]
     assert cfg.emi_amount_tolerance_bp == cashflow["emi_amount_tolerance_bp"]
+    assert cfg.month_end_last_days == config["recon"]["window_dress_last_days"]
 
 
 def test_t_cfa_11_agent_imports_only_contracts_kernel_and_ports() -> None:
@@ -392,3 +410,135 @@ def test_t_cfa_14_plan_is_pure_and_links_balance_breaks() -> None:
     (abb,) = [m for m in first.metrics if m.code == "ABB"]
     assert abb.related_finding_ids == ("FND-BREAK-1", "FND-BREAK-2")
     assert first.status is AgentStatus.OK and first.missing == ()
+
+
+class _CountingClock:
+    """FakeClock that raises on the calls listed in ``fail_on`` (1-based) and counts calls."""
+
+    def __init__(self, fail_on: frozenset[int] = frozenset()) -> None:
+        self.inner, self.fail_on, self.calls = FakeClock(), fail_on, 0
+
+    def now(self) -> Any:
+        self.calls += 1
+        if self.calls in self.fail_on:
+            raise RuntimeError("clock")
+        return self.inner.now()
+
+
+def _clock_run(conn: sqlite3.Connection, clock: _CountingClock) -> AgentOutput:
+    sc.seed(conn, FakeClock(), statements=(sc.statement(),), statement_evidence=True)
+    return agent.run(sc.context(conn, cast(FakeClock, clock), ME), sc.agent_input(ME))
+
+
+def test_t_cfa_15_a_failing_clock_never_makes_run_raise() -> None:
+    # Nikhil's follow-up to W2-SW-04: the clock reads sit inside the try
+    counting = _CountingClock()
+    with closing(connect_and_migrate(":memory:")) as conn:
+        normal = _clock_run(conn, counting)
+    assert normal.status is not AgentStatus.FAILED and counting.calls >= 2
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_start = _clock_run(conn, _CountingClock(frozenset({1})))
+        assert at_start.status is AgentStatus.FAILED
+        assert [(e.code, e.message, e.retryable) for e in at_start.errors] == [
+            ("AGENT_INTERNAL", "RuntimeError", True)
+        ]
+        sc.assert_nothing_written(conn, at_start)
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_end = _clock_run(conn, _CountingClock(frozenset({counting.calls})))
+        assert (at_end.status, at_end.metrics, at_end.duration_ms) == (
+            normal.status,
+            normal.metrics,
+            0,
+        )
+
+
+# ------------------------------------------------------------------------------ W2-SW-10
+
+
+def _a_with(names: dict[int, str], moves: dict[int, date]) -> agent.CaseInputs:
+    """Scenario A's real statement with payer names set on some credits (by ``seq``) and some
+    rows re-dated (seq order and date order stay the same); read as the agent reads a case."""
+    bundle, _ = _BUILDERS["A_clean"](1)
+    (stmt,) = bundle.bank_statements
+    rows = tuple(
+        Transaction.model_validate(
+            {
+                **t.model_dump(),
+                "counterparty_raw": names.get(t.seq, t.counterparty_raw),
+                "txn_date": moves.get(t.seq, t.txn_date),
+                "value_date": moves.get(t.seq, t.value_date),
+            }
+        )
+        for t in stmt.transactions
+    )
+    statement = BankStatement.model_validate({**stmt.model_dump(), "transactions": rows})
+    return agent.CaseInputs((statement,), bundle.financial_statements, frozenset(), ())
+
+
+SHAKTI = ("SHAKTI TEXTILES PVT LTD", "M/S SHAKTI TEXTILES")  # one EXACT party, two spellings
+
+
+def _concentration(inputs: agent.CaseInputs) -> Metric:
+    (metric,) = [
+        m for m in agent.plan(inputs, "CASE-X", 1).metrics if m.code == "INFLOW_CONCENTRATION"
+    ]
+    return metric
+
+
+def test_t_cfa_16_month_end_spike_on_a_real_statement() -> None:
+    # June's only credit (Rs 1,00,023.64, seq 4) moved to 29 Jun: all of June's credits fall in
+    # its last 3 days (28-30 Jun) -> 10000 bp; the June debit moves to 30 Jun and never counts
+    inputs = _a_with({}, {4: date(2025, 6, 29), 5: date(2025, 6, 30)})
+    spikes = {
+        m.period.label: m
+        for m in agent.plan(inputs, "CASE-X", 1).metrics
+        if m.code == "MONTH_END_SPIKE_RATIO"
+    }
+    assert len(spikes) == 12
+    june = spikes["2025-06"]
+    assert (june.unit, june.status, june.value) == ("BPS", MetricStatus.OK, 10_000)
+    (stmt,) = inputs.statements
+    assert june.input_ev_ids == (stmt.transactions[4].ev_id, stmt.doc_ev_id)
+    others = {label: m.value for label, m in spikes.items() if label != "2025-06"}
+    assert set(others.values()) == {0}  # every other credit is on the 5th
+
+
+def test_t_cfa_17_inflow_concentration_feeds_pol_con_001() -> None:
+    # The board's acceptance asks POL-CON-001 PASS/FAIL on scenario A. A's credits name no
+    # payer (R-SW-09) and Saket's case_facts does not read the metric yet (R-SW-10), so the
+    # agent's real metric on A's real statement, with payer names set, goes through the real
+    # policy engine and the real rule from config/policy/lending_policy_v1.yaml.
+    text = (REPO / "config" / "policy" / "lending_policy_v1.yaml").read_text(encoding="utf-8")
+    (rule,) = [r for r in load_policy_from_text(text).rules if r.rule_id == "POL-CON-001"]
+
+    def judged(metric: Metric) -> str:
+        facts = {"INFLOW_CONCENTRATION": metric.value}
+        result = evaluate_rule(rule, facts, {"INFLOW_CONCENTRATION": metric.input_ev_ids})
+        assert result.input_ev_ids == tuple(sorted(metric.input_ev_ids))  # the verdict cites rows
+        return str(result.outcome)
+
+    # PASS: Shakti Apr-Aug, Mehta Sep-Dec, Jan-Mar unnamed. Hand: 4,99,94,986 / 11,99,97,070
+    # = 0.416635... -> 0.4167 (the five Shakti rows in two spellings merge EXACT)
+    passing = {0: SHAKTI[0], 2: SHAKTI[1], 4: SHAKTI[0], 6: SHAKTI[1], 8: SHAKTI[0]}
+    passing |= dict.fromkeys((10, 12, 14, 16), "MEHTA STEEL WORKS")
+    low = _concentration(_a_with(passing, {}))
+    assert (low.status, low.value, low.unit) == (MetricStatus.OK, Decimal("0.4167"), "RATIO")
+    (stmt,) = _a_with(passing, {}).statements
+    shakti = tuple(stmt.transactions[k].ev_id for k in (0, 2, 4, 6, 8))
+    credits = tuple(t.ev_id for t in stmt.transactions if t.direction == "CR")
+    # the top party's rows (numerator), then the other business credits (denominator), then
+    # the statement
+    others = tuple(e for e in credits if e not in shakti)
+    assert low.input_ev_ids == (*shakti, *others, stmt.doc_ev_id)
+    assert judged(low) == "PASS"
+
+    # FAIL: Shakti Apr-Oct. Hand: 6,99,99,365 / 11,99,97,070 = 0.583342... -> 0.5834
+    failing = {k: SHAKTI[k % 4 // 2] for k in (0, 2, 4, 6, 8, 10, 12)}
+    high = _concentration(_a_with(failing, {}))
+    assert high.value == Decimal("0.5834")
+    assert judged(high) == "FAIL"
+
+    # A as generated: the metric is INCONCLUSIVE, the fact absent, the rule UNKNOWN (WARN)
+    unknown = _concentration(_a_with({}, {}))
+    assert (unknown.status, unknown.value) == (MetricStatus.INCONCLUSIVE, None)
+    assert judged(unknown) == "UNKNOWN"

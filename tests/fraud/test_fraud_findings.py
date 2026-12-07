@@ -1,0 +1,543 @@
+"""W2-SW-07: the real Fraud agent's findings, messages and re-check loop (T-FRA-20..34, T-LOOP-01).
+
+All data is synthetic. Scenario runs go through the real graph and the real store (in-memory
+SQLite); the detector rules go through ``plan`` (pure) and ``run`` with an in-memory reader and
+writer that stand in for the orchestrator's re-check rounds (the graph has no re-check edge yet:
+R-SW-04). Expected values are derived in the comments from the inputs, not copied from output.
+"""
+
+from __future__ import annotations
+
+import sqlite3
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
+from datetime import date
+from typing import Any, cast
+
+import pytest
+from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
+from tests.finance import store_case as sc
+from tests.orchestrator.conftest import FakeClock as GraphClock
+from tests.orchestrator.conftest import seed_case_from_bundle
+from tests.store.conftest import FakeClock
+
+from saakshya.agents.fraud import agent
+from saakshya.contracts.agent_io import AgentContext, Budget
+from saakshya.contracts.audit import AuditAction
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    CaseStatus,
+    FactBasis,
+    MessageKind,
+    ObjectionStatus,
+    Severity,
+)
+from saakshya.contracts.findings import Finding
+from saakshya.contracts.ids import make_ev_id, parse_ev_id
+from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.metrics import Metric
+from saakshya.contracts.parsed import BankStatement, GstReturn
+from saakshya.contracts.review import objection_blocks_approval
+from saakshya.contracts.transactions import Transaction
+from saakshya.kernel.recon.cycles import CycleLimits
+from saakshya.orchestrator import graph
+from saakshya.store import lifecycle
+from saakshya.store.agent_writer import StoreAgentWriter
+from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import findings as findings_repo
+from saakshya.store.repos import objections as objections_repo
+from saakshya.store.repos.evidence import StoreEvidenceResolver
+
+pytestmark = pytest.mark.unit
+ME = AgentName.FRAUD
+LAKH = 1_00_000 * 100  # Rs 1 lakh in paise
+
+
+@pytest.fixture
+def conn() -> Iterator[sqlite3.Connection]:
+    connection = connect_and_migrate(":memory:")
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+def _graph_run(conn: sqlite3.Connection, related: bool) -> tuple[str, Any]:
+    clock = GraphClock()
+    bundle, label = build_scenario_b(1, include_related_statements=related)
+    case_id = seed_case_from_bundle(conn, clock, bundle)
+    lifecycle.start_run(conn, clock, case_id, request_id="req-1")
+    graph.run_once(
+        conn,
+        clock,
+        case_id=case_id,
+        run_no=1,
+        run_id=f"RUN-{case_id}-0001",
+        correlation_id="corr-1",
+    )
+    return case_id, label
+
+
+def _fraud(conn: sqlite3.Connection, case_id: str) -> list[Finding]:
+    reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
+    return [f for f in reader.findings() if f.agent == ME]
+
+
+# ------------------------------------------------------------------------------ scenarios
+
+
+def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
+    conn: sqlite3.Connection,
+) -> None:
+    case_id, label = _graph_run(conn, related=True)
+    defect = label.planted_defects[0]
+    found = {f.code: f for f in _fraud(conn, case_id)}
+    # B has no GST return: one MISSING_FILING over its three bank months; no POSSIBLE link
+    # between B and C, which each have their own statement (known different parties)
+    assert sorted(found) == ["CIRCULAR_TRADING", "MISSING_FILING"]
+    cycle = found["CIRCULAR_TRADING"]
+    assert (cycle.severity, cycle.basis, cycle.status) == (
+        Severity.CRITICAL,  # decision Q2: an EXACT cycle, whatever its size
+        FactBasis.RISK_INDICATOR,
+        ObjectionStatus.OPEN,
+    )
+    hop_ids = [e for edge in defect.cycle_edges for e in (edge.debit_ev_id, edge.credit_ev_id)]
+    assert list(cycle.ev_ids) == hop_ids  # the transaction ids of every edge, in hop order
+    assert set(cycle.ev_ids) == set(defect.ev_ids)
+    assert all(parse_ev_id(e).kind == "T" for e in cycle.ev_ids)
+    assert cycle.params["match_level"] == "EXACT" and cycle.params["cycle_len"] == 3
+    filing = found["MISSING_FILING"]
+    assert (filing.basis, filing.params["form"], filing.params["period_label"]) == (
+        FactBasis.MISSING,
+        "GSTR3B",
+        "2025-04-01..2025-06-30",
+    )
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason=(
+        "Needs pieces outside the Fraud agent (reported to Nikhil, 7 Dec): nothing in the graph "
+        "turns a CRITICAL fraud finding into an OPEN objection yet (Challenger is a stub; "
+        "run_once has no policy bundle), and Credit-Risk is not registered with its scorecard "
+        "in the graph (decision D-8). Fraud's part is T-FRA-20."
+    ),
+)
+def test_t_fra_21_scenario_b_case_ends_blocked(conn: sqlite3.Connection) -> None:
+    case_id, _ = _graph_run(conn, related=True)
+    blocking = [
+        o for o in objections_repo.list_objections(conn, case_id, 1) if objection_blocks_approval(o)
+    ]
+    assert blocking, "scenario B must refuse APPROVE (E-DEC-002)"
+
+
+def test_t_fra_22_b_single_is_not_assessable_never_clean(conn: sqlite3.Connection) -> None:
+    case_id, label = _graph_run(conn, related=False)
+    assert label.expected_outcome == "MULTIHOP_NOT_ASSESSABLE"
+    found = {f.code: f for f in _fraud(conn, case_id)}
+    # with only A's statement in the case, B and C are two counterparty names, not known
+    # account holders; their names are alike, so the report-only POSSIBLE link (LOW) is right
+    assert sorted(found) == ["MISSING_FILING", "MULTIHOP_NOT_ASSESSABLE", "POSSIBLE_SAME_PARTY"]
+    assert found["POSSIBLE_SAME_PARTY"].severity is Severity.LOW
+    assert "CIRCULAR_TRADING" not in found
+    multihop = found["MULTIHOP_NOT_ASSESSABLE"]
+    assert (multihop.basis, multihop.params["accounts_in_case"]) == (FactBasis.MISSING, 1)
+
+
+@pytest.mark.parametrize("builder", [build_scenario_a, build_scenario_c], ids=["A", "C"])
+def test_t_fra_23_a_and_c_raise_only_the_single_account_limitation(
+    conn: sqlite3.Connection, builder: Any
+) -> None:
+    # One applicant statement; GST within tolerance (ratio 1.0169: 169 bp); no round-trip pair
+    bundle, _ = builder(1)
+    out = agent.plan(
+        agent.CaseInputs(tuple(bundle.bank_statements), tuple(bundle.gst_returns), frozenset()),
+        bundle.case_id,
+        1,
+    )
+    assert [f.code for f in out.findings] == ["MULTIHOP_NOT_ASSESSABLE"]
+    assert out.messages == () and out.withdrawn == ()
+    assert out.missing == ("MULTIHOP_NOT_ASSESSABLE",)
+
+
+# ------------------------------------------------------------------------------ hand-built case
+
+HOLDER = "SYN-PARTY-HAND-A"
+DOC = "a1" * 32
+ACCT = "b" * 64
+
+
+NAMES = {"SYN-PARTY-P": "SHAKTI TEXTILES", "SYN-PARTY-Q": "MEHTA STEEL WORKS"}
+"""Clearly different names: alike ones (SYN-PARTY-P, SYN-PARTY-Q) would be a POSSIBLE link."""
+
+
+def _row(k: int, day: int, direction: str, party: str, amount: int) -> Transaction:
+    return Transaction(
+        ev_id=make_ev_id(DOC, "T", 1, k),
+        statement_id="STMT-A1A1A1-01",
+        account_holder_key=HOLDER,
+        account_no_hash=ACCT,
+        seq=k,
+        txn_date=date(2026, 4, day),
+        direction=cast(Any, direction),
+        amount_paise=amount,
+        narration=f"NEFT {NAMES[party]}",
+        counterparty_raw=NAMES[party],
+        party_key=party,
+    )
+
+
+ROUND_TRIP_ROWS = (
+    _row(1, 2, "CR", "SYN-PARTY-P", 1 * LAKH),
+    _row(2, 5, "DR", "SYN-PARTY-P", 1 * LAKH),
+    _row(3, 10, "CR", "SYN-PARTY-P", 2 * LAKH),
+    _row(4, 12, "DR", "SYN-PARTY-P", 2 * LAKH),
+    _row(5, 20, "CR", "SYN-PARTY-Q", 10 * LAKH),
+)
+CREDITS_PAIRED = (ROUND_TRIP_ROWS[0].ev_id, ROUND_TRIP_ROWS[2].ev_id)
+
+
+def _statement(rows: tuple[Transaction, ...] = ROUND_TRIP_ROWS) -> BankStatement:
+    return BankStatement(
+        statement_id="STMT-A1A1A1-01",
+        doc_ev_id=make_ev_id(DOC, "P", 1, 0),
+        account_holder_key=HOLDER,
+        account_no_hash=ACCT,
+        holder_role="APPLICANT",
+        account_type="CURRENT",
+        period_start=date(2026, 4, 1),
+        period_end=date(2026, 4, 30),
+        transactions=rows,
+    )
+
+
+def _gst(taxable: int = 5 * LAKH) -> GstReturn:
+    return sc.gst_return().model_copy(update={"taxable_outward_paise": taxable})
+
+
+def _inputs(*, rows: tuple[Transaction, ...] = ROUND_TRIP_ROWS, **kw: Any) -> agent.CaseInputs:
+    return agent.CaseInputs((_statement(rows),), (_gst(),), frozenset(), **kw)
+
+
+def test_t_fra_24_round_trip_raises_the_mismatch_and_asks_for_a_recheck() -> None:
+    built = agent.plan(_inputs(), "CASE-HAND-01", 1)
+    found = {f.code: f for f in built.findings}
+    assert sorted(found) == ["GST_BANK_MISMATCH", "MULTIHOP_NOT_ASSESSABLE", "ROUND_TRIPPING"]
+    trip = found["ROUND_TRIPPING"]
+    # 2 pairs with P; paired credits 3 lakh of 13 lakh turnover = 2307.69 -> 2308 bp >= 1500: HIGH
+    assert (trip.severity, trip.params["pair_count"], trip.params["share_of_turnover_bp"]) == (
+        Severity.HIGH,
+        2,
+        2308,
+    )
+    assert trip.params["total_paise"] == 3 * LAKH and trip.params["match_level"] == "EXACT"
+    mismatch = found["GST_BANK_MISMATCH"]
+    # bank 13 lakh against GST 5 lakh: 8/13 = 6153.85 -> 6154 bp, beyond 2 x 1000 bp: HIGH, and
+    # one level higher because the window's credits include the round-trip ones: CRITICAL
+    assert (mismatch.severity, mismatch.params["ratio_bp"], mismatch.params["direction"]) == (
+        Severity.CRITICAL,
+        6154,
+        "BANK_ABOVE_GST",
+    )
+    assert (mismatch.params["gst_paise"], mismatch.params["bank_paise"]) == (5 * LAKH, 13 * LAKH)
+    (message,) = built.messages
+    assert (message.kind, message.to, message.code) == (
+        MessageKind.REQUEST_RECHECK,
+        AgentName.CASH_FLOW,
+        "RECHECK_INFLOW_EXCLUDING",
+    )
+    assert message.ev_ids == tuple(sorted(CREDITS_PAIRED))
+    assert message.run_id == "RUN-CASE-HAND-01-0001"
+
+
+def test_t_fra_25_no_recheck_without_bank_above_gst() -> None:
+    within = agent.plan(
+        agent.CaseInputs((_statement(),), (_gst(13 * LAKH),), frozenset()), "CASE-HAND-01", 1
+    )
+    assert "GST_BANK_MISMATCH" not in {f.code for f in within.findings}
+    assert within.messages == ()  # round-trips alone do not ask Cash-Flow to re-check
+
+
+def test_t_fra_26_unit_anomaly_replaces_the_mismatch() -> None:
+    # bank 123,457 against GST 1,235: 99.96x, within 5 % of 100: a unit slip, not fraud
+    inputs = agent.CaseInputs(
+        (sc.statement(),),
+        (sc.gst_return().model_copy(update={"taxable_outward_paise": 1_235}),),
+        frozenset(),
+    )
+    found = {f.code: f for f in agent.plan(inputs, sc.CASE_ID, 1).findings}
+    assert "GST_BANK_MISMATCH" not in found
+    anomaly = found["UNIT_ANOMALY"]
+    assert (anomaly.severity, anomaly.basis, anomaly.params["suspected_factor"]) == (
+        Severity.LOW,
+        FactBasis.CONTRADICTION,
+        100,
+    )
+    assert anomaly.params["ratio_bp"] == 999_652  # 123,457 / 1,235 = 99.9652 -> 999,652 bp
+
+
+def test_t_fra_27_truncated_cycle_search_is_reported_never_clean() -> None:
+    bundle, _ = build_scenario_b(1, include_related_statements=True)
+    cfg = agent.FraudConfig(cycle_limits=CycleLimits(max_ops=2))
+    built = agent.plan(
+        agent.CaseInputs(tuple(bundle.bank_statements), (), frozenset()), bundle.case_id, 1, cfg
+    )
+    found = {f.code: f for f in built.findings}
+    assert "CIRCULAR_TRADING" not in found
+    truncated = found["CYCLE_SEARCH_TRUNCATED"]
+    assert (truncated.basis, truncated.params["budget_kind"], truncated.params["ops_used"]) == (
+        FactBasis.MISSING,
+        "OPS",
+        2,
+    )
+    assert "CYCLE_SEARCH_TRUNCATED" in built.missing
+
+
+# ------------------------------------------------------------------------------ integrity summary
+
+
+def _intake_finding(code: str, fid: str, status: ObjectionStatus = ObjectionStatus.OPEN) -> Finding:
+    return Finding(
+        finding_id=fid,
+        code=code,
+        severity=Severity.HIGH,
+        basis=FactBasis.RISK_INDICATOR,
+        agent=AgentName.INTAKE,
+        run_no=1,
+        summary="synthetic scan signal",
+        params={"signal_kind": "WHITE_TEXT", "signal_count": 2},
+        ev_ids=(make_ev_id(DOC, "S", 1, 1),),
+        status=status,
+    )
+
+
+def test_t_fra_28_intake_integrity_findings_are_passed_through_by_id_not_re_detected() -> None:
+    hidden = _intake_finding("HIDDEN_TEXT", "FND-INTAKE-0001")
+    withdrawn = _intake_finding("TAMPER_METADATA", "FND-INTAKE-0002", ObjectionStatus.SUPERSEDED)
+    built = agent.plan(_inputs(findings=(hidden, withdrawn)), "CASE-HAND-01", 1)
+    summary = [m for m in built.messages if m.code == "INTEGRITY_SUMMARY"]
+    assert len(summary) == 1
+    (message,) = summary
+    assert (message.to, message.kind, message.severity) == (
+        AgentName.CHALLENGER,
+        MessageKind.FINDING,
+        Severity.HIGH,
+    )
+    assert "FND-INTAKE-0001" in message.text and "FND-INTAKE-0002" not in message.text
+    assert message.ev_ids == hidden.ev_ids
+    assert not {f.code for f in built.findings} & agent.INTEGRITY_CODES  # never re-detected
+
+
+# ------------------------------------------------------------------------------ re-check loop
+
+
+@dataclass
+class FakeStore:
+    """The orchestrator's re-check rounds without the graph: the reader sees what was written."""
+
+    statements: tuple[BankStatement, ...]
+    gst: tuple[GstReturn, ...]
+    findings: dict[str, Finding] = field(default_factory=dict)
+    messages: dict[str, AgentMessage] = field(default_factory=dict)
+    metrics: dict[str, Metric] = field(default_factory=dict)
+    calls: list[str] = field(default_factory=list)
+
+    # reader
+    def bank_statements(self) -> tuple[BankStatement, ...]:
+        return self.statements
+
+    def gst_returns(self) -> tuple[GstReturn, ...]:
+        return self.gst
+
+    def kyc_packs(self) -> tuple[()]:
+        return ()
+
+    def findings_view(self) -> tuple[Finding, ...]:
+        return tuple(f for f in self.findings.values() if f.status != ObjectionStatus.SUPERSEDED)
+
+    # writer
+    def write_message(self, message: AgentMessage) -> None:
+        self.calls.append(f"message:{message.code}")
+        self.messages.setdefault(message.msg_id, message)
+
+    def write_finding(self, finding: Finding) -> None:
+        self.calls.append(f"finding:{finding.code}:{finding.status.value}")
+        self.findings[finding.finding_id] = finding
+
+    def write_metric(self, metric: Metric) -> None:
+        self.calls.append(f"metric:{metric.code}")
+        self.metrics[metric.metric_id] = metric
+
+
+class _Reader:
+    def __init__(self, store: FakeStore) -> None:
+        self.store = store
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.store, name)
+
+    def findings(self) -> tuple[Finding, ...]:
+        return self.store.findings_view()
+
+
+def _round(store: FakeStore) -> Any:
+    ctx = AgentContext(
+        case=cast(Any, _Reader(store)),
+        out=cast(Any, store),
+        clock=FakeClock(),
+        budget=Budget(max_tokens=0, max_llm_calls=0, max_wall_s=60),
+        llm=cast(Any, sc.ExplodingLLM()),
+        resolver=cast(Any, None),
+        formulas=cast(Any, None),
+        policy=cast(Any, None),
+    )
+    return agent.run(ctx, sc.agent_input(ME))
+
+
+def test_t_loop_01_ten_rounds_send_one_request_and_never_repeat_it() -> None:
+    store = FakeStore((_statement(),), (_gst(),))
+    sent: list[AgentMessage] = []
+    for _ in range(10):  # a fake orchestrator that re-routes every time, ignoring its cap
+        out = _round(store)
+        assert out.status is AgentStatus.INCONCLUSIVE, out.errors
+        sent.extend(m for m in out.messages if m.kind is MessageKind.REQUEST_RECHECK)
+    assert len(sent) == 1  # at most 2 is the rule; the set never grows here, so exactly 1
+    assert len(store.messages) == 1
+    assert store.calls[-1] == "metric:BANK_TO_GST_RATIO"  # the ratio is written last
+
+
+def test_t_fra_29_a_strictly_larger_flagged_set_asks_again() -> None:
+    store = FakeStore((_statement(),), (_gst(),))
+    first = _round(store).messages
+    more: tuple[Transaction, ...] = (
+        *ROUND_TRIP_ROWS,
+        _row(6, 22, "CR", "SYN-PARTY-P", 4 * LAKH),
+        _row(7, 24, "DR", "SYN-PARTY-P", 4 * LAKH),
+    )
+    store.statements = (_statement(more),)
+    second = [m for m in _round(store).messages if m.kind is MessageKind.REQUEST_RECHECK]
+    (old,) = [m for m in first if m.kind is MessageKind.REQUEST_RECHECK]
+    (new,) = second
+    assert set(new.ev_ids) > set(old.ev_ids) and new.msg_id != old.msg_id
+    assert len(_round(store).messages) == 0  # and a third identical round asks nothing
+
+
+def test_t_fra_30_a_withdrawn_finding_is_superseded_with_the_same_id() -> None:
+    store = FakeStore((_statement(),), (_gst(),))
+    _round(store)
+    trip = next(f for f in store.findings.values() if f.code == "ROUND_TRIPPING")
+    store.statements = (_statement(ROUND_TRIP_ROWS[4:]),)  # the pairs are gone this round
+    out = _round(store)
+    stored = store.findings[trip.finding_id]
+    assert stored.status is ObjectionStatus.SUPERSEDED
+    assert stored == trip.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+    assert stored in out.findings
+    assert "ROUND_TRIPPING" not in {f.code for f in store.findings_view()}
+
+
+def test_t_fra_31_superseded_through_the_real_store(conn: sqlite3.Connection) -> None:
+    clock = FakeClock()
+    sc.seed(
+        conn, clock, statements=(sc.statement(),), gst=(sc.gst_return(),), statement_evidence=True
+    )
+    lifecycle.start_run(conn, clock, sc.CASE_ID, request_id="req-1")
+    lifecycle.begin_run(conn, clock, sc.CASE_ID, 1, policy_hash="a" * 64, request_id="req-1")
+    resolver = StoreEvidenceResolver(conn)
+    writer = StoreAgentWriter(conn, clock, resolver, case_id=sc.CASE_ID, run_no=1, agent=ME)
+    stale = Finding(
+        finding_id="FND-EARLIER-ROUND-01",
+        code="ROUND_TRIPPING",
+        severity=Severity.MEDIUM,
+        basis=FactBasis.RISK_INDICATOR,
+        agent=ME,
+        run_no=1,
+        summary="raised by an earlier round",
+        params={
+            "party_key": "SYN-PARTY-P",
+            "pair_count": 2,
+            "total_paise": 2,
+            "share_of_turnover_bp": 0,
+            "window_days": 30,
+            "match_level": "EXACT",
+        },
+        ev_ids=(make_ev_id(sc.DOC_SHA, "T", 1, 1),),
+    )
+    writer.write_finding(stale)
+    out = agent.run(sc.context(conn, clock, ME), sc.agent_input(ME))
+    assert out.status is AgentStatus.INCONCLUSIVE, out.errors
+    (raw,) = [
+        f
+        for f in findings_repo.list_findings(conn, sc.CASE_ID, 1)
+        if f.finding_id == stale.finding_id
+    ]
+    assert raw == stale.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+    reader = StoreCaseReader(conn, case_id=sc.CASE_ID, run_no=1)
+    assert stale.finding_id not in {f.finding_id for f in reader.findings()}
+    replaced = conn.execute(
+        "SELECT COUNT(*) FROM audit_log WHERE action = ?", (AuditAction.RECORD_REPLACED.value,)
+    ).fetchone()[0]
+    assert replaced == 1
+
+
+def test_t_fra_32_a_write_failure_after_messages_and_findings_leaves_no_ratio() -> None:
+    store = FakeStore((_statement(),), (_gst(),))
+
+    def broken(metric: Metric) -> None:
+        raise sqlite3.OperationalError("database is locked")
+
+    failing = replace(store)
+    failing.write_metric = broken  # type: ignore[method-assign]
+    out = _round(failing)
+    assert out.status is AgentStatus.FAILED
+    assert [(e.code, e.retryable) for e in out.errors] == [("STORE_WRITE", True)]
+    assert failing.metrics == {} and out.metrics == () and out.findings == ()
+    retry = _round(store)  # the retry writes the same ids, now with the ratio last
+    assert (
+        retry.status is AgentStatus.INCONCLUSIVE and store.calls[-1] == "metric:BANK_TO_GST_RATIO"
+    )
+
+
+def test_t_fra_33_every_finding_is_contract_valid_and_cites_transactions() -> None:
+    bundle, _ = build_scenario_b(1, include_related_statements=True)
+    for built in (
+        agent.plan(_inputs(), "CASE-HAND-01", 1),
+        agent.plan(
+            agent.CaseInputs(tuple(bundle.bank_statements), (), frozenset()), bundle.case_id, 1
+        ),
+    ):
+        for finding in built.findings:
+            assert Finding.model_validate_json(finding.model_dump_json()) == finding
+            if finding.basis is FactBasis.RISK_INDICATOR:
+                assert any(parse_ev_id(e).kind == "T" for e in finding.ev_ids), finding.code
+            assert finding.agent is ME and finding.run_no == 1
+
+
+def test_t_fra_34_finding_ids_are_deterministic_and_input_order_free() -> None:
+    first = agent.plan(_inputs(), "CASE-HAND-01", 1)
+    rows = tuple(reversed(ROUND_TRIP_ROWS))
+    statement = _statement().model_copy(update={"transactions": rows})
+    again = agent.plan(agent.CaseInputs((statement,), (_gst(),), frozenset()), "CASE-HAND-01", 1)
+    assert again == first
+    assert len({f.finding_id for f in first.findings}) == len(first.findings)
+
+
+def test_t_fra_35_a_failing_fraud_agent_fails_the_run_never_a_silent_pass(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom(*_args: object, **_kwargs: object) -> object:
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(agent, "search_cycles", boom)
+    clock = GraphClock()
+    bundle, _ = build_scenario_b(1, include_related_statements=True)
+    case_id = seed_case_from_bundle(conn, clock, bundle)
+    lifecycle.start_run(conn, clock, case_id, request_id="req-1")
+    state = graph.run_once(
+        conn, clock, case_id=case_id, run_no=1, run_id=f"RUN-{case_id}-0001", correlation_id="c"
+    )
+    assert state.status is CaseStatus.AGENT_FAILED
+    assert _fraud(conn, case_id) == []  # nothing half-written
+    codes = [o.code for o in objections_repo.list_objections(conn, case_id, 1)]
+    assert "AGENT_FAILED" in codes

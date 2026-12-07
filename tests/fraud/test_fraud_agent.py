@@ -1,12 +1,13 @@
-"""Fraud agent stub through the real store (T-FRA-01..15). In-memory SQLite, StoreCaseReader
-and StoreAgentWriter, as in docs/architecture/agent_harness.md. The Fraud stub never raises,
-never uses ctx.llm and writes no finding (no detector yet: W2-SW-05 to W2-SW-07).
+"""Fraud agent through the real store (T-FRA-01..16). In-memory SQLite, StoreCaseReader and
+StoreAgentWriter, as in docs/architecture/agent_harness.md. The agent never raises and never uses
+ctx.llm. Written as stub tests in W2-SW-04; since W2-SW-07 the agent is real (``IS_STUB = False``):
+the detectors and their findings are tested in ``test_fraud_findings.py``.
 
 Since W2-SW-04 it writes the run's one RANGE ``BANK_TO_GST_RATIO``. The invariant "the ratio
 marks a finished Fraud run" (recon_design.md 8.1) is tested here: one ratio per completed run in
 any status (T-FRA-01, -05, -07, -08, -09), written last (T-FRA-12), the same id on a replay
-(T-FRA-07), and none on a failed run (T-FRA-02, -02b, -06, -12, -13, -14). A re-check round is
-a replay for the stub (the message path is R-SW-04); W2-SW-07 repeats the test with real rounds.
+(T-FRA-07), and none on a failed run (T-FRA-02, -02b, -06, -12, -13, -14). Re-check rounds are
+tested in ``test_fraud_findings.py``.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from __future__ import annotations
 import ast
 import sqlite3
 from collections.abc import Iterator
+from contextlib import closing
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -31,7 +33,7 @@ from saakshya.agents.cash_flow import agent as cash_flow
 from saakshya.agents.fraud import agent
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, Budget
 from saakshya.contracts.audit import AuditAction
-from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus
+from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus, Severity
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.parsed import GstReturn
 from saakshya.contracts.ports import AgentFn
@@ -113,18 +115,34 @@ def replaced_events(conn: sqlite3.Connection) -> int:
 # ------------------------------------------------------------------------------ completed runs
 
 
-def test_t_fra_01_stub_output_is_contract_valid_and_honest(conn: sqlite3.Connection) -> None:
+def test_t_fra_01_output_is_contract_valid_and_honest(conn: sqlite3.Connection) -> None:
     clock = FakeClock()
     sc.seed(
         conn, clock, statements=(sc.statement(),), gst=(sc.gst_return(),), statement_evidence=True
     )
     out = run(conn, clock)
-    assert agent.IS_STUB is True
+    assert agent.IS_STUB is False
     assert AgentOutput.model_validate_json(out.model_dump_json()) == out
     assert (out.case_id, out.run_id, out.agent) == (sc.CASE_ID, sc.RUN_ID, ME)
-    assert (out.status, out.missing, out.errors) == (AgentStatus.INCONCLUSIVE, ("AGENT_STUB",), ())
-    assert out.duration_ms == 2000  # FakeClock ticks 1 s per read: start, the write, the end
-    assert out.findings == () and out.messages == () and out.llm_calls == ()
+    # one statement holder: multi-hop money cannot be traced, so never a clean bill (section 7)
+    assert (out.status, out.missing, out.errors) == (
+        AgentStatus.INCONCLUSIVE,
+        ("MULTIHOP_NOT_ASSESSABLE",),
+        (),
+    )
+    # FakeClock ticks 1 s per read: start, two finding writes, the ratio write, the end
+    assert out.duration_ms == 4000
+    multihop, mismatch = out.findings
+    assert (multihop.code, multihop.params["accounts_in_case"]) == ("MULTIHOP_NOT_ASSESSABLE", 1)
+    # GST 1,000,000 against bank 123,457: (1,000,000 - 123,457) / 1,000,000 = 8765.43 -> 8765 bp,
+    # beyond 2 x 1000 bp tolerance -> HIGH; the bank is below GST
+    assert (mismatch.code, mismatch.severity, mismatch.params["ratio_bp"]) == (
+        "GST_BANK_MISMATCH",
+        Severity.HIGH,
+        8765,
+    )
+    assert mismatch.params["direction"] == "BANK_BELOW_GST"
+    assert out.messages == () and out.llm_calls == ()
     # one ratio over the April window: 123,457 / 1,000,000 = 0.123457 -> 0.1235 (half-even)
     (ratio,) = out.metrics
     assert (ratio.code, ratio.period.label, ratio.status, ratio.value, ratio.unit) == (
@@ -142,7 +160,10 @@ def test_t_fra_05_statement_without_gst_still_writes_the_ratio(conn: sqlite3.Con
     clock = FakeClock()
     sc.seed(conn, clock, statements=(sc.statement(),), statement_evidence=True)
     out = run(conn, clock)
-    assert (out.status, out.missing) == (AgentStatus.INCONCLUSIVE, ("GST_RETURN", "AGENT_STUB"))
+    assert (out.status, out.missing) == (
+        AgentStatus.INCONCLUSIVE,
+        ("GST_RETURN", "MULTIHOP_NOT_ASSESSABLE"),
+    )
     (ratio,) = ratios(out.metrics)
     assert (ratio.status, ratio.value, ratio.inconclusive_reason) == (
         MetricStatus.INCONCLUSIVE,
@@ -239,7 +260,7 @@ def test_t_fra_02_input_violation_fails_closed_without_raising(conn: sqlite3.Con
     # adapter's own FinanceInputError — still fail-closed, just a different code (follow-up
     # noted in docs/contracts/decisions/0.2.3-checklist.md).
     assert [(e.code, e.message, e.retryable) for e in out.errors] == [
-        ("STUB_INTERNAL", "ValidationError", True)
+        ("AGENT_INTERNAL", "ValidationError", True)
     ]
     sc.assert_nothing_written(conn, out)
 
@@ -264,7 +285,7 @@ def test_t_fra_03_nothing_uploaded(conn: sqlite3.Connection) -> None:
     out = run(conn, clock)
     assert (out.status, out.missing) == (
         AgentStatus.INCONCLUSIVE,
-        ("BANK_STATEMENT", "GST_RETURN", "AGENT_STUB"),
+        ("BANK_STATEMENT", "GST_RETURN"),
     )
     sc.assert_nothing_written(conn, out)  # no window, so no RANGE ratio (invariant point 4)
 
@@ -283,7 +304,7 @@ def test_t_fra_06_store_failure_is_reported_not_raised(conn: sqlite3.Connection)
     conn.close()  # every read now fails inside the store
     out = agent.run(ctx, sc.agent_input(ME))
     assert out.status is AgentStatus.FAILED
-    assert [(e.code, e.retryable) for e in out.errors] == [("STUB_INTERNAL", True)]
+    assert [(e.code, e.retryable) for e in out.errors] == [("AGENT_INTERNAL", True)]
     assert out.findings == () and out.metrics == ()
 
 
@@ -312,8 +333,8 @@ def _with_records() -> Any:
     """A ``plan`` that adds three other records before the ratio (as the real agent will)."""
     real = agent.plan
 
-    def planned(inputs: agent.CaseInputs, case_id: str, run_no: int) -> agent.Plan:
-        built = real(inputs, case_id, run_no)
+    def planned(inputs: agent.CaseInputs, case_id: str, run_no: int, **kw: Any) -> agent.Plan:
+        built = real(inputs, case_id, run_no, **kw)
         assert built.ratio is not None
         records = tuple(
             built.ratio.model_copy(update={"metric_id": f"MET-TEST-{k}", "code": code})
@@ -360,7 +381,7 @@ def test_t_fra_13_contract_violation_writes_nothing(
     out = run(conn, clock)
     assert out.status is AgentStatus.FAILED
     assert [(e.code, e.message, e.retryable) for e in out.errors] == [
-        ("METRIC_CONTRACT", "ValidationError", False)
+        ("RECORD_CONTRACT", "ValidationError", False)
     ]
     sc.assert_nothing_written(conn, out)
 
@@ -380,7 +401,7 @@ def test_t_fra_14_programmer_error_is_reported_not_raised(
     out = run(conn, clock)
     assert out.status is AgentStatus.FAILED
     assert [(e.code, e.message, e.retryable) for e in out.errors] == [
-        ("STUB_INTERNAL", "RuntimeError", False)
+        ("AGENT_INTERNAL", "RuntimeError", False)
     ]
     sc.assert_nothing_written(conn, out)
 
@@ -393,6 +414,10 @@ def test_t_fra_10_configuration_equals_app_yaml() -> None:
     recon = config["recon"]
     assert agent.DEFAULT_CONFIG.tolerance_bp == recon["tolerance_bp"]
     assert agent.DEFAULT_CONFIG.unit_anomaly_band_bp == recon["unit_anomaly_band_bp"]
+    assert agent.DEFAULT_CONFIG.window_dress_last_days == recon["window_dress_last_days"]
+    assert (
+        agent.DEFAULT_CONFIG.window_dress_inflow_share_bp == recon["window_dress_inflow_share_bp"]
+    )
 
 
 def test_t_fra_11_agent_imports_only_contracts_kernel_and_ports() -> None:
@@ -414,3 +439,50 @@ def test_t_fra_15_plan_is_pure() -> None:
     first = agent.plan(inputs, bundle.case_id, 1)
     assert first == agent.plan(inputs, bundle.case_id, 1)  # deterministic, no store, no clock
     assert first.metrics == (first.ratio,) and first.records == ()
+
+
+class _CountingClock:
+    """FakeClock that raises on the calls listed in ``fail_on`` (1-based) and counts calls."""
+
+    def __init__(self, fail_on: frozenset[int] = frozenset()) -> None:
+        self.inner, self.fail_on, self.calls = FakeClock(), fail_on, 0
+
+    def now(self) -> Any:
+        self.calls += 1
+        if self.calls in self.fail_on:
+            raise RuntimeError("clock")
+        return self.inner.now()
+
+
+def _clock_run(conn: sqlite3.Connection, clock: _CountingClock) -> AgentOutput:
+    sc.seed(
+        conn,
+        FakeClock(),
+        statements=(sc.statement(),),
+        gst=(sc.gst_return(),),
+        statement_evidence=True,
+    )
+    ctx = sc.context(conn, cast(FakeClock, clock), ME)
+    return agent.run(ctx, sc.agent_input(ME))
+
+
+def test_t_fra_16_a_failing_clock_never_makes_run_raise() -> None:
+    # Nikhil's follow-up to W2-SW-04: the clock reads sit inside the try
+    counting = _CountingClock()
+    with closing(connect_and_migrate(":memory:")) as conn:
+        normal = _clock_run(conn, counting)
+    assert normal.status is AgentStatus.INCONCLUSIVE and counting.calls >= 2
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_start = _clock_run(conn, _CountingClock(frozenset({1})))
+        assert at_start.status is AgentStatus.FAILED
+        assert [(e.code, e.message, e.retryable) for e in at_start.errors] == [
+            ("AGENT_INTERNAL", "RuntimeError", True)
+        ]
+        sc.assert_nothing_written(conn, at_start)
+    with closing(connect_and_migrate(":memory:")) as conn:
+        at_end = _clock_run(conn, _CountingClock(frozenset({counting.calls})))
+        assert (at_end.status, at_end.metrics, at_end.duration_ms) == (
+            AgentStatus.INCONCLUSIVE,
+            normal.metrics,
+            0,
+        )

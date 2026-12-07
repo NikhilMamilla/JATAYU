@@ -1,0 +1,585 @@
+"""Parse one rendered bank statement PDF into printed rows, stated totals and balance breaks.
+
+`parse_bank_statement` runs only in the child process. It never raises (except `MemoryError`, which
+the child reports as E-ING-002) and never corrects a number: it reads what is printed, refuses what it
+cannot read in exactly one way, and reports what does not add up (rule 4, design B1).
+
+How a page is read (header-anchored, no stored coordinates, see `profile.py`):
+1. words are grouped into lines by their top edge;
+2. the header line (a line whose words name the date, narration, balance and amount columns) gives
+   each column's anchor on that page. A page with no header of its own (a layout that prints it once)
+   keeps the anchors of the page before;
+3. on a table line, right-aligned columns (amounts, balance) take the words whose right edge is at
+   their label's right edge, plus the words directly to their left (a `Cr` suffix), and left-aligned
+   columns take the words from their label's left edge up to the next label;
+4. an opening, closing, brought-forward or carried-forward line is a marker, not a row; a line with a
+   date starts a row; a line with only narration text continues the row before it, joined with one
+   space; a row that prints `0.00` and leaves the balance as it was is an information row, skipped;
+   the repeated header, the page footer and the summary block are not rows.
+
+A value that is refused (E-ING-007, 008, 010) drops that row and records an issue (code, kind, page,
+line; never content). The rest of the document is used, and because the dropped row is missing, the
+next row breaks the running balance, so a drop can never pass silently.
+
+Two ways in: a NAMED profile (its own labels and date format; the result is returned with its breaks
+reported) and the GENERIC profile (every common label, date format inferred from the document). A
+generic result is accepted only if every row passes the balance check, otherwise it is refused
+(E-ING-004); a date order the document cannot settle is refused as E-ING-008.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from datetime import date
+from typing import Literal
+
+from saakshya.contracts import ERROR_CATALOGUE
+from saakshya.ingestion.normalize.amounts import balance_paise, parse_amount
+from saakshya.ingestion.normalize.balance import (
+    BalanceReport,
+    BalanceRow,
+    StatedTotals,
+    check_balances,
+)
+from saakshya.ingestion.normalize.dates import DATE_FORMATS, parse_date
+from saakshya.ingestion.parsers.bank.extract import (
+    CPT,
+    ExtractionError,
+    PageWords,
+    Word,
+    extract_pages,
+)
+from saakshya.ingestion.parsers.bank.profile import (
+    GENERIC,
+    KNOWN_PROFILES,
+    RIGHT_ALIGNED_ROLES,
+    ROLES,
+    BankLayoutProfile,
+)
+
+CRASH_CODE: str = ERROR_CATALOGUE["E-ING-003"].code
+UNSUPPORTED_LAYOUT_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
+NON_INR_CODE: str = ERROR_CATALOGUE["E-ING-007"].code
+AMBIGUOUS_CODE: str = ERROR_CATALOGUE["E-ING-008"].code
+FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
+
+MAX_NARRATION_CHARS = 512
+TRUNCATION_MARK = "…"
+LINE_TOLERANCE = 3 * CPT  # words whose tops differ by less than 3 pt are on one line
+EDGE_TOLERANCE = 5 * CPT  # how far a word may sit from its column's anchor
+CHAIN_GAP = 4 * CPT  # words closer than this to a right-aligned cell belong to it (`1,234.56 Cr`)
+
+_ACCOUNT = re.compile(r"^Account No : (\S+) Currency : (\S+)$")
+_PERIOD = re.compile(r"^Statement Period : (\S+) to (\S+)$")
+_SUMMARY_LINE = re.compile(r"^(.+?) : (\S+)$")
+
+DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
+DETAIL_NO_HEADER = "no table header of a known layout was found"
+DETAIL_NOT_INR = "the statement is not in Indian rupees"
+DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
+DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
+
+
+@dataclass(frozen=True, slots=True)
+class ParseIssue:
+    """A value or line that was not used. Never carries document content."""
+
+    code: str
+    kind: Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "LAYOUT", "CURRENCY"]
+    page: int
+    line: int
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedRow:
+    page: int
+    """Physical page where the row starts (1-based)."""
+    ordinal: int
+    """1-based position among the transaction rows that start on that page."""
+    txn_date: date
+    value_date: date | None
+    direction: Literal["CR", "DR"]
+    amount_paise: int
+    balance_paise: int
+    narration: str
+    ref: str | None
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedBankStatement:
+    profile_id: str
+    """The named profile's id, or `GENERIC` for the fallback."""
+    account_masked: str | None
+    period_start: date | None
+    period_end: date | None
+    opening_paise: int | None
+    """From the OPENING BALANCE row."""
+    stated: StatedTotals | None
+    """From the summary block or the closing row, whatever the document printed."""
+    rows: tuple[ParsedRow, ...]
+    issues: tuple[ParseIssue, ...]
+    balance: BalanceReport
+    info_rows: int
+    """Zero-amount information rows that left the balance as it was; skipped, not transactions."""
+    ignored_lines: int
+    """Lines that were neither a row, a header, a footer, a marker nor the summary. Text not kept."""
+
+
+@dataclass(frozen=True, slots=True)
+class ParseFailure:
+    code: str
+    detail: str
+
+
+@dataclass(frozen=True, slots=True)
+class BankParseResult:
+    statement: ParsedBankStatement | None
+    failure: ParseFailure | None
+
+
+def _failed(code: str, detail: str) -> BankParseResult:
+    return BankParseResult(None, ParseFailure(code, detail))
+
+
+# ---------------------------------------------------------------------------------------- lines
+
+
+def _lines(words: tuple[Word, ...]) -> list[list[Word]]:
+    lines: list[list[Word]] = []
+    top = 0
+    for word in sorted(words, key=lambda w: (w.top, w.x0)):
+        if lines and word.top - top < LINE_TOLERANCE:
+            lines[-1].append(word)
+        else:
+            lines.append([word])
+            top = word.top
+    return [sorted(line, key=lambda w: w.x0) for line in lines]
+
+
+def _text(line: list[Word]) -> str:
+    return " ".join(w.text for w in line)
+
+
+def _norm(text: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+@dataclass(frozen=True, slots=True)
+class _Anchor:
+    x0: int
+    x1: int
+
+
+def _header_anchors(line: list[Word], profile: BankLayoutProfile) -> dict[str, _Anchor] | None:
+    """The column anchors if `line` is a table header of `profile`, else None."""
+    found: dict[str, _Anchor] = {}
+    i = 0
+    while i < len(line):
+        for span in (3, 2, 1):
+            if i + span > len(line):
+                continue
+            key = _norm("".join(w.text for w in line[i : i + span]))
+            role = next(
+                (r for r in ROLES if r not in found and key in profile.synonyms.get(r, ())), None
+            )
+            if role is not None:
+                found[role] = _Anchor(line[i].x0, line[i + span - 1].x1)
+                i += span
+                break
+        else:
+            i += 1
+    has_amounts = {"debit", "credit"} <= found.keys() or "amount" in found
+    if not ({"date", "narration", "balance"} <= found.keys() and has_amounts):
+        return None
+    return found
+
+
+def _cells(line: list[Word], anchors: dict[str, _Anchor]) -> dict[str, str] | None:
+    """Text per column, or None if some word belongs to no column."""
+    claimed: dict[int, str] = {}
+    by_right_edge = sorted(range(len(line)), key=lambda i: -line[i].x1)
+    for role in sorted(
+        (r for r in anchors if r in RIGHT_ALIGNED_ROLES), key=lambda r: -anchors[r].x1
+    ):
+        start = next(
+            (
+                i
+                for i in by_right_edge
+                if i not in claimed and abs(line[i].x1 - anchors[role].x1) <= EDGE_TOLERANCE
+            ),
+            None,
+        )
+        if start is None:
+            continue
+        claimed[start] = role
+        left = line[start].x0
+        grew = True
+        while grew:  # words directly to the left of the cell belong to it
+            grew = False
+            for i in by_right_edge:
+                if i not in claimed and left - CHAIN_GAP <= line[i].x1 <= left + CPT:
+                    claimed[i] = role
+                    left = min(left, line[i].x0)
+                    grew = True
+    starts = sorted(a.x0 for a in anchors.values())
+    left_roles = sorted((anchors[r].x0, r) for r in anchors if r not in RIGHT_ALIGNED_ROLES)
+    parts: dict[str, list[str]] = {}
+    for i, word in enumerate(line):
+        assigned = claimed.get(i)
+        if assigned is None:
+            for x0, candidate in reversed(left_roles):
+                if word.x0 >= x0 - EDGE_TOLERANCE:
+                    following = next((s for s in starts if s > x0), None)
+                    if following is None or word.x0 < following - EDGE_TOLERANCE:
+                        assigned = candidate
+                    break
+        if assigned is None:
+            return None
+        parts.setdefault(assigned, []).append(word.text)
+    return {role: " ".join(texts) for role, texts in parts.items()}
+
+
+# ---------------------------------------------------------------------------------------- scan
+
+
+@dataclass(slots=True)
+class _Scan:
+    records: list[tuple[str, int, int, object]] = field(default_factory=list)
+    """(kind, page, line, payload): kind is info, cells, summary_title or summary."""
+    saw_header: bool = False
+    ignored: int = 0
+
+
+def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
+    scan = _Scan()
+    footer = re.compile(profile.footer_pattern, re.IGNORECASE)
+    anchors: dict[str, _Anchor] | None = None
+    in_summary = False
+    for page in pages:
+        lines = _lines(page.words)
+        before_header = any(_header_anchors(line, profile) for line in lines)
+        for index, line in enumerate(lines, start=1):
+            text = _text(line)
+            if footer.match(text):
+                continue
+            if before_header:
+                found = _header_anchors(line, profile)
+                if found is None:
+                    scan.records.append(("info", page.number, index, text))
+                    continue
+                anchors, scan.saw_header, before_header = found, True, False
+                continue
+            if anchors is None:
+                scan.ignored += 1
+            elif text == profile.summary_title:
+                in_summary = True
+                scan.records.append(("summary_title", page.number, index, text))
+            elif in_summary:
+                scan.records.append(("summary", page.number, index, text))
+            else:
+                cells = _cells(line, anchors)
+                if cells is None:
+                    scan.ignored += 1
+                else:
+                    scan.records.append(("cells", page.number, index, cells))
+    return scan
+
+
+# ---------------------------------------------------------------------------------------- build
+
+
+@dataclass(slots=True)
+class _OpenRow:
+    page: int
+    line: int
+    ordinal: int
+    txn_date: date
+    value_date: date | None
+    direction: Literal["CR", "DR"]
+    amount_paise: int
+    balance_paise: int
+    narration: str
+    ref: str | None
+
+
+def _marker(cells: dict[str, str], profile: BankLayoutProfile) -> str | None:
+    text = " ".join(cells.get("narration", "").split())
+    for kind, pattern in (
+        ("opening", profile.opening_pattern),
+        ("closing", profile.closing_pattern),
+        ("bf", profile.brought_forward_pattern),
+        ("cf", profile.carried_forward_pattern),
+    ):
+        if re.match(pattern, text, re.IGNORECASE):
+            return kind
+    return None
+
+
+class _Builder:
+    def __init__(self, profile: BankLayoutProfile, date_format: str) -> None:
+        self.profile = profile
+        self.date_format = date_format
+        self.rows: list[ParsedRow] = []
+        self.issues: list[ParseIssue] = []
+        self.ignored = 0
+        self.info_rows = 0
+        self.account: str | None = None
+        self.period: tuple[date, date] | None = None
+        self.currency_ok = True
+        self.opening: int | None = None
+        self.last_balance: int | None = None
+        self.stated: dict[str, int] = {}
+        self.open_row: _OpenRow | None = None
+        self.open_row_dropped = False
+        self.per_page: dict[int, int] = {}
+
+    def issue(self, code: str, kind: str, page: int, line: int) -> None:
+        self.issues.append(ParseIssue(code, kind, page, line))  # type: ignore[arg-type]
+
+    def header_info(self, text: str) -> None:
+        account = _ACCOUNT.match(text)
+        period = _PERIOD.match(text)
+        if account:
+            self.account = account.group(1)
+            if account.group(2).upper() != "INR":
+                self.currency_ok = False
+        elif period:
+            start = parse_date(period.group(1), self.date_format)
+            end = parse_date(period.group(2), self.date_format)
+            if start.value is not None and end.value is not None:
+                self.period = (start.value, end.value)
+        else:
+            self.ignored += 1
+
+    def flush(self) -> None:
+        row, self.open_row = self.open_row, None
+        if row is None:
+            return
+        narration = row.narration
+        if len(narration) > MAX_NARRATION_CHARS:
+            narration = narration[: MAX_NARRATION_CHARS - 1] + TRUNCATION_MARK
+            self.issue(FIELD_INVALID_CODE, "NARRATION", row.page, row.line)
+        self.rows.append(
+            ParsedRow(
+                page=row.page,
+                ordinal=row.ordinal,
+                txn_date=row.txn_date,
+                value_date=row.value_date,
+                direction=row.direction,
+                amount_paise=row.amount_paise,
+                balance_paise=row.balance_paise,
+                narration=narration,
+                ref=row.ref,
+            )
+        )
+
+    def marker_row(self, kind: str, cells: dict[str, str], page: int, line: int) -> None:
+        if kind in ("bf", "cf"):
+            # Page bookkeeping, not data. It must NOT end the open row: a row split across a page
+            # break prints its continuation after the C/F and B/F lines (spike S4, design B16).
+            return
+        self.flush()
+        self.open_row_dropped = True  # an opening or closing line takes no continuation
+        balance = parse_amount(cells.get("balance", ""))
+        if balance.value is None:
+            self.issue(balance.error_code or FIELD_INVALID_CODE, "BALANCE", page, line)
+        elif kind == "opening":
+            self.opening = balance_paise(balance.value)
+            self.last_balance = self.opening
+        else:
+            self.stated["closing"] = balance_paise(balance.value)
+
+    def _direction_and_amount(
+        self, cells: dict[str, str]
+    ) -> tuple[Literal["CR", "DR"], int] | tuple[None, str]:
+        """(direction, paise) or (None, error code)."""
+        if "debit" in cells or "credit" in cells:
+            if ("debit" in cells) == ("credit" in cells):
+                return None, FIELD_INVALID_CODE  # none or both: no single direction
+            text = cells.get("debit") or cells.get("credit", "")
+            direction: Literal["CR", "DR"] = "DR" if "debit" in cells else "CR"
+        else:
+            text = cells.get("amount", "")
+            marker = _norm(cells.get("drcr", ""))
+            direction_or_none = {"dr": "DR", "cr": "CR"}.get(marker)
+            parsed = parse_amount(text)
+            if direction_or_none is None and parsed.value is not None:
+                direction_or_none = {"DR": "DR", "CR": "CR"}.get(parsed.value.sign_marker)
+            if direction_or_none is None:
+                return None, FIELD_INVALID_CODE  # a Dr/Cr marker is required (design B11)
+            direction = direction_or_none  # type: ignore[assignment]
+        amount = parse_amount(text)
+        if amount.value is None:
+            return None, amount.error_code or FIELD_INVALID_CODE
+        return direction, amount.value.magnitude_paise
+
+    def start_row(self, cells: dict[str, str], page: int, line: int) -> None:
+        self.flush()
+        self.open_row_dropped = True
+        txn_date = parse_date(cells["date"], self.date_format)
+        if txn_date.value is None:
+            self.issue(txn_date.error_code or FIELD_INVALID_CODE, "DATE", page, line)
+            return
+        value_date = None
+        if "value_date" in cells:
+            parsed = parse_date(cells["value_date"], self.date_format)
+            if parsed.value is None:
+                self.issue(parsed.error_code or FIELD_INVALID_CODE, "DATE", page, line)
+                return
+            value_date = parsed.value
+        balance = parse_amount(cells.get("balance", ""))
+        if balance.value is None:
+            self.issue(balance.error_code or FIELD_INVALID_CODE, "BALANCE", page, line)
+            return
+        direction, amount = self._direction_and_amount(cells)
+        if direction is None:
+            self.issue(str(amount), "AMOUNT", page, line)
+            return
+        assert isinstance(amount, int)
+        printed_balance = balance_paise(balance.value)
+        if amount == 0:
+            if printed_balance == self.last_balance:
+                self.info_rows += 1  # printed information, not a transaction
+            else:
+                self.issue(FIELD_INVALID_CODE, "AMOUNT", page, line)
+            return
+        self.open_row_dropped = False
+        self.per_page[page] = self.per_page.get(page, 0) + 1
+        self.last_balance = printed_balance
+        self.open_row = _OpenRow(
+            page=page,
+            line=line,
+            ordinal=self.per_page[page],
+            txn_date=txn_date.value,
+            value_date=value_date,
+            direction=direction,
+            amount_paise=amount,
+            balance_paise=printed_balance,
+            narration=cells.get("narration", ""),
+            ref=cells.get("ref"),
+        )
+
+    def continuation(self, text: str) -> None:
+        assert self.open_row is not None
+        self.open_row.narration = f"{self.open_row.narration} {text}".strip()
+
+    def summary_line(self, text: str) -> None:
+        match = _SUMMARY_LINE.match(text)
+        field_name = next(
+            (f for label, f in self.profile.summary_labels if match and match.group(1) == label),
+            None,
+        )
+        amount = parse_amount(match.group(2)) if match and field_name else None
+        if amount is None or amount.value is None or field_name is None:
+            self.ignored += 1
+            return
+        self.stated[field_name] = balance_paise(amount.value)
+
+
+def _infer_date_format(scan: _Scan, profile: BankLayoutProfile) -> str | None:
+    """The one format that reads every date in the document, else None (none fit, or more than one
+    fits). The dates are the table's and the statement period's (design B3)."""
+    texts: list[str] = []
+    for kind, _page, _line, payload in scan.records:
+        if kind == "cells" and isinstance(payload, dict) and _marker(payload, profile) is None:
+            texts += [payload[k] for k in ("date", "value_date") if k in payload]
+        elif kind == "info" and (period := _PERIOD.match(str(payload))):
+            texts += [
+                period.group(1),
+                period.group(2),
+            ]  # the printed period can settle the order too
+    fits = [f for f in DATE_FORMATS if all(parse_date(t, f).ok for t in texts)]
+    if not texts:
+        return next(iter(DATE_FORMATS))
+    return fits[0] if len(fits) == 1 else None
+
+
+def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
+    date_format = profile.date_format or _infer_date_format(scan, profile)
+    if date_format is None:
+        return _failed(AMBIGUOUS_CODE, DETAIL_DATE_AMBIGUOUS)
+    builder = _Builder(profile, date_format)
+    builder.ignored = scan.ignored
+    for kind, page, line, payload in scan.records:
+        if kind == "info":
+            builder.header_info(str(payload))
+        elif kind == "summary_title":
+            builder.flush()
+        elif kind == "summary":
+            builder.summary_line(str(payload))
+        else:
+            cells = payload
+            assert isinstance(cells, dict)
+            marker = _marker(cells, profile)
+            if marker is not None:
+                builder.marker_row(marker, cells, page, line)
+            elif "date" in cells:
+                builder.start_row(cells, page, line)
+            elif set(cells) == {"narration"} and builder.open_row is not None:
+                builder.continuation(cells["narration"])
+            elif set(cells) == {"narration"} and builder.open_row_dropped:
+                continue  # the continuation of a dropped row is dropped with it
+            else:
+                builder.ignored += 1
+    builder.flush()
+    if not builder.currency_ok:
+        return _failed(NON_INR_CODE, DETAIL_NOT_INR)
+
+    stated = builder.stated
+    totals = (
+        StatedTotals(
+            stated.get("opening"),
+            stated.get("debits"),
+            stated.get("credits"),
+            stated.get("closing"),
+        )
+        if stated
+        else None
+    )
+    rows = tuple(builder.rows)
+    report = check_balances(
+        builder.opening,
+        [BalanceRow(r.direction, r.amount_paise, r.balance_paise) for r in rows],
+        totals,
+    )
+    statement = ParsedBankStatement(
+        profile_id=profile.profile_id,
+        account_masked=builder.account,
+        period_start=builder.period[0] if builder.period else None,
+        period_end=builder.period[1] if builder.period else None,
+        opening_paise=builder.opening,
+        stated=totals,
+        rows=rows,
+        issues=tuple(builder.issues),
+        balance=report,
+        info_rows=builder.info_rows,
+        ignored_lines=builder.ignored,
+    )
+    if profile.is_generic and not (rows and not statement.issues and report.clean):
+        return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NOT_ALL_BALANCE)
+    return BankParseResult(statement, None)
+
+
+def parse_bank_statement(
+    data: bytes,
+    profile: BankLayoutProfile | None = None,
+    *,
+    max_pages: int = 300,
+) -> BankParseResult:
+    """Parse `data`. With no profile given, the known profiles are tried in order, then GENERIC.
+    Returns a statement or a failure, never raises."""
+    try:
+        pages = extract_pages(data, max_pages=max_pages)
+    except ExtractionError:
+        return _failed(CRASH_CODE, DETAIL_UNREADABLE)
+    except MemoryError:
+        raise
+    except Exception:  # pragma: no cover  (extract_pages converts everything it can)
+        return _failed(CRASH_CODE, DETAIL_UNREADABLE)
+
+    for candidate in [profile] if profile is not None else [*KNOWN_PROFILES, GENERIC]:
+        scan = _scan(pages, candidate)
+        if scan.saw_header:
+            return _build(scan, candidate)
+    return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NO_HEADER)
