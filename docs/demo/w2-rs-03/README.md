@@ -17,4 +17,4 @@ This is the acceptance run of the decision screen in a real browser. It used hea
 **What is not shown here:**
 - The cases are DEV ONLY in-memory data, not the real store or the real worker (that is W2-RS-05).
 - The B refusal is not pressed through the screen, because the screen offers no Approve button for B.
-- Known cosmetic gap: after the C reload, the page header still says "version 4" while the packet and the binding values say 5.
+- The page header now follows the reloaded case version as well (vitest T-UI-34); this was a cosmetic gap seen in the first run and fixed before these screenshots were taken.

@@ -201,6 +201,7 @@ try {
     Click-Button "Approve for sanction"
     Wait-Js "$(Text-Has 'E-DEC-001')" "C: stale screen refused with E-DEC-001"
     Wait-Js "$(Text-Has 'The case changed after you opened it')" "C: packet reloaded, changes listed"
+    Assert-Js "[...document.querySelectorAll('p')].some(p => p.innerText.trim().endsWith('version 5'))" "C: the page header line ends with the reloaded 'version 5'"
     Save-Shot "C3-stale-refused-E-DEC-001"
     Write-Log ("  text " + (Invoke-Js "document.querySelector('[role=alert]') ? document.querySelector('[role=alert]').innerText.replace(/\s+/g,' ') : ''"))
     $reviewed = Invoke-Js "(() => { const b = [...document.querySelectorAll('button')].find(x => x.textContent.startsWith('I have reviewed version')); return b ? b.textContent.trim() : ''; })()"
