@@ -12,6 +12,7 @@ PACKAGES = [
     "saakshya.ingestion",
     "saakshya.ingestion.upload",
     "saakshya.ingestion.validate",
+    "saakshya.ingestion.child",
     "saakshya.ingestion.classify",
     "saakshya.ingestion.parsers",
     "saakshya.ingestion.parsers.bank",
