@@ -7,6 +7,7 @@ The build stops on an untagged bullet, a missing speaker or sources line, or a s
 **Status: DRAFT v0.2.** Facts come from `BOARD.md`, the status files, GitHub PR states and `make check` on
 `integration` at `25d73c7` (Mon 7 Dec 2026, evening).
 - v0.2 follows Nikhil's review of #124: #80, #81, #84, #99, #107, #116 and #120 are merged.
+- Slide 06: the demo clip exists since Mon 7 Dec (`docs/demo/w2-rs-06/`, browser run on integration `f07742f`).
 - It is refreshed on Fri 11 Dec from the 16:00 status blocks, with every number re-measured on the integration tip. The draft goes to Nikhil by 16:00.
 - Each owner confirms their slide.
 - Speakers are a proposal; Nikhil decides.
@@ -71,7 +72,7 @@ Notes: This is the one proof. Walk the three flows: A approved; B cannot be appr
 - WORKING: A approved. B: no Approve button, hard rule POL-NO-CRITICAL-FRAUD shown; a direct approve gets E-DEC-002
 - WORKING: C: approval on an old version refused with what changed; an answer needs a written reason (E-DEC-007)
 - STUB: Runs on the dev demo data, not yet on a case the real worker finished (W2-RS-05, #121, Tue 15 Dec)
-- PLANNED: Demo clip of the same three flows, recorded Fri 11 Dec
+- WORKING: Demo clip: the same three flows, 50 s, frame by frame from a real browser run (docs/demo/w2-rs-06/)
 
 ## 07 — INGESTION | Bank statements read from the PDF and checked by the balance
 Speaker: Hansika
