@@ -443,3 +443,34 @@ Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, "already applied" 
 Requests: R-SW-10 and R-SW-11 still open.
 Risks: this PR and #127/#128 each add a block at the end of this file, so whichever merges second needs one merge of `integration` (status file only).
 Not verified: a second re-route through the real graph (the real Fraud agent sends one request on the planted case; the replace path is proven through the store, T-CFA-21).
+
+### Sathwik, Mon 7 Dec 2026 19:17 IST (W2-SW-12 closing check after #99 merged; board cells)
+#99 merged (17:39 IST), so the generator exception has lapsed. Closing check on `integration` dc2b485 (CI green), seed 1, through the generator's own builders (`GENERATOR_VERSION` 0.2.0). Real output:
+
+| Item | A | C | B, B-single |
+|---|---|---|---|
+| 1. Bureau kind, `history_months` | `COMMERCIAL`, 60 | `COMMERCIAL`, 60 | no bureau report (by design) |
+| 2. Application F evidence: name, PAN, GSTIN, commencement | r003, r006, r005, r004; all four in the evidence list | the same | no application |
+| 3. Udyam | `UDYAM-TS-00-0000001`, portal format yes | the same | no Udyam record |
+| 4. GSTIN | state 36; embedded PAN valid, holder letter C, equal to the application PAN; checksum valid: **False** (invalid on purpose) | the same | no GSTIN |
+| 5. F id for `current_maturities_ltd_paise` | `ev:DE4FD6:F:p001:r005`, in the evidence list; `DSCR` OK 3.3333 citing **4** ids | `ev:F05C81:F:p001:r005`; `DSCR` OK 3.3333, 4 ids | no financial statements; `DSCR` INCONCLUSIVE `NO_FINANCIALS` |
+
+- B and B-single are not a gap: before #99 (`60d233a`) and after (`dc2b485`) both scenarios have only bank statements (B 3, B-single 1) and the same evidence count (27 and 9). A and C gained exactly 7 evidence rows each (43 to 50, 44 to 51).
+- Dry run on `integration`: mismatches 0.
+- Hold-out seeds 1000 to 1019: not generated (seed 1 only).
+
+Board cells updated in this PR (all three rows merged): W2-SW-12 DONE (#99), W2-SW-08 DONE (#127), W2-SW-03 rest DONE (#129).
+
+Nikhil's list, where each item stands:
+1. #107 review: done (approved after the fix; merged).
+2. CCR-006 (#111): confirmed at 13:27 (formulas match R-SK-02, three value-rule corrections); still open, so CFADS is not built.
+3. #99: merged without needing my merge of `integration`.
+4. W2-SW-12 closing check: this block.
+5. T-FRA-21 and the real loop: the 16:28 block. T-FRA-21 is still a strict xfail and I do not edit it; G2b is Tue 15 Dec 18:00.
+6. W2-SW-10 (#116), W2-SW-08 (#127) merged; W2-SW-11 is CUT to Week 3 on the board, so not open; W3-SW-02 waits for Wed 16 Dec, W3-SW-01 for Hansika's parser guide (Tue 15 Dec); W2-SW-09 not built.
+
+In progress: none.
+Blocked: CFADS on CCR-006 (#111) merging.
+Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, the "already applied" set, recon 8.6), with Nikhil's nit on `window_dressing.py` line 119.
+Requests: R-SW-10 (Saket) and R-SW-11 (Nikhil) still open.
+Not verified: the five items on development seeds 2 to 20 (seed 1 only).
