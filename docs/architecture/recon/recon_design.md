@@ -1,5 +1,5 @@
 # kernel/recon and Fraud agent design note
-Owner: Sathwik. Status: **FINAL v1.1 (2 Dec 2026)**: v1.0 of 1 Dec aligned with contracts v0.2.2 and the CCR-003 decisions (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A). Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
+Owner: Sathwik. Status: **FINAL v1.1 (2 Dec 2026)**: v1.0 of 1 Dec aligned with contracts v0.2.2 and the CCR-003 decisions (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A). Code for the detectors is Week 2. **As built (6 Dec 2026, W2-SW-04):** the GST vs bank core of 8.1 is `kernel/recon/gst_bank.py` (see "GST vs bank: as built" at the end of 8.1); the Fraud agent, still `IS_STUB = True`, writes only the RANGE ratio. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
 Decisions applied: ISSUE-1 accepted (A1: up to 6 statements per case, `MULTIHOP_NOT_ASSESSABLE` with one account); ISSUE-2 accepted (A2: `recon.tolerance_bp: 1000` is the single tolerance); one RANGE `BANK_TO_GST_RATIO` per run over the whole applicant statement window (A5, A6); units `BPS` and `MONTHS` (A5, E8); `ingestion.max_statements_per_case: 6` and `ingestion.max_txns_per_statement: 20000` (C1).
 Sources: architecture v0.3 (sections 7, 9 items 4-7), CCR-003 (ISSUE-1, ISSUE-2, items 4, 6, 8, 10, 11), finance design note, spikes F2 and F5.
 Parameters in `backticks` are `app.yaml` keys (CCR-003 item 11, accepted in decisions A11 and now present in `config/app.yaml`); their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
@@ -53,6 +53,29 @@ Each GST period inside the bank coverage without a filed return -> `MISSING_FILI
 ### Output
 Kernel type `ReconResult(pair, period: Period, left_paise, right_paise, diff_bp, status, direction, ev_ids)` (`Period` is the contract type); one finding per OUTSIDE result (after unit-anomaly suppression).
 Ratio metrics (decisions A5, A6): exactly **one `BANK_TO_GST_RATIO` with period kind RANGE per run**, written by the Fraud agent (`agent == FRAUD`), whose `Period` is the whole applicant statement window; this is the value the Credit-Risk scorecard reads. The value is taken over the aligned months inside that window; status `PARTIAL` when any month of the window has no aligned GST period. A second RANGE candidate in one run is refused by the scorecard (never first-wins). Per-month or per-quarter ratios may be written as well, each with its own `Period`; the scorecard ignores them. Guarded by T-A69-01 (`tests/cash_flow/test_a6_a9_one_metric_per_run.py`). A ratio whose GST side is 0 is `INCONCLUSIVE` with `inconclusive_reason = ZERO_DENOMINATOR` and `value = None` (never 0); with no aligned window it is `INCONCLUSIVE` with `INSUFFICIENT_PERIOD`. Shares and differences travel in unit `BPS` (never `PERCENT_BP`); a number of months in unit `MONTHS` (never `COUNT`).
+
+**Invariant "the ratio marks a finished Fraud run" (added 6 Dec 2026 at Nikhil's request; Rishith's decision screen reads "the RANGE `BANK_TO_GST_RATIO` exists, in any status" as "Fraud finished").**
+1. Every Fraud run that completes writes exactly one RANGE `BANK_TO_GST_RATIO` over the applicant statement window, in whatever status the data gives: OK; PARTIAL; INCONCLUSIVE with `INSUFFICIENT_PERIOD` when there is no GST return or no aligned month (scenario B today); INCONCLUSIVE with `ZERO_DENOMINATOR` when the GST side is 0. It is also written when `UNIT_ANOMALY` suppresses the mismatch finding, when the cycle search is truncated, and when `MULTIHOP_NOT_ASSESSABLE` is raised.
+2. It is written **last** in the run's batch. All of the run's findings and metrics are built in memory first, and the ratio is written only after every other record has been written. So its presence means the rest of the run is stored too: a write that fails partway leaves no ratio.
+3. A re-check round writes the same metric id (deterministic id), so the ratio is present from the first completed round on. It does not say whether a later round is still pending; the graph's own state says that.
+4. It is **not** written when the run fails (input violation, contract violation, store error): status FAILED, case to `AGENT_FAILED`, never to the human gate. It is also not written when the case has no applicant bank statement, because a RANGE metric needs the window as its period and no period is invented. The run is then `inconclusive` with `missing = BANK_STATEMENT`. **Not verified:** whether such a case can reach the decision screen (Intake's `NEEDS_DOCS` should stop it first); until that is checked, the decision screen should not read "no ratio" alone as "Fraud still running".
+5. Tests (W2-SW-04 for the stub-era writer, W2-SW-07 for the real agent): every scenario (A, B, B-single, C) plus no GST, GST side 0, unit anomaly and a re-check round each give exactly one RANGE ratio; a writer that fails after N records leaves no ratio; a failed run leaves no ratio.
+
+### GST vs bank: as built (6 Dec 2026, W2-SW-04)
+`kernel/recon/gst_bank.py`; tests `tests/recon/test_gst_bank.py` (T-REC-01..08, T-ALN-01..10, P-REC-01..02, 100 % line and branch). Where the code is more precise than the text above:
+- **Which returns.** Only GSTR-3B (GSTR-1 is the `GST_1_3B` pair, later). Only FILED returns are compared. NOT_FILED gives `MISSING_FILING`, UNKNOWN gives `FILING_STATUS_UNKNOWN`, and nothing is guessed.
+- **Alignment.** A return is compared when its period is whole calendar months and every one of those months is a full bank month. This covers monthly and quarterly returns, and also a return filed as one FY summary (scenario A's single GSTR-3B), which is compared against the twelve bank months it spans. A return that only partly overlaps the full bank months gives `NO_ALIGNED_WINDOW`. It is never pro-rated.
+- **Duplicates.** Identical copies of a return count once. Two different returns covering the same month both give `DUPLICATE_PERIOD`, and neither is compared (never first-wins).
+- **Who reports what (board 7.1 (1)).**
+  - A full bank month without a return inside the span of the uploaded returns is `PERIOD_GAP`. It is Intake's to report, not ours.
+  - Such a month outside that span is `MISSING_FILING` (Fraud's finding), grouped by FY quarter when every uploaded return is quarterly.
+  - No GSTR-3B at all gives one `MISSING_FILING` over the full bank months.
+- **Invoice value.** It is the sum of the eight parts in `INVOICE_PARTS`. Parts that are absent are listed, never assumed, and each part's field evidence id is cited.
+- **The RANGE ratio.**
+  - Value: bank business credits over the invoice value across all aligned months, quantised to 4 dp.
+  - Status: PARTIAL if any month of the applicant window is not aligned, including a partial first or last month.
+  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B and B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`.
+- **Not yet written as findings.** The kernel returns windows, gaps and missing filings. The Fraud stub writes only the ratio; `GST_BANK_MISMATCH` and `MISSING_FILING` findings come with the real agent (W2-SW-07).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
 Implemented in `kernel/finance/narration.py` (rules v1, 1 Dec 2026): normalisation, CASH_DEPOSIT, REVERSAL, LOAN_DISBURSAL, INTEREST_CREDIT, each with positive, negative and false-friend tests (`test_narration.py`: CASHEW TRADERS, CASHFREE, CDMA, REVENUE, REVATHI, INTERESTING, PRINT PD; Cyrillic and full-width look-alikes; NUL, newline and zero-width tricks; 100,000-character input).
@@ -126,7 +149,7 @@ Decision from spike F2: **own bounded DFS** (networkx only as a test oracle).
 - Candidate cycles of length 2 to `graph.cycle_max_len` (5); 6 on the deep check (`graph.cycle_max_len_deep`).
 - Algorithm (F2): for each start node in sorted order, depth-first over sorted neighbours that sort after the start and are not on the path; report when an edge returns to the start. Each cycle is found once, rooted at its smallest node; the order is independent of insertion order.
 - Week-2 optimisation: search only inside strongly connected components of size >= 2 (computed deterministically, Tarjan with sorted adjacency).
-- **Budgets:** `recon.cycle_max_ops` (2,000,000 edge examinations) and `recon.cycle_max_cycles` (10,000). When hit, the cycles found so far are returned with `truncated=True` and a `CYCLE_SEARCH_TRUNCATED` finding (`budget_kind` OPS or CYCLES, `reproducible=true`). The budgets are counted in operations, not seconds, so a replay on any machine gives the same result.
+- **Budgets:** `recon.cycle_max_ops` (2,000,000 edge examinations) and `recon.cycle_max_cycles` (10,000). When hit, the cycles found so far are returned with `truncated=True` and a `CYCLE_SEARCH_TRUNCATED` finding (`budget_kind` OPS or CYCLES, `reproducible=true`). The budgets are counted in operations, not seconds, so a replay on any machine gives the same result. Implementation note (W2-SW-06, 7 Dec 2026): validation (V1 to V5) has a budget of its own of the same size, one operation per transfer examined, so many transfers on one edge cannot run unbounded after the search and the cycles a truncated search found are still validated; `ops_used` reports both. Starting hops are tried in date order over every rotation of the cycle, and a kept trip uses its transfers once (`repeats` counts disjoint trips).
 - **Wall-time guard:** an optional `should_stop()` callable, supplied by the agent from its Clock and `graph.cycle_search_timeout_s` (60), polled every 1024 operations. A time-stopped result is marked `budget_kind="WALL_TIME"`, `reproducible=false`.
 
 ### Validity: when is a cycle suspicious rather than ordinary business?
@@ -139,7 +162,7 @@ A candidate cycle `P1 -> P2 -> ... -> Pk -> P1` is validated by choosing one tra
 A candidate that fails any rule is dropped (ordinary trade networks contain cycles too).
 
 ### Severity and evidence
-- MEDIUM by default; HIGH if the cycle passes through the applicant and its amount >= 1000 bp of turnover; CRITICAL if >= 2500 bp of turnover or the same cycle repeats 3 or more times. A cycle that needs a POSSIBLE party match is capped at MEDIUM.
+- **Decision Q2** (`docs/architecture/scoring/W2-RS-08_scorecard_decisions.md`, R-RS-02; confirmed by Nikhil 7 Dec 2026): a cycle over **EXACT** party keys is **CRITICAL** whatever its size or repeats, so the grade caps at E and scenario B ends BLOCKED. A cycle that needs a POSSIBLE party match is capped at **MEDIUM** (decision A4). The amount bands (HIGH from 1000 bp of turnover, CRITICAL from 2500 bp or 3 repeats) apply only to POSSIBLE matches, which the cap keeps at MEDIUM, and to other fraud signals; they never lower an EXACT cycle. (v1.1 said MEDIUM by default with these bands for every cycle; that gave scenario B HIGH, 1724 bp of the applicant's credits.)
 - `CIRCULAR_TRADING` cites the chosen transaction of every hop first, then the other transactions on the cycle's edges, up to the cap of 60; `params.cycle_party_keys` lists the nodes in cycle order.
 - Tests: T-CYC-01 planted 3-cycle across three statements found; T-CYC-02 single statement -> no search + `MULTIHOP_NOT_ASSESSABLE`; T-CYC-03 amounts 11 % apart -> dropped; T-CYC-04 91 days -> dropped; T-CYC-05 out-of-order dates -> dropped; T-CYC-06 budget hit -> truncated finding, identical on replay; T-CYC-07 oversized graph refused; P-CYC-01 any insertion order -> same cycle list; P-CYC-02 matches networkx / brute force (same set) on random small graphs.
 
@@ -149,12 +172,52 @@ A candidate that fails any rule is dropped (ordinary trade networks contain cycl
 - Graphs merge **only EXACT**. POSSIBLE links become `POSSIBLE_SAME_PARTY` findings (LOW) and may form separate "possible" cycles, capped at MEDIUM. Never merged silently.
 - Deterministic: same inputs, same scores, on every machine (difflib is pure Python; candidate pairs are compared in sorted order).
 
+### Party matching and round-tripping: as built (6 Dec 2026, W2-SW-05)
+Code: `kernel/recon/parties.py` and `kernel/recon/round_trip.py`. Tests: `tests/recon/test_parties.py` (T-PTY-01..08, P-PTY-01) and `tests/recon/test_round_trip.py` (T-REC-10..16, T-RT-01..10, P-RT-01). 100 % line and branch coverage.
+
+Where the code is more precise than 8.3 and 8.5:
+- **Matching.** Canonicalisation is F3 v2, with one addition from F3 verdict item 5: the score also compares the de-spaced names in written order, so `ravikumar@okhdfcbank` now meets `RAVI KUMAR` as POSSIBLE.
+  - Measured on the F3 corpus (synthetic, same-author): 31 of 56 same-party pairs are EXACT, and 52 of 56 are POSSIBLE or better (F3 had 51).
+  - No different-party pair is EXACT. 17 of 53 different-party pairs are POSSIBLE (F3 had 16); these are report-only and LOW.
+- **Untrusted text.** Names go through NFKC, so full-width letters match. A character outside A-Z and 0-9 (a Cyrillic look-alike, for example) stays inside its token, so it can never produce an EXACT merge. An empty canonical name never matches.
+- **Party nodes.** Two rows are the same party when they share Intake's `party_key` or have identical canonical names (union of both layers).
+  - A node's key is its smallest `party_key`, or `NAME:` + its canonical name.
+  - A row that names no counterparty belongs to no node and never pairs.
+  - POSSIBLE links are searched pairwise only up to 500 nodes. Above that, the result says `possible_searched = False`; it is never silent.
+- **Which rows can pair.**
+  - Credits: only business turnover or promoter capital. A refund (`EX_REVERSAL`), loan disbursal, interest, own transfer, returned payment or out-of-period credit never pairs.
+  - Debits: never an EMI narration, and never a transfer to the applicant's own account. A monthly supplier with nothing coming back makes no pair.
+- **Order.** EXACT parties are paired first, then each POSSIBLE link, strongest first, over the rows still unused. A POSSIBLE pair must join the two sides of the link. Its key is `left|right`, it carries `match_level = POSSIBLE` and its severity is capped at MEDIUM.
+- **Boundaries.** All are exact integer comparisons: 1000 bp amount tolerance, 30 days, 500 bp share, and HIGH at 5 pairs or 1500 bp. With zero turnover there is no share, and a party is reported by pair count only.
+- **Evidence and re-check.** Both legs of every pair are cited, largest pair first, capped at 60. The re-check set holds every paired credit of the reported parties and is never capped. The kernel only computes it; the Fraud agent writes `ROUND_TRIPPING` and `POSSIBLE_SAME_PARTY` and sends `REQUEST_RECHECK` in W2-SW-07. A test builds the contract `Finding` from the kernel output, which proves the kind-T evidence rule and the POSSIBLE cap hold.
+- **Scenarios.** The generator plants no round-trip. Scenario B's applicant pays B and is paid by C, which is a 3-party cycle (8.4, W2-SW-06), so A, B, B-single and C give no pair (T-RT-06).
+
 ## 8.6 Fraud and Cash-Flow agent flow
 - Order (D11): `intake -> cash_flow -> fraud`. Cash-Flow writes metrics; Fraud reads transactions, parsed returns, Intake's findings and Cash-Flow's metrics.
 - **Re-check loop.** When `GST_BANK` is OUTSIDE with direction `BANK_ABOVE_GST` and Fraud has flagged credits (round-trip, circular, reversal), it emits one `AgentMessage(kind=REQUEST_RECHECK, to=cash_flow, code="RECHECK_INFLOW_EXCLUDING", ev_ids=<those credits>)`. The orchestrator routes back to Cash-Flow; Cash-Flow writes `TOTAL_INFLOW_ADJ` = business credits minus exactly those ids (finance design 2.8); Fraud reruns reconciliation using the adjusted inflow. If the mismatch persists, the finding stands and cites the adjusted numbers (`params.adjusted=true`).
 - **Termination argument.** (1) The orchestrator caps re-routes at `graph.max_reroutes_to_fraud` (2). (2) Independently of the cap, Fraud only emits a new request if its exclusion set is a **strict superset** of the set already applied (read from the current `TOTAL_INFLOW_ADJ` metric). Exclusion sets are subsets of the case's finite set of credits and strictly grow, so the loop cannot run more than (number of credits) times even without the cap; with the cap, at most 2 times. Test T-LOOP-01 runs the agents with a fake orchestrator for 10 rounds and asserts at most 2 re-check messages, and that a repeated identical request is never emitted.
 - Both agents are idempotent (deterministic ids; a replay writes nothing new), report `status` honestly (`ok`, `inconclusive`, `failed`), and never raise through `run`: exceptions become `AgentError`s.
 - LLM: none needed. The optional plain-language explanation of a finding is **skipped in Week 2** (default answer to question 4 of the brief); if added later, numbers come only from placeholders and no finding depends on it.
+
+### W2-SW-07 implementation notes (7 Dec 2026)
+The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it makes that this note did not fix before:
+- **Write order:** messages, then the `SUPERSEDED` versions of withdrawn findings, then findings, and last the RANGE `BANK_TO_GST_RATIO`. A write failing half-way leaves no ratio, and the retry writes the same ids.
+- **Severities not given above:**
+  - `MISSING_FILING`: MEDIUM.
+  - `UNIT_ANOMALY`: LOW (a data slip, and the mismatch is suppressed).
+  - `POSSIBLE_SAME_PARTY`: LOW.
+  - `MULTIHOP_NOT_ASSESSABLE` and `CYCLE_SEARCH_TRUNCATED`: MEDIUM, basis MISSING. Both also go into the output's `missing`, so the run is INCONCLUSIVE, never a clean bill.
+- **`GST_BANK_MISMATCH` params:**
+  - `params.ratio_bp` is the measured gap `diff_bp`, the number compared with `params.tolerance_bp`, and is also given as `params.diff_bp`. Unlike bank / GST, it is defined when the GST side is 0.
+  - `params.adjusted` stays `false` until Cash-Flow writes `TOTAL_INFLOW_ADJ` (R-SW-04).
+- **Re-check "already applied" set:** 8.6 reads it from `TOTAL_INFLOW_ADJ`, which does not exist yet (R-SW-04). Until then it is the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING` and `CIRCULAR_TRADING` findings of the run.
+  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29).
+  - The orchestrator's cap of 2 re-routes still applies.
+- **Integrity summary:** one `AgentMessage` to the Challenger (`kind = FINDING`, `code = INTEGRITY_SUMMARY`). Its text lists Intake's OPEN `HIDDEN_TEXT`, `TAMPER_METADATA` and `BALANCE_BREAK` finding ids, and its `ev_ids` are theirs. `AgentMessage.code` is not a registered code, so this is no contract change; the Challenger owner should confirm the code.
+- **Known account holders:** every account holder with its own statement in the case is a known, different party, and two of them are never a POSSIBLE link (`resolve_parties(known_distinct=...)`). Scenario B's related entities `...-B` and `...-C` are alike by name but each has a statement. In B-single, only A's statement is present, so B and C are just names and the LOW link stands.
+- **Scenario B end to end:** Fraud writes `CIRCULAR_TRADING` CRITICAL with the label's transaction ids (T-FRA-20). "The case ends BLOCKED" (T-FRA-21, strict xfail) needs two things outside Fraud:
+  - an OPEN objection from that finding (the Challenger is a stub);
+  - Credit-Risk registered with its scorecard in the graph. Run by hand on B, it grades INCONCLUSIVE with no cap listed, because B's KYC-based knockout is missing.
 
 ## 8.7 Changes from the draft (1 Dec 2026)
 - Returned payments: the bounce rules are implemented (`narration.is_return`, `kernel/finance/bounces.py`) with the OWN_PAYMENT / RECEIVED_CHEQUE naming, because bank wording "I/W RTN" means the holder's own cheque and "O/W RTN" a deposited cheque (finance design 2.10). The table in 8.2 is updated accordingly: BOUNCE/RETURN is done; EMI, SALARY and GST PAYMENT remain for F4.

@@ -1,67 +1,687 @@
-"""Agent 3: Fraud, STUB against contracts v0.2.2 (CCR-003 section 14.2 item 4).
+"""Agent 3: Fraud (W2-SW-07; recon_design.md sections 6, 7, 8.1, 8.3, 8.4 and 8.6).
 
 Owner: Sathwik
 Allowed imports: contracts, kernel, ports
-Status: STUB (2 Dec 2026). Writes no finding and no metric: the detectors are Week 2 work
-(recon_design.md). What it does already, so the walking skeleton exercises the real input path:
-- no bank statement -> status ``inconclusive``, ``missing`` includes BANK_STATEMENT;
-- no GST return -> ``missing`` includes GST_RETURN (GST-vs-bank checks impossible);
-- statements that break the kernel's case-level rules -> status ``failed`` with one
-  ``FINANCE_INPUT`` error; any other error -> ``failed`` with ``STUB_INTERNAL``;
-- otherwise -> status ``inconclusive``, ``missing`` includes AGENT_STUB (never a made-up finding).
-``run`` never raises. ``ctx.llm`` is never used. Error messages carry no narration, amount or
-exception text.
+Status: REAL (``IS_STUB = False``, 7 Dec 2026). No LLM: ``ctx.llm`` is never read.
+
+One run reads the case once, builds every record in memory (``plan``, pure), and only then
+writes. What it writes, in this order:
+
+1. messages: ``REQUEST_RECHECK`` to Cash-Flow (``RECHECK_INFLOW_EXCLUDING``) and the integrity
+   summary to the Challenger (``INTEGRITY_SUMMARY``);
+2. the ``SUPERSEDED`` version of each of its own OPEN findings of this run that the run no longer
+   raises (a later re-check round withdrew it);
+3. its findings;
+4. last, the run's one RANGE ``BANK_TO_GST_RATIO`` (decision A6). Invariant (recon_design.md 8.1):
+   the ratio marks a finished Fraud run, so every completed run writes it, after everything else,
+   with a deterministic id; a failed run or a write failing half-way leaves none.
+
+Detectors (all in ``kernel.recon``, pure):
+
+- GST against bank (``gst_bank``): ``GST_BANK_MISMATCH`` for each OUTSIDE window (MEDIUM up to 2x
+  tolerance, HIGH beyond, one level higher with ``BANK_ABOVE_GST`` when flagged credits sit in the
+  window); ``UNIT_ANOMALY`` instead of the mismatch (LOW); ``MISSING_FILING`` for each period with
+  no filed return (MEDIUM, basis MISSING). ``params.ratio_bp`` is the measured gap
+  ``|bank - gst| / max`` in bp, the number compared with ``params.tolerance_bp`` (also given as
+  ``params.diff_bp``): it is defined even when the GST side is 0.
+- Round-tripping (``round_trip``): ``ROUND_TRIPPING`` per reported party (MEDIUM, HIGH at 5 pairs
+  or 1500 bp; a POSSIBLE link capped at MEDIUM) and ``POSSIBLE_SAME_PARTY`` (LOW) per POSSIBLE
+  link, both citing transaction ids.
+- Cycle search (``cycles``): ``CIRCULAR_TRADING`` per valid cycle, **CRITICAL for an EXACT cycle
+  whatever its size** (decision Q2, grade cap E); ``CYCLE_SEARCH_TRUNCATED`` when a budget is hit
+  and ``MULTIHOP_NOT_ASSESSABLE`` with one account holder (both MEDIUM, basis MISSING; never a
+  clean bill: they also go into ``missing``).
+
+Re-check loop (8.6). When a GST window is OUTSIDE with ``BANK_ABOVE_GST`` and the run flagged
+applicant credits (round-trip pairs, or a cycle's legs into the applicant), it asks Cash-Flow to
+re-check inflow excluding them, **only when the flagged set strictly grows** over the credits it
+already asked about. Until R-SW-04 gives Fraud a way to read what Cash-Flow applied, "already
+asked about" is the applicant credits cited by its own OPEN ``ROUND_TRIPPING`` and
+``CIRCULAR_TRADING`` findings of this run: the message is written before those findings, so a
+replay or a later round that flags nothing new sends nothing. The orchestrator's cap of 2
+re-routes still applies on top.
+
+Integrity summary (section 6). Intake's ``HIDDEN_TEXT``, ``TAMPER_METADATA`` and ``BALANCE_BREAK``
+findings are referenced by id in one message to the Challenger, with their evidence ids. They are
+never re-detected and never copied as Fraud findings.
+
+Ids are deterministic (case, run, code, key), so a replay writes nothing new and a re-check round
+rewrites the same finding id. ``run`` never raises: input violations are ``FINANCE_INPUT``, a record
+that breaks the contract ``RECORD_CONTRACT`` (both not retryable), a write failure ``STORE_WRITE``
+and a read failure ``AGENT_INTERNAL`` (both retryable), a bug ``AGENT_INTERNAL`` (not retryable).
+Error messages carry an exception class name only, never a narration, a name or an amount.
 """
 
 from __future__ import annotations
 
-from datetime import timedelta
+import hashlib
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, field
+from datetime import datetime, timedelta
+from decimal import Decimal
 from typing import Final
 
-from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus
-from saakshya.kernel.finance import contract_adapter
-from saakshya.kernel.finance.numeric import FinanceInputError
+from pydantic import ValidationError
 
-IS_STUB: Final = True
+from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    FactBasis,
+    MessageKind,
+    MetricStatus,
+    ObjectionStatus,
+    Severity,
+)
+from saakshya.contracts.findings import Finding, FindingParamValue
+from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.metrics import Metric
+from saakshya.contracts.parsed import BankStatement, GstReturn
+from saakshya.contracts.period import Period
+from saakshya.contracts.ports import CaseReader
+from saakshya.kernel.finance import contract_adapter
+from saakshya.kernel.finance.applicant import ApplicantBank, applicant_bank
+from saakshya.kernel.finance.numeric import BPS_PER_UNIT, FinanceInputError, Inconclusive
+from saakshya.kernel.finance.numeric import div_round_half_even as _half_even
+from saakshya.kernel.finance.rows import is_credit
+from saakshya.kernel.recon import gst_bank, round_trip
+from saakshya.kernel.recon.cycles import (
+    CircularCycle,
+    CycleLimits,
+    CycleSearchResult,
+    circular_trading_params,
+    cycle_severity,
+    multihop_params,
+    search_cycles,
+    truncation_params,
+)
+from saakshya.kernel.recon.gst_bank import (
+    DEFAULT_TOLERANCE_BP,
+    DEFAULT_UNIT_ANOMALY_BAND_BP,
+    Direction,
+    GstBankResult,
+    ReconStatus,
+    reconcile_gst_bank,
+)
+from saakshya.kernel.recon.round_trip import RoundTripResult, find_round_trips
+
+IS_STUB: Final = False
 AGENT: Final = AgentName.FRAUD
+FORMULA_VERSION: Final = 1
+RATIO_CODE: Final = "BANK_TO_GST_RATIO"
 MISSING_STATEMENT: Final = "BANK_STATEMENT"
 MISSING_GST: Final = "GST_RETURN"
-MISSING_STUB: Final = "AGENT_STUB"
+MISSING_MULTIHOP: Final = "MULTIHOP_NOT_ASSESSABLE"
+MISSING_CYCLE_SEARCH: Final = "CYCLE_SEARCH_TRUNCATED"
 ERROR_FINANCE_INPUT: Final = "FINANCE_INPUT"
-ERROR_INTERNAL: Final = "STUB_INTERNAL"
+ERROR_CONTRACT: Final = "RECORD_CONTRACT"
+ERROR_WRITE: Final = "STORE_WRITE"
+ERROR_INTERNAL: Final = "AGENT_INTERNAL"
+RECHECK_CODE: Final = "RECHECK_INFLOW_EXCLUDING"
+INTEGRITY_CODE: Final = "INTEGRITY_SUMMARY"
+INTEGRITY_CODES: Final = frozenset({"HIDDEN_TEXT", "TAMPER_METADATA", "BALANCE_BREAK"})
+FLAGGING_CODES: Final = frozenset({"ROUND_TRIPPING", "CIRCULAR_TRADING"})
+GST_PAIR: Final = "GST_BANK"
+GST_FORM: Final = "GSTR3B"
+MESSAGE_EV_IDS_CAP: Final = 5000
+FINDING_EV_IDS_CAP: Final = 60
+PROMOTER_ROLES: Final = frozenset({"DIRECTOR", "PROMOTER", "PARTNER", "PROPRIETOR"})
+"""KYC related-person roles whose money in is promoter capital (same as the Cash-Flow agent)."""
+_SEVERITY_RANK: Final = {s: i for i, s in enumerate(Severity)}
+
+
+@dataclass(frozen=True, slots=True)
+class FraudConfig:
+    """``config/app.yaml`` ``recon.*`` and ``graph.cycle_*`` (pinned by T-FRA-10; agents get no
+    config port yet)."""
+
+    tolerance_bp: int = DEFAULT_TOLERANCE_BP
+    unit_anomaly_band_bp: int = DEFAULT_UNIT_ANOMALY_BAND_BP
+    round_trip_window_days: int = round_trip.DEFAULT_WINDOW_DAYS
+    round_trip_amount_tolerance_bp: int = round_trip.DEFAULT_AMOUNT_TOLERANCE_BP
+    round_trip_min_pairs: int = round_trip.DEFAULT_MIN_PAIRS
+    round_trip_min_share_bp: int = round_trip.DEFAULT_MIN_SHARE_BP
+    cycle_limits: CycleLimits = field(default_factory=CycleLimits)
+
+
+DEFAULT_CONFIG: Final = FraudConfig()
+
+
+def _digest(*parts: object) -> str:
+    return hashlib.sha256("|".join(str(p) for p in parts).encode("utf-8")).hexdigest()[:40]
+
+
+def metric_id(case_id: str, run_no: int, code: str, period: Period) -> str:
+    """Deterministic id: a replay or a re-check round writes the same id (a store no-op)."""
+    key = f"{case_id}|{run_no}|{code}|{period.label}|*|{code}|{FORMULA_VERSION}"
+    return "MET-" + hashlib.sha256(key.encode("utf-8")).hexdigest()[:40]
+
+
+def finding_id(case_id: str, run_no: int, code: str, key: str) -> str:
+    """Deterministic: the same finding in a replay or a later round keeps its id."""
+    return "FND-" + _digest(case_id, run_no, AGENT.value, code, key)
+
+
+def message_id(case_id: str, run_no: int, code: str, key: str) -> str:
+    return "MSG-" + _digest(case_id, run_no, AGENT.value, code, key)
+
+
+@dataclass(frozen=True, slots=True)
+class CaseInputs:
+    """Everything the agent reads from the case, read once before any calculation."""
+
+    statements: tuple[BankStatement, ...]
+    gst_returns: tuple[GstReturn, ...]
+    promoter_keys: frozenset[str]
+    findings: tuple[Finding, ...] = ()
+    """The run's findings as agents see them (SUPERSEDED hidden): Intake's for the integrity
+    summary, Fraud's own from an earlier round for withdrawal and the re-check rule."""
+
+
+def read_inputs(case: CaseReader) -> CaseInputs:
+    """Read the case through the port (a read failure is the store's, reported as such)."""
+    return CaseInputs(
+        statements=case.bank_statements(),
+        gst_returns=case.gst_returns(),
+        promoter_keys=frozenset(
+            person.party_key
+            for pack in case.kyc_packs()
+            for person in pack.related_persons
+            if person.role in PROMOTER_ROLES
+        ),
+        findings=case.findings(),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """What one run will write, in write order: ``messages``, ``withdrawn``, ``findings``,
+    ``records``, and ``ratio`` last (its presence means the rest of the run is stored)."""
+
+    messages: tuple[AgentMessage, ...]
+    withdrawn: tuple[Finding, ...]
+    findings: tuple[Finding, ...]
+    records: tuple[Metric, ...]
+    ratio: Metric | None
+    missing: tuple[str, ...]
+
+    @property
+    def metrics(self) -> tuple[Metric, ...]:
+        return (*self.records, *(() if self.ratio is None else (self.ratio,)))
+
+    @property
+    def all_findings(self) -> tuple[Finding, ...]:
+        return (*self.withdrawn, *self.findings)
+
+
+# ------------------------------------------------------------------------------ ratio
+
+
+def _ratio_metric(bank: ApplicantBank, result: GstBankResult, case_id: str, run_no: int) -> Metric:
+    ratio = result.ratio
+    stored: Decimal | None
+    if isinstance(ratio.value, Inconclusive):
+        status, stored = MetricStatus.INCONCLUSIVE, None
+        reason = contract_adapter.METRIC_REASON[ratio.value.reason]
+    else:
+        status = MetricStatus.PARTIAL if ratio.status == "PARTIAL" else MetricStatus.OK
+        stored, reason = ratio.value, None
+    return Metric(
+        metric_id=metric_id(case_id, run_no, RATIO_CODE, ratio.period),
+        code=RATIO_CODE,
+        value=stored,
+        unit="RATIO",
+        formula_id=RATIO_CODE,
+        formula_version=FORMULA_VERSION,
+        input_ev_ids=tuple(dict.fromkeys((*ratio.ev_ids, *bank.doc_ev_ids))),
+        period=ratio.period,
+        status=status,
+        inconclusive_reason=reason,
+        agent=AGENT,
+        run_no=run_no,
+    )
+
+
+# ------------------------------------------------------------------------------ findings
+
+
+@dataclass(slots=True)
+class _Builder:
+    case_id: str
+    run_no: int
+    out: list[Finding] = field(default_factory=list)
+
+    def add(
+        self,
+        code: str,
+        key: str,
+        severity: Severity,
+        basis: FactBasis,
+        summary: str,
+        params: dict[str, FindingParamValue],
+        ev_ids: Sequence[str] = (),
+    ) -> None:
+        self.out.append(
+            Finding(
+                finding_id=finding_id(self.case_id, self.run_no, code, key),
+                code=code,
+                severity=severity,
+                basis=basis,
+                agent=AGENT,
+                run_no=self.run_no,
+                summary=summary,
+                params=params,
+                ev_ids=tuple(dict.fromkeys(ev_ids))[:FINDING_EV_IDS_CAP],
+            )
+        )
+
+
+def _gst_findings(
+    b: _Builder, result: GstBankResult, flagged: frozenset[str], cfg: FraudConfig
+) -> None:
+    for window in result.windows:
+        comparison = window.comparison
+        gst, bank = window.gst.paise, window.bank_paise
+        ev_ids = (*window.gst.ev_ids, *window.bank_ev_ids)  # the GST side first: few, kind F
+        label = window.period.label
+        if comparison.status is ReconStatus.OUTSIDE:
+            assert comparison.direction is not None and isinstance(comparison.diff_bp, int)
+            severity = gst_bank.severity(
+                comparison,
+                gst,
+                bank,
+                tolerance_bp=cfg.tolerance_bp,
+                round_trip_on_same_credits=not flagged.isdisjoint(window.bank_ev_ids),
+            )
+            assert severity is not None
+            b.add(
+                "GST_BANK_MISMATCH",
+                label,
+                severity,
+                FactBasis.RISK_INDICATOR,
+                f"GST against bank for {label}: {comparison.diff_bp} bp apart, "
+                f"tolerance {cfg.tolerance_bp} bp ({comparison.direction.value}).",
+                {
+                    "period_label": label,
+                    "gst_paise": gst,
+                    "bank_paise": bank,
+                    "ratio_bp": comparison.diff_bp,
+                    "diff_bp": comparison.diff_bp,
+                    "tolerance_bp": cfg.tolerance_bp,
+                    "direction": comparison.direction.value,
+                    "adjusted": False,
+                },
+                ev_ids,
+            )
+        elif comparison.status is ReconStatus.UNIT_ANOMALY:
+            assert comparison.unit_factor is not None
+            larger, smaller = max(gst, bank), min(gst, bank)
+            b.add(
+                "UNIT_ANOMALY",
+                label,
+                Severity.LOW,
+                FactBasis.CONTRADICTION,
+                f"GST and bank for {label} differ by about {comparison.unit_factor}x: "
+                "a unit slip, so no mismatch is reported.",
+                {
+                    "pair": GST_PAIR,
+                    "ratio_bp": _half_even(larger * BPS_PER_UNIT, smaller),
+                    "suspected_factor": comparison.unit_factor,
+                },
+                ev_ids,
+            )
+    for gap in result.missing_filings:
+        b.add(
+            "MISSING_FILING",
+            gap.period.label,
+            Severity.MEDIUM,
+            FactBasis.MISSING,
+            f"No filed {GST_FORM} for {gap.period.label}, inside the bank statement months.",
+            {
+                "form": GST_FORM,
+                "period_label": gap.period.label,
+                "no_txn_reason": "MISSING_DOCUMENT",
+            },
+        )
+
+
+def _round_trip_findings(b: _Builder, result: RoundTripResult, cfg: FraudConfig) -> None:
+    for found in result.round_trips:
+        assert found.severity is not None
+        b.add(
+            "ROUND_TRIPPING",
+            found.party_key,
+            found.severity,
+            FactBasis.RISK_INDICATOR,
+            f"{len(found.pairs)} round-trip pairs with one party within "
+            f"{cfg.round_trip_window_days} days.",
+            {
+                "party_key": found.party_key,
+                "pair_count": len(found.pairs),
+                "total_paise": found.total_paise,
+                "share_of_turnover_bp": found.share_of_turnover_bp or 0,
+                "window_days": cfg.round_trip_window_days,
+                "match_level": found.match_level.value,
+            },
+            found.ev_ids,
+        )
+    for link in result.parties.possible:
+        b.add(
+            "POSSIBLE_SAME_PARTY",
+            f"{link.left}|{link.right}",
+            Severity.LOW,
+            FactBasis.RISK_INDICATOR,
+            f"Two counterparty names may be one party (score {link.score_bp} bp); not merged.",
+            {
+                "left_key": link.left,
+                "right_key": link.right,
+                "score_bp": link.score_bp,
+                "method": link.method,
+                "match_level": "POSSIBLE",
+            },
+            (link.left_ev_id, link.right_ev_id),
+        )
+
+
+def _rooted(cycle: CircularCycle) -> str:
+    keys = list(cycle.party_keys)
+    start = keys.index(min(keys))
+    return ">".join(keys[start:] + keys[:start])
+
+
+def _cycle_findings(b: _Builder, result: CycleSearchResult) -> list[str]:
+    missing: list[str] = []
+    for cycle in result.cycles:
+        params = circular_trading_params(cycle)
+        b.add(
+            "CIRCULAR_TRADING",
+            _rooted(cycle),
+            cycle_severity(cycle),
+            FactBasis.RISK_INDICATOR,
+            f"Money went round {len(cycle.party_keys)} parties and back within "
+            f"{cycle.elapsed_days} days ({cycle.repeats} trip(s)).",
+            dict(params),
+            cycle.ev_ids(FINDING_EV_IDS_CAP),
+        )
+    truncated = truncation_params(result)
+    if truncated is not None:
+        missing.append(MISSING_CYCLE_SEARCH)
+        b.add(
+            "CYCLE_SEARCH_TRUNCATED",
+            "*",
+            Severity.MEDIUM,
+            FactBasis.MISSING,
+            "The cycle search stopped at its budget: cycles beyond it were not searched.",
+            {**truncated, "no_txn_reason": "SEARCH_BUDGET_EXHAUSTED"},
+        )
+    multihop = multihop_params(result)
+    if multihop is not None:
+        missing.append(MISSING_MULTIHOP)
+        b.add(
+            "MULTIHOP_NOT_ASSESSABLE",
+            "*",
+            Severity.MEDIUM,
+            FactBasis.MISSING,
+            "Only one account holder's statements are in the case: money moving through "
+            "other parties cannot be traced.",
+            {**multihop, "no_txn_reason": "SINGLE_ACCOUNT"},
+        )
+    return missing
+
+
+# ------------------------------------------------------------------------------ messages
+
+
+def _flagged_credits(
+    bank: ApplicantBank | None, trips: RoundTripResult | None, cycles: CycleSearchResult | None
+) -> frozenset[str]:
+    """Applicant credits flagged this run: round-trip pairs and cycle legs into the applicant."""
+    if bank is None:
+        return frozenset()
+    credits = {t.ev_id for t in bank.txns if is_credit(t)}
+    flagged = set(trips.recheck_credit_ev_ids if trips is not None else ())
+    for cycle in cycles.cycles if cycles is not None else ():
+        flagged.update(
+            t.credit_ev_id for chain in cycle.chains for t in chain if t.credit_ev_id in credits
+        )
+    return frozenset(flagged & credits)
+
+
+def _recheck_message(
+    inputs: CaseInputs,
+    result: GstBankResult | None,
+    flagged: frozenset[str],
+    bank: ApplicantBank | None,
+    case_id: str,
+    run_no: int,
+    run_id: str,
+) -> AgentMessage | None:
+    if result is None or bank is None or not flagged:
+        return None
+    above = [
+        w
+        for w in result.windows
+        if w.comparison.status is ReconStatus.OUTSIDE
+        and w.comparison.direction is Direction.BANK_ABOVE_GST
+    ]
+    if not above:
+        return None
+    credits = {t.ev_id for t in bank.txns if is_credit(t)}
+    asked = {
+        e
+        for f in inputs.findings
+        if f.agent == AGENT
+        and f.run_no == run_no
+        and f.status == ObjectionStatus.OPEN
+        and f.code in FLAGGING_CODES
+        for e in f.ev_ids
+        if e in credits
+    }
+    if not (flagged > asked):  # only a strictly larger set is a new request
+        return None
+    ids = tuple(sorted(flagged))
+    return AgentMessage(
+        msg_id=message_id(case_id, run_no, RECHECK_CODE, ",".join(ids)),
+        run_id=run_id,
+        frm=AGENT,
+        to=AgentName.CASH_FLOW,
+        kind=MessageKind.REQUEST_RECHECK,
+        severity=Severity.HIGH,
+        code=RECHECK_CODE,
+        text=f"Re-check inflow excluding {len(ids)} flagged credits (bank above GST).",
+        ev_ids=ids[:MESSAGE_EV_IDS_CAP],
+    )
+
+
+def _integrity_message(
+    inputs: CaseInputs, case_id: str, run_no: int, run_id: str
+) -> AgentMessage | None:
+    intake = sorted(
+        (
+            f
+            for f in inputs.findings
+            if f.agent == AgentName.INTAKE
+            and f.code in INTEGRITY_CODES
+            and f.status == ObjectionStatus.OPEN
+        ),
+        key=lambda f: f.finding_id,
+    )
+    if not intake:
+        return None
+    ids = [f.finding_id for f in intake]
+    return AgentMessage(
+        msg_id=message_id(case_id, run_no, INTEGRITY_CODE, ",".join(ids)),
+        run_id=run_id,
+        frm=AGENT,
+        to=AgentName.CHALLENGER,
+        kind=MessageKind.FINDING,
+        severity=max((f.severity for f in intake), key=_SEVERITY_RANK.__getitem__),
+        code=INTEGRITY_CODE,
+        text="Intake integrity findings (not re-detected): " + ", ".join(ids),
+        ev_ids=tuple(dict.fromkeys(e for f in intake for e in f.ev_ids))[:MESSAGE_EV_IDS_CAP],
+    )
+
+
+def _withdrawn(inputs: CaseInputs, run_no: int, kept: Iterable[Finding]) -> tuple[Finding, ...]:
+    keep = {f.finding_id for f in kept}
+    return tuple(
+        f.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+        for f in sorted(inputs.findings, key=lambda f: f.finding_id)
+        if f.agent == AGENT
+        and f.run_no == run_no
+        and f.status == ObjectionStatus.OPEN
+        and f.finding_id not in keep
+    )
+
+
+# ------------------------------------------------------------------------------ plan
+
+
+def plan(
+    inputs: CaseInputs,
+    case_id: str,
+    run_no: int,
+    cfg: FraudConfig = DEFAULT_CONFIG,
+    *,
+    run_id: str | None = None,
+) -> Plan:
+    """Build the run's records in memory. Raises ``FinanceInputError`` on a case-level input
+    violation and pydantic ``ValidationError`` on a record that breaks the contract; writes
+    nothing. ``run_id`` stamps the messages (``run`` passes the real one)."""
+    run_id = run_id or f"RUN-{case_id}-{run_no:04d}"
+    bank = applicant_bank(inputs.statements, inputs.promoter_keys)
+    builder = _Builder(case_id, run_no)
+    missing: list[str] = []
+    recon: GstBankResult | None = None
+    trips: RoundTripResult | None = None
+    cycles: CycleSearchResult | None = None
+    ratio: Metric | None = None
+
+    if inputs.statements:
+        cycles = search_cycles(inputs.statements, cfg.cycle_limits)
+        missing.extend(_cycle_findings(builder, cycles))
+    if bank is not None:
+        recon = reconcile_gst_bank(
+            bank.months,
+            bank.coverage.full_months,
+            inputs.gst_returns,
+            bank.window,
+            tolerance_bp=cfg.tolerance_bp,
+            band_bp=cfg.unit_anomaly_band_bp,
+        )
+        trips = find_round_trips(
+            bank.txns,
+            bank.classes,
+            sum(f.turnover for f in bank.months),
+            own_keys=frozenset(s.account_holder_key for s in bank.statements),
+            window_days=cfg.round_trip_window_days,
+            amount_tolerance_bp=cfg.round_trip_amount_tolerance_bp,
+            min_pairs=cfg.round_trip_min_pairs,
+            min_share_bp=cfg.round_trip_min_share_bp,
+            known_distinct=frozenset(s.account_holder_key for s in inputs.statements),
+        )
+        _round_trip_findings(builder, trips, cfg)
+        ratio = _ratio_metric(bank, recon, case_id, run_no)
+    flagged = _flagged_credits(bank, trips, cycles)
+    if recon is not None:
+        _gst_findings(builder, recon, flagged, cfg)
+
+    messages = tuple(
+        m
+        for m in (
+            _recheck_message(inputs, recon, flagged, bank, case_id, run_no, run_id),
+            _integrity_message(inputs, case_id, run_no, run_id),
+        )
+        if m is not None
+    )
+    findings = tuple(builder.out)
+    head = [
+        name
+        for name, absent in (
+            (MISSING_STATEMENT, bank is None),
+            (MISSING_GST, not inputs.gst_returns),
+        )
+        if absent
+    ]
+    return Plan(
+        messages=messages,
+        withdrawn=_withdrawn(inputs, run_no, findings),
+        findings=findings,
+        records=(),
+        ratio=ratio,
+        missing=(*head, *missing),
+    )
+
+
+# ------------------------------------------------------------------------------ run
 
 
 def _error(code: str, exc: Exception, *, retryable: bool) -> AgentError:
     return AgentError(code=code, message=type(exc).__name__, retryable=retryable)
 
 
+def _write(ctx: AgentContext, built: Plan) -> None:
+    for message in built.messages:
+        ctx.out.write_message(message)
+    for finding in built.all_findings:
+        ctx.out.write_finding(finding)
+    for record in built.records:
+        ctx.out.write_metric(record)
+    if built.ratio is not None:  # last: the ratio marks a finished run
+        ctx.out.write_metric(built.ratio)
+
+
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """``AgentFn`` for the Fraud agent (contracts.ports.AgentFn)."""
-    started = ctx.clock.now()
-    status = AgentStatus.INCONCLUSIVE
-    missing: list[str] = []
-    errors: tuple[AgentError, ...] = ()
+    started: datetime | None = None
     try:
-        statements = ctx.case.bank_statements()
-        if not statements:
-            missing.append(MISSING_STATEMENT)
-        else:
-            contract_adapter.case_rows(statements)
-        if not ctx.case.gst_returns():
-            missing.append(MISSING_GST)
+        started = ctx.clock.now()  # inside the try: a failing clock must not make run raise
+        inputs = read_inputs(ctx.case)
+    except Exception as exc:  # e.g. a store read failure, or the clock: never raised
+        return _output(ctx, inp, started, None, (_error(ERROR_INTERNAL, exc, retryable=True),))
+    try:
+        built = plan(inputs, inp.case_id, inp.run_no, run_id=inp.run_id)
     except FinanceInputError as exc:
-        status, errors = AgentStatus.FAILED, (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
-    except Exception as exc:  # the Fraud stub must never raise
-        status, errors = AgentStatus.FAILED, (_error(ERROR_INTERNAL, exc, retryable=True),)
-    missing.append(MISSING_STUB)
-    elapsed = (ctx.clock.now() - started) // timedelta(milliseconds=1)
+        return _output(
+            ctx, inp, started, None, (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
+        )
+    except ValidationError as exc:
+        return _output(ctx, inp, started, None, (_error(ERROR_CONTRACT, exc, retryable=False),))
+    except Exception as exc:  # a programmer error in the agent: never raised to the graph
+        return _output(ctx, inp, started, None, (_error(ERROR_INTERNAL, exc, retryable=False),))
+    try:
+        _write(ctx, built)
+    except Exception as exc:  # a replay rewrites the same ids, so a retry is safe
+        return _output(ctx, inp, started, None, (_error(ERROR_WRITE, exc, retryable=True),))
+    return _output(ctx, inp, started, built, ())
+
+
+def _output(
+    ctx: AgentContext,
+    inp: AgentInput,
+    started: datetime | None,
+    built: Plan | None,
+    errors: tuple[AgentError, ...],
+) -> AgentOutput:
+    elapsed = 0
+    if started is not None:
+        try:
+            elapsed = (ctx.clock.now() - started) // timedelta(milliseconds=1)
+        except Exception:  # a clock failing at the end never hides the run's real outcome
+            elapsed = 0
+    if built is None:
+        status = AgentStatus.FAILED
+    else:
+        status = AgentStatus.INCONCLUSIVE if built.missing else AgentStatus.OK
     return AgentOutput(
         case_id=inp.case_id,
         run_id=inp.run_id,
         agent=AGENT,
         status=status,
-        missing=tuple(missing),
+        findings=() if built is None else built.all_findings,
+        metrics=() if built is None else built.metrics,
+        messages=() if built is None else built.messages,
+        missing=() if built is None else built.missing,
         errors=errors,
         duration_ms=max(0, elapsed),
     )

@@ -23,7 +23,11 @@ export interface ClientOptions {
   onUnauthorized: () => void;
   fetchImpl?: typeof fetch;
   newRequestId?: () => string;
+  /** No screen may wait forever: a call that has not answered by then fails with E-NET-003 (retryable). */
+  timeoutMs?: number;
 }
+
+export const DEFAULT_TIMEOUT_MS = 30_000;
 
 interface RequestOptions {
   body?: unknown;
@@ -71,7 +75,14 @@ export class ApiClient {
     const queryString = params.toString();
     const url = queryString ? `${path}?${queryString}` : path;
 
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
+    let text: string;
     try {
       response = await (this.options.fetchImpl ?? fetch)(url, {
         method,
@@ -79,15 +90,19 @@ export class ApiClient {
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
         credentials: "same-origin",
         cache: "no-store",
+        signal: controller.signal,
       });
+      text = response.status === 204 ? "" : await response.text();
     } catch {
-      throw new ApiError("E-NET-001", 0, true, requestId);
+      throw new ApiError(timedOut ? "E-NET-003" : "E-NET-001", 0, true, requestId);
+    } finally {
+      clearTimeout(timer);
     }
 
     if (response.status === 204) return undefined as T;
     let parsed: unknown = undefined;
     try {
-      parsed = JSON.parse(await response.text());
+      parsed = JSON.parse(text);
     } catch {
       parsed = undefined;
     }

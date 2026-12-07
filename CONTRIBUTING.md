@@ -15,6 +15,9 @@ Every branch is named `<type>/<your-name>-<topic>`, where type is feat, fix, doc
 The five old branches `feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam` and `feat/rishith-api-ui-risk` are retired as starting points: they are 5 to 193 commits behind `integration` (4 Dec 2026), they stay on GitHub, and nobody deletes them.
 Merges go branch -> `integration` (PR, CI green) -> `main` (Nikhil only).
 
+## Before you merge
+A PR that changes a shared reader method (for example `CaseReader.findings()`) must grep the tests for callers of that method and update them in the same PR. Why: #80 made `CaseReader.findings()` hide SUPERSEDED findings and broke #84's `test_t_pag_14`; `integration` was red from #80 until the fix PR #102 merged.
+
 ## Commits
 Small and frequent. Format: `type(scope): message` such as `feat(ingestion): add filename sanitiser`.
 Types: feat, fix, test, docs, refactor, chore.

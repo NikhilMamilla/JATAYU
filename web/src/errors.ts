@@ -4,7 +4,8 @@ import type { ErrorCode } from "./api/types";
 
 export type ClientErrorCode =
   | "E-NET-001" // the API could not be reached
-  | "E-NET-002"; // the API answered with something that is not our error envelope / expected body
+  | "E-NET-002" // the API answered with something that is not our error envelope / expected body
+  | "E-NET-003"; // the API did not answer within the client's time limit (no screen waits forever)
 
 export type AnyErrorCode = ErrorCode | ClientErrorCode;
 
@@ -78,6 +79,7 @@ export const ERROR_MESSAGES: Record<AnyErrorCode, string> = {
   "E-POL-008": "A lending policy rule names an unknown section. Contact an administrator.",
   "E-NET-001": "The server cannot be reached. Check that the API is running.",
   "E-NET-002": "The server sent an unexpected answer.",
+  "E-NET-003": "The server did not answer in time. Try again; the same request will be sent.",
 };
 
 export class ApiError extends Error {

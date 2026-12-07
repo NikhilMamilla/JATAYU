@@ -28,6 +28,7 @@ from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db
+from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.decisions import (
     IdempotencyConflictError,
     OpenCriticalObjectionError,
@@ -39,6 +40,7 @@ from saakshya.store.decisions import (
 )
 from saakshya.store.repos import cam_versions, cases, policy_results, proposals, users
 from saakshya.store.repos import objections as objections_repo
+from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 pytestmark = pytest.mark.unit
 
@@ -577,3 +579,53 @@ def test_concurrent_approval_exactly_one_wins() -> None:
         errors = [r for r in results if isinstance(r, Exception)]
         assert len(decisions) == 1
         assert len(errors) == 11
+
+
+def test_round_one_rule_objection_superseded_in_round_two_does_not_block_approval(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """W2-NK-02 (a): a stale OPEN RULE objection that a later Challenger round no longer raises
+    is marked SUPERSEDED through the writer and then stops blocking APPROVE."""
+    _seed_ready_case(conn, clock)
+    stale = _rule_objection("OBJ-STALE1")
+    with db.transaction(conn):
+        cases.update_case_status(
+            conn, case_id=_CASE_ID, status=CaseStatus.RUNNING, current_run_no=1, at=clock.now()
+        )
+        cases.insert_run(
+            conn,
+            run_id="RUN-DEC1",
+            case_id=_CASE_ID,
+            run_no=1,
+            status="RUNNING",
+            policy_hash=None,
+            at=clock.now(),
+        )
+    writer = StoreAgentWriter(
+        conn,
+        clock,
+        StoreEvidenceResolver(conn),
+        case_id=_CASE_ID,
+        run_no=1,
+        agent=AgentName.CHALLENGER,
+    )
+    writer.write_objection(stale)  # round 1: raised and blocking
+    writer.write_objection(stale.model_copy(update={"status": ObjectionStatus.SUPERSEDED}))
+    with db.transaction(conn):
+        cases.update_case_status(
+            conn,
+            case_id=_CASE_ID,
+            status=CaseStatus.AWAITING_APPROVAL,
+            current_run_no=1,
+            at=clock.now(),
+        )
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(case_version=case.case_version),
+        actor_user_id="officer-1",
+        request_id="req-1",
+    )
+    assert decision.kind == DecisionKind.APPROVE
