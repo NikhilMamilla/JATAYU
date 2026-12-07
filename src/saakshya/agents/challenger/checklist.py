@@ -73,11 +73,10 @@ HARD_FINDING_CODES: Final = frozenset(
         "KYC_IDENTITY_MISMATCH",
     }
 )
-# Mandatory metrics: an INCONCLUSIVE one is a HARD objection (design 1(c)). Reconciliation metric
-# names are still open (R-SK-02); the three GST ratios are the ones the contract lists today.
-MANDATORY_METRIC_CODES: Final = frozenset(
-    {"DSCR", "DSCR_PROFORMA", "DSCR_BANK_PROXY", "BANK_TO_GST_RATIO", "GST_TURNOVER"}
-)
+# Mandatory metrics: an INCONCLUSIVE one is a HARD objection (design 1(c)); Nikhil, 7 Dec: only
+# these three. DSCR_BANK_PROXY and DSCR_PROFORMA are not mandatory: a borrower with no EMIs has no
+# debt service to divide by, and that must not block.
+MANDATORY_METRIC_CODES: Final = frozenset({"DSCR", "BANK_TO_GST_RATIO", "GST_TURNOVER"})
 GST_FINDING_CODES: Final = frozenset({"MISSING_FILING", "PERIOD_GAP"})
 BUREAU_AGE_FACT: Final = "BUREAU_AGE_DAYS"
 DEFAULT_NEAR_LIMIT_PCT: Final = 10
@@ -253,19 +252,26 @@ def _fallback_used(inp: ChecklistInputs) -> list[Objection]:
 
 
 def _missing_months(inp: ChecklistInputs) -> list[Objection]:
+    """One objection per agent and metric code, however many PARTIAL metrics of that code there
+    are (a monthly metric has one per month). The id ignores evidence and the evidence is merged,
+    so it does not move when a month is added or recovered."""
+    groups: dict[tuple[str, str], list[Metric]] = {}
+    for m in inp.metrics:
+        if m.status is MetricStatus.PARTIAL:
+            groups.setdefault((m.agent.value, m.code), []).append(m)
     return [
         _obj(
             inp,
             "CHK_MISSING_MONTHS",
             Severity.MEDIUM,
             BlockerClass.OVERRIDABLE,
-            m.agent,
-            f"Metric {m.code} was computed on part of the period only.",
-            m.input_ev_ids,
-            discriminator=f"{m.agent.value}|{m.code}",
+            metrics[0].agent,
+            f"Metric {code} was computed on part of the period only.",
+            (ev for m in metrics for ev in m.input_ev_ids),
+            discriminator=f"{agent}|{code}",
+            id_from_evidence=False,
         )
-        for m in inp.metrics
-        if m.status is MetricStatus.PARTIAL
+        for (agent, code), metrics in sorted(groups.items())
     ]
 
 

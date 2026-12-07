@@ -223,6 +223,24 @@ def test_t_chl_04_inconclusive_mandatory_metric_only() -> None:
     assert (found[0].severity, found[0].blocker_class) == (Severity.CRITICAL, BlockerClass.HARD)
 
 
+def test_t_chl_04b_a_borrower_with_no_emis_gets_no_hard_blocker() -> None:
+    """No EMIs means no debt service to divide by: the bank-proxy and pro-forma DSCR are
+    INCONCLUSIVE (ZERO_DENOMINATOR). They are not mandatory, so nothing blocks."""
+    inp = _inputs(
+        metrics=(
+            _metric("DSCR_BANK_PROXY", MetricStatus.INCONCLUSIVE).model_copy(
+                update={"inconclusive_reason": "ZERO_DENOMINATOR"}
+            ),
+            _metric("DSCR_PROFORMA", MetricStatus.INCONCLUSIVE).model_copy(
+                update={"inconclusive_reason": "ZERO_DENOMINATOR"}
+            ),
+        )
+    )
+    out = run_checklist(inp)
+    assert _only(out, "CHK_AGENT_INCONCLUSIVE") == []
+    assert not [o for o in out if o.blocker_class is BlockerClass.HARD]
+
+
 def test_t_chl_05_gst_missing_on_either_trigger_and_one_objection_for_both() -> None:
     filing = _finding(
         "F-FILING-1",
@@ -287,6 +305,25 @@ def test_t_chl_07_partial_metric_is_missing_months() -> None:
     found = _only(run_checklist(inp), "CHK_MISSING_MONTHS")
     assert len(found) == 1 and found[0].ev_ids == (EV_T,)
     assert (found[0].severity, found[0].owner_agent) == (Severity.MEDIUM, AgentName.CASH_FLOW)
+
+
+def test_t_chl_07b_ten_partial_monthly_metrics_of_one_code_give_one_objection() -> None:
+    def month(i: int) -> Metric:
+        ev = f"ev:AAAAAA:T:p001:r{i + 1:03d}"
+        return _metric("ABB", MetricStatus.PARTIAL).model_copy(
+            update={"metric_id": f"M-ABB-{i}", "input_ev_ids": (ev,)}
+        )
+
+    ten = tuple(month(i) for i in range(10))
+    found = _only(run_checklist(_inputs(metrics=ten)), "CHK_MISSING_MONTHS")
+    assert len(found) == 1
+    assert len(found[0].ev_ids) == 10  # the evidence of every month, merged
+    # the id does not move when a month is recovered, so round 2 re-raises the same objection
+    fewer = _only(run_checklist(_inputs(metrics=ten[:7])), "CHK_MISSING_MONTHS")
+    assert [o.objection_id for o in fewer] == [found[0].objection_id]
+    # another metric code is another objection
+    other = (ten[0], _metric("BOUNCE_COUNT", MetricStatus.PARTIAL))
+    assert len(_only(run_checklist(_inputs(metrics=other)), "CHK_MISSING_MONTHS")) == 2
 
 
 def test_t_chl_08_stale_bureau_follows_the_policy_rule_only() -> None:

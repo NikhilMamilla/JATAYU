@@ -32,6 +32,7 @@ from saakshya.contracts.codes import OBJECTION_CODES
 from saakshya.contracts.enums import (
     AgentName,
     AgentStatus,
+    BlockerClass,
     FactBasis,
     MetricStatus,
     RuleKind,
@@ -170,11 +171,13 @@ def test_t_chl_33_removing_the_evidence_from_a_fixture_makes_the_guard_fail() ->
     ]  # the six rows whose evidence came from the removed ids; findings keep their own
 
 
-def test_t_chl_34_an_inconclusive_metric_with_no_inputs_gives_an_objection_with_no_evidence() -> (
+def test_t_chl_34_an_inconclusive_mandatory_metric_with_no_inputs_is_still_a_hard_objection() -> (
     None
 ):
     """The case the design table does not cover: INCONCLUSIVE because an input was missing, so the
-    metric has nothing to cite. The objection is still raised (it must be); it cites nothing."""
+    metric has nothing to cite. The objection must still exist and must still be HARD (Nikhil,
+    7 Dec); whether it also has evidence is not what this test is about."""
     inp = _inputs(metrics=(_metric("DSCR", MetricStatus.INCONCLUSIVE),))
     found = [o for o in run_checklist(inp) if o.code == "CHK_AGENT_INCONCLUSIVE"]
-    assert len(found) == 1 and found[0].ev_ids == ()
+    assert len(found) == 1
+    assert found[0].blocker_class is BlockerClass.HARD
