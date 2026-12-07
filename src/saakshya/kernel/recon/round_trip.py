@@ -199,11 +199,14 @@ def find_round_trips(
     min_pairs: int = DEFAULT_MIN_PAIRS,
     min_share_bp: int = DEFAULT_MIN_SHARE_BP,
     possible_score_bp: int = DEFAULT_POSSIBLE_SCORE_BP,
+    known_distinct: frozenset[str] = frozenset(),
 ) -> RoundTripResult:
     """Round-trips in the applicant's de-duplicated rows (``kernel.finance.applicant``).
     ``classes`` are its credit classes, ``turnover_paise`` its business turnover over the same
     rows (the sum of ``MONTHLY_TURNOVER``), ``own_keys`` the applicant's account holder keys.
-    Input order never changes the result."""
+    ``known_distinct`` (party keys of account holders with their own statement) is passed to
+    ``resolve_parties``: such parties are never linked as POSSIBLE. Input order never changes the
+    result."""
     _check("window_days", window_days, 0, 366)
     _check("amount_tolerance_bp", amount_tolerance_bp, 0, BPS_PER_UNIT)
     _check("min_pairs", min_pairs, 1, 10**6)
@@ -211,7 +214,9 @@ def find_round_trips(
     _check("turnover_paise", turnover_paise, 0, 10**18)
     rows = canonical_order(txns)
     eligible = _eligible(rows, classes, own_keys)
-    parties = resolve_parties(rows, possible_score_bp=possible_score_bp)
+    parties = resolve_parties(
+        rows, possible_score_bp=possible_score_bp, known_distinct=known_distinct
+    )
     used: set[str] = set()
     found: list[RoundTrip] = []
     rule = {"min_pairs": min_pairs, "min_share_bp": min_share_bp}
