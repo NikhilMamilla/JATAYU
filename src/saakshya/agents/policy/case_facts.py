@@ -1,6 +1,6 @@
 """Build policy facts from what is already in the store. Pure given a `CaseReader` and a date.
 
-Owner: Saket. Allowed imports: standard library, contracts, kernel. Status: IMPLEMENTED (pre-structuring facts only).
+Owner: Saket. Allowed imports: standard library, contracts, kernel. Status: IMPLEMENTED (pre-structuring and proposal facts).
 
 Rules of this module (fail closed):
 - A fact is present only when exactly one clear source exists. A metric that is INCONCLUSIVE, has no
@@ -18,7 +18,7 @@ from __future__ import annotations
 from datetime import date
 from decimal import Decimal
 
-from saakshya.contracts.enums import MetricStatus, Severity
+from saakshya.contracts.enums import AgentName, MetricStatus, ObjectionStatus, Severity
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.ports import CaseReader
@@ -98,6 +98,29 @@ def build_pre_structuring_facts(
     facts["RISK_GRADE_AVAILABLE"] = (
         assessment is not None and assessment.grade != RiskGrade.INCONCLUSIVE
     )
+
+    # POL-FRD-001: OPEN CRITICAL findings written by the Fraud agent, this run. Same rule as the
+    # scorecard's FRAUD_CRITICAL_COUNT (A7): Intake and other agents' findings are not counted. The
+    # count is only a fact when Fraud finished (its RANGE BANK_TO_GST_RATIO exists, in any status):
+    # otherwise 0 would be a guess, the fact is absent and the HARD rule is UNKNOWN (blocks).
+    fraud_done = any(
+        m.code == "BANK_TO_GST_RATIO"
+        and m.agent == AgentName.FRAUD
+        and m.run_no == run_no
+        and m.period.kind == "RANGE"
+        for m in metrics
+    )
+    if fraud_done:
+        critical = [
+            f
+            for f in case.findings()
+            if f.agent == AgentName.FRAUD
+            and f.status == ObjectionStatus.OPEN
+            and f.severity == Severity.CRITICAL
+            and f.run_no == run_no
+        ]
+        facts["FRAUD_CRITICAL_COUNT"] = len(critical)
+        ev["FRAUD_CRITICAL_COUNT"] = tuple(sorted({e for f in critical for e in f.ev_ids}))
 
     mismatch = [
         f for f in case.findings() if f.code == "GST_BANK_MISMATCH" and f.severity in _MEDIUM_PLUS

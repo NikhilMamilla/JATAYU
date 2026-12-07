@@ -106,7 +106,7 @@ def test_t_pag_01_scenario_a_pre_structuring_results(
     assert out.agent is AgentName.POLICY and out.errors == () and out.llm_calls == ()
     assert out.missing == ("PROPOSAL_STAGE_RULES",)
     stored = _stored(conn, inp.case_id)
-    assert len(stored) == 11  # 14 rules minus the 3 PROPOSAL-stage rules
+    assert len(stored) == 12  # 15 rules minus the 3 PROPOSAL-stage rules
     assert stored["POL-VIN-001"] == ("PASS", "138")
     assert stored["POL-BUR-001"] == ("PASS", "760")
     assert stored["POL-BUR-002"] == ("FAIL", "321")
