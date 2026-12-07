@@ -244,3 +244,32 @@ Next: W2-SW-10 (`INFLOW_CONCENTRATION`, `MONTH_END_SPIKE_RATIO`), pulled forward
 Requests: none new.
 Risks: Cash-Flow ignores `recheck_message_id` and `recheck_ev_ids` until I implement `TOTAL_INFLOW_ADJ` on recheck (W2-SW-03 rest, unblocked by #107).
 Not verified: #107's Policy-stage change (Saket's file; not mine to review).
+
+### Sathwik, Mon 7 Dec 2026 13:43 IST (plan: W2-SW-10, pulled forward on Nikhil's instruction)
+Branch `feat/sathwik-inflow-concentration`, stacked on #109 (open) so the status file does not conflict. Estimate [ESTIMATE]: 0.5 day.
+
+Acceptance (board) and what I can prove alone:
+- golden values: yes;
+- metric id deterministic: yes;
+- "POL-CON-001 evaluates PASS or FAIL on scenario A": **not on A as generated today**. All 12 of A's credits carry the same narration naming the applicant itself, with no `counterparty_raw` or `party_key`. So there is no buyer to measure, and v1 is INCONCLUSIVE `MISSING_INPUT` there, never a guess. Reading a "buyer" out of that narration would merge all 12 credits into one party: 100 %, a false FAIL.
+  - Needs: buyer names on A's and C's credits (generator, Nikhil, new R-SW-09), and Policy reading the metric (`case_facts.py`, Saket, new R-SW-10).
+  - Until then I prove PASS and FAIL through the real policy engine on hand-built cases.
+
+Parts:
+1. Kernel `MONTH_END_SPIKE_RATIO` (finance design 2.14): per month, BPS = credits in the last `window_dress_last_days` (3) days over the month's credits.
+   - OK for a full month, PARTIAL for a partial one;
+   - INCONCLUSIVE `INSUFFICIENT_PERIOD` when the last days are not covered;
+   - INCONCLUSIVE `ZERO_DENOMINATOR` with no credit.
+   - Golden T-SPK-01 (4500 bp) and a property test. 0.1 day.
+2. Kernel `INFLOW_CONCENTRATION` v1 (R-SK-02 note, section 3): top EXACT counterparty's business credits over business credits, 4 dp rounded **up**.
+   - Cash and unnamed credits stay in the denominator only.
+   - INCONCLUSIVE `ZERO_DENOMINATOR` or `MISSING_INPUT`.
+   - Golden worked example (0.4000), the 0.5001 boundary, and a property test. 0.15 day.
+3. Cash-Flow agent: one RANGE `INFLOW_CONCENTRATION` (parties from `kernel.recon.parties`, EXACT only) and one MONTH `MONTH_END_SPIKE_RATIO` per month; the config equals `recon.window_dress_last_days` (test).
+   - Scenarios A, B, B-single and C through the real graph.
+   - POL-CON-001 PASS and FAIL through `kernel.policy` on hand-built cases. 0.15 day.
+4. Docs:
+   - finance design 2.14 and a new 2.16;
+   - correct my R-SK-02 note: `MONTH_END_SPIKE_RATIO` is BPS per MONTH (CCR-003), not "RATIO, not defined";
+   - STATUS.md, board row, R-SW-09 and R-SW-10;
+   - dry run still 0 mismatches. 0.1 day.
