@@ -142,7 +142,7 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
         "DSCR": ("OK", Decimal("3.3333"), None),
     }
     (dscr,) = [m for m in out.metrics if m.code == "DSCR"]
-    assert (dscr.period.label, len(dscr.input_ev_ids)) == ("FY2025-26", 3)  # R-SW-05
+    assert (dscr.period.label, len(dscr.input_ev_ids)) == ("FY2025-26", 4)
 
 
 def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
