@@ -142,7 +142,7 @@ Risks:
 
 Not verified: CI on #104 and #99; a reviewer's reading of #104.
 
-### Sathwik, Mon 7 Dec 2026 13:05 IST (Wednesday's ready-by items, done early)
+### Sathwik, Mon 7 Dec 2026 12:35 IST (Wednesday's ready-by items, done early)
 Done:
 - R-SK-02 answered (due Wed 9 Dec 12:00): `docs/architecture/finance/R-SK-02_metric_handover.md`, on branch `docs/sathwik-r-sk-02-handover` (PR to open after the push). It covers the final metric names (measured on A, B, B-single and C through the real graph), `INFLOW_CONCENTRATION` v1, and the CFADS answer for Structuring item 4.
 - R-RS-02 marked answered (decision Q2, #103).

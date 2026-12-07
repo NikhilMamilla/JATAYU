@@ -27,7 +27,7 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 
 Run counts: 74 metrics on A and C, 29 on B and B-single. Of those, Cash-Flow writes 71 and 26, Fraud 1, Credit-Risk 2.
 
-Evidence: every bank metric cites its transaction rows **plus the statement's document evidence id**. So a `BOUNCE_COUNT` of 0 cites the statement (kind D), not a transaction. `CLAIM_BOUNCES` must accept that.
+Evidence: every bank metric cites its transaction rows **plus the statement's document evidence id**. So a `BOUNCE_COUNT` of 0 cites the statement's page evidence id (kind P), not a transaction; measured on A (`EMI_OUTFLOW` 0 is the same). `CLAIM_BOUNCES` must accept that.
 
 ## 2. Mismatches found in Policy and CAM (Saket's files; I changed nothing there)
 
@@ -64,7 +64,7 @@ Evidence: every bank metric cites its transaction rows **plus the statement's do
   - It covers applicant statements only.
 - **Counterparty:** a node of `kernel/recon/parties.resolve_parties`. Rows merge only on an EXACT match: the same Intake `party_key`, or an identical canonical name.
   - POSSIBLE matches never merge, so the value is a lower bound when one buyer appears under spellings that only POSSIBLE-match.
-  - Cash credits (the `CASH_DEPOSIT_SHARE` cash rule) and credits that name no counterparty count in the denominator but are never attributed to a counterparty. This is explicit, because a narration such as `CASH DEPOSIT` would otherwise form a name node.
+  - Cash credits (the `CASH_DEPOSIT_SHARE` cash rule) and credits that name no counterparty count in the denominator but are never attributed to a counterparty. This is explicit, because a cash row whose `counterparty_raw` names something (for example `CASH DEPOSIT`) would otherwise form a name node in `resolve_parties`.
 - **Unit and rounding:** RATIO, 4 dp, rounded **up**, so it is never understated against a "less than or equal" limit.
   - Example: 2,000,001 / 4,000,000 = 0.50000025 gives **0.5001**, so `POL-CON-001` FAILs. Half-even would give 0.5000 and PASS.
   - This is the only RATIO metric rounded up, and the reason is that boundary.
