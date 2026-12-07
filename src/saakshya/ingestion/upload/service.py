@@ -11,6 +11,10 @@ Rules, from the design note section 6b and the failure table (D1 to D13, D35 to 
 - a chunk's hash must match what the client declared (`E-UPL-006`, retryable); the same bytes again for an index
   is a no-op, different bytes is `E-UPL-008` and the first bytes are kept;
 - the file is finished only when every chunk is there and the whole-file hash matches the declared one;
+- passwords: accepted per request, held in memory, tried in the limited child and forgotten; never stored, logged,
+  audited or put in an error. At most `max_password_attempts` (3) wrong ones per upload: each wrong one is `E-UPL-003`
+  and one `DOCUMENT_UNLOCK_FAILED` audit event, the third is `E-UPL-009` and later attempts are refused without a
+  check. An empty password, or a child that could not answer, is not an attempt;
 - finalise rules: a missing chunk is `E-UPL-006` (the client sends it and finalises again); a whole-file hash that
   differs from the declared one ends the session (`E-UPL-006`); the file checks run in a limited child (`E-UPL-002`,
   `004`, `005`, `007` end the session and store nothing; an unreadable result of the child counts as `004`); an
@@ -25,7 +29,7 @@ Rules, from the design note section 6b and the failure table (D1 to D13, D35 to 
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (NOT store, llm, kernel, agents, orchestrator, api)
-Status: IN PROGRESS (W3-HK-02): parts 1 to 3, sessions, chunks and finalise. Passwords follow.
+Status: IN PROGRESS (W3-HK-02): parts 1 to 4, sessions, chunks, finalise and passwords.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """
 
@@ -54,6 +58,7 @@ from saakshya.ingestion.upload.ports import (
     SessionStore,
     StoredSession,
 )
+from saakshya.ingestion.upload.report import UnlockReport
 from saakshya.ingestion.validate.limits import IngestLimits
 
 DEFAULT_CHUNK_BYTES: Final = 5_242_880
@@ -195,19 +200,9 @@ class UploadService:
         """Assemble, verify, check, store and register the file. Idempotent for a finished session."""
         stored = self._load(session_id)
         session = stored.session
-        if session.state == "VERIFIED" and stored.doc_id is not None:
-            existing = next(
-                (
-                    d
-                    for d in self._directory.documents_of(session.case_id)
-                    if d.doc_id == stored.doc_id
-                ),
-                None,
-            )
-            if existing is not None:
-                return Finalised(
-                    existing, False, session
-                )  # a repeated finalise returns the same document
+        replay = self._replay(stored)
+        if replay is not None:
+            return replay  # a repeated finalise returns the same document
         if session.state == "ASSEMBLED":
             raise UploadError("E-UPL-003")  # stored, waiting for its password
         if session.state != "OPEN":
@@ -246,6 +241,78 @@ class UploadService:
         return self._store_and_register(
             stored, data, digest, report.page_count or 1, request_id, actor_user_id
         )
+
+    def _replay(self, stored: StoredSession) -> Finalised | None:
+        """The outcome of an upload that already finished, if its document is still there."""
+        session = stored.session
+        if session.state != "VERIFIED" or stored.doc_id is None:
+            return None
+        existing = next(
+            (d for d in self._directory.documents_of(session.case_id) if d.doc_id == stored.doc_id),
+            None,
+        )
+        return None if existing is None else Finalised(existing, False, session)
+
+    # -- part 4: passwords ---------------------------------------------------------------------------
+    def submit_password(
+        self, session_id: str, password: str, *, actor_user_id: str, request_id: str
+    ) -> Finalised:
+        """Try `password` on the encrypted original this upload stored. The password is not kept anywhere."""
+        stored = self._load(session_id)
+        replay = self._replay(stored)
+        if replay is not None:
+            return replay
+        session = stored.session
+        if session.state != "ASSEMBLED":
+            raise UploadError("E-UPL-001")  # nothing is waiting for a password
+        limit = self._limits.max_password_attempts
+        if stored.wrong_passwords >= limit:
+            raise UploadError(
+                "E-UPL-009"
+            )  # refused without a check, and not audited: it is not an attempt
+        if not password:
+            raise UploadError("E-UPL-003")  # nothing to try: not an attempt
+        try:
+            data = self._originals.get_original(session.case_id, session.expected_sha256)
+        except KeyError:
+            raise UploadError("E-UPL-001") from None
+        outcome = self._runner(
+            "saakshya.ingestion.child.tasks:unlock_pdf",
+            data,
+            limits=self._limits,
+            result_model=UnlockReport,
+            params={"password": password},
+        )
+        report: UnlockReport | None = outcome.result
+        if report is None:
+            raise UploadError(
+                "E-UPL-004"
+            )  # the child could not answer: fail closed, not an attempt
+        if report.ok:
+            return self._store_and_register(
+                stored,
+                data,
+                session.expected_sha256,
+                report.page_count or 1,
+                request_id,
+                actor_user_id,
+            )
+        if report.error_code != "E-UPL-003":
+            self._reject(
+                stored, report.error_code or "E-UPL-004", request_id
+            )  # unlocked, but not usable
+        wrong = stored.wrong_passwords + 1
+        code = "E-UPL-009" if wrong >= limit else "E-UPL-003"
+        self._sessions.save(replace(stored, wrong_passwords=wrong))
+        self._audit.record(
+            AuditAction.DOCUMENT_UNLOCK_FAILED,
+            case_id=session.case_id,
+            subject_ref=session.session_id,
+            actor_user_id=stored.actor_user_id,
+            request_id=request_id,
+            error_code=code,
+        )
+        raise UploadError(code)
 
     def _check(self, data: bytes) -> FileCheckReport | None:
         outcome = self._runner(

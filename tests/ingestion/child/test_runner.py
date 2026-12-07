@@ -378,3 +378,23 @@ def test_run_24_a_memory_limit_hit_returns_a_structured_outcome_and_never_raises
         "E-ING-002",
         parent.DETAIL_MEMORY,
     )
+
+
+def test_run_25_extra_params_reach_the_task_but_can_never_replace_the_limits() -> None:
+    limits = IngestLimits(parse_timeout_s=30)
+    outcome = run_in_child(
+        f"{HOSTILE}:echo_param_keys",
+        b"",
+        limits=limits,
+        result_model=Loose,
+        allowed_prefixes=PREFIXES,
+        params={
+            "password": "SYNTH-NOT-A-REAL-KEY",
+            "limits": {"max_pdf_objects": 1},
+        },  # ggignore: made up
+    )
+    assert outcome.result is not None
+    answer = outcome.result.model_dump()
+    assert answer["keys"] == ["limits", "password"]
+    assert answer["limits"] == asdict(limits)  # the caller's limits, not the one smuggled in
+    assert "SYNTH-NOT-A-REAL-KEY" not in repr(outcome)

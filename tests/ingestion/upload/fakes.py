@@ -110,14 +110,14 @@ class MemoryOriginals:
         return self.files[(case_id, sha256)]
 
 
-def in_process_runner(task, data, *, limits, result_model, **_):  # type: ignore[no-untyped-def]
+def in_process_runner(task, data, *, limits, result_model, params=None, **_):  # type: ignore[no-untyped-def]
     """Runs a child task in this process (the same code, without the process), for fast tests."""
     from dataclasses import asdict
 
     from saakshya.ingestion.child import tasks
     from saakshya.ingestion.child.parent import ChildOutcome
 
-    raw = getattr(tasks, task.split(":")[1])(data, {"limits": asdict(limits)})
+    raw = getattr(tasks, task.split(":")[1])(data, {**(params or {}), "limits": asdict(limits)})
     return ChildOutcome(result=result_model.model_validate_json(raw), error_code=None, detail="ok")
 
 
