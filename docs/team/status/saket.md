@@ -35,3 +35,10 @@ Blocked: retiring stale objections does nothing in production until the store ac
 Next: W2-SK-05, scenario A claims first (due Fri 11 Dec; checkpoint Wed 9 Dec 18:00).
 Behind: no row is behind. Rows 02 to 04 finished 2 to 4 days before their dates.
 Not verified: Challenger and Policy against the real graph (needs W2-NK-03); mandatory-metric list for `CHK_AGENT_INCONCLUSIVE` (reconciliation metric names open, R-SK-02); the DSCR test uses a hand-built metric, not a real Cash-Flow agent run.
+
+### Saket, Mon 7 Dec (Part A: open PRs finished)
+Done: merged `origin/integration` (incl. #80) into the #95 branch; my Sunday blocks moved here from BOARD section 9 and PR #83; handover note brought into the #95 branch so closing #83 loses nothing. Four fixes: (a) mandatory metrics for `CHK_AGENT_INCONCLUSIVE` are `DSCR`, `BANK_TO_GST_RATIO`, `GST_TURNOVER` only, a borrower with no EMIs gets no HARD blocker (T-CHL-04b); (b) `CHK_MISSING_MONTHS` is one objection per agent and metric code, id independent of evidence, evidence merged (T-CHL-07b, ten PARTIAL months give one); (c) entry-43 test 34 asserts the objection exists and is HARD; (d) `make_run(bundle, stage=None)` for Policy, `None` keeps the inference (T-PAG-18, 19). Retire step now tested on the real store after #80 (T-CHL-24 round 2 supersedes and raises the new one, T-CHL-25 a CLEARED objection is never overwritten); the refusal handling and the strict xfail are removed.
+Evidence: `make check`: ruff pass, mypy pass, import-linter `Contracts: 5 kept, 0 broken`, `2727 passed, 1 xfailed in 90.43s`.
+Next: W2-SK-05 CAM Writer (plan below when started), W2-SK-10 pulled forward.
+Requests: none new. Risks: the #95 PR diff is large because it stacks #89, #90 and the integration merge.
+Not verified: Challenger and Policy through the real graph (needs W2-NK-05); the DSCR test uses a hand-built metric, not a real Cash-Flow run.
