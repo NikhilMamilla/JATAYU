@@ -255,6 +255,14 @@ Fraud ratio rule ("Fraud finished this run") accepted. The real Intake agent's a
 - **Q1 (P12):** `min_scored_weight_pct` goes from 70 to 80; scorecard version 1.1.0. Condition: a test that scenarios A and C score with all factors present. Rishith's PR lands by Tue 8 Dec, before `load_scorecard()` pins `SCORECARD_V1_HASH` (W2-NK-03b).
 - **Q2 (R-RS-02):** an EXACT cycle gives CRITICAL (grade cap E, and `E-DEC-002` refuses scenario B). A POSSIBLE match is at most MEDIUM and never caps the grade. Sathwik implements it in the Fraud agent (W2-SW-07).
 
+**R-SW-07 CORRECTION (Nikhil, 7 Dec 2026):** my reason for the R-SW-07 answer was wrong. Scenarios A and C have a 12-month applicant bank statement (1 Apr 2025 to 31 Mar 2026), one whole-FY GSTR-3B, and ITR and FS for FY2025-26. An ITR or FS vs GST check would align over the FY and give 5.0x. The decision stands: nothing is built, and W2-SW-09 stays conditional. New W3-NK-03 item: the generator's ITR and FS revenue follow GST turnover on the clean scenarios (A and C), so the clean case is consistent. If an ITR check is built before that, A would get a false `ITR_MISMATCH`.
+
+**R-SW-08 (Sathwik to Nikhil): ANSWERED.**
+(a) A private generator helper computes the valid GSTIN check character and writes the next one in base 36 (deterministic, no extra RNG draw, so no other value moves); the test keeps its own independent copy of the algorithm. This relaxes the earlier "algorithm only in the test" rule.
+(b) Sathwik bumps `GENERATOR_VERSION` to 0.2.0 and regenerates the labels in his PR; the label diff may show only the version field and new fields.
+(c) PAN holder letter C for private limited companies (not T), because Rishith's KYC compares the letter with the entity type.
+All three stay inside the W2-SW-12 exception.
+
 **POL-RSK-001 trace closed (Nikhil, PR #81):** `RISK_GRADE_AVAILABLE` is a BOOL (`get_risk_assessment` is not None). It is False with no assessment, so the HARD rule FAILs, which is correct. Real bug: an INCONCLUSIVE grade counts as available. Saket fixes it in `case_facts.py`.
 
 **"Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik confirms that Fraud always writes it.

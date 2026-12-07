@@ -502,3 +502,20 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       (W2-NK-03b). Q2 (R-RS-02): an EXACT cycle gives CRITICAL (grade cap E, and `E-DEC-002`
       refuses scenario B); a POSSIBLE match is at most MEDIUM and never caps the grade. Sathwik
       implements it in the Fraud agent (W2-SW-07).
+    - **o. R-SW-07 CORRECTION (7 Dec).** The earlier reason was wrong. Scenarios A and C have a
+      12-month applicant bank statement (1 Apr 2025 to 31 Mar 2026), one whole-FY GSTR-3B, and
+      ITR and FS for FY2025-26. ITR or FS vs GST would align over the FY and give 5.0x. The
+      decision stands: nothing is built, W2-SW-09 stays conditional. New W3-NK-03 item: the
+      generator's ITR and FS revenue follow GST turnover on the clean scenarios (A and C), so
+      the clean case is consistent. If an ITR check is built before that, A would get a false
+      `ITR_MISMATCH`.
+    - **p. R-SW-08 ANSWERED.** (a) A private generator helper computes the valid GSTIN check
+      character and writes the next one in base 36 (deterministic, no extra RNG draw, so no
+      other value moves); the test keeps its own independent copy of the algorithm. This
+      relaxes the earlier "algorithm only in the test" rule. (b) Sathwik bumps
+      `GENERATOR_VERSION` to 0.2.0 and regenerates the labels in his PR; the label diff may
+      show only the version field and new fields. (c) PAN holder letter C for private limited
+      companies (not T), because Rishith's KYC compares the letter with the entity type. All
+      three stay inside the W2-SW-12 exception.
+    - **q. Baseline (7 Dec):** `integration` 3f16693, `make check` 2266 passed, 4 xfailed. The
+      four xfails are the T-A69 markers, removed in PR #98.
