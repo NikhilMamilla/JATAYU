@@ -267,6 +267,8 @@ Fraud ratio rule ("Fraud finished this run") accepted. The real Intake agent's a
 (c) PAN holder letter C for private limited companies (not T), because Rishith's KYC compares the letter with the entity type.
 All three stay inside the W2-SW-12 exception.
 
+**Integration was red (7 Dec 2026).** `integration` was red from #80 (2d54b1d) until the fix PR #102 merged. Cause: #80 x #84. #80 makes `CaseReader.findings()` hide SUPERSEDED findings, and #84's `test_t_pag_14` read the superseded finding through it. Fix: the test reads the raw findings listing (Nikhil's one-time exception to file ownership; no assertion weakened). Lesson: a PR that changes a shared reader method must grep the tests for callers (CONTRIBUTING, "Before you merge").
+
 **POL-RSK-001 trace closed (Nikhil, PR #81):** `RISK_GRADE_AVAILABLE` is a BOOL (`get_risk_assessment` is not None). It is False with no assessment, so the HARD rule FAILs, which is correct. Real bug: an INCONCLUSIVE grade counts as available. Saket fixes it in `case_facts.py`.
 
 **"Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik confirms that Fraud always writes it.

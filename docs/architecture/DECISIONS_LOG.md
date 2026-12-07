@@ -519,3 +519,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       three stay inside the W2-SW-12 exception.
     - **q. Baseline (7 Dec):** `integration` 3f16693, `make check` 2266 passed, 4 xfailed. The
       four xfails are the T-A69 markers, removed in PR #98.
+    - **r. Integration was red from #80 (2d54b1d) until the fix PR #102 merged.** Cause: #80 x
+      #84. #80 makes `CaseReader.findings()` hide SUPERSEDED findings; #84's `test_t_pag_14`
+      read the superseded finding through it. Nikhil decided to fix the test (a one-time
+      exception to the file-ownership rule), not the agent or #80; no assertion was weakened.
+      Lesson: a PR that changes a shared reader method must grep the tests for callers
+      (CONTRIBUTING, "Before you merge").
