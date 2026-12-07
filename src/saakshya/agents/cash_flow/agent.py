@@ -8,10 +8,11 @@ Status: REAL (6 Dec 2026). Deterministic: every number comes from ``kernel/finan
 One run, in this order (design note section 2):
 1. read the case through ``ctx.case``: bank statements, financial statements, KYC packs and
    Intake's findings (``BALANCE_BREAK``, linked to ``ABB``);
-2. case-level checks (``contract_adapter.case_rows``, fail closed), APPLICANT rows only,
-   overlapping statements of one account de-duplicated;
-3. classify credits (rules 1-6, then rule 7 after bounce detection), monthly and range flows,
-   cash share, bounces, coverage, ABB, EMI series, the bank proxy and the FY ``DSCR``;
+2. the applicant's bank view (``kernel.finance.applicant``, shared with the Fraud agent so
+   both use one business turnover): case-level checks (fail closed), APPLICANT rows only,
+   overlapping statements of one account de-duplicated, credit classes (rules 1-6, then rule 7
+   after bounce detection), coverage and monthly flows;
+3. range flows, cash share, bounces, ABB, EMI series, the bank proxy and the FY ``DSCR``;
 4. build every ``Metric`` in memory; only if all of them are contract-valid, write them
    through ``ctx.out`` (a contract violation writes nothing).
 
@@ -61,23 +62,19 @@ from saakshya.contracts.parsed import BankStatement, FinancialStatements
 from saakshya.contracts.period import Period
 from saakshya.contracts.ports import CaseReader
 from saakshya.kernel.finance import contract_adapter
+from saakshya.kernel.finance.applicant import applicant_bank
 from saakshya.kernel.finance.balances import average_daily_balance
-from saakshya.kernel.finance.bounces import bounce_count, bounce_events
+from saakshya.kernel.finance.bounces import bounce_count
 from saakshya.kernel.finance.cashflow import (
     avg_monthly_turnover,
     cash_deposit_share,
-    classify_credits,
     coverage_status,
-    monthly_flows,
     range_flows,
-    reclassify_returned_payments,
 )
-from saakshya.kernel.finance.dedupe import dedupe_overlapping
 from saakshya.kernel.finance.dscr import dscr_bank_proxy, dscr_from_financials, fallback_fy_start
 from saakshya.kernel.finance.emi import detect_emi_series, emi_outflow
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive
-from saakshya.kernel.finance.periods import coverage_of, range_period
-from saakshya.kernel.finance.rows import statement_bounds
+from saakshya.kernel.finance.periods import range_period
 
 IS_STUB: Final = False
 AGENT: Final = AgentName.CASH_FLOW
@@ -209,27 +206,14 @@ def read_inputs(case: CaseReader) -> CaseInputs:
 
 def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Period | None:
     """Every bank metric of the run; returns the applicant window (None: no applicant statement)."""
-    applicant = contract_adapter.applicant_rows(contract_adapter.case_rows(inputs.statements))
-    if not applicant.statements:
+    bank = applicant_bank(inputs.statements, inputs.promoter_keys)
+    if bank is None:
         return None
-    txns = dedupe_overlapping(applicant.statements, applicant.txns).kept
-    periods = {s.statement_id: statement_bounds(s) for s in applicant.statements}
-    holders = frozenset(s.account_holder_key for s in applicant.statements)
-    docs = tuple(sorted({s.doc_ev_id for s in applicant.statements}))
-    window = range_period(
-        min(s.period_start for s in applicant.statements),
-        max(s.period_end for s in applicant.statements),
-    )
-    cov = coverage_of(periods.values())
-    full = cov.full_months
+    txns, periods, docs, window = bank.txns, bank.periods, bank.doc_ev_ids, bank.window
+    classes, months = bank.classes, bank.months
+    full = bank.coverage.full_months
     full_range = range_period(full[0].start, full[-1].end) if full else window
-    range_status = coverage_status(cov, cfg.required_months)
-
-    events = bounce_events(txns)
-    classes = reclassify_returned_payments(
-        classify_credits(txns, periods, holders, inputs.promoter_keys), events
-    )
-    months = monthly_flows(txns, periods, classes)
+    range_status = coverage_status(bank.coverage, cfg.required_months)
     for flows in months:
         st: KernelStatus = "OK" if flows.period in full else "PARTIAL"
         p = flows.period
@@ -297,7 +281,7 @@ def _bank_metrics(out: _Metrics, inputs: CaseInputs, cfg: CashFlowConfig) -> Per
         (*avg.business_ev_ids, *docs),
     )
 
-    abb = average_daily_balance(applicant.statements, txns)
+    abb = average_daily_balance(bank.statements, txns)
     out.add(
         "ABB",
         "PAISE",
