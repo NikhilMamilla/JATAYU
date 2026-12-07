@@ -22,7 +22,13 @@ Nothing else in `contracts/` changes: no model, no field, no enum, no error code
 
 ## Proposed type or signature
 - Contract: two strings added to the `METRIC_CODES` frozenset. `Metric.code` stays `str`, validated against the registry (`tests/contracts/test_metrics.py::test_metric_rejects_unknown_code`), so no model shape changes.
-- Value rules (Sathwik writes them in `kernel/finance`, W2-SW-13, about 0.25 day): both are exact integer paise (no rounding); `formula_id` per code; same `input_ev_ids` as `DSCR` (the ids that exist today, which are 3 of 4 for `current_maturities_ltd_paise` until W3-NK-03, R-SW-05); same statuses as `DSCR`: INCONCLUSIVE with `NO_FINANCIALS` when there are no financial statements (value `None`), PARTIAL for a part year.
+- Value rules (Sathwik writes them in `kernel/finance`, W2-SW-13, about 0.25 day; corrected by Sathwik on #111, Mon 7 Dec, each change alters a value):
+  - Both are exact integer paise (no rounding); `formula_id` per code; both use the one FY statement `DSCR` picks.
+  - Statuses, both codes: INCONCLUSIVE `NO_FINANCIALS` when there are no financial statements (value `None`); PARTIAL for a part year; INCONCLUSIVE `MISSING_INPUT` when two statements conflict; OVERFLOW above the paise cap.
+  - `DEBT_SERVICE_ANNUAL` = 0 is a true value (a debt-free applicant), not INCONCLUSIVE `ZERO_DENOMINATOR` as for `DSCR`: Structuring needs that 0 for `DSCR_EMI_CAPACITY`.
+  - A missing `current_maturities_ltd_paise` makes `DEBT_SERVICE_ANNUAL` INCONCLUSIVE `MISSING_INPUT`, never a guessed 0. It does not affect `CFADS_ANNUAL`, which does not use that field.
+  - Evidence per code (not "same as `DSCR`"): `CFADS_ANNUAL` cites the F ids of profit after tax, depreciation and finance cost; `DEBT_SERVICE_ANNUAL` cites the F ids of finance cost and current maturities.
+  - The missing current-maturities evidence id is fixed by #99 (R-SW-05), not by W3-NK-03. Once #99 merges, scenario A cites all of its inputs.
 - Consumers select by code and period kind (FY), never by code alone (R-SK-02 reading rule). Structuring reads both and treats a missing or INCONCLUSIVE one as "not available", never as 0.
 
 ## Who else is affected
@@ -45,4 +51,6 @@ Nothing else in `contracts/` changes: no model, no field, no enum, no error code
 3. Both: any objection to the version bump to 1.1.0 instead of staying at 1.0.0 (my view: bump, because the registry is part of the frozen contract).
 
 ## Nikhil's decision (accepted / changed / rejected) and date
-PROPOSED, Mon 7 Dec 2026. Decision pending Saket's and Sathwik's answers.
+PROPOSED, Mon 7 Dec 2026. Decision pending Saket's answer.
+- Sathwik confirmed on #111 (Mon 7 Dec): agrees with both codes, 0.25 day holds, no objection to 1.1.0; his three value-rule corrections are applied above.
+- Saket: not yet answered.
