@@ -29,14 +29,17 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
+from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
-from saakshya.contracts.ports import Clock
+from saakshya.contracts.ports import AgentFn, Clock
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
-from saakshya.orchestrator import guarded, registry
+from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
+from saakshya.orchestrator import guarded, registry, scorecard_wiring
 from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
@@ -75,6 +78,18 @@ whatever the real Policy node computes once it exists, with no other code changi
 
 def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
     return agents_timeout_s.get(agent.value, _DEFAULT_AGENT_TIMEOUT_S)
+
+
+def _credit_risk_run() -> AgentFn:
+    """The Credit-Risk agent with the pinned scorecard (decision j, DECISIONS_LOG 47; registered
+    by its owner, Rishith, decision D-8). `start_and_run` already refused to start on a bad
+    scorecard; if the file still cannot be loaded here, the agent fails closed (FAILED,
+    `SCORECARD_INVALID`, nothing written) instead of the node raising."""
+    try:
+        active = scorecard_wiring.load_scorecard()
+    except (ScorecardInvalid, ScorecardHashMismatch):
+        return make_credit_risk_run_from_text("", pinned_hash=SCORECARD_V1_HASH)
+    return make_credit_risk_run_from_text(active.text, pinned_hash=SCORECARD_V1_HASH)
 
 
 def _make_agent_node(
@@ -122,6 +137,8 @@ def _make_agent_node(
         agent_fn = (
             make_policy_run(policy_bundle)
             if agent == AgentName.POLICY and policy_bundle is not None
+            else _credit_risk_run()
+            if agent == AgentName.CREDIT_RISK
             else registry.resolve(agent)
         )
         output = guarded.call_agent(agent_fn, ctx, inp)
