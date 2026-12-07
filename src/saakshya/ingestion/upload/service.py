@@ -10,17 +10,22 @@ Rules, from the design note section 6b and the failure table (D1 to D13, D35 to 
 - the declared size is checked before anything is stored: 0 is `E-UPL-007`, over `max_file_bytes` is `E-UPL-005`;
 - a chunk's hash must match what the client declared (`E-UPL-006`, retryable); the same bytes again for an index
   is a no-op, different bytes is `E-UPL-008` and the first bytes are kept;
-- the file is finished only when every chunk is there and the whole-file hash matches the declared one.
+- the file is finished only when every chunk is there and the whole-file hash matches the declared one;
+- chunk errors: an index outside the session, or a chunk for a session that is no longer open, is not a valid upload
+  (`E-UPL-008`, and `E-UPL-001` for a finished session); a chunk longer than its slot is `E-UPL-005`; a chunk that is
+  too short, empty or whose hash differs from the declared one is `E-UPL-006`. Each chunk has an exact expected length,
+  so the running total can never pass the declared size.
 
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (NOT store, llm, kernel, agents, orchestrator, api)
-Status: IN PROGRESS (W3-HK-02): part 1, sessions. Chunks, finalise and passwords follow.
+Status: IN PROGRESS (W3-HK-02): parts 1 and 2, sessions and chunks. Finalise and passwords follow.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """
 
 from __future__ import annotations
 
+import hashlib
 import math
 import re
 import secrets
@@ -31,7 +36,7 @@ from typing import Final
 
 from saakshya.contracts.enums import DocType
 from saakshya.contracts.ids import CaseId
-from saakshya.contracts.ports import Clock, UploadSession
+from saakshya.contracts.ports import Clock, UploadChunkAck, UploadSession
 from saakshya.ingestion.upload.errors import UploadError
 from saakshya.ingestion.upload.ports import (
     AuditSink,
@@ -118,6 +123,47 @@ class UploadService:
         """The session as the client may see it (progress, expiry). `E-UPL-001` if unknown or expired."""
         return self._load(session_id).session
 
+    # -- part 2: chunks -----------------------------------------------------------------------------
+    def accept_chunk(
+        self, session_id: str, index: int, data: bytes, declared_sha256: str
+    ) -> UploadChunkAck:
+        """Store chunk `index` of the file. Raises `UploadError`; returns an accepted acknowledgement."""
+        if not _SHA256.fullmatch(declared_sha256):
+            raise ValueError(
+                "declared_sha256 must be 64 lowercase hex characters"
+            )  # the router validates first
+        stored = self._load(session_id)
+        session = stored.session
+        if session.state != "OPEN":
+            raise UploadError("E-UPL-001")  # a finished upload takes no more chunks
+        if not 0 <= index < session.chunk_count:
+            raise UploadError("E-UPL-008", {"index": index})
+        expected = _chunk_length(session, index)
+        if len(data) > expected:
+            raise UploadError("E-UPL-005", {"index": index})
+        actual = hashlib.sha256(data).hexdigest()
+        if len(data) != expected or actual != declared_sha256:
+            raise UploadError("E-UPL-006", {"index": index})
+        known = stored.chunk_sha256.get(index)
+        if known is not None:
+            if known != actual:
+                raise UploadError("E-UPL-008", {"index": index})  # the first bytes are kept
+            return UploadChunkAck(
+                session_id=session_id, index=index, chunk_sha256=actual, accepted=True
+            )
+        self._sessions.put_chunk(session_id, index, data)
+        received = tuple(sorted({*session.chunks_received, index}))
+        self._sessions.save(
+            replace(
+                stored,
+                session=session.model_copy(update={"chunks_received": received}),
+                chunk_sha256={**stored.chunk_sha256, index: actual},
+            )
+        )
+        return UploadChunkAck(
+            session_id=session_id, index=index, chunk_sha256=actual, accepted=True
+        )
+
     def _load(self, session_id: str) -> StoredSession:
         stored = self._sessions.get(session_id)
         if stored is None:
@@ -135,3 +181,10 @@ class UploadService:
         if stored.session.state == "EXPIRED":
             raise UploadError("E-UPL-001")
         return stored
+
+
+def _chunk_length(session: UploadSession, index: int) -> int:
+    """The exact number of bytes chunk `index` must have: every chunk is full except the last."""
+    if index < session.chunk_count - 1:
+        return session.chunk_size_bytes
+    return session.expected_size_bytes - session.chunk_size_bytes * (session.chunk_count - 1)
