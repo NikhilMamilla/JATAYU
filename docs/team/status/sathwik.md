@@ -495,3 +495,17 @@ Mistakes found, all mine and stale only, fixed in this PR:
   - The other owners' lines in R-NK-03 are theirs, so the request stays OPEN.
 
 Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
+
+### Sathwik, Mon 7 Dec 2026 21:26 IST (plan: W2-SW-13, scenario B's quarterly GST return)
+Row W2-SW-13 (P0, 0.5 day, due Mon 14 Dec; needed for G2b on Tue 15 Dec). It is a written exception to "do not edit the generator", on the same terms as W2-SW-12, and it lapses when the PR merges. Branch `feat/sathwik-b-quarterly-gst`, cut from `integration` c7f6278, so it is measured without the Fraud read-back PR.
+- What: one FILED quarterly GSTR-3B for FY2025-26-Q1 (Apr to Jun 2025, the statement quarter), with its own document and F evidence rows, built like A's return (`build_gst_return`, no RNG draw). It goes on scenario B only: B-single is not named in the row, and its expected outcome (`MULTIHOP_NOT_ASSESSABLE` only) would change; that is a question for Nikhil in the PR.
+- The amount: A's credits on B are 29,002,022 paise, 4 rows, the cycle's 5,000,000 included. Taxable 20,000,000 + CGST 1,800,000 + SGST 1,800,000 = invoice value 23,600,000.
+  - Raw: 5,402,022 / 29,002,022 = 1863 bp, OUTSIDE (MEDIUM up to 2000, one level higher because the cycle's credit is in the window: HIGH). The loop fires.
+  - Without the cycle credit: 402,022 / 24,002,022 = 167 bp, within. The cycle alone explains the gap.
+- `GENERATOR_VERSION` 0.2.0 to 0.3.0. Nikhil's #139 also takes 0.3.0, so whichever merges second moves to the next number. Labels are not edited.
+- A helper `quarter_period` in `synthetic/generator/periods.py`.
+- Tests first:
+  - B as generated has the one return, its evidence resolves, and nothing of B's statements moved (the committed label's cycle ids still match; dry run);
+  - B-single, A and C unchanged;
+  - the loop through the real graph: 1 or 2 re-checks, ends at `AWAITING_APPROVAL`.
+- Then every B golden re-checked and listed value by value.
