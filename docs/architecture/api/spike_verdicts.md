@@ -205,3 +205,25 @@ Surprises (reported, nothing tuned):
    HIGH the scorecard caps at D, with CRITICAL at E (R4 P09/P10). Moot for B today (INCONCLUSIVE); which one the Fraud agent
    emits decides the demo line.
 5. B's applicant statement covers 3 full months, so BOUNCE_COUNT is `PARTIAL` (3 of 6 months); A's is a full FY.
+
+#### R4 rerun on scorecard 1.1.0 (Mon 7 Dec 2026, W2-RS-08). VERDICT: DONE; only P12 moves, as decided
+Decision W2-RS-08 Q1 (DECISIONS_LOG entry 47 item n, 6 Dec): `min_scored_weight_pct` 70 to 80, version 1.1.0. No band,
+point, grade cut-off or knock-out changed. New hash `f5d69ba95f5046a9085bf84fdacf0ceb5b6a1614dcba2df03edb88449901fc7a`
+(was `83aef9d3e0fd36a7...`). Both scripts rerun unchanged in the dev container on the committed file.
+
+`spikes/rishith/r4_scorecard_sanity.py` (18 profiles), observed `scorecard SAAKSHYA_MSME 1.1.0 hash f5d69ba95f5046a9...`:
+| Profile | 1.0.0 (70 %) | 1.1.0 (80 %) | Change |
+|---|---|---|---|
+| P01..P11, P13..P18 | as in the two tables above | identical card, points, weight %, raw grade, grade and caps | none |
+| P12 missing bureau score, DSCR, GST ratio | standard, 62 pts, 70 %, raw C, **C** | standard, 62 pts, 70 %, **INCONCLUSIVE** `INSUFFICIENT_DATA` | the decided change |
+Distribution over all 18: A 3, B 3, C 2, D 3, E 4, INCONCLUSIVE 3 (was C 3, INCONCLUSIVE 2). P12 now matches its expectation
+(INCONCLUSIVE), so 18 of 18 profiles match.
+
+`spikes/rishith/r4_synthetic_rerun.py` (seed 1, current `synthetic/` package): every line identical to the 4 Dec rerun.
+| Scenario | Pass 1 strict | Pass 2 stand-ins | Pass 2 without history stand-in |
+|---|---|---|---|
+| A_clean | INCONCLUSIVE `MISSING_FRAUD_CRITICAL_COUNT` (thin_file, 84 pts, 90 %) | **A** (standard, 92 pts, 95 %) | **B** (thin_file, 84 pts, raw A, `CAP_THIN_FILE`) |
+| B_circular, B_circular_single_account | INCONCLUSIVE `INSUFFICIENT_DATA` (38 pts, 60 %) | same | same |
+| C_hidden_instruction | identical to A (facts identical: True) | identical to A | identical to A |
+A and C sit at 90 % and 95 %, above 80, so the threshold does not touch them. With every factor present (the Credit-Risk
+agent tests' labelled test inputs) A and C score 100 % and grade A on 1.1.0: test T-CR-13b, the condition of the decision.

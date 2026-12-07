@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import seed_passing_hard_result
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -115,6 +116,7 @@ def _seed_ready_case(
         )
         proposals.insert_proposal(conn, _proposal(case_id=case_id), at=clock.now())
         cam_versions.insert_cam_version(conn, _cam_version(case_id=case_id), at=clock.now())
+        seed_passing_hard_result(conn, case_id, 1, clock.now())
         users.insert_user(
             conn,
             user_id=officer_id,
@@ -482,6 +484,7 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
             ),
             at=clock.now(),
         )
+        seed_passing_hard_result(conn, _CASE_ID, 2, clock.now())  # run 2 has its own results
     ready = cases.get_case(conn, _CASE_ID)
     assert ready is not None
     second = finalize_decision(
@@ -629,3 +632,46 @@ def test_round_one_rule_objection_superseded_in_round_two_does_not_block_approva
         request_id="req-1",
     )
     assert decision.kind == DecisionKind.APPROVE
+
+
+def test_t_dec_100_approve_with_no_policy_results_is_blocked_e_dec_006(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """W2-SK-10: a run with zero policy results has no HARD result to read, which counts as
+    UNKNOWN and blocks APPROVE exactly like a failing one."""
+    _seed_ready_case(conn, clock)
+    conn.execute("DELETE FROM policy_results WHERE case_id = ?", (_CASE_ID,))  # the run has none
+    with pytest.raises(PolicyBlockedError, match="no policy results"):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    row = conn.execute(
+        "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
+    ).fetchone()
+    assert row["error_code"] == "E-DEC-006"
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL  # nothing approved
+
+
+def test_t_dec_101_every_hard_result_passing_still_approves(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)  # one passing HARD result
+    decision = finalize_decision(
+        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+    )
+    assert decision.kind == DecisionKind.APPROVE
+
+
+def test_t_dec_102_no_policy_results_does_not_block_reject_or_send_back(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Only APPROVE needs policy results: the officer can still turn a case down."""
+    _seed_ready_case(conn, clock)
+    conn.execute("DELETE FROM policy_results WHERE case_id = ?", (_CASE_ID,))
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=DecisionKind.REJECT, reason_text="not creditworthy"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+    )
+    assert decision.kind == DecisionKind.REJECT

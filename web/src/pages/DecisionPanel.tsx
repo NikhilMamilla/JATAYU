@@ -139,6 +139,11 @@ export function DecisionPanel({ caseId, packet, client, onPacket, onDecided, onE
   );
   const reasonOk = reason.trim().length >= MIN_TEXT;
   const locked = needsReview || result !== null;
+  // R4: the packet's flag, except when every objection on this screen has been answered here: "blocked" means an
+  // OPEN rule objection (API BlockingSummary), so with none OPEN nothing can block. The answers are the server's
+  // own replies, and the server still decides (E-DEC-002 or, after an answer, E-DEC-001 for the old values).
+  const answeredHere = Object.keys(answered).length > 0;
+  const blocked = packet.blocking.blocked && (!answeredHere || objections.some((o) => o.status === "OPEN"));
 
   const submit = useCallback(
     async (kind: DecisionKind) => {
@@ -231,7 +236,7 @@ export function DecisionPanel({ caseId, packet, client, onPacket, onDecided, onE
           Approval is not possible: hard policy rule(s) {hardBlocks.map((r) => r.rule_id).join(", ")} failed or could
           not be checked. You can reject or send back.
         </p>
-      ) : packet.blocking.blocked ? (
+      ) : blocked ? (
         <p role="status">
           Approve for sanction is unavailable: {packet.blocking.open_objections} open objection(s) (
           {packet.blocking.open_hard} hard, {packet.blocking.open_critical} critical). The server checks this too.
@@ -253,7 +258,7 @@ export function DecisionPanel({ caseId, packet, client, onPacket, onDecided, onE
 
       <div className="actions">
         {hardBlocks.length === 0 && (
-          <SubmitOnceButton onSubmit={() => submit("APPROVE")} disabled={locked || packet.blocking.blocked}>
+          <SubmitOnceButton onSubmit={() => submit("APPROVE")} disabled={locked || blocked}>
             {KIND_LABELS.APPROVE}
           </SubmitOnceButton>
         )}

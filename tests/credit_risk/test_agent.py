@@ -9,13 +9,14 @@ import ast
 import random
 from collections.abc import Callable
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import pytest
 from synthetic.generator.bundle import CaseBundle
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.credit_risk.agent_helpers import (
+    TODAY,
     FakeReader,
     RecordingWriter,
     Untouchable,
@@ -31,7 +32,7 @@ from saakshya.agents.credit_risk import agent
 from saakshya.contracts.agent_io import AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, Severity
 from saakshya.contracts.ports import AgentFn
-from saakshya.contracts.risk import RiskAssessment, RiskGrade
+from saakshya.contracts.risk import RiskAssessment, RiskFactorStatus, RiskGrade
 
 pytestmark = pytest.mark.unit
 
@@ -139,6 +140,26 @@ def test_t_cr_13_scenario_c_gives_exactly_scenario_a_facts() -> None:
     assert _codes(c_writer) == _codes(a_writer)
     assert [m.value for m in c_writer.metrics] == [m.value for m in a_writer.metrics]
     assert c_out.status == AgentStatus.OK
+
+
+@pytest.mark.parametrize("builder", [build_scenario_a, build_scenario_c], ids=["A", "C"])
+def test_t_cr_13b_scenarios_a_and_c_score_with_every_factor_present_on_1_1_0(
+    builder: Callable[[int], tuple[CaseBundle, object]],
+) -> None:
+    """Condition of decision W2-RS-08 (DECISIONS_LOG 47 n): with `min_scored_weight_pct` at 80, the clean scenarios
+    still score, because every factor of the card has data (inputs labelled TEST INPUT in `agent_helpers.py`)."""
+    assert real().scorecard.version == "1.1.0"
+    assert real().scorecard.min_scored_weight_pct == 80
+    case_id, reader = _scenario_reader(builder)
+    out, writer = _run(case_id, reader)
+    (assessment,) = writer.assessments
+    assert out.status == AgentStatus.OK
+    assert assessment.scorecard_version == "1.1.0"
+    assert assessment.scorecard_hash == agent.SCORECARD_V1_HASH
+    assert assessment.factors
+    assert [f.factor_code for f in assessment.factors if f.status != RiskFactorStatus.OK] == []
+    assert assessment.scored_weight_pct == 100
+    assert assessment.grade == RiskGrade.A
 
 
 @pytest.mark.parametrize(
@@ -271,6 +292,46 @@ def test_t_cr_22_unexpected_error_becomes_failed_never_raises() -> None:
     assert out.status == AgentStatus.FAILED
     assert [(e.code, e.message) for e in out.errors] == [("CREDIT_RISK_INTERNAL", "RuntimeError")]
     assert writer.findings == [] and writer.metrics == [] and writer.assessments == []
+
+
+class _ClockFailingAfter:
+    """A clock that answers `ok_calls` times and then raises (the message carries a value that must not leak)."""
+
+    def __init__(self, ok_calls: int) -> None:
+        self.calls = 0
+        self.ok_calls = ok_calls
+
+    def now(self) -> datetime:
+        self.calls += 1
+        if self.calls > self.ok_calls:
+            raise OSError("clock broken 98765")
+        return TODAY
+
+
+@pytest.mark.parametrize("make", [_full, lambda: agent.run], ids=["scored", "default"])
+def test_t_cr_31_a_failing_clock_at_the_start_becomes_failed_never_raises(
+    make: Callable[[], AgentFn],
+) -> None:
+    case_id, reader = _scenario_reader(build_scenario_a)
+    writer = RecordingWriter()
+    ctx = replace(context(reader, writer), clock=_ClockFailingAfter(ok_calls=0))
+    out = make()(ctx, agent_input(case_id))  # must return, not raise
+    assert out.status == AgentStatus.FAILED
+    assert [(e.code, e.message) for e in out.errors] == [("CREDIT_RISK_INTERNAL", "OSError")]
+    assert out.duration_ms == 0
+    assert writer.findings == [] and writer.metrics == [] and writer.assessments == []
+
+
+def test_t_cr_32_a_clock_failing_only_at_the_end_does_not_hide_the_grade() -> None:
+    case_id, reader = _scenario_reader(build_scenario_a)
+    writer = RecordingWriter()
+    ctx = replace(context(reader, writer), clock=_ClockFailingAfter(ok_calls=1))
+    out = _full()(ctx, agent_input(case_id))
+    assert out.status == AgentStatus.OK
+    assert out.errors == ()
+    assert out.duration_ms == 0
+    assert out.risk_assessment is not None and out.risk_assessment.grade == RiskGrade.A
+    assert writer.assessments == [out.risk_assessment]
 
 
 # ---------------------------------------------------------------- identity outcomes through the agent

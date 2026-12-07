@@ -53,6 +53,9 @@ NO_REASON_NO_EVIDENCE: Final = "RULE_INPUT_HAS_NO_EVIDENCE"
 NO_REASON_NONE_FEASIBLE: Final = "NO_FEASIBLE_STRUCTURE"
 ERROR_INTERNAL: Final = "POLICY_INTERNAL"
 ERROR_HASH_MISMATCH: Final = "POLICY_HASH_MISMATCH"
+ERROR_BAD_STAGE: Final = "POLICY_BAD_STAGE"
+INPUT_STAGE_KEY: Final = "stage"
+"""`AgentInput.inputs_ref` key the graph uses to pass the stage (decision 47 d)."""
 
 
 def _output(
@@ -141,8 +144,10 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
 
 def make_run(bundle: PolicyBundle) -> AgentFn:
     """An `AgentFn` closed over one validated bundle. Refuses to run if the run is pinned to a
-    different `policy_hash` (fail closed). Pass 1 or pass 2 is chosen from the store: no proposal
-    in the run yet means pass 1, a proposal means pass 2."""
+    different `policy_hash` (fail closed). The graph passes the stage in `inputs_ref["stage"]`
+    (`PRE_STRUCTURING` or `PROPOSAL`); an unknown value fails the call. Without the key (a direct
+    call) the stage comes from the store: no proposal means pass 1, a proposal means pass 2.
+    After a Fraud re-route the old proposal is still stored, so the graph must pass the stage."""
     rules = {r.rule_id: r for r in bundle.rules}
 
     def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
@@ -156,17 +161,25 @@ def make_run(bundle: PolicyBundle) -> AgentFn:
             return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
         try:
             proposals = ctx.case.proposals()
-            if proposals:
-                stage = PolicyStage.PROPOSAL
+            stage_ref = inp.inputs_ref.get(INPUT_STAGE_KEY)
+            if stage_ref is None:
+                stage = PolicyStage.PROPOSAL if proposals else PolicyStage.PRE_STRUCTURING
+            elif stage_ref in PolicyStage:
+                stage = PolicyStage(stage_ref)
+            else:
+                error = AgentError(code=ERROR_BAD_STAGE, message="stage", retryable=False)
+                return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
+            if stage is PolicyStage.PROPOSAL:
                 facts, ev_ids = build_proposal_facts(ctx.case)
             else:
-                stage = PolicyStage.PRE_STRUCTURING
                 facts, ev_ids = build_pre_structuring_facts(
                     ctx.case, inp.case_id, inp.run_no, started.date()
                 )
             results = evaluate(bundle, facts, ev_ids, stage)
             ctx.out.write_policy_results(to_contract_results(results))
-            findings = _write_findings(ctx, inp, rules, results, proposals)
+            findings = _write_findings(
+                ctx, inp, rules, results, proposals if stage is PolicyStage.PROPOSAL else ()
+            )
         except Exception as exc:  # the agent must never raise
             error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=True)
             return _output(inp, elapsed_ms(), AgentStatus.FAILED, errors=(error,))
