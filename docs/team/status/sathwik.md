@@ -187,3 +187,29 @@ Next: the W2-SW-12 closing check (Fri 11 Dec).
 Requests: R-SW-04 (Nikhil), R-SW-02 (Hansika).
 Risks: none new.
 Not verified: CI on the three new or updated branches.
+
+### Sathwik, Mon 7 Dec 2026 13:01 IST (Thursday row re-checked: W2-SW-05)
+Done: Thursday's row, round-tripping and party matching (W2-SW-05), merged in #100. It was re-checked today on `integration` 3aaddc8 with the real Fraud agent (#104). No code change was needed. Thursday has no ready-by item of mine.
+
+Evidence:
+- `tests/recon` and `tests/fraud`: 125 passed, 1 xfailed (T-FRA-21, strict). `kernel/recon/parties.py`, `kernel/recon/round_trip.py` and `agents/fraud/agent.py` are each 100 % line and branch; TOTAL 100 %.
+- W2-SW-05 acceptance, test by test:
+  - the planted round-trip found, citing both legs: T-REC-10;
+  - refund and reversal not flagged: T-REC-14;
+  - regular supplier and month-end salary not flagged: T-REC-16;
+  - POSSIBLE capped at MEDIUM: T-REC-15;
+  - HIGH at 5 pairs or 1500 bp: T-RT-01;
+  - input order never matters: P-RT-01;
+  - finding and `REQUEST_RECHECK` with the credit ev ids through the agent: T-FRA-24 and T-LOOP-01.
+- Scenario labels against the real graph (seed 1, all four scenarios): 0 mismatches for Fraud.
+  - B: `CIRCULAR_TRADING` CRITICAL (label: at least HIGH) with all six labelled ev ids.
+  - A and C: no `CIRCULAR_TRADING` or `GST_BANK_MISMATCH` (expected absent).
+  - A and C: `DSCR` 3.3333, inside the label range 3.3000 to 3.4000.
+  - No scenario plants a round-trip, so the unit fixtures carry that acceptance item.
+
+In progress: none.
+Blocked: none for this row.
+Next: the W2-SW-12 closing check (Fri 11 Dec).
+Requests: none new.
+Risks: C's label expects `HIDDEN_TEXT` (Intake's finding). It is absent while Intake is a stub (Hansika, real Intake due Tue 15 Dec); not a Fraud gap.
+Not verified: round-tripping on real parsed bank statements (no real Intake yet).
