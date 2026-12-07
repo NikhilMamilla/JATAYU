@@ -1,4 +1,4 @@
-"""The worker process entry point (W2-NK-12). Part 1: the start-up gate. Part 2: the claim loop (`serve`).
+"""The worker process entry point (W2-NK-12): start-up gate, claim loop, `python -m` process.
 
 Owner: Nikhil. Allowed imports: contracts, store, llm, kernel, ingestion, agents.
 
@@ -11,7 +11,10 @@ exception chain is kept for the operator's log, never printed into the message).
 
 from __future__ import annotations
 
+import os
+import signal
 import sqlite3
+import sys
 import threading
 from dataclasses import dataclass
 from datetime import datetime
@@ -26,6 +29,8 @@ from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.errors import PolicyInvalid
 from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
 from saakshya.orchestrator import policy_wiring, scorecard_wiring, sweeper, worker
+from saakshya.store import db
+from saakshya.store.clock import SystemClock
 
 log = structlog.get_logger(__name__)
 
@@ -131,3 +136,66 @@ def serve(
             break
         stop.wait(poll_s)
     return ran
+
+
+EXIT_REFUSED: Final = 2
+"""Exit code of a start-up refusal: a configuration or gate problem, never a crash."""
+
+
+def _refuse(reason: str) -> int:
+    sys.stderr.write(reason + "\n")
+    sys.stderr.flush()
+    return EXIT_REFUSED
+
+
+def _env_path(name: str) -> Path | None:
+    value = os.environ.get(name)
+    return Path(value) if value else None
+
+
+def main() -> int:
+    """Run one worker process. Settings come from the environment: `SAAKSHYA_DB_PATH` (required),
+    `SAAKSHYA_WORKER_ID` (default `worker-<pid>`), `SAAKSHYA_POLICY_DIR` and
+    `SAAKSHYA_SCORECARD_PATH` (default: the repo's `config/`). The timing numbers are the
+    `worker:` block of `config/app.yaml`: abandoned after 60 s, sweep every 30 s, 5 attempts.
+
+    Start-up is refused (exit 2, one line on stderr, nothing claimed, store not opened) when the
+    database path is missing or the policy bundle or scorecard fails `prepare()`. SIGTERM or
+    SIGINT lets the job in hand finish, then the process exits 0."""
+    database = os.environ.get("SAAKSHYA_DB_PATH")
+    if not database:
+        return _refuse("SAAKSHYA_DB_PATH is not set; the worker did not start")
+    try:
+        startup = prepare(
+            policy_dir=_env_path("SAAKSHYA_POLICY_DIR"),
+            scorecard_path=_env_path("SAAKSHYA_SCORECARD_PATH"),
+        )
+    except StartupRefused as exc:
+        return _refuse(str(exc))
+
+    worker_id = os.environ.get("SAAKSHYA_WORKER_ID") or f"worker-{os.getpid()}"
+    conn = db.connect_and_migrate(database)
+    stop = StopFlag()
+    for sig in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(sig, lambda *_: stop.set())
+    sys.stdout.write(f"worker started id={worker_id}\n")
+    sys.stdout.flush()
+    try:
+        serve(
+            conn,
+            SystemClock(),
+            startup,
+            stop=stop,
+            sweep_every_s=30.0,
+            abandoned_after_s=60,
+            max_attempts=5,
+            worker_id=worker_id,
+            heartbeat_database=database,
+        )
+    finally:
+        conn.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
