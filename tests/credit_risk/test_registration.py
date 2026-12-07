@@ -1,4 +1,4 @@
-"""T-CR-50..52: the Credit-Risk agent is registered in the graph with the pinned scorecard (decision j, DECISIONS_LOG
+"""T-CR-50..53: the Credit-Risk agent is registered in the graph with the pinned scorecard (decision j, DECISIONS_LOG
 47; each owner registers their own agent, D-8). Rishith. All data is synthetic, scenarios exactly as generated.
 """
 
@@ -15,8 +15,9 @@ from tests.credit_risk.agent_helpers import FakeReader, RecordingWriter, agent_i
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.agents.credit_risk import agent
-from saakshya.contracts.enums import AgentStatus
-from saakshya.orchestrator import graph, scorecard_wiring
+from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.ports import AgentFn
+from saakshya.orchestrator import graph, registry, scorecard_wiring, stub_agents
 from saakshya.orchestrator import lifecycle as orch_lifecycle
 from saakshya.store.db import connect_and_migrate
 from saakshya.store.repos import risk_assessments
@@ -76,3 +77,31 @@ def test_t_cr_52_a_scorecard_that_cannot_be_pinned_fails_closed_inside_the_node(
     assert out.status == AgentStatus.FAILED
     assert [e.code for e in out.errors] == ["SCORECARD_INVALID"]
     assert writer.findings == [] and writer.metrics == [] and writer.assessments == []
+
+
+def test_t_cr_53_the_registry_is_asked_first_and_only_its_default_run_is_swapped(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """After #107 the node selects through `graph._resolve`. The registry is still asked for Credit Risk, so a hook on
+    `registry.resolve` (the kill-9 tests' kill point) fires; a caller's override still wins first."""
+    default = graph._resolve(AgentName.CREDIT_RISK, None, None)
+    assert default is not agent.run
+    out = default(context(FakeReader(), RecordingWriter()), agent_input("CASE-X053"))
+    assert "SCORECARD_NOT_WIRED" not in out.missing
+
+    asked: list[AgentName] = []
+    hook_fn = stub_agents.generic_fallback(AgentName.CREDIT_RISK)
+
+    def hooked(name: AgentName) -> AgentFn:
+        asked.append(name)
+        return hook_fn
+
+    monkeypatch.setattr(registry, "resolve", hooked)
+    assert graph._resolve(AgentName.CREDIT_RISK, None, None) is hook_fn
+    assert asked == [AgentName.CREDIT_RISK]
+
+    override = stub_agents.generic_fallback(AgentName.CREDIT_RISK)
+    assert (
+        graph._resolve(AgentName.CREDIT_RISK, None, {AgentName.CREDIT_RISK: override}) is override
+    )
+    assert asked == [AgentName.CREDIT_RISK]  # the override is used without asking the registry

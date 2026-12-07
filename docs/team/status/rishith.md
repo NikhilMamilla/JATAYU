@@ -128,3 +128,36 @@ Risks:
 Not verified:
 - The decision screen on the real store or the real worker (W2-RS-05).
 - The header line "version 4" after a reload: cosmetic, seen, not fixed.
+
+### Rishith, Mon 7 Dec 2026 14:50 IST
+Done:
+- Merged today: #115 (scorecard 1.1.0, W2-RS-08), #114 (Credit-Risk clock fix), #118 (W2-RS-03 browser run with its two fixes, T-UI-32 to T-UI-34) and #92 (acknowledgement). W2-RS-01, W2-RS-03 and W2-RS-08 are DONE on the board.
+- Credit-Risk registration with `load_scorecard()` (decision j): branch `feat/rishith-credit-risk-registration` (`88f9d08`), integration `906943c` merged in. PR to integration goes up next; it changes Nikhil's `orchestrator/graph.py` in the same way Policy is registered there.
+- W2-RS-05 prepared: branch `feat/rishith-real-worker-api-test` (`1a3272a`), stacked on the registration branch.
+  - T-API-120 passes for A, B and C through the real worker code.
+  - T-API-121 and T-API-122 are strict xfails (`NEEDS_PACKET`).
+  - The row is IN_PROGRESS; it finishes when W2-NK-12 lands.
+- #99 (W2-SW-12) review written: approve for my Credit-Risk test files, plus one comment nit (T-CR-40 still says 70).
+Evidence:
+- Registration branch: `make check` `2693 passed, 1 xfailed in 140.62s`, mypy `Success: no issues found in 183 source files`, `Contracts: 5 kept, 0 broken.`
+- W2-RS-05 branch: `2696 passed, 5 xfailed in 182.02s`.
+- #99 merged locally with integration, registration and the clock fix: no conflicts, `2700 passed, 1 xfailed`.
+  - A and C: standard card, 62 points, 65 % weight, INCONCLUSIVE.
+  - Per-factor: DPD30_12M, DPD90_24M, UTILISATION and ENQUIRIES are MISSING with 0 evidence ids. That is R-RS-03.
+In progress:
+- W2-RS-05 (waits on W2-NK-12).
+- W2-RS-06 deck draft.
+Blocked:
+- Nothing blocked.
+Next:
+- Open the registration and W2-RS-05 PRs.
+- W2-RS-06 deck draft to Nikhil by Fri 11 Dec 16:00, refreshed from Friday's status blocks.
+- Week 3 rows after the Wed 16 Dec planning.
+Requests:
+- R-RS-03 to Nikhil: F evidence ids for the four bureau fields in the generator.
+- R-RS-04 to Nikhil: a case in AWAITING_APPROVAL with no packet gives 409 `E-API-008`.
+Risks:
+- Until R-RS-03 lands, the real graph cannot grade A. A graded A in the demo needs the labelled test input from W2-RS-02.
+Not verified:
+- The registration seen in the browser: not run.
+- The real worker as a separate process: not run (W2-NK-12).

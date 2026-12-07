@@ -56,7 +56,7 @@ def _start(conn: sqlite3.Connection, clock: FakeClock) -> str:
     return case_id
 
 
-def test_scenario_a_runs_policy_pass_one_for_real_with_the_real_hash(
+def test_scenario_a_runs_both_policy_passes_for_real_with_the_real_hash(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     policy = policy_wiring.load_active_bundle()
@@ -77,7 +77,11 @@ def test_scenario_a_runs_policy_pass_one_for_real_with_the_real_hash(
     pre_rules = [r for r in policy.rules if r.stage == PolicyStage.PRE_STRUCTURING]
     assert len(pre_rules) == 11
     results = StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()
-    assert sorted(r.rule_id for r in results) == sorted(r.rule_id for r in pre_rules)
+    # Pass 1 judged the 11 pre-structuring rules; pass 2 ran with no proposal (the stub
+    # Structuring writes none), so the proposal-stage rules are in the store too, unknown.
+    assert sorted(r.rule_id for r in results) == sorted(r.rule_id for r in policy.rules)
+    proposal_ids = {r.rule_id for r in policy.rules if r.stage == PolicyStage.PROPOSAL}
+    assert {r.outcome for r in results if r.rule_id in proposal_ids} == {"UNKNOWN"}
 
 
 def test_a_bundle_that_differs_from_the_pinned_hash_fails_the_run_closed(
@@ -129,7 +133,9 @@ def test_worker_passes_the_bundle_through_and_pins_its_hash(
     assert worker.run_one_job(conn, clock, worker_id="w1", policy_bundle=policy)
     run = cases.get_run(conn, case_id, 1)
     assert run is not None and run.policy_hash == policy.policy_hash
-    assert len(StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()) == 11
+    assert len(StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()) == len(
+        policy.rules
+    )
 
 
 def test_start_and_run_with_a_bad_policy_file_refuses_before_any_write(
@@ -164,7 +170,7 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
     conn: sqlite3.Connection, clock: FakeClock, builder: Callable[[int], Any]
 ) -> None:
     """Invariants only (no counts, so real agents landing later cannot break it): the run ends
-    at the human gate with no agent error, one result per PRE_STRUCTURING rule exists, and APPROVE
+    at the human gate with no agent error, one result per rule of both stages exists, and APPROVE
     is refused with E-DEC-006 exactly when some HARD result is FAIL or UNKNOWN."""
     policy = policy_wiring.load_active_bundle()
     case_id = seed_case_from_bundle(conn, clock, builder(1)[0])
@@ -172,7 +178,7 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
     assert state.status == CaseStatus.AWAITING_APPROVAL
     assert state.errors == ()
     results = StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()
-    assert len(results) == len([r for r in policy.rules if r.stage == PolicyStage.PRE_STRUCTURING])
+    assert len(results) == len(policy.rules)
     hard_blocked = any(
         r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN") for r in results
     )
