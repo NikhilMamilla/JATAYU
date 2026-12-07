@@ -17,7 +17,7 @@ from saakshya.contracts.ids import CaseId
 from saakshya.contracts.ports import Clock
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.policy import PolicyBundle
-from saakshya.orchestrator import graph, policy_wiring, worker
+from saakshya.orchestrator import graph, policy_wiring, scorecard_wiring, worker
 from saakshya.store import lifecycle as store_lifecycle
 from saakshya.store.repos import cases
 
@@ -37,8 +37,10 @@ def start_and_run(
 
     Without `policy_bundle`, the active bundle is loaded first (`policy_wiring`): an invalid,
     missing or duplicated policy file raises `PolicyInvalid` before the run is queued, so
-    nothing is written and no case state changes."""
+    nothing is written and no case state changes. The pinned scorecard is loaded the same way
+    (`scorecard_wiring`): a missing, invalid or changed scorecard file refuses before any write."""
     bundle = policy_bundle if policy_bundle is not None else policy_wiring.load_active_bundle()
+    scorecard_wiring.load_scorecard()
     case = store_lifecycle.start_run(conn, clock, case_id, request_id=request_id)
     assert case.current_run_no is not None
     run_no = case.current_run_no
