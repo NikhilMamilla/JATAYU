@@ -173,21 +173,23 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
     assert [p.doc_id for p in report.documents] == sorted(status)  # deterministic order
     assert set(rig.store.done) == set(status)  # every document, failed or not, is checkpointed
     codes = {
-        (i.doc_id, i.params["error_code"]) for i in report.quality if i.code == "EXTRACTION_FAILED"
+        (i.doc_id, i.params["error_code"], i.params["stage"])
+        for i in report.quality
+        if i.code == "EXTRACTION_FAILED"
     }
-    assert codes == {("DOC-B-GST", "E-ING-004"), ("DOC-C-BAD", "E-UPL-002")}
+    assert codes == {("DOC-B-GST", "E-ING-004", "TEXT"), ("DOC-C-BAD", "E-UPL-002", "TEXT")}
 
 
 def test_svc_05_an_encrypted_statement_needs_a_password_and_nothing_is_guessed() -> None:
     rig = Rig([bank("DOC-A-ENC", make_pdf(encrypt_password="synthetic-pw"))])
     report = rig.run()
     (profile,) = report.documents
-    assert (profile.parse_status, profile.error_code) == ("NEEDS_PASSWORD", None)
-    assert (
-        report.quality == ()
-        and rig.store.statements == {}
-        and rig.store.done == {"DOC-A-ENC": "NEEDS_PASSWORD"}
-    )
+    assert (profile.parse_status, profile.error_code) == ("NEEDS_PASSWORD", "E-UPL-003")
+    # Intake must be able to name it, so it is an issue too, not only a profile status
+    assert [(i.code, i.params["error_code"]) for i in report.quality] == [
+        ("EXTRACTION_FAILED", "E-UPL-003")
+    ]
+    assert rig.store.statements == {} and rig.store.done == {"DOC-A-ENC": "NEEDS_PASSWORD"}
 
 
 def test_svc_06_a_tampered_row_becomes_a_balance_break_citing_that_exact_row() -> None:
@@ -207,15 +209,16 @@ def test_svc_06_a_tampered_row_becomes_a_balance_break_citing_that_exact_row() -
     )
 
 
-def test_svc_07_a_deleted_last_row_is_a_closing_break_citing_the_last_page() -> None:
+def test_svc_07_a_deleted_last_row_is_a_closing_break_citing_the_last_printed_row() -> None:
     last = len(A.transactions) - 1
     rig = Rig([bank("DOC-A-001", statement_pdf(variant=Variant.DELETED, row=last))])
     report = rig.run()
     closing = [i for i in report.quality if i.params.get("break_kind") == "CLOSING"]
     assert len(closing) == 1
+    stored = next(iter(rig.store.statements.values()))
     assert closing[0].ev_ids == (
-        next(iter(rig.store.statements.values())).doc_ev_id,
-    )  # one page: page 1
+        stored.transactions[-1].ev_id,
+    )  # a T id, as BALANCE_BREAK requires
 
 
 def test_svc_08_a_value_the_parser_refused_is_a_partial_parse_with_an_extraction_issue(
@@ -342,12 +345,19 @@ def test_svc_17_each_break_kind_cites_the_right_evidence() -> None:
     sha = "ab" * 32
     rows = tuple(eb.transaction_ev_id(sha, 1, n) for n in (1, 2, 3))
     pages = (eb.page_ev_id(sha, 1), eb.page_ev_id(sha, 2))
-    conversion = BankConversion(None, (), rows, pages, None, "ok")
     document = doc_for("DOC-X", b"x")
+    conversion = BankConversion(None, (), rows, pages, None, "ok")
     cited = {i.params["break_kind"]: i.ev_ids for i in _issues_for(document, report, conversion)}
     assert cited == {
         "ROW": (rows[2],),  # the broken row itself
-        "OPENING": (pages[0],),  # the first page, where the opening is printed
-        "CLOSING": (pages[-1],),  # the last page, where the closing and totals are printed
-        "TOTAL_DEBITS": (pages[-1],),
+        "OPENING": (rows[0],),  # the first row starts from the opening
+        "CLOSING": (rows[-1],),  # the last row ends at the closing
+        "TOTAL_DEBITS": (rows[-1],),
     }
+    # no rows at all: there is no T id to cite, so each break is a conflicting-values extraction issue
+    empty = BankConversion(None, (), (), pages, None, "ok")
+    issues = _issues_for(document, report.model_copy(update={"breaks": report.breaks[1:]}), empty)
+    assert {(i.code, i.params["error_code"], i.params["stage"]) for i in issues} == {
+        ("EXTRACTION_FAILED", "E-ING-009", "TABLE")
+    }
+    assert all(i.ev_ids == (pages[-1],) for i in issues)

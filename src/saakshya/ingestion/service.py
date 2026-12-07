@@ -61,6 +61,7 @@ UNSUPPORTED_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
 CRASH_CODE: str = ERROR_CATALOGUE["E-ING-003"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 PASSWORD_CODE: str = ERROR_CATALOGUE["E-UPL-003"].code
+CONFLICT_CODE: str = ERROR_CATALOGUE["E-ING-009"].code
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,17 +118,24 @@ def _profile(
     )
 
 
+Stage = Literal["TEXT", "TABLE", "OCR"]
+
+
 def _extraction_failed(
-    document: Document, code: str, ev_ids: tuple[str, ...] = ()
+    document: Document, code: str, stage: Stage, ev_ids: tuple[str, ...] = ()
 ) -> IngestionIssue:
+    """`stage` is where the extraction failed: TEXT (the whole document) or TABLE (one row or value)."""
     return IngestionIssue(
-        doc_id=document.doc_id, code="EXTRACTION_FAILED", params={"error_code": code}, ev_ids=ev_ids
+        doc_id=document.doc_id,
+        code="EXTRACTION_FAILED",
+        params={"stage": stage, "error_code": code},
+        ev_ids=ev_ids,
     )
 
 
 def _failed(document: Document, run_no: int, status: ParseStatus, code: str | None) -> _Result:
     profile = _profile(document, run_no, status, error_code=code)
-    issue = (_extraction_failed(document, code),) if code is not None else ()
+    issue = (_extraction_failed(document, code, "TEXT"),) if code is not None else ()
     return _Result(profile, issue)
 
 
@@ -135,16 +143,24 @@ def _issues_for(
     document: Document, statement: StatementReport, conversion: BankConversion
 ) -> tuple[IngestionIssue, ...]:
     pages = conversion.page_ev_ids
+    rows = conversion.row_ev_ids
     issues: list[IngestionIssue] = []
     for item in statement.issues:
-        issues.append(_extraction_failed(document, item.code, (pages[item.page - 1],)))
+        issues.append(_extraction_failed(document, item.code, "TABLE", (pages[item.page - 1],)))
     for brk in statement.breaks:
+        # `BALANCE_BREAK` must cite a transaction (kind T) or a field (kind F): the broken row itself,
+        # the first row for the opening, the last row for the closing and the totals.
         if brk.kind == "ROW" and brk.index is not None:
-            cited = (conversion.row_ev_ids[brk.index],)
+            cited = (rows[brk.index],)
+        elif not rows:
+            # a statement with no rows whose printed balances disagree: there is no row to cite, so
+            # it is a conflicting-values extraction issue (E-ING-009) on the page, never a silent drop
+            issues.append(_extraction_failed(document, CONFLICT_CODE, "TABLE", (pages[-1],)))
+            continue
         elif brk.kind == "OPENING":
-            cited = (pages[0],)
+            cited = (rows[0],)
         else:
-            cited = (pages[-1],)
+            cited = (rows[-1],)
         issues.append(
             IngestionIssue(
                 doc_id=document.doc_id,
@@ -217,7 +233,9 @@ class IngestionService:
         report: BankIngestReport = outcome.result
         if not report.check.ok:
             if report.check.encrypted:
-                return self._finish(writer, _failed(document, run_no, "NEEDS_PASSWORD", None))
+                return self._finish(
+                    writer, _failed(document, run_no, "NEEDS_PASSWORD", PASSWORD_CODE)
+                )
             return self._finish(
                 writer, _failed(document, run_no, "REJECTED", report.check.error_code)
             )
