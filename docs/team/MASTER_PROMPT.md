@@ -280,7 +280,7 @@ Cut order if a week slips: P2 first, then lowest-risk P1, never P0. Specific ord
 
 ## 13. REPORTING
 
-### 13.1 Status block (append to `docs/team/BOARD.md` under your name at least daily, by 21:00 IST)
+### 13.1 Status block (from Mon 7 Dec 2026: append to your own file `docs/team/status/<name>.md` at least daily, by 21:00 IST)
 ```
 ### <Name>, <day date> <time> IST
 Done: <task ids, one line each, with PR numbers and merged/open>
@@ -292,7 +292,7 @@ Requests: <R-NAME-nn, or none>
 Risks: <one line each, or none>
 Not verified: <anything you did not run>
 ```
-Keep it short. The board is how Nikhil and his own Claude see the whole project. Do not write essays there.
+Keep it short. The board and the five status files are how Nikhil and his own Claude see the whole project. Do not write essays there. `docs/team/BOARD.md` section 9 keeps one link line per person, and blocks written before Mon 7 Dec stay there. Wherever this prompt or a personal prompt says a status block goes "on the board" or "in section 9 of the board", read it as your status file.
 
 ### 13.2 Weekly report (Fridays, in your module: `WEEK<N>_REPORT.md`, same place as the Week 1 reports)
 Sections: what was asked; what was delivered (with evidence); what is a stub or not built; test counts by folder; decisions made; open items going into next week; requests to others; risks; plain-language summary a non-technical mentor can follow. Add the **2 to 3 slide content** for your part of the weekly mentor review: for each slide a one-line headline, three bullets maximum, one number or picture that proves it, and the speaker's notes. Rishith's Claude assembles the deck.

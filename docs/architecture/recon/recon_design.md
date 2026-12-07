@@ -1,5 +1,5 @@
 # kernel/recon and Fraud agent design note
-Owner: Sathwik. Status: **FINAL v1.1 (2 Dec 2026)**: v1.0 of 1 Dec aligned with contracts v0.2.2 and the CCR-003 decisions (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A). Code for the detectors is Week 2. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
+Owner: Sathwik. Status: **FINAL v1.1 (2 Dec 2026)**: v1.0 of 1 Dec aligned with contracts v0.2.2 and the CCR-003 decisions (`docs/contracts/decisions/CCR-003-004-decisions.md`, section A). Code for the detectors is Week 2. **As built (6 Dec 2026, W2-SW-04):** the GST vs bank core of 8.1 is `kernel/recon/gst_bank.py` (see "GST vs bank: as built" at the end of 8.1); the Fraud agent, still `IS_STUB = True`, writes only the RANGE ratio. Numeric thresholds marked "starting value" are tuned in Week 2 on development seeds only; the rules themselves are final.
 Decisions applied: ISSUE-1 accepted (A1: up to 6 statements per case, `MULTIHOP_NOT_ASSESSABLE` with one account); ISSUE-2 accepted (A2: `recon.tolerance_bp: 1000` is the single tolerance); one RANGE `BANK_TO_GST_RATIO` per run over the whole applicant statement window (A5, A6); units `BPS` and `MONTHS` (A5, E8); `ingestion.max_statements_per_case: 6` and `ingestion.max_txns_per_statement: 20000` (C1).
 Sources: architecture v0.3 (sections 7, 9 items 4-7), CCR-003 (ISSUE-1, ISSUE-2, items 4, 6, 8, 10, 11), finance design note, spikes F2 and F5.
 Parameters in `backticks` are `app.yaml` keys (CCR-003 item 11, accepted in decisions A11 and now present in `config/app.yaml`); their values are starting values, tuned only on development seeds 1-20, never on hold-out seeds.
@@ -60,6 +60,22 @@ Ratio metrics (decisions A5, A6): exactly **one `BANK_TO_GST_RATIO` with period 
 3. A re-check round writes the same metric id (deterministic id), so the ratio is present from the first completed round on. It does not say whether a later round is still pending; the graph's own state says that.
 4. It is **not** written when the run fails (input violation, contract violation, store error): status FAILED, case to `AGENT_FAILED`, never to the human gate. It is also not written when the case has no applicant bank statement, because a RANGE metric needs the window as its period and no period is invented. The run is then `inconclusive` with `missing = BANK_STATEMENT`. **Not verified:** whether such a case can reach the decision screen (Intake's `NEEDS_DOCS` should stop it first); until that is checked, the decision screen should not read "no ratio" alone as "Fraud still running".
 5. Tests (W2-SW-04 for the stub-era writer, W2-SW-07 for the real agent): every scenario (A, B, B-single, C) plus no GST, GST side 0, unit anomaly and a re-check round each give exactly one RANGE ratio; a writer that fails after N records leaves no ratio; a failed run leaves no ratio.
+
+### GST vs bank: as built (6 Dec 2026, W2-SW-04)
+`kernel/recon/gst_bank.py`; tests `tests/recon/test_gst_bank.py` (T-REC-01..08, T-ALN-01..10, P-REC-01..02, 100 % line and branch). Where the code is more precise than the text above:
+- **Which returns.** Only GSTR-3B (GSTR-1 is the `GST_1_3B` pair, later). Only FILED returns are compared. NOT_FILED gives `MISSING_FILING`, UNKNOWN gives `FILING_STATUS_UNKNOWN`, and nothing is guessed.
+- **Alignment.** A return is compared when its period is whole calendar months and every one of those months is a full bank month. This covers monthly and quarterly returns, and also a return filed as one FY summary (scenario A's single GSTR-3B), which is compared against the twelve bank months it spans. A return that only partly overlaps the full bank months gives `NO_ALIGNED_WINDOW`. It is never pro-rated.
+- **Duplicates.** Identical copies of a return count once. Two different returns covering the same month both give `DUPLICATE_PERIOD`, and neither is compared (never first-wins).
+- **Who reports what (board 7.1 (1)).**
+  - A full bank month without a return inside the span of the uploaded returns is `PERIOD_GAP`. It is Intake's to report, not ours.
+  - Such a month outside that span is `MISSING_FILING` (Fraud's finding), grouped by FY quarter when every uploaded return is quarterly.
+  - No GSTR-3B at all gives one `MISSING_FILING` over the full bank months.
+- **Invoice value.** It is the sum of the eight parts in `INVOICE_PARTS`. Parts that are absent are listed, never assumed, and each part's field evidence id is cited.
+- **The RANGE ratio.**
+  - Value: bank business credits over the invoice value across all aligned months, quantised to 4 dp.
+  - Status: PARTIAL if any month of the applicant window is not aligned, including a partial first or last month.
+  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B and B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`.
+- **Not yet written as findings.** The kernel returns windows, gaps and missing filings. The Fraud stub writes only the ratio; `GST_BANK_MISMATCH` and `MISSING_FILING` findings come with the real agent (W2-SW-07).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
 Implemented in `kernel/finance/narration.py` (rules v1, 1 Dec 2026): normalisation, CASH_DEPOSIT, REVERSAL, LOAN_DISBURSAL, INTEREST_CREDIT, each with positive, negative and false-friend tests (`test_narration.py`: CASHEW TRADERS, CASHFREE, CDMA, REVENUE, REVATHI, INTERESTING, PRINT PD; Cyrillic and full-width look-alikes; NUL, newline and zero-width tricks; 100,000-character input).

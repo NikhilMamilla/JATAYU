@@ -1,6 +1,6 @@
-# Sathwik: status and plan
+# Sathwik: status blocks (from Mon 7 Dec 2026; newest at the bottom; format in MASTER_PROMPT 13.1)
 
-My status blocks live here from 7 Dec 2026 on (Nikhil, 7 Dec). Earlier blocks stay in `docs/team/BOARD.md` section 9. Format: MASTER_PROMPT 13.1; newest at the bottom.
+Earlier blocks stay in `docs/team/BOARD.md` section 9.
 
 ## Plan for W2-SW-07: the real Fraud agent (due Fri 11 Dec; may spill to Mon 14 Dec, and I tell Nikhil by Wed 9 Dec 18:00 if so)
 
