@@ -340,3 +340,25 @@ Row: W2-SW-03, the part left open: "handles `REQUEST_RECHECK`". #107 merged the 
 3. Docs: cash-flow design (step 12, section 7, section 9), finance STATUS.md, the metric handover row, the board cell.
 
 Out of this row: Fraud reading `TOTAL_INFLOW_ADJ` (`params.adjusted`, the "already applied" set, recon note 8.6). That is the Fraud agent, which #127 changes, so it follows after #127 merges.
+
+### Sathwik, Mon 7 Dec 2026 16:41 IST (W2-SW-03 rest done, IN_REVIEW: `TOTAL_INFLOW_ADJ` on re-check)
+Done: all three parts of the 16:32 plan on `feat/sathwik-recheck-inflow-adj` (from `integration` 60d233a), inside the 0.5-day estimate.
+- Cash-Flow reads `inputs_ref` `recheck_message_id` and `recheck_ev_ids` and writes one RANGE `TOTAL_INFLOW_ADJ` (applicant window). It cites the business credits that stay, then the statements. Every other metric keeps the first pass's id and value.
+- Fail closed: an unknown id, a debit, an empty id, one key missing or an empty message id gives INCONCLUSIVE `MISSING_INPUT`, the error `RECHECK_BAD_EVIDENCE` and the agent INCONCLUSIVE.
+- Docs: cash-flow design sections 7 and 9 ("as built", with the limit that `Metric` cannot list the excluded ids), finance design table, finance STATUS.md, the R-SK-02 handover row, the board cell.
+
+Evidence:
+- `make check`: "All checks passed!", "519 files already formatted", "Success: no issues found in 185 source files", "Contracts: 5 kept, 0 broken.", "2793 passed, 1 xfailed" (T-FRA-21, unchanged).
+- `agents/cash_flow/agent.py`: 100 % line and branch (209 statements, 22 branches).
+- Hand value, scenario A seed 1 without credits seq 0 and 2: 119,997,070 - 9,996,033 - 9,996,931 = 100,004,106 paise (T-CFA-18). With seq 4 too: 90,001,742 (T-CFA-21).
+- Real graph, real Fraud agent (Nikhil's planted case from `test_graph_real_fraud.py`): one re-route, the request names credits seq 0 and 2, exactly one `TOTAL_INFLOW_ADJ` = 100,004,106, 0 `RECORD_REPLACED` (T-CFA-22).
+- Real store: a replay writes nothing; a second, larger set replaces the one metric with exactly one `RECORD_REPLACED` (T-CFA-21).
+- First pass unchanged: 84 metrics on A (T-CFA-18); dry run: mismatches 0.
+
+In progress: none.
+Blocked: nothing for this row.
+
+Next: Fraud reads `TOTAL_INFLOW_ADJ` back (`params.adjusted`, "already applied" set, recon 8.6) after #127 merges, with Nikhil's nit on `window_dressing.py` line 119 in the same PR; W2-SW-11 is CUT to Week 3 on the board.
+Requests: R-SW-10 and R-SW-11 still open.
+Risks: this PR and #127/#128 each add a block at the end of this file, so whichever merges second needs one merge of `integration` (status file only).
+Not verified: a second re-route through the real graph (the real Fraud agent sends one request on the planted case; the replace path is proven through the store, T-CFA-21).
