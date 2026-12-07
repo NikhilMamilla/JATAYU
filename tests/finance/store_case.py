@@ -14,7 +14,9 @@ from typing import Any, cast
 from tests.store.conftest import FakeClock
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput, Budget
-from saakshya.contracts.enums import AgentName
+from saakshya.contracts.documents import Document
+from saakshya.contracts.enums import AgentName, DocType, ExtractionSource
+from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.parsed import BankStatement, GstReturn
 from saakshya.contracts.period import Period
@@ -23,7 +25,7 @@ from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.store import db
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import bank_statements, cases, messages, parsed_docs
+from saakshya.store.repos import bank_statements, cases, documents, evidence, messages, parsed_docs
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 CASE_ID = "CASE-STUB01"
@@ -117,7 +119,10 @@ def seed(
     *,
     statements: tuple[BankStatement, ...] = (),
     gst: tuple[GstReturn, ...] = (),
+    statement_evidence: bool = False,
 ) -> None:
+    """``statement_evidence``: also register `statement()`'s document and its two evidence ids
+    (statement P row and transaction T row), so an agent may cite them in a metric."""
     with db.transaction(conn):
         cases.insert_case(
             conn,
@@ -131,6 +136,39 @@ def seed(
             bank_statements.insert_bank_statement(conn, CASE_ID, RUN_NO, stmt, at=clock.now())
         for doc in gst:
             parsed_docs.insert_gst_return(conn, CASE_ID, RUN_NO, doc, at=clock.now())
+        if statement_evidence:
+            _register_statement_evidence(conn, clock)
+
+
+def _register_statement_evidence(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    documents.insert_document(
+        conn,
+        Document(
+            doc_id="DOC-STUB01",
+            case_id=CASE_ID,
+            sha256=DOC_SHA,
+            doc_type=DocType.BANK_STATEMENT,
+            page_count=1,
+            size_bytes=1,
+        ),
+        at=clock.now(),
+    )
+    rows: tuple[tuple[EvidenceKind, int], ...] = (("P", 0), ("T", 1))
+    for kind, row in rows:
+        evidence.insert_evidence(
+            conn,
+            Evidence(
+                ev_id=make_ev_id(DOC_SHA, kind, 1, row),
+                case_id=CASE_ID,
+                doc_id="DOC-STUB01",
+                page=1,
+                row=row,
+                kind=kind,
+                extraction_source=ExtractionSource.PDF_TEXT,
+                text_excerpt="row",
+                created_run_no=RUN_NO,
+            ),
+        )
 
 
 def context(conn: sqlite3.Connection, clock: FakeClock, agent: AgentName) -> AgentContext:

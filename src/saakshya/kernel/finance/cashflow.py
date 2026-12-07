@@ -3,8 +3,9 @@
 Owner: Sathwik
 Allowed imports: contracts, the standard library and ``kernel.finance.*``.
 Status: PARTIAL (1 Dec 2026): ``classify_credits`` (rules 1-6 of design note 2.7),
-``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
-Rule 7 (EX_RETURNED_PAYMENT) arrives with bounce detection.
+``monthly_flows``, ``range_flows``, ``cash_deposit_share``. Week 2: ``coverage_status``,
+``avg_monthly_turnover`` (2.12b) and ``total_inflow_adjusted`` (2.8, ``TOTAL_INFLOW_ADJ``). Bounce count and ABB are in ``bounces.py`` and ``balances.py``.
+Rule 7 (EX_RETURNED_PAYMENT) is ``reclassify_returned_payments``, run after bounce detection.
 
 Every function sorts its input with ``canonical_order`` first, so the input order never changes
 the output. Inputs are the APPLICANT's de-duplicated transactions (de-duplication of overlapping
@@ -18,12 +19,20 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from enum import StrEnum
 from types import MappingProxyType
-from typing import Final
+from typing import Final, Literal
 
 from saakshya.contracts.enums import ChannelKind
 from saakshya.kernel.finance import narration
-from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, share_bps
+from saakshya.kernel.finance.bounces import BounceEvent, ReturnKind
+from saakshya.kernel.finance.numeric import (
+    FinanceInputError,
+    Inconclusive,
+    InconclusiveReason,
+    div_round_half_up,
+    share_bps,
+)
 from saakshya.kernel.finance.periods import (
+    Coverage,
     Period,
     coverage_of,
     month_period_of,
@@ -275,3 +284,127 @@ def out_of_period(
     These are excluded from all flows; the agent lists them so nothing disappears silently.
     """
     return tuple(t.ev_id for t in canonical_order(txns) if not _in_own_period(t, statement_periods))
+
+
+# ------------------------------------------------------------------------------ Week 2 metrics
+
+RangeStatus = Literal["OK", "PARTIAL"]
+
+
+def coverage_status(coverage: Coverage, required_months: int) -> RangeStatus:
+    """Status of a RANGE bank metric (design note 4): PARTIAL with fewer full months than
+    ``required_months`` (config ``cashflow.required_months``) or with a gap month, else OK."""
+    if type(required_months) is not int or required_months < 1:
+        raise FinanceInputError("required_months must be a positive int")
+    if len(coverage.full_months) < required_months or coverage.gap_months:
+        return "PARTIAL"
+    return "OK"
+
+
+@dataclass(frozen=True, slots=True)
+class AvgTurnover:
+    """``AVG_MONTHLY_TURNOVER`` (design note 2.12b) over the full months covered."""
+
+    value: int | Inconclusive
+    months: tuple[Period, ...]
+    business_ev_ids: tuple[str, ...]
+
+
+def avg_monthly_turnover(flows: Iterable[Flows], full_months: Iterable[Period]) -> AvgTurnover:
+    """Sum of ``MONTHLY_TURNOVER`` over the full months / their number, rounded half-up.
+
+    No full month -> Inconclusive (INSUFFICIENT_PERIOD). A full month without a ``Flows`` entry
+    is a programmer error (``monthly_flows`` reports every month the statements touch).
+    """
+    by_label = {f.period.label: f for f in flows}
+    months = tuple(sorted(set(full_months), key=period_sort_key))
+    if not months:
+        return AvgTurnover(Inconclusive(InconclusiveReason.INSUFFICIENT_PERIOD, "months"), (), ())
+    if any(m.label not in by_label for m in months):
+        raise FinanceInputError("full month without flows: pass monthly_flows of the same input")
+    used = [by_label[m.label] for m in months]
+    total = sum(f.turnover for f in used)
+    return AvgTurnover(
+        value=div_round_half_up(total, len(used)),
+        months=months,
+        business_ev_ids=tuple(e for f in used for e in f.business_ev_ids),
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class InflowAdjusted:
+    """``TOTAL_INFLOW_ADJ`` (design note 2.8): business credits minus Fraud's flagged credits."""
+
+    value: int | Inconclusive
+    business_paise: int
+    excluded_paise: int
+    kept_ev_ids: tuple[str, ...]
+    """Business credits that stay in the value (the metric's inputs)."""
+    excluded_ev_ids: tuple[str, ...]
+    """Flagged business credits that were subtracted."""
+    already_excluded_ev_ids: tuple[str, ...]
+    """Flagged credits that were not business credits anyway (nothing subtracted twice)."""
+    bad_ev_ids: tuple[str, ...]
+    """Flagged ids that are unknown in the input or are debits: the value is then Inconclusive."""
+
+
+def total_inflow_adjusted(
+    txns: Iterable[Transaction],
+    classes: Mapping[str, CreditClass],
+    flagged_ev_ids: Iterable[str],
+) -> InflowAdjusted:
+    """Business credits minus the credits named in Fraud's ``RECHECK_INFLOW_EXCLUDING`` message.
+
+    ``flagged_ev_ids`` is a set (duplicates ignored); an empty set gives the plain business
+    total. An id that is not a row of ``txns`` or that is a debit makes the value Inconclusive
+    (MISSING_INPUT, detail ``recheck_ev_ids``) and is listed in ``bad_ev_ids`` so the agent
+    reports it as an error; it is never silently skipped (fail closed).
+    """
+    ordered = canonical_order(txns)
+    credits = tuple(t for t in ordered if is_credit(t))
+    _classes_cover(credits, classes)
+    flagged = frozenset(flagged_ev_ids)
+    known_credits = {t.ev_id for t in credits}
+    bad = tuple(sorted(e for e in flagged if e not in known_credits))
+    business = tuple(t for t in credits if classes[t.ev_id] is CreditClass.BUSINESS)
+    kept = tuple(t for t in business if t.ev_id not in flagged)
+    excluded = tuple(t for t in business if t.ev_id in flagged)
+    already = tuple(
+        t.ev_id
+        for t in credits
+        if t.ev_id in flagged and classes[t.ev_id] is not CreditClass.BUSINESS
+    )
+    business_paise = sum(t.amount_paise for t in business)
+    excluded_paise = sum(t.amount_paise for t in excluded)
+    value: int | Inconclusive = business_paise - excluded_paise
+    if bad:
+        value = Inconclusive(InconclusiveReason.MISSING_INPUT, "recheck_ev_ids")
+    return InflowAdjusted(
+        value=value,
+        business_paise=business_paise,
+        excluded_paise=excluded_paise,
+        kept_ev_ids=tuple(t.ev_id for t in kept),
+        excluded_ev_ids=tuple(t.ev_id for t in excluded),
+        already_excluded_ev_ids=already,
+        bad_ev_ids=bad,
+    )
+
+
+def reclassify_returned_payments(
+    classes: Mapping[str, CreditClass], events: Iterable[BounceEvent]
+) -> Mapping[str, CreditClass]:
+    """Rule 7 of design note 2.7 (``EX_RETURNED_PAYMENT``), applied after bounce detection.
+
+    A credit leg of an OWN_PAYMENT return event gives back the applicant's own failed payment:
+    it is not business turnover. Only BUSINESS credits change class (an earlier rule's reason is
+    kept); RECEIVED_CHEQUE events are left alone (that money never arrived in the first place, so
+    its credit leg is the deposit itself, already counted once). Returns a new read-only mapping.
+    """
+    result = dict(classes)
+    for event in events:
+        if event.kind is not ReturnKind.OWN_PAYMENT:
+            continue
+        for ev_id in event.ev_ids:
+            if result.get(ev_id) is CreditClass.BUSINESS:
+                result[ev_id] = CreditClass.EX_RETURNED_PAYMENT
+    return MappingProxyType(result)

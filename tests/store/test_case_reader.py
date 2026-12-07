@@ -9,7 +9,7 @@ import pytest
 from tests.store.conftest import FakeClock
 
 from saakshya.contracts.cam import CamSentence, CamVersion
-from saakshya.contracts.enums import AgentName, FactBasis, RuleKind, Severity
+from saakshya.contracts.enums import AgentName, FactBasis, ObjectionStatus, RuleKind, Severity
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.parsed import BankStatement
@@ -237,3 +237,23 @@ def test_policy_results_proposals_cam_versions_empty_when_none_written(
     assert reader.policy_results() == ()
     assert reader.proposals() == ()
     assert reader.cam_versions() == ()
+
+
+def test_findings_hides_superseded_but_the_raw_listing_keeps_them(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """DECISIONS_LOG entry 42: the agents' view excludes withdrawn findings; the store listing
+    (audit view, officer UI) still returns them."""
+    _seed(conn, clock)
+    (raw,) = findings.list_findings(conn, _CASE_ID, 1)
+    with db.transaction(conn):
+        findings.replace_finding(
+            conn, raw.model_copy(update={"status": ObjectionStatus.SUPERSEDED}), at=clock.now()
+        )
+    assert StoreCaseReader(conn, case_id=_CASE_ID, run_no=1).findings() == ()
+    (still,) = findings.list_findings(conn, _CASE_ID, 1)
+    assert still.status == ObjectionStatus.SUPERSEDED
+    # other runs and other statuses are unaffected
+    assert [f.finding_id for f in StoreCaseReader(conn, case_id=_CASE_ID, run_no=2).findings()] == [
+        "FINDING-R2"
+    ]
