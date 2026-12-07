@@ -1,4 +1,4 @@
-"""The worker process entry point (W2-NK-12). Part 1: the start-up gate.
+"""The worker process entry point (W2-NK-12). Part 1: the start-up gate. Part 2: the claim loop (`serve`).
 
 Owner: Nikhil. Allowed imports: contracts, store, llm, kernel, ingestion, agents.
 
@@ -11,15 +11,23 @@ exception chain is kept for the operator's log, never printed into the message).
 
 from __future__ import annotations
 
+import sqlite3
+import threading
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Final
 
+import structlog
+
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
+from saakshya.contracts.ports import Clock
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.errors import PolicyInvalid
 from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
-from saakshya.orchestrator import policy_wiring, scorecard_wiring
+from saakshya.orchestrator import policy_wiring, scorecard_wiring, sweeper, worker
+
+log = structlog.get_logger(__name__)
 
 POLICY_INVALID: Final = "POLICY_INVALID"
 SCORECARD_INVALID: Final = "SCORECARD_INVALID"
@@ -64,3 +72,62 @@ def prepare(
     except ScorecardInvalid as exc:
         raise StartupRefused(SCORECARD_INVALID) from exc
     return Startup(bundle=bundle, scorecard=scorecard)
+
+
+StopFlag = threading.Event
+"""Set it (from a signal handler, in part 3) to ask `serve` to stop after the job in hand."""
+
+
+def serve(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    startup: Startup,
+    *,
+    stop: threading.Event | None = None,
+    until_idle: bool = False,
+    poll_s: float = 1.0,
+    sweep_every_s: float = 30.0,
+    abandoned_after_s: int = 120,
+    max_attempts: int = 3,
+    worker_id: str = "worker-1",
+    heartbeat_database: str | None = None,
+) -> int:
+    """Claim and run jobs until `stop` is set (or, with `until_idle`, until the queue is empty).
+    Returns how many jobs ran to completion.
+
+    Every `sweep_every_s` the loop requeues jobs whose worker went silent (`sweeper.run_once`), so
+    recovery needs no second process. A stop request is honoured between jobs: the job in hand
+    finishes, nothing new is claimed. An exception out of one job is logged and the loop goes on:
+    `run_one_job` has already marked that job FAILED, and one bad case must not stop the queue."""
+    stop = stop if stop is not None else StopFlag()
+    ran = 0
+    last_sweep: datetime | None = None
+    while not stop.is_set():
+        now = clock.now()
+        if last_sweep is None or (now - last_sweep).total_seconds() >= sweep_every_s:
+            touched = sweeper.run_once(
+                conn, clock, abandoned_after_s=abandoned_after_s, max_attempts=max_attempts
+            )
+            last_sweep = now
+            if touched:
+                log.info("worker.sweep", job_ids=list(touched))
+        try:
+            claimed = worker.run_one_job(
+                conn,
+                clock,
+                worker_id=worker_id,
+                policy_bundle=startup.bundle,
+                heartbeat_database=heartbeat_database,
+            )
+        except Exception:
+            log.exception("worker.job_raised")
+            if not until_idle:
+                stop.wait(poll_s)
+            continue
+        if claimed:
+            ran += 1
+            continue
+        if until_idle:
+            break
+        stop.wait(poll_s)
+    return ran
