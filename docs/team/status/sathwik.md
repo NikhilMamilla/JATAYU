@@ -507,3 +507,15 @@ Rules, as I will build them:
 5. The re-check's "already applied" set is the credits a used metric left out plus the credits of Fraud's own OPEN flagging findings: a strictly larger flagged set still asks again.
 
 Tests first (new `tests/fraud/test_fraud_readback.py`, T-FRA-45..50): persist with adjusted numbers by hand; withdraw at WITHIN; below GST never withdraws; a metric that answers another set, a PARTIAL or INCONCLUSIVE one, or one whose value does not match, changes nothing; through the real graph on Nikhil's planted case: exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (adjusted bank 100,004,106 against GST 98,000,000: 200 bp, within). Also Nikhil's nit: the comment on `window_dressing.py` line 119.
+
+### Sathwik, Mon 7 Dec 2026 21:24 IST (Fraud read-back built, W2-SW-07 rest)
+Built on `feat/sathwik-fraud-reads-inflow-adj` (from `integration` c7f6278) as planned at 21:13, tests first.
+- Rule 1 (the metric answers this run's re-check), with one detail added: one usable metric or none. Two candidates are ignored, and so is one that cites a row that is not a business credit.
+- Measured on Nikhil's planted A case: the metric is OK at 100,004,106; the mismatch goes from 1833 bp (HIGH) to 200 bp after, so it is withdrawn; exactly one `RECORD_REPLACED` (its SUPERSEDED version). `ROUND_TRIPPING` HIGH stays OPEN, and `BANK_TO_GST_RATIO` stays raw.
+- B with Nikhil's added quarterly return (#130): the metric is PARTIAL (24,002,022), so the mismatch stands, CRITICAL, with `adjusted_bank_paise` 24,002,022 and `adjusted_diff_bp` 2459. Also exactly one `RECORD_REPLACED`, from the changed params. Nikhil's B test passes unchanged.
+- Tests: T-FRA-45..50 plus 49b and 49c (`tests/fraud/test_fraud_readback.py`). `test_graph_real_fraud.py`: `replaced == []` became exactly one replace, the SUPERSEDED `GST_BANK_MISMATCH` (Nikhil allowed it). T-CFA-22 changed the same way. The FakeStore reader in `test_fraud_findings.py` gained `metrics()`.
+- Nikhil's nit is fixed: the comment on `window_dressing.py` line 119 now says the INSUFFICIENT_PERIOD branch is the gap, and ZERO_DENOMINATOR is the no-credit case.
+- Evidence (Docker): `make check` parts pass (ruff, format, mypy, 5 of 5 contracts); `pytest` 2969 passed, 5 xfailed; Fraud agent 310 statements, 68 branches and all of `kernel/recon`, 100 % line and branch; dry run 0 mismatches.
+- For Saket (policy): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays.
+- Docs: recon_design.md 8.6 notes ("Read-back"), cashflow_design.md, finance STATUS.md, the R-SK-02 handover, board W2-SW-07.
+Next: W2-SW-13 (B's quarterly GST return, due Mon 14 Dec).
