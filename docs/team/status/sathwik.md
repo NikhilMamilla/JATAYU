@@ -495,3 +495,15 @@ Mistakes found, all mine and stale only, fixed in this PR:
   - The other owners' lines in R-NK-03 are theirs, so the request stays OPEN.
 
 Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
+
+### Sathwik, Mon 7 Dec 2026 21:13 IST (plan: Fraud reads `TOTAL_INFLOW_ADJ` back, W2-SW-07 rest, recon 8.6)
+W2-SW-14 is in review (#147, CI green; it waits for #145). Next in Nikhil's order: the Fraud read-back. Branch `feat/sathwik-fraud-reads-inflow-adj`, recut from `integration` c7f6278. Nikhil's conditions (his status file, Mon 7 Dec late evening): withdraw only with an OK metric that answers this run's re-check, never when the bank side is below GST; his `replaced == []` in `test_graph_real_fraud.py` and my T-CFA-22 become "exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH`".
+
+Rules, as I will build them:
+1. Fraud reads the run's metrics. It uses one `TOTAL_INFLOW_ADJ` only if all of these hold: Cash-Flow wrote it in this run, RANGE, with a value; the credits it left out (business credits not in its `input_ev_ids`) give exactly its value (business total minus those credits); and those credits are exactly this run's flagged business credits ("answers this run's re-check"). Otherwise Fraud behaves as today (`adjusted=false`).
+2. Only an OUTSIDE window with `BANK_ABOVE_GST` is adjusted: adjusted bank = the window's bank side minus the left-out credits inside the window. The ratio metric stays raw (decision (2)).
+3. Withdraw only when the metric is OK, the adjusted comparison is WITHIN, and the adjusted bank side is not below GST. The finding is then not raised, so the store writes its SUPERSEDED version under the same id (one `RECORD_REPLACED`).
+4. Otherwise the finding stands with the raw severity and `adjusted=true`, `flagged_credits_paise`, `adjusted_bank_paise`, `adjusted_diff_bp` (extra params, no contract change). A PARTIAL metric never withdraws.
+5. The re-check's "already applied" set is the credits a used metric left out plus the credits of Fraud's own OPEN flagging findings: a strictly larger flagged set still asks again.
+
+Tests first (new `tests/fraud/test_fraud_readback.py`, T-FRA-45..50): persist with adjusted numbers by hand; withdraw at WITHIN; below GST never withdraws; a metric that answers another set, a PARTIAL or INCONCLUSIVE one, or one whose value does not match, changes nothing; through the real graph on Nikhil's planted case: exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (adjusted bank 100,004,106 against GST 98,000,000: 200 bp, within). Also Nikhil's nit: the comment on `window_dressing.py` line 119.
