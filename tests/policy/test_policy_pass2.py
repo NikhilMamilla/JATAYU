@@ -31,6 +31,7 @@ from saakshya.contracts.risk import RiskGrade
 from saakshya.store import db, lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import findings as findings_repo
 from saakshya.store.repos import metrics
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
@@ -249,8 +250,13 @@ def test_t_pag_14_changed_proposal_replaces_one_row_per_rule_and_audits_it(
     # NOTE: the store audits every re-written policy row, identical or not (it does not compare
     # content, contrary to its docstring; flagged to Nikhil), so all three rules are logged.
     assert sorted(_events(conn, "POLICY_RESULTS_REPLACED")) == sorted(PASS2_RULES)
-    old = next(f for f in ctx.case.findings() if f.params.get("rule_id") == "POL-AMT-001")
+    # CaseReader.findings() hides SUPERSEDED findings (W2-NK-02), so the stale row is read from the
+    # raw listing, the way the store's own tests do
+    raw = findings_repo.list_findings(conn, inp.case_id, inp.run_no)
+    old = next(f for f in raw if f.params.get("rule_id") == "POL-AMT-001")
     assert old.status is ObjectionStatus.SUPERSEDED  # the stale finding no longer stands
+    # and the reader's current view no longer shows it (the rule passes now, so nothing replaces it)
+    assert all(f.params.get("rule_id") != "POL-AMT-001" for f in ctx.case.findings())
 
 
 def test_t_pag_15_same_pass_twice_changes_nothing_stored(
