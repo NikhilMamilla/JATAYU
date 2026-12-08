@@ -8,7 +8,7 @@ The build stops on an untagged bullet, a missing speaker or sources line, or a s
 `integration` at `25d73c7` (Mon 7 Dec 2026, evening).
 - v0.2 follows Nikhil's review of #124: #80, #81, #84, #99, #107, #116 and #120 are merged.
 - Slide 06: the demo clip exists since Mon 7 Dec (`docs/demo/w2-rs-06/`, browser run on integration `f07742f`).
-- After #124 merged (Nikhil's note): slides 02 and 08 no longer call the worker entry point planned (merged in #120); slide 06 labels POL-NO-CRITICAL-FRAUD as demo data (the real rule POL-FRD-001 is Saket's W2-SK-12, not built yet).
+- After #124 merged (Nikhil's note): slides 02 and 08 no longer call the worker entry point planned (merged in #120); slide 06 names the real HARD rule POL-FRD-001 (`FRAUD_CRITICAL_COUNT == 0`, Saket's #143, merged), which the demo data also uses since #143.
 - It is refreshed on Fri 11 Dec from the 16:00 status blocks, with every number re-measured on the integration tip. The draft goes to Nikhil by 16:00.
 - Each owner confirms their slide.
 - Speakers are a proposal; Nikhil decides.
@@ -70,7 +70,7 @@ Sources: docs/demo/w2-rs-03/ run log, headless Chrome 158, Mon 7 Dec 2026; #96, 
 Image: docs/demo/w2-rs-03/C3-stale-refused-E-DEC-001.png | Scenario C: approval on an old version refused (E-DEC-001)
 Notes: This is the one proof. Walk the three flows: A approved; B cannot be approved and the screen says which hard rule; C shows a stale approval refused with what changed.
 - WORKING: Four binding values; every objection with its class, severity and status in words
-- WORKING: A approved. B: no Approve button (demo-data rule POL-NO-CRITICAL-FRAUD; real rule POL-FRD-001 is W2-SK-12); a direct approve gets E-DEC-002
+- WORKING: A approved. B: no Approve button, HARD rule POL-FRD-001 failed (#143); a direct approve gets E-DEC-002
 - WORKING: C: approval on an old version refused with what changed; an answer needs a written reason (E-DEC-007)
 - STUB: Runs on the dev demo data, not yet on a case the real worker finished (W2-RS-05, #121, Tue 15 Dec)
 - WORKING: Demo clip: the same three flows, 50 s, frame by frame from a real browser run (docs/demo/w2-rs-06/)
