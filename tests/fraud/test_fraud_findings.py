@@ -381,6 +381,9 @@ class _Reader:
     def findings(self) -> tuple[Finding, ...]:
         return self.store.findings_view()
 
+    def metrics(self) -> tuple[Metric, ...]:  # Fraud reads TOTAL_INFLOW_ADJ back (recon 8.6)
+        return tuple(self.store.metrics.values())
+
 
 def _round(store: FakeStore) -> Any:
     ctx = AgentContext(
