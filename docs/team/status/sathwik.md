@@ -496,6 +496,37 @@ Mistakes found, all mine and stale only, fixed in this PR:
 
 Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
 
+### Sathwik, Mon 7 Dec 2026 20:07 IST (Week 2 summary for the Friday deck, W2-RS-06; G2a check of my rows)
+Written early because all my Week 2 rows are in. I refresh this block on Fri 11 Dec before 16:00 if anything changes.
+
+G2a check of my rows on `integration` 8064a74 (gate Fri 11 Dec 22:00), all green:
+- Gate tests: the four T-A69-01, T-FRA-20 (scenario B), B-single, the real re-check loop on A and B (#117, #130) and T-CFA-18..22: "35 passed, 1 xfailed" (T-FRA-21).
+- My suites (`tests/finance`, `recon`, `cash_flow`, `fraud`): "626 passed, 1 xfailed". `kernel/finance`, `kernel/recon` and both agents at 100 % line and branch (2914 statements, 812 branches).
+- No-float guards "3 passed"; `lint-imports` "Contracts: 5 kept, 0 broken."; dry run "mismatches: 0".
+
+For the deck (WORKING = merged and tested on `integration`; STUB = a placeholder stands in; PLANNED = not built):
+- WORKING: real Cash-Flow agent, all metrics from `kernel/finance` with no LLM:
+  - scenario A: inflow 119,997,070 paise, `DSCR` 3.3333 citing 4 of 4 inputs;
+  - scenario B: PARTIAL, `DSCR` INCONCLUSIVE `NO_FINANCIALS`;
+  - one RANGE `ABB`, `BOUNCE_COUNT`, `CASH_DEPOSIT_SHARE`, `MONTHS_COVERED` and one FY `DSCR` per run (A9).
+- WORKING: `MONTH_END_SPIKE_RATIO` and `INFLOW_CONCENTRATION` (#116). `POL-CON-001` is PASS (0.4167) or FAIL (0.5834) on A's statement with payer names set. On A as generated it is UNKNOWN, because A names no payer (R-SW-09, W3-SW-03).
+- WORKING: real Fraud agent, no LLM:
+  - reconciliation of GST against bank, with `BANK_TO_GST_RATIO`;
+  - round-tripping, and bounded cycle search: scenario B gives `CIRCULAR_TRADING` CRITICAL with transaction evidence on every edge; B-single gives `MULTIHOP_NOT_ASSESSABLE`;
+  - window dressing, related party and reversal pattern (#127): none fires on A, B, B-single or C.
+- WORKING: the re-check loop through the real graph. Fraud asks once, Cash-Flow writes `TOTAL_INFLOW_ADJ` (A planted case 100,004,106 paise, equal to the hand value), the loop ends within 2 re-routes.
+- WORKING: generator batch W2-SW-12 (#99): bureau kind and history, application evidence, Udyam format, GSTIN state 36 (checksum invalid on purpose), and the current-maturities evidence.
+- NOT YET (G2b, Tue 15 Dec): "scenario B ends BLOCKED" (T-FRA-21, strict xfail). It needs the Challenger objection and Credit-Risk registered with its scorecard; neither is mine.
+- PLANNED: Fraud reading `TOTAL_INFLOW_ADJ` back (recon 8.6; waiting for Nikhil's decision on his test's `RECORD_REPLACED` assertion). Also `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` (CCR-006, waiting for Saket), payer names in the generator (W3-SW-03, after Wed 16 Dec), and tuning on the development seeds (W2-SW-11, Week 3).
+
+Risks:
+- T-FRA-21 at G2b depends on Saket's Challenger and Rishith's registration.
+- Scenario B as generated has no GST return, so it never triggers the re-check loop by itself (#130 adds one in the test). A quarterly GST return for B would be a generator change (W3-SW-03 family).
+- Every rule is measured on synthetic data only (development seeds; hold-out seeds 1000 to 1019 never generated).
+
+In progress: none. Blocked: the Fraud read-back (Nikhil), CFADS (CCR-006, Saket).
+Next: the Fraud read-back once Nikhil answers, with his `window_dressing.py` line 119 nit.
+
 ### Sathwik, Mon 7 Dec 2026 21:13 IST (plan: Fraud reads `TOTAL_INFLOW_ADJ` back, W2-SW-07 rest, recon 8.6)
 W2-SW-14 is in review (#147, CI green; it waits for #145). Next in Nikhil's order: the Fraud read-back. Branch `feat/sathwik-fraud-reads-inflow-adj`, recut from `integration` c7f6278. Nikhil's conditions (his status file, Mon 7 Dec late evening): withdraw only with an OK metric that answers this run's re-check, never when the bank side is below GST; his `replaced == []` in `test_graph_real_fraud.py` and my T-CFA-22 become "exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH`".
 
@@ -570,3 +601,15 @@ Nikhil's order (Mon 7 Dec night): #139, then #148, then #149. #139 merged at 4ba
   - `synthetic/generator/version.py`: 0.4.0 for W2-SW-13, with 0.3.0 (#139, R-RS-03) and 0.2.0 kept as history.
 - The four label JSONs: only `generator_version` moves, 0.3.0 to 0.4.0, as Nikhil asked.
 - W2-SW-13's own mentions of its version now say 0.4.0: `circular.py`, the synthetic README, the generator test, the T-FRA-07 and T-FRA-20 comments, recon_design.md, the handover, board W2-SW-13. #139's R-RS-03 mentions of 0.3.0 are unchanged.
+
+### Sathwik, Tue 8 Dec 2026 12:14 IST (correction to the 20:07 Week 2 summary; integration merged into #144)
+The 20:07 block above is a snapshot from Monday evening. Three of its lines are out of date (Nikhil named them on #144). Use these for the Friday deck:
+- PLANNED → WORKING: Fraud reads `TOTAL_INFLOW_ADJ` back (recon 8.6, W2-SW-07 rest). Merged in #148 (`integration` 92a3c8c). On the planted A case the mismatch goes from 1833 bp to 200 bp after the re-check and is withdrawn (one `RECORD_REPLACED`, its SUPERSEDED version).
+- CFADS: `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` are built (W2-SW-14, #147, CI green). CCR-006 is no longer waiting for Saket: #147 waits only for #145 (Nikhil's contracts) and the ACCEPTED line on #111.
+- Scenario B's quarterly GST return is W2-SW-13 (#149, generator 0.4.0, CI green, waiting for approvals), not W3-SW-03. With it, B as generated runs the re-check loop by itself: one ask naming the cycle credit, `TOTAL_INFLOW_ADJ` 24,002,022 PARTIAL, `GST_BANK_MISMATCH` HIGH (1863 bp) stands.
+- Unchanged: payer names in the generator (W3-SW-03, after Wed 16 Dec); T-FRA-21 at G2b (Tue 15 Dec) depends on Saket's Challenger and Rishith's Credit-Risk registration.
+
+Board: the W2-SW-07 cell said the read-back PR was open; it now says merged in #148.
+Re-measured on `integration` b5124a6 (Docker): my suites (`tests/finance`, `recon`, `cash_flow`, `fraud`) "640 passed, 1 xfailed" (T-FRA-21).
+In progress: none. Blocked: #147 (on #145 and CCR-006 ACCEPTED), #149 (approvals).
+Next: refresh this summary on Fri 11 Dec before 16:00.
