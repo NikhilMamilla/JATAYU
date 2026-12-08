@@ -77,5 +77,7 @@ def test_b_single_a_and_c_get_no_new_return() -> None:
 
 
 def test_generator_version_is_bumped() -> None:
-    assert GENERATOR_VERSION == "0.4.0"
+    # 0.5.0 (8 Dec 2026): the bureau report date of scenarios A and C moved to 2026-11-20 so that
+    # POL-BUR-002 passes at the demo dates. B's quarterly GST return is unchanged since 0.4.0.
+    assert GENERATOR_VERSION == "0.5.0"
     assert build_scenario_b(1)[0].generator_version == GENERATOR_VERSION

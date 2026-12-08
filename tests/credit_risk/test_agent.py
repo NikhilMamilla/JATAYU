@@ -394,6 +394,12 @@ def test_t_cr_25_udyam_number_not_in_the_portal_format_fails_the_format_check() 
 
 def test_t_cr_26_stale_bureau_report_is_reported_with_its_age() -> None:
     case_id, reader = _scenario_reader(build_scenario_a)
+    # Scenario A's own report is fresh since generator 0.5.0 (dated 2026-11-20, 18 days old on the
+    # fixed test clock's day), so no stale finding. The stale case this test pinned (A's report was
+    # dated 2026-01-15) is now built here, from the same report with its old date.
+    assert "BUREAU_STALE" not in _codes(_run(case_id, reader)[1])
+    (fresh,) = reader.bureau
+    reader = replace(reader, bureau=(fresh.model_copy(update={"report_date": date(2026, 1, 15)}),))
     _, writer = _run(case_id, reader)
     (finding,) = [f for f in writer.findings if f.code == "BUREAU_STALE"]
     (bureau,) = reader.bureau

@@ -3,8 +3,10 @@ scenario A. Expected outcomes are worked out by hand from the shipped SYNTHETIC 
 scenario's own data:
 - business commenced 2015-06-01; the fake clock says 2026-12-02 -> 11 years 6 months = 138 months
   (rule POL-VIN-001 needs >= 24: PASS);
-- bureau score 760 (POL-BUR-001 needs >= 650: PASS); bureau report dated 2026-01-15 -> 321 days
-  old (POL-BUR-002 needs <= 90: FAIL, a SOFT rule);
+- bureau score 760 (POL-BUR-001 needs >= 650: PASS); bureau report dated 2026-11-20 (generator
+  0.5.0; it was 2026-01-15, 321 days old, so the demo showed a stale-bureau warning on A and C)
+  -> 12 days old on the fake clock's day (POL-BUR-002 needs <= 90: PASS, a SOFT rule; the stale
+  case, FAIL, is pinned by T-PAG-17b with a later clock);
 - nothing has computed metrics yet, so bounce, KYC, Udyam, sector are unknown and block (HARD);
 - no risk assessment exists, so POL-RSK-001 (HARD, must be true) fails.
 """
@@ -109,7 +111,7 @@ def test_t_pag_01_scenario_a_pre_structuring_results(
     assert len(stored) == 12  # 15 rules minus the 3 PROPOSAL-stage rules
     assert stored["POL-VIN-001"] == ("PASS", "138")
     assert stored["POL-BUR-001"] == ("PASS", "760")
-    assert stored["POL-BUR-002"] == ("FAIL", "321")
+    assert stored["POL-BUR-002"] == ("PASS", "12")  # 2026-11-20 to 2026-12-02
     assert stored["POL-RSK-001"] == ("FAIL", "false")
     for rule in ("POL-BNC-001", "POL-KYC-001", "POL-UDY-001", "POL-SEC-001"):
         assert stored[rule][0] == "UNKNOWN", rule  # HARD unknown: blocks, never passes
