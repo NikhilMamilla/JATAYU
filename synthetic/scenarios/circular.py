@@ -4,6 +4,14 @@ planted A -> B -> C -> A payment cycle completing inside 90 days, amounts matchi
 statements: with only A's account, the cycle cannot be closed, so the expected outcome is
 `MULTIHOP_NOT_ASSESSABLE`, not a clean pass (CCR-003-004-decisions.md item 1).
 
+Since generator 0.4.0 (W2-SW-13, Sathwik, a written exception for this row only): the full
+variant also carries A's quarterly GSTR-3B for the statement quarter (FY2025-26 Q1), so the
+GST-against-bank comparison and the Fraud re-check loop run on B as generated. Invoice value
+23,600,000 paise; A's credits are 29,002,022 (1863 bp above GST, outside the 1000 bp tolerance),
+and 24,002,022 without the cycle's credit (167 bp, within): the cycle alone explains the gap. It is
+added after the three statements and draws nothing from the RNG, so no existing row, amount or
+evidence id moves. The single-account variant has no return (unchanged).
+
 Owner: Nikhil.
 """
 
@@ -16,7 +24,10 @@ from saakshya.contracts import BankStatement, ChannelKind
 from saakshya.contracts.transactions import TxnDirection
 from synthetic.generator.bank import PlannedTxn, build_bank_statement, monthly_clean_txns
 from synthetic.generator.bundle import CaseBundle
+from synthetic.generator.documents import build_gst_return
+from synthetic.generator.ids import gstin_hash
 from synthetic.generator.party import Party, make_party
+from synthetic.generator.periods import quarter_period
 from synthetic.labels import CycleEdge, ExpectedFinding, PlantedDefect, ScenarioLabel
 from synthetic.labels.schema import ExpectedOutcome
 
@@ -28,6 +39,9 @@ PERIOD_END = date(2025, 6, 30)
 _LEG_1_DATE = date(2025, 4, 10)  # A -> B
 _LEG_2_DATE = date(2025, 4, 30)  # B -> C (20 days later)
 _LEG_3_DATE = date(2025, 5, 20)  # C -> A (20 days later; 40 days end to end, inside 90)
+GST_TAXABLE_PAISE = 20_000_000  # Rs 2,00,000 for the quarter (W2-SW-13)
+GST_CGST_PAISE = 1_800_000  # 9 %
+GST_SGST_PAISE = 1_800_000  # 9 %: invoice value 23,600,000
 
 
 def _cycle_leg(
@@ -131,6 +145,20 @@ def build_scenario_b(
         bundle.add_bank_statement(stmt_c.document, stmt_c.evidence, stmt_c.statement)
         c_credit_ev_id = _find_cycle_ev_id(stmt_c.statement, "CR")
         c_debit_ev_id = _find_cycle_ev_id(stmt_c.statement, "DR")
+
+        gst = build_gst_return(  # W2-SW-13: after the statements, no RNG draw
+            scenario_id=SCENARIO_ID,
+            seed=seed,
+            case_id=case_id,
+            doc_id=f"{case_id}-DOC-GST",
+            gstin_hash_value=gstin_hash(SCENARIO_ID, seed, party_a.key),
+            period=quarter_period(2025, 1),
+            taxable_outward_paise=GST_TAXABLE_PAISE,
+            igst_paise=0,
+            cgst_paise=GST_CGST_PAISE,
+            sgst_paise=GST_SGST_PAISE,
+        )
+        bundle.add_doc(gst.document, gst.evidence, gst.model)
 
         cycle_edges = [
             CycleEdge(
