@@ -2,8 +2,8 @@
 
 Scenario A with two round-trip pairs planted on rows it already has (so every evidence id keeps its
 evidence row) and its GST turnover cut by 20 %, so the bank side is above GST. Fraud then sends one
-REQUEST_RECHECK, Cash-Flow answers it, Fraud runs again with nothing new to ask, and the run ends at
-the human gate. T-FRA-21 is not touched here: it needs the real Challenger and a policy bundle."""
+REQUEST_RECHECK, Cash-Flow answers it, Fraud runs again with nothing new to ask (and withdraws its
+GST mismatch, which the round-trip credits explain), and the run ends at the human gate. T-FRA-21 is not touched here: it needs the real Challenger and a policy bundle."""
 
 from __future__ import annotations
 
@@ -15,12 +15,14 @@ from synthetic.scenarios import build_scenario_a
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.audit import AuditAction
-from saakshya.contracts.enums import AgentName, CaseStatus, MessageKind
+from saakshya.contracts.enums import AgentName, CaseStatus, MessageKind, ObjectionStatus
 from saakshya.contracts.transactions import Transaction
 from saakshya.orchestrator import graph
 from saakshya.store import lifecycle
+from saakshya.store.agent_writer import record_subject_ref
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import audit_log, messages
+from saakshya.store.repos import findings as findings_repo
 
 pytestmark = pytest.mark.unit
 
@@ -106,4 +108,13 @@ def test_t_nk05_real_fraud_asks_once_cash_flow_answers_and_the_run_reaches_the_g
         for e in audit_log.list_for_case(conn, case_id, limit=10_000)
         if e.action is AuditAction.RECORD_REPLACED
     ]
-    assert replaced == []  # the second Fraud run wrote the same finding ids with the same content
+    # the second Fraud run reads Cash-Flow's TOTAL_INFLOW_ADJ back (recon 8.6): without the two
+    # round-trip credits the bank side is 100,004,106 against GST 98,000,000, 200 bp, within, so
+    # it withdraws the mismatch; exactly one replace: its SUPERSEDED version (Nikhil, 7 Dec)
+    (withdrawn,) = [
+        f for f in findings_repo.list_findings(conn, case_id, 1) if f.code == "GST_BANK_MISMATCH"
+    ]
+    assert withdrawn.status is ObjectionStatus.SUPERSEDED
+    assert [e.subject_ref for e in replaced] == [
+        record_subject_ref("findings", withdrawn.finding_id)
+    ]

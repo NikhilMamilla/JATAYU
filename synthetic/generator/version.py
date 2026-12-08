@@ -5,4 +5,6 @@ Owner: Nikhil. Part of the W1-08 synthetic data foundation (see synthetic/README
 
 from __future__ import annotations
 
-GENERATOR_VERSION = "0.2.0"  # W2-SW-12 (6 Dec 2026): new fields and evidence, real identifiers
+GENERATOR_VERSION = "0.4.0"  # W2-SW-13 (7 Dec 2026): scenario B's quarterly GSTR-3B
+# 0.3.0, R-RS-03 (7 Dec 2026): evidence ids for the four bureau factors
+# 0.2.0, W2-SW-12 (6 Dec 2026): new fields and evidence, real identifiers

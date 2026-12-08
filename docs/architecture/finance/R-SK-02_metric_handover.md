@@ -22,8 +22,8 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 | `EMI_OUTFLOW` | Cash-Flow | PAISE, int | RANGE 1, **plus 1 per MONTH** | OK / PARTIAL; value 0 on all four | Context only; see section 4 |
 | `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW` | Cash-Flow | PAISE, int | RANGE 1, **plus 1 per MONTH** | OK / PARTIAL | `TOTAL_INFLOW` is all credits, not turnover |
 | `MONTHLY_TURNOVER` | Cash-Flow | PAISE, int | MONTH only | OK | Monthly trend chart |
-| `TOTAL_INFLOW_ADJ` | Cash-Flow | PAISE | RANGE, at most 1; only on a re-check run (since 7 Dec 2026) | OK / PARTIAL; INCONCLUSIVE `MISSING_INPUT` on a bad re-check | Nothing in policy; Fraud reads it next (recon 8.6) |
-| `BANK_TO_GST_RATIO` | **Fraud** | RATIO, Decimal 4 dp | RANGE, exactly 1, period = whole applicant window (A6) | OK 1.0169 / INCONCLUSIVE `INSUFFICIENT_PERIOD` | `CLAIM_GST_BANK_RECON`. Its existence in any status means "Fraud finished this run" |
+| `TOTAL_INFLOW_ADJ` | Cash-Flow | PAISE | RANGE, at most 1; only on a re-check run (since 7 Dec 2026) | OK / PARTIAL; INCONCLUSIVE `MISSING_INPUT` on a bad re-check | Nothing in policy; Fraud reads it back (since 7 Dec 2026, recon 8.6): an OK one that answers the run's re-check can withdraw `GST_BANK_MISMATCH`, so `GST_BANK_MISMATCH_MEDIUM_PLUS` can turn false after a re-check while `ROUND_TRIPPING` stays |
+| `BANK_TO_GST_RATIO` | **Fraud** | RATIO, Decimal 4 dp | RANGE, exactly 1, period = whole applicant window (A6) | OK 1.0169 / INCONCLUSIVE `INSUFFICIENT_PERIOD` (since generator 0.4.0, W2-SW-13: B OK 1.2289, its quarterly return; B-single still INCONCLUSIVE) | `CLAIM_GST_BANK_RECON`. Its existence in any status means "Fraud finished this run" |
 | `INFLOW_CONCENTRATION` | Cash-Flow | RATIO, Decimal 4 dp (rounded up) | RANGE, exactly 1 | INCONCLUSIVE `MISSING_INPUT` (no credit of A or C names its payer, R-SW-09) / PARTIAL 0.1725 | `POL-CON-001`: stays UNKNOWN (WARN) until `case_facts.py` reads it (R-SW-10); written from W2-SW-10 |
 | `MONTH_END_SPIKE_RATIO` | Cash-Flow | **BPS, int** (CCR-003 section 5; finance design 2.14) | **MONTH**, 1 per month | OK 0 bp every month on all four | Nothing in policy; the Fraud agent's window-dressing check (W2-SW-08) |
 
@@ -50,7 +50,7 @@ Evidence: every bank metric cites its transaction rows **plus the statement's do
 4. **`CLAIM_NO_FRAUD_SIGNALS`: what "only when the checks ran" means with the real Fraud agent.**
    - The real agent always writes `MULTIHOP_NOT_ASSESSABLE` (MEDIUM, basis MISSING) on a single-account case. Measured, the Fraud findings are:
      - A and C: `MULTIHOP_NOT_ASSESSABLE`;
-     - B: `CIRCULAR_TRADING` CRITICAL and `MISSING_FILING`;
+     - B: `CIRCULAR_TRADING` CRITICAL and `MISSING_FILING` (since generator 0.4.0, W2-SW-13: `GST_BANK_MISMATCH` HIGH, 1863 bp, instead of `MISSING_FILING`);
      - B-single: `MULTIHOP_NOT_ASSESSABLE`, `POSSIBLE_SAME_PARTY` LOW and `MISSING_FILING`.
    - Proposed rule. Emit `CLAIM_NO_FRAUD_SIGNALS` only when both hold:
      - (a) the RANGE `BANK_TO_GST_RATIO` exists for the run;
