@@ -9,7 +9,7 @@ from synthetic.renderers import bank_statement as bs
 from synthetic.renderers.bank_statement import Variant, render_bank_statement
 from synthetic.scenarios.circular import build_scenario_b
 from synthetic.scenarios.clean import build_scenario_a
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.fakes import (
     FakeContexts,
     FakeOriginals,
@@ -28,9 +28,7 @@ from saakshya.ingestion.service import IngestionService, StatementContext
 pytestmark = pytest.mark.unit
 
 CASE = "SYN-CASE-SVC-0001"
-TEST_ONLY_FILE_KEY = (
-    "synthetic-test-only-not-a-secret"  # ggignore: a made-up value for a generated test PDF
-)
+TEST_ONLY_FILE_KEY = synthetic_key("service")
 A = build_scenario_a(1)[0].bank_statements[0]
 
 
