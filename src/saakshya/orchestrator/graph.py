@@ -96,6 +96,12 @@ agent, and every node after it runs again (decision 47 a2: a re-route re-runs Cr
 Policy and Structuring)."""
 NODE_RUN_FAILED = "run_failed"
 NODE_HUMAN_GATE = "human_gate"
+NODE_NEEDS_DOCS = "needs_docs"
+MISSING_DOCUMENT_CODES: frozenset[str] = frozenset({"APPLICANT_BANK_STATEMENT"})
+"""The codes in Intake's `missing` that mean a REQUIRED document type is not there (R-HK-07;
+ingestion.md: if a required document type is missing, the case goes to `NEEDS_DOCS`). Codes,
+never text. Other gaps (`DOCUMENT_NOT_READ:<id>`, `INGESTION_NOT_WIRED`, `UNHANDLED_ISSUE:...`)
+stay visible to the officer and do not stop the run."""
 
 _DEFAULT_AGENT_TIMEOUT_S = 30
 """Fallback when `config/app.yaml`'s `agents_timeout_s` has no entry for an agent (it is
@@ -273,6 +279,32 @@ def _human_gate_node(
     return _node
 
 
+def _needs_docs_node(
+    conn: sqlite3.Connection, clock: Clock, *, case_id: str, run_no: int, correlation_id: str
+) -> Callable[[GraphState], dict[str, Any]]:
+    def _node(state: GraphState) -> dict[str, Any]:
+        del state
+        lifecycle.stop_for_documents(conn, clock, case_id, run_no, request_id=correlation_id)
+        return {"terminal_node": NODE_NEEDS_DOCS}
+
+    return _node
+
+
+def _route_after_intake(next_node: str) -> Callable[[GraphState], str]:
+    """Typed state only: a failure first (a failed run's `missing` never routes), then a missing
+    required document type, else the next agent."""
+
+    def _route(state: GraphState) -> str:
+        if state.get("failed_agent"):
+            return NODE_RUN_FAILED
+        intake = state.get("agent_status", {}).get(AgentName.INTAKE.value)
+        if intake is not None and MISSING_DOCUMENT_CODES.intersection(intake["missing"]):
+            return NODE_NEEDS_DOCS
+        return next_node
+
+    return _route
+
+
 def _route_after_fraud(next_node: str) -> Callable[[GraphState], str]:
     """Typed state only: a failure, else a pending recheck while re-routes are left."""
 
@@ -354,8 +386,26 @@ def build_graph(
         ),
     )  # type: ignore[call-overload]
 
+    builder.add_node(
+        NODE_NEEDS_DOCS,
+        _needs_docs_node(
+            conn, clock, case_id=case_id, run_no=run_no, correlation_id=correlation_id
+        ),
+    )  # type: ignore[call-overload]
+
     builder.add_edge(START, NODES[0].name)
     for current, nxt in itertools.pairwise(NODES):
+        if current.agent == AgentName.INTAKE:
+            builder.add_conditional_edges(
+                current.name,
+                _route_after_intake(nxt.name),
+                {
+                    nxt.name: nxt.name,
+                    NODE_NEEDS_DOCS: NODE_NEEDS_DOCS,
+                    NODE_RUN_FAILED: NODE_RUN_FAILED,
+                },
+            )
+            continue
         if current.name == NODE_FRAUD:
             builder.add_conditional_edges(
                 current.name,
@@ -395,6 +445,7 @@ def build_graph(
     )
     builder.add_edge(NODE_RUN_FAILED, END)
     builder.add_edge(NODE_HUMAN_GATE, END)
+    builder.add_edge(NODE_NEEDS_DOCS, END)
     return builder.compile()
 
 

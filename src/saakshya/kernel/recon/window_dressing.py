@@ -116,7 +116,8 @@ def find_window_dressing(
         month = spike.period
         if isinstance(spike.share, Inconclusive):
             if spike.share.reason is InconclusiveReason.INSUFFICIENT_PERIOD:
-                unassessable.append(month)  # no credit at all: nothing to dress, not a gap
+                unassessable.append(month)  # the month's last days are not covered: a gap
+            # ZERO_DENOMINATOR (no credit at all): nothing to dress, and not a gap
             continue
         if spike.tail_paise * BPS_PER_UNIT < inflow_share_bp * spike.month_paise:
             continue

@@ -26,6 +26,7 @@ from saakshya.contracts.risk import RiskGrade
 
 FactValue = int | Decimal | bool | str
 BOUNCE_METRIC = "BOUNCE_COUNT"
+BPS_PER_UNIT = 10_000
 _MEDIUM_PLUS = frozenset({Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL})
 
 
@@ -70,8 +71,10 @@ def build_pre_structuring_facts(
         if flag is not None and flag.value in (0, 1):
             facts[code] = flag.value == 1
     cash = take("CASH_DEPOSIT_SHARE", "CASH_DEPOSIT_SHARE")
-    if cash is not None and isinstance(cash.value, Decimal):
-        facts["CASH_DEPOSIT_SHARE"] = cash.value
+    if cash is not None and cash.unit == "BPS" and isinstance(cash.value, int):
+        # CASH_DEPOSIT_SHARE is BPS, an int (CCR-003 section 5; 2500 = 25 percent). The rule's
+        # threshold is a ratio ("0.40"), so convert exactly. Any other unit gives no fact.
+        facts["CASH_DEPOSIT_SHARE"] = Decimal(cash.value) / Decimal(BPS_PER_UNIT)
 
     apps = case.loan_applications()
     if len(apps) == 1 and apps[0].date_of_commencement is not None:

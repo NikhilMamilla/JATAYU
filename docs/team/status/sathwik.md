@@ -526,3 +526,38 @@ Risks:
 
 In progress: none. Blocked: the Fraud read-back (Nikhil), CFADS (CCR-006, Saket).
 Next: the Fraud read-back once Nikhil answers, with his `window_dressing.py` line 119 nit.
+
+### Sathwik, Mon 7 Dec 2026 21:13 IST (plan: Fraud reads `TOTAL_INFLOW_ADJ` back, W2-SW-07 rest, recon 8.6)
+W2-SW-14 is in review (#147, CI green; it waits for #145). Next in Nikhil's order: the Fraud read-back. Branch `feat/sathwik-fraud-reads-inflow-adj`, recut from `integration` c7f6278. Nikhil's conditions (his status file, Mon 7 Dec late evening): withdraw only with an OK metric that answers this run's re-check, never when the bank side is below GST; his `replaced == []` in `test_graph_real_fraud.py` and my T-CFA-22 become "exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH`".
+
+Rules, as I will build them:
+1. Fraud reads the run's metrics. It uses one `TOTAL_INFLOW_ADJ` only if all of these hold: Cash-Flow wrote it in this run, RANGE, with a value; the credits it left out (business credits not in its `input_ev_ids`) give exactly its value (business total minus those credits); and those credits are exactly this run's flagged business credits ("answers this run's re-check"). Otherwise Fraud behaves as today (`adjusted=false`).
+2. Only an OUTSIDE window with `BANK_ABOVE_GST` is adjusted: adjusted bank = the window's bank side minus the left-out credits inside the window. The ratio metric stays raw (decision (2)).
+3. Withdraw only when the metric is OK, the adjusted comparison is WITHIN, and the adjusted bank side is not below GST. The finding is then not raised, so the store writes its SUPERSEDED version under the same id (one `RECORD_REPLACED`).
+4. Otherwise the finding stands with the raw severity and `adjusted=true`, `flagged_credits_paise`, `adjusted_bank_paise`, `adjusted_diff_bp` (extra params, no contract change). A PARTIAL metric never withdraws.
+5. The re-check's "already applied" set is the credits a used metric left out plus the credits of Fraud's own OPEN flagging findings: a strictly larger flagged set still asks again.
+
+Tests first (new `tests/fraud/test_fraud_readback.py`, T-FRA-45..50): persist with adjusted numbers by hand; withdraw at WITHIN; below GST never withdraws; a metric that answers another set, a PARTIAL or INCONCLUSIVE one, or one whose value does not match, changes nothing; through the real graph on Nikhil's planted case: exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (adjusted bank 100,004,106 against GST 98,000,000: 200 bp, within). Also Nikhil's nit: the comment on `window_dressing.py` line 119.
+
+### Sathwik, Mon 7 Dec 2026 21:24 IST (Fraud read-back built, W2-SW-07 rest)
+Built on `feat/sathwik-fraud-reads-inflow-adj` (from `integration` c7f6278) as planned at 21:13, tests first.
+- Rule 1 (the metric answers this run's re-check), with one detail added: one usable metric or none. Two candidates are ignored, and so is one that cites a row that is not a business credit.
+- Measured on Nikhil's planted A case: the metric is OK at 100,004,106; the mismatch goes from 1833 bp (HIGH) to 200 bp after, so it is withdrawn; exactly one `RECORD_REPLACED` (its SUPERSEDED version). `ROUND_TRIPPING` HIGH stays OPEN, and `BANK_TO_GST_RATIO` stays raw.
+- B with Nikhil's added quarterly return (#130): the metric is PARTIAL (24,002,022), so the mismatch stands, CRITICAL, with `adjusted_bank_paise` 24,002,022 and `adjusted_diff_bp` 2459. Also exactly one `RECORD_REPLACED`, from the changed params. Nikhil's B test passes unchanged.
+- Tests: T-FRA-45..50 plus 49b and 49c (`tests/fraud/test_fraud_readback.py`). `test_graph_real_fraud.py`: `replaced == []` became exactly one replace, the SUPERSEDED `GST_BANK_MISMATCH` (Nikhil allowed it). T-CFA-22 changed the same way. The FakeStore reader in `test_fraud_findings.py` gained `metrics()`.
+- Nikhil's nit is fixed: the comment on `window_dressing.py` line 119 now says the INSUFFICIENT_PERIOD branch is the gap, and ZERO_DENOMINATOR is the no-credit case.
+- Evidence (Docker): `make check` parts pass (ruff, format, mypy, 5 of 5 contracts); `pytest` 2969 passed, 5 xfailed; Fraud agent 310 statements, 68 branches and all of `kernel/recon`, 100 % line and branch; dry run 0 mismatches.
+- For Saket (policy): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays.
+- Docs: recon_design.md 8.6 notes ("Read-back"), cashflow_design.md, finance STATUS.md, the R-SK-02 handover, board W2-SW-07.
+Next: W2-SW-13 (B's quarterly GST return, due Mon 14 Dec).
+
+### Sathwik, Tue 8 Dec 2026 12:14 IST (correction to the 20:07 Week 2 summary; integration merged into #144)
+The 20:07 block above is a snapshot from Monday evening. Three of its lines are out of date (Nikhil named them on #144). Use these for the Friday deck:
+- PLANNED → WORKING: Fraud reads `TOTAL_INFLOW_ADJ` back (recon 8.6, W2-SW-07 rest). Merged in #148 (`integration` 92a3c8c). On the planted A case the mismatch goes from 1833 bp to 200 bp after the re-check and is withdrawn (one `RECORD_REPLACED`, its SUPERSEDED version).
+- CFADS: `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` are built (W2-SW-14, #147, CI green). CCR-006 is no longer waiting for Saket: #147 waits only for #145 (Nikhil's contracts) and the ACCEPTED line on #111.
+- Scenario B's quarterly GST return is W2-SW-13 (#149, generator 0.4.0, CI green, waiting for approvals), not W3-SW-03. With it, B as generated runs the re-check loop by itself: one ask naming the cycle credit, `TOTAL_INFLOW_ADJ` 24,002,022 PARTIAL, `GST_BANK_MISMATCH` HIGH (1863 bp) stands.
+- Unchanged: payer names in the generator (W3-SW-03, after Wed 16 Dec); T-FRA-21 at G2b (Tue 15 Dec) depends on Saket's Challenger and Rishith's Credit-Risk registration.
+
+Re-measured on `integration` b5124a6 (Docker): my suites (`tests/finance`, `recon`, `cash_flow`, `fraud`) "640 passed, 1 xfailed" (T-FRA-21).
+In progress: none. Blocked: #147 (on #145 and CCR-006 ACCEPTED), #149 (approvals).
+Next: refresh this summary on Fri 11 Dec before 16:00.
