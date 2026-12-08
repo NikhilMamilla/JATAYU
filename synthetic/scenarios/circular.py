@@ -4,7 +4,7 @@ planted A -> B -> C -> A payment cycle completing inside 90 days, amounts matchi
 statements: with only A's account, the cycle cannot be closed, so the expected outcome is
 `MULTIHOP_NOT_ASSESSABLE`, not a clean pass (CCR-003-004-decisions.md item 1).
 
-Since generator 0.3.0 (W2-SW-13, Sathwik, a written exception for this row only): the full
+Since generator 0.4.0 (W2-SW-13, Sathwik, a written exception for this row only): the full
 variant also carries A's quarterly GSTR-3B for the statement quarter (FY2025-26 Q1), so the
 GST-against-bank comparison and the Fraud re-check loop run on B as generated. Invoice value
 23,600,000 paise; A's credits are 29,002,022 (1863 bp above GST, outside the 1000 bp tolerance),

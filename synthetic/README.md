@@ -13,7 +13,7 @@ strings are constructed to never match a real checksum.
 - `B_circular`: applicant A plus declared related parties B and C, with a planted
   A -> B -> C -> A payment cycle (Rs 50,000 per leg) closing in 40 days, across three bank
   statements (CCR-003-004-decisions.md item 1). Expected outcome: `BLOCKED`, with the exact
-  transaction `ev_id`s on each cycle edge in the label. Since generator 0.3.0 (W2-SW-13) it also
+  transaction `ev_id`s on each cycle edge in the label. Since generator 0.4.0 (W2-SW-13) it also
   carries A's quarterly GSTR-3B for the statement quarter (FY2025-26-Q1), so the GST comparison
   and the Fraud re-check loop run on B as generated; the single-account variant has none.
   - `B_circular_single_account` is the same cycle with only A's own statement present. With

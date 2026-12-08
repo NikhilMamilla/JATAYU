@@ -94,7 +94,7 @@ def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
     case_id, label = _graph_run(conn, related=True)
     defect = label.planted_defects[0]
     found = {f.code: f for f in _fraud(conn, case_id)}
-    # B has its quarterly GST return since W2-SW-13 (generator 0.3.0; before: one MISSING_FILING
+    # B has its quarterly GST return since W2-SW-13 (generator 0.4.0; before: one MISSING_FILING
     # over its three bank months): bank above GST. No POSSIBLE link between B and C, which each
     # have their own statement (known different parties)
     assert sorted(found) == ["CIRCULAR_TRADING", "GST_BANK_MISMATCH"]
@@ -389,6 +389,9 @@ class _Reader:
 
     def findings(self) -> tuple[Finding, ...]:
         return self.store.findings_view()
+
+    def metrics(self) -> tuple[Metric, ...]:  # Fraud reads TOTAL_INFLOW_ADJ back (recon 8.6)
+        return tuple(self.store.metrics.values())
 
 
 def _round(store: FakeStore) -> Any:

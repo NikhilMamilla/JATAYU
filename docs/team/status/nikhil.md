@@ -121,3 +121,26 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 
 ## Blocked, needs Nikhil (added past midnight)
 - The auto-mode classifier denied the approve-and-merge of #144 (Sathwik, docs only: docs/team/status/sathwik.md, CI green on 19b13b6, mergeable), same reason as #95: "Destructive or Unwanted Actions". #135 and #128 went through the same way earlier. Nothing ran; #144 is open with no review. I did not retry. Both #95 and #144 can be merged by you or by another non-author reviewer.
+
+## Running log, Mon 7 Dec 2026, night (continued)
+- Merged #142 (A and B real-agent test, tests only; --admin; CI green on its head) at 034ac12. Fresh check on 034ac12: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2955 passed, 5 xfailed.
+- Merged #140 (board row W2-SW-13 and this log; docs only; --admin; CI green on 7ffbfa8) at c7f6278. Fresh check on c7f6278: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2955 passed, 5 xfailed.
+- Opened #146 (R-HK-07: Intake's missing APPLICANT_BANK_STATEMENT stops the run at NEEDS_DOCS, a typed-state conditional edge; new lifecycle.stop_for_documents, audit RUN_COMPLETED with subject NEEDS_DOCS). First fresh check on 6303e3e FAILED one test: test_gate_scripted.py asserted the graph has only two exits. I did not remove it: the expected set now has the third exit NEEDS_DOCS and a new assertion says only Intake leads to it (4e763cf). Fresh check on 4e763cf: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2962 passed, 5 xfailed. Needs a non-author approval, no --admin.
+- Read #147 (Sathwik, CFADS write): code and tests look right, no assertion weakened; held and commented because it carries #145's contracts change.
+- R-HK-01 (wire ctx.ingest) cannot start: integration has no IngestionService (only the IngestionPort protocol) and Intake is still the stub. It starts after #131 lands. Commented on #131 and #146.
+- #111: Saket (14:14Z) and Sathwik (14:01Z) have both confirmed the final text at f553371. Nikhil's ACCEPTED line is not written. #145 is on hold until it is.
+
+## Open PRs and what each waits for (Mon 7 Dec 2026, night)
+- #146 (mine, R-HK-07): a non-author approval (Hansika or Sathwik); then merge and fresh check.
+- #139 (mine, generator 0.3.0 plus T-CR-40): a non-author approval (Sathwik or Rishith); then merge, fresh check, and close #137.
+- #145 (mine, contracts 1.1.0): HOLD. Needs Nikhil's ACCEPTED line on #111 and a non-author approval.
+- #147 (Sathwik, CFADS write): HOLD until #145 merges, then integration merged in.
+- #111, #133 (mine): HOLD.
+- #131 (Hansika, then #134 stacked on it): Hansika finishes Tier 1 fixes. R-HK-01 waits on it.
+- #141 (Saket): retarget to integration and fill the body. #143 (Saket): decision on B-single (passes POL-FRD-001 today).
+- #95 and #144: Nikhil or a non-author reviewer. #137 closes after #139. #138 (Rishith demo clip): not merged. #89, #90 close after #95.
+
+## Blocked, needs Nikhil (added Mon 7 Dec, night)
+- Nikhil: write ACCEPTED on #111 (both confirmations are in); merge #95 and #144 (classifier denied me); decide B-single on #143.
+- A non-author reviewer: #146, #139.
+- Hansika: #131 Tier 1 fixes. Saket: retarget #141.

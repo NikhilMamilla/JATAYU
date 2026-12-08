@@ -308,4 +308,9 @@ def test_the_only_way_out_of_the_graph_is_the_human_gate_or_a_failed_run(
         conn, clock, case_id="CASE-GATE-1", run_no=1, policy_hash="a" * 64, correlation_id="c"
     )
     ends = {edge.source for edge in compiled.get_graph().edges if edge.target == "__end__"}
-    assert ends == {graph.NODE_HUMAN_GATE, graph.NODE_RUN_FAILED}
+    # R-HK-07 adds one more exit, NEEDS_DOCS; it is not a way to the gate, and only Intake leads to it
+    assert ends == {graph.NODE_HUMAN_GATE, graph.NODE_RUN_FAILED, graph.NODE_NEEDS_DOCS}
+    into_needs_docs = {
+        edge.source for edge in compiled.get_graph().edges if edge.target == graph.NODE_NEEDS_DOCS
+    }
+    assert into_needs_docs == {AgentName.INTAKE.value}

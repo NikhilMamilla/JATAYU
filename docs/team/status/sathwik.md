@@ -496,6 +496,29 @@ Mistakes found, all mine and stale only, fixed in this PR:
 
 Still open on my side: Nikhil's comment nit on `window_dressing.py` line 119 (goes in the Fraud PR, as he asked: "your next PR"); CFADS waits for CCR-006 (#111, Saket); R-SW-11 (b) waits for Nikhil; R-SW-02 (Hansika) and R-SW-10 (Saket) are theirs to answer.
 
+### Sathwik, Mon 7 Dec 2026 21:13 IST (plan: Fraud reads `TOTAL_INFLOW_ADJ` back, W2-SW-07 rest, recon 8.6)
+W2-SW-14 is in review (#147, CI green; it waits for #145). Next in Nikhil's order: the Fraud read-back. Branch `feat/sathwik-fraud-reads-inflow-adj`, recut from `integration` c7f6278. Nikhil's conditions (his status file, Mon 7 Dec late evening): withdraw only with an OK metric that answers this run's re-check, never when the bank side is below GST; his `replaced == []` in `test_graph_real_fraud.py` and my T-CFA-22 become "exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH`".
+
+Rules, as I will build them:
+1. Fraud reads the run's metrics. It uses one `TOTAL_INFLOW_ADJ` only if all of these hold: Cash-Flow wrote it in this run, RANGE, with a value; the credits it left out (business credits not in its `input_ev_ids`) give exactly its value (business total minus those credits); and those credits are exactly this run's flagged business credits ("answers this run's re-check"). Otherwise Fraud behaves as today (`adjusted=false`).
+2. Only an OUTSIDE window with `BANK_ABOVE_GST` is adjusted: adjusted bank = the window's bank side minus the left-out credits inside the window. The ratio metric stays raw (decision (2)).
+3. Withdraw only when the metric is OK, the adjusted comparison is WITHIN, and the adjusted bank side is not below GST. The finding is then not raised, so the store writes its SUPERSEDED version under the same id (one `RECORD_REPLACED`).
+4. Otherwise the finding stands with the raw severity and `adjusted=true`, `flagged_credits_paise`, `adjusted_bank_paise`, `adjusted_diff_bp` (extra params, no contract change). A PARTIAL metric never withdraws.
+5. The re-check's "already applied" set is the credits a used metric left out plus the credits of Fraud's own OPEN flagging findings: a strictly larger flagged set still asks again.
+
+Tests first (new `tests/fraud/test_fraud_readback.py`, T-FRA-45..50): persist with adjusted numbers by hand; withdraw at WITHIN; below GST never withdraws; a metric that answers another set, a PARTIAL or INCONCLUSIVE one, or one whose value does not match, changes nothing; through the real graph on Nikhil's planted case: exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (adjusted bank 100,004,106 against GST 98,000,000: 200 bp, within). Also Nikhil's nit: the comment on `window_dressing.py` line 119.
+
+### Sathwik, Mon 7 Dec 2026 21:24 IST (Fraud read-back built, W2-SW-07 rest)
+Built on `feat/sathwik-fraud-reads-inflow-adj` (from `integration` c7f6278) as planned at 21:13, tests first.
+- Rule 1 (the metric answers this run's re-check), with one detail added: one usable metric or none. Two candidates are ignored, and so is one that cites a row that is not a business credit.
+- Measured on Nikhil's planted A case: the metric is OK at 100,004,106; the mismatch goes from 1833 bp (HIGH) to 200 bp after, so it is withdrawn; exactly one `RECORD_REPLACED` (its SUPERSEDED version). `ROUND_TRIPPING` HIGH stays OPEN, and `BANK_TO_GST_RATIO` stays raw.
+- B with Nikhil's added quarterly return (#130): the metric is PARTIAL (24,002,022), so the mismatch stands, CRITICAL, with `adjusted_bank_paise` 24,002,022 and `adjusted_diff_bp` 2459. Also exactly one `RECORD_REPLACED`, from the changed params. Nikhil's B test passes unchanged.
+- Tests: T-FRA-45..50 plus 49b and 49c (`tests/fraud/test_fraud_readback.py`). `test_graph_real_fraud.py`: `replaced == []` became exactly one replace, the SUPERSEDED `GST_BANK_MISMATCH` (Nikhil allowed it). T-CFA-22 changed the same way. The FakeStore reader in `test_fraud_findings.py` gained `metrics()`.
+- Nikhil's nit is fixed: the comment on `window_dressing.py` line 119 now says the INSUFFICIENT_PERIOD branch is the gap, and ZERO_DENOMINATOR is the no-credit case.
+- Evidence (Docker): `make check` parts pass (ruff, format, mypy, 5 of 5 contracts); `pytest` 2969 passed, 5 xfailed; Fraud agent 310 statements, 68 branches and all of `kernel/recon`, 100 % line and branch; dry run 0 mismatches.
+- For Saket (policy): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays.
+- Docs: recon_design.md 8.6 notes ("Read-back"), cashflow_design.md, finance STATUS.md, the R-SK-02 handover, board W2-SW-07.
+Next: W2-SW-13 (B's quarterly GST return, due Mon 14 Dec).
 ### Sathwik, Mon 7 Dec 2026 21:26 IST (plan: W2-SW-13, scenario B's quarterly GST return)
 Row W2-SW-13 (P0, 0.5 day, due Mon 14 Dec; needed for G2b on Tue 15 Dec). It is a written exception to "do not edit the generator", on the same terms as W2-SW-12, and it lapses when the PR merges. Branch `feat/sathwik-b-quarterly-gst`, cut from `integration` c7f6278, so it is measured without the Fraud read-back PR.
 - What: one FILED quarterly GSTR-3B for FY2025-26-Q1 (Apr to Jun 2025, the statement quarter), with its own document and F evidence rows, built like A's return (`build_gst_return`, no RNG draw). It goes on scenario B only: B-single is not named in the row, and its expected outcome (`MULTIHOP_NOT_ASSESSABLE` only) would change; that is a question for Nikhil in the PR.
@@ -538,3 +561,12 @@ Built on `feat/sathwik-b-quarterly-gst` as planned at 21:26, tests first.
   - should B-single get the same return? Today it has none, and its outcome is unchanged;
   - #139 also takes 0.3.0, so whichever merges second moves to 0.4.0.
 - With the Fraud read-back merged as well, B's mismatch stands, because the metric is PARTIAL. It then carries `adjusted=true`, adjusted bank 24,002,022 and 167 bp.
+
+### Sathwik, Tue 8 Dec 2026 11:52 IST (#149: `integration` merged in after #139 and #148, generator 0.4.0)
+Nikhil's order (Mon 7 Dec night): #139, then #148, then #149. #139 merged at 4ba74a6, #148 at 92a3c8c. This merges `integration` b5124a6 into #149: one merge commit, no rebase. That head also carries #152, #146 and #141.
+- Conflicts, exactly the three Nikhil named; same resolution as the rehearsal last night (full `make check` on it: 2990 passed, 5 xfailed):
+  - this status file: both sides kept, in time order (21:13, 21:24, 21:26, 21:41);
+  - R-SK-02 handover: #148's `TOTAL_INFLOW_ADJ` line and #149's `BANK_TO_GST_RATIO` line;
+  - `synthetic/generator/version.py`: 0.4.0 for W2-SW-13, with 0.3.0 (#139, R-RS-03) and 0.2.0 kept as history.
+- The four label JSONs: only `generator_version` moves, 0.3.0 to 0.4.0, as Nikhil asked.
+- W2-SW-13's own mentions of its version now say 0.4.0: `circular.py`, the synthetic README, the generator test, the T-FRA-07 and T-FRA-20 comments, recon_design.md, the handover, board W2-SW-13. #139's R-RS-03 mentions of 0.3.0 are unchanged.
