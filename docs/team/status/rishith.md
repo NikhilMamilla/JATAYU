@@ -234,3 +234,30 @@ Risks:
 - If #139 waits, T-CR-40 on integration keeps the 30/30 values; nothing breaks, the two land together.
 Not verified:
 - The real-graph grade A on Nikhil's real 0.3.0 branch: measured only with my simulation; to re-measure on Friday.
+
+### Rishith, Tue 8 Dec 2026 17:44 IST
+Done:
+- R-RS-04 (AGREED by Nikhil today: the API says why, the worker does not hold the case) built on `feat/rishith-r-rs-04-review-reason` (`c7bc90f`, pushed; PR to open).
+  - `GET /cases/{id}/review` with no packet still answers 409 `E-API-008`. Its `details` now name the reason: `reason` `NO_REVIEW_PACKET`; `missing` `RUN`, or `LOAN_PROPOSAL` and/or `CAM_VERSION`.
+  - The case page says it in words. The decision panel (the only place Approve exists) is still not rendered without a packet.
+  - No new error code, no `contracts/`, store or OpenAPI change. New tests T-API-124, 125, 126, T-UI-35; no existing assertion edited.
+- #139 merged with my T-CR-40 update; #137 closed by Nikhil as superseded.
+- #138 (demo clip, deck fixes) checked against integration `c252a0a`: it merges cleanly (`git merge-tree`, no conflicts).
+Evidence:
+- `make test-module M=api`: `170 passed, 4 xfailed in 31.16s`.
+- `make check` on `c7bc90f` (integration `c252a0a` + this commit): `3217 passed, 5 xfailed in 166.34s`; mypy `Success: no issues found in 204 source files`; `Contracts: 5 kept, 0 broken.`; web `Tests 80 passed (80)`.
+In progress:
+- W2-RS-05: parts 1 and 2 done (#121); the R-RS-04 reason is built (PR above). T-API-121 and T-API-122 stay strict xfails until Structuring and the CAM Writer write a real packet, as the decision says.
+- W2-RS-06: final deck Fri 11 Dec from the 16:00 status blocks; every number re-measured on the integration tip. Slide 04 changes now that #139 is merged.
+Blocked:
+- T-API-121, T-API-122: no real review packet (Structuring, CAM Writer).
+Next:
+- Wed 9 Dec 18:00 mini-sync: merge integration into my open branches, rerun A, B and C.
+- Fri 11 Dec: final deck.
+- Tue 15 Dec: close W2-RS-05; strict xfails stay if there is still no packet.
+Requests:
+- R-NK-02 is OPEN on the board (due Fri 11) while W2-RS-07, the row that does it, is CUT to Week 3. I follow the row. Note for Week 3: ADR number 0004 is now taken by Nikhil's `0004-no-checkpointer-or-interrupt-in-the-week-2-graph.md`, so the SQLite and evidence-id ADRs need new numbers.
+Risks:
+- None new.
+Not verified:
+- The new reason line in a real browser: covered by T-UI-35 (unit) only; it goes into the Friday browser run.

@@ -75,9 +75,9 @@ def test_scenario_a_runs_both_policy_passes_for_real_with_the_real_hash(
     run = cases.get_run(conn, case_id, 1)
     assert run is not None and run.policy_hash == policy.policy_hash
     pre_rules = [r for r in policy.rules if r.stage == PolicyStage.PRE_STRUCTURING]
-    assert len(pre_rules) == 11
+    assert len(pre_rules) == 12
     results = StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()
-    # Pass 1 judged the 11 pre-structuring rules; pass 2 ran with no proposal (the stub
+    # Pass 1 judged the 12 pre-structuring rules; pass 2 ran with no proposal (the stub
     # Structuring writes none), so the proposal-stage rules are in the store too, unknown.
     assert sorted(r.rule_id for r in results) == sorted(r.rule_id for r in policy.rules)
     proposal_ids = {r.rule_id for r in policy.rules if r.stage == PolicyStage.PROPOSAL}

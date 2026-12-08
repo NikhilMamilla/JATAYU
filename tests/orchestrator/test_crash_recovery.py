@@ -8,7 +8,8 @@ from __future__ import annotations
 import sqlite3
 
 import pytest
-from tests.orchestrator.conftest import FakeClock
+from synthetic.scenarios import build_scenario_a
+from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import CaseStatus
 from saakshya.orchestrator import sweeper, worker
@@ -20,16 +21,18 @@ pytestmark = pytest.mark.unit
 def test_crashed_worker_job_is_requeued_and_then_completed(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    case = lifecycle.create_case(
-        conn, clock, applicant_name="Crash Co", created_by="user-1", request_id="req-1"
-    )
-    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    # A case with its documents (scenario A has the applicant's bank statement): the real Intake
+    # (Hansika, #131) stops a case without one at NEEDS_DOCS (R-HK-07), and this test is about a
+    # crashed worker, not about missing documents.
+    bundle, _ = build_scenario_a(1)
+    case_id = seed_case_from_bundle(conn, clock, bundle)
+    lifecycle.start_run(conn, clock, case_id, request_id="req-2")
 
     # Simulate a crash: claim the job (as a real worker would), then never complete it.
     with db.transaction(conn):
         crashed_job = jobs.claim_next(conn, worker_id="worker-crashed", at=clock.now())
     assert crashed_job is not None
-    assert crashed_job.case_id == case.case_id
+    assert crashed_job.case_id == case_id
 
     # Advance the clock well past the heartbeat/abandon window, then sweep.
     clock.advance(120)
@@ -46,7 +49,7 @@ def test_crashed_worker_job_is_requeued_and_then_completed(
     claimed = worker.run_one_job(conn, clock, worker_id="worker-recovered")
     assert claimed is True
 
-    final_case = lifecycle.get_status(conn, case.case_id)
+    final_case = lifecycle.get_status(conn, case_id)
     assert final_case is not None
     assert final_case.status == CaseStatus.AWAITING_APPROVAL
 
