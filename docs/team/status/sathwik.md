@@ -519,3 +519,54 @@ Built on `feat/sathwik-fraud-reads-inflow-adj` (from `integration` c7f6278) as p
 - For Saket (policy): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays.
 - Docs: recon_design.md 8.6 notes ("Read-back"), cashflow_design.md, finance STATUS.md, the R-SK-02 handover, board W2-SW-07.
 Next: W2-SW-13 (B's quarterly GST return, due Mon 14 Dec).
+### Sathwik, Mon 7 Dec 2026 21:26 IST (plan: W2-SW-13, scenario B's quarterly GST return)
+Row W2-SW-13 (P0, 0.5 day, due Mon 14 Dec; needed for G2b on Tue 15 Dec). It is a written exception to "do not edit the generator", on the same terms as W2-SW-12, and it lapses when the PR merges. Branch `feat/sathwik-b-quarterly-gst`, cut from `integration` c7f6278, so it is measured without the Fraud read-back PR.
+- What: one FILED quarterly GSTR-3B for FY2025-26-Q1 (Apr to Jun 2025, the statement quarter), with its own document and F evidence rows, built like A's return (`build_gst_return`, no RNG draw). It goes on scenario B only: B-single is not named in the row, and its expected outcome (`MULTIHOP_NOT_ASSESSABLE` only) would change; that is a question for Nikhil in the PR.
+- The amount: A's credits on B are 29,002,022 paise, 4 rows, the cycle's 5,000,000 included. Taxable 20,000,000 + CGST 1,800,000 + SGST 1,800,000 = invoice value 23,600,000.
+  - Raw: 5,402,022 / 29,002,022 = 1863 bp, OUTSIDE (MEDIUM up to 2000, one level higher because the cycle's credit is in the window: HIGH). The loop fires.
+  - Without the cycle credit: 402,022 / 24,002,022 = 167 bp, within. The cycle alone explains the gap.
+- `GENERATOR_VERSION` 0.2.0 to 0.3.0. Nikhil's #139 also takes 0.3.0, so whichever merges second moves to the next number. Labels are not edited.
+- A helper `quarter_period` in `synthetic/generator/periods.py`.
+- Tests first:
+  - B as generated has the one return, its evidence resolves, and nothing of B's statements moved (the committed label's cycle ids still match; dry run);
+  - B-single, A and C unchanged;
+  - the loop through the real graph: 1 or 2 re-checks, ends at `AWAITING_APPROVAL`.
+- Then every B golden re-checked and listed value by value.
+
+### Sathwik, Mon 7 Dec 2026 21:41 IST (W2-SW-13 built: scenario B's quarterly GST return)
+Built on `feat/sathwik-b-quarterly-gst` as planned at 21:26, tests first.
+- Generator 0.3.0. B gets one FILED quarterly GSTR-3B for FY2025-26-Q1: taxable 20,000,000, CGST 1,800,000, SGST 1,800,000. It comes with its own document `...-DOC-GST` and 4 F evidence rows, and is added after the three statements with no RNG draw. A new helper `quarter_period` sits in `synthetic/generator/periods.py`.
+- **Nothing moved.** I generated all four scenarios with the old generator (`integration`, a temporary worktree, removed after) and the new one, and diffed them field by field:
+  - B gains 1 document, 4 evidence rows and 1 return, appended after the old rows, which are unchanged; its statements are identical;
+  - A, C and B-single are identical;
+  - both labels are identical except `generator_version` (labels not edited; Nikhil moves that line in review).
+  - Dry run on A, B, B-single and C: 0 mismatches.
+- On B as generated, through the real graph (T-FRA-51):
+  - the ratio is OK 1.2289 (was INCONCLUSIVE `INSUFFICIENT_PERIOD`);
+  - `GST_BANK_MISMATCH` HIGH: 29,002,022 against 23,600,000, 1863 bp, `BANK_ABOVE_GST` (was `MISSING_FILING`);
+  - one `REQUEST_RECHECK` naming only the cycle's credit into A; `TOTAL_INFLOW_ADJ` 24,002,022 (PARTIAL, three months);
+  - the run ends at `AWAITING_APPROVAL`; `CIRCULAR_TRADING` stays CRITICAL.
+- B goldens re-checked:
+  - tests/synthetic pass (4 new tests);
+  - the T-CFA B values do not move (Cash-Flow reads no GST);
+  - recon goldens pass;
+  - Nikhil's `test_graph_real_recheck_b.py` passes unchanged (it replaces B's returns with its own);
+  - T-FRA-21 is still a strict xfail;
+  - the policy, API and orchestrator scenario tests pass.
+- Two of my goldens moved, both with the exact new values:
+  - T-FRA-07 B ratio: INCONCLUSIVE `INSUFFICIENT_PERIOD` to OK 1.2289;
+  - T-FRA-20 B findings: `MISSING_FILING` to `GST_BANK_MISMATCH` HIGH 1863 bp.
+- Evidence (Docker): ruff, format, mypy, 5 of 5 contracts; `pytest` 2960 passed, 5 xfailed; Fraud agent and `kernel/recon` 100 % line and branch.
+- Questions for Nikhil in the PR:
+  - should B-single get the same return? Today it has none, and its outcome is unchanged;
+  - #139 also takes 0.3.0, so whichever merges second moves to 0.4.0.
+- With the Fraud read-back merged as well, B's mismatch stands, because the metric is PARTIAL. It then carries `adjusted=true`, adjusted bank 24,002,022 and 167 bp.
+
+### Sathwik, Tue 8 Dec 2026 11:52 IST (#149: `integration` merged in after #139 and #148, generator 0.4.0)
+Nikhil's order (Mon 7 Dec night): #139, then #148, then #149. #139 merged at 4ba74a6, #148 at 92a3c8c. This merges `integration` b5124a6 into #149: one merge commit, no rebase. That head also carries #152, #146 and #141.
+- Conflicts, exactly the three Nikhil named; same resolution as the rehearsal last night (full `make check` on it: 2990 passed, 5 xfailed):
+  - this status file: both sides kept, in time order (21:13, 21:24, 21:26, 21:41);
+  - R-SK-02 handover: #148's `TOTAL_INFLOW_ADJ` line and #149's `BANK_TO_GST_RATIO` line;
+  - `synthetic/generator/version.py`: 0.4.0 for W2-SW-13, with 0.3.0 (#139, R-RS-03) and 0.2.0 kept as history.
+- The four label JSONs: only `generator_version` moves, 0.3.0 to 0.4.0, as Nikhil asked.
+- W2-SW-13's own mentions of its version now say 0.4.0: `circular.py`, the synthetic README, the generator test, the T-FRA-07 and T-FRA-20 comments, recon_design.md, the handover, board W2-SW-13. #139's R-RS-03 mentions of 0.3.0 are unchanged.

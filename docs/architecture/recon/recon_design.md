@@ -74,7 +74,7 @@ Ratio metrics (decisions A5, A6): exactly **one `BANK_TO_GST_RATIO` with period 
 - **The RANGE ratio.**
   - Value: bank business credits over the invoice value across all aligned months, quantised to 4 dp.
   - Status: PARTIAL if any month of the applicant window is not aligned, including a partial first or last month.
-  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B and B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`.
+  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`. B was too until generator 0.4.0 (W2-SW-13): with its quarterly return for FY2025-26-Q1 (invoice value 23,600,000) it is OK 1.2289, bank 29,002,022, 1863 bp, OUTSIDE: `GST_BANK_MISMATCH` HIGH (one level up for the cycle's credit in the window), and the re-check loop fires on B as generated (T-FRA-51). Without the cycle's credit: 24,002,022, 167 bp, within.
 - **Not yet written as findings.** The kernel returns windows, gaps and missing filings. The Fraud stub writes only the ratio; `GST_BANK_MISMATCH` and `MISSING_FILING` findings come with the real agent (W2-SW-07).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
