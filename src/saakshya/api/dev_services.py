@@ -702,7 +702,7 @@ def _case_b(now: datetime) -> _Case:
         ],
         policy_results=[
             PolicyResultView(
-                rule_id="POL-NO-CRITICAL-FRAUD",
+                rule_id="POL-FRD-001",
                 rule_kind="HARD",
                 outcome=PolicyOutcome.FAIL,
                 observed_text="1 critical finding",

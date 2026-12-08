@@ -67,6 +67,12 @@ FACT_REGISTRY: Final = MappingProxyType(
                 "A GST_BANK_MISMATCH finding of MEDIUM or higher exists",
             ),
             _spec("CASH_DEPOSIT_SHARE", FactType.RATIO, "ratio", "Cash share of deposits"),
+            _spec(
+                "FRAUD_CRITICAL_COUNT",
+                FactType.COUNT,
+                "count",
+                "OPEN CRITICAL findings written by the Fraud agent (POL-FRD-001)",
+            ),
             _spec("INFLOW_CONCENTRATION", FactType.RATIO, "ratio", "Top-counterparty inflow share"),
         ]
     )
