@@ -8,7 +8,7 @@ import sys
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.hostile_pdfs import bomb_pdf
 from tests.ingestion.upload.fakes import (
     MemoryDirectory,
@@ -206,7 +206,7 @@ def test_upl_45_more_pages_than_the_limit_is_too_large() -> None:
 
 def test_upl_46_an_encrypted_pdf_is_stored_as_uploaded_and_asks_for_a_password() -> None:
     encrypted = make_pdf(
-        pages=2, encrypt_password="synthetic-only"
+        pages=2, encrypt_password=synthetic_key("finalise")
     )  # ggignore: a made-up value for a generated test PDF
     rig = Rig()
     session_id = rig.open(encrypted)
