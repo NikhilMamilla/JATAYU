@@ -22,3 +22,12 @@ Found while checking units: `POL-UDY-001` (HARD) is UNKNOWN on clean scenario A,
 Reviews done (read-only, comments for the human to post): #107 against my side of the contract (details in chat: Challenger not yet wired in `_resolve`, my checklist sends no OBJECTION message so the re-route loop never triggers from it); CCR-006: agree, no change for Policy, Challenger or CAM.
 Next: W2-SK-05 CAM Writer.
 Not verified: INFLOW_CONCENTRATION is still not read by `case_facts.py` (R-SW-10, separate change).
+
+### Saket, Tue 8 Dec (W2-SK-06 plan, branch feat/saket-llm-hard-rule)
+Plan (row 0.5 day, parts of at most half a day each, test first, one commit per part):
+1. Probe scenario B through the real graph with the shipped policy: which objections and policy results exist, and what APPROVE returns today. Done when: the facts are written down here, with the real output.
+2. Test T-LLM-HARD-01 (scenario B): answer the `CIRCULAR_TRADING` objection (class stays OVERRIDABLE), then APPROVE is refused with `E-DEC-006` through the HARD result `POL-FRD-001`; no existing assertion edited. Done when: it passes, and fails if `POL-FRD-001` is removed from the policy bundle (mutation shown).
+3. Test T-LLM-HARD-02 at agent level with a scripted `FakeLLM` that emits an approving objection, a cleared-objection claim and a number-changing sentence: the HARD result stays FAIL, a non-RULE objection does not block or unblock, and the verifier deletes the sentence (uses `check_sentence` only, not the CAM agent). Done when: it passes, and fails if `objection_blocks_approval` ignores RULE origin (mutation shown).
+4. Graph-level version of part 3 through `graph.run_once` with Nikhil's objection gate (on integration: #107, #117, #130). Any gap is reported to Nikhil, not worked around.
+5. `make check`, status block, PR (row W2-SK-06; proven / not proven / dependencies).
+Dependencies: W2-SK-12 (merged, #143). W2-SK-05 (CAM Writer) is not started; the sentence half uses only the verifier.
