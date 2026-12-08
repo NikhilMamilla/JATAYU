@@ -139,7 +139,7 @@ Common rules: every finding cites transaction evidence (kind T) except basis-MIS
   - "Within 3 days of a month or quarter end": the reversed credit is dated in the last 3 days of its month (a quarter end is a month end; 27-29 Feb in a leap year).
   - Reported when count >= 3, reversed >= 500 bp of all credits and near-end count x 2 >= count, all exact; HIGH from 1500 bp. One finding per run.
   - The reversed credits of a reported pattern join the re-check set (8.6), and `REVERSAL_PATTERN` joins the codes whose cited credits count as "already asked about".
-  - Known overlap (pre-existing, W2-SW-05): a credit reversed by a debit that names the same party also pairs as a round-trip. Raised with Nikhil (R-SW-11); not changed here.
+  - Overlap with round-tripping, resolved Tue 8 Dec 2026 (R-SW-11(b), agreed by Nikhil; D-R1): every credit and debit these rules link never takes part in a round-trip pair, whether the pattern is reported or not. A reversal to the same named party therefore raises `REVERSAL_PATTERN` only; severities unchanged. Tests T-RT-11..13, T-FRA-52..54.
   - Tests: `tests/recon/test_reversals.py` T-REC-40..43, T-RV-01..03 (matching rules, near-end half, evidence cap), P-RV-01; agent T-FRA-42.
 
 ### 6 Integrity summary
@@ -209,6 +209,7 @@ Where the code is more precise than 8.3 and 8.5:
 - **Which rows can pair.**
   - Credits: only business turnover or promoter capital. A refund (`EX_REVERSAL`), loan disbursal, interest, own transfer, returned payment or out-of-period credit never pairs.
   - Debits: never an EMI narration, and never a transfer to the applicant's own account. A monthly supplier with nothing coming back makes no pair.
+  - Reversals (R-SW-11(b), Tue 8 Dec 2026): a credit and the debit that reverses it, as linked by `reversals.find_reversal_pattern` (section 5), never pair. A REVERSAL narration that matches no credit (a different amount, or more than 30 days back) or a `reversal_of` that names a later credit is not a link, so those rows still pair (T-RT-13).
 - **Order.** EXACT parties are paired first, then each POSSIBLE link, strongest first, over the rows still unused. A POSSIBLE pair must join the two sides of the link. Its key is `left|right`, it carries `match_level = POSSIBLE` and its severity is capped at MEDIUM.
 - **Boundaries.** All are exact integer comparisons: 1000 bp amount tolerance, 30 days, 500 bp share, and HIGH at 5 pairs or 1500 bp. With zero turnover there is no share, and a party is reported by pair count only.
 - **Evidence and re-check.** Both legs of every pair are cited, largest pair first, capped at 60. The re-check set holds every paired credit of the reported parties and is never capped. The kernel only computes it; the Fraud agent writes `ROUND_TRIPPING` and `POSSIBLE_SAME_PARTY` and sends `REQUEST_RECHECK` in W2-SW-07. A test builds the contract `Finding` from the kernel output, which proves the kind-T evidence rule and the POSSIBLE cap hold.
@@ -257,7 +258,7 @@ The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it 
 | Detector | Ids | Covers |
 |---|---|---|
 | Alignment and reconciliation | T-REC-01..05 | within, outside (MEDIUM / HIGH), exact-tolerance boundary +-1 paise, unit anomaly suppression, missing filing, no aligned window (6 vs 12 months) |
-| Round-tripping | T-REC-10..16 | two pairs, below share, amount tolerance boundary, window boundary, benign refund, POSSIBLE cap, regular supplier noise |
+| Round-tripping | T-REC-10..16, T-RT-11..13, T-FRA-52..54 | two pairs, below share, amount tolerance boundary, window boundary, benign refund, POSSIBLE cap, regular supplier noise; reversal-linked credit skipped, genuine round trip beside a reversal unchanged, unlinked look-alike still pairs (R-SW-11(b)) |
 | Window dressing | T-REC-20..23, T-WD-01..04, P-WD-01, T-FRA-40, T-FRA-43 | spike + outflow, spike without outflow, share boundary, month-end salary noise; coverage, HIGH at 3 months, evidence, config (DONE 7 Dec, W2-SW-08) |
 | Related party | T-REC-30..33, T-RP-01..03, P-RP-01, T-FRA-41 | EXACT link INFO, share above 2500 bp, escalation with round-trip, POSSIBLE only; KYC sources, evidence (DONE 7 Dec, W2-SW-08) |
 | Reversal pattern | T-REC-40..43, T-RV-01..03, P-RV-01, T-FRA-42 | pattern found, below count, share boundary, single refund noise; matching, near-end half, re-check set (DONE 7 Dec, W2-SW-08) |
