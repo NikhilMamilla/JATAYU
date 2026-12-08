@@ -21,7 +21,11 @@ from saakshya.orchestrator import graph, policy_wiring, worker
 from saakshya.orchestrator import lifecycle as orch_lifecycle
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.decisions import PolicyBlockedError, finalize_decision
+from saakshya.store.decisions import (
+    OpenCriticalObjectionError,
+    PolicyBlockedError,
+    finalize_decision,
+)
 from saakshya.store.repos import cam_versions, cases, proposals, users
 from saakshya.store.repos import objections as objections_repo
 
@@ -207,14 +211,26 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
         cam_hash=_CAM_HASH,
         idempotency_key="idem-key-0000001",
     )
-    refused_by_policy = False
+    # Since W2-NK-06 the real Challenger runs in the graph. For a HARD FAIL or UNKNOWN result it
+    # raises an OPEN CHK_POLICY_HARD objection, and an open objection refuses APPROVE (E-DEC-002)
+    # before the policy check (E-DEC-006) is reached. Both refusals mean "blocked by a HARD result",
+    # so the invariant is unchanged: refused exactly when some HARD result is FAIL or UNKNOWN. The
+    # policy refusal itself (E-DEC-006) is pinned in tests/orchestrator/test_hard_rule_not_overridable.py
+    # and tests/store/test_decisions.py; here we also check the Challenger raised the objection.
+    open_hard_objections = [
+        o
+        for o in StoreCaseReader(conn, case_id=case_id, run_no=1).objections()
+        if o.code == "CHK_POLICY_HARD" and o.status == ObjectionStatus.OPEN
+    ]
+    assert bool(open_hard_objections) == hard_blocked
+    refused = False
     try:
         finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
-    except PolicyBlockedError:
-        refused_by_policy = True
+    except (PolicyBlockedError, OpenCriticalObjectionError):
+        refused = True
         last = conn.execute(
             "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1",
             (case_id,),
         ).fetchone()
-        assert last["error_code"] == "E-DEC-006"
-    assert refused_by_policy == hard_blocked
+        assert last["error_code"] in ("E-DEC-002", "E-DEC-006")
+    assert refused == hard_blocked

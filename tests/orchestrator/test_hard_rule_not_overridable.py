@@ -20,6 +20,7 @@ from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.policy.test_policy_agent import _bundle
 from tests.store.test_decisions import _cam_version, _proposal
 
+from saakshya.agents.challenger.agent import run as challenger_stub_run
 from saakshya.contracts.decision import DecisionRequest
 from saakshya.contracts.enums import (
     AgentName,
@@ -57,6 +58,12 @@ def _scenario_b_ready_for_a_decision(conn: sqlite3.Connection, clock: FakeClock)
         run_id=f"RUN-{case_id}-0001",
         correlation_id="corr-1",
         policy_bundle=_bundle(),
+        # The graph now registers the real Challenger whenever a policy bundle is wired (W2-NK-06).
+        # It raises its own open HARD objections, and an open objection refuses APPROVE (E-DEC-002)
+        # before the policy check (E-DEC-006) is reached. This test is about E-DEC-006 through the
+        # HARD result with the one hand-built objection (see the docstring), so the Challenger stays
+        # the stub here. Part 4 of W2-SK-06 (Saket) replaces the hand-built objection by the real one.
+        agents={AgentName.CHALLENGER: challenger_stub_run},
     )
     assert state.status == CaseStatus.AWAITING_APPROVAL and state.errors == ()
 
