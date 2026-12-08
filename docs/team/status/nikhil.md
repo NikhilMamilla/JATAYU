@@ -144,3 +144,48 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 - Nikhil: write ACCEPTED on #111 (both confirmations are in); merge #95 and #144 (classifier denied me); decide B-single on #143.
 - A non-author reviewer: #146, #139.
 - Hansika: #131 Tier 1 fixes. Saket: retarget #141.
+## Running log, Mon 7 Dec 2026, end of day
+- Merged #150 (this log, docs only; --admin; CI green on d3c4906) at 8af348d. Fresh check on 8af348d: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2955 passed, 5 xfailed.
+- Read #148 (Fraud read-back) and #149 (B's quarterly GST return) from Sathwik; both CI green, neither approved by anyone yet. Order set on #149: #139, then #148, then #149; #149 then merges integration, sets generator 0.4.0 plus the four label lines, runs the full check, pushes once. B-single gets no return (row names B only).
+- Did not post the "#111 needs Saket" comment: Saket (14:14Z) and Sathwik (14:01Z) had both already confirmed f553371, so it would have been wrong. #145 now shows APPROVED by a non-author; it stays on HOLD until your ACCEPTED line is on #111. Not merged.
+- R-HK-01 not started: integration has no IngestionService and Intake is still the stub; it waits on #131.
+
+## Open PRs and what each waits for (end of Mon 7 Dec 2026)
+- #146 (R-HK-07, head 4e763cf), #139 (head 0cf5a57), #148 (Sathwik): each needs a non-author approval; then merge with --match-head-commit and a fresh check. Order: #139, #148, #149. After #139: close #137.
+- #149: after #139 and #148, Sathwik's merge of integration and 0.4.0, then approval.
+- #145 (approved, HOLD), #147 (HOLD until #145), #111, #133 (HOLD): you.
+- #131 then #134 (Hansika); R-HK-01 starts after #131.
+- #141 (Saket retarget), #143 (B-single decision), #95 and #144 (you or a non-author), #138.
+
+## Blocked, needs Nikhil (end of Mon 7 Dec)
+- Nikhil: ACCEPTED line on #111 (both confirmations are in), then #145 is merged; merge #95 and #144 yourself; decide B-single on #143.
+- A non-author reviewer (Saket, Sathwik, Rishith or Hansika): #146, #139, #148.
+- Hansika: #131 Tier 1 fixes. Saket: retarget #141.
+## Running log, Tue 8 Dec 2026
+- Merged #139 (R-RS-03, generator 0.3.0 and Rishith's T-CR-40; Sathwik approved 0cf5a57) at 4ba74a6. First fresh check printed exit=1 only because Docker Desktop was not running overnight (no test ran); started Docker, re-ran on the same tip: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2971 passed, 5 xfailed. Closed #137 ("Superseded by #139: the T-CR-40 change is identical.").
+- Merged #152 (Hansika's scanner, W3-HK-01; I approved 2e4e8f2 after Tier 1: scope, no exec/network/file open, shared-file change is parent.py JSON-mode validation) at 1c8df26. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3168 passed, 5 xfailed.
+- Merged #146 (R-HK-07 NEEDS_DOCS routing; Sathwik approved 4e763cf) at 6ab6e07. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3175 passed, 5 xfailed.
+- Merged #148 (Sathwik, Fraud read-back; I approved e076bd1 after Tier 1) at 92a3c8c. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3189 passed, 5 xfailed.
+- Merged #141 (Saket, CASH_DEPOSIT_SHARE unit; I approved 37e2b5b) at b5124a6. Its fresh check is recorded in the next block.
+- #131 (Hansika) cannot merge yet: GitGuardian still red (her fix 7b2a1df not re-scanned), no reply to the Tier 1 points, and integration now has the scanner, so she must merge integration (conflicts expected in ingestion/child/parent.py, tasks.py, her STATUS and status file). Told her on #131. R-HK-01 starts after #131 lands.
+- #149 (Sathwik): told to merge integration, set generator 0.4.0 plus the four label lines, run the full check and push once, then ask for approvals.
+- R-SK-01 answered (bundle loaded at worker start, Policy registered through graph._resolve); board rows of W2-NK-02, 03, 03b, 05, 06 and 12 refreshed in #153.
+- Proposed: pytest-xdist 3.8.0 (MIT) with `pytest -n auto` in make test-unit, to cut a fresh make check from about 11 minutes. Approved by Nikhil on 8 Dec. Verification is below once done; it needs a non-author approval (touches Makefile and pyproject.toml).
+
+## Open PRs and what each waits for (Tue 8 Dec 2026)
+- #149 (Sathwik): merge of integration, generator 0.4.0, then a non-author approval.
+- #131 (Hansika, then #134): Tier 1 answers, merge of integration, GitGuardian green, then review.
+- #145 (approved; HOLD), #147 (HOLD until #145), #111, #133: Nikhil.
+- #143 (Saket): decision on B-single. #95 and #144: Nikhil or a non-author reviewer. #138 (Rishith): not merged. #89 and #90 close after #95.
+
+## Blocked, needs Nikhil (Tue 8 Dec)
+- Nikhil: ACCEPTED line on #111; decide R-RS-04 (the API says why a case has no review packet), R-HK-05 (generator transaction ids 1-based, one dedicated PR), R-SW-11(b) (round trips skip a reversed credit); merge #95 and #144; accept B-single on #143.
+- Non-author reviewer: the pytest-xdist PR, #149 (when ready).
+- Hansika: #131. Sathwik: #149.
+## Running log, Tue 8 Dec 2026, afternoon (append-only; supersedes the "Open PRs" list above where they differ)
+- Merged #141 (Saket) at b5124a6: fresh check all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3199 passed, 5 xfailed.
+- Merged #153 (board refresh; docs only; --admin) at 656b16e. The first two attempts of the merge script failed on GitHub API TLS timeouts; the third merged, but its printed check ran on the stale tip b5124a6 and is not counted. Fresh check re-run on the real tip 656b16e: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3199 passed, 5 xfailed.
+- Merged #149 (Sathwik, scenario B quarterly GST return, generator 0.4.0; I approved 7d4b38d after reading the delta) at c553843. Worktree HEAD equal to the merge commit. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3204 passed, 5 xfailed.
+- pytest-xdist 3.8.0 with `pytest -n auto` (approved by Nikhil, branch chore/nikhil-pytest-xdist, commit 7333b48, NOT pushed): measured on base b5124a6, 3193 passed, 6 failed, 5 xfailed in 673 s against 3199 passed in 842 s serial (that serial run overlapped with another job; the other serial runs took 658 s). No real speedup, and five child-process runner tests in tests/ingestion/child/test_runner.py (E-ING-001 timeout code instead of E-ING-003) plus test_worker_process.py::test_sigterm_on_an_idle_worker_exits_0 fail under parallel load. Not pushed, no test excluded or weakened. Next step if wanted: a serial `pytest --durations=25` run to see which few tests make up the 11 minutes.
+- Open PRs now: #151 (this log), #147 (HOLD until #145), #145 (approved; HOLD until ACCEPTED on #111), #144 (Sathwik docs; Nikhil or a non-author reviewer), #143 (Saket; approved by Sathwik; needs Nikhil's B-single decision), #138, #134, #133 (HOLD), #131 (Hansika, waiting on her), #111 (HOLD), #95 (approved by Sathwik; merge is Nikhil's), #90, #89.
+- Blocked, needs Nikhil: ACCEPTED line on #111; B-single on #143; R-RS-04, R-HK-05, R-SW-11(b); merge #95 and #144. Hansika: #131. Pending teammate review: none of mine.
