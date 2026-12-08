@@ -29,6 +29,10 @@ MIB = 1024 * 1024
 HOSTILE = "tests.ingestion.child.hostile_tasks"
 PREFIXES = (HOSTILE,)
 FAST = IngestLimits(parse_timeout_s=2)
+# Used by every test that is NOT about the clock. Child start-up on a loaded machine can take longer than 2 s; with
+# FAST the test then got E-ING-001 (timeout) instead of the code it checks (seen on integration 2065a72, one random
+# parametrisation of test_run_09 failed, a different one on the rerun). Only test_run_04 needs the 2 s limit.
+GENEROUS = IngestLimits(parse_timeout_s=30)
 
 
 class Loose(BaseModel):
@@ -57,7 +61,7 @@ def hostile[M: BaseModel](
     model: type[M],
     *,
     data: bytes = b"",
-    limits: IngestLimits = FAST,
+    limits: IngestLimits = GENEROUS,
     **kwargs: int,
 ) -> ChildOutcome[M]:
     return run_in_child(
@@ -192,7 +196,7 @@ def test_run_03_a_decompression_bomb_is_refused_as_e_ing_005() -> None:
 
 def test_run_04_the_time_limit_kills_a_busy_loop_as_e_ing_001() -> None:
     started = time.monotonic()
-    outcome = hostile("loop_forever", Loose)
+    outcome = hostile("loop_forever", Loose, limits=FAST)
     elapsed = time.monotonic() - started
     assert (outcome.result, outcome.error_code) == (None, "E-ING-001")
     assert 1.5 <= elapsed < 8  # the 2 s limit, plus start-up and the kill

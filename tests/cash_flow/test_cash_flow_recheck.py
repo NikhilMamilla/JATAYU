@@ -3,7 +3,8 @@
 T-CFA-18 ``TOTAL_INFLOW_ADJ`` on scenario A, hand value; T-CFA-19 fail closed on a bad re-check;
 T-CFA-20 the ``inputs_ref`` keys equal the orchestrator's; T-CFA-21 through the real store
 (replay writes nothing, a larger set replaces the one metric); T-CFA-22 through the real graph
-with the real Fraud agent (the case of ``tests/orchestrator/test_graph_real_fraud.py``).
+with the real Fraud agent (the case of ``tests/orchestrator/test_graph_real_fraud.py``), which
+reads the metric back and withdraws its GST mismatch (one ``RECORD_REPLACED``).
 
 Hand values, scenario A seed 1 (12 credits, all business, Rs 1,19,99,70.70 in all):
 - leave out credits seq 0 (9,996,033 paise) and seq 2 (9,996,931): 119,997,070 - 19,992,964 =
@@ -26,12 +27,19 @@ from tests.store.conftest import FakeClock
 
 from saakshya.agents.cash_flow import agent
 from saakshya.contracts.agent_io import AgentInput
-from saakshya.contracts.enums import AgentName, AgentStatus, MessageKind, MetricStatus
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    MessageKind,
+    MetricStatus,
+    ObjectionStatus,
+)
 from saakshya.contracts.metrics import Metric
 from saakshya.orchestrator import loop
 from saakshya.store import lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import findings as findings_repo
 from saakshya.store.repos import messages
 
 pytestmark = pytest.mark.unit
@@ -191,6 +199,14 @@ def test_t_cfa_22_the_real_loop_writes_one_total_inflow_adj() -> None:
         (adj,) = _adjusted(reader.metrics())
         assert (adj.value, adj.status, adj.agent) == (WITHOUT_0_2, MetricStatus.OK, ME)
         assert not set(ask.ev_ids) & set(adj.input_ev_ids)
-        assert replaced_events(connection) == 0
+        # one replace: Fraud read the metric back and withdrew its GST mismatch (SUPERSEDED,
+        # recon 8.6); the metric itself was written once
+        assert replaced_events(connection) == 1
+        (withdrawn,) = [
+            f
+            for f in findings_repo.list_findings(connection, case_id, 1)
+            if f.code == "GST_BANK_MISMATCH"
+        ]
+        assert withdrawn.status is ObjectionStatus.SUPERSEDED
     finally:
         connection.close()

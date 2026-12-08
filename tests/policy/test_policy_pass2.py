@@ -5,7 +5,7 @@ Expected outcomes are worked out by hand from the shipped SYNTHETIC policy v1:
 - POL-AMT-001: proposed amount at most 500,000,000 paise (Rs 5,000,000);
 - POL-TEN-001: proposed tenure at most 60 months;
 - POL-DSCR-001: DSCR_PROFORMA at least 1.25 (HARD, UNKNOWN blocks like FAIL).
-A proposal exists in the run, so the agent runs pass 2: only those three rules, never the 11 of
+A proposal exists in the run, so the agent runs pass 2: only those three rules, never the 12 of
 pass 1.
 """
 
@@ -131,7 +131,7 @@ def test_t_pag_10_pass_2_judges_only_the_three_proposal_rules_and_keeps_pass_1(
 ) -> None:
     ctx, inp, bundle = _pass1_then_proposal(conn, clock)
     before = _stored(conn, inp.case_id)
-    assert len(before) == 11
+    assert len(before) == 12
     ev = bundle.bank_statements[0].transactions[0].ev_id
     _write_proforma(conn, clock, inp, ev, "1.4315")  # DSCR_PROFORMA 1.4315 is at least 1.25
 
@@ -140,7 +140,7 @@ def test_t_pag_10_pass_2_judges_only_the_three_proposal_rules_and_keeps_pass_1(
     assert out.status is AgentStatus.OK and out.errors == () and out.llm_calls == ()
     assert out.missing == ()  # pass 2 has nothing left to do
     after = _stored(conn, inp.case_id)
-    assert len(after) == 14  # 11 from pass 1 plus the 3 PROPOSAL rules
+    assert len(after) == 15  # 12 from pass 1 plus the 3 PROPOSAL rules
     for rule in PASS2_RULES:
         assert after[rule][0] == "PASS", rule
     assert after["POL-AMT-001"][1] == "200000000"
@@ -244,7 +244,7 @@ def test_t_pag_14_changed_proposal_replaces_one_row_per_rule_and_audits_it(
     second = policy_agent.make_run(_bundle())(ctx, inp)
 
     stored = _stored(conn, inp.case_id)
-    assert len(stored) == 14  # still one row per rule
+    assert len(stored) == 15  # still one row per rule
     assert stored["POL-AMT-001"] == ("PASS", "300000000")  # the latest pass 2 wins
     assert second.findings == ()  # nothing failed this time
     # NOTE: the store audits every re-written policy row, identical or not (it does not compare
