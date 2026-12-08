@@ -9,7 +9,7 @@ from collections.abc import Iterator
 import pytest
 from fastapi.testclient import TestClient
 from tests.api.helpers import Harness
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.upload.fakes import (
     MemoryDirectory,
     MemoryOriginals,
@@ -25,7 +25,8 @@ pytestmark = pytest.mark.unit
 
 CASE = "SYN-CASE-UPL-0001"
 CHUNK = 1024
-PASSWORD = "Tr0ub4dor-" + "marker"  # test only
+PASSWORD = synthetic_key("router-right")
+WRONG = tuple(synthetic_key(f"router-wrong-{i}") for i in range(3))
 
 
 def sha(data: bytes) -> str:
@@ -215,16 +216,16 @@ def test_upl_99_encrypted_file_then_password_attempts(caplog: pytest.LogCaptureF
     assert needs.json()["error"]["code"] == "E-UPL-003"
     url = f"/api/v1/uploads/{sid}/password"
     with caplog.at_level(logging.DEBUG):
-        for guess in ("wrong-one-marker", "wrong-two-marker"):
+        for guess in WRONG[:2]:
             r = rig.client.post(url, json={"password": guess}, headers=rig.headers)
             assert r.status_code == 422 and r.json()["error"]["code"] == "E-UPL-003"
             assert guess not in r.text
-        third = rig.client.post(url, json={"password": "wrong-three-marker"}, headers=rig.headers)
+        third = rig.client.post(url, json={"password": WRONG[2]}, headers=rig.headers)
         assert third.status_code == 429 and third.json()["error"]["code"] == "E-UPL-009"
         blocked = rig.client.post(url, json={"password": PASSWORD}, headers=rig.headers)
         assert blocked.json()["error"]["code"] == "E-UPL-009"
-    assert "marker" not in caplog.text
-    assert "marker" not in repr(rig.audit.records)
+    assert all(w not in caplog.text for w in (PASSWORD, *WRONG))
+    assert all(w not in repr(rig.audit.records) for w in (PASSWORD, *WRONG))
 
 
 def test_upl_100_the_right_password_registers_the_document() -> None:

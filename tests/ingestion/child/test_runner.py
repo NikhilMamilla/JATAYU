@@ -14,7 +14,7 @@ from dataclasses import asdict
 
 import pytest
 from pydantic import BaseModel, ConfigDict
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.hostile_pdfs import bomb_pdf
 
 from saakshya.ingestion.child import parent
@@ -101,6 +101,9 @@ def reap_orphans() -> None:
             return
         if pid == 0:
             return
+
+
+PARAM_VALUE = synthetic_key("runner-param")
 
 
 def processes_with_argument(marker: bytes) -> list[int]:
@@ -389,7 +392,7 @@ def test_run_25_extra_params_reach_the_task_but_can_never_replace_the_limits() -
         result_model=Loose,
         allowed_prefixes=PREFIXES,
         params={
-            "password": "SYNTH-NOT-A-REAL-KEY",
+            "password": PARAM_VALUE,
             "limits": {"max_pdf_objects": 1},
         },  # ggignore: made up
     )
@@ -397,4 +400,4 @@ def test_run_25_extra_params_reach_the_task_but_can_never_replace_the_limits() -
     answer = outcome.result.model_dump()
     assert answer["keys"] == ["limits", "password"]
     assert answer["limits"] == asdict(limits)  # the caller's limits, not the one smuggled in
-    assert "SYNTH-NOT-A-REAL-KEY" not in repr(outcome)
+    assert PARAM_VALUE not in repr(outcome)

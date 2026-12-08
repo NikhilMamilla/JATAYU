@@ -8,7 +8,7 @@ import logging
 import sys
 
 import pytest
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.upload.fakes import (
     MemoryDirectory,
     MemoryOriginals,
@@ -28,13 +28,8 @@ pytestmark = pytest.mark.unit
 
 CASE = "SYN-CASE-UPL-0001"
 ACTOR, REQ = "user-1", "req-0001"
-RIGHT = "SYNTH-RIGHT-KEY-7731"  # ggignore: a made-up value for a generated test PDF
-WRONG = (
-    "SYNTH-WRONG-KEY-0001",
-    "SYNTH-WRONG-KEY-0002",
-    "SYNTH-WRONG-KEY-0003",
-    "SYNTH-WRONG-KEY-0004",
-)  # ggignore
+RIGHT = synthetic_key("right")
+WRONG = tuple(synthetic_key(f"wrong-{i}") for i in range(4))
 ENCRYPTED = make_pdf(pages=2, encrypt_password=RIGHT)
 
 

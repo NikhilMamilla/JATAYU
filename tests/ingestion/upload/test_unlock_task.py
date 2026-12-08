@@ -6,7 +6,7 @@ from dataclasses import asdict
 
 import pytest
 from pydantic import ValidationError
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 
 from saakshya.ingestion.child import tasks
 from saakshya.ingestion.upload.report import UnlockReport
@@ -14,7 +14,7 @@ from saakshya.ingestion.validate.limits import IngestLimits
 
 pytestmark = pytest.mark.unit
 
-KEY = "SYNTH-UNLOCK-KEY-5521"  # ggignore: a made-up value for a generated test PDF
+KEY = synthetic_key("unlock")
 ENC = make_pdf(pages=3, encrypt_password=KEY)
 
 
