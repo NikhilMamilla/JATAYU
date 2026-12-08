@@ -558,6 +558,7 @@ The 20:07 block above is a snapshot from Monday evening. Three of its lines are 
 - Scenario B's quarterly GST return is W2-SW-13 (#149, generator 0.4.0, CI green, waiting for approvals), not W3-SW-03. With it, B as generated runs the re-check loop by itself: one ask naming the cycle credit, `TOTAL_INFLOW_ADJ` 24,002,022 PARTIAL, `GST_BANK_MISMATCH` HIGH (1863 bp) stands.
 - Unchanged: payer names in the generator (W3-SW-03, after Wed 16 Dec); T-FRA-21 at G2b (Tue 15 Dec) depends on Saket's Challenger and Rishith's Credit-Risk registration.
 
+Board: the W2-SW-07 cell said the read-back PR was open; it now says merged in #148.
 Re-measured on `integration` b5124a6 (Docker): my suites (`tests/finance`, `recon`, `cash_flow`, `fraud`) "640 passed, 1 xfailed" (T-FRA-21).
 In progress: none. Blocked: #147 (on #145 and CCR-006 ACCEPTED), #149 (approvals).
 Next: refresh this summary on Fri 11 Dec before 16:00.
