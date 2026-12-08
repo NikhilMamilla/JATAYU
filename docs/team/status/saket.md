@@ -1,11 +1,62 @@
 # Saket: status blocks (from Mon 7 Dec 2026; newest at the bottom; format in MASTER_PROMPT 13.1)
 
+(Blocks below were written on Sun 6 Dec, before the status files existed; moved here from BOARD section 9 and PR #83.)
+
+### Saket, Sun 6 Dec 21:21 IST (first block: acknowledgement)
+Done: W2-SK-01 started early (Sunday, at the student's request): Structuring handover note written (`docs/architecture/structuring/HANDOVER_TO_NIKHIL.md`), PR open for review (docs only). Baseline checklist run.
+Evidence: `make doctor`: python 3.12.16, uv.lock sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`, ALL PINNED PACKAGES MATCH. `make check`: ruff pass, mypy `Success: no issues found in 167 source files`, import-linter `Contracts: 5 kept, 0 broken`, `2164 passed, 4 xfailed in 56.89s` (on `integration` at `0c7a8db`, 6 Dec). Docker was off at first start (not a test failure) and was started by the student.
+In progress: nothing else started; the Week 2 code rows wait for Monday.
+Blocked: none. Policy pass 2 (W2-SK-02) can only be tested against the engine until Nikhil's bundle on `ctx` lands (W2-NK-03, Tue evening); fallback in use: a bundle built in the test.
+Next: W2-SK-02 (Policy pass 2, 3 PROPOSAL rules, findings, exceptions list, `IS_STUB = False`), then W2-SK-03 (Challenger checklist, 11 rows).
+My plan: P0 order W2-SK-01, 02, 03, 04, 05 by Fri 11 Dec (G2a, 5.0 days); tail Mon 14 to Tue 15 Dec: W2-SK-06 (needs Nikhil's objection gate), W2-SK-10 (APPROVE with no policy results; Tier 1), W2-SK-09 (P2). W2-SK-07, 08 and W3-SK-04 are not started this week.
+Estimate [ESTIMATE]: rows 1 to 5 are 5.0 days on the board; my honest range is 5.0 to 5.75, because W2-SK-05 (17 claim builders, 2.0 days on Thu and Fri) has no slack and depends on Sathwik's metric names (R-SK-02, Wed). With the tail the Week 2 total is 6.25 to 7.0 days against 7 available (5 plus Mon and Tue). If W2-SK-05 is over by Wed 18:00 I will say so; cut line stays: scenario A claims first, B and C follow in the tail.
+Ready-by times others wait for: handover note Mon 12:00 (Nikhil, R-NK-01); Policy agent registered after the bundle lands, one line, Tue 8 or Wed 9 (Nikhil, W2-NK-06); Challenger objections Wed 9 (Rishith's decision screen, W2-RS-03); CAM Writer Fri 11.
+Requests: R-SK-01 (bundle on `ctx`, Tue evening; objection gate Thu for W2-SK-06); R-SK-02 (metric names and INFLOW_CONCENTRATION, Wed). New, to Nikhil, answers wanted by Tue: the six questions in the handover note, mainly (1) where `DSCR_PROFORMA` lives (my reading: a `DSCR_PROFORMA` metric written by Structuring) and (2) the node order Structuring, Policy pass 2, Challenger. Also: the Challenger needs rule thresholds for `CHK_NEAR_LIMIT` and `CHK_STALE_BUREAU`; `AgentContext` has only `ctx.policy` (the engine port) and no bundle. Is the bundle passed to the Challenger the same way as to Policy (`make_run(bundle)`), or do you prefer another way?
+Risks: (1) Bundle wiring lands late, pass 2 stays engine-level tested. (2) W2-SK-05 has no slack and needs real metric names. (3) `DSCR_PROFORMA` source is not settled, so the `POL-DSCR-001` pass-2 test depends on question 1.
+Not verified: the handover note's reading of where `DSCR_PROFORMA` comes from; where `cfads_annual_paise` comes from; the Policy agent against the final replace writer (Week 2 test); nothing of the code rows has been run yet.
+
+### Saket, Sun 6 Dec (addendum to the first block: Nikhil's six answers, PR #83)
+Done: W2-SK-01 row now points to PR #83. Nikhil's six answers to the handover questions arrived on 6 Dec.
+Answers and effect on my work (none change Monday's work):
+1. `DSCR_PROFORMA` is a CALCULATED metric written by Structuring (agent=STRUCTURING, same period on every run, metric replace path); Policy pass 2 reads it from `CaseReader.metrics()`. Matches the pass 2 code already written; no change.
+2. Node order Structuring, Policy pass 2, Challenger confirmed; a Fraud re-route re-runs Structuring and pass 2. Pass 2 must be safe to repeat (replace, one row per rule): covered by my repeat-run tests.
+3. NONE_FEASIBLE keeps the requested tenure, amount 0, sanctionable False; a missing risk grade also gives it. Matters for Week 3 Structuring (Nikhil's); the pass 2 `NO_FEASIBLE_STRUCTURE` finding already follows the binding constraint.
+4. `cfads_annual_paise` still OPEN; read it through one small function, fixture values until decided; existing debt service from EMI_OUTFLOW x 12. Week 3 only. R-SK-02 with Sathwik continues.
+5. Tenure below 12 rounds up to 12 and records TENURE_LIMIT; otherwise nearest allowed at or below. Week 3 only.
+6. CONSERVATIVE accepted with a property test (never larger than RECOMMENDED, DSCR never lower). Week 3 only.
+Next: W2-SK-02 is already done in code (branch `feat/saket-policy-pass2`, commit 82fd017, `make check` 2172 passed, 4 xfailed; PR number to be added); then W2-SK-03, 04, 05 in the board order. No row is behind.
+Not verified: nothing new run for this docs-only change.
+
+### Saket, Sun 6 Dec (end of session, second block)
+Done: W2-SK-02 in review (PR #84), W2-SK-03 in review (PR #89), W2-SK-04 in review (PR #90, depends on #89), `RISK_GRADE_AVAILABLE` fix requested by Nikhil (on #84; chain test in PR #95, merge after #84, #89, #90). Nikhil's three answers on #89 done (statuses from `inputs_ref`, retire stale objections, scenario B DSCR test).
+Evidence: `make check` on the #95 branch: ruff pass, mypy `Success: no issues found in 168 source files`, import-linter `Contracts: 5 kept, 0 broken`, `2222 passed, 5 xfailed`. The 5th xfail is my own strict T-CHL-24.
+In progress: W2-SK-05 (CAM Writer): branch `feat/saket-cam-writer` created, design read, no code yet.
+Blocked: retiring stale objections does nothing in production until the store accepts OPEN to SUPERSEDED in `write_objection` (asked of Nikhil on #89). Bundle on `ctx` (W2-NK-03) still pending for Policy and Challenger.
+Next: W2-SK-05, scenario A claims first (due Fri 11 Dec; checkpoint Wed 9 Dec 18:00).
+Behind: no row is behind. Rows 02 to 04 finished 2 to 4 days before their dates.
+Not verified: Challenger and Policy against the real graph (needs W2-NK-03); mandatory-metric list for `CHK_AGENT_INCONCLUSIVE` (reconciliation metric names open, R-SK-02); the DSCR test uses a hand-built metric, not a real Cash-Flow agent run.
+
+### Saket, Mon 7 Dec (Part A: open PRs finished)
+Done: merged `origin/integration` (incl. #80) into the #95 branch; my Sunday blocks moved here from BOARD section 9 and PR #83; handover note brought into the #95 branch so closing #83 loses nothing. Four fixes: (a) mandatory metrics for `CHK_AGENT_INCONCLUSIVE` are `DSCR`, `BANK_TO_GST_RATIO`, `GST_TURNOVER` only, a borrower with no EMIs gets no HARD blocker (T-CHL-04b); (b) `CHK_MISSING_MONTHS` is one objection per agent and metric code, id independent of evidence, evidence merged (T-CHL-07b, ten PARTIAL months give one); (c) entry-43 test 34 asserts the objection exists and is HARD; (d) `make_run(bundle, stage=None)` for Policy, `None` keeps the inference (T-PAG-18, 19). Retire step now tested on the real store after #80 (T-CHL-24 round 2 supersedes and raises the new one, T-CHL-25 a CLEARED objection is never overwritten); the refusal handling and the strict xfail are removed.
+Evidence: `make check`: ruff pass, mypy pass, import-linter `Contracts: 5 kept, 0 broken`, `2727 passed, 1 xfailed in 90.43s`.
+Next: W2-SK-05 CAM Writer (plan below when started), W2-SK-10 pulled forward.
+Requests: none new. Risks: the #95 PR diff is large because it stacks #89, #90 and the integration merge.
+Not verified: Challenger and Policy through the real graph (needs W2-NK-05); the DSCR test uses a hand-built metric, not a real Cash-Flow run.
+
 ### Saket, Mon 7 Dec (W2-SK-10, PR to be opened)
 Plan (one slice, 0.5 day): (1) `store/decisions.py`: zero policy results counts as UNKNOWN and gives `E-DEC-006` for APPROVE only; (2) hand-seeded test cases get one passing HARD result through one shared helper (setup only, no assertion edited); (3) three new tests (blocked, all-PASS still approves, REJECT unaffected). Done when: a run with zero results and APPROVE returns `E-DEC-006`; all existing decision tests pass with unchanged assertions.
 Done: all three. Tier 1 store change, needs Nikhil's review.
 Evidence: `make check`: mypy `Success: no issues found in 183 source files`, import-linter `Contracts: 5 kept, 0 broken`, `2680 passed, 1 xfailed in 85.41s`.
 Not verified / limits: the store holds no rule list, so a PARTIAL set of results (some rules missing) is not caught, only an empty one; Policy must write every rule of its stage. Seven existing tests needed a passing HARD result in their setup because they approved with no policy results; their assertions are unchanged.
 
+### Saket, Mon 7 Dec (W2-SK-12 POL-FRD-001, PR to be opened)
+Plan (one slice, 0.5 day): (1) add `FRAUD_CRITICAL_COUNT` to the fact registry and the rule `POL-FRD-001` (HARD, `on_unknown` FAIL, `EQ 0`, PRE_STRUCTURING) to `config/policy/lending_policy_v1.yaml`; (2) `case_facts.py` counts OPEN CRITICAL findings with agent FRAUD for this run, only when Fraud finished (its RANGE `BANK_TO_GST_RATIO` exists), else no fact; (3) update the counts the new rule changes (15 rules, 12 in pass 1, 15 total after pass 2) and the clean fact set, no assertion loosened; (4) rename the `dev_services` demo rule id; (5) tests T-PAG-40..43. Done when: A and C pass, B fails, an unknown count fails, `make check` green.
+Done: all five. Policy bundle hash changes (a new rule); no test pinned a literal hash.
+Evidence: `make check`: mypy `Success: no issues found in 195 source files`, import-linter `Contracts: 5 kept, 0 broken`, `2959 passed, 5 xfailed in 170.66s`.
+Measured through the real graph (seed 1): A PASS 0, C PASS 0, B FAIL 1 (evidence = the cycle's transaction ids), B-single PASS 0. DISAGREES with the board row, which says B-single fails: the real Fraud agent writes no CRITICAL finding for the single-account variant (it writes `MULTIHOP_NOT_ASSESSABLE`, MEDIUM, MISSING). I pinned what is measured and did not make the rule fail on a signal that does not exist. Needs Nikhil's decision: keep as is (G2b says B-single reports `MULTIHOP_NOT_ASSESSABLE`, which matches), or change the row.
+Requests: (1) `RULE_CODES` in `contracts/codes.py` lacks `POL-FRD-001`; nothing fails today (no test checks the shipped ids against it) but it is out of date: add it when CCR-006 is applied (Nikhil, contracts). (2) Rishith: `docs/demo/DEMO_SCRIPT.md`, `docs/demo/w2-rs-03/README.md`, `docs/team/week2_deck.md` and `spikes/rishith/browser_run_w2_rs_03.ps1` still say `POL-NO-CRITICAL-FRAUD`, which the dev data no longer shows; the spike script's text assertion will fail until it is updated. I did not edit them (not mine).
+Risks: none for the Wed 9 Dec due time; done Mon 7 Dec.
+Not verified: scenario B end to end "answer the objection, then APPROVE refused with E-DEC-006" (that is W2-SK-06, needs the objection gate); the Challenger raising `CHK_POLICY_HARD` for this rule on B (needs #95 merged and wired).
 ### Saket, Mon 7 Dec (W2-SK-11 fact-unit fix, PR to be opened)
 Plan (one slice, 0.25 day): (1) `case_facts.py` converts `CASH_DEPOSIT_SHARE` (BPS int) exactly to a ratio and accepts only the BPS unit; (2) tests: boundaries 0, 2500, 4000 pass, 4001 and 10000 fail, a RATIO unit gives no fact, scenarios A, B, C through the real graph give `POL-CSH-001` PASS value 0; (3) list every fact and its metric unit (in the test docstring and PR body). Done when: `POL-CSH-001` is never UNKNOWN on A, B, C.
 Done: all three. Measured before the fix (probe): the rule was UNKNOWN on A, B, C; after: PASS on all three (0 bp, status OK, PARTIAL, OK).
@@ -14,3 +65,21 @@ Found while checking units: `POL-UDY-001` (HARD) is UNKNOWN on clean scenario A,
 Reviews done (read-only, comments for the human to post): #107 against my side of the contract (details in chat: Challenger not yet wired in `_resolve`, my checklist sends no OBJECTION message so the re-route loop never triggers from it); CCR-006: agree, no change for Policy, Challenger or CAM.
 Next: W2-SK-05 CAM Writer.
 Not verified: INFLOW_CONCENTRATION is still not read by `case_facts.py` (R-SW-10, separate change).
+
+### Saket, Tue 8 Dec (W2-SK-06 plan, branch feat/saket-llm-hard-rule)
+Plan (row 0.5 day, parts of at most half a day each, test first, one commit per part):
+1. Probe scenario B through the real graph with the shipped policy: which objections and policy results exist, and what APPROVE returns today. Done when: the facts are written down here, with the real output.
+2. Test T-LLM-HARD-01 (scenario B): answer the `CIRCULAR_TRADING` objection (class stays OVERRIDABLE), then APPROVE is refused with `E-DEC-006` through the HARD result `POL-FRD-001`; no existing assertion edited. Done when: it passes, and fails if `POL-FRD-001` is removed from the policy bundle (mutation shown).
+3. Test T-LLM-HARD-02 at agent level with a scripted `FakeLLM` that emits an approving objection, a cleared-objection claim and a number-changing sentence: the HARD result stays FAIL, a non-RULE objection does not block or unblock, and the verifier deletes the sentence (uses `check_sentence` only, not the CAM agent). Done when: it passes, and fails if `objection_blocks_approval` ignores RULE origin (mutation shown).
+4. Graph-level version of part 3 through `graph.run_once` with Nikhil's objection gate (on integration: #107, #117, #130). Any gap is reported to Nikhil, not worked around.
+5. `make check`, status block, PR (row W2-SK-06; proven / not proven / dependencies).
+Dependencies: W2-SK-12 (merged, #143). W2-SK-05 (CAM Writer) is not started; the sentence half uses only the verifier.
+
+### Saket, Tue 8 Dec (W2-SK-06, PR to be opened)
+Done: parts 1, 2, 3, 5. Part 4 (graph level) NOT done, see Requests.
+Probe (part 1, real output): scenario B through the real graph with the shipped policy ends AWAITING_APPROVAL with zero objections, no proposal and no CAM version. Policy: `POL-FRD-001` HARD FAIL, `POL-RSK-001` HARD FAIL, six HARD UNKNOWN (AMT, DSCR, KYC, SEC, TEN, UDY, VIN), `POL-BNC-001` HARD PASS. APPROVE on that run would be refused as stale (E-DEC-001) before any policy check, because there is no proposal and no CAM.
+Tests: `tests/orchestrator/test_hard_rule_not_overridable.py` (T-LLM-HARD-01: B through the real graph; open objection gives E-DEC-002; after the answer, the class is still OVERRIDABLE and APPROVE is refused through the HARD result, `PolicyBlockedError` = E-DEC-006, no decision stored). `tests/orchestrator/test_llm_cannot_override_hard_rule.py` (T-LLM-HARD-02..06: an LLM-origin objection cannot be critical, HARD or observed; only an OPEN RULE objection blocks; an advisory model objection does not unblock B and leaves every policy result unchanged; it does not block a clean case; a number from the model is deleted by the verifier, 4 cases).
+Mutations shown: making the store ignore HARD results fails T-LLM-HARD-01 ("DID NOT RAISE PolicyBlockedError"); making `objection_blocks_approval` ignore RULE origin fails T-LLM-HARD-03, 04 and 05. Both reverted.
+Evidence: `make check`: ruff `All checks passed!`, mypy `Success: no issues found in 204 source files`, import-linter `Contracts: 5 kept, 0 broken`, `3221 passed, 5 xfailed in 176.43s`.
+Not verified / limits: (1) the proposal, the CAM version, the officer and the Challenger's objection are set up by hand (named in the test docstring), because Structuring and the CAM Writer are not in the graph yet and the real Challenger is not wired in `_resolve`; the objection is built from the real finding's evidence ids. (2) No model output goes through the real graph, because nothing in the graph consumes model output; the model's role is scripted with `FakeLLM` against the three guards. (3) The board's "through the real graph with a scripted FakeLLM" needs the Challenger wired (my #95) and an LLM caller in the graph.
+Requests: Nikhil: wire the real Challenger (#95, `make_run(bundle)`) in `_resolve`; then part 4 becomes a small change (replace the hand-built objection by the real one).

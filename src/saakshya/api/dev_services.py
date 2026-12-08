@@ -262,6 +262,16 @@ class DevServices:
                 synthetic=True,
             )
 
+    def review_packet_missing(self, case_id: str) -> list[str]:
+        """DEV ONLY stand-in: a demo case's packet has both its proposal and its CAM, or neither."""
+        with self._lock:
+            case = self.cases.get(case_id)
+            if case is None or case.packet is not None:
+                return []
+            if case.run_no is None:
+                return ["RUN"]
+            return ["LOAN_PROPOSAL", "CAM_VERSION"]
+
     def create_case(
         self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
     ) -> CaseDetail:
@@ -702,7 +712,7 @@ def _case_b(now: datetime) -> _Case:
         ],
         policy_results=[
             PolicyResultView(
-                rule_id="POL-NO-CRITICAL-FRAUD",
+                rule_id="POL-FRD-001",
                 rule_kind="HARD",
                 outcome=PolicyOutcome.FAIL,
                 observed_text="1 critical finding",
