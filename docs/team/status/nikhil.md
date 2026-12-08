@@ -161,3 +161,24 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 - Nikhil: ACCEPTED line on #111 (both confirmations are in), then #145 is merged; merge #95 and #144 yourself; decide B-single on #143.
 - A non-author reviewer (Saket, Sathwik, Rishith or Hansika): #146, #139, #148.
 - Hansika: #131 Tier 1 fixes. Saket: retarget #141.
+## Running log, Tue 8 Dec 2026
+- Merged #139 (R-RS-03, generator 0.3.0 and Rishith's T-CR-40; Sathwik approved 0cf5a57) at 4ba74a6. First fresh check printed exit=1 only because Docker Desktop was not running overnight (no test ran); started Docker, re-ran on the same tip: all checks passed, mypy 195 files, contracts 5 kept 0 broken, 2971 passed, 5 xfailed. Closed #137 ("Superseded by #139: the T-CR-40 change is identical.").
+- Merged #152 (Hansika's scanner, W3-HK-01; I approved 2e4e8f2 after Tier 1: scope, no exec/network/file open, shared-file change is parent.py JSON-mode validation) at 1c8df26. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3168 passed, 5 xfailed.
+- Merged #146 (R-HK-07 NEEDS_DOCS routing; Sathwik approved 4e763cf) at 6ab6e07. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3175 passed, 5 xfailed.
+- Merged #148 (Sathwik, Fraud read-back; I approved e076bd1 after Tier 1) at 92a3c8c. Fresh check: all checks passed, mypy 204 files, contracts 5 kept 0 broken, 3189 passed, 5 xfailed.
+- Merged #141 (Saket, CASH_DEPOSIT_SHARE unit; I approved 37e2b5b) at b5124a6. Its fresh check is recorded in the next block.
+- #131 (Hansika) cannot merge yet: GitGuardian still red (her fix 7b2a1df not re-scanned), no reply to the Tier 1 points, and integration now has the scanner, so she must merge integration (conflicts expected in ingestion/child/parent.py, tasks.py, her STATUS and status file). Told her on #131. R-HK-01 starts after #131 lands.
+- #149 (Sathwik): told to merge integration, set generator 0.4.0 plus the four label lines, run the full check and push once, then ask for approvals.
+- R-SK-01 answered (bundle loaded at worker start, Policy registered through graph._resolve); board rows of W2-NK-02, 03, 03b, 05, 06 and 12 refreshed in #153.
+- Proposed: pytest-xdist 3.8.0 (MIT) with `pytest -n auto` in make test-unit, to cut a fresh make check from about 11 minutes. Approved by Nikhil on 8 Dec. Verification is below once done; it needs a non-author approval (touches Makefile and pyproject.toml).
+
+## Open PRs and what each waits for (Tue 8 Dec 2026)
+- #149 (Sathwik): merge of integration, generator 0.4.0, then a non-author approval.
+- #131 (Hansika, then #134): Tier 1 answers, merge of integration, GitGuardian green, then review.
+- #145 (approved; HOLD), #147 (HOLD until #145), #111, #133: Nikhil.
+- #143 (Saket): decision on B-single. #95 and #144: Nikhil or a non-author reviewer. #138 (Rishith): not merged. #89 and #90 close after #95.
+
+## Blocked, needs Nikhil (Tue 8 Dec)
+- Nikhil: ACCEPTED line on #111; decide R-RS-04 (the API says why a case has no review packet), R-HK-05 (generator transaction ids 1-based, one dedicated PR), R-SW-11(b) (round trips skip a reversed credit); merge #95 and #144; accept B-single on #143.
+- Non-author reviewer: the pytest-xdist PR, #149 (when ready).
+- Hansika: #131. Sathwik: #149.
