@@ -21,6 +21,7 @@ from saakshya.ingestion.child.results import (
     StatementReport,
 )
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
+from saakshya.ingestion.scan.document import scan_pdf
 from saakshya.ingestion.validate.file_checks import check_pdf_bytes
 from saakshya.ingestion.validate.limits import IngestLimits
 from saakshya.ingestion.validate.structure import check_structure
@@ -137,3 +138,10 @@ def ingest_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
     check = FileCheckReport.model_validate_json(validate_pdf(data, params))
     parse = BankParseReport.model_validate_json(parse_bank(data, params)) if check.ok else None
     return BankIngestReport(check=check, parse=parse).model_dump_json().encode()
+
+
+def scan_document(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`scan_pdf` on `data`, as a `ScanReport`. Not for unchecked bytes: run `validate_pdf` first.
+    The scan thresholds are the accepted defaults of `ScanConfig`, constants in the scan module."""
+    limits = IngestLimits(**params["limits"])
+    return scan_pdf(data, max_pages=limits.max_pages).model_dump_json().encode()

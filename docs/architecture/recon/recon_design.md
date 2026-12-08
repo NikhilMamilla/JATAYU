@@ -74,7 +74,7 @@ Ratio metrics (decisions A5, A6): exactly **one `BANK_TO_GST_RATIO` with period 
 - **The RANGE ratio.**
   - Value: bank business credits over the invoice value across all aligned months, quantised to 4 dp.
   - Status: PARTIAL if any month of the applicant window is not aligned, including a partial first or last month.
-  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B and B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`.
+  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`. B was too until generator 0.4.0 (W2-SW-13): with its quarterly return for FY2025-26-Q1 (invoice value 23,600,000) it is OK 1.2289, bank 29,002,022, 1863 bp, OUTSIDE: `GST_BANK_MISMATCH` HIGH (one level up for the cycle's credit in the window), and the re-check loop fires on B as generated (T-FRA-51). Without the cycle's credit: 24,002,022, 167 bp, within.
 - **Not yet written as findings.** The kernel returns windows, gaps and missing filings. The Fraud stub writes only the ratio; `GST_BANK_MISMATCH` and `MISSING_FILING` findings come with the real agent (W2-SW-07).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
@@ -231,9 +231,17 @@ The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it 
   - `MULTIHOP_NOT_ASSESSABLE` and `CYCLE_SEARCH_TRUNCATED`: MEDIUM, basis MISSING. Both also go into the output's `missing`, so the run is INCONCLUSIVE, never a clean bill.
 - **`GST_BANK_MISMATCH` params:**
   - `params.ratio_bp` is the measured gap `diff_bp`, the number compared with `params.tolerance_bp`, and is also given as `params.diff_bp`. Unlike bank / GST, it is defined when the GST side is 0.
-  - `params.adjusted` stays `false` until Cash-Flow writes `TOTAL_INFLOW_ADJ` (R-SW-04).
-- **Re-check "already applied" set:** 8.6 reads it from `TOTAL_INFLOW_ADJ`, which does not exist yet (R-SW-04). Until then it is the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING` and `CIRCULAR_TRADING` findings of the run.
-  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29).
+  - `params.adjusted` is `true` only when the read-back (below) adjusted a mismatch that stands; then also `flagged_credits_paise`, `adjusted_bank_paise` and `adjusted_diff_bp` (the last left out when both sides are 0 after the adjustment).
+- **Read-back of `TOTAL_INFLOW_ADJ` (7 Dec 2026, W2-SW-07 rest; Nikhil's conditions):**
+  - Fraud uses the metric only when it answers this run's re-check: Cash-Flow wrote it in this run, RANGE, with a value; every id it cites (other than the statement doc ids) is a business credit; its value is the business total minus the business credits it does not cite (the left-out set); and the left-out set is exactly this run's flagged business credits. One such metric, or none is used. Otherwise Fraud behaves as before.
+  - Only an OUTSIDE window with `BANK_ABOVE_GST` is adjusted: adjusted bank = the window's bank side minus the left-out credits inside the window.
+  - Withdrawn (not raised, so the store keeps the SUPERSEDED version, one `RECORD_REPLACED`) only when the metric is **OK**, the adjusted comparison is WITHIN and the adjusted bank side is **not below GST**. Otherwise the finding stands with the raw severity, the raw `bank_paise` and `ratio_bp`, and the adjusted params above. A PARTIAL metric never withdraws.
+  - `BANK_TO_GST_RATIO` stays on the raw credits (decision (2)); `ROUND_TRIPPING` and the other findings are untouched.
+  - Measured: Nikhil's planted A case (`test_graph_real_fraud.py`): 119,997,070 against GST 98,000,000 (1833 bp, HIGH); adjusted 100,004,106: 200 bp, WITHIN, metric OK, so withdrawn. B with the quarterly return of `test_graph_real_recheck_b.py`: the metric is PARTIAL (24,002,022), so the mismatch stands, CRITICAL, with `adjusted_bank_paise` 24,002,022 and `adjusted_diff_bp` 2459. Each case: exactly one `RECORD_REPLACED`.
+  - Policy note (for Saket): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays OPEN.
+  - Tests: T-FRA-45..50 (`tests/fraud/test_fraud_readback.py`); `test_graph_real_fraud.py` and T-CFA-22 now assert exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (Nikhil allowed the change, 7 Dec).
+- **Re-check "already applied" set:** the business credits a usable `TOTAL_INFLOW_ADJ` of this run left out, plus the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING`, `CIRCULAR_TRADING` and `REVERSAL_PATTERN` findings of the run.
+  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29, T-FRA-49b with a metric that answered the smaller set).
   - The orchestrator's cap of 2 re-routes still applies.
 - **Integrity summary:** one `AgentMessage` to the Challenger (`kind = FINDING`, `code = INTEGRITY_SUMMARY`). Its text lists Intake's OPEN `HIDDEN_TEXT`, `TAMPER_METADATA` and `BALANCE_BREAK` finding ids, and its `ev_ids` are theirs. `AgentMessage.code` is not a registered code, so this is no contract change; the Challenger owner should confirm the code.
 - **Known account holders:** every account holder with its own statement in the case is a known, different party, and two of them are never a POSSIBLE link (`resolve_parties(known_distinct=...)`). Scenario B's related entities `...-B` and `...-C` are alike by name but each has a statement. In B-single, only A's statement is present, so B and C are just names and the LOW link stands.
