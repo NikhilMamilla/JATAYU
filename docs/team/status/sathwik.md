@@ -613,3 +613,14 @@ Board: the W2-SW-07 cell said the read-back PR was open; it now says merged in #
 Re-measured on `integration` b5124a6 (Docker): my suites (`tests/finance`, `recon`, `cash_flow`, `fraud`) "640 passed, 1 xfailed" (T-FRA-21).
 In progress: none. Blocked: #147 (on #145 and CCR-006 ACCEPTED), #149 (approvals).
 Next: refresh this summary on Fri 11 Dec before 16:00.
+
+### Sathwik, Tue 8 Dec 2026 20:18 IST (Nikhil's order of Tue 8 Dec: #144, R-SW-11(b), board hygiene)
+- #144: `integration` 5cb679b merged in (merge commit c79dd07, no rebase; this status file keeps both sides). `make check` green.
+- R-SW-11(b), agreed by Nikhil, is on `feat/sathwik-rt-skips-reversals` (ca3c317). A reversal-linked credit raises `REVERSAL_PATTERN` only. A genuine round trip still raises `ROUND_TRIPPING`. No severity change. T-FRA-21 untouched. Scenarios A, B, B-single, C: findings and metrics identical.
+- **B-single does NOT get the quarterly return** (Nikhil, Tue 8 Dec). W2-SW-13 added it to B only. It is not to be added to B-single.
+- Board: W2-SW-13 is DONE (#149). W2-SW-07 stays PARTIAL (#104, #148). Its only open acceptance is (1), and that is outside Fraud.
+- W2-SW-10 stays PARTIAL until `POL-CON-001` is PASS or FAIL on A through the real graph. Two things are needed. I edit neither.
+  - From Nikhil (generator, R-SW-09): payer names (`counterparty_raw`) on A's business credits, with the top buyer below 50 %. This is W3-SW-03. Nikhil's written OK is needed again before any generator edit (not before Wed 16 Dec).
+  - From Saket (`case_facts.py`, R-SW-10, due Fri 11 Dec): read `INFLOW_CONCENTRATION` by code **and** period kind RANGE. Pass its Decimal to `POL-CON-001` unchanged.
+- On hold: #147 (`CFADS_ANNUAL`, `DEBT_SERVICE_ANNUAL`). It is untouched until #111, then #145, are on `integration`, and not before Wed 9 Dec 12:00 IST.
+- Not started: W3-SW-01 parsers. They start Wed 16 Dec, on Hansika's #134.
