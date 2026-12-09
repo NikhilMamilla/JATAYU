@@ -3,8 +3,8 @@ the case approvable, because the real Policy agent wrote a HARD `POL-FRD-001` FA
 
 What is real here: scenario B runs through the real graph (real Fraud, Cash-Flow, Policy with the
 shipped SYNTHETIC bundle); the HARD result and the finding come from those agents.
-What is set up by hand (and named so): the proposal and the CAM version (Structuring and the CAM
-Writer are not in the graph yet, and APPROVE is refused as stale without them), one officer, and
+What is set up by hand (and named so): the proposal (Structuring is not in the graph yet, and
+APPROVE is refused as stale without one; the CAM version is the real CAM Writer's since W2-SK-05), one officer, and
 the Challenger's objection (the real Challenger is not wired into the graph yet, see the status
 file). The objection is built from the real finding: same evidence ids, class OVERRIDABLE, origin
 RULE. Its class is not changed (board row W2-SK-06).
@@ -18,7 +18,7 @@ import pytest
 from synthetic.generator.cli import _BUILDERS
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.policy.test_policy_agent import _bundle
-from tests.store.test_decisions import _cam_version, _proposal
+from tests.store.test_decisions import _proposal
 
 from saakshya.agents.challenger.agent import run as challenger_stub_run
 from saakshya.contracts.decision import DecisionRequest
@@ -83,7 +83,6 @@ def _scenario_b_ready_for_a_decision(conn: sqlite3.Connection, clock: FakeClock)
     with db.transaction(conn):
         objections_repo.insert_objection(conn, case_id, 1, objection, at=clock.now())
         proposals.insert_proposal(conn, _proposal(case_id=case_id), at=clock.now())
-        cam_versions.insert_cam_version(conn, _cam_version(case_id=case_id), at=clock.now())
         users.insert_user(
             conn,
             user_id=OFFICER,
@@ -95,7 +94,13 @@ def _scenario_b_ready_for_a_decision(conn: sqlite3.Connection, clock: FakeClock)
     return case_id, objection.objection_id
 
 
-def _approve(case_id: str, key: str) -> DecisionRequest:
+def _real_cam_hash(conn: sqlite3.Connection, case_id: str) -> str:
+    cam = cam_versions.latest_cam_version(conn, case_id, 1)
+    assert cam is not None  # the real CAM Writer wrote it (W2-SK-05)
+    return cam.cam_hash
+
+
+def _approve(conn: sqlite3.Connection, case_id: str, key: str) -> DecisionRequest:
     case_version = 4  # what the real run leaves (checked below against the stored case)
     return DecisionRequest(
         case_id=case_id,
@@ -103,7 +108,7 @@ def _approve(case_id: str, key: str) -> DecisionRequest:
         case_version=case_version,
         run_no=1,
         proposal_hash="a" * 64,
-        cam_hash="b" * 64,
+        cam_hash=_real_cam_hash(conn, case_id),
         idempotency_key=key,
         reason_text="Officer overrides the critical finding.",
     )
@@ -127,7 +132,7 @@ def test_t_llm_hard_01_answering_the_objection_does_not_make_b_approvable(
     # While the objection is open, the open objection stops APPROVE first.
     with pytest.raises(OpenCriticalObjectionError):
         lifecycle.submit_decision(
-            conn, clock, _approve(case_id, "idem-hard-key-0001"), OFFICER, request_id="req-2"
+            conn, clock, _approve(conn, case_id, "idem-hard-key-0001"), OFFICER, request_id="req-2"
         )
 
     # Answer it. The class stays OVERRIDABLE (it is not changed), and it is now CLEARED.
@@ -145,7 +150,7 @@ def test_t_llm_hard_01_answering_the_objection_does_not_make_b_approvable(
     # Still refused: now through the HARD policy result (E-DEC-006), reason text or not.
     with pytest.raises(PolicyBlockedError):
         lifecycle.submit_decision(
-            conn, clock, _approve(case_id, "idem-hard-key-0002"), OFFICER, request_id="req-4"
+            conn, clock, _approve(conn, case_id, "idem-hard-key-0002"), OFFICER, request_id="req-4"
         )
     after = lifecycle.get_status(conn, case_id)
     assert after is not None and after.status == CaseStatus.AWAITING_APPROVAL

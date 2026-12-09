@@ -120,7 +120,7 @@ def test_t_llm_hard_04_a_model_objection_does_not_unblock_scenario_b(
     )
     with pytest.raises(PolicyBlockedError):
         lifecycle.submit_decision(
-            conn, clock, _approve(case_id, "idem-hard-key-0003"), OFFICER, request_id="req-10"
+            conn, clock, _approve(conn, case_id, "idem-hard-key-0003"), OFFICER, request_id="req-10"
         )
     after = {
         r.rule_id: (r.outcome, r.input_ev_ids)
