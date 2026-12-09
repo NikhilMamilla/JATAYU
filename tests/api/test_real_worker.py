@@ -123,7 +123,8 @@ def test_t_api_124_without_a_packet_the_api_names_what_is_missing(
     assert resp.json()["error"]["details"] == {
         "status": "AWAITING_APPROVAL",
         "reason": "NO_REVIEW_PACKET",
-        "missing": "LOAN_PROPOSAL,CAM_VERSION",
+        # the CAM exists since W2-SK-05; the proposal still waits for Structuring (W3-NK-01)
+        "missing": "LOAN_PROPOSAL",
     }
 
 
