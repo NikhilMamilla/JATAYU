@@ -210,3 +210,47 @@ def test_bnk_46_the_generic_fallback_refuses_a_table_with_no_rows() -> None:
     result = parse_bank_statement(pdf([OPENING]), parse.GENERIC)
     assert result.statement is None and result.failure is not None
     assert result.failure.code == "E-ING-004"
+
+
+def test_bnk_47_parse_bank_statement_never_raises_and_always_answers_in_a_structured_result() -> (
+    None
+):
+    from tests.ingestion.conftest import make_pdf
+
+    good = pdf([OPENING, txn()])
+    cases = {
+        "garbage": b"\x00\xffthis is not a pdf at all" * 50,
+        "empty": b"",
+        "truncated": good[: len(good) // 2],
+        "header only": good[:20],
+        "an empty page": make_pdf(pages=1, text=""),
+        "text but no table": make_pdf(pages=3),
+    }
+    expected = {"E-ING-003", "E-ING-004"}
+    for label, data in cases.items():
+        result = parse_bank_statement(data)
+        assert result.statement is None and result.failure is not None, label
+        assert result.failure.code in expected, label
+        assert parse_bank_statement(data, parse.GENERIC).failure is not None, label
+
+
+def test_bnk_48_a_reference_over_64_characters_is_dropped_with_an_issue_never_cut_short() -> None:
+    from datetime import date
+
+    builder = parse._Builder(parse.GENERIC, "%d/%m/%Y")
+    for ref, kept in (("R" * 64, "R" * 64), ("R" * 65, None)):
+        builder.open_row = parse._OpenRow(
+            page=1,
+            line=1,
+            ordinal=1,
+            txn_date=date(2025, 4, 5),
+            value_date=None,
+            direction="CR",
+            amount_paise=100,
+            balance_paise=100,
+            narration="N",
+            ref=ref,
+        )
+        builder.flush()
+        assert builder.rows[-1].ref == kept
+    assert [(i.code, i.kind) for i in builder.issues] == [("E-ING-010", "REFERENCE")]

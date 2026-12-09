@@ -10,8 +10,9 @@ Path per scenario A, B, C:
 4. HTTP: case detail, review packet, decision, audit verify.
 
 Today (Mon 7 Dec) the real worker reaches AWAITING_APPROVAL, but Structuring and the CAM Writer are still stubs and
-write no `LoanProposal` or `CamVersion`. So the store has no review packet, and `GET /review` answers 409 (R-RS-04).
-The two acceptance checks that need the packet are strict xfails naming that dependency; they flip on their own once it
+write no `LoanProposal` or `CamVersion`. So the store has no review packet, and `GET /review` answers 409 E-API-008
+that names what is missing (R-RS-04, agreed Tue 8 Dec: the API says why, the worker does not hold the case; T-API-124,
+T-API-125). The two acceptance checks that need the packet are strict xfails naming that dependency; they flip on their own once it
 lands. The TEST ONLY worker stand-in in `test_lifecycle_services.py` stays the labelled fallback until then.
 """
 
@@ -107,6 +108,33 @@ def test_t_api_123_the_worker_process_completes_a_run_queued_through_the_api(
     _wait_for_gate(Path(h.db_path), case_id, proc)
     _stop(proc)
     _assert_completed_through_the_api(h, case_id)
+
+
+@pytest.mark.parametrize(("builder", "name"), SCENARIOS)
+def test_t_api_124_without_a_packet_the_api_names_what_is_missing(
+    h: StoreHarness, builder: Builder, name: str
+) -> None:
+    """R-RS-04 (agreed Tue 8 Dec): the worker still moves the case to AWAITING_APPROVAL, and the review request
+    names the missing parts instead of a bare 409. This describes today's stubs: it goes in the same PR that
+    flips T-API-121, when Structuring and the CAM Writer write a proposal and a CAM."""
+    case_id = _complete_with_the_real_worker(h, builder, name)
+    resp = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1"))
+    assert resp.status_code == 409 and _err(resp) == "E-API-008"
+    assert resp.json()["error"]["details"] == {
+        "status": "AWAITING_APPROVAL",
+        "reason": "NO_REVIEW_PACKET",
+        # the CAM exists since W2-SK-05; the proposal still waits for Structuring (W3-NK-01)
+        "missing": "LOAN_PROPOSAL",
+    }
+
+
+def test_t_api_125_a_case_with_no_run_yet_names_the_run_as_missing(h: StoreHarness) -> None:
+    bundle, _label = build_scenario_a(1)
+    case_id = seed_case_from_bundle(h.conn, cast(Any, h.clock), bundle, case_id="CASE-RW-NORUN")
+    resp = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1"))
+    assert resp.status_code == 409 and _err(resp) == "E-API-008"
+    details = resp.json()["error"]["details"]
+    assert (details["reason"], details["missing"]) == ("NO_REVIEW_PACKET", "RUN")
 
 
 @pytest.mark.xfail(strict=True, reason=NEEDS_PACKET)

@@ -130,7 +130,7 @@ def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
         case_id,
         f"{case_id}-DOC-BUREAU",
         party,
-        report_date=date(2026, 1, 15),
+        report_date=date(2026, 11, 20),  # was 2026-01-15: stale for POL-BUR-002 (generator 0.5.0)
         bureau_score=760,
         dpd30_12m_count=0,
         dpd90_24m_count=0,

@@ -93,6 +93,15 @@ With `a = (g - 1) / (r g)` (annuity factor; `a = n` when r = 0; `0 < a <= n`), t
 - **Edge examples:** PAT -Rs 8,00,000, rest as above -> CFADS = 0 -> **0.0000** (T-DSCR-02); PAT -Rs 10,00,000 -> CFADS -2,00,000 -> -0.13333 -> **-0.1333** (T-DSCR-03).
 - **Implemented (2 Dec 2026):** `registry.calc(DscrReq)`; T-DSCR-01..03, -07, -08 pass. The metric itself (FS inputs, NO_FINANCIALS, PARTIAL part year: T-DSCR-04..06) is Week 2 agent work.
 
+### 2.4a `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` v1 (CCR-006, contracts 1.1.0; IMPLEMENTED 7 Dec 2026, W2-SW-14, `dscr.cfads_and_debt_service`)
+- **Plain English:** the two sides of `DSCR`, written as their own metrics, so a reader (the CAM, the scorecard, a human) can see the cash earnings and the debt payments the ratio was built from.
+- **Maths:** `CFADS_ANNUAL = profit_after_tax + depreciation + finance_cost`; `DEBT_SERVICE_ANNUAL = finance_cost + current_maturities_ltd`. Exact paise, no rounding. `CFADS_ANNUAL` is signed (a loss can make it negative); `DEBT_SERVICE_ANNUAL` is never negative.
+- **Inputs and period:** the same statement `DSCR` picks (latest full FY, 2.4) and the same FY period; one row each per run (A9), written next to `DSCR` by Cash-Flow.
+- **Evidence, per code:** `CFADS_ANNUAL` cites the F ids of PAT, depreciation and finance cost; `DEBT_SERVICE_ANNUAL` the F ids of finance cost and current maturities. `DSCR`'s rule, applied to each code alone: cite the ids that exist; a missing finance-cost id shows on both codes, a missing PAT or depreciation id only on `CFADS_ANNUAL`; a code is INCONCLUSIVE `MISSING_INPUT` (`field_ev_ids`) only when **none** of its own ids exists.
+- **Status rules:** no financial statements -> both `INCONCLUSIVE` (`NO_FINANCIALS`) on the fallback FY, as `DSCR`; two statements for one FY -> both `MISSING_INPUT` (`conflicting_financial_statements`); `current_maturities_ltd_paise` missing -> **only** `DEBT_SERVICE_ANNUAL` `INCONCLUSIVE` (`MISSING_INPUT`), `CFADS_ANNUAL` keeps its value; `DEBT_SERVICE_ANNUAL = 0` (no debt) is a true value with status OK, not `ZERO_DENOMINATOR` (that applies to `DSCR` only); `months_in_period < 12` -> both PARTIAL, not annualised; a sum with `|value| > MAX_PAISE` -> `INCONCLUSIVE` (`OVERFLOW`, detail `cfads_annual` / `debt_service_annual`).
+- **Worked example (T-CFD-01, the 2.4 inputs):** CFADS = 20,00,000; DS = 15,00,000; 20 / 15 = **1.3333** = `DSCR`. Scenario A and C seed 1 (T-CFA-23): PAT 120,000,000 + depreciation 30,000,000 + finance cost 50,000,000 = **200,000,000** paise; finance cost 50,000,000 + current maturities 10,000,000 = **60,000,000** paise; 200,000,000 / 60,000,000 = **3.3333** = `DSCR`. Scenario B (T-CFA-24): both `NO_FINANCIALS`.
+- **Property (P-CFD-01):** for any inputs, `DSCR` equals `CFADS_ANNUAL / DEBT_SERVICE_ANNUAL` rounded half-even to 4 dp, computed exactly by hand; `DEBT_SERVICE_ANNUAL = 0` exactly when `DSCR` is `ZERO_DENOMINATOR`.
+
 ### 2.4b `DSCR_PROFORMA` v1 (decisions A18; for the HARD DSCR policy rule)
 - **Plain English:** the DSCR the business would have in the first year **with the proposed loan**, so a debt-free applicant is neither blocked by a divide-by-zero nor passed by a guess.
 - **Maths:** the proposed loan (`EmiAmortReq`) is amortised exactly month by month at `EMI_AMORT` (interest = balance x `rate_bps / 120000`; the last instalment of a loan shorter than a year pays only what is left). Over its first `min(12, tenure)` months, interest `I` and principal `P1` are summed and each rounded **UP** (debt service is never understated). The pro-forma request is `PAT - I`, depreciation, `finance_cost + I`, `principal_repayment + P1`: CFADS is unchanged (interest is added back) and debt service grows by exactly the loan's first-year payments. Then `DSCR` as in 2.4.
@@ -226,6 +235,8 @@ The definition handed to Saket in `R-SK-02_metric_handover.md` section 3, unchan
 | `AVG_MONTHLY_TURNOVER` | PAISE | half-up | RANGE | Cash-Flow | `AVG_MONTHLY_TURNOVER` v1 | business credit T ids |
 | `ABB` | PAISE (signed) | half-up | RANGE, one per run: combined over the applicant accounts (A9) | Cash-Flow | `ABB` v1 | T ids (balances) + statement doc ev ids |
 | `DSCR` | RATIO | 4 dp half-even | FY, one per run (A9) | Cash-Flow | `DSCR` v1 | FS field F ids |
+| `CFADS_ANNUAL` | PAISE (signed) | exact | FY, one per run (A9), `DSCR`'s FY | Cash-Flow | `CFADS_ANNUAL` v1 (2.4a) | PAT, depreciation, finance-cost F ids |
+| `DEBT_SERVICE_ANNUAL` | PAISE | exact | FY, one per run (A9), `DSCR`'s FY | Cash-Flow | `DEBT_SERVICE_ANNUAL` v1 (2.4a) | finance-cost, current-maturities F ids |
 | `DSCR_BANK_PROXY` | RATIO | 4 dp half-even | RANGE | Cash-Flow | `DSCR_BANK_PROXY` v1 | credit + debit + EMI T ids |
 | `DSCR_PROFORMA` | RATIO | 4 dp half-even | FY | Structuring (via `FormulaPort`) | `DSCR_PROFORMA` v1 (`DSCR` v1 on the pro-forma request) | FS field F ids + proposal |
 | `GST_TURNOVER` | PAISE | exact | MONTH / QUARTER / FY | Fraud | `GST_TURNOVER` v1 | GST field F ids |
@@ -285,7 +296,10 @@ Status column: metric status (OK / PARTIAL / INCONCLUSIVE) or result.
 | 34 | Part-year financials | `months_in_period < 12` | DSCR PARTIAL, not annualised | T-DSCR-05 |
 | 35 | Current maturities missing | None | DSCR INCONCLUSIVE, never 0 | T-DSCR-06 |
 | 36 | No debt (DS = 0) | zero denominator | DSCR INCONCLUSIVE; policy reads DSCR_PROFORMA (A18) | T-DSCR-07, T-PRO-01 |
-| 37 | Negative CFADS | sign | negative DSCR, OK status | T-DSCR-03 |
+| 37 | Negative CFADS | sign | negative DSCR, OK status; `CFADS_ANNUAL` negative, OK | T-DSCR-03, T-CFD-02 |
+| 37b | Current maturities missing, for the two sides | None | only `DEBT_SERVICE_ANNUAL` INCONCLUSIVE `MISSING_INPUT`; `CFADS_ANNUAL` keeps its value | T-CFD-03 |
+| 37c | No debt, for the two sides | DS = 0 | `DEBT_SERVICE_ANNUAL` = 0, OK (a true value); only `DSCR` is `ZERO_DENOMINATOR` | T-CFD-02 |
+| 37d | `CFADS_ANNUAL` or `DEBT_SERVICE_ANNUAL` above the paise cap | `ensure_*_paise` | INCONCLUSIVE `OVERFLOW` | T-CFD-05 |
 | 38 | `min_dscr` missing, <= 0 or > 10 | range check | capacity INCONCLUSIVE | T-CAP-03 |
 | 39 | Capacity negative | sign | 0 with `capacity_shortfall_paise` | T-CAP-02 |
 | 40 | No EMI detected | zero denominator | DSCR_BANK_PROXY INCONCLUSIVE | T-PROXY-02 |
@@ -320,6 +334,7 @@ Planned (golden values are the worked examples above; every module also gets the
 | T-EMI-01..07 | EMI detection | Week 2 |
 | T-SPK-01..05, P-SPK-01, T-CFA-16 | `MONTH_END_SPIKE_RATIO` (2.14) | DONE 7 Dec (W2-SW-10) |
 | T-CON-01..03, P-CON-01, T-CFA-17 | `INFLOW_CONCENTRATION` (2.16), POL-CON-001 PASS/FAIL/UNKNOWN through the real policy engine | DONE 7 Dec (W2-SW-10) |
+| T-CFD-01..06, P-CFD-01, T-CFA-23..25 | `CFADS_ANNUAL`, `DEBT_SERVICE_ANNUAL` (2.4a): kernel, then A, B and C through the real agent and store | DONE 7 Dec (W2-SW-14) |
 | T-DSCR-04..06, T-PROXY-01..02, T-AVGT-01 | DSCR metric from FS, bank proxy, average turnover | Week 2 (the pure DSCR, pro-forma and capacity formulas are done) |
 | T-RCN-01.. | reconciliation arithmetic | Week 2 (with recon) |
 | P-CF-01 | shuffled input gives identical output | every calculator |

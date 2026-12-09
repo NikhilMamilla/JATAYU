@@ -65,6 +65,7 @@ AMBIGUOUS_CODE: str = ERROR_CATALOGUE["E-ING-008"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 
 MAX_NARRATION_CHARS = 512
+MAX_REF_CHARS = 64
 TRUNCATION_MARK = "…"
 LINE_TOLERANCE = 3 * CPT  # words whose tops differ by less than 3 pt are on one line
 EDGE_TOLERANCE = 5 * CPT  # how far a word may sit from its column's anchor
@@ -73,6 +74,7 @@ CHAIN_GAP = 4 * CPT  # words closer than this to a right-aligned cell belong to 
 _ACCOUNT = re.compile(r"^Account No : (\S+) Currency : (\S+)$")
 _PERIOD = re.compile(r"^Statement Period : (\S+) to (\S+)$")
 _SUMMARY_LINE = re.compile(r"^(.+?) : (\S+)$")
+_DIRECTION_BY_MARKER: dict[str, Literal["CR", "DR"]] = {"dr": "DR", "cr": "CR"}
 
 DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NO_HEADER = "no table header of a known layout was found"
@@ -81,12 +83,15 @@ DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
 DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
 
 
+IssueKind = Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"]
+
+
 @dataclass(frozen=True, slots=True)
 class ParseIssue:
     """A value or line that was not used. Never carries document content."""
 
     code: str
-    kind: Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "LAYOUT", "CURRENCY"]
+    kind: IssueKind
     page: int
     line: int
 
@@ -110,6 +115,8 @@ class ParsedRow:
 class ParsedBankStatement:
     profile_id: str
     """The named profile's id, or `GENERIC` for the fallback."""
+    page_count: int
+    """Physical pages read."""
     account_masked: str | None
     period_start: date | None
     period_end: date | None
@@ -249,10 +256,11 @@ class _Scan:
     """(kind, page, line, payload): kind is info, cells, summary_title or summary."""
     saw_header: bool = False
     ignored: int = 0
+    pages: int = 0
 
 
 def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
-    scan = _Scan()
+    scan = _Scan(pages=len(pages))
     footer = re.compile(profile.footer_pattern, re.IGNORECASE)
     anchors: dict[str, _Anchor] | None = None
     in_summary = False
@@ -334,8 +342,8 @@ class _Builder:
         self.open_row_dropped = False
         self.per_page: dict[int, int] = {}
 
-    def issue(self, code: str, kind: str, page: int, line: int) -> None:
-        self.issues.append(ParseIssue(code, kind, page, line))  # type: ignore[arg-type]
+    def issue(self, code: str, kind: IssueKind, page: int, line: int) -> None:
+        self.issues.append(ParseIssue(code, kind, page, line))
 
     def header_info(self, text: str) -> None:
         account = _ACCOUNT.match(text)
@@ -360,6 +368,10 @@ class _Builder:
         if len(narration) > MAX_NARRATION_CHARS:
             narration = narration[: MAX_NARRATION_CHARS - 1] + TRUNCATION_MARK
             self.issue(FIELD_INVALID_CODE, "NARRATION", row.page, row.line)
+        ref = row.ref
+        if ref is not None and len(ref) > MAX_REF_CHARS:
+            ref = None  # the contract caps an instrument reference at 64 characters; never cut one short
+            self.issue(FIELD_INVALID_CODE, "REFERENCE", row.page, row.line)
         self.rows.append(
             ParsedRow(
                 page=row.page,
@@ -370,7 +382,7 @@ class _Builder:
                 amount_paise=row.amount_paise,
                 balance_paise=row.balance_paise,
                 narration=narration,
-                ref=row.ref,
+                ref=ref,
             )
         )
 
@@ -401,14 +413,15 @@ class _Builder:
             direction: Literal["CR", "DR"] = "DR" if "debit" in cells else "CR"
         else:
             text = cells.get("amount", "")
-            marker = _norm(cells.get("drcr", ""))
-            direction_or_none = {"dr": "DR", "cr": "CR"}.get(marker)
             parsed = parse_amount(text)
-            if direction_or_none is None and parsed.value is not None:
-                direction_or_none = {"DR": "DR", "CR": "CR"}.get(parsed.value.sign_marker)
-            if direction_or_none is None:
+            from_cell = _DIRECTION_BY_MARKER.get(_norm(cells.get("drcr", "")))
+            from_text = (
+                _DIRECTION_BY_MARKER.get(parsed.value.sign_marker.lower()) if parsed.value else None
+            )
+            chosen = from_cell or from_text
+            if chosen is None:
                 return None, FIELD_INVALID_CODE  # a Dr/Cr marker is required (design B11)
-            direction = direction_or_none  # type: ignore[assignment]
+            direction = chosen
         amount = parse_amount(text)
         if amount.value is None:
             return None, amount.error_code or FIELD_INVALID_CODE
@@ -545,6 +558,7 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
     )
     statement = ParsedBankStatement(
         profile_id=profile.profile_id,
+        page_count=scan.pages,
         account_masked=builder.account,
         period_start=builder.period[0] if builder.period else None,
         period_end=builder.period[1] if builder.period else None,
