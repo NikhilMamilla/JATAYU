@@ -2,7 +2,7 @@
 
 Requested by: Saket (via board section 7, Structuring item 4, R-SK-02) and Sathwik (answer in `docs/architecture/finance/R-SK-02_metric_handover.md`, section 4). Drafted by Nikhil, Mon 7 Dec 2026. Needed by: Wed 9 Dec 2026 12:00 (Structuring needs the numbers).
 
-**Status: ACCEPTED (Nikhil, Wed 9 Dec 2026).** Saket and Sathwik confirmed the final text on this PR (Mon 7 Dec); the decision is recorded at the end of this file. This file does not edit `contracts/`: the change is made by PR #145 (contracts 1.1.0), merged after this record.
+**Status: ACCEPTED (Nikhil, Wed 9 Dec 2026).** Saket and Sathwik confirmed the final text on this PR (Mon 7 Dec); the decision is recorded at the end of this file. This file does not edit `contracts/`: the change is made by PR #145 (contracts 1.1.0, merged 66f35fc; this record merged after it as f3a2fb7, the two touch different files).
 
 ## What I need changed in contracts
 Add two codes to `METRIC_CODES` in `src/saakshya/contracts/codes.py`:
@@ -55,5 +55,5 @@ Nothing else in `contracts/` changes: no model, no field, no enum, no error code
 - Sathwik confirmed the final text (f553371) on #111, Mon 7 Dec 14:01 UTC: agrees with both codes; his three value-rule corrections are applied; 0.25 day (W2-SW-13) holds; no objection to 1.1.0.
 - Saket confirmed the final text (f553371) on #111, Mon 7 Dec 14:14 UTC: agrees with both codes; Policy, Challenger and CAM read neither code, so nothing changes for him; nothing else for question 2; no objection to 1.1.0.
 - Decided before the Wed 9 Dec 12:00 deadline, so Structuring can read the codes in time for W3-NK-01.
-- Order of merges: this record (#111), then the contract change (#145: two strings in `codes.py`, `CONTRACT_VERSION` 1.1.0, snapshots expected with zero diff), then Sathwik's writer (#147, W2-SW-14). Tag `contracts-v1.1` is created by Nikhil after #145 merges.
+- Order of merges: planned as this record (#111), then the contract change (#145: two strings in `codes.py`, `CONTRACT_VERSION` 1.1.0, snapshots zero diff), then Sathwik's writer (#147, W2-SW-14). Actual: #145 66f35fc, #111 f3a2fb7; #147 follows. Tag `contracts-v1.1` is created by Nikhil after #145 merges.
 - Re-freeze steps 3, 6 and 7 of `docs/contracts/FREEZE_CHECKLIST.md` follow #145: zero snapshot diff shown, announcement of the new version and tag, owners re-sync once.
