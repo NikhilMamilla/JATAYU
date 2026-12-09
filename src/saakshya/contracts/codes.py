@@ -45,11 +45,14 @@ METRIC_CODES: frozenset[str] = frozenset(
         "KYC_MATCH",
         "UDYAM_VALID",
         "INFLOW_CONCENTRATION",
+        "CFADS_ANNUAL",
+        "DEBT_SERVICE_ANNUAL",
     }
 )
 """CCR-003 section 5's full table plus `AVG_MONTHLY_TURNOVER`/`DSCR_PROFORMA` (decisions A5) and
 CCR-004 item 2's `KYC_MATCH`/`UDYAM_VALID` BOOL metrics (decisions B2). `INFLOW_CONCENTRATION`
 (RATIO) added by CCR-002 item 10 (relayed to Sathwik, Week 2; UNKNOWN until he implements it).
+`CFADS_ANNUAL`/`DEBT_SERVICE_ANNUAL` (PAISE, FY, one per run) added by CCR-006 (contracts 1.1.0).
 Sathwik/Rishith extend further through a CCR."""
 
 FINDING_CODES: frozenset[str] = frozenset(

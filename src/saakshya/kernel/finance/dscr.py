@@ -19,6 +19,14 @@ CALCULATED metric without evidence is never written.
 
 ``DSCR_BANK_PROXY`` is always a proxy, under its own code, so it can never satisfy a policy rule
 written for ``DSCR``.
+
+``CFADS_ANNUAL`` and ``DEBT_SERVICE_ANNUAL`` (CCR-006, contracts 1.1.0; W2-SW-14) are ``DSCR``'s
+numerator and denominator as exact paise, from the same statement ``DSCR`` picks, so CFADS / DEBT
+SERVICE rounded half-even to 4 dp is ``DSCR`` whenever both are numbers. Unlike ``DSCR``, a debt
+service of 0 is a true value (a debt-free applicant). A missing ``current_maturities_ltd_paise``
+makes only ``DEBT_SERVICE_ANNUAL`` Inconclusive (MISSING_INPUT). Evidence per code, with
+``DSCR``'s rule: each code cites the F ids of its own fields that exist and lists the missing
+ones; it is Inconclusive (MISSING_INPUT, ``field_ev_ids``) only when none of its fields has one.
 """
 
 from __future__ import annotations
@@ -38,6 +46,8 @@ from saakshya.kernel.finance.numeric import (
     FinanceInputError,
     Inconclusive,
     InconclusiveReason,
+    ensure_non_negative_paise,
+    ensure_signed_paise,
     quantize_ratio,
     safe_div,
 )
@@ -60,6 +70,8 @@ DSCR_FIELDS: Final = (
     "current_maturities_ltd_paise",
 )
 """The ``FinancialStatements`` fields ``DSCR`` v1 reads (2.4), in the order of the formula."""
+CFADS_FIELDS: Final = ("profit_after_tax_paise", "depreciation_paise", "finance_cost_paise")
+DEBT_SERVICE_FIELDS: Final = ("finance_cost_paise", "current_maturities_ltd_paise")
 
 MetricStatus = Literal["OK", "PARTIAL", "INCONCLUSIVE"]
 
@@ -153,6 +165,81 @@ def dscr_from_financials(
         return DscrMetric(value, "INCONCLUSIVE", period, (), missing)
     status: MetricStatus = "OK" if fs.months_in_period == FULL_YEAR_MONTHS else "PARTIAL"
     return DscrMetric(value, status, period, ev_ids, missing)
+
+
+@dataclass(frozen=True, slots=True)
+class AnnualPaise:
+    """One FY paise metric: ``CFADS_ANNUAL`` or ``DEBT_SERVICE_ANNUAL`` (A9: one per run)."""
+
+    value: int | Inconclusive
+    status: MetricStatus
+    period: Period
+    input_ev_ids: tuple[str, ...]
+    missing_evidence_fields: tuple[str, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class DebtServiceCover:
+    """``DSCR``'s two sides as exact paise (CCR-006)."""
+
+    cfads: AnnualPaise
+    debt_service: AnnualPaise
+
+
+def _annual(
+    value: int | Inconclusive,
+    status: MetricStatus,
+    period: Period,
+    statement: FinancialStatements,
+    fields: Sequence[str],
+) -> AnnualPaise:
+    ev = statement.field_ev_ids
+    ev_ids = tuple(sorted({ev[f] for f in fields if f in ev}))
+    missing = tuple(f for f in fields if f not in ev)
+    if not isinstance(value, Inconclusive) and not ev_ids:
+        value = Inconclusive(InconclusiveReason.MISSING_INPUT, "field_ev_ids")
+    if isinstance(value, Inconclusive):
+        return AnnualPaise(value, "INCONCLUSIVE", period, (), missing)
+    return AnnualPaise(value, status, period, ev_ids, missing)
+
+
+def cfads_and_debt_service(
+    statements: Iterable[FinancialStatements], fallback_fy_start: int | None
+) -> DebtServiceCover | None:
+    """``CFADS_ANNUAL`` = PAT + depreciation + finance cost (signed) and ``DEBT_SERVICE_ANNUAL``
+    = finance cost + current maturities, from the statement ``dscr_from_financials`` uses (module
+    docstring). None exactly when ``dscr_from_financials`` returns None."""
+    items = tuple(statements)
+    if not items:
+        if fallback_fy_start is None:
+            return None
+        period = fy_period(fallback_fy_start)
+        none = Inconclusive(InconclusiveReason.NO_FINANCIALS, "financial_statements")
+        empty = AnnualPaise(none, "INCONCLUSIVE", period, (), ())
+        return DebtServiceCover(empty, empty)
+    chosen = _choose(items)
+    period = fy_period(_fy_of(chosen[0]))
+    if len(chosen) > 1:
+        conflict = Inconclusive(
+            InconclusiveReason.MISSING_INPUT, "conflicting_financial_statements"
+        )
+        both = AnnualPaise(conflict, "INCONCLUSIVE", period, (), ())
+        return DebtServiceCover(both, both)
+    (fs,) = chosen
+    status: MetricStatus = "OK" if fs.months_in_period == FULL_YEAR_MONTHS else "PARTIAL"
+    cfads = ensure_signed_paise(
+        fs.profit_after_tax_paise + fs.depreciation_paise + fs.finance_cost_paise, "cfads_annual"
+    )
+    maturities = fs.current_maturities_ltd_paise
+    debt_service = (
+        Inconclusive(InconclusiveReason.MISSING_INPUT, "current_maturities_ltd_paise")
+        if maturities is None
+        else ensure_non_negative_paise(fs.finance_cost_paise + maturities, "debt_service_annual")
+    )
+    return DebtServiceCover(
+        _annual(cfads, status, period, fs, CFADS_FIELDS),
+        _annual(debt_service, status, period, fs, DEBT_SERVICE_FIELDS),
+    )
 
 
 @dataclass(frozen=True, slots=True)

@@ -7,6 +7,8 @@ The build stops on an untagged bullet, a missing speaker or sources line, or a s
 **Status: DRAFT v0.2.** Facts come from `BOARD.md`, the status files, GitHub PR states and `make check` on
 `integration` at `25d73c7` (Mon 7 Dec 2026, evening).
 - v0.2 follows Nikhil's review of #124: #80, #81, #84, #99, #107, #116 and #120 are merged.
+- Slide 06: the demo clip exists since Mon 7 Dec (`docs/demo/w2-rs-06/`, browser run on integration `f07742f`).
+- After #124 merged (Nikhil's note): slides 02 and 08 no longer call the worker entry point planned (merged in #120); slide 06 names the real HARD rule POL-FRD-001 (`FRAUD_CRITICAL_COUNT == 0`, Saket's #143, merged), which the demo data also uses since #143.
 - It is refreshed on Fri 11 Dec from the 16:00 status blocks, with every number re-measured on the integration tip. The draft goes to Nikhil by 16:00.
 - Each owner confirms their slide.
 - Speakers are a proposal; Nikhil decides.
@@ -30,7 +32,7 @@ Notes: Three of eight agents are real by their markers, and Policy runs its real
 - WORKING: integration at 25d73c7: make check 2836 passed, 1 xfailed; web 78 tests passed (Mon 7 Dec)
 - WORKING: APPROVE with no policy results is refused (E-DEC-006, #113); a critical fraud finding refuses approval (E-DEC-002)
 - STUB: Intake, Structuring, Challenger and CAM Writer. Policy's pass 2 is merged (#84), but its stub marker stays until the marker test changes
-- PLANNED: The rest of the worker entry point (W2-NK-12) and the real Intake agent (W2-HK-06) by Tue 15 Dec
+- PLANNED: The real Intake agent (W2-HK-06) by Tue 15 Dec; the worker entry point is already merged (#120)
 
 ## 03 — FINANCE AND FRAUD | Cash flow and circular trading, computed from transactions with evidence
 Speaker: Sathwik
@@ -68,10 +70,10 @@ Sources: docs/demo/w2-rs-03/ run log, headless Chrome 158, Mon 7 Dec 2026; #96, 
 Image: docs/demo/w2-rs-03/C3-stale-refused-E-DEC-001.png | Scenario C: approval on an old version refused (E-DEC-001)
 Notes: This is the one proof. Walk the three flows: A approved; B cannot be approved and the screen says which hard rule; C shows a stale approval refused with what changed.
 - WORKING: Four binding values; every objection with its class, severity and status in words
-- WORKING: A approved. B: no Approve button, hard rule POL-NO-CRITICAL-FRAUD shown; a direct approve gets E-DEC-002
+- WORKING: A approved. B: no Approve button, HARD rule POL-FRD-001 failed (#143); a direct approve gets E-DEC-002
 - WORKING: C: approval on an old version refused with what changed; an answer needs a written reason (E-DEC-007)
 - STUB: Runs on the dev demo data, not yet on a case the real worker finished (W2-RS-05, #121, Tue 15 Dec)
-- PLANNED: Demo clip of the same three flows, recorded Fri 11 Dec
+- WORKING: Demo clip: the same three flows, 50 s, frame by frame from a real browser run (docs/demo/w2-rs-06/)
 
 ## 07 — INGESTION | Bank statements read from the PDF and checked by the balance
 Speaker: Hansika
@@ -88,9 +90,9 @@ Speaker: Nikhil
 Sources: BOARD rows W2-NK-01 to 12; #80, #81, #107, #120 merged; #121 in review, Mon 7 Dec
 Notes: Owner to confirm on Friday. Each case runs through one graph and always stops for a human before any decision.
 - WORKING: SUPERSEDED objection step (#80) and the policy bundle loaded at worker start (#81)
-- WORKING: Objection gate and re-route loop (#107); worker start-up gate and claim loop (#120)
+- WORKING: Objection gate and re-route loop (#107); worker entry point: start-up gate and claim loop (#120)
 - WORKING: A, B and C stop at AWAITING_APPROVAL through the real worker code (T-API-120, #121, in review)
-- PLANNED: The rest of the worker entry point (W2-NK-12), Tue 15 Dec
+- PLANNED: Gate G2b end-to-end tests on A, B and C (W2-NK-06), Tue 15 Dec
 - ASK: R-RS-04: hold a case without a review packet before AWAITING_APPROVAL, or have the API say why
 
 ## 09 — WHAT IS STILL A STUB | What we will not claim this week

@@ -221,7 +221,9 @@ def _validate[M: BaseModel](answer: bytes, result_model: type[M]) -> ChildOutcom
     if status != "ok" or set(envelope) != {"status", "result"}:
         return _failure(CRASH_CODE, DETAIL_CRASH if status == "error" else DETAIL_BAD_RESULT)
     try:
-        model = result_model.model_validate(envelope["result"])
+        # JSON mode on purpose: the models are strict, and strict still accepts a date written as an
+        # ISO string or a tuple written as a list in JSON, but never a string where an int belongs.
+        model = result_model.model_validate_json(json.dumps(envelope["result"]))
     except ValidationError:
         return _failure(CRASH_CODE, DETAIL_BAD_RESULT)
     return ChildOutcome(result=model, error_code=None, detail="ok")

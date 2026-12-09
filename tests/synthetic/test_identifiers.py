@@ -121,6 +121,11 @@ def test_new_fields_cite_evidence_after_the_original_rows() -> None:
                 "name": 2,
                 "history_months": 3,
                 "report_kind": 4,
+                # R-RS-03: the four scorecard factors, after the four rows above (none moved)
+                "dpd30_12m_count": 5,
+                "dpd90_24m_count": 6,
+                "enquiries_6m_count": 7,
+                "utilisation_bp": 8,
             }, (name, seed)
         for record in bundle.udyam_records:
             assert _rows(record.field_ev_ids) == {"name": 1, "registration_number": 2}

@@ -57,3 +57,7 @@ def test_run_22_the_lazy_names_do_load_the_library_when_they_are_used() -> None:
 
 def test_run_23_the_child_side_modules_do_import_them() -> None:
     assert "pypdf" in _loaded("import saakshya.ingestion.child.tasks")
+
+
+def test_run_24_the_service_and_the_conversion_import_no_pdf_library() -> None:
+    assert _loaded("import saakshya.ingestion.service, saakshya.ingestion.bank_evidence") == []

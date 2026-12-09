@@ -24,6 +24,7 @@ from saakshya.kernel.finance.applicant import applicant_bank
 from saakshya.kernel.finance.cashflow import CreditClass
 from saakshya.kernel.finance.numeric import FinanceInputError
 from saakshya.kernel.recon.parties import MatchLevel
+from saakshya.kernel.recon.reversals import find_reversal_pattern
 from saakshya.kernel.recon.round_trip import RoundTrip, find_round_trips
 
 pytestmark = pytest.mark.unit
@@ -339,3 +340,70 @@ def test_t_rt_10_defaults_equal_app_yaml() -> None:
     assert config["round_trip_min_pairs"] == round_trip.DEFAULT_MIN_PAIRS
     assert config["round_trip_min_share_bp"] == round_trip.DEFAULT_MIN_SHARE_BP
     assert config["party_possible_score_bp"] == parties.DEFAULT_POSSIBLE_SCORE_BP
+
+
+# ------------------------------------------------------------------ R-SW-11(b), Tue 8 Dec 2026
+# Agreed by Nikhil (BOARD 7.1): one fact, one finding (D-R1). A credit that a later debit
+# reverses is a reversal (kernel.recon.reversals, the same links REVERSAL_PATTERN uses), never a
+# round-trip pair; neither leg pairs. A genuine round trip is unchanged, severity included.
+
+
+def test_t_rt_11_a_credit_reversed_by_a_debit_is_not_a_round_trip() -> None:
+    rows = [
+        txn(1, "CR", 5 * LAKH, 0),
+        txn(2, "DR", 5 * LAKH, 2, narration="REV NEFT CR"),  # REVERSAL narration, same amount
+        txn(3, "CR", 4 * LAKH, 40),
+    ]
+    rows.append(txn(4, "DR", 4 * LAKH, 41, reversal_of=rows[2].ev_id))  # explicit link
+    # both debits reverse the credit before them: two reversals, so no pair is left
+    assert {(r.credit_ev_id, r.debit_ev_id) for r in find_reversal_pattern(rows).reversals} == {
+        (rows[0].ev_id, rows[1].ev_id),
+        (rows[2].ev_id, rows[3].ev_id),
+    }
+    result = detect(rows)
+    assert result.round_trips == () and result.below_threshold == ()
+    assert result.recheck_credit_ev_ids == ()
+
+
+def test_t_rt_12_a_genuine_round_trip_beside_a_reversal_keeps_its_pairs_and_severity() -> None:
+    genuine = [
+        txn(1, "DR", 5 * LAKH, 0),
+        txn(2, "CR", 5 * LAKH, 10),
+        txn(5, "DR", 3 * LAKH, 60),
+        txn(6, "CR", 3 * LAKH, 70),
+    ]
+    reversal = [
+        txn(3, "CR", 4 * LAKH, 40),
+        txn(4, "DR", 4 * LAKH, 42, narration="REVERSAL"),
+    ]
+    for turnover in (BIG_TURNOVER, 40 * LAKH):  # MEDIUM (2 pairs), then HIGH (2000 bp)
+        alone = detect(genuine, turnover=turnover)
+        beside = detect(genuine + reversal, turnover=turnover)
+        (rt,) = beside.round_trips
+        assert beside.round_trips == alone.round_trips  # pairs, severity, evidence: unchanged
+        assert [(p.debit_ev_id, p.credit_ev_id) for p in rt.pairs] == [
+            (genuine[0].ev_id, genuine[1].ev_id),
+            (genuine[2].ev_id, genuine[3].ev_id),
+        ]
+        assert not {r.ev_id for r in reversal} & set(rt.ev_ids)
+        assert {parse_ev_id(e).kind for e in rt.ev_ids} == {"T"}
+    assert detect(genuine, turnover=BIG_TURNOVER).round_trips[0].severity is Severity.MEDIUM
+    assert detect(genuine, turnover=40 * LAKH).round_trips[0].severity is Severity.HIGH
+
+
+def test_t_rt_13_a_reversal_look_alike_that_is_not_linked_still_pairs() -> None:
+    # a REVERSAL narration of a different amount (4.9 against 5 lakh) and a debit whose
+    # reversal_of names a LATER credit are no reversal links: the round-trip rule applies as before
+    later_credit = txn(3, "CR", 2 * LAKH, 25)
+    rows = [
+        txn(1, "CR", 5 * LAKH, 0),
+        txn(2, "DR", 5 * LAKH - LAKH // 10, 3, narration="REVERSAL"),
+        txn(4, "DR", 2 * LAKH, 20, reversal_of=later_credit.ev_id),
+        later_credit,
+    ]
+    assert find_reversal_pattern(rows).reversals == ()
+    (rt,) = detect(rows).round_trips
+    assert [(p.debit_ev_id, p.credit_ev_id) for p in rt.pairs] == [
+        (rows[1].ev_id, rows[0].ev_id),
+        (rows[2].ev_id, rows[3].ev_id),
+    ]

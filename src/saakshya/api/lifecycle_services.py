@@ -75,7 +75,7 @@ from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import audit_log, users
+from saakshya.store.repos import audit_log, cam_versions, proposals, users
 
 _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
@@ -188,6 +188,23 @@ class LifecycleServices:
     def get_review_packet(self, case_id: str) -> ReviewPacket | None:
         packet = lifecycle.get_review_packet(self._conn(), case_id)
         return None if packet is None else _packet_view(packet)
+
+    def review_packet_missing(self, case_id: str) -> list[str]:
+        """The same two reads `store.lifecycle.get_review_packet` makes, so the API can name what is missing
+        (R-RS-04) instead of a bare 409."""
+        conn = self._conn()
+        record = lifecycle.get_status(conn, case_id)
+        if record is None:
+            return []
+        run_no = record.current_run_no
+        if run_no is None:
+            return ["RUN"]
+        missing: list[str] = []
+        if proposals.latest_proposal(conn, case_id, run_no) is None:
+            missing.append("LOAN_PROPOSAL")
+        if cam_versions.latest_cam_version(conn, case_id, run_no) is None:
+            missing.append("CAM_VERSION")
+        return missing
 
     # ------------------------------------------------------------ cases (writes; the store audits)
     def create_case(

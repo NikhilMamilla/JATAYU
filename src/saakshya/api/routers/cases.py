@@ -78,7 +78,14 @@ def get_review_packet(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesD
     case = services.get_case(case_id)
     if case is None:
         raise ApiError("E-API-005")
-    raise ApiError("E-API-008", {"status": case.status.value})
+    # R-RS-04 (agreed Tue 8 Dec): name the reason instead of a bare 409. `missing` is a comma list: RUN, or
+    # LOAN_PROPOSAL and/or CAM_VERSION. The worker still moves such a case to AWAITING_APPROVAL; the UI shows the
+    # reason and offers no Approve. Same code E-API-008: the error catalogue (contracts) is unchanged.
+    details = {"status": case.status.value, "reason": "NO_REVIEW_PACKET"}
+    missing = services.review_packet_missing(case_id)
+    if missing:
+        details["missing"] = ",".join(missing)
+    raise ApiError("E-API-008", details)
 
 
 @router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)

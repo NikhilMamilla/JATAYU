@@ -234,3 +234,55 @@ Risks:
 - If #139 waits, T-CR-40 on integration keeps the 30/30 values; nothing breaks, the two land together.
 Not verified:
 - The real-graph grade A on Nikhil's real 0.3.0 branch: measured only with my simulation; to re-measure on Friday.
+
+### Rishith, Tue 8 Dec 2026 17:44 IST
+Done:
+- R-RS-04 (AGREED by Nikhil today: the API says why, the worker does not hold the case) built on `feat/rishith-r-rs-04-review-reason` (`c7bc90f`, pushed; PR to open).
+  - `GET /cases/{id}/review` with no packet still answers 409 `E-API-008`. Its `details` now name the reason: `reason` `NO_REVIEW_PACKET`; `missing` `RUN`, or `LOAN_PROPOSAL` and/or `CAM_VERSION`.
+  - The case page says it in words. The decision panel (the only place Approve exists) is still not rendered without a packet.
+  - No new error code, no `contracts/`, store or OpenAPI change. New tests T-API-124, 125, 126, T-UI-35; no existing assertion edited.
+- #139 merged with my T-CR-40 update; #137 closed by Nikhil as superseded.
+- #138 (demo clip, deck fixes) checked against integration `c252a0a`: it merges cleanly (`git merge-tree`, no conflicts).
+Evidence:
+- `make test-module M=api`: `170 passed, 4 xfailed in 31.16s`.
+- `make check` on `c7bc90f` (integration `c252a0a` + this commit): `3217 passed, 5 xfailed in 166.34s`; mypy `Success: no issues found in 204 source files`; `Contracts: 5 kept, 0 broken.`; web `Tests 80 passed (80)`.
+In progress:
+- W2-RS-05: parts 1 and 2 done (#121); the R-RS-04 reason is built (PR above). T-API-121 and T-API-122 stay strict xfails until Structuring and the CAM Writer write a real packet, as the decision says.
+- W2-RS-06: final deck Fri 11 Dec from the 16:00 status blocks; every number re-measured on the integration tip. Slide 04 changes now that #139 is merged.
+Blocked:
+- T-API-121, T-API-122: no real review packet (Structuring, CAM Writer).
+Next:
+- Wed 9 Dec 18:00 mini-sync: merge integration into my open branches, rerun A, B and C.
+- Fri 11 Dec: final deck.
+- Tue 15 Dec: close W2-RS-05; strict xfails stay if there is still no packet.
+Requests:
+- R-NK-02 is OPEN on the board (due Fri 11) while W2-RS-07, the row that does it, is CUT to Week 3. I follow the row. Note for Week 3: ADR number 0004 is now taken by Nikhil's `0004-no-checkpointer-or-interrupt-in-the-week-2-graph.md`, so the SQLite and evidence-id ADRs need new numbers.
+Risks:
+- None new.
+Not verified:
+- The new reason line in a real browser: covered by T-UI-35 (unit) only; it goes into the Friday browser run.
+
+### Rishith, Tue 8 Dec 2026 20:35 IST
+Done:
+- Stale rule id (Saket's report): POL-NO-CRITICAL-FRAUD replaced by POL-FRD-001 (HARD, `FRAUD_CRITICAL_COUNT == 0`) in `DEMO_SCRIPT.md`, `w2-rs-03/README.md`, `w2-rs-06/README.md`, `week2_deck.md` (PDF rebuilt, 11 slides) and `browser_run_w2_rs_03.ps1` (its text check now expects POL-FRD-001, as the demo data does since #143). The 7 Dec screenshot and clip predate #143; their READMEs say so, and they are taken again in the Fri 11 Dec browser run.
+- #138: merged origin/integration `c2ff03b` (merge commit `3f9b5b1`), the fix on top (`e0616a9`), pushed once. Needs a non-author review.
+- A, B and C re-measured through the real graph (shipped policy, pinned scorecard 1.1.0, in-memory store, `orchestrator.lifecycle.start_and_run`) on integration `c2ff03b`.
+Evidence (real output):
+- A: `grade=A points=97/100 weight=100% thin_file=False`, no caps; all 11 standard-card factors OK with evidence ids (bureau score 20/20, DPD30 15/15, DPD90 10/10, utilisation 5/5, enquiries 5/5, vintage 10/10, ABB 7/10, bounces 10/10, cash share 5/5, DSCR 5/5, bank-to-GST 5/5). `POL-RSK-001 PASS value='true'`, `POL-FRD-001 PASS value='0'`.
+- C: the same as A (`grade=A points=97/100 weight=100%`); `POL-RSK-001 PASS`, `POL-FRD-001 PASS`.
+- B: thin-file card, `grade=INCONCLUSIVE points=44/100 weight=70%` (vintage and DSCR MISSING); `POL-RSK-001 FAIL value='false'`, `POL-FRD-001 FAIL value='1'`, `POL-REC-001 FAIL`.
+- All three end AWAITING_APPROVAL (no proposal and no CAM yet; the API names that since #159).
+- `make check` on #138 at `e0616a9`: `3276 passed, 5 xfailed in 441.88s`; mypy `Success: no issues found in 205 source files`; `Contracts: 5 kept, 0 broken.`; web `Tests 80 passed (80)`.
+
+**Why POL-RSK-001 FAILs on clean A in Saket's probe (for Nikhil):** his base, not the scorecard and not a missing input on integration. POL-RSK-001 reads `RISK_GRADE_AVAILABLE`, which is false when the grade is INCONCLUSIVE (`agents/policy/case_facts.py`). Before #139 (generator 0.3.0, merged Tue 8 Dec 10:46 IST), the bureau report's DPD30, DPD90, utilisation and enquiry counts had no evidence ids, so those four factors were MISSING. The same script on `8af348d` (the first parent of the #139 merge) prints, for A: `grade=INCONCLUSIVE points=62/100 weight=65%`, the four bureau factors `MISSING 0/15, 0/10, 0/5, 0/5 ev=0`, and `POL-RSK-001 FAIL value='false'`. On `c2ff03b` the same script prints `grade=A points=97/100 weight=100%` and `POL-RSK-001 PASS value='true'`. `feat/saket-fact-units` (#141, where the probe note was written) does not contain #139. So the FAIL was R-RS-03's gap, which #139 closed. On B the FAIL is correct: the thin-file card scores 70 %, under `min_scored_weight_pct` 80.
+
+In progress:
+- W2-RS-05: T-API-121 and T-API-122 stay strict xfails until Saket's SK-05 (Structuring and CAM Writer packet) is on integration; markers come out in the same PR that proves them, assertions unchanged.
+- W2-RS-06: final deck Fri 11 Dec. Slide 04 now has real numbers to use: A and C grade A at 97/100 through the real graph.
+Next:
+- Wed 9 Dec 18:00 mini-sync: merge integration into open branches, rerun A, B and C, write the numbers.
+- Fri 11 Dec: final deck and browser run (no-packet reason line, a NEEDS_DOCS case, A, B, C).
+Risks:
+- POL-BUR-002 (SOFT) FAILs on A and C: `BUREAU_AGE_DAYS` 321 against the 90-day limit. It does not block approval (SOFT), but the demo will show it; the bureau report date in the generator is the cause. Flagged to Nikhil (generator owner); not changed here.
+Not verified:
+- A, B, C through the worker process on this tip (only `start_and_run` in process today); the browser on these cases.

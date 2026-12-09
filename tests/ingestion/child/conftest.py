@@ -7,7 +7,7 @@ import sys
 
 import pytest
 
-NEEDS_LINUX = {"test_runner.py", "test_worker_and_tasks.py"}
+NEEDS_LINUX = {"test_runner.py", "test_worker_and_tasks.py", "test_parse_bank_task.py"}
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
