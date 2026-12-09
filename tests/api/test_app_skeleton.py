@@ -300,6 +300,8 @@ def test_t_api_24_optional_router_without_router_attribute_fails_loudly(
         include_optional_routers(FastAPI(), ["saakshya_test_broken_router"])
 
 
-def test_t_api_25_hansika_routers_absent_today_app_still_starts(client: TestClient) -> None:
+def test_t_api_25_hansika_routers_present_only_when_their_module_exists(client: TestClient) -> None:
+    """Uploads arrived with W3-HK-02; the evidence router is still absent and the app still starts."""
     paths = client.get("/openapi.json").json()["paths"]
-    assert not any(p.startswith(("/api/v1/uploads", "/api/v1/evidence")) for p in paths)
+    assert any(p.startswith("/api/v1/uploads") for p in paths)
+    assert not any(p.startswith("/api/v1/evidence") for p in paths)

@@ -153,7 +153,7 @@ try {
     Write-Log "B: approve refused (E-DEC-002), reject works"
     Open-Case "CASE-B001"
     Assert-Js "!$($findButton.Replace('LABEL', "'Approve for sanction'"))" "B: no Approve for sanction button (a HARD policy rule failed)"
-    Assert-Js "$(Text-Has 'Approval is not possible: hard policy rule(s) POL-NO-CRITICAL-FRAUD failed')" "B: hard-rule text shown"
+    Assert-Js "$(Text-Has 'Approval is not possible: hard policy rule(s) POL-FRD-001 failed')" "B: hard-rule text shown"
     Assert-Js "$(Text-Has 'Can only lead to reject or send back.')" "B: HARD objection says it can only lead to reject or send back"
     Save-Shot "B1-blocked"
     # The screen offers no Approve, so the server's own refusal is shown by sending the approve request from this same

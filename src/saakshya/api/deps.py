@@ -227,6 +227,12 @@ class Services(Protocol):
 
     def get_review_packet(self, case_id: str) -> ReviewPacket | None: ...
 
+    def review_packet_missing(self, case_id: str) -> list[str]:
+        """Why a known case has no review packet (R-RS-04, agreed Tue 8 Dec): `["RUN"]` when it has no run yet,
+        otherwise the parts its current run lacks, in this order: `LOAN_PROPOSAL`, `CAM_VERSION`. Empty when the
+        packet exists or the case is unknown. A read only: it decides nothing."""
+        ...
+
     # Writes audit themselves, in the same transaction as the change (the store does; the dev stand-in mimics it).
     def create_case(
         self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str

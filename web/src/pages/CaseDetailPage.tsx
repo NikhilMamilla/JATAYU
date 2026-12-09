@@ -14,8 +14,28 @@ import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./Decis
 export type CaseDetailState =
   | { kind: "loading" }
   | { kind: "error"; error: ApiError }
-  | { kind: "ready"; detail: CaseDetail; packet: ReviewPacket | null };
+  | { kind: "ready"; detail: CaseDetail; packet: ReviewPacket | null; missing?: readonly string[] };
 type State = CaseDetailState;
+
+/** What the server says is missing when there is no review packet (R-RS-04: E-API-008 with `details.missing`, a
+ * comma list of RUN, or of LOAN_PROPOSAL and CAM_VERSION). Unknown names are kept so they still show. */
+export function missingParts(error: ApiError): string[] {
+  const raw = error.details.missing ?? "";
+  return raw.split(",").filter((part) => part !== "");
+}
+
+const PART_LABELS: Readonly<Record<string, string>> = {
+  LOAN_PROPOSAL: "no loan proposal",
+  CAM_VERSION: "no CAM",
+};
+
+/** The line shown instead of the packet. There is nothing to approve, so no Approve button is ever shown with it. */
+export function noPacketMessage(missing: readonly string[]): string {
+  if (missing.length === 0) return "No review packet yet: the analysis has not produced one in this state.";
+  if (missing.includes("RUN")) return "No review packet yet: no analysis run has finished for this case.";
+  const parts = missing.map((part) => PART_LABELS[part] ?? part).join(" and ");
+  return `No review packet yet: this run has ${parts}, so there is nothing to approve.`;
+}
 
 /** A freshly loaded packet (after a stale refusal) replaces the old one, and the header's case version follows it,
  * so the page never shows two versions at once (found in the W2-RS-03 browser run, Mon 7 Dec). */
@@ -39,11 +59,19 @@ export function CaseDetailPage() {
       client.getCase(caseId),
       client.getReview(caseId).catch((err: unknown) => {
         const error = toApiError(err);
-        if (error.code === "E-API-008") return null; // no packet yet in this state
+        if (error.code === "E-API-008") return missingParts(error); // no packet yet: the server says what is missing
         throw error;
       }),
     ])
-      .then(([detail, packet]) => active && setState({ kind: "ready", detail, packet }))
+      .then(
+        ([detail, review]) =>
+          active &&
+          setState(
+            Array.isArray(review)
+              ? { kind: "ready", detail, packet: null, missing: review }
+              : { kind: "ready", detail, packet: review },
+          ),
+      )
       .catch((err: unknown) => active && setState({ kind: "error", error: toApiError(err) }));
     return () => {
       active = false;
@@ -71,7 +99,7 @@ export function CaseDetailPage() {
     );
   }
 
-  const { detail, packet } = state;
+  const { detail, packet, missing = [] } = state;
   return (
     <section aria-labelledby="case-title">
       <p>
@@ -100,7 +128,7 @@ export function CaseDetailPage() {
       </ol>
 
       {packet === null ? (
-        <p className="muted">No review packet yet: the analysis has not produced one in this state.</p>
+        <p className="muted">{noPacketMessage(missing)}</p>
       ) : (
         <>
           <ReviewSummary packet={packet} onEvidence={setEvidence} />

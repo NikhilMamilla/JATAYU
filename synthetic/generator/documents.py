@@ -339,6 +339,16 @@ def build_bureau_report(
     fields = {"bureau_score": str(bureau_score), "name": party.display_name}
     added = {"history_months": str(history_months), "report_kind": report_kind}
     evidence, field_ev_ids = _with_added_fields(case_id, doc_id, sha256, fields, added)
+    counts = {  # R-RS-03: the four scorecard bureau factors cite their own F rows, after rows 1..4
+        "dpd30_12m_count": str(dpd30_12m_count),
+        "dpd90_24m_count": str(dpd90_24m_count),
+        "enquiries_6m_count": str(enquiries_6m_count),
+        "utilisation_bp": str(utilisation_bp),
+    }
+    more, more_ids = _field_evidence(
+        case_id, doc_id, sha256, counts, first_row=len(fields) + len(added) + 1
+    )
+    evidence, field_ev_ids = [*evidence, *more], {**field_ev_ids, **more_ids}
     document = Document(
         doc_id=doc_id,
         case_id=case_id,
