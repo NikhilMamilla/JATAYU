@@ -112,3 +112,36 @@ Not done: Nikhil's Tier 1 comment on #131 could not be read here (no `gh` in thi
 Evidence (real lines, dev container): `make check`, two full runs: ruff "All checks passed!", mypy "Success: no issues found in 207 source files", "Contracts: 5 kept, 0 broken.", pytest `1 failed, 3360 passed, 5 xfailed` both times. Plain `origin/integration` (c2ff03b) in the same container: `3276 passed, 5 xfailed`.
 The one failure: `tests/orchestrator/test_worker_heartbeat.py::test_heartbeat_rejection_sets_lost_ownership_and_run_one_job_returns_false` (Nikhil's file, not touched). It passes alone (3 of 3, and 5 passed in 6 of 6 runs of a small pair), and fails intermittently in a full run. Cause, from reading it: the test creates a case with no documents and relies on the slow Cash-Flow agent running long enough for the 0.02 s heartbeat to fire. With the real Intake from this PR and #146, such a case stops at NEEDS_DOCS before Cash-Flow runs, so the run can finish before the first heartbeat and `claimed` is True. It is the same cause as the two tests Nikhil fixed in #155; it needs a case with documents (`seed_case_from_bundle(build_scenario_a)` as in `test_fallback_on_failure.py`). I did not weaken or edit it.
 Blocked: not pushed, because the run is not fully green and the rule says stop and report. Needs Nikhil: fix that test the way #155 fixed the other two, or tell me to push as is. Also the PR comment cannot be posted from here (no `gh`).
+
+### Hansika, Wed 9 Dec 2026 20:50 IST
+Final Week-2 block. All PR numbers and merge times below are read from `git log origin/integration --merges` (integration tip `39f1525`); I could not run `gh` here.
+
+Done:
+- W2-HK-01 acknowledgement and plan: #112, merged Mon 7 Dec 13:50 IST.
+- W2-HK-02 child-process runner: #85, merged Mon 7 Dec 18:47 IST.
+- W2-HK-03 bank statement renderer: #105, merged Mon 7 Dec 13:08 IST.
+- W2-HK-04 bank statement core: #106, merged Mon 7 Dec 13:24 IST.
+- W2-HK-05 layout profiles and generic fallback: #110, merged Mon 7 Dec 13:35 IST.
+- W2-HK-06 evidence builder, ingestion service and the real Intake agent: #131, merged Wed 9 Dec 13:10 IST. Nikhil's routing change that stops a case at NEEDS_DOCS: #146, merged Tue 8 Dec 11:13 IST.
+- R-HK-03 parser guide: #134, merged Wed 9 Dec 14:55 IST.
+Done early (Week 3 work, merged by Nikhil, not Week-2 credit): scanner #152 (Tue 8 Dec 10:59 IST) and upload service and router #154 (Wed 9 Dec 18:48 IST).
+
+Evidence (commands run today on branch `docs/hansika-week2-final`, cut from integration `39f1525`, dev container):
+- `make check`: "All checks passed!"; "615 files already formatted"; mypy "Success: no issues found in 215 source files"; "Contracts: 5 kept, 0 broken."; pytest "3573 passed, 5 xfailed in 492.85s". Nikhil's last run was about 3447 passed; my number is higher because #154 and #174 landed after it. The five xfails are the strict ones and are unchanged.
+- HK-06 acceptance (no applicant bank statement never reaches AWAITING_APPROVAL): `pytest tests/intake/test_intake_graph.py tests/orchestrator/test_needs_docs_routing.py tests/intake/test_intake_agent.py` gives "28 passed in 7.08s". The tests: `test_int_03` (INCONCLUSIVE with DOC_MISSING), `test_int_22` (HIGH DOC_MISSING in the real graph), `test_int_23` (never reaches AWAITING_APPROVAL; the strict xfail was removed in #131, assertion unchanged), and Nikhil's `test_needs_docs_routing.py`.
+- Other HK-06 lines: replay `test_svc_02`; kill before the checkpoint `test_svc_03`; a failed document does not stop the others `test_svc_04`; Intake never raises `test_int_08`, `test_int_09`, `test_int_13`, `test_int_14`. "Zero extra audit events on replay": no test, the ingestion service writes no audit events.
+- Coverage: `pytest tests/ingestion tests/intake --cov=saakshya.ingestion --cov=saakshya.agents.intake --cov-branch` gives "905 passed", TOTAL 2296 statements, 2 missed, 584 branches, 0 partial, 99 %. The two missed lines are `child/tasks.py` 170-171, the body of `scan_document`, which only runs inside a child process, where coverage does not see it. Every other file is at 100 %.
+
+In progress: nothing.
+
+Moved to Week 3 (Nikhil's decision, not started): R-HK-01, the store-backed ports and the wiring of `ctx.ingest` to the real `IngestionService`. As a fact today: `IngestionService` is not constructed anywhere in `src` except its own module, and the `IngestionWriter`, `OriginalFileStore` and `StatementContextProvider` have no concrete implementation. What the real Intake agent does today with no applicant bank statement: it returns INCONCLUSIVE with a HIGH `DOC_MISSING` finding, and the graph routes the case to NEEDS_DOCS.
+
+Blocked: none.
+
+Requests still open to Nikhil, as they stand on the board: R-HK-04 (compose `init: true`, so a killed grandchild is reaped) and R-HK-05 (generator 1-based transaction ids, one dedicated PR, not before Wed 16 Dec). Not re-argued here.
+
+Risks: the upload router answers 503 until the session store and `OriginalFileStore` exist and the service is put on `app.state` (R-HK-10, R-HK-11, written in the Tue 8 Dec block); an encrypted statement can be unlocked but not parsed later (R-HK-09, open).
+
+Not verified: the child-runner Linux-only skip path has not been run on Windows; nothing has run against a real worker because `ctx.ingest` is not wired; the parser guide has not been followed by a second person yet; GitGuardian and GitHub CI were not run from here; `gh` was not available, so PR states come from git history only.
+
+Final verdict: W2-HK-01 DONE (#112). W2-HK-02 DONE (#85). W2-HK-03 DONE (#105). W2-HK-04 DONE (#106). W2-HK-05 DONE (#110). W2-HK-06 PARTIAL (#131: evidence builder, service and the real Intake agent are merged and the acceptance tests pass; the `ctx.ingest` wiring is R-HK-01, Week 3). R-HK-03 DONE (#134).
