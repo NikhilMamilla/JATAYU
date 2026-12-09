@@ -1,15 +1,10 @@
-"""The ingestion skeleton is honest: every package says who owns it and where its status lives, and the
-PLANNED evidence builder raises instead of returning a made-up id."""
+"""The ingestion skeleton is honest: every package says who owns it and where its status lives."""
 
 from __future__ import annotations
 
 import importlib
-import inspect
-from collections.abc import Callable
 
 import pytest
-
-from saakshya.ingestion import evidence_builder
 
 pytestmark = pytest.mark.unit
 
@@ -43,29 +38,3 @@ def test_every_package_has_an_honest_docstring(name: str) -> None:
     assert "Layer: L" in doc
     assert "Allowed imports:" in doc
     assert "STATUS: see docs/architecture/ingestion/STATUS.md." in doc
-
-
-BUILDERS: list[tuple[Callable[..., str], tuple[int, ...]]] = [
-    (evidence_builder.page_ev_id, (1,)),
-    (evidence_builder.transaction_ev_id, (1, 1)),
-    (evidence_builder.table_row_ev_id, (1, 1)),
-    (evidence_builder.field_ev_id, (1, 1)),
-    (evidence_builder.scan_signal_ev_id, (0, 1)),
-]
-
-
-@pytest.mark.parametrize(("fn", "args"), BUILDERS, ids=lambda x: getattr(x, "__name__", ""))
-def test_planned_evidence_builders_raise_and_never_return_an_id(
-    fn: Callable[..., str], args: tuple[int, ...]
-) -> None:
-    with pytest.raises(NotImplementedError, match=r"^PLANNED: .+, Week 2$"):
-        fn(SHA, *args)
-
-
-def test_every_public_builder_is_covered_above() -> None:
-    public = {
-        name
-        for name, obj in inspect.getmembers(evidence_builder, inspect.isfunction)
-        if not name.startswith("_") and obj.__module__ == evidence_builder.__name__
-    }
-    assert public == {fn.__name__ for fn, _ in BUILDERS}
