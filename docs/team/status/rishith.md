@@ -286,3 +286,45 @@ Risks:
 - POL-BUR-002 (SOFT) FAILs on A and C: `BUREAU_AGE_DAYS` 321 against the 90-day limit. It does not block approval (SOFT), but the demo will show it; the bureau report date in the generator is the cause. Flagged to Nikhil (generator owner); not changed here.
 Not verified:
 - A, B, C through the worker process on this tip (only `start_and_run` in process today); the browser on these cases.
+
+### Rishith, Wed 9 Dec 2026 16:20 IST
+Done:
+- Week 2 re-measured on integration after #164 (real Challenger), #165 (bureau date), #131 and #146 (real Intake, NEEDS_DOCS), #147 (CFADS) and #168 (real CAM Writer). Nikhil confirmed the A and C values and the wording below (Wed 9 Dec).
+- Two browser runs (headless Chrome 158, `aed8c7d` code, 09:00 UTC):
+  - DEV ONLY demo cases (they have a packet): `RESULT: all three flows passed`. Screenshots in `docs/demo/w2-rs-03/` replaced, same names; demo clip rebuilt from this run (14 frames, 50.2 s).
+  - Cases the real worker completed (store mode): `RESULT: A, B and C passed`. New script `spikes/rishith/browser_run_w2_real_worker.ps1`; screenshots and log in `docs/demo/w2-rs-03/real-worker/`.
+- Demo and deck now match the measurements: `DEMO_SCRIPT.md` (new section 7, real-worker cases), both demo READMEs, deck draft v0.3 (PDF rebuilt, 11 slides). No line says A can be approved through the real pipeline.
+- Nothing to fix in the code: Nikhil's decision.
+Evidence (real output):
+
+| | A | B | C |
+|---|---|---|---|
+| State (real graph, `b65e59f`) | AWAITING_APPROVAL | AWAITING_APPROVAL | AWAITING_APPROVAL |
+| Credit Risk | grade A, 97/100, weight 100 % | INCONCLUSIVE, 44/100, weight 70 %, thin file | grade A, 97/100, weight 100 % |
+| OPEN objections | 5, all HARD: CHK_POLICY_HARD for POL-AMT-001, POL-DSCR-001, POL-SEC-001, POL-TEN-001, POL-UDY-001 | 21: CHK_POLICY_HARD x9 (AMT, DSCR, FRD, KYC, RSK, SEC, TEN, UDY, VIN), CHK_AGENT_INCONCLUSIVE (DSCR, HARD), CHK_CRITICAL_FINDING (CIRCULAR_TRADING, OVERRIDABLE), CHK_MISSING_MONTHS x10 | same as A |
+| Policy FAIL / UNKNOWN | UNKNOWN: HARD AMT, DSCR, SEC, TEN, UDY; SOFT CON | FAIL: FRD, RSK (HARD), REC (SOFT); UNKNOWN: HARD AMT, DSCR, KYC, SEC, TEN, UDY, VIN; SOFT BUR-001, BUR-002, CON | same as A |
+| POL-BUR-002 | PASS (12 days) | UNKNOWN | PASS (12 days) |
+| CamVersion | v1, 19 sentences, insufficient_evidence False, 8 "was not available" | v1, 29 sentences, insufficient_evidence False, 14 "was not available" | same as A |
+| LoanProposal | none | none | none |
+| Browser, real worker | "No review packet yet: this run has no loan proposal, so there is nothing to approve."; no Approve; `GET /review` 409 E-API-008 `missing` LOAN_PROPOSAL; APPROVE sent anyway 409 E-DEC-001 | same | same |
+
+- B through the real worker (`main.prepare` and `main.serve`, shipped policy hash `c507db42…`, pinned on the run): the same 21 objections, including the 9 CHK_POLICY_HARD. Saket's run with the test bundle saw the same nine, so the two runs agree.
+- APPROVE through the real worker today: E-DEC-001 on A, B and C (no proposal, so the binding hashes cannot match). E-DEC-002 needs a proposal: it shows on the demo case B (run log: `HTTP 409 E-DEC-002`) and at the store level on B (Saket's T-LLM-HARD-08). E-DEC-002 reads on screen "There is an open objection. Answer or resolve it before approving." (`web/src/errors.ts`).
+- Baseline on `b65e59f`: `tests/api tests/scoring tests/credit_risk` `475 passed, 4 xfailed in 87.16s`; web `Tests 80 passed (80)`. T-API-124 passes with #168's expectation (`missing` LOAN_PROPOSAL); no objection to that change.
+- Full checks on this branch (integration `054aa22` + these docs): `make check` `3447 passed, 5 xfailed in 555.56s` (the five: T-API-121 for A, B and C, T-API-122, T-FRA-21); ruff `All checks passed!`, `603 files already formatted`; mypy `Success: no issues found in 210 source files`; `Contracts: 5 kept, 0 broken.`; web `Test Files 12 passed (12)`, `Tests 80 passed (80)`. Afterwards only the deck text and PDF changed (these numbers filled in); no code changed after the check.
+In progress:
+- W2-RS-05, PARTIAL: A, B and C reach AWAITING_APPROVAL through the real worker (T-API-120 in process, T-API-123 as a process); the API names the missing proposal (T-API-124). T-API-121 and T-API-122 need a `LoanProposal`, which Structuring writes in Week 3 (W3-NK-01). Their strict xfail markers come out in the PR that proves them, assertions unchanged; not before.
+- W2-RS-06: draft v0.3 in this PR; final v1.0 Fri 11 Dec from the 16:00 status blocks.
+Blocked:
+- T-API-121, T-API-122: no LoanProposal until Structuring (W3-NK-01).
+Next:
+- Wed 9 Dec 18:00 mini-sync: merge integration, rerun A, B and C.
+- Fri 11 Dec: deck v1.0; browser run with a NEEDS_DOCS case.
+Requests:
+- R-NK-03 (`docs/weekly/slides/outline_week1.md` line 31): not changed here. The slides README marks that file as Nikhil's outline, read only for Rishith, and line 31 today is the contracts-freeze sentence; Nikhil to say which statement is stale and who edits it.
+Risks:
+- The demo approvals run on DEV ONLY demo data; the real path is refused on every case until Structuring lands. The demo script and deck say this on every step that approves.
+Not verified:
+- A NEEDS_DOCS case in the browser (Friday run).
+- The browser on the long-running worker process (run 2 used `main.serve` until idle in a one-off container).
+- The deck PDF read page by page: only the build's overflow and tag checks ran.
