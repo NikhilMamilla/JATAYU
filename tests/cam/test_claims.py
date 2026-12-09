@@ -215,3 +215,15 @@ def test_t_cam_129_policy_claims_cover_every_failed_and_unknown_rule(
     unknown = {r.rule_id for r in inp.policy_results if r.outcome == "UNKNOWN"}
     missing = {_values(c)["WHAT"] for c in _by_code(claims, "CLAIM_MISSING_EVIDENCE")}
     assert {f"the input of rule {rule}" for rule in unknown} <= missing
+
+
+def test_t_cam_129b_objections_of_one_code_are_one_claim(runs: dict[str, ClaimInputs]) -> None:
+    for name in ("A", "B", "C"):
+        inp = runs[name]
+        claims = build_claims(inp)
+        open_codes = sorted({o.code for o in inp.objections if o.status.value == "OPEN"})
+        stated = sorted(_values(c)["CODE"] for c in _by_code(claims, "CLAIM_OBJECTION_OPEN"))
+        assert stated == open_codes  # each open code once
+    inp = runs["B"]
+    missing_months = [o for o in inp.objections if o.code == "CHK_MISSING_MONTHS"]
+    assert len(missing_months) > 1  # B really has several; they became one sentence

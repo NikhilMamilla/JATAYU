@@ -22,8 +22,11 @@ def _digest(*parts: str) -> str:
     return hashlib.sha256("|".join(parts).encode()).hexdigest()[:16]
 
 
-def sentence_id(case_id: CaseId, run_no: int, section: str, template: str) -> str:
-    return f"SENT-{_digest(case_id, str(run_no), section, template)}"
+def sentence_id(case_id: CaseId, run_no: int, section: str, template: str, salt: str = "") -> str:
+    """`salt` (the claim id) keeps two sentences built from the same template apart; an empty
+    `salt` gives the id this function always gave."""
+    parts = (case_id, str(run_no), section, template)
+    return f"SENT-{_digest(*parts, salt) if salt else _digest(*parts)}"
 
 
 def build_sentence(
@@ -35,9 +38,10 @@ def build_sentence(
     template: str,
     rendered_text: str,
     ev_ids: Sequence[str],
+    salt: str = "",
 ) -> CamSentence:
     return CamSentence(
-        sentence_id=sentence_id(case_id, run_no, section, template),
+        sentence_id=sentence_id(case_id, run_no, section, template, salt),
         section=section,
         claim_ids=tuple(claim_ids),
         template=template,

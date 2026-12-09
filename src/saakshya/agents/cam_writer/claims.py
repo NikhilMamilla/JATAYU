@@ -382,24 +382,27 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
 
 
 def _objection_claims(inp: ClaimInputs) -> list[Claim]:
-    claims: list[Claim] = []
+    """One claim per (state, objection code), so eleven objections of one code are one sentence,
+    not eleven identical ones. Its evidence is the union of theirs; the review packet still lists
+    every objection."""
+    groups: dict[tuple[str, str], list[Objection]] = {}
     for o in sorted(inp.objections, key=lambda x: x.objection_id):
         if o.status == ObjectionStatus.OPEN:
-            code, section = "CLAIM_OBJECTION_OPEN", SECTION_OBJECTIONS
+            groups.setdefault(("CLAIM_OBJECTION_OPEN", o.code), []).append(o)
         elif o.status == ObjectionStatus.CLEARED and o.answer_text:
-            code, section = "CLAIM_OBJECTION_ANSWERED", SECTION_OBJECTIONS
-        else:
-            continue
-        ev_ids = _grounded(inp, o.ev_ids)
+            groups.setdefault(("CLAIM_OBJECTION_ANSWERED", o.code), []).append(o)
+    claims: list[Claim] = []
+    for (claim_code, obj_code), members in sorted(groups.items()):
+        ev_ids = _grounded(inp, [ev for o in members for ev in o.ev_ids])
         claims.append(
             _claim(
                 inp,
-                code,
-                section,
-                placeholders={"CODE": _spec("TEXT", o.code)},
+                claim_code,
+                SECTION_OBJECTIONS,
+                placeholders={"CODE": _spec("TEXT", obj_code)},
                 ev_ids=ev_ids or (),
                 basis=FactBasis.OBSERVED if ev_ids else FactBasis.MISSING,
-                key=o.objection_id,
+                key=obj_code,
             )
         )
     return claims
