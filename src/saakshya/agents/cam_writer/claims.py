@@ -131,6 +131,11 @@ def _missing(inp: ClaimInputs, what: str) -> Claim:
     )
 
 
+def missing_claim(inp: ClaimInputs, what: str) -> Claim:
+    """A `CLAIM_MISSING_EVIDENCE` claim for something the CAM could not state."""
+    return _missing(inp, what)
+
+
 def _metric(
     metrics: Sequence[Metric], code: str, period_kind: str, agent: AgentName | None = None
 ) -> Metric | None:
