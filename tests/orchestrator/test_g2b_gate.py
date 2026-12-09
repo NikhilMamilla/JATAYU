@@ -1,13 +1,13 @@
-"""Gate G2b tests (Tue 15 Dec 18:00), written ahead of their dependencies and NOT enabled.
+"""Gate G2b tests (Tue 15 Dec 18:00), enabled now that their dependencies are on integration.
 
-Each test is skipped with the exact reason. The PR that completes the last dependency removes the
-skip mark (and nothing else) from the test it unblocks.
+Dependencies, all merged: the real policy rule `POL-FRD-001` (W2-SK-12), the real Challenger in the
+graph (#164), Credit-Risk with its scorecard (#122), the real Intake agent (#131, routing #146).
 
-Dependencies:
-- W2-SK-12: the real policy rule `POL-FRD-001` (HARD, `FRAUD_CRITICAL_COUNT == 0`), Saket.
-- The real Challenger registered in the graph (W2-SK-03/04, PR #95), Saket.
-- Credit-Risk registered with its scorecard in the graph (PR #122), Rishith.
-- The real Intake agent (W2-HK-06), Hansika.
+Which code refuses scenario B. With the real Challenger every HARD policy failure also gets an open
+HARD objection, and the decision gate checks open objections (E-DEC-002) before policy results
+(E-DEC-006). So through the real graph B is refused with E-DEC-002. E-DEC-006 through POL-FRD-001 is
+proven with the Challenger stubbed (T-LLM-HARD-01) and E-DEC-002 on the real graph in
+tests/orchestrator/test_hard_rule_real_challenger.py (T-LLM-HARD-07 and 08). The gate is unchanged.
 
 `tests/fraud/test_fraud_findings.py::test_t_fra_21_scenario_b_case_ends_blocked` stays a strict xfail
 with its assertions untouched. `test_t_fra_21_replacement` here makes the same claim through the real
@@ -35,19 +35,11 @@ from saakshya.contracts.enums import AgentName, CaseStatus, ObjectionStatus
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.orchestrator import graph, policy_wiring
 from saakshya.store import lifecycle
-from saakshya.store.decisions import PolicyBlockedError, finalize_decision
+from saakshya.store.decisions import OpenCriticalObjectionError, finalize_decision
 from saakshya.store.repos import cases, policy_results
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
-
-NEEDS_RULE_AND_CHALLENGER = (
-    "G2b: needs POL-FRD-001 in the real policy bundle (W2-SK-12), the real Challenger registered "
-    "in the graph (PR #95) and Credit-Risk registered (PR #122)"
-)
-NEEDS_REAL_INTAKE = (
-    "G2b: needs the real Intake agent (W2-HK-06): a case with no applicant statement"
-)
 
 
 def _structuring_and_cam() -> dict[AgentName, Any]:
@@ -78,7 +70,6 @@ def _run_b(conn: sqlite3.Connection, clock: FakeClock) -> str:
     return case_id
 
 
-@pytest.mark.skip(reason=NEEDS_RULE_AND_CHALLENGER)
 def test_t_fra_21_replacement_scenario_b_case_ends_blocked(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
@@ -90,15 +81,15 @@ def test_t_fra_21_replacement_scenario_b_case_ends_blocked(
     assert _status(conn, case_id) == CaseStatus.AWAITING_APPROVAL
 
 
-@pytest.mark.skip(reason=NEEDS_RULE_AND_CHALLENGER)
-def test_scenario_b_answered_objection_then_approve_is_refused_by_pol_frd_001(
+def test_scenario_b_answered_objection_then_approve_is_still_refused(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     case_id = _run_b(conn, clock)
+    # the real Challenger writes the circular-trading finding as CHK_CRITICAL_FINDING (OVERRIDABLE)
     objection = next(
         o
         for o in objections_repo.list_objections(conn, case_id, 1)
-        if o.code == "CIRCULAR_TRADING" and objection_blocks_approval(o)
+        if o.code == "CHK_CRITICAL_FINDING" and objection_blocks_approval(o)
     )
     request = _officer_request(conn, clock, case_id)
     answered = lifecycle.answer_objection(
@@ -122,12 +113,14 @@ def test_scenario_b_answered_objection_then_approve_is_refused_by_pol_frd_001(
     request = request.model_copy(
         update={"case_version": case.case_version, "reason_text": "accepted after review"}
     )
-    with pytest.raises(PolicyBlockedError):  # E-DEC-006, through the HARD policy result
+    # Expectation changed from PolicyBlockedError (E-DEC-006) to E-DEC-002 on Nikhil's decision of
+    # Wed 9 Dec: the real Challenger leaves HARD objections open, which the gate checks first.
+    # E-DEC-006 through POL-FRD-001 is proven in T-LLM-HARD-01 (Challenger stubbed).
+    with pytest.raises(OpenCriticalObjectionError):
         finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-4")
     assert _status(conn, case_id) == CaseStatus.AWAITING_APPROVAL
 
 
-@pytest.mark.skip(reason=NEEDS_REAL_INTAKE)
 def test_a_case_with_no_applicant_bank_statement_never_reaches_awaiting_approval(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
