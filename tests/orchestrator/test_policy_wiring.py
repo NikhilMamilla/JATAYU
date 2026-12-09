@@ -11,7 +11,7 @@ from typing import Any
 import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
-from tests.store.test_decisions import _CAM_HASH, _PROPOSAL_HASH, _cam_version, _proposal
+from tests.store.test_decisions import _PROPOSAL_HASH, _proposal
 
 from saakshya.contracts.decision import DecisionKind, DecisionRequest
 from saakshya.contracts.enums import CaseStatus, ObjectionStatus, Role, RuleKind
@@ -187,8 +187,8 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
         r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN") for r in results
     )
 
-    # The stub Structuring/CAM agents write no proposal or CAM, so seed them as the decision
-    # check's freshness step needs them; the officer then tries to APPROVE.
+    # The stub Structuring agent writes no proposal, so seed one as the decision check's
+    # freshness step needs it; the officer then tries to APPROVE.
     with db.transaction(conn):
         users.insert_user(
             conn,
@@ -199,7 +199,10 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
             at=clock.now(),
         )
         proposals.insert_proposal(conn, _proposal(case_id=case_id), at=clock.now())
-        cam_versions.insert_cam_version(conn, _cam_version(case_id=case_id), at=clock.now())
+    # Setup only (W2-SK-05): the CAM Writer is real, so the run already has its CAM; the request is
+    # built against that CAM's hash instead of a seeded one. No assertion below is changed.
+    real_cam = cam_versions.latest_cam_version(conn, case_id, 1)
+    assert real_cam is not None
     case = cases.get_case(conn, case_id)
     assert case is not None
     request = DecisionRequest(
@@ -208,7 +211,7 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
         case_version=case.case_version,
         run_no=1,
         proposal_hash=_PROPOSAL_HASH,
-        cam_hash=_CAM_HASH,
+        cam_hash=real_cam.cam_hash,
         idempotency_key="idem-key-0000001",
     )
     # Since W2-NK-06 the real Challenger runs in the graph. For a HARD FAIL or UNKNOWN result it

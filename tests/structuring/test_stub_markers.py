@@ -9,7 +9,8 @@ import pytest
 pytestmark = pytest.mark.unit
 
 
-@pytest.mark.parametrize("name", ["policy", "structuring", "cam_writer", "challenger"])
+# CAM Writer is real since W2-SK-05; see T-CAM-150 and T-CAM-153
+@pytest.mark.parametrize("name", ["policy", "structuring", "challenger"])
 def test_t_stub_01_agent_stub_is_marked_and_has_run(name: str) -> None:
     module = importlib.import_module(f"saakshya.agents.{name}.agent")
     assert module.IS_STUB is True
