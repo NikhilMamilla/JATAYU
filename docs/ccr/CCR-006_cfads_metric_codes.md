@@ -2,7 +2,7 @@
 
 Requested by: Saket (via board section 7, Structuring item 4, R-SK-02) and Sathwik (answer in `docs/architecture/finance/R-SK-02_metric_handover.md`, section 4). Drafted by Nikhil, Mon 7 Dec 2026. Needed by: Wed 9 Dec 2026 12:00 (Structuring needs the numbers).
 
-**Status: PROPOSED. Not accepted. `contracts/` is not edited by this file.** Saket and Sathwik confirm or correct it on the board (R-NK-04); Nikhil then accepts, changes or rejects it below. Nothing under `src/saakshya/contracts/` changes until the line "Nikhil's decision" says ACCEPTED.
+**Status: ACCEPTED (Nikhil, Wed 9 Dec 2026).** Saket and Sathwik confirmed the final text on this PR (Mon 7 Dec); the decision is recorded at the end of this file. This file does not edit `contracts/`: the change is made by PR #145 (contracts 1.1.0), merged after this record.
 
 ## What I need changed in contracts
 Add two codes to `METRIC_CODES` in `src/saakshya/contracts/codes.py`:
@@ -51,6 +51,9 @@ Nothing else in `contracts/` changes: no model, no field, no enum, no error code
 3. Both: any objection to the version bump to 1.1.0 instead of staying at 1.0.0 (my view: bump, because the registry is part of the frozen contract).
 
 ## Nikhil's decision (accepted / changed / rejected) and date
-PROPOSED, Mon 7 Dec 2026. Decision pending Saket's answer.
-- Sathwik confirmed on #111 (Mon 7 Dec): agrees with both codes, 0.25 day holds, no objection to 1.1.0; his three value-rule corrections are applied above.
-- Saket: not yet answered.
+**ACCEPTED, Wed 9 Dec 2026, as written, with no change to the proposal.** Contracts 1.1.0, tag `contracts-v1.1`.
+- Sathwik confirmed the final text (f553371) on #111, Mon 7 Dec 14:01 UTC: agrees with both codes; his three value-rule corrections are applied; 0.25 day (W2-SW-13) holds; no objection to 1.1.0.
+- Saket confirmed the final text (f553371) on #111, Mon 7 Dec 14:14 UTC: agrees with both codes; Policy, Challenger and CAM read neither code, so nothing changes for him; nothing else for question 2; no objection to 1.1.0.
+- Decided before the Wed 9 Dec 12:00 deadline, so Structuring can read the codes in time for W3-NK-01.
+- Order of merges: this record (#111), then the contract change (#145: two strings in `codes.py`, `CONTRACT_VERSION` 1.1.0, snapshots expected with zero diff), then Sathwik's writer (#147, W2-SW-14). Tag `contracts-v1.1` is created by Nikhil after #145 merges.
+- Re-freeze steps 3, 6 and 7 of `docs/contracts/FREEZE_CHECKLIST.md` follow #145: zero snapshot diff shown, announcement of the new version and tag, owners re-sync once.
