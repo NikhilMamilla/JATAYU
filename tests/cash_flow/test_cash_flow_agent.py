@@ -128,9 +128,10 @@ def test_t_cfa_01_real_output_is_contract_valid_and_written(conn: sqlite3.Connec
     assert (out.status, out.missing, out.errors) == (AgentStatus.OK, (), ())
     stored = {m.metric_id: m for m in ctx.case.metrics() if m.agent == ME}
     assert stored == {m.metric_id: m for m in out.metrics}
-    # 12 months x (4 flows + EMI + MONTH_END_SPIKE_RATIO) + 11 RANGE + 1 FY (W2-SW-10 added
-    # the 12 monthly MONTH_END_SPIKE_RATIO and the RANGE INFLOW_CONCENTRATION: 71 -> 84)
-    assert len(out.metrics) == 84
+    # 12 months x (4 flows + EMI + MONTH_END_SPIKE_RATIO) + 11 RANGE + 3 FY (W2-SW-10 added
+    # the 12 monthly MONTH_END_SPIKE_RATIO and the RANGE INFLOW_CONCENTRATION: 71 -> 84; W2-SW-14
+    # adds FY CFADS_ANNUAL and DEBT_SERVICE_ANNUAL: 84 -> 86)
+    assert len(out.metrics) == 86
     for metric in out.metrics:
         if metric.status is not MetricStatus.INCONCLUSIVE:
             assert metric.input_ev_ids, metric.code  # every number cites its evidence
@@ -153,6 +154,9 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
         "DSCR": ("OK", Decimal("3.3333"), None),
         # no credit of A names its payer (no counterparty_raw, no party_key): request R-SW-09
         "INFLOW_CONCENTRATION": ("INCONCLUSIVE", None, "MISSING_INPUT"),
+        # CCR-006: 120,000,000 + 30,000,000 + 50,000,000 and 50,000,000 + 10,000,000 (= DSCR's sides)
+        "CFADS_ANNUAL": ("OK", 200_000_000, None),
+        "DEBT_SERVICE_ANNUAL": ("OK", 60_000_000, None),
     }
     (dscr,) = [m for m in out.metrics if m.code == "DSCR"]
     assert dscr.period.label == "FY2025-26"
@@ -189,8 +193,11 @@ def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
         # hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22
         # business credits = 0.172401..., rounded up to 4 dp
         "INFLOW_CONCENTRATION": ("PARTIAL", Decimal("0.1725"), None),
+        "CFADS_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),  # CCR-006: no statements
+        "DEBT_SERVICE_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
     }
-    assert len(out.metrics) == 30  # 3 months x 6 + 11 RANGE + 1 FY (W2-SW-10: 26 -> 30)
+    # 3 months x 6 + 11 RANGE + 3 FY (W2-SW-10: 26 -> 30; W2-SW-14, CFADS and debt service: 32)
+    assert len(out.metrics) == 32
 
 
 def test_t_cfa_02c_related_statements_and_document_text_do_not_move_numbers(

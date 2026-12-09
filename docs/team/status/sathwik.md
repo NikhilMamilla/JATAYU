@@ -527,6 +527,34 @@ Risks:
 In progress: none. Blocked: the Fraud read-back (Nikhil), CFADS (CCR-006, Saket).
 Next: the Fraud read-back once Nikhil answers, with his `window_dressing.py` line 119 nit.
 
+### Sathwik, Mon 7 Dec 2026 20:47 IST (plan: W2-SW-14, `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL`, CCR-006)
+Row W2-SW-14 (Nikhil, 7 Dec night: P0, 0.25 day, due Wed 9 Dec 12:00, Structuring needs the numbers). It is not W2-SW-13, which is now scenario B's quarterly GST return (#140). Branch `feat/sathwik-cfads-metrics` cut from #145's head (49a65ce, contracts 1.1.0), because `Metric` refuses an unregistered code. The PR opens only after #145 merges, with one `git pull --no-rebase` of `integration` first.
+
+Built exactly as the final CCR-006 text (f553371), three parts:
+1. Kernel, `kernel/finance/dscr.py` `cfads_and_debt_service`, tests first. It uses the one FY statement `DSCR` picks (the same `_choose`), so CFADS / DEBT_SERVICE equals `DSCR`:
+   - `CFADS_ANNUAL` = PAT + depreciation + finance cost (signed);
+   - `DEBT_SERVICE_ANNUAL` = finance cost + current maturities, where 0 is a true value;
+   - no statements: both INCONCLUSIVE `NO_FINANCIALS` on `DSCR`'s fallback FY; two statements for the FY: both `MISSING_INPUT`; part year: PARTIAL; above the paise cap: INCONCLUSIVE `OVERFLOW`;
+   - missing current maturities: only `DEBT_SERVICE_ANNUAL` `MISSING_INPUT`;
+   - evidence per code: CFADS cites the PAT, depreciation and finance-cost F ids; DEBT_SERVICE cites finance cost and current maturities.
+   - Tests T-CFD-01..06 and P-CFD-01 (CFADS / DS = `DSCR` whenever both are numbers).
+2. Agent: one FY row each (A9), written next to `DSCR`. Golden values on A and C (200,000,000 and 60,000,000; 200,000,000 / 60,000,000 = 3.3333 = `DSCR`) and on B and B-single (both INCONCLUSIVE `NO_FINANCIALS`). Metric counts: A and C 84 to 86, B and B-single 30 to 32. Tests T-CFA-23..25.
+3. Docs: finance design (2.4 and the metric table), cash-flow design, finance STATUS.md, the R-SK-02 handover (section 4), board row W2-SW-14, status block.
+
+A correction of my own, to be confirmed by Nikhil. On #111 I wrote that `dscr.py` makes the value INCONCLUSIVE when a used field has no F evidence id. That is wrong: `DSCR` cites the ids that exist, lists the missing fields, and is INCONCLUSIVE (`MISSING_INPUT`) only when none of its fields has an id. I build the same rule per code: a missing finance-cost id shows on both codes, a missing PAT or depreciation id only on CFADS, and a code is INCONCLUSIVE only when none of its own fields has an id. A stricter rule could make CFADS INCONCLUSIVE while `DSCR` is OK on the same statement, which breaks CFADS / DS = `DSCR`. Generated A and C have every id (#99), so no generated value depends on this.
+
+Then, in this order (Nikhil's order): the Fraud read-back, then W2-SW-13 (B's quarterly GST return, P0, due Mon 14 Dec). Over capacity: I tell Nikhil on the board on Wed morning if one will not make its date.
+
+### Sathwik, Mon 7 Dec 2026 20:59 IST (W2-SW-14 built; the PR waits for #145)
+Row W2-SW-14 (`CFADS_ANNUAL`, `DEBT_SERVICE_ANNUAL`, CCR-006): code, tests and docs done on `feat/sathwik-cfads-metrics` (from #145's head 49a65ce). The PR opens only when #145 merges, after one `git pull --no-rebase` of `integration`.
+- Kernel: `dscr.cfads_and_debt_service`, same statement and FY as `DSCR`. T-CFD-01..06 and P-CFD-01 (200 examples: `DSCR` equals CFADS / DS rounded half-even to 4 dp, computed exactly by hand; DS = 0 exactly when `DSCR` is `ZERO_DENOMINATOR`).
+- Agent: one FY row each, next to `DSCR`. T-CFA-23 A and C: 200,000,000 and 60,000,000 paise, evidence per code, 200,000,000 / 60,000,000 = 3.3333 = `DSCR`. T-CFA-24 B and B-single: both INCONCLUSIVE `NO_FINANCIALS` on `DSCR`'s FY. T-CFA-25: one row each on all four scenarios, a replay writes nothing. Counts: A and C 84 to 86, B and B-single 30 to 32.
+- The agent's status still reads `DSCR` only. The two new codes do not change it: B is already `inconclusive` through `DSCR`.
+- Evidence rule as in my 20:47 correction: cite the ids that exist; INCONCLUSIVE only when none of that code's ids exists. Like `DSCR`, the agent does not report the missing fields anywhere yet.
+- Evidence (in Docker, on this branch): `make check` parts all pass (ruff, format, mypy, 5 of 5 import contracts); `pytest` 2969 passed, 5 xfailed (the same five as at 19:55); `dscr.py` 135 statements, 36 branches and `cash_flow/agent.py` 213 statements, 26 branches, both 100 % line and branch; dry run on A, B, B-single and C seed 1: 0 mismatches.
+- Docs: finance_design.md 2.4a, the metric table and edge rows 37 to 37d; cashflow_design.md; finance STATUS.md; R-SK-02 handover sections 1 and 4 (run counts 89 and 35 = the 87 and 33 measured at W2-SW-10 plus 2; not measured again); board row W2-SW-14.
+Next: the Fraud read-back (branch recut from fresh `integration`), then W2-SW-13.
+
 ### Sathwik, Mon 7 Dec 2026 21:13 IST (plan: Fraud reads `TOTAL_INFLOW_ADJ` back, W2-SW-07 rest, recon 8.6)
 W2-SW-14 is in review (#147, CI green; it waits for #145). Next in Nikhil's order: the Fraud read-back. Branch `feat/sathwik-fraud-reads-inflow-adj`, recut from `integration` c7f6278. Nikhil's conditions (his status file, Mon 7 Dec late evening): withdraw only with an OK metric that answers this run's re-check, never when the bank side is below GST; his `replaced == []` in `test_graph_real_fraud.py` and my T-CFA-22 become "exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH`".
 
