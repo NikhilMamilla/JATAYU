@@ -1,0 +1,55 @@
+W2-RS-03 browser run, 2026-12-07 13:05 UTC, Chrome/158.0.8127.108 (headless), UI http://127.0.0.1:5173, API DEV ONLY demo data (synthetic)
+1 sign in as officer1
+  ok   login page with the synthetic banner (748 ms)
+  ok   footer says API: reachable (201 ms)
+  shot 01-login.png
+  click 'Sign in': clicked
+  ok   case list with CASE-A001 (1579 ms)
+  shot 02-case-list.png
+A: approve works
+  ok   case CASE-A001 open with the decision panel (185 ms)
+  ok   wording 'Approve for sanction' on screen
+  ok   A: Approve for sanction is enabled
+  shot A1-review.png
+  click 'Approve for sanction': clicked
+  ok   A: decision recorded (268 ms)
+  shot A2-approved.png
+  text Decision recorded: Approve for sanction · decision DEC-0001 · Sanction (draft)
+  ok   case list shown again (204 ms)
+B: approve refused (E-DEC-002), reject works
+  ok   case CASE-B001 open with the decision panel (211 ms)
+  ok   B: no Approve for sanction button (a HARD policy rule failed)
+  ok   B: hard-rule text shown
+  ok   B: HARD objection says it can only lead to reject or send back
+  shot B1-blocked.png
+  B approve sent from the same browser through the UI proxy: HTTP 409 {"error":{"code":"E-DEC-002","message":"An open objection blocks approval.","retryable":false,"request_id":"...","details":{"open_objections":"1","open_hard":"1","open_critical":"1"}}}
+  ok   B: server refused APPROVE with 409 E-DEC-002
+  ok   B: screen unchanged after the refused request
+  ok   B: Reject disabled without a reason
+  click 'Reject': clicked
+  ok   B: reject recorded (176 ms)
+  shot B3-rejected.png
+  text Decision recorded: Reject · decision DEC-0002
+  ok   case list shown again (183 ms)
+C: answer, stale refusal (E-DEC-001), missing reason (E-DEC-007), success
+  ok   case CASE-C001 open with the decision panel (195 ms)
+  shot C1-open-objection.png
+  click 'Answer objection': clicked
+  ok   C: answer accepted (the answer box is gone) (230 ms)
+  answer shown on screen: True
+  shot C2-answered.png
+  click 'Approve for sanction': clicked
+  ok   C: stale screen refused with E-DEC-001 (14 ms)
+  ok   C: packet reloaded, changes listed (12 ms)
+  ok   C: the page header line ends with the reloaded 'version 5'
+  shot C3-stale-refused-E-DEC-001.png
+  text The case changed after you opened it. Changed: case version 4 to 5. The latest version is shown above. Review it again before deciding. I have reviewed version 5
+  click 'I have reviewed version 5': clicked
+  click 'Approve for sanction': clicked
+  ok   C: approve without a reason refused with E-DEC-007 (52 ms)
+  shot C4-reason-required-E-DEC-007.png
+  click 'Approve for sanction': clicked
+  ok   C: approve with a reason recorded (169 ms)
+  shot C5-approved.png
+  text Decision recorded: Approve for sanction · decision DEC-0003 · Sanction (draft)
+RESULT: all three flows passed

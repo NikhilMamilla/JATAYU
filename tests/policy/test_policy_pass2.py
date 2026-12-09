@@ -5,7 +5,7 @@ Expected outcomes are worked out by hand from the shipped SYNTHETIC policy v1:
 - POL-AMT-001: proposed amount at most 500,000,000 paise (Rs 5,000,000);
 - POL-TEN-001: proposed tenure at most 60 months;
 - POL-DSCR-001: DSCR_PROFORMA at least 1.25 (HARD, UNKNOWN blocks like FAIL).
-A proposal exists in the run, so the agent runs pass 2: only those three rules, never the 11 of
+A proposal exists in the run, so the agent runs pass 2: only those three rules, never the 12 of
 pass 1.
 """
 
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -131,7 +132,7 @@ def test_t_pag_10_pass_2_judges_only_the_three_proposal_rules_and_keeps_pass_1(
 ) -> None:
     ctx, inp, bundle = _pass1_then_proposal(conn, clock)
     before = _stored(conn, inp.case_id)
-    assert len(before) == 11
+    assert len(before) == 12
     ev = bundle.bank_statements[0].transactions[0].ev_id
     _write_proforma(conn, clock, inp, ev, "1.4315")  # DSCR_PROFORMA 1.4315 is at least 1.25
 
@@ -140,7 +141,7 @@ def test_t_pag_10_pass_2_judges_only_the_three_proposal_rules_and_keeps_pass_1(
     assert out.status is AgentStatus.OK and out.errors == () and out.llm_calls == ()
     assert out.missing == ()  # pass 2 has nothing left to do
     after = _stored(conn, inp.case_id)
-    assert len(after) == 14  # 11 from pass 1 plus the 3 PROPOSAL rules
+    assert len(after) == 15  # 12 from pass 1 plus the 3 PROPOSAL rules
     for rule in PASS2_RULES:
         assert after[rule][0] == "PASS", rule
     assert after["POL-AMT-001"][1] == "200000000"
@@ -244,7 +245,7 @@ def test_t_pag_14_changed_proposal_replaces_one_row_per_rule_and_audits_it(
     second = policy_agent.make_run(_bundle())(ctx, inp)
 
     stored = _stored(conn, inp.case_id)
-    assert len(stored) == 14  # still one row per rule
+    assert len(stored) == 15  # still one row per rule
     assert stored["POL-AMT-001"] == ("PASS", "300000000")  # the latest pass 2 wins
     assert second.findings == ()  # nothing failed this time
     # NOTE: the store audits every re-written policy row, identical or not (it does not compare
@@ -298,9 +299,25 @@ def test_t_pag_17_findings_in_pass_1_match_the_non_pass_results(
     assert {str(f.params["rule_id"]) for f in out.findings} == not_pass
     by_rule = {str(f.params["rule_id"]): f for f in out.findings}
     assert by_rule["POL-RSK-001"].code == "POLICY_HARD_FAIL"
-    assert by_rule["POL-BUR-002"].code == "POLICY_SOFT_FAIL"  # SOFT FAIL (stale bureau report)
+    # POL-BUR-002 passes on A since generator 0.5.0 (the report is 12 days old); the SOFT FAIL
+    # finding for a stale bureau report is pinned by T-PAG-17b below
+    assert "POL-BUR-002" not in by_rule
     assert by_rule["POL-BNC-001"].code == "POLICY_UNKNOWN_FACT"
     assert all(f.agent is AgentName.POLICY for f in out.findings)
     assert len({f.finding_id for f in out.findings}) == len(out.findings)  # distinct ids
     # the findings reached the store through the writer
     assert {f.finding_id for f in ctx.case.findings()} == {f.finding_id for f in out.findings}
+
+
+def test_t_pag_17b_a_stale_bureau_report_gives_a_soft_fail_finding(
+    conn: sqlite3.Connection,
+) -> None:
+    """The stale-bureau case that scenario A used to show by itself (its report was 321 days old,
+    before generator 0.5.0): the same report on a later day. 2026-11-20 to 2027-03-01 is 10 + 31 + 31
+    + 28 + 1 = 101 days, over the 90-day limit of POL-BUR-002 (SOFT)."""
+    late = FakeClock(datetime(2027, 3, 1, 20, 0, 0, tzinfo=UTC))
+    ctx, inp, _ = _setup(conn, late)
+    out = policy_agent.make_run(_bundle())(ctx, inp)
+    assert _stored(conn, inp.case_id)["POL-BUR-002"] == ("FAIL", "101")
+    by_rule = {str(f.params["rule_id"]): f for f in out.findings}
+    assert by_rule["POL-BUR-002"].code == "POLICY_SOFT_FAIL"  # SOFT FAIL (stale bureau report)

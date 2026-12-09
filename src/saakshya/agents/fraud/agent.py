@@ -45,11 +45,21 @@ Detectors (all in ``kernel.recon``, pure):
 Re-check loop (8.6). When a GST window is OUTSIDE with ``BANK_ABOVE_GST`` and the run flagged
 applicant credits (round-trip pairs, a cycle's legs into the applicant, or reported reversals), it
 asks Cash-Flow to re-check inflow excluding them, **only when the flagged set strictly grows**
-over the credits it already asked about. Until R-SW-04 gives Fraud a way to read what Cash-Flow
-applied, "already asked about" is the applicant credits cited by its own OPEN ``ROUND_TRIPPING``,
-``CIRCULAR_TRADING`` and ``REVERSAL_PATTERN`` findings of this run: the message is written before those findings, so a
-replay or a later round that flags nothing new sends nothing. The orchestrator's cap of 2
-re-routes still applies on top.
+over the credits it already asked about: the business credits Cash-Flow's ``TOTAL_INFLOW_ADJ``
+of this run left out, plus the applicant credits cited by its own OPEN ``ROUND_TRIPPING``,
+``CIRCULAR_TRADING`` and ``REVERSAL_PATTERN`` findings of this run (the message is written before
+those findings, so a replay or a later round that flags nothing new sends nothing). The
+orchestrator's cap of 2 re-routes still applies on top.
+
+Read-back (8.6; Nikhil's conditions, 7 Dec). Fraud uses Cash-Flow's ``TOTAL_INFLOW_ADJ`` only when
+it answers this run's re-check: written by Cash-Flow in this run, RANGE, with a value that equals
+the business credits minus the ones it left out, and those are exactly this run's flagged business
+credits. Then, for each OUTSIDE window with ``BANK_ABOVE_GST`` only, the adjusted bank side is the
+window's bank side minus the left-out credits in it. The mismatch is withdrawn (not raised, so the
+store keeps its SUPERSEDED version) only when the metric is OK, the adjusted comparison is WITHIN
+and the adjusted bank side is not below GST. Otherwise it stands with the raw severity and
+``params.adjusted = true``, ``flagged_credits_paise``, ``adjusted_bank_paise`` and
+``adjusted_diff_bp``. ``BANK_TO_GST_RATIO`` stays on the raw credits.
 
 Integrity summary (section 6). Intake's ``HIDDEN_TEXT``, ``TAMPER_METADATA`` and ``BALANCE_BREAK``
 findings are referenced by id in one message to the Challenger, with their evidence ids. They are
@@ -91,6 +101,7 @@ from saakshya.contracts.period import Period
 from saakshya.contracts.ports import CaseReader
 from saakshya.kernel.finance import contract_adapter
 from saakshya.kernel.finance.applicant import ApplicantBank, applicant_bank
+from saakshya.kernel.finance.cashflow import CreditClass
 from saakshya.kernel.finance.numeric import BPS_PER_UNIT, FinanceInputError, Inconclusive
 from saakshya.kernel.finance.numeric import div_round_half_even as _half_even
 from saakshya.kernel.finance.rows import is_credit
@@ -136,6 +147,7 @@ ERROR_CONTRACT: Final = "RECORD_CONTRACT"
 ERROR_WRITE: Final = "STORE_WRITE"
 ERROR_INTERNAL: Final = "AGENT_INTERNAL"
 RECHECK_CODE: Final = "RECHECK_INFLOW_EXCLUDING"
+ADJ_CODE: Final = "TOTAL_INFLOW_ADJ"
 INTEGRITY_CODE: Final = "INTEGRITY_SUMMARY"
 INTEGRITY_CODES: Final = frozenset({"HIDDEN_TEXT", "TAMPER_METADATA", "BALANCE_BREAK"})
 FLAGGING_CODES: Final = frozenset({"ROUND_TRIPPING", "CIRCULAR_TRADING", "REVERSAL_PATTERN"})
@@ -199,6 +211,8 @@ class CaseInputs:
     kyc_packs: tuple[KycPack, ...] = ()
     """For the related-party detector: related persons by party key, promoter and guarantor
     packs by name."""
+    metrics: tuple[Metric, ...] = ()
+    """The run's metrics: Cash-Flow's ``TOTAL_INFLOW_ADJ`` for the read-back (8.6)."""
 
 
 def read_inputs(case: CaseReader) -> CaseInputs:
@@ -215,6 +229,7 @@ def read_inputs(case: CaseReader) -> CaseInputs:
         ),
         findings=case.findings(),
         kyc_packs=packs,
+        metrics=case.metrics(),
     )
 
 
@@ -301,9 +316,54 @@ class _Builder:
         )
 
 
+@dataclass(frozen=True, slots=True)
+class _Applied:
+    """Cash-Flow's ``TOTAL_INFLOW_ADJ`` of this run, checked against the bank rows (8.6)."""
+
+    left_out: frozenset[str]
+    """The business credits it left out: business credits it does not cite."""
+    business: dict[str, int]
+    """Every business credit of the applicant view, ev id to paise."""
+    status: MetricStatus
+
+
+def _applied(inputs: CaseInputs, bank: ApplicantBank, run_no: int) -> _Applied | None:
+    """This run's one valued ``TOTAL_INFLOW_ADJ`` by Cash-Flow, or None when there is none, more
+    than one, or it does not add up with the bank rows (it cites a row that is not a business
+    credit, or its value is not the business total minus what it left out): fail closed."""
+    found = [
+        m
+        for m in inputs.metrics
+        if m.code == ADJ_CODE
+        and m.agent == AgentName.CASH_FLOW
+        and m.run_no == run_no
+        and m.period.kind == "RANGE"
+    ]
+    if len(found) != 1 or not isinstance(found[0].value, int):
+        return None
+    (metric,) = found
+    business = {
+        t.ev_id: t.amount_paise
+        for t in bank.txns
+        if is_credit(t) and bank.classes.get(t.ev_id) is CreditClass.BUSINESS
+    }
+    cited = set(metric.input_ev_ids) - set(bank.doc_ev_ids)
+    if not cited <= business.keys():
+        return None
+    left_out = frozenset(business.keys() - cited)
+    if metric.value != sum(business.values()) - sum(business[e] for e in left_out):
+        return None
+    return _Applied(left_out, business, metric.status)
+
+
 def _gst_findings(
-    b: _Builder, result: GstBankResult, flagged: frozenset[str], cfg: FraudConfig
+    b: _Builder,
+    result: GstBankResult,
+    flagged: frozenset[str],
+    cfg: FraudConfig,
+    answer: _Applied | None = None,
 ) -> None:
+    """``answer``: Cash-Flow's metric when it answers this run's re-check (8.6 read-back)."""
     for window in result.windows:
         comparison = window.comparison
         gst, bank = window.gst.paise, window.bank_paise
@@ -319,6 +379,38 @@ def _gst_findings(
                 round_trip_on_same_credits=not flagged.isdisjoint(window.bank_ev_ids),
             )
             assert severity is not None
+            params: dict[str, FindingParamValue] = {
+                "period_label": label,
+                "gst_paise": gst,
+                "bank_paise": bank,
+                "ratio_bp": comparison.diff_bp,
+                "diff_bp": comparison.diff_bp,
+                "tolerance_bp": cfg.tolerance_bp,
+                "direction": comparison.direction.value,
+                "adjusted": False,
+            }
+            if answer is not None and comparison.direction is Direction.BANK_ABOVE_GST:
+                in_window = answer.left_out.intersection(window.bank_ev_ids)
+                left_out = sum(answer.business[e] for e in in_window)
+                after = gst_bank.compare(
+                    gst,
+                    bank - left_out,
+                    tolerance_bp=cfg.tolerance_bp,
+                    band_bp=cfg.unit_anomaly_band_bp,
+                )
+                if (
+                    answer.status is MetricStatus.OK
+                    and after.status is ReconStatus.WITHIN
+                    and bank - left_out >= gst
+                ):
+                    continue  # the flagged credits explain the gap: withdrawn (SUPERSEDED)
+                params.update(
+                    adjusted=True,
+                    flagged_credits_paise=left_out,
+                    adjusted_bank_paise=bank - left_out,
+                )
+                if isinstance(after.diff_bp, int):  # both sides 0 after the adjustment: no gap
+                    params["adjusted_diff_bp"] = after.diff_bp
             b.add(
                 "GST_BANK_MISMATCH",
                 label,
@@ -326,16 +418,7 @@ def _gst_findings(
                 FactBasis.RISK_INDICATOR,
                 f"GST against bank for {label}: {comparison.diff_bp} bp apart, "
                 f"tolerance {cfg.tolerance_bp} bp ({comparison.direction.value}).",
-                {
-                    "period_label": label,
-                    "gst_paise": gst,
-                    "bank_paise": bank,
-                    "ratio_bp": comparison.diff_bp,
-                    "diff_bp": comparison.diff_bp,
-                    "tolerance_bp": cfg.tolerance_bp,
-                    "direction": comparison.direction.value,
-                    "adjusted": False,
-                },
+                params,
                 ev_ids,
             )
         elif comparison.status is ReconStatus.UNIT_ANOMALY:
@@ -564,6 +647,7 @@ def _recheck_message(
     case_id: str,
     run_no: int,
     run_id: str,
+    applied: frozenset[str] = frozenset(),
 ) -> AgentMessage | None:
     if result is None or bank is None or not flagged:
         return None
@@ -585,7 +669,7 @@ def _recheck_message(
         and f.code in FLAGGING_CODES
         for e in f.ev_ids
         if e in credits
-    }
+    } | applied
     if not (flagged > asked):  # only a strictly larger set is a new request
         return None
     ids = tuple(sorted(flagged))
@@ -712,13 +796,28 @@ def plan(
         _reversal_findings(builder, reversals)
         ratio = _ratio_metric(bank, recon, case_id, run_no)
     flagged = _flagged_credits(bank, trips, cycles, reversals)
+    applied = _applied(inputs, bank, run_no) if bank is not None else None
+    answer = (
+        applied
+        if applied is not None and flagged and applied.left_out == flagged & applied.business.keys()
+        else None
+    )
     if recon is not None:
-        _gst_findings(builder, recon, flagged, cfg)
+        _gst_findings(builder, recon, flagged, cfg, answer)
 
     messages = tuple(
         m
         for m in (
-            _recheck_message(inputs, recon, flagged, bank, case_id, run_no, run_id),
+            _recheck_message(
+                inputs,
+                recon,
+                flagged,
+                bank,
+                case_id,
+                run_no,
+                run_id,
+                applied.left_out if applied is not None else frozenset(),
+            ),
             _integrity_message(inputs, case_id, run_no, run_id),
         )
         if m is not None

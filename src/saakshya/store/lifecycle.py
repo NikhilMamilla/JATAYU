@@ -219,6 +219,7 @@ _LIVE_RUN_STATUSES: dict[str, tuple[CaseStatus, ...]] = {
     "begin_run": (CaseStatus.QUEUED, CaseStatus.RUNNING),
     "reach_human_gate": (CaseStatus.RUNNING,),
     "fail_run": (CaseStatus.RUNNING,),
+    "stop_for_documents": (CaseStatus.RUNNING,),
 }
 
 
@@ -346,6 +347,51 @@ def reach_human_gate(
             actor_kind=ActorKind.SYSTEM,
             case_id=case_id,
             run_no=run_no,
+            request_id=request_id,
+            at=at,
+        )
+    return record
+
+
+def stop_for_documents(
+    conn: sqlite3.Connection, clock: Clock, case_id: CaseId, run_no: int, *, request_id: str
+) -> CaseRecord:
+    """The graph's other clean ending (R-HK-07): Intake says a required document is missing, so
+    the run stops before any analysis, the run is `SUCCEEDED` (it did what it could; it did not
+    fail) and the case goes to `NEEDS_DOCS`, from where a new run may start once the document is
+    uploaded (`RUN_STARTABLE`). Never `AWAITING_APPROVAL`: a case with a missing required
+    document has nothing to approve. Same guard as `reach_human_gate`: `StaleRunError`, no write,
+    unless the case is `RUNNING` at exactly this `run_no` and the run row is still `RUNNING`.
+    The audit event is `RUN_COMPLETED` with `subject_ref` `NEEDS_DOCS` (no new action: the
+    audit action list is a contract)."""
+    at = clock.now()
+    with db.transaction(conn):
+        case = cases.get_case(conn, case_id)
+        if case is None:
+            raise ValueError(f"no such case: {case_id!r}")
+        _guard_live_run("stop_for_documents", case, run_no)
+        run = cases.get_run(conn, case_id, run_no)
+        if run is None or run.status != "RUNNING":
+            raise StaleRunError(
+                f"stop_for_documents refused for case {case_id!r} run {run_no}: run status is "
+                f"{run.status if run is not None else 'MISSING'!r}",
+                case_id=case_id,
+                run_no=run_no,
+                status=case.status,
+            )
+        cases.update_run_status(
+            conn, case_id=case_id, run_no=run_no, status="SUCCEEDED", at=at, finished=True
+        )
+        record = cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.NEEDS_DOCS, current_run_no=run_no, at=at
+        )
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.RUN_COMPLETED,
+            actor_kind=ActorKind.SYSTEM,
+            case_id=case_id,
+            run_no=run_no,
+            subject_ref="NEEDS_DOCS",
             request_id=request_id,
             at=at,
         )

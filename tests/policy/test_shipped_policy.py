@@ -24,6 +24,7 @@ GOOD_FACTS: dict[str, object] = {
     "BUREAU_AGE_DAYS": 20,
     "CASH_DEPOSIT_SHARE": Decimal("0.10"),
     "INFLOW_CONCENTRATION": Decimal("0.20"),
+    "FRAUD_CRITICAL_COUNT": 0,
 }
 
 PROPOSAL_OK: dict[str, object] = {
@@ -38,7 +39,7 @@ def test_t_pol_70_shipped_policy_loads_and_is_synthetic(shipped: PolicyBundle) -
     assert shipped.policy_id == "SYN-LENDING-POLICY"
     kinds = {r.kind for r in shipped.rules}
     assert kinds == {RuleKind.HARD, RuleKind.SOFT}
-    assert len(shipped.rules) == 14
+    assert len(shipped.rules) == 15  # 14 plus POL-FRD-001 (W2-SK-12)
 
 
 def test_t_pol_71_every_hard_rule_fails_closed(shipped: PolicyBundle) -> None:
@@ -81,6 +82,7 @@ def test_t_pol_74_empty_facts_block_on_every_hard_rule(shipped: PolicyBundle) ->
         ("UDYAM_VALID", False, "POL-UDY-001"),
         ("SECTOR_CODE", "GAMBLING", "POL-SEC-001"),
         ("BUSINESS_AGE_MONTHS", 23, "POL-VIN-001"),
+        ("FRAUD_CRITICAL_COUNT", 1, "POL-FRD-001"),
     ],
 )
 def test_t_pol_75_each_hard_limit_blocks_at_the_boundary(
