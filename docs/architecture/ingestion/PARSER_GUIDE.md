@@ -1,6 +1,6 @@
 # How to add a document parser and a renderer (R-HK-03)
 
-Owner: Hansika. Written Mon 7 Dec 2026 against `integration` plus the open W2-HK-06 PR (the child runner is #85).
+Owner: Hansika. Written Mon 7 Dec 2026, brought up to date Wed 9 Dec 2026 against `integration` at e007086 (the evidence builder, the ingestion service and the real Intake agent are merged in #131; the child runner is #85; the scanner is #152).
 Readers: Sathwik (GST-3B and financial statements, W3-SW-01) and Rishith (KYC, Udyam, bureau and loan application, W3-RS-07).
 The one worked example is the bank statement parser. Everything named here exists and is tested; what does not exist
 yet is marked PLANNED. All data is synthetic. The claim is always "synthetic layouts we render ourselves", never a real
@@ -23,6 +23,26 @@ service           ingestion/service.py                documents       -> ports (
 Two processes. The **child** (`python -m saakshya.ingestion.child.worker`) is limited in time (120 s) and memory (2 GiB),
 gets a minimal environment, and is the only place a PDF library is imported. The **parent** never imports one (a test
 checks this in a fresh interpreter) and re-validates everything the child returns, because the child parses hostile input.
+
+## 1a. The one parser interface (names, inputs, outputs, errors), as the code is today
+
+Every document type follows the same shape. These are the real names for the bank statement; a new type replaces `bank`
+with its own name and keeps the shape.
+
+| Piece | Signature | Returns | Errors |
+|---|---|---|---|
+| `parsers/bank/extract.py` | `extract_pages(data: bytes, *, max_pages: int) -> tuple[PageWords, ...]` | words with integer positions | only `ExtractionError` (no message) |
+| `parsers/bank/parse.py` | `parse_bank_statement(data: bytes, profile: BankLayoutProfile \| None = None, *, max_pages: int = 300) -> BankParseResult` | `BankParseResult(statement: ParsedBankStatement \| None, failure: ParseFailure \| None)`: exactly one is set | never raises (only `MemoryError` passes, the child reports `E-ING-002`); a failure is a catalogue `code` plus a fixed `detail` |
+| `child/tasks.py` | `ingest_bank(data: bytes, params: Mapping[str, Any]) -> bytes` (JSON of `BankIngestReport(check, parse)`) | `check` is the file and structure check (`FileCheckReport`); `parse` is `BankParseReport` and is `None` if the file did not pass | the parent turns a timeout, crash or bad answer into `E-ING-001`, `-002` or `-003` |
+| `ingestion/bank_evidence.py` | `to_bank_statement(report: StatementReport, identity: StatementIdentity) -> BankConversion` | `BankConversion(statement, evidence, row_ev_ids, page_ev_ids, error_code, detail)` | never raises: a refusal is `E-ING-010` and a fixed string |
+| `ingestion/service.py` | `IngestionService(readers=, originals=, writers=, contexts=, limits=, runner=).ingest_case(case_id, run_no) -> IngestionReport` | one `DocumentProfile` per document, issues for Intake, `signals=()` today | a failed document is a profile with a status and a code, never a raise; a failure of the store is raised and nothing is checkpointed |
+
+What the child sends back is only what `child/results.py` allows (`StatementReport`, `RowReport`, `BreakReport`, `IssueReport`:
+integers, enums, dates, catalogue codes). What the parent writes through the ports is, in this order: evidence rows,
+the contract model (`write_bank_statement`), the document profile, and only then `mark_document_done` (the checkpoint).
+Error codes you may use are the ones in `ERROR_CATALOGUE`: `E-ING-004` unsupported layout, `E-ING-006` too many rows,
+`E-ING-007` other currency, `E-ING-008` ambiguous value, `E-ING-009` conflicting values, `E-ING-010` value fails its contract
+rule, `E-UPL-003` needs a password. A new code needs a contract change (Nikhil).
 
 ## 2. What you add for a new type, step by step
 
@@ -124,12 +144,24 @@ filters), `fakes.py` (in-memory `IngestionWriter`, `OriginalFileStore`, a runner
 
 ## 7. What exists today, and what does not
 
-Exists: the bank statement path end to end (renderer, extraction, normalisation, balance check, one named profile and the
-generic fallback, child runner, conversion, service, the real Intake agent), measured on 3 layouts (spike S4 corpus, 2,847 rows,
-0 wrong rows) and the scenario documents A, B, C. Does **not** exist (PLANNED): any other type's parser, the hidden-text and tamper
-scanner (W3-HK-01; `signals` is always empty), OCR (W4-HK-01), the classifier (W3-HK-03), the upload service (W3-HK-02), and the
-real wiring of `ctx.ingest` and the store-side `IngestionWriter` (Nikhil, R-HK-01). Until those land, test through
-`tests/ingestion/fakes.py`.
+What the service does for each document type TODAY (read from `ingestion/service.py::_ingest_document`):
+
+| Document type | What happens | Profile status and code |
+|---|---|---|
+| `BANK_STATEMENT` | original read by hash, `ingest_bank` in a limited child, conversion, rows written, checkpoint last | `PARSED`, or `PARTIAL` if a value was refused; `FAILED` with the parser's code; `REJECTED` with the file-check code; `NEEDS_PASSWORD` with `E-UPL-003` for an encrypted file; `FAILED` `E-ING-010` if the slot did not say who holds the account |
+| every other type (`GST_RETURN_1`, `GST_RETURN_3B`, `ITR`, `FINANCIAL_STATEMENTS`, `KYC`, `UDYAM`, `BUREAU_REPORT`, `LOAN_APPLICATION`, `UNKNOWN`) | not parsed yet: nothing is read | `FAILED` with `E-ING-004` and an `EXTRACTION_FAILED` issue; never an invented result |
+
+Exists and merged: the bank statement path end to end (renderer, extraction, normalisation, balance check, one named profile
+and the generic fallback, child runner (#85), conversion, service, the real Intake agent: all in #131), measured on 3 layouts (spike S4
+corpus, 2,847 rows, 0 wrong rows) and the scenario documents A, B, C; and the hidden-text and tamper scanner as a library and a
+child task (#152, `scan_document`). Does **not** exist (PLANNED): any other type's parser; the scanner's result written through the
+service (`IngestionReport.signals` is always `()` until that follow-up, W3-HK-01); OCR (W4-HK-01); the classifier (W3-HK-03); the
+upload service (W3-HK-02, built but not merged); the real wiring of `ctx.ingest` and the store-side `IngestionWriter` (Nikhil,
+R-HK-01). Until those land, test through `tests/ingestion/fakes.py`.
+
+Known limits, as they are: every document and every number is synthetic and rendered by the same author as the parser, so a
+result says "works on our synthetic layouts", never "works on a real bank's"; there is no verdict on text over an image
+background (contrast is not measured there); the scanner's signals do not reach Intake yet.
 
 ## 8. Run it
 
