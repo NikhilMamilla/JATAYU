@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Iterator
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
@@ -298,9 +299,25 @@ def test_t_pag_17_findings_in_pass_1_match_the_non_pass_results(
     assert {str(f.params["rule_id"]) for f in out.findings} == not_pass
     by_rule = {str(f.params["rule_id"]): f for f in out.findings}
     assert by_rule["POL-RSK-001"].code == "POLICY_HARD_FAIL"
-    assert by_rule["POL-BUR-002"].code == "POLICY_SOFT_FAIL"  # SOFT FAIL (stale bureau report)
+    # POL-BUR-002 passes on A since generator 0.5.0 (the report is 12 days old); the SOFT FAIL
+    # finding for a stale bureau report is pinned by T-PAG-17b below
+    assert "POL-BUR-002" not in by_rule
     assert by_rule["POL-BNC-001"].code == "POLICY_UNKNOWN_FACT"
     assert all(f.agent is AgentName.POLICY for f in out.findings)
     assert len({f.finding_id for f in out.findings}) == len(out.findings)  # distinct ids
     # the findings reached the store through the writer
     assert {f.finding_id for f in ctx.case.findings()} == {f.finding_id for f in out.findings}
+
+
+def test_t_pag_17b_a_stale_bureau_report_gives_a_soft_fail_finding(
+    conn: sqlite3.Connection,
+) -> None:
+    """The stale-bureau case that scenario A used to show by itself (its report was 321 days old,
+    before generator 0.5.0): the same report on a later day. 2026-11-20 to 2027-03-01 is 10 + 31 + 31
+    + 28 + 1 = 101 days, over the 90-day limit of POL-BUR-002 (SOFT)."""
+    late = FakeClock(datetime(2027, 3, 1, 20, 0, 0, tzinfo=UTC))
+    ctx, inp, _ = _setup(conn, late)
+    out = policy_agent.make_run(_bundle())(ctx, inp)
+    assert _stored(conn, inp.case_id)["POL-BUR-002"] == ("FAIL", "101")
+    by_rule = {str(f.params["rule_id"]): f for f in out.findings}
+    assert by_rule["POL-BUR-002"].code == "POLICY_SOFT_FAIL"  # SOFT FAIL (stale bureau report)

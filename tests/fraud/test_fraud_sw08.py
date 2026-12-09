@@ -160,8 +160,8 @@ def _reversal_rows() -> list[Transaction]:
         )
     ):
         rows.append(_row(10 + 2 * k, credit, "CR", LAKH, "ACME BUYERS"))
-        # the debit names no party: a reversal to the same named party would also pair as a
-        # round-trip (W2-SW-05 rule); this test checks the reversal pattern alone
+        # the debit names no party. Since R-SW-11(b) (Tue 8 Dec 2026) a reversal to the same
+        # named party no longer pairs as a round-trip either: T-FRA-52 covers that case
         rows.append(_row(11 + 2 * k, debit, "DR", LAKH, None, text="REV NEFT CR"))
     return rows
 

@@ -30,6 +30,7 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from saakshya.agents.challenger.agent import make_run as make_challenger_run
 from saakshya.agents.credit_risk import agent as credit_risk_agent
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
 from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
@@ -126,6 +127,10 @@ def _resolve(
         return agents[agent]
     if agent == AgentName.POLICY and policy_bundle is not None:
         return make_policy_run(policy_bundle)
+    if agent == AgentName.CHALLENGER and policy_bundle is not None:
+        # The checklist needs the bundle (limits, near-limit share). Its agent statuses come from
+        # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
+        return make_challenger_run(policy_bundle)
     resolved = registry.resolve(agent)
     if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
         return _credit_risk_run()
