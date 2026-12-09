@@ -81,11 +81,6 @@ def test_int_22_a_case_with_no_applicant_statement_gets_a_high_doc_missing_findi
     assert finding.severity.value == "HIGH" and finding.basis.value == "MISSING"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R-HK-07: the graph does not route a case with a HIGH MISSING Intake finding to NEEDS_DOCS, "
-    "so it still reaches AWAITING_APPROVAL (orchestrator, Nikhil)",
-)
 def test_int_23_a_case_with_no_applicant_statement_never_reaches_awaiting_approval(
     conn: sqlite3.Connection,
 ) -> None:

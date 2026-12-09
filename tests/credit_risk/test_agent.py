@@ -355,9 +355,18 @@ def test_t_cr_23_kyc_pan_mismatch_caps_at_e_and_cites_both_documents() -> None:
 def test_t_cr_24_missing_application_evidence_makes_kyc_match_inconclusive() -> None:
     bundle, _label = build_scenario_a(1)
     case_id, reader = _scenario_reader(build_scenario_a)
-    reader = replace(
-        reader, applications=tuple(bundle.loan_applications)
-    )  # as generated: no field evidence
+    # Built explicitly since W2-SW-12 (the generator now cites the application's identity fields):
+    # the generated application with its name, PAN, GSTIN and commencement evidence removed.
+    identity = {"applicant_name", "pan", "gstin", "date_of_commencement"}
+    no_evidence = tuple(
+        app.model_copy(
+            update={
+                "field_ev_ids": {k: v for k, v in app.field_ev_ids.items() if k not in identity}
+            }
+        )
+        for app in bundle.loan_applications
+    )
+    reader = replace(reader, applications=no_evidence)
     out, writer = _run(case_id, reader)
     kyc = _metric(writer, "KYC_MATCH")
     assert kyc.value is None and kyc.status.value == "INCONCLUSIVE"  # type: ignore[attr-defined]
@@ -366,11 +375,17 @@ def test_t_cr_24_missing_application_evidence_makes_kyc_match_inconclusive() -> 
     assert "NO_EVIDENCE:KYC_MATCH:NAME:APPLICATION" in out.missing
 
 
-def test_t_cr_25_generated_udyam_number_fails_the_format_check() -> None:
-    """The generator's `UDYAM-SYN-0001` is not the portal format: reported, never repaired."""
+def test_t_cr_25_udyam_number_not_in_the_portal_format_fails_the_format_check() -> None:
+    """A number not in the portal format (`UDYAM-SYN-0001`, what the generator wrote before
+    W2-SW-12) is reported, never repaired. Passed explicitly: the generator now writes the
+    portal format."""
     bundle, _label = build_scenario_a(1)
     case_id, reader = _scenario_reader(build_scenario_a)
-    reader = replace(reader, udyam=tuple(bundle.udyam_records))
+    invalid = tuple(
+        record.model_copy(update={"registration_number": "UDYAM-SYN-0001"})
+        for record in bundle.udyam_records
+    )
+    reader = replace(reader, udyam=invalid)
     _, writer = _run(case_id, reader)
     (finding,) = [f for f in writer.findings if f.code == "UDYAM_INVALID"]
     assert finding.params == {"failed_check": "FORMAT"}
@@ -379,6 +394,12 @@ def test_t_cr_25_generated_udyam_number_fails_the_format_check() -> None:
 
 def test_t_cr_26_stale_bureau_report_is_reported_with_its_age() -> None:
     case_id, reader = _scenario_reader(build_scenario_a)
+    # Scenario A's own report is fresh since generator 0.5.0 (dated 2026-11-20, 18 days old on the
+    # fixed test clock's day), so no stale finding. The stale case this test pinned (A's report was
+    # dated 2026-01-15) is now built here, from the same report with its old date.
+    assert "BUREAU_STALE" not in _codes(_run(case_id, reader)[1])
+    (fresh,) = reader.bureau
+    reader = replace(reader, bureau=(fresh.model_copy(update={"report_date": date(2026, 1, 15)}),))
     _, writer = _run(case_id, reader)
     (finding,) = [f for f in writer.findings if f.code == "BUREAU_STALE"]
     (bureau,) = reader.bureau

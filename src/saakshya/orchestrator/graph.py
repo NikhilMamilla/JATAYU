@@ -30,6 +30,10 @@ from typing import Any, cast
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 
+from saakshya.agents.challenger.agent import make_run as make_challenger_run
+from saakshya.agents.credit_risk import agent as credit_risk_agent
+from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
+from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
@@ -38,7 +42,8 @@ from saakshya.contracts.state import CaseState
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
 from saakshya.kernel.policy.schema import PolicyStage
-from saakshya.orchestrator import guarded, loop, registry
+from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
+from saakshya.orchestrator import guarded, loop, registry, scorecard_wiring
 from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
@@ -92,6 +97,12 @@ agent, and every node after it runs again (decision 47 a2: a re-route re-runs Cr
 Policy and Structuring)."""
 NODE_RUN_FAILED = "run_failed"
 NODE_HUMAN_GATE = "human_gate"
+NODE_NEEDS_DOCS = "needs_docs"
+MISSING_DOCUMENT_CODES: frozenset[str] = frozenset({"APPLICANT_BANK_STATEMENT"})
+"""The codes in Intake's `missing` that mean a REQUIRED document type is not there (R-HK-07;
+ingestion.md: if a required document type is missing, the case goes to `NEEDS_DOCS`). Codes,
+never text. Other gaps (`DOCUMENT_NOT_READ:<id>`, `INGESTION_NOT_WIRED`, `UNHANDLED_ISSUE:...`)
+stay visible to the officer and do not stop the run."""
 
 _DEFAULT_AGENT_TIMEOUT_S = 30
 """Fallback when `config/app.yaml`'s `agents_timeout_s` has no entry for an agent (it is
@@ -109,12 +120,21 @@ def _resolve(
     agent: AgentName, policy_bundle: PolicyBundle | None, agents: Mapping[AgentName, AgentFn] | None
 ) -> AgentFn:
     """A caller's override first (scripted agents in tests), then the real Policy agent when a
-    bundle is wired, then the registry."""
+    bundle is wired, then the registry. For Credit Risk the registry is still asked first (so a
+    hook on `registry.resolve`, such as the kill-9 tests' kill point, still fires); only its
+    default `run` is swapped for the agent with the pinned scorecard (decision j)."""
     if agents is not None and agent in agents:
         return agents[agent]
     if agent == AgentName.POLICY and policy_bundle is not None:
         return make_policy_run(policy_bundle)
-    return registry.resolve(agent)
+    if agent == AgentName.CHALLENGER and policy_bundle is not None:
+        # The checklist needs the bundle (limits, near-limit share). Its agent statuses come from
+        # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
+        return make_challenger_run(policy_bundle)
+    resolved = registry.resolve(agent)
+    if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
+        return _credit_risk_run()
+    return resolved
 
 
 def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
@@ -136,6 +156,18 @@ def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
 
 def _node_timeout_s(agent: AgentName, agents_timeout_s: dict[str, int]) -> int:
     return agents_timeout_s.get(agent.value, _DEFAULT_AGENT_TIMEOUT_S)
+
+
+def _credit_risk_run() -> AgentFn:
+    """The Credit-Risk agent with the pinned scorecard (decision j, DECISIONS_LOG 47; registered
+    by its owner, Rishith, decision D-8). `start_and_run` already refused to start on a bad
+    scorecard; if the file still cannot be loaded here, the agent fails closed (FAILED,
+    `SCORECARD_INVALID`, nothing written) instead of the node raising."""
+    try:
+        active = scorecard_wiring.load_scorecard()
+    except (ScorecardInvalid, ScorecardHashMismatch):
+        return make_credit_risk_run_from_text("", pinned_hash=SCORECARD_V1_HASH)
+    return make_credit_risk_run_from_text(active.text, pinned_hash=SCORECARD_V1_HASH)
 
 
 def _make_agent_node(
@@ -252,6 +284,32 @@ def _human_gate_node(
     return _node
 
 
+def _needs_docs_node(
+    conn: sqlite3.Connection, clock: Clock, *, case_id: str, run_no: int, correlation_id: str
+) -> Callable[[GraphState], dict[str, Any]]:
+    def _node(state: GraphState) -> dict[str, Any]:
+        del state
+        lifecycle.stop_for_documents(conn, clock, case_id, run_no, request_id=correlation_id)
+        return {"terminal_node": NODE_NEEDS_DOCS}
+
+    return _node
+
+
+def _route_after_intake(next_node: str) -> Callable[[GraphState], str]:
+    """Typed state only: a failure first (a failed run's `missing` never routes), then a missing
+    required document type, else the next agent."""
+
+    def _route(state: GraphState) -> str:
+        if state.get("failed_agent"):
+            return NODE_RUN_FAILED
+        intake = state.get("agent_status", {}).get(AgentName.INTAKE.value)
+        if intake is not None and MISSING_DOCUMENT_CODES.intersection(intake["missing"]):
+            return NODE_NEEDS_DOCS
+        return next_node
+
+    return _route
+
+
 def _route_after_fraud(next_node: str) -> Callable[[GraphState], str]:
     """Typed state only: a failure, else a pending recheck while re-routes are left."""
 
@@ -333,8 +391,26 @@ def build_graph(
         ),
     )  # type: ignore[call-overload]
 
+    builder.add_node(
+        NODE_NEEDS_DOCS,
+        _needs_docs_node(
+            conn, clock, case_id=case_id, run_no=run_no, correlation_id=correlation_id
+        ),
+    )  # type: ignore[call-overload]
+
     builder.add_edge(START, NODES[0].name)
     for current, nxt in itertools.pairwise(NODES):
+        if current.agent == AgentName.INTAKE:
+            builder.add_conditional_edges(
+                current.name,
+                _route_after_intake(nxt.name),
+                {
+                    nxt.name: nxt.name,
+                    NODE_NEEDS_DOCS: NODE_NEEDS_DOCS,
+                    NODE_RUN_FAILED: NODE_RUN_FAILED,
+                },
+            )
+            continue
         if current.name == NODE_FRAUD:
             builder.add_conditional_edges(
                 current.name,
@@ -374,6 +450,7 @@ def build_graph(
     )
     builder.add_edge(NODE_RUN_FAILED, END)
     builder.add_edge(NODE_HUMAN_GATE, END)
+    builder.add_edge(NODE_NEEDS_DOCS, END)
     return builder.compile()
 
 

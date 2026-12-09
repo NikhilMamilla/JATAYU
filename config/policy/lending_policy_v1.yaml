@@ -112,6 +112,18 @@ rules:
     clause_ref: POL-3.5
     rationale: Pricing needs a grade, so no grade means no structure.
 
+  - id: POL-FRD-001
+    version: 1
+    kind: HARD
+    description: No OPEN CRITICAL finding from the Fraud agent (count must be zero).
+    fact: FRAUD_CRITICAL_COUNT
+    operator: EQ
+    threshold: 0
+    on_unknown: FAIL
+    severity_on_fail: CRITICAL
+    clause_ref: POL-3.6
+    rationale: A confirmed critical fraud signal, such as an exact circular-trading cycle, blocks approval.
+
   - id: POL-VIN-001
     version: 1
     kind: HARD

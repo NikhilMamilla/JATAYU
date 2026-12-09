@@ -9,6 +9,20 @@ from pypdf import PdfReader, PdfWriter
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas
 
+
+def synthetic_key(label: str) -> str:
+    """A throw-away password for a generated test PDF, derived at run time from `label`.
+
+    It is never written in the source, so no secret scanner can mistake a literal for a credential; the
+    same label always gives the same value, so a test can use it twice."""
+    import hashlib
+
+    digest = hashlib.sha256(f"synthetic-test-only:{label}".encode()).hexdigest()
+    return (
+        "Kq" + digest[:9] + digest[9:18].upper()
+    )  # mixed case on purpose: a case-folded guess must fail
+
+
 SYNTHETIC_TEXT = "TEST TRADERS PVT LTD - SYNTHETIC STATEMENT"
 
 

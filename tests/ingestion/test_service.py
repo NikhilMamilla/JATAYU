@@ -9,7 +9,7 @@ from synthetic.renderers import bank_statement as bs
 from synthetic.renderers.bank_statement import Variant, render_bank_statement
 from synthetic.scenarios.circular import build_scenario_b
 from synthetic.scenarios.clean import build_scenario_a
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.fakes import (
     FakeContexts,
     FakeOriginals,
@@ -28,6 +28,7 @@ from saakshya.ingestion.service import IngestionService, StatementContext
 pytestmark = pytest.mark.unit
 
 CASE = "SYN-CASE-SVC-0001"
+TEST_ONLY_FILE_KEY = synthetic_key("service")
 A = build_scenario_a(1)[0].bank_statements[0]
 
 
@@ -181,7 +182,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
 
 
 def test_svc_05_an_encrypted_statement_needs_a_password_and_nothing_is_guessed() -> None:
-    rig = Rig([bank("DOC-A-ENC", make_pdf(encrypt_password="synthetic-pw"))])
+    rig = Rig([bank("DOC-A-ENC", make_pdf(encrypt_password=TEST_ONLY_FILE_KEY))])
     report = rig.run()
     (profile,) = report.documents
     assert (profile.parse_status, profile.error_code) == ("NEEDS_PASSWORD", "E-UPL-003")
