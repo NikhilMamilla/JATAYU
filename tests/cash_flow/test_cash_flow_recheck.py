@@ -86,7 +86,7 @@ def _adjusted(metrics: tuple[Metric, ...]) -> list[Metric]:
 def test_t_cfa_18_total_inflow_adj_equals_the_hand_value() -> None:
     inputs = _a()
     first = agent.plan(inputs, "CASE-X", 1)
-    assert _adjusted(first.metrics) == [] and len(first.metrics) == 84  # first pass: unchanged
+    assert _adjusted(first.metrics) == [] and len(first.metrics) == 86  # first pass (W2-SW-14: +2)
     ids = _ev(inputs, 0, 2)
     recheck = agent.read_recheck(_refs("MSG-1", (*ids, ids[0])))  # a duplicate is ignored
     built = agent.plan(inputs, "CASE-X", 1, recheck=recheck)

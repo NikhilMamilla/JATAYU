@@ -18,6 +18,8 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 | `BOUNCE_COUNT` | Cash-Flow | COUNT, int | RANGE, exactly 1 (A9); period = **the last 6 full months** (A: 2025-10-01..2026-03-31) | OK / PARTIAL (3 of 6 months) | `POL-BNC-001`, `CLAIM_BOUNCES` |
 | `MONTHS_COVERED` | Cash-Flow | MONTHS, int | RANGE, exactly 1 (A9) | OK / OK | `CHK_MISSING_MONTHS` |
 | `DSCR` | Cash-Flow | RATIO, Decimal 4 dp | **FY**, exactly 1 (A9) | OK 3.3333 / INCONCLUSIVE `NO_FINANCIALS` | `CLAIM_DSCR`; scorecard. Never `DSCR_BANK_PROXY` |
+| `CFADS_ANNUAL` | Cash-Flow | PAISE, int (signed) | **FY**, exactly 1, `DSCR`'s FY (since 7 Dec 2026, W2-SW-14, CCR-006) | OK 200,000,000 / INCONCLUSIVE `NO_FINANCIALS` | Structuring: `DSCR_EMI_CAPACITY`'s CFADS (section 4) |
+| `DEBT_SERVICE_ANNUAL` | Cash-Flow | PAISE, int | **FY**, exactly 1, `DSCR`'s FY (since 7 Dec 2026, W2-SW-14, CCR-006) | OK 60,000,000 / INCONCLUSIVE `NO_FINANCIALS` | Structuring: existing debt service (section 4). 0 is a true value (no debt), not missing |
 | `DSCR_BANK_PROXY` | Cash-Flow | RATIO | RANGE, 1 | INCONCLUSIVE `ZERO_DENOMINATOR` (no EMI) on all four | Nothing in policy. It is a proxy under its own code |
 | `EMI_OUTFLOW` | Cash-Flow | PAISE, int | RANGE 1, **plus 1 per MONTH** | OK / PARTIAL; value 0 on all four | Context only; see section 4 |
 | `TOTAL_INFLOW`, `TOTAL_OUTFLOW`, `NET_INFLOW` | Cash-Flow | PAISE, int | RANGE 1, **plus 1 per MONTH** | OK / PARTIAL | `TOTAL_INFLOW` is all credits, not turnover |
@@ -27,7 +29,7 @@ Reading rule for every consumer: select by **code and period kind**, never by co
 | `INFLOW_CONCENTRATION` | Cash-Flow | RATIO, Decimal 4 dp (rounded up) | RANGE, exactly 1 | INCONCLUSIVE `MISSING_INPUT` (no credit of A or C names its payer, R-SW-09) / PARTIAL 0.1725 | `POL-CON-001`: stays UNKNOWN (WARN) until `case_facts.py` reads it (R-SW-10); written from W2-SW-10 |
 | `MONTH_END_SPIKE_RATIO` | Cash-Flow | **BPS, int** (CCR-003 section 5; finance design 2.14) | **MONTH**, 1 per month | OK 0 bp every month on all four | Nothing in policy; the Fraud agent's window-dressing check (W2-SW-08) |
 
-Run counts (W2-SW-10): 87 metrics on A and C, 33 on B and B-single. Of those, Cash-Flow writes 84 and 30 (before W2-SW-10: 71 and 26; it adds 1 RANGE `INFLOW_CONCENTRATION` and 1 `MONTH_END_SPIKE_RATIO` per month), Fraud 1, Credit-Risk 2.
+Run counts (W2-SW-14): 89 metrics on A and C, 35 on B and B-single. Of those, Cash-Flow writes 86 and 32 (W2-SW-14 adds one FY `CFADS_ANNUAL` and one FY `DEBT_SERVICE_ANNUAL`; W2-SW-10 had 84 and 30; before W2-SW-10: 71 and 26; it adds 1 RANGE `INFLOW_CONCENTRATION` and 1 `MONTH_END_SPIKE_RATIO` per month), Fraud 1, Credit-Risk 2.
 
 Evidence: every bank metric cites its transaction rows **plus the statement's document evidence id**. So a `BOUNCE_COUNT` of 0 cites the statement's page evidence id (kind P), not a transaction; measured on A (`EMI_OUTFLOW` 0 is the same). `CLAIM_BOUNCES` must accept that.
 
@@ -94,4 +96,5 @@ Evidence: every bank metric cites its transaction rows **plus the statement's do
   - so `DSCR` = 3.3333.
   - But `EMI_OUTFLOW` is 0 on A: the bank statement shows no EMI-like series. `EMI_OUTFLOW` x 12 would count A as debt-free and overstate its borrowing capacity by Rs 6 lakh a year of debt service.
 - **Proposal:** the same CCR also adds `DEBT_SERVICE_ANNUAL` (= `DSCR`'s denominator, `finance_cost + current_maturities_ltd`, same FY and evidence). `DSCR_EMI_CAPACITY` then gets CFADS and existing debt service from one source, consistent with `DSCR`.
+- **DONE (7 Dec 2026, W2-SW-14; CCR-006, contracts 1.1.0, #145).** Cash-Flow writes both codes as in section 1. Final rules (CCR-006): `DEBT_SERVICE_ANNUAL` = 0 is a true value; missing current maturities makes only `DEBT_SERVICE_ANNUAL` INCONCLUSIVE `MISSING_INPUT`; evidence per code (`CFADS_ANNUAL`: PAT, depreciation, finance-cost F ids; `DEBT_SERVICE_ANNUAL`: finance-cost, current-maturities F ids), cite the ids that exist and INCONCLUSIVE only when none of that code's ids exists, as `DSCR`; INCONCLUSIVE `OVERFLOW` above the paise cap. Scenario A: 200,000,000 / 60,000,000 = 3.3333 = `DSCR` (T-CFA-23). Definition: finance_design.md 2.4a.
 - Both numbers come from the statement `dscr_from_financials` already picks; the formula computes them as `cfads` and `debt_service` (`registry._dscr_value`). So writing them is about 0.25 days for me once the codes exist. Nikhil writes the CCR (board item 4); I can draft it if he prefers.
