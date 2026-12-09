@@ -34,7 +34,9 @@ import signal
 import subprocess
 import sys
 import time
+from collections.abc import Mapping
 from dataclasses import asdict, dataclass
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
@@ -150,12 +152,17 @@ def run_in_child[M: BaseModel](
     result_model: type[M],
     allowed_prefixes: tuple[str, ...] = DEFAULT_ALLOWED_PREFIXES,
     max_result_bytes: int = DEFAULT_MAX_RESULT_BYTES,
+    params: Mapping[str, Any] | None = None,
 ) -> ChildOutcome[M]:
     """Run `task` ("package.module:function") on `data` in a child limited by `limits`.
 
     `task` and `allowed_prefixes` are chosen by our own code, never by a document; a task outside
     the prefixes is a programming error and raises `ValueError` before anything is started. Every
     failure of the child itself is returned as a `ChildOutcome`, never raised.
+
+    `params` are extra values for the task (a password to try, for example). They travel in the request on the
+    child's stdin pipe, like the document bytes: never on the command line, never in the environment, never in a
+    log. The key `limits` is reserved and cannot be overridden.
     """
     module_name, _, function_name = task.partition(":")
     if not is_allowed(module_name, allowed_prefixes) or not function_name:
@@ -165,7 +172,7 @@ def run_in_child[M: BaseModel](
         {
             "task": task,
             "allowed": list(allowed_prefixes),
-            "params": {"limits": asdict(limits)},
+            "params": {**(params or {}), "limits": asdict(limits)},
         }
     ).encode()
     request = len(header).to_bytes(8, "big") + header + data
