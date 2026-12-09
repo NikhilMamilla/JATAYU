@@ -1,0 +1,42 @@
+
+Real-worker browser run, 2026-12-09 09:00 UTC, Chrome/158.0.8127.108 (headless), UI http://127.0.0.1:5173, API in store mode on cases the real worker completed (synthetic)
+1 sign in as officer1
+  ok   login page with the synthetic banner (561 ms)
+  click 'Sign in': clicked
+  ok   case list with CASE-RW-A, B and C (1309 ms)
+  ok   CASE-RW-B and CASE-RW-C listed
+  shot RW-00-case-list.png
+A: no review packet, no Approve, APPROVE refused by the server
+  ok   A: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (185 ms)
+  ok   A: synthetic banner on screen
+  ok   A: no decision panel
+  ok   A: no Approve for sanction button
+  ok   A: the page does not say the CAM is missing
+  shot RW-A-no-packet.png
+  server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
+  ok   A: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
+  ok   A: APPROVE refused: HTTP 409 E-DEC-001
+  ok   case list shown again (203 ms)
+B: no review packet, no Approve, APPROVE refused by the server
+  ok   B: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (184 ms)
+  ok   B: synthetic banner on screen
+  ok   B: no decision panel
+  ok   B: no Approve for sanction button
+  ok   B: the page does not say the CAM is missing
+  shot RW-B-no-packet.png
+  server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
+  ok   B: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
+  ok   B: APPROVE refused: HTTP 409 E-DEC-001
+  ok   case list shown again (182 ms)
+C: no review packet, no Approve, APPROVE refused by the server
+  ok   C: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (216 ms)
+  ok   C: synthetic banner on screen
+  ok   C: no decision panel
+  ok   C: no Approve for sanction button
+  ok   C: the page does not say the CAM is missing
+  shot RW-C-no-packet.png
+  server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
+  ok   C: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
+  ok   C: APPROVE refused: HTTP 409 E-DEC-001
+  ok   case list shown again (227 ms)
+RESULT: A, B and C passed (no packet, reason line names the proposal, no Approve, APPROVE refused)

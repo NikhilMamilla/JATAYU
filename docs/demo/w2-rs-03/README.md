@@ -1,20 +1,42 @@
-# W2-RS-03 browser run, Mon 7 Dec 2026 (synthetic data, DEV ONLY demo cases)
+# W2-RS-03 browser runs, Wed 9 Dec 2026 (synthetic data)
 
-This is the acceptance run of the decision screen in a real browser. It used headless Chrome 158, driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. The stack was the dev one from `docs/setup/SETUP.md` section 7, with demo data and the API freshly started. Every check and its result are in `run_log.txt`. The officer password was read from the API container at run time and appears in no file or screenshot.
+Two runs in a real browser on `integration` `aed8c7d` code, Wed 9 Dec 2026, 09:00 UTC. Both used headless Chrome 158, driven
+over the DevTools protocol. The officer password was read from the API container at run time and appears in no file or
+screenshot (checked: no password text in either run log). The first acceptance run was on Mon 7 Dec; these screenshots replace
+it with the same file names.
+
+## Run 1: the decision screen on the DEV ONLY demo cases (this folder)
+Script `spikes/rishith/browser_run_w2_rs_03.ps1`; dev stack from `docs/setup/SETUP.md` section 7 with demo data, API freshly
+started. These demo cases have a full review packet (proposal and CAM), so the whole decision screen can be shown. They are not
+cases from the real pipeline. Every check is in `run_log.txt`: `RESULT: all three flows passed`.
 
 | Step | Screenshot | What it shows |
 |---|---|---|
 | Sign in | `01-login.png`, `02-case-list.png` | synthetic banner, "API: reachable", the three demo cases |
-| A | `A1-review.png`, `A2-approved.png` | no open objection, Approve for sanction enabled, decision recorded |
-| B | `B1-blocked.png` | no Approve button: hard rule POL-NO-CRITICAL-FRAUD failed; HARD objection "Can only lead to reject or send back." |
-| B | (run log) | an approve request sent from the same browser through the UI proxy: `HTTP 409` `E-DEC-002` |
+| A | `A1-review.png`, `A2-approved.png` | demo data: no open objection, Approve for sanction enabled, decision recorded |
+| B | `B1-blocked.png` | no Approve button: "Approval is not possible: hard policy rule(s) POL-FRD-001 failed or could not be checked." (HARD, `FRAUD_CRITICAL_COUNT == 0`, #143); the HARD objection reads "Hard · Critical severity · Open" in words, has no answer box, and says "Can only lead to reject or send back." |
+| B | (run log) | an approve request sent from the same browser through the UI proxy: `HTTP 409` `E-DEC-002` (an open objection; shown on screen as "There is an open objection. Answer or resolve it before approving.") |
 | B | `B3-rejected.png` | Reject needs a reason, then decision recorded |
 | C | `C1-open-objection.png`, `C2-answered.png` | the hidden-instruction objection shown as plain text, then answered |
 | C | `C3-stale-refused-E-DEC-001.png` | Approve on the stale screen: E-DEC-001, packet reloaded, "Changed: case version 4 to 5", "I have reviewed version 5" |
 | C | `C4-reason-required-E-DEC-007.png` | Approve without a reason: E-DEC-007 |
 | C | `C5-approved.png` | Approve with a reason, then decision recorded |
 
+## Run 2: cases the REAL worker completed (`real-worker/`)
+Script `spikes/rishith/browser_run_w2_real_worker.ps1`. A, B and C were seeded as labelled test input into a fresh store file
+(no upload router yet), run by `saakshya.orchestrator.main` (`prepare` then `serve`: 3 jobs, all AWAITING_APPROVAL), and served
+by the API with `SAAKSHYA_SERVICES=store`. Every check is in `real-worker/run_log.txt`: `RESULT: A, B and C passed`.
+
+| Step | Screenshot | What it shows |
+|---|---|---|
+| List | `real-worker/RW-00-case-list.png` | CASE-RW-A, B and C, synthetic banner |
+| A, B, C | `real-worker/RW-A-no-packet.png`, `RW-B-no-packet.png`, `RW-C-no-packet.png` | "No review packet yet: this run has no loan proposal, so there is nothing to approve."; no decision panel, no Approve button |
+| A, B, C | (run log) | `GET /review`: 409 E-API-008, `reason` NO_REVIEW_PACKET, `missing` LOAN_PROPOSAL (a CAM exists since #168). An APPROVE sent anyway: 409 E-DEC-001 on all three, because with no proposal the binding hashes cannot match |
+
 **What is not shown here:**
-- The cases are DEV ONLY in-memory data, not the real store or the real worker (that is W2-RS-05).
-- The B refusal is not pressed through the screen, because the screen offers no Approve button for B.
-- The page header now follows the reloaded case version as well (vitest T-UI-34); this was a cosmetic gap seen in the first run and fixed before these screenshots were taken.
+- The decision screen on a real-worker case: it needs a loan proposal, which Structuring writes in Week 3 (W3-NK-01). PLANNED.
+- E-DEC-002 through the real worker: it needs a proposal too. It shows on the demo case B (run 1) and at the store level on B
+  (Saket's T-LLM-HARD-08, which seeds a proposal by hand).
+- The B refusal on the demo case is not pressed through the screen, because the screen offers no Approve button for B.
+- A case that stops at NEEDS_DOCS (no applicant bank statement): not in these runs; planned for the Fri 11 Dec run.
+- The worker process: run 2 used the worker loop in a one-off container (`main.serve`, until idle), not the long-running process.

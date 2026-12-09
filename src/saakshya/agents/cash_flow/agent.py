@@ -21,7 +21,9 @@ Metrics written (finance_design.md section 3). One each per run (A9): RANGE ``AB
 ``TOTAL_INFLOW``, ``TOTAL_OUTFLOW``, ``NET_INFLOW``; MONTH ``MONTHLY_TURNOVER``; MONTH (full
 months) and RANGE ``EMI_OUTFLOW``; RANGE ``AVG_MONTHLY_TURNOVER`` and ``DSCR_BANK_PROXY``;
 MONTH ``MONTH_END_SPIKE_RATIO`` (BPS, 2.14) and RANGE ``INFLOW_CONCENTRATION`` (RATIO, 2.16),
-both W2-SW-10. On a re-check only: RANGE ``TOTAL_INFLOW_ADJ`` (2.8, below).
+both W2-SW-10. FY ``CFADS_ANNUAL`` and ``DEBT_SERVICE_ANNUAL`` (PAISE, one each per run, CCR-006,
+W2-SW-14): ``DSCR``'s two sides from the same statement, next to it. On a re-check only: RANGE
+``TOTAL_INFLOW_ADJ`` (2.8, below).
 
 Periods: ``ABB``, ``CASH_DEPOSIT_SHARE``, ``MONTHS_COVERED`` and the range flows use the
 applicant statement window; ``AVG_MONTHLY_TURNOVER``, ``EMI_OUTFLOW`` and ``DSCR_BANK_PROXY`` the
@@ -86,7 +88,12 @@ from saakshya.kernel.finance.cashflow import (
     range_flows,
     total_inflow_adjusted,
 )
-from saakshya.kernel.finance.dscr import dscr_bank_proxy, dscr_from_financials, fallback_fy_start
+from saakshya.kernel.finance.dscr import (
+    cfads_and_debt_service,
+    dscr_bank_proxy,
+    dscr_from_financials,
+    fallback_fy_start,
+)
 from saakshya.kernel.finance.emi import detect_emi_series, emi_outflow
 from saakshya.kernel.finance.numeric import FinanceInputError, Inconclusive, InconclusiveReason
 from saakshya.kernel.finance.periods import range_period
@@ -411,6 +418,13 @@ def plan(
     dscr = dscr_from_financials(financials, fallback)
     if dscr is not None:
         out.add("DSCR", "RATIO", dscr.period, dscr.value, dscr.status, dscr.input_ev_ids)
+    cover = cfads_and_debt_service(financials, fallback)  # None exactly when dscr is None
+    if cover is not None:
+        for code, side in (
+            ("CFADS_ANNUAL", cover.cfads),
+            ("DEBT_SERVICE_ANNUAL", cover.debt_service),
+        ):
+            out.add(code, "PAISE", side.period, side.value, side.status, side.input_ev_ids)
     missing = tuple(
         name
         for name, absent in (

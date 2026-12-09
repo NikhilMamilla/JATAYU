@@ -1,10 +1,11 @@
 """T-CR-40..43: the real Credit-Risk agent against the real store (in-memory SQLite) on scenarios A, B, C exactly
 as generated: no test input. Rishith. All data is synthetic.
 
-What this shows honestly: with today's fixtures (no Cash-Flow or Fraud output yet, bureau report without DPD,
-utilisation, enquiry or report-date evidence, Udyam record without enterprise-class or PAN evidence) no scenario can
-be graded. The agent says so (INCONCLUSIVE, with reasons) instead of guessing, and every record it writes is accepted
-by the store. The earlier thin-file and Udyam-format gaps are closed by W2-SW-12 (generator 0.2.0).
+What this shows honestly: the agent alone, with no Cash-Flow or Fraud output (and a bureau report without
+report-date evidence, a Udyam record without enterprise-class or PAN evidence), cannot grade any scenario. It says so
+(INCONCLUSIVE, with reasons) instead of guessing, and every record it writes is accepted by the store. The thin-file
+and Udyam-format gaps were closed by W2-SW-12 (generator 0.2.0), and the bureau DPD, utilisation and enquiry evidence
+by generator 0.3.0 (R-RS-03). Through the real graph, with Cash-Flow and Fraud output, A and C now grade.
 """
 
 from __future__ import annotations
@@ -78,27 +79,44 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
 ) -> None:
     # W2-SW-12 closed the old thin-file gap (the bureau report is now COMMERCIAL with 60 months of history) and
     # the old Udyam gap (the number is now in the portal format, and the application cites its name and PAN).
-    # Expected from config/scoring/scorecard_v1.yaml, standard card: bureau score 760 is band BS_GE_750 (20 of
-    # 20); commencement 2015-06-01 to the clock's 2026-12-02 is 138 months, band VIN_GE_60 (10 of 10); every
-    # other factor has no data, so 30 % of the weight is scored, below min_scored_weight_pct 70: INCONCLUSIVE.
+    # Generator 0.3.0 (R-RS-03) cites the bureau's DPD, utilisation and enquiry fields. Expected from
+    # config/scoring/scorecard_v1.yaml, standard card, with A's and C's bureau values: score 760 is BS_GE_750 (20 of
+    # 20); 0 DPD30 is DPD30_0 (15 of 15); 0 DPD90 is DPD90_0 (10 of 10); utilisation 2000 bp is UTIL_LT_30 (5 of 5);
+    # 1 enquiry is ENQ_0_2 (5 of 5); commencement 2015-06-01 to the clock's 2026-12-02 is 138 months, VIN_GE_60
+    # (10 of 10). The six cash-flow and fraud factors (35 %) have no data here, so 65 % of the weight is scored,
+    # below min_scored_weight_pct 80: still INCONCLUSIVE, with RISK_INCONCLUSIVE.
     case_id, out, _ = _run_on_store(conn, builder)
     assert out.status == AgentStatus.INCONCLUSIVE, out.errors
     risk = out.risk_assessment
     assert risk is not None
     assert risk.grade == RiskGrade.INCONCLUSIVE
     assert risk.thin_file is False
-    assert (risk.score_points, risk.scored_weight_pct) == (30, 30)
+    assert (risk.score_points, risk.scored_weight_pct) == (65, 65)
     scored = {f.factor_code: (f.band_label, f.points) for f in risk.factors if f.points}
-    assert scored == {"BUREAU_SCORE_F": ("BS_GE_750", 20), "VINTAGE_F": ("VIN_GE_60", 10)}
+    assert scored == {
+        "BUREAU_SCORE_F": ("BS_GE_750", 20),
+        "DPD30_12M_F": ("DPD30_0", 15),
+        "DPD90_24M_F": ("DPD90_0", 10),
+        "UTILISATION_F": ("UTIL_LT_30", 5),
+        "ENQUIRIES_F": ("ENQ_0_2", 5),
+        "VINTAGE_F": ("VIN_GE_60", 10),
+    }
     codes = sorted(f.code for f in out.findings)
     assert codes == ["RISK_INCONCLUSIVE"]
-    assert out.findings[0].params["scored_weight_pct"] == 30
+    assert out.findings[0].params["scored_weight_pct"] == 65
+    assert out.findings[0].params["min_scored_weight_pct"] == 80
     assert {
         "MISSING_SOURCE:FRAUD_CRITICAL_COUNT",
         "MISSING_METRIC:ABB",
-        "NO_EVIDENCE:BUREAU_DPD30_12M",
         "UNCHECKED:UDYAM_VALID:ENTERPRISE_CLASS",
     } <= set(out.missing)
+    bureau_gaps = {
+        "NO_EVIDENCE:BUREAU_DPD30_12M",
+        "NO_EVIDENCE:BUREAU_DPD90_24M",
+        "NO_EVIDENCE:BUREAU_UTILISATION_BP",
+        "NO_EVIDENCE:BUREAU_ENQUIRIES_6M",
+    }
+    assert not bureau_gaps & set(out.missing)  # closed by generator 0.3.0
     metrics = {m.code: m.value for m in out.metrics}
     assert metrics == {
         "KYC_MATCH": 1,

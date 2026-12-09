@@ -6,8 +6,8 @@ Owner: Hansika
 Layer: L3 (agents)
 Allowed imports: contracts, kernel, ports. Never ingestion: Intake reaches ingestion only through
 `ctx.ingest`.
-Status: STUB. `agent.py` is an honest stub (`IS_STUB = True`, Fri 4 Dec 2026) that returns
-`inconclusive` with `missing` = AGENT_STUB and writes nothing; the orchestrator registry resolves
-Intake to it. The real agent is Week 2.
+Status: REAL (`IS_STUB = False`, W2-HK-06, Mon 7 Dec 2026): runs ingestion through `ctx.ingest`
+and turns its report into findings; see `agent.py`. The orchestrator still has to wire `ctx.ingest`
+(R-HK-01); until then the agent reports `INGESTION_NOT_WIRED` and checks only the applicant statement.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """

@@ -180,3 +180,18 @@ def test_t_api_42_review_packet_for_case_without_one(h: Harness) -> None:
     resp = h.client.get(f"{CASES}/{case_id}/review", headers=headers)
     assert resp.status_code == 409
     assert _err(resp)["code"] == "E-API-008"
+
+
+def test_t_api_126_the_dev_services_name_the_missing_run(h: Harness) -> None:
+    """R-RS-04 on the dev stand-in: a new case has no run, so the review request names RUN."""
+    headers = h.as_user("analyst1")
+    case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC E"}, headers=headers).json()[
+        "case_id"
+    ]
+    resp = h.client.get(f"{CASES}/{case_id}/review", headers=headers)
+    assert resp.status_code == 409
+    assert _err(resp)["details"] == {
+        "status": "DRAFT",
+        "reason": "NO_REVIEW_PACKET",
+        "missing": "RUN",
+    }

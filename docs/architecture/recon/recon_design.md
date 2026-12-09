@@ -74,7 +74,7 @@ Ratio metrics (decisions A5, A6): exactly **one `BANK_TO_GST_RATIO` with period 
 - **The RANGE ratio.**
   - Value: bank business credits over the invoice value across all aligned months, quantised to 4 dp.
   - Status: PARTIAL if any month of the applicant window is not aligned, including a partial first or last month.
-  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B and B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`.
+  - Seed 1 values: A and C 1.0169 (bank 119,997,070, GST 118,000,000, 166 bp, WITHIN); B-single INCONCLUSIVE `INSUFFICIENT_PERIOD`. B was too until generator 0.4.0 (W2-SW-13): with its quarterly return for FY2025-26-Q1 (invoice value 23,600,000) it is OK 1.2289, bank 29,002,022, 1863 bp, OUTSIDE: `GST_BANK_MISMATCH` HIGH (one level up for the cycle's credit in the window), and the re-check loop fires on B as generated (T-FRA-51). Without the cycle's credit: 24,002,022, 167 bp, within.
 - **Not yet written as findings.** The kernel returns windows, gaps and missing filings. The Fraud stub writes only the ratio; `GST_BANK_MISMATCH` and `MISSING_FILING` findings come with the real agent (W2-SW-07).
 
 ## 8.2 Narration pattern rules (shared by Cash-Flow and Fraud)
@@ -139,7 +139,7 @@ Common rules: every finding cites transaction evidence (kind T) except basis-MIS
   - "Within 3 days of a month or quarter end": the reversed credit is dated in the last 3 days of its month (a quarter end is a month end; 27-29 Feb in a leap year).
   - Reported when count >= 3, reversed >= 500 bp of all credits and near-end count x 2 >= count, all exact; HIGH from 1500 bp. One finding per run.
   - The reversed credits of a reported pattern join the re-check set (8.6), and `REVERSAL_PATTERN` joins the codes whose cited credits count as "already asked about".
-  - Known overlap (pre-existing, W2-SW-05): a credit reversed by a debit that names the same party also pairs as a round-trip. Raised with Nikhil (R-SW-11); not changed here.
+  - Overlap with round-tripping, resolved Tue 8 Dec 2026 (R-SW-11(b), agreed by Nikhil; D-R1): every credit and debit these rules link never takes part in a round-trip pair, whether the pattern is reported or not. A reversal to the same named party therefore raises `REVERSAL_PATTERN` only; severities unchanged. Tests T-RT-11..13, T-FRA-52..54.
   - Tests: `tests/recon/test_reversals.py` T-REC-40..43, T-RV-01..03 (matching rules, near-end half, evidence cap), P-RV-01; agent T-FRA-42.
 
 ### 6 Integrity summary
@@ -209,6 +209,7 @@ Where the code is more precise than 8.3 and 8.5:
 - **Which rows can pair.**
   - Credits: only business turnover or promoter capital. A refund (`EX_REVERSAL`), loan disbursal, interest, own transfer, returned payment or out-of-period credit never pairs.
   - Debits: never an EMI narration, and never a transfer to the applicant's own account. A monthly supplier with nothing coming back makes no pair.
+  - Reversals (R-SW-11(b), Tue 8 Dec 2026): a credit and the debit that reverses it, as linked by `reversals.find_reversal_pattern` (section 5), never pair. A REVERSAL narration that matches no credit (a different amount, or more than 30 days back) or a `reversal_of` that names a later credit is not a link, so those rows still pair (T-RT-13).
 - **Order.** EXACT parties are paired first, then each POSSIBLE link, strongest first, over the rows still unused. A POSSIBLE pair must join the two sides of the link. Its key is `left|right`, it carries `match_level = POSSIBLE` and its severity is capped at MEDIUM.
 - **Boundaries.** All are exact integer comparisons: 1000 bp amount tolerance, 30 days, 500 bp share, and HIGH at 5 pairs or 1500 bp. With zero turnover there is no share, and a party is reported by pair count only.
 - **Evidence and re-check.** Both legs of every pair are cited, largest pair first, capped at 60. The re-check set holds every paired credit of the reported parties and is never capped. The kernel only computes it; the Fraud agent writes `ROUND_TRIPPING` and `POSSIBLE_SAME_PARTY` and sends `REQUEST_RECHECK` in W2-SW-07. A test builds the contract `Finding` from the kernel output, which proves the kind-T evidence rule and the POSSIBLE cap hold.
@@ -231,9 +232,17 @@ The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it 
   - `MULTIHOP_NOT_ASSESSABLE` and `CYCLE_SEARCH_TRUNCATED`: MEDIUM, basis MISSING. Both also go into the output's `missing`, so the run is INCONCLUSIVE, never a clean bill.
 - **`GST_BANK_MISMATCH` params:**
   - `params.ratio_bp` is the measured gap `diff_bp`, the number compared with `params.tolerance_bp`, and is also given as `params.diff_bp`. Unlike bank / GST, it is defined when the GST side is 0.
-  - `params.adjusted` stays `false` until Cash-Flow writes `TOTAL_INFLOW_ADJ` (R-SW-04).
-- **Re-check "already applied" set:** 8.6 reads it from `TOTAL_INFLOW_ADJ`, which does not exist yet (R-SW-04). Until then it is the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING` and `CIRCULAR_TRADING` findings of the run.
-  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29).
+  - `params.adjusted` is `true` only when the read-back (below) adjusted a mismatch that stands; then also `flagged_credits_paise`, `adjusted_bank_paise` and `adjusted_diff_bp` (the last left out when both sides are 0 after the adjustment).
+- **Read-back of `TOTAL_INFLOW_ADJ` (7 Dec 2026, W2-SW-07 rest; Nikhil's conditions):**
+  - Fraud uses the metric only when it answers this run's re-check: Cash-Flow wrote it in this run, RANGE, with a value; every id it cites (other than the statement doc ids) is a business credit; its value is the business total minus the business credits it does not cite (the left-out set); and the left-out set is exactly this run's flagged business credits. One such metric, or none is used. Otherwise Fraud behaves as before.
+  - Only an OUTSIDE window with `BANK_ABOVE_GST` is adjusted: adjusted bank = the window's bank side minus the left-out credits inside the window.
+  - Withdrawn (not raised, so the store keeps the SUPERSEDED version, one `RECORD_REPLACED`) only when the metric is **OK**, the adjusted comparison is WITHIN and the adjusted bank side is **not below GST**. Otherwise the finding stands with the raw severity, the raw `bank_paise` and `ratio_bp`, and the adjusted params above. A PARTIAL metric never withdraws.
+  - `BANK_TO_GST_RATIO` stays on the raw credits (decision (2)); `ROUND_TRIPPING` and the other findings are untouched.
+  - Measured: Nikhil's planted A case (`test_graph_real_fraud.py`): 119,997,070 against GST 98,000,000 (1833 bp, HIGH); adjusted 100,004,106: 200 bp, WITHIN, metric OK, so withdrawn. B with the quarterly return of `test_graph_real_recheck_b.py`: the metric is PARTIAL (24,002,022), so the mismatch stands, CRITICAL, with `adjusted_bank_paise` 24,002,022 and `adjusted_diff_bp` 2459. Each case: exactly one `RECORD_REPLACED`.
+  - Policy note (for Saket): on the planted A case `GST_BANK_MISMATCH_MEDIUM_PLUS` turns false after the re-check, while `ROUND_TRIPPING` HIGH stays OPEN.
+  - Tests: T-FRA-45..50 (`tests/fraud/test_fraud_readback.py`); `test_graph_real_fraud.py` and T-CFA-22 now assert exactly one `RECORD_REPLACED`, the SUPERSEDED `GST_BANK_MISMATCH` (Nikhil allowed the change, 7 Dec).
+- **Re-check "already applied" set:** the business credits a usable `TOTAL_INFLOW_ADJ` of this run left out, plus the applicant credits cited by Fraud's own OPEN `ROUND_TRIPPING`, `CIRCULAR_TRADING` and `REVERSAL_PATTERN` findings of the run.
+  - The message is written before those findings, so a replay or an unchanged later round asks nothing, and a strictly larger set asks again (T-LOOP-01, T-FRA-29, T-FRA-49b with a metric that answered the smaller set).
   - The orchestrator's cap of 2 re-routes still applies.
 - **Integrity summary:** one `AgentMessage` to the Challenger (`kind = FINDING`, `code = INTEGRITY_SUMMARY`). Its text lists Intake's OPEN `HIDDEN_TEXT`, `TAMPER_METADATA` and `BALANCE_BREAK` finding ids, and its `ev_ids` are theirs. `AgentMessage.code` is not a registered code, so this is no contract change; the Challenger owner should confirm the code.
 - **Known account holders:** every account holder with its own statement in the case is a known, different party, and two of them are never a POSSIBLE link (`resolve_parties(known_distinct=...)`). Scenario B's related entities `...-B` and `...-C` are alike by name but each has a statement. In B-single, only A's statement is present, so B and C are just names and the LOW link stands.
@@ -249,7 +258,7 @@ The real Fraud agent is `agents/fraud/agent.py` (`IS_STUB = False`). Choices it 
 | Detector | Ids | Covers |
 |---|---|---|
 | Alignment and reconciliation | T-REC-01..05 | within, outside (MEDIUM / HIGH), exact-tolerance boundary +-1 paise, unit anomaly suppression, missing filing, no aligned window (6 vs 12 months) |
-| Round-tripping | T-REC-10..16 | two pairs, below share, amount tolerance boundary, window boundary, benign refund, POSSIBLE cap, regular supplier noise |
+| Round-tripping | T-REC-10..16, T-RT-11..13, T-FRA-52..54 | two pairs, below share, amount tolerance boundary, window boundary, benign refund, POSSIBLE cap, regular supplier noise; reversal-linked credit skipped, genuine round trip beside a reversal unchanged, unlinked look-alike still pairs (R-SW-11(b)) |
 | Window dressing | T-REC-20..23, T-WD-01..04, P-WD-01, T-FRA-40, T-FRA-43 | spike + outflow, spike without outflow, share boundary, month-end salary noise; coverage, HIGH at 3 months, evidence, config (DONE 7 Dec, W2-SW-08) |
 | Related party | T-REC-30..33, T-RP-01..03, P-RP-01, T-FRA-41 | EXACT link INFO, share above 2500 bp, escalation with round-trip, POSSIBLE only; KYC sources, evidence (DONE 7 Dec, W2-SW-08) |
 | Reversal pattern | T-REC-40..43, T-RV-01..03, P-RV-01, T-FRA-42 | pattern found, below count, share boundary, single refund noise; matching, near-end half, re-check set (DONE 7 Dec, W2-SW-08) |

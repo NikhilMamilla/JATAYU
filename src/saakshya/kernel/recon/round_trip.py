@@ -22,6 +22,13 @@ transfer, returned payment or out-of-period credit never does); a debit never ta
 narration is an EMI or it goes to one of the applicant's own accounts. A supplier paid every
 month with nothing coming back makes no pair.
 
+Reversals (R-SW-11(b), agreed by Nikhil Tue 8 Dec 2026; D-R1, one fact one finding): a credit
+that a later debit reverses, and that debit, never take part. The links are exactly the ones
+``reversals.find_reversal_pattern`` makes (the debit's ``reversal_of``, else a REVERSAL narration
+of the same amount at most 30 days after the credit), whether or not the reversal pattern is
+reported, so such a pair is ``REVERSAL_PATTERN``'s fact and never also ``ROUND_TRIPPING``. The
+severity rules are unchanged.
+
 The result lists the credit legs of every reported pair (``recheck_credit_ev_ids``): the set
 the Fraud agent sends in ``REQUEST_RECHECK`` (W2-SW-07 sends it; this module only computes it).
 """
@@ -48,6 +55,7 @@ from saakshya.kernel.recon.parties import (
     PartyIndex,
     resolve_parties,
 )
+from saakshya.kernel.recon.reversals import find_reversal_pattern
 
 DEFAULT_WINDOW_DAYS: Final = 30
 DEFAULT_AMOUNT_TOLERANCE_BP: Final = 1000
@@ -213,7 +221,12 @@ def find_round_trips(
     _check("min_share_bp", min_share_bp, 0, BPS_PER_UNIT)
     _check("turnover_paise", turnover_paise, 0, 10**18)
     rows = canonical_order(txns)
-    eligible = _eligible(rows, classes, own_keys)
+    reversal_legs = {
+        e for r in find_reversal_pattern(rows).reversals for e in (r.credit_ev_id, r.debit_ev_id)
+    }
+    eligible = {
+        e: t for e, t in _eligible(rows, classes, own_keys).items() if e not in reversal_legs
+    }
     parties = resolve_parties(
         rows, possible_score_bp=possible_score_bp, known_distinct=known_distinct
     )

@@ -12,7 +12,8 @@ import time
 from pathlib import Path
 
 import pytest
-from tests.orchestrator.conftest import FakeClock
+from synthetic.scenarios import build_scenario_a
+from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import AgentName, CaseStatus
 from saakshya.orchestrator import registry, worker
@@ -50,10 +51,12 @@ def test_heartbeat_thread_refreshes_heartbeat_at_while_a_node_is_still_running(
     conn: sqlite3.Connection = db.connect_and_migrate(db_path)
     try:
         clock = FakeClock()
-        case = lifecycle.create_case(
-            conn, clock, applicant_name="Heartbeat Co", created_by="user-1", request_id="req-1"
-        )
-        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+        # A case with its documents (scenario A has the applicant's bank statement): the real Intake
+        # (Hansika, #131) stops a case without one at NEEDS_DOCS (R-HK-07) before Cash-Flow runs, and
+        # this test needs the slow Cash-Flow stand-in to actually run.
+        bundle, _ = build_scenario_a(1)
+        case_id = seed_case_from_bundle(conn, clock, bundle)
+        lifecycle.start_run(conn, clock, case_id, request_id="req-2")
 
         with db.transaction(conn):
             job = jobs.claim_next(conn, worker_id="worker-hb", at=clock.now())
@@ -144,10 +147,12 @@ def test_heartbeat_rejection_sets_lost_ownership_and_run_one_job_returns_false(
     conn = db.connect_and_migrate(db_path)
     try:
         clock = FakeClock()
-        case = lifecycle.create_case(
-            conn, clock, applicant_name="Lost Co", created_by="user-1", request_id="req-1"
-        )
-        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+        # A case with its documents (scenario A has the applicant's bank statement): the real Intake
+        # (Hansika, #131) stops a case without one at NEEDS_DOCS (R-HK-07) before Cash-Flow runs, and
+        # this test needs the slow Cash-Flow stand-in to actually run.
+        bundle, _ = build_scenario_a(1)
+        case_id = seed_case_from_bundle(conn, clock, bundle)
+        lifecycle.start_run(conn, clock, case_id, request_id="req-2")
         claimed = worker.run_one_job(
             conn,
             clock,
@@ -156,7 +161,7 @@ def test_heartbeat_rejection_sets_lost_ownership_and_run_one_job_returns_false(
             heartbeat_interval_s=0.02,
         )
         assert claimed is False
-        row = conn.execute("SELECT status FROM jobs WHERE case_id = ?", (case.case_id,)).fetchone()
+        row = conn.execute("SELECT status FROM jobs WHERE case_id = ?", (case_id,)).fetchone()
         # Never marked complete — the row is left exactly as claim_next set it, for whoever
         # (the sweeper, then another worker) actually owns it now to deal with.
         assert row["status"] == "RUNNING"
@@ -189,10 +194,12 @@ def test_heartbeat_lifetime_cap_stops_beating_for_a_hung_node(
     conn = db.connect_and_migrate(db_path)
     try:
         clock = FakeClock()
-        case = lifecycle.create_case(
-            conn, clock, applicant_name="Cap Co", created_by="user-1", request_id="req-1"
-        )
-        lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+        # A case with its documents (scenario A has the applicant's bank statement): the real Intake
+        # (Hansika, #131) stops a case without one at NEEDS_DOCS (R-HK-07) before Cash-Flow runs, and
+        # this test needs the slow Cash-Flow stand-in to actually run.
+        bundle, _ = build_scenario_a(1)
+        case_id = seed_case_from_bundle(conn, clock, bundle)
+        lifecycle.start_run(conn, clock, case_id, request_id="req-2")
         claimed = worker.run_one_job(
             conn,
             clock,

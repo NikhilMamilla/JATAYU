@@ -143,3 +143,10 @@ def test_related_finding_ids_round_trip() -> None:
     )
     restored = Metric.model_validate_json(m.model_dump_json())
     assert restored.related_finding_ids == m.related_finding_ids
+
+
+@pytest.mark.parametrize("code", ["CFADS_ANNUAL", "DEBT_SERVICE_ANNUAL"])
+def test_ccr_006_cfads_and_debt_service_are_registered_signed_paise_fy_metrics(code: str) -> None:
+    metric = _metric(code=code, value=200_000_000, unit="PAISE", formula_id=f"{code}_V1")
+    assert Metric.model_validate_json(metric.model_dump_json()) == metric
+    assert _metric(code=code, value=-5, unit="PAISE", formula_id=f"{code}_V1").value == -5
