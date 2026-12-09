@@ -9,7 +9,7 @@ it has set the memory cap.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, Literal
 
 from saakshya.ingestion.child.results import (
     BankIngestReport,
@@ -22,8 +22,10 @@ from saakshya.ingestion.child.results import (
 )
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
 from saakshya.ingestion.scan.document import scan_pdf
+from saakshya.ingestion.upload.report import UnlockReport
 from saakshya.ingestion.validate.file_checks import check_pdf_bytes
 from saakshya.ingestion.validate.limits import IngestLimits
+from saakshya.ingestion.validate.password import decrypt_in_memory
 from saakshya.ingestion.validate.structure import check_structure
 
 
@@ -56,6 +58,28 @@ def validate_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
         detail=result.detail,
     )
     return report.model_dump_json().encode()
+
+
+def unlock_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """Try `params["password"]` on an encrypted PDF, in this child only. The answer is a yes or a no and the page
+    count of the decrypted file; the password and the decrypted bytes never leave this process."""
+    limits = IngestLimits(**params["limits"])
+    password = params.get("password")
+    result = decrypt_in_memory(data, password if isinstance(password, str) else "")
+    if not result.ok or result.decrypted_bytes is None:
+        code: Literal["E-UPL-003", "E-UPL-004", "E-UPL-005"] = (
+            "E-UPL-004" if result.error_code == "E-UPL-004" else "E-UPL-003"
+        )
+        return UnlockReport(ok=False, error_code=code, page_count=None).model_dump_json().encode()
+    check = check_pdf_bytes(result.decrypted_bytes, limits)
+    if not check.ok or check.page_count is None:
+        code = "E-UPL-005" if check.error_code == "E-UPL-005" else "E-UPL-004"
+        return UnlockReport(ok=False, error_code=code, page_count=None).model_dump_json().encode()
+    return (
+        UnlockReport(ok=True, error_code=None, page_count=check.page_count)
+        .model_dump_json()
+        .encode()
+    )
 
 
 MAX_TXNS_PER_STATEMENT = 20_000

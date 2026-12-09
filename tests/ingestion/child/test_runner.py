@@ -14,7 +14,7 @@ from dataclasses import asdict
 
 import pytest
 from pydantic import BaseModel, ConfigDict
-from tests.ingestion.conftest import make_pdf
+from tests.ingestion.conftest import make_pdf, synthetic_key
 from tests.ingestion.hostile_pdfs import bomb_pdf
 
 from saakshya.ingestion.child import parent
@@ -105,6 +105,9 @@ def reap_orphans() -> None:
             return
         if pid == 0:
             return
+
+
+PARAM_VALUE = synthetic_key("runner-param")
 
 
 def processes_with_argument(marker: bytes) -> list[int]:
@@ -382,3 +385,23 @@ def test_run_24_a_memory_limit_hit_returns_a_structured_outcome_and_never_raises
         "E-ING-002",
         parent.DETAIL_MEMORY,
     )
+
+
+def test_run_25_extra_params_reach_the_task_but_can_never_replace_the_limits() -> None:
+    limits = IngestLimits(parse_timeout_s=30)
+    outcome = run_in_child(
+        f"{HOSTILE}:echo_param_keys",
+        b"",
+        limits=limits,
+        result_model=Loose,
+        allowed_prefixes=PREFIXES,
+        params={
+            "password": PARAM_VALUE,
+            "limits": {"max_pdf_objects": 1},
+        },  # ggignore: made up
+    )
+    assert outcome.result is not None
+    answer = outcome.result.model_dump()
+    assert answer["keys"] == ["limits", "password"]
+    assert answer["limits"] == asdict(limits)  # the caller's limits, not the one smuggled in
+    assert PARAM_VALUE not in repr(outcome)

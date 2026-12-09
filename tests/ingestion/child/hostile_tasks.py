@@ -106,3 +106,8 @@ def spawn_grandchild_then_hang(data: bytes, params: Mapping[str, Any]) -> bytes:
     subprocess.Popen(["sleep", "4242"])
     while True:
         pass
+
+
+def echo_param_keys(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """Reports which parameter KEYS arrived, and the limits it was given. Never the values of the others."""
+    return json.dumps({"keys": sorted(params), "limits": dict(params["limits"])}).encode()
