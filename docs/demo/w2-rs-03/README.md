@@ -1,7 +1,8 @@
-# W2-RS-03 browser runs, Wed 9 Dec 2026 (synthetic data)
+# W2-RS-03 browser runs, Wed 9 and Thu 10 Dec 2026 (synthetic data)
 
-Two runs in a real browser on `integration` `aed8c7d` code, Wed 9 Dec 2026, 09:00 UTC. Both used headless Chrome 158, driven
-over the DevTools protocol. The officer password was read from the API container at run time and appears in no file or
+Two runs in a real browser: run 1 on Wed 9 Dec 2026, 09:00 UTC (`integration` `aed8c7d` code), run 2 on Thu 10 Dec 2026, 05:36
+UTC (`integration` `1c1989b`). Run 1 was not repeated on Thu 10 Dec, because the web app (`web/`) and the demo data
+(`dev_services.py`) have not changed since. Both used headless Chrome 158, driven over the DevTools protocol. The officer password was read from the API container at run time and appears in no file or
 screenshot (checked: no password text in either run log). The first acceptance run was on Mon 7 Dec; these screenshots replace
 it with the same file names.
 
@@ -24,19 +25,21 @@ cases from the real pipeline. Every check is in `run_log.txt`: `RESULT: all thre
 
 ## Run 2: cases the REAL worker completed (`real-worker/`)
 Script `spikes/rishith/browser_run_w2_real_worker.ps1`. A, B and C were seeded as labelled test input into a fresh store file
-(no upload router yet), run by `saakshya.orchestrator.main` (`prepare` then `serve`: 3 jobs, all AWAITING_APPROVAL), and served
-by the API with `SAAKSHYA_SERVICES=store`. Every check is in `real-worker/run_log.txt`: `RESULT: A, B and C passed`.
+(the upload service is merged but not wired), run by `saakshya.orchestrator.main` (`prepare` then `serve`: 4 jobs; A, B and C
+AWAITING_APPROVAL, N NEEDS_DOCS), and served by the API with `SAAKSHYA_SERVICES=store`. CASE-RW-N is scenario A seeded without
+its bank statement. Every check is in `real-worker/run_log.txt`: `RESULT: A, B and C passed`, `RESULT: NEEDS_DOCS case passed`.
 
 | Step | Screenshot | What it shows |
 |---|---|---|
-| List | `real-worker/RW-00-case-list.png` | CASE-RW-A, B and C, synthetic banner |
+| List | `real-worker/RW-00-case-list.png` | CASE-RW-A, B, C and N, synthetic banner |
 | A, B, C | `real-worker/RW-A-no-packet.png`, `RW-B-no-packet.png`, `RW-C-no-packet.png` | "No review packet yet: this run has no loan proposal, so there is nothing to approve."; no decision panel, no Approve button |
 | A, B, C | (run log) | `GET /review`: 409 E-API-008, `reason` NO_REVIEW_PACKET, `missing` LOAN_PROPOSAL (a CAM exists since #168). An APPROVE sent anyway: 409 E-DEC-001 on all three, because with no proposal the binding hashes cannot match |
+| N | `real-worker/RW-N-needs-docs.png` | "Needs documents"; the status history never reaches "Awaiting approval"; "No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve."; no Approve button. The page does not name the missing document |
+| N | (run log) | `GET /review`: 409 E-API-008, `missing` LOAN_PROPOSAL,CAM_VERSION. An APPROVE sent anyway: 409 E-DEC-001 |
 
 **What is not shown here:**
 - The decision screen on a real-worker case: it needs a loan proposal, which Structuring writes in Week 3 (W3-NK-01). PLANNED.
 - E-DEC-002 through the real worker: it needs a proposal too. It shows on the demo case B (run 1) and at the store level on B
   (Saket's T-LLM-HARD-08, which seeds a proposal by hand).
 - The B refusal on the demo case is not pressed through the screen, because the screen offers no Approve button for B.
-- A case that stops at NEEDS_DOCS (no applicant bank statement): not in these runs; planned for the Fri 11 Dec run.
 - The worker process: run 2 used the worker loop in a one-off container (`main.serve`, until idle), not the long-running process.
