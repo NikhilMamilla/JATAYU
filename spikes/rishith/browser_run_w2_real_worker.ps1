@@ -174,6 +174,30 @@ try {
         Wait-Js "[...document.querySelectorAll('a')].some(x => x.textContent.trim() === 'CASE-RW-A')" "case list shown again"
     }
     Write-Log "RESULT: A, B and C passed (no packet, reason line names the proposal, no Approve, APPROVE refused)"
+
+    # CASE-RW-N is scenario A seeded without the applicant bank statement: the real Intake names it missing (#131) and
+    # the graph stops the run at NEEDS_DOCS (#146). The page's own words are logged, not assumed.
+    if (Invoke-Js "[...document.querySelectorAll('a')].some(x => x.textContent.trim() === 'CASE-RW-N')") {
+        Write-Log "N: no applicant bank statement, the case stops at NEEDS_DOCS"
+        Invoke-Js "(() => { const a = [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'CASE-RW-N'); a.click(); return true; })()" | Out-Null
+        Wait-Js "document.querySelector('#case-title') && document.querySelector('#case-title').innerText.includes('CASE-RW-N') && document.querySelector('#case-title').innerText.includes('Needs documents')" "N: status shown as 'Needs documents'"
+        Assert-Js "document.body.innerText.includes('SYNTHETIC')" "N: synthetic banner on screen"
+        Assert-Js "!document.querySelector('#decision-title')" "N: no decision panel"
+        Assert-Js "!$($findButton.Replace('LABEL', "'Approve for sanction'"))" "N: no Approve for sanction button"
+        Assert-Js "!document.querySelector('.timeline').innerText.includes('Awaiting approval')" "N: the status history never reaches Awaiting approval"
+        Write-Log ("  page says: " + (Invoke-Js "(document.body.innerText.match(/No review packet yet[^\n]*/) || ['(no such line)'])[0]"))
+        Write-Log ("  page names the missing bank statement: " + (Invoke-Js "/bank statement/i.test(document.body.innerText)"))
+        Save-Shot "RW-N-needs-docs"
+        $answers = Get-ServerAnswers "CASE-RW-N" "w2-real-worker-browser-run-N-approve-1"
+        Write-Log "  server: $answers"
+        $a = $json.DeserializeObject($answers)
+        if ($a["review_status"] -ne 409) { throw "N: expected GET /review 409, got $($a['review_status'])" }
+        if ($a["approve_status"] -lt 400) { throw "N: APPROVE was accepted ($($a['approve_status']))" }
+        Write-Log "  ok   N: GET /review $($a['review_status']) $($a['review_code']); APPROVE refused: HTTP $($a['approve_status']) $($a['approve_code'])"
+        Write-Log "RESULT: NEEDS_DOCS case passed (Needs documents, never Awaiting approval, no Approve, APPROVE refused)"
+    } else {
+        Write-Log "NOTE: CASE-RW-N is not seeded, the NEEDS_DOCS case was not run"
+    }
 }
 finally {
     try { $ws.Dispose() } catch {}

@@ -328,3 +328,71 @@ Not verified:
 - A NEEDS_DOCS case in the browser (Friday run).
 - The browser on the long-running worker process (run 2 used `main.serve` until idle in a one-off container).
 - The deck PDF read page by page: only the build's overflow and tag checks ran.
+
+### Rishith, Thu 10 Dec 2026 11:10 IST (final Week 2)
+Started from `origin/integration` `1c1989b` (branch `docs/rishith-week2-final`). No change under `src/`, `tests/` or `contracts/`. PR numbers and merge times (IST) are from `git log origin/integration --merges`; `gh` is not installed here.
+
+Done:
+- W2-RS-01 checklist, acknowledgement, R-HK-02 answer: #92, Mon 7 Dec 14:29.
+- W2-RS-02 real Credit-Risk agent: #93, Sun 6 Dec 22:56; clock fix #114, Mon 7 Dec 14:27; registered with the scorecard #122, Mon 7 Dec 18:10.
+- W2-RS-03 decision screen: #96, Sun 6 Dec 22:57; browser run and fix #118, Mon 7 Dec 14:41.
+- W2-RS-06 deck and demo clip: #124, Mon 7 Dec 18:28; #138, Tue 8 Dec 20:10; v0.3 #174, Wed 9 Dec 18:45. v1.0 in this PR: built from the four owners' final blocks (Nikhil's read on `docs/nikhil-week2-final` at `e5990a4`, not merged yet), 12 slides, read page by page.
+- W2-RS-08 scorecard decisions: #97, Sun 6 Dec 22:57; scorecard 1.1.0 #115, Mon 7 Dec 14:19.
+- R-RS-04, the API names the missing review-packet part: #159, Tue 8 Dec 18:23.
+
+Partial:
+- W2-RS-05 API on a real-worker case: #121, Mon 7 Dec 18:39. A, B and C reach AWAITING_APPROVAL through the real worker (T-API-120, T-API-123). T-API-121 and T-API-122 need a `LoanProposal`.
+
+Evidence (all on `1c1989b`, Thu 10 Dec):
+- `docker compose -f docker/docker-compose.yml run --rm -T dev make check`, run alone, exit 0: "All checks passed!", "616 files already formatted", "Success: no issues found in 215 source files", "Contracts: 5 kept, 0 broken.", "3576 passed, 5 xfailed in 333.79s". The five: T-API-121 for A, B and C, T-API-122, T-FRA-21. Same as Nikhil's last run.
+- `pytest -q tests/api tests/scoring tests/credit_risk`: "497 passed, 4 xfailed in 46.17s". It was 475 on Wed 9 Dec; the 22 more are the new `tests/api/test_uploads_router.py` (#154).
+- Web: `Test Files 12 passed (12)`, `Tests 80 passed (80)`.
+- A, B and C through the real graph (shipped policy, scorecard 1.1.0). No number moved since #174:
+
+| | A | B | C |
+|---|---|---|---|
+| Credit Risk | grade A, 97/100, weight 100 % | INCONCLUSIVE, 44/100, weight 70 %, thin file | grade A, 97/100, weight 100 % |
+| OPEN objections | 5, all HARD CHK_POLICY_HARD: AMT, DSCR, SEC, TEN, UDY | 21: CHK_POLICY_HARD x9 (AMT, DSCR, FRD, KYC, RSK, SEC, TEN, UDY, VIN), CHK_AGENT_INCONCLUSIVE (HARD), CHK_CRITICAL_FINDING (OVERRIDABLE), CHK_MISSING_MONTHS x10 | same as A |
+| Policy FAIL | none | FRD, RSK (HARD), REC (SOFT) | none |
+| Policy UNKNOWN | HARD AMT, DSCR, SEC, TEN, UDY; SOFT CON | HARD AMT, DSCR, KYC, SEC, TEN, UDY, VIN; SOFT BUR-001, BUR-002, CON | same as A |
+| CamVersion | v1, 19 sentences, insufficient_evidence False | v1, 29 sentences, insufficient_evidence False | same as A |
+| LoanProposal | none | none | none |
+
+- Browser, cases the real worker completed (`spikes/rishith/browser_run_w2_real_worker.ps1`, headless Chrome 158, 05:36 UTC; log in `docs/demo/w2-rs-03/real-worker/run_log.txt`):
+  - "RESULT: A, B and C passed (no packet, reason line names the proposal, no Approve, APPROVE refused)"
+  - A, B and C each: "GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL" and "APPROVE refused: HTTP 409 E-DEC-001".
+  - "RESULT: NEEDS_DOCS case passed (Needs documents, never Awaiting approval, no Approve, APPROVE refused)". The case (CASE-RW-N) is scenario A seeded without its bank statement. The page shows "Needs documents" and "No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve."; it does not name the missing document.
+- DEV ONLY demo-case run: not run again. `web/` and `dev_services.py` have no change since the Wed 9 Dec run (`git diff aed8c7d 1c1989b`).
+- E-DEC-001 and E-DEC-002 are both right, in different setups: the real worker has no proposal, so APPROVE gets E-DEC-001; #133 and T-LLM-HARD-08 add a test proposal, so B's open HARD objections give E-DEC-002. The deck says which is which.
+
+Moved to Week 3 (Nikhil's decision, not started):
+- ADR 0005 and `docs/architecture/layering.md` (W2-RS-07).
+- W2-RS-04, adapter workarounds, after W3-NK-02.
+- T-API-121 and T-API-122, with Structuring (W3-NK-01); both stay strict xfail, assertions unchanged.
+
+Blocked:
+- T-API-121 and T-API-122: no `LoanProposal` until Structuring.
+
+Requests:
+- Nikhil: BOARD row R-RS-04 still says "not built yet"; it is built (#159). Not my cell, so not edited.
+- Nikhil: a NEEDS_DOCS page that names the missing document would need an API and web change; Week 3, if wanted.
+
+Risks:
+- The demo approvals run on DEV ONLY data. The real path cannot approve a case until Structuring lands; the deck and the demo script say so.
+- Each owner has not yet confirmed the wording of their slide.
+
+Not verified:
+- The DEV ONLY demo-case run and the demo clip on `1c1989b` (reason above).
+- The long-running worker process in the browser: the run used `main.serve` until idle in a one-off container.
+- `make check` on this branch's own head: it differs from `1c1989b` only in documents, images and one PowerShell script.
+- CI on this PR.
+
+Final verdict:
+- W2-RS-01 DONE (#92)
+- W2-RS-02 DONE (#93, #114, #122)
+- W2-RS-03 DONE (#96, #118)
+- W2-RS-04 MOVED (Week 3)
+- W2-RS-05 PARTIAL (#121; T-API-121 and T-API-122 wait for a proposal)
+- W2-RS-06 DONE (#124, #138, #174; v1.0 in this PR)
+- W2-RS-07 MOVED (Week 3)
+- W2-RS-08 DONE (#97, #115)
