@@ -1,4 +1,4 @@
-# Saakshya demo script (Week 1 final of Fri 4 Dec 2026, updated Wed 9 Dec 2026)
+# Saakshya demo script (Week 1 final of Fri 4 Dec 2026, updated Thu 10 Dec 2026)
 Owner: Rishith. Audience: judges and mentors. **Rule: never claim a step works unless the "status today" column says WORKING,
 and say "synthetic data, decision support only" at the start.** Today's data comes from the API's DEV ONLY in-memory services,
 not from the real pipeline: say so whenever a screen is shown.
@@ -26,7 +26,14 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 - **Run 2, cases the REAL worker completed** (section 7 below): A, B and C seeded as labelled test input, run by
   `saakshya.orchestrator.main`, served by the API in store mode. `RESULT: A, B and C passed`. Screenshots and run log in
   `docs/demo/w2-rs-03/real-worker/`.
-- **Never say that A can be approved through the real pipeline today.** Sections 1 to 4 approve A and C on the DEV ONLY demo
+
+**Re-run on Thu 10 Dec 2026, 05:36 UTC (integration `1c1989b`), headless Chrome 158.**
+- **Run 2 again, cases the REAL worker completed:** `RESULT: A, B and C passed`; screenshots and run log replaced.
+- **New: a case with no applicant bank statement** (CASE-RW-N, scenario A without its statement): `RESULT: NEEDS_DOCS case
+  passed`. Section 7, step 7.7.
+- **Run 1 (DEV ONLY demo cases) was not repeated:** the web app (`web/`) and the demo data (`dev_services.py`) have not
+  changed since the Wed 9 Dec run.
+- **Never say that a case can be approved through the real pipeline today.** Sections 1 to 4 approve A and C on the DEV ONLY demo
   data. Through the real worker, APPROVE is refused on A, B and C (section 7).
 
 ## 0. Before the demo (5 minutes before)
@@ -53,7 +60,7 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 | A.2 | read the blocking box and objections | green "No open blocking objections."; objections: none | "The Challenger raised no objections and every hard policy rule passes. Any open objection, of any severity, would block approval until it is answered or resolved." | WORKING (dev data) |
 | A.3 | click an evidence chip `ev:...` next to a memo sentence | 3 memo sentences carry 4 evidence ids; the panel "Evidence ev:..." shows placeholder text | "Every memo sentence cites the exact document row it comes from. The evidence viewer itself arrives in Week 3." | STUB (placeholder panel); viewer PLANNED (W3-RS-02) |
 | A.4 | Approve for sanction | decision recorded, status "Approved for sanction (draft)" (API: 200, APPROVED) | "On this demo packet the approval goes through. Approval creates a draft sanction record only; nothing moves money." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/A2-approved.png`); vitest T-UI-29. Not through the real worker today: see section 7 |
-| A.5 | upload the case documents and run the analysis | real agents produce the packet | "In the full system the packet is built by the agents from the uploaded PDFs." | Upload and ingestion wiring PLANNED (R-HK-01, #154); the real agents run today on seeded synthetic documents (section 7) |
+| A.5 | upload the case documents and run the analysis | real agents produce the packet | "In the full system the packet is built by the agents from the uploaded PDFs." | Upload and ingestion wiring PLANNED (R-HK-01; the upload service #154 is merged but not wired); the real agents run today on seeded synthetic documents (section 7) |
 
 ## 3. Case B: circular trading (`CASE-B001`)
 | Step | Click path | Expected result | What to say | Status today |
@@ -77,7 +84,7 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 | 5.1 | (admin) audit trail and chain check | list of events; chain OK (API after the steps above: 10 events, verify ok, 10 checked) | "Every login, failure and decision is in a hash-chained audit log; tampering is detected." | PLANNED (UI); API WORKING on dev chain (run 4 Dec) |
 | 5.2 | sign out | back to sign-in; the old token no longer works (API: logout 204, then 401 E-AUTH-004) | "Sign-out revokes the session token on the server." | WORKING |
 
-## 6. What is honest to say today (Wed 9 Dec)
+## 6. What is honest to say today (Thu 10 Dec)
 - WORKING on DEV ONLY demo data (sections 1 to 4): sign-in, case list, the decision screen with every objection's class,
   severity and status in words, HARD objections with no answer box, the server's refusals E-DEC-001, E-DEC-002 and
   E-DEC-007, synthetic banner, sign-out.
@@ -86,19 +93,20 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
   AWAITING_APPROVAL with OPEN HARD objections, and APPROVE is refused on all three.
 - STUB: Structuring (Week 3). No loan proposal exists yet, so the real-worker cases have no review packet and cannot show
   the decision screen. That part is PLANNED for Week 3.
-- PLANNED: upload and ingestion wiring into the worker (R-HK-01, #154), the CAM Writer's model rewording path (Week 3), the
+- PLANNED: upload and ingestion wiring into the worker (R-HK-01; the upload service #154 is merged, not wired), the CAM Writer's model rewording path (Week 3), the
   evidence viewer, the audit viewer.
 
-## 7. Cases the real worker completed (Wed 9 Dec)
-Measured on `integration` `b65e59f` through `orchestrator.lifecycle.start_and_run` (shipped policy, scorecard 1.1.0), and
-in the browser on `aed8c7d` code with the API in store mode (`docs/demo/w2-rs-03/real-worker/`). Test input, labelled: the
+## 7. Cases the real worker completed (Thu 10 Dec)
+Measured on `integration` `1c1989b` through `orchestrator.lifecycle.start_and_run` (shipped policy, scorecard 1.1.0), and
+in the browser on the same code with the API in store mode (`docs/demo/w2-rs-03/real-worker/`). Test input, labelled: the
 documents are seeded, not uploaded.
 
 | Step | Click path | Expected result | What to say | Status today |
 |---|---|---|---|---|
-| 7.1 | Cases > CASE-RW-A (or B, C) | status "Awaiting approval"; the line "No review packet yet: this run has no loan proposal, so there is nothing to approve."; no decision panel, no Approve button | "The real agents finished this case, but Structuring, which writes the loan proposal, comes in Week 3. Without a proposal there is nothing to approve, and the screen says so." | WORKING (9 Dec, `real-worker/RW-A-no-packet.png`, `RW-B-…`, `RW-C-…`) |
+| 7.1 | Cases > CASE-RW-A (or B, C) | status "Awaiting approval"; the line "No review packet yet: this run has no loan proposal, so there is nothing to approve."; no decision panel, no Approve button | "The real agents finished this case, but Structuring, which writes the loan proposal, comes in Week 3. Without a proposal there is nothing to approve, and the screen says so." | WORKING (10 Dec, `real-worker/RW-A-no-packet.png`, `RW-B-…`, `RW-C-…`) |
 | 7.2 | (API) `GET /cases/{id}/review` | 409 E-API-008, `reason` NO_REVIEW_PACKET, `missing` LOAN_PROPOSAL (a CAM exists; only the proposal is missing) | "The server names what is missing instead of a bare error." | WORKING (run log; T-API-124) |
-| 7.3 | (API) an APPROVE sent anyway | 409 E-DEC-001 on A, B and C: with no proposal, the binding hashes cannot match | "Even a hand-made approval request is refused. Once a proposal exists, an open objection gives E-DEC-002, as on the demo case B and at the store level on B (Saket's T-LLM-HARD-08)." | WORKING (run log, 9 Dec) |
-| 7.4 | why A and C are refused | Credit Risk grade A, 97/100; 5 OPEN HARD objections (CHK_POLICY_HARD): POL-AMT-001, POL-DSCR-001, POL-SEC-001, POL-TEN-001 (the proposal-stage rules) and POL-UDY-001 (the Udyam record) are not available yet | "APPROVE is refused because the proposal-stage rules and the Udyam record are not available yet: Structuring and Udyam parsing come in Week 3." | WORKING (measured 9 Dec) |
-| 7.5 | why B is refused | thin file, grade INCONCLUSIVE, 44/100 at 70 % weight; 21 OPEN objections: 9 CHK_POLICY_HARD (AMT, DSCR, FRD, KYC, RSK, SEC, TEN, UDY, VIN; POL-FRD-001, POL-RSK-001 FAIL), CHK_AGENT_INCONCLUSIVE (DSCR, HARD), CHK_CRITICAL_FINDING for CIRCULAR_TRADING (OVERRIDABLE), 10 CHK_MISSING_MONTHS | "The circular-trading loop fails the hard fraud rule, and the same nine hard objections appear in Saket's run, so the two runs agree." | WORKING (measured 9 Dec, real worker, shipped policy) |
+| 7.3 | (API) an APPROVE sent anyway | 409 E-DEC-001 on A, B and C: with no proposal, the binding hashes cannot match | "Even a hand-made approval request is refused. Once a proposal exists, an open objection gives E-DEC-002, as on the demo case B and at the store level on B (Saket's T-LLM-HARD-08)." | WORKING (run log, 10 Dec) |
+| 7.4 | why A and C are refused | Credit Risk grade A, 97/100; 5 OPEN HARD objections (CHK_POLICY_HARD): POL-AMT-001, POL-DSCR-001, POL-SEC-001, POL-TEN-001 (the proposal-stage rules) and POL-UDY-001 (the Udyam record) are not available yet | "APPROVE is refused because the proposal-stage rules and the Udyam record are not available yet: Structuring and Udyam parsing come in Week 3." | WORKING (measured 10 Dec) |
+| 7.5 | why B is refused | thin file, grade INCONCLUSIVE, 44/100 at 70 % weight; 21 OPEN objections: 9 CHK_POLICY_HARD (AMT, DSCR, FRD, KYC, RSK, SEC, TEN, UDY, VIN; POL-FRD-001, POL-RSK-001 FAIL), CHK_AGENT_INCONCLUSIVE (DSCR, HARD), CHK_CRITICAL_FINDING for CIRCULAR_TRADING (OVERRIDABLE), 10 CHK_MISSING_MONTHS | "The circular-trading loop fails the hard fraud rule, and the same nine hard objections appear in Saket's run, so the two runs agree." | WORKING (measured 10 Dec through the real graph, shipped policy; the same list through the real worker on 9 Dec) |
 | 7.6 | the decision screen on a real-worker case | objections in words, HARD with no answer box, Approve / Reject | "The same screen as on the demo case, once Structuring writes the proposal." | PLANNED (Week 3, Structuring W3-NK-01) |
+| 7.7 | Cases > CASE-RW-N (no applicant bank statement) | status "Needs documents"; the status history never reaches "Awaiting approval"; "No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve."; no Approve button. An APPROVE sent anyway: 409 E-DEC-001. The page does not say which document is missing | "The bank statement is missing, so the real Intake stops the case before any analysis." (Say it yourself: the page does not name the document yet.) | WORKING (10 Dec, `real-worker/RW-N-needs-docs.png`) |
