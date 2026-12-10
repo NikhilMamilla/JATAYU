@@ -235,3 +235,33 @@ Blocked: none for this row. Waiting on: #126 approval, #85 (Hansika), #95 (Saket
 - Verified on integration 3930080 by reading the tree and git history, not by running tests: no attribution trailers since the morning, no conflict markers, contracts changed in three files only, `IS_STUB` True for Policy and Challenger describes the registry default `run`, not the real agents (nothing reads the flag except one marker test; the worker always wires the real ones through `make_run(bundle)`).
 - Hansika paused at Nikhil's word and may continue with Week 2 only (status block, final verdict); #154 is Week 3 and stays untouched (GitGuardian red on it, reason not yet read). Saket: Week 2 done except his Fri status block (Step 9, Policy wording, deferred to Week 3). Rishith: re-measure done on integration; the real-worker cases refuse APPROVE with E-DEC-001 today (no proposal), E-DEC-002 on the demo packet; deck and final browser run due Fri 11 Dec.
 - Open for Nikhil: tag `contracts-v1.1`; release of #133 (removing only the "needs real Intake" skip and switching B's refusal code); R-HK-01 to Week 3 (adapters missing: store-backed IngestionWriter, file-based OriginalFileStore, StatementContextProvider); GitGuardian on #154. Week 3 backlog noted: CCR-007 (`POL-FRD-001` in `RULE_CODES`), CODEOWNERS for the new parser folders (R-HK-08), CAM display wording, the audit-event assertion with the store-backed writer.
+## Week 2 final block (Thu 10 Dec 2026)
+Written from `origin/integration` 1c1989b. Docs only. Every PR, SHA and check line below was read from GitHub, `git log` or the check output, not from memory.
+
+Done and merged since the Wed 9 Dec evening block (each with a fresh-worktree `make check` on the exact tip unless stated):
+- #174 (Rishith, re-measure, browser runs, deck v0.3, docs and demo only) daca06c: all checks passed, mypy 210 files, contracts 5 kept 0 broken, 3447 passed, 5 xfailed, 726.84 s. Read first: no trailers, no password in any file or log.
+- #154 (Hansika, upload service, Week 3 work done early) 39f1525: merged by Nikhil on GitHub while GitGuardian showed red (I did not read the detail page; the earlier incident on the old commit 4e05d3d was dismissed by Nikhil as a false positive); fresh check on the tip: 3573 passed, 5 xfailed, mypy 215 files, contracts 5 kept 0 broken, 706.69 s.
+- #133 (mine, W2-NK-05 G2b tests) cffcbdb: merged with `--admin` (tests only, own PR). The three tests are enabled; one expectation changed with the reason written in the test (scenario B after the overridable answer is refused with E-DEC-002 instead of E-DEC-006; E-DEC-006 stays proven in T-LLM-HARD-01). Fresh check: 3576 passed, 5 xfailed, mypy 215 files, contracts 5 kept 0 broken, 580.53 s. T-FRA-21 untouched.
+- #175 (Hansika's Week-2 status block and board states) f1fc616: opened by me from Nikhil's login, merged by Nikhil on GitHub (my `--admin` merge was denied by the permission check and I did not work around it). Fresh check: 3576 passed, 5 xfailed, 645.98 s.
+- #176 (Saket) 0554cba and #177 (Sathwik) 1c1989b: Tier 1 read of both diffs; every PR number and IST time in both blocks matched GitHub; board edits were stale state cells only; no trailers; CI and GitGuardian green. Approved and merged by me in sequence.
+- Fresh check on the final tip 1c1989b (worktree HEAD equal, run alone after Docker Desktop was restarted): all checks passed, mypy 215 files, contracts 5 kept 0 broken, 3576 passed, 5 xfailed, 972.08 s. This one run covers #176 and #177 together.
+- Tag `contracts-v1.1` pushed (annotated, a6948da, on 66f35fc, Wed 9 Dec): `CONTRACT_VERSION` is 1.1.0 there and `contracts/` is unchanged between 66f35fc and the integration tip.
+
+What went wrong, recorded plainly:
+- On Thu 10 Dec Docker Desktop was not running, so the per-merge checks of #176 and #177 did not run (`failed to connect to the docker API`), and my script merged the second PR anyway. Both are docs-only. I started Docker Desktop and ran one fresh check on the final tip 1c1989b instead; the intermediate tip 0554cba was never checked on its own. The merge script should refuse to merge when the previous check did not run (not changed yet).
+- A `git merge` I meant for a worktree ran in the main checkout and fast-forwarded the local branch `feat/nikhil-loop-real-fraud`. Nothing was pushed and nothing was lost.
+- Earlier overlap of two checks (observation 0018) is still only logged, not fixed.
+
+Decisions of Nikhil, applied (Wed 9 and Thu 10 Dec): R-HK-01 moves to Week 3; tag pushed; #133 released as above; R-SW-10 moves to Week 3 with W3-SW-03 (a code change now would only change B's soft CON result and every demo number the day before the deck); ADR 0005 and `layering.md` (R-NK-02) move to Week 3; R-NK-03 closed (outline_week1.md left as the Week-1 record); R-NK-01 DONE (#95).
+
+Capacity check, Wed 9 Dec 18:00 IST: nothing more is cut. W2-NK-06's remaining leg (Intake through a wired `ctx.ingest`) moves to Week 3 with R-HK-01; the cuts already on the board stand (NK-04, 07 to Saket; NK-08, 09, 10 moved).
+
+Final verdict, my Week 2:
+- W2-NK-01 DONE. W2-NK-02 DONE (#80). W2-NK-03 DONE (#81). W2-NK-03b DONE (#101). W2-NK-04 reassigned to Saket and DONE (#113).
+- W2-NK-05 DONE (#107, #117, #130, #133). W2-NK-06 PARTIAL (#142, #164, #168; the real-Intake leg waits for R-HK-01, Week 3).
+- W2-NK-07 CUT to Saket (W3-SK-04). W2-NK-08, 09, 10 CUT and moved to Weeks 3 and 4. W2-NK-11 DONE. W2-NK-12 DONE (#120).
+- Also done: CCR-006 complete (contracts 1.1.0 #145, record #111, writer #147; tag pushed); the real Challenger wiring (#164); review and merge of every teammate PR.
+
+Not verified: the browser on a NEEDS_DOCS case (Rishith's Friday run); a real Structuring proposal (Week 3); the long-running worker with a wired `ctx.ingest` (Week 3); GitGuardian's detail page for #154 (the incident on the old commit was dismissed by Nikhil, not re-read by me).
+
+Next (Week 3, not started): R-HK-01 adapters and wiring, CCR-007 (`POL-FRD-001` missing from `RULE_CODES`), parser folders in CODEOWNERS (R-HK-08), R-SW-10 with W3-SW-03, Structuring (W3-NK-01), ADR 0005 and `layering.md`.
