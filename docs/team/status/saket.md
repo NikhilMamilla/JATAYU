@@ -106,3 +106,30 @@ Requests: Nikhil: `RULE_CODES` in `contracts/codes.py` lacks `POL-FRD-001` (need
 Risks: the CAM has no proposal until Structuring is real (W3-NK-01), so `CLAIM_PROPOSAL` and `CLAIM_BINDING_CONSTRAINT` say the evidence was not available; T-API-121 and T-API-122 stay strict xfail for the same reason.
 Not verified: a live model on the CAM path (none is used); the CAM against a real Structuring proposal; the board cells for W2-SK-06 and W2-SK-09 until #169 and #170 merge.
 
+### Saket, Wed 9 Dec 2026 23:05 IST (final Week 2)
+Started from `origin/integration` f1fc616 (branch `docs/saket-week2-final`). Docs only: this block and two State cells in BOARD.md (W2-SK-06 and W2-SK-09 said IN_REVIEW; both are merged).
+Done (PR, merged, IST, from `git log origin/integration --merges`):
+- W2-SK-01 handover note and W2-SK-03, W2-SK-04 Challenger checklist and entry-43 test: #95, Tue 8 Dec 19:00 (the earlier #89, #90 and #83 do not appear as merges; their work arrived through #95).
+- W2-SK-02 Policy pass 2: #84, Sun 6 Dec 22:56.
+- W2-SK-10 APPROVE blocked with no policy results: #113, Mon 7 Dec 14:22.
+- W2-SK-11 CASH_DEPOSIT_SHARE unit fix: #141, Tue 8 Dec 11:39.
+- W2-SK-12 `POL-FRD-001`: #143, Tue 8 Dec 13:57.
+- W2-SK-06 LLM cannot override a HARD rule: parts 1 to 3 #157, Tue 8 Dec 18:42; part 4 #169, Wed 9 Dec 14:36.
+- W2-SK-05 CAM Writer, template-only: #168, Wed 9 Dec 13:57.
+- W2-SK-09 hygiene: #170, Wed 9 Dec 15:10. Board states: #172, Wed 9 Dec 15:26.
+Evidence (run now on f1fc616, `make check`, alone): ruff `All checks passed!`, `616 files already formatted`, mypy `Success: no issues found in 215 source files`, import-linter `Contracts: 5 kept, 0 broken.`, `3576 passed, 5 xfailed in 294.41s`. Same as Nikhil's last run.
+My acceptance tests, each run alone: `pytest -q tests/orchestrator/test_hard_rule_not_overridable.py` 1 passed (T-LLM-HARD-01); `tests/orchestrator/test_hard_rule_real_challenger.py` 2 passed (T-LLM-HARD-07, 08); `tests/orchestrator/test_llm_cannot_override_hard_rule.py` 8 passed; `tests/cam` 145 passed; `tests/structuring/test_stub_markers.py` 3 passed. The 5 xfails: T-API-121 (A, B, C), T-API-122, `test_t_fra_21_scenario_b_case_ends_blocked`; none XPASS.
+Decision applied (Nikhil, Wed 9 Dec): the G2b gate is unchanged. With the real Challenger, scenario B is refused with E-DEC-002 (the open HARD objections are checked first): on B the Challenger raises 9 `CHK_POLICY_HARD` plus `CHK_AGENT_INCONCLUSIVE` (DSCR), and with a proposal APPROVE is refused with E-DEC-002 (T-LLM-HARD-08). E-DEC-006 through `POL-FRD-001` is proven with the Challenger stubbed (T-LLM-HARD-01). Without a proposal, `store/decisions.py` (the freshness check, `proposal is None`) refuses with E-DEC-001; from reading the code, not run end to end through the worker. No contract change.
+CAM Writer limits (W2-SK-05), as they are: no proposal exists yet (Structuring is a stub), so `CLAIM_PROPOSAL` and `CLAIM_BINDING_CONSTRAINT` come out as "Evidence for the proposed structure was not available". The 20% rule is proven to fire by `test_t_cam_143_insufficient_evidence_triggers_only_above_the_ratio` and its exact boundary by `test_t_cam_144_exactly_the_ratio_is_not_over_it` (`tests/cam/test_writer.py`). No sentence is deleted on A, B or C, so the rule does not fire there. `cam.insufficient_evidence`: nothing reads it today (grep of `src` outside the CAM Writer and the contract finds no use; the decision gate and the API do not read it; it is visible only inside `cam_version` in the review packet), and the Challenger checklist has no `CHK_CAM_INSUFFICIENT_EVIDENCE` row.
+Known fact: `IS_STUB` in `agents/policy/agent.py` and `agents/challenger/agent.py` is True and describes the registry-default `run`, not the real `make_run(bundle)` agents the graph uses; only the stub-marker test reads it.
+Moved to Week 3 (Nikhil's decision, not started): W2-SK-07, W2-SK-08, the Step 9 Policy wording (tests pin the old text; Challenger and API read the fields), CAM display wording, CCR-007 (`POL-FRD-001` missing from `RULE_CODES`).
+Blocked: nothing.
+Requests still open to me, as on the board: R-SW-10 (Sathwik, due Fri 11 Dec): read `INFLOW_CONCENTRATION` by code and RANGE period kind in `case_facts.py` and pass the Decimal to `POL-CON-001`. NOT done: it is a code change, which this job does not allow; `case_facts.py` still says the fact is never present, so `POL-CON-001` is UNKNOWN. R-NK-01 (handover note) still shows OPEN on the board although the note is merged in #95.
+Risks: R-SW-10 misses its Fri 11 Dec due date unless Nikhil allows the code change. The CAM has no proposal until Structuring is real (W3-NK-01); T-API-121 and T-API-122 stay strict xfail for that reason.
+Not verified: the E-DEC-001 refusal end to end through the real worker (read from code only); the CAM against a real Structuring proposal; any live model (none is used on the CAM path); whether Rishith updated his four demo files that still named `POL-NO-CRITICAL-FRAUD`; the Docker volume `docker_ollama_models_cpu` was left in place.
+Final verdict (state per row):
+- W2-SK-01 DONE (#95). W2-SK-02 DONE (#84). W2-SK-03 DONE (#95). W2-SK-04 DONE (#95). W2-SK-05 DONE (#168).
+- W2-SK-06 DONE (#157, #169). W2-SK-07 MOVED to Week 3. W2-SK-08 MOVED to Week 3. W2-SK-09 DONE (#170).
+- W2-SK-10 DONE (#113). W2-SK-11 DONE (#141). W2-SK-12 DONE (#143).
+- Open request R-SW-10: PARTIAL, not done (see Requests).
+
