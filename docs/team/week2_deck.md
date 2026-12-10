@@ -22,15 +22,15 @@ Notes: One sentence on Saakshya, an evidence-driven MSME loan desk where a human
 - v1.0 for Fri 11 Dec 2026, built on Thu 10 Dec from the owners' status blocks
 - Every claim marked WORKING, STUB or PLANNED · all data synthetic
 
-## 02 — THE WEEK IN ONE LINE | Seven agents run for real; a human still decides every case
+## 02 — THE WEEK IN ONE LINE | Six agents run for real, Intake on seeded documents; a human still decides every case
 Speaker: Nikhil
 Sources: agent code, merged PRs, make check on integration 1c1989b, Thu 10 Dec 2026
-Notes: Seven of eight agents run real, deterministic code; no model is called. Structuring is the one stub. Say the fourth line plainly: the real pipeline cannot approve a case yet.
-- WORKING: Real Intake (#131), Cash-Flow (#94, #147), Fraud (#104), Credit Risk (#122), Policy (#143), Challenger (#164), CAM Writer (#168)
+Notes: Six of eight agents run for real. The seventh, Intake, is real code too, but it reads seeded synthetic documents: upload and ingestion are not wired into the worker until Week 3. All of it is deterministic; no model is called. Structuring, the eighth, is the one stub. Say the fourth line plainly: the real pipeline cannot approve a case yet.
+- WORKING: Six real agents: Cash-Flow (#94, #147), Fraud (#104), Credit Risk (#122), Policy (#143), Challenger (#164), CAM Writer (#168)
 - WORKING: make check 3576 passed, 5 xfailed; web 80 tests passed; import contracts 5 kept, 0 broken (Thu 10 Dec)
 - WORKING: Contracts 1.1.0 (#145), tagged contracts-v1.1: the CFADS and annual debt service metrics
 - STUB: Structuring. No loan proposal until Week 3, so the real pipeline cannot approve a case yet; the approval demo uses DEV ONLY data
-- PLANNED: Ingestion wired into the worker (R-HK-01); the CAM Writer's model rewording (Week 3)
+- PLANNED: Upload and ingestion wired into the worker (R-HK-01, Week 3); until then the real Intake agent (#131), merged, reads seeded synthetic documents. Also Week 3: the CAM Writer's model rewording
 
 ## 03 — FINANCE AND FRAUD | Cash flow and circular trading, computed from transactions with evidence
 Speaker: Sathwik
