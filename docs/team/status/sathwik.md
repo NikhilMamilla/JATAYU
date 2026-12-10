@@ -652,3 +652,82 @@ Next: refresh this summary on Fri 11 Dec before 16:00.
   - From Saket (`case_facts.py`, R-SW-10, due Fri 11 Dec): read `INFLOW_CONCENTRATION` by code **and** period kind RANGE. Pass its Decimal to `POL-CON-001` unchanged.
 - On hold: #147 (`CFADS_ANNUAL`, `DEBT_SERVICE_ANNUAL`). It is untouched until #111, then #145, are on `integration`, and not before Wed 9 Dec 12:00 IST.
 - Not started: W3-SW-01 parsers. They start Wed 16 Dec, on Hansika's #134.
+
+### Sathwik, Wed 9 Dec 2026 23:06 IST (final Week 2)
+Checked on `integration` f1fc616. Every PR number and merge time below comes from `gh pr list --state merged`, with times in IST.
+
+Done:
+- W2-SW-01: #86 (Sun 6 Dec 22:55, with the stack in #94).
+- W2-SW-02: #88 (Sun 6 Dec 22:55) and the property tests #108 (Mon 7 Dec 13:36).
+- W2-SW-03: #87 (Sun 6 Dec 22:55), plus `TOTAL_INFLOW_ADJ` on re-check in #129 (Mon 7 Dec 16:54).
+- W2-SW-04: #98 (Mon 7 Dec 11:28).
+- W2-SW-05: #100, round-trip (Mon 7 Dec 11:42). R-SW-11(b) followed in #162 (Tue 8 Dec 20:46).
+- W2-SW-06: #103, cycles (Mon 7 Dec 11:58).
+- W2-SW-08: #127, pulled forward by Nikhil (Mon 7 Dec 16:40). The board row is DONE and nothing of it is left. The cut table's "W2-SW-08, 10, 11 moved to Week 3 and 4" predates that pull-forward.
+- W2-SW-12: #99, generator batch (Mon 7 Dec 17:39).
+- W2-SW-13: #149 (Tue 8 Dec 12:47).
+- W2-SW-14: #147, CFADS (CCR-006) (Wed 9 Dec 13:30).
+- Status and board PRs: #144 (Tue 8 Dec 20:35) and #163 (Wed 9 Dec 10:12).
+
+Evidence (Docker, on f1fc616):
+- `docker compose -f docker/docker-compose.yml run --rm dev make check`, run alone, exit 0:
+  - "All checks passed!", "616 files already formatted";
+  - "Success: no issues found in 215 source files";
+  - "Contracts: 5 kept, 0 broken.";
+  - "3576 passed, 5 xfailed in 484.00s".
+- Fraud through the real graph:
+  - `pytest -v tests/fraud/test_fraud_findings.py -k "t_fra_20 or t_fra_21 or t_fra_22 or t_fra_23"`: "4 passed, 13 deselected, 1 xfailed". T-FRA-20 (B) PASSED, T-FRA-21 (B) XFAIL (strict), T-FRA-22 (B-single) PASSED, T-FRA-23 A and C PASSED.
+  - `pytest tests/fraud/test_fraud_b_gst.py tests/orchestrator/test_graph_real_fraud.py`: "2 passed".
+- Cycles and round-trip, `pytest tests/recon/test_cycles.py tests/recon/test_round_trip.py`: "60 passed".
+- `POL-CON-001` PASS and FAIL through the real engine, `pytest tests/cash_flow/test_cash_flow_agent.py::test_t_cfa_17_inflow_concentration_feeds_pol_con_001`: "1 passed".
+- CFADS and DSCR, `pytest tests/finance/test_cfads.py tests/cash_flow/test_cash_flow_cfads.py tests/finance/test_dscr_metrics.py`: "31 passed".
+- Coverage, `pytest tests/finance tests/cash_flow tests/recon tests/fraud --cov=saakshya.kernel.finance --cov=saakshya.kernel.recon --cov-branch`:
+  - "TOTAL 2476 0 744 0 100%" (statements, missed, branches, partial);
+  - "662 passed, 1 xfailed"; "23 files skipped due to complete coverage".
+
+Partial:
+- W2-SW-07, #104 (Mon 7 Dec 12:32) and #148 (Tue 8 Dec 11:26). Acceptance (1), "Scenario B is BLOCKED" (T-FRA-21, strict xfail), is still open. It needs the Challenger objection on B and Credit-Risk registered with its scorecard (D-8); both are outside Fraud. T-FRA-21 is not edited and flips by itself on Tue 15 Dec (G2b).
+- W2-SW-10, #116 (Mon 7 Dec 15:18). `POL-CON-001` stays UNKNOWN on A as generated until two things land:
+  - payer names on A (R-SW-09, which is W3-SW-03);
+  - `case_facts.py` reading `INFLOW_CONCENTRATION` (R-SW-10, Saket). Line 9 of `case_facts.py` still says the fact has "no contract source yet".
+  - Until then, T-CFA-17 proves PASS and FAIL on A's statement with payer names set.
+
+Moved by decision (not started):
+- W2-SW-09: the conditional bundle (8.7).
+- W2-SW-11: Week 3 (section 8).
+- W3-SW-03: payer names (R-SW-09); Week 3, not before Wed 16 Dec, and only with Nikhil's written OK.
+- R-SW-10: Saket's `case_facts.py` read.
+- R-SW-09: answered by moving it to W3-SW-03.
+- W2-SW-08: nothing is left of it, so it is not in this list.
+
+Blocked: none on my side.
+Requests still open, as on the board:
+- R-SW-02 (Hansika, OPEN). The real Intake agent is merged (#131, commit 4e05d3d). `ctx.ingest` is not wired to the real `IngestionService`: `orchestrator/graph.py` builds `AgentContext` without `ingest` (R-HK-01, accepted, part of W2-NK-06). The fallback, fixtures for the Fraud integrity summary (T-FRA-28), stands.
+- R-SW-10 (Saket, OPEN).
+
+Risks:
+- T-FRA-21 at G2b depends on others' work.
+- T-FRA-21's xfail reason still says "Challenger is a stub; run_once has no policy bundle", while #164 registers the real Challenger when a policy bundle is wired. The test is not mine to edit; Nikhil may want to look at its reason text.
+- Every rule is measured on synthetic data only (development seeds; hold-out seeds 1000 to 1019 never generated).
+
+Not verified:
+- CI on this PR's own head (it runs on push).
+- The full `make check` was run once, on f1fc616, not on this branch. This branch differs from f1fc616 only in this status file and one BOARD state cell (W2-SW-14: IN_REVIEW to DONE, #147).
+
+Next: Fri 11 Dec before 16:00, refresh this summary for the deck if the tip changes; W3-SW-01 from Wed 16 Dec, on #134.
+
+Final verdict (Week 2):
+- W2-SW-01 DONE (#86)
+- W2-SW-02 DONE (#88, #108)
+- W2-SW-03 DONE (#87, #129)
+- W2-SW-04 DONE (#98)
+- W2-SW-05 DONE (#100; R-SW-11(b) #162)
+- W2-SW-06 DONE (#103)
+- W2-SW-07 PARTIAL (#104, #148; acceptance (1) outside Fraud)
+- W2-SW-08 DONE (#127)
+- W2-SW-09 MOVED (conditional bundle 8.7)
+- W2-SW-10 PARTIAL (#116; R-SW-09 and R-SW-10)
+- W2-SW-11 MOVED (Week 3)
+- W2-SW-12 DONE (#99)
+- W2-SW-13 DONE (#149)
+- W2-SW-14 DONE (#147)
