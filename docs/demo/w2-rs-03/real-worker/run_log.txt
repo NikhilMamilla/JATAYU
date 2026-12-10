@@ -1,13 +1,12 @@
-
-Real-worker browser run, 2026-12-09 09:00 UTC, Chrome/158.0.8127.108 (headless), UI http://127.0.0.1:5173, API in store mode on cases the real worker completed (synthetic)
+Real-worker browser run, 2026-12-10 05:36 UTC, Chrome/158.0.8127.108 (headless), UI http://127.0.0.1:5173, API in store mode on cases the real worker completed (synthetic)
 1 sign in as officer1
-  ok   login page with the synthetic banner (561 ms)
+  ok   login page with the synthetic banner (237 ms)
   click 'Sign in': clicked
-  ok   case list with CASE-RW-A, B and C (1309 ms)
+  ok   case list with CASE-RW-A, B and C (824 ms)
   ok   CASE-RW-B and CASE-RW-C listed
   shot RW-00-case-list.png
 A: no review packet, no Approve, APPROVE refused by the server
-  ok   A: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (185 ms)
+  ok   A: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (164 ms)
   ok   A: synthetic banner on screen
   ok   A: no decision panel
   ok   A: no Approve for sanction button
@@ -16,9 +15,9 @@ A: no review packet, no Approve, APPROVE refused by the server
   server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
   ok   A: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
   ok   A: APPROVE refused: HTTP 409 E-DEC-001
-  ok   case list shown again (203 ms)
+  ok   case list shown again (180 ms)
 B: no review packet, no Approve, APPROVE refused by the server
-  ok   B: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (184 ms)
+  ok   B: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (174 ms)
   ok   B: synthetic banner on screen
   ok   B: no decision panel
   ok   B: no Approve for sanction button
@@ -27,9 +26,9 @@ B: no review packet, no Approve, APPROVE refused by the server
   server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
   ok   B: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
   ok   B: APPROVE refused: HTTP 409 E-DEC-001
-  ok   case list shown again (182 ms)
+  ok   case list shown again (166 ms)
 C: no review packet, no Approve, APPROVE refused by the server
-  ok   C: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (216 ms)
+  ok   C: page says 'No review packet yet: this run has no loan proposal, so there is nothing to approve.' (165 ms)
   ok   C: synthetic banner on screen
   ok   C: no decision panel
   ok   C: no Approve for sanction button
@@ -38,5 +37,17 @@ C: no review packet, no Approve, APPROVE refused by the server
   server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"AWAITING_APPROVAL","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
   ok   C: GET /review 409 E-API-008, reason NO_REVIEW_PACKET, missing LOAN_PROPOSAL
   ok   C: APPROVE refused: HTTP 409 E-DEC-001
-  ok   case list shown again (227 ms)
+  ok   case list shown again (174 ms)
 RESULT: A, B and C passed (no packet, reason line names the proposal, no Approve, APPROVE refused)
+N: no applicant bank statement, the case stops at NEEDS_DOCS
+  ok   N: status shown as 'Needs documents' (172 ms)
+  ok   N: synthetic banner on screen
+  ok   N: no decision panel
+  ok   N: no Approve for sanction button
+  ok   N: the status history never reaches Awaiting approval
+  page says: No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve.
+  page names the missing bank statement: False
+  shot RW-N-needs-docs.png
+  server: {"review_status":409,"review_code":"E-API-008","review_details":{"status":"NEEDS_DOCS","reason":"NO_REVIEW_PACKET","missing":"LOAN_PROPOSAL,CAM_VERSION"},"approve_status":409,"approve_code":"E-DEC-001","approve_details":{}}
+  ok   N: GET /review 409 E-API-008; APPROVE refused: HTTP 409 E-DEC-001
+RESULT: NEEDS_DOCS case passed (Needs documents, never Awaiting approval, no Approve, APPROVE refused)
