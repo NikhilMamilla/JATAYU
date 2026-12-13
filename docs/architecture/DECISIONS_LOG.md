@@ -543,3 +543,34 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       additive, in a separate generator PR.
     - **R-RS-04 PROPOSED, needs Nikhil:** the API names the reason for a case with no review
       packet and never offers Approve; the worker still moves the case to `AWAITING_APPROVAL`.
+
+## 2026-12-13 — Week 2 settlement
+
+49. **Week 2 settlement** (Nikhil's orchestrator session, Sun 13 Dec 2026). Four points.
+    - **a. Two commits carry a co-author trailer naming an AI tool: LEAVE.** `1cab8fd` and
+      `3de7968`, both Hansika's, came in with #154 (merge `39f1525`). The range `b2172df..37ba217`
+      was searched for a co-author trailer and for a tool-credit footer: those two commits are
+      the only hits. Decision: leave them. No history is rewritten and nothing is force-pushed.
+      The project rule (no AI attribution in commits, PR titles or PR bodies) stands for every
+      later commit.
+    - **b. One unexplained red run, cause unknown.** The fresh check on `11a5cdc` (Thu 10 Dec)
+      failed one test:
+      `test_run_02_file_check_failures_come_back_as_results_not_child_errors[data2-TRUNCATED_OR_CORRUPT-E-UPL-004]`
+      (3575 passed, 5 xfailed, 1 failed, 30 min 41 s against the usual 10 to 17 minutes). The
+      traceback was lost because the next check overwrote the output file. The next two full runs
+      on later tips passed (`37ba217` on Thu 10 Dec, and again on Sun 13 Dec from an export). A
+      load explanation is a guess, not a finding: the test uses the default 120 s limit. From now
+      on each check keeps its own output file (`~/wt/checks/<sha>.out`), so the next occurrence
+      leaves a traceback. Open.
+    - **c. Approvals.** Every approval given so far in the merge batches came from the Nikhil
+      login, by `gh pr review --approve` in the merge scripts. #133, #154, #175 and #178 were
+      merged with no review on them at all. Decision: from Week 3 a teammate reviews and
+      approves each Tier 1 code PR (the author never approves their own); the Nikhil login is not
+      a substitute for a second reader.
+    - **d. Week 2 is closed on `integration` at `37ba217`.** Every owner's final block is merged
+      and no PR is open. Fresh check of Sun 13 Dec on that commit, run from a `git archive`
+      export of it (no `.git`): "All checks passed!", "616 files already formatted", "Success: no
+      issues found in 215 source files", "Contracts: 5 kept, 0 broken.", "3576 passed, 5 xfailed
+      in 1692.53s (0:28:12)", exit 0. The five xfails are strict and none is edited here; T-FRA-21
+      flips at gate G2b (Tue 15 Dec). Thu 10 Dec check of the same commit in a worktree:
+      3576 passed, 5 xfailed, 1017.51 s.
