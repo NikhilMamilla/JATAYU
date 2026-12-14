@@ -460,6 +460,7 @@ Review date for this whole list: Mon 21 Dec, when Week 4 starts.
 
 ### 8.10 Week 3 plan
 The Week 3 plan is `docs/team/week3_plan.md` (made Mon 14 Dec 2026, approved by Nikhil); the five per-person prompts are `docs/team/week3_prompt_<name>.md`. Decisions recorded in its section 8 (Nikhil, Mon 14 Dec 2026; DECISIONS_LOG entry 52):
+The five personal prompts were replaced by the v2 versions on Mon 14 Dec 2026.
 - **D-W3-1** Sathwik builds the Structuring planner (pure function); Nikhil owns Structuring and reviews it. If the planner is not in review by Thu 17 Dec 18:00, Nikhil takes it back.
 - **D-W3-2** Hansika builds the R-HK-01 ports (store adapters, file store, context provider, `ctx.ingest` hook); Nikhil reviews as Tier 1. It also clears R-HK-10 and R-HK-11.
 - **D-W3-3** CCR-005 reads and the timeout design move to the conditional list.
