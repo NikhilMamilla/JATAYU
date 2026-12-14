@@ -25,35 +25,43 @@ from saakshya.contracts.ports import FormulaPort
 from saakshya.contracts.proposal import BindingConstraint, ScenarioLabel
 from saakshya.contracts.risk import RiskGrade
 
+
 @dataclass(frozen=True, slots=True)
 class PlanInputs:
-    requested_amount_paise: int            # LoanApplication.requested_amount_paise
-    requested_tenure_months: int           # LoanApplication.tenure_months
-    cfads_annual_paise: int | None         # Cash-Flow metric CFADS_ANNUAL (signed); None = INCONCLUSIVE
-    existing_debt_service_annual_paise: int | None  # DEBT_SERVICE_ANNUAL (>= 0); None = INCONCLUSIVE
-    grade: RiskGrade | None                # RiskAssessment.grade; None or INCONCLUSIVE = missing
-    pricing_bps: Mapping[str, int]         # bundle.pricing: grade letter -> rate_bps
-    min_ticket_paise: int                  # bundle.structuring.min_ticket_paise
-    rounding_unit_paise: int               # bundle.structuring.rounding_unit_paise
-    max_scenarios: int                     # bundle.structuring.max_scenarios
-    tenure_options_months: tuple[int, ...] # bundle.structuring.tenure_options_months
-    policy_max_amount_paise: int           # threshold of POL-AMT-001 (see 2.3 and 9.8)
-    min_dscr: Decimal                      # threshold of POL-DSCR-001 (see 2.4)
+    requested_amount_paise: int  # LoanApplication.requested_amount_paise
+    requested_tenure_months: int  # LoanApplication.tenure_months
+    cfads_annual_paise: int | None  # Cash-Flow metric CFADS_ANNUAL (signed); None = INCONCLUSIVE
+    existing_debt_service_annual_paise: (
+        int | None
+    )  # DEBT_SERVICE_ANNUAL (>= 0); None = INCONCLUSIVE
+    grade: RiskGrade | None  # RiskAssessment.grade; None or INCONCLUSIVE = missing
+    pricing_bps: Mapping[str, int]  # bundle.pricing: grade letter -> rate_bps
+    min_ticket_paise: int  # bundle.structuring.min_ticket_paise
+    rounding_unit_paise: int  # bundle.structuring.rounding_unit_paise
+    max_scenarios: int  # bundle.structuring.max_scenarios
+    tenure_options_months: tuple[int, ...]  # bundle.structuring.tenure_options_months
+    policy_max_amount_paise: int  # threshold of POL-AMT-001 (see 2.3 and 9.8)
+    min_dscr: Decimal  # threshold of POL-DSCR-001 (see 2.4)
+
 
 @dataclass(frozen=True, slots=True)
 class PlannedScenario:
-    label: ScenarioLabel                   # "REQUESTED" | "RECOMMENDED" | "CONSERVATIVE"
+    label: ScenarioLabel  # "REQUESTED" | "RECOMMENDED" | "CONSERVATIVE"
     amount_paise: int
     tenure_months: int
     emi_paise: int
     rate_bps: int
     binding_constraint: BindingConstraint  # D-ST-4 and D-ST-5 say which value, per label
 
+
 @dataclass(frozen=True, slots=True)
 class Plan:
-    chosen: PlannedScenario | None         # the RECOMMENDED one; None = no structure
-    scenarios: tuple[PlannedScenario, ...] # D-ST-5: REQUESTED, RECOMMENDED, CONSERVATIVE, in that order
-    reasons: tuple[str, ...]               # reason codes; empty when chosen is not None (D-ST-3)
+    chosen: PlannedScenario | None  # the RECOMMENDED one; None = no structure
+    scenarios: tuple[
+        PlannedScenario, ...
+    ]  # D-ST-5: REQUESTED, RECOMMENDED, CONSERVATIVE, in that order
+    reasons: tuple[str, ...]  # reason codes; empty when chosen is not None (D-ST-3)
+
 
 def plan(inputs: PlanInputs, formulas: FormulaPort) -> Plan: ...
 ```
