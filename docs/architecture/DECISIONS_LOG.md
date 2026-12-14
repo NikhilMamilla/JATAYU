@@ -582,3 +582,10 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **b. Dates.** R-HK-04, R-HK-08, R-HK-09, R-HK-10 and R-HK-11 now have the needed-by date Wed 16 Dec (Week 3 planning). R-HK-05 stays "not before Wed 16 Dec".
     - **c. Rows added to the board:** R-HK-06 (open, no owner decision or date in the source: TBD by Nikhil) and R-HK-07 (stays OPEN, possibly answered by #146, Hansika to confirm). The BOARD 7.1 paragraph for R-RS-04 now says DONE (#159).
     - **d. A clean `npm ci` passes.** From a `git archive` export of `06204e9` (main, no `.git`), in a throwaway anonymous volume over `web/node_modules` (the shared volume untouched), run as root in the `web` service: `npm ci` added 119 packages, exit 0; typecheck exit 0; `npm test` exit 0. The test counts were not captured in that run.
+
+## 2026-12-14 — Gate G2b scope, T-FRA-21 and the SEC fact
+
+51. **G2b scope, T-FRA-21 and the SEC fact** (owner: Nikhil, Mon 14 Dec 2026). Three decisions.
+    - **D1. G2b: the real Intake agent is tested with a fake ingest port,** as the W2-HK-06 row says. The `ctx.ingest` part of G2b ("real Intake agent through `ctx.ingest`", BOARD 8.3) is **not met**. It was moved to R-HK-01 (Week 3). The BOARD rows W2-HK-06 and W2-NK-06 already said so; the G2b row of 8.3 had not been updated, and is now.
+    - **D2. T-FRA-21.** Sathwik changes the test setup (`_graph_run`) to pass the real policy bundle. The assertion text stays unchanged, and the strict xfail is removed in the same PR. Due Tue 15 Dec 12:00; Nikhil reviews it. Until then the test does not flip by itself, because `_graph_run` passes no policy bundle (the real Policy agent and the real Challenger are only used when a bundle is wired in `graph._resolve`). `test_t_fra_21_replacement_scenario_b_case_ends_blocked` covers "scenario B ends blocked" in the meantime.
+    - **D3. SEC (`POL-SEC-001`, fact `SECTOR_CODE`).** Saket writes a short design note on Wed 16 Dec, before any code: the sector codes the policy uses, the proposed NIC-to-sector mapping, and the effect on the policy bundle hash.
