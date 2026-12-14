@@ -1,6 +1,6 @@
 # Week 3 plan (made Mon 14 Dec 2026, approved by Nikhil in chat)
 
-Sources: Week 2 board and record, Claude Code's read of `origin/integration` (812d26a, then c8719fb), PRs #184 and #185. Where this file and `docs/team/BOARD.md` disagree, the board wins once Nikhil's docs PR puts this text into board section 8. Until then this file wins. All sizes are estimates unless marked.
+Sources: Week 2 board and record, a read of `origin/integration` (812d26a, then c8719fb), PRs #184 and #185. Where this file and `docs/team/BOARD.md` disagree, the board wins once Nikhil's docs PR puts this text into board section 8. Until then this file wins. All sizes are estimates unless marked.
 
 ## 1. What changed since the 6 Dec board
 1. Nikhil carried about 11 days of known work against about 5.5 to 6 building days (3.5 a week; 8 working days from Wed 16 to Fri 25 Dec).
