@@ -35,17 +35,37 @@ def _start(env_extra: dict[str, str]) -> subprocess.Popen[str]:
     )
 
 
-def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 20.0) -> None:
+def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 60.0) -> None:
+    """Poll the worker's stdout until `needle` appears; return at once when it does.
+
+    The worker needs about 5 s to start on an idle machine and over 20 s when the machine is busy,
+    so the wait is 60 s, not a guess close to the usual time. It reads the raw pipe (not a buffered
+    `readline`, which can hold a line that `select` no longer reports). A worker that never starts,
+    or exits first, still fails the test, with the elapsed time and what it printed."""
     assert proc.stdout is not None
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        ready, _, _ = select.select([proc.stdout], [], [], 0.5)
-        if ready and needle in proc.stdout.readline():
-            return
-        if proc.poll() is not None:
+    fd = proc.stdout.fileno()
+    started = time.monotonic()
+    seen = b""
+    while time.monotonic() - started < timeout_s:
+        ready, _, _ = select.select([fd], [], [], 0.5)
+        if ready:
+            chunk = os.read(fd, 4096)
+            if not chunk:  # the worker closed stdout: it is gone
+                break
+            seen += chunk
+            if needle.encode() in seen:
+                return
+        elif proc.poll() is not None:
             break
+    elapsed = time.monotonic() - started
+    code = proc.poll()
     proc.kill()
-    raise AssertionError(f"worker never printed {needle!r}")
+    proc.wait()
+    assert proc.stderr is not None
+    raise AssertionError(
+        f"worker never printed {needle!r} after {elapsed:.1f} s (exit code {code}); "
+        f"stdout: {seen.decode(errors='replace')!r}; stderr: {proc.stderr.read()!r}"
+    )
 
 
 def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
