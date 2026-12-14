@@ -35,16 +35,18 @@ from saakshya.agents.credit_risk import agent as credit_risk_agent
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
 from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
+from saakshya.agents.structuring.agent import make_run as make_structuring_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.ports import AgentFn, Clock
 from saakshya.contracts.state import CaseState
+from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
 from saakshya.kernel.policy.schema import PolicyStage
 from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
 from saakshya.orchestrator import guarded, loop, registry, scorecard_wiring
-from saakshya.orchestrator.ports_stub import NotWiredFormulaPort, NotWiredPolicyEnginePort
+from saakshya.orchestrator.ports_stub import NotWiredPolicyEnginePort
 from saakshya.orchestrator.state import GraphState
 from saakshya.store import lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
@@ -119,8 +121,8 @@ whatever the real Policy node computes once it exists, with no other code changi
 def _resolve(
     agent: AgentName, policy_bundle: PolicyBundle | None, agents: Mapping[AgentName, AgentFn] | None
 ) -> AgentFn:
-    """A caller's override first (scripted agents in tests), then the real Policy agent when a
-    bundle is wired, then the registry. For Credit Risk the registry is still asked first (so a
+    """A caller's override first (scripted agents in tests), then the real Policy, Challenger and
+    Structuring factories when a bundle is wired, then the registry. For Credit Risk the registry is still asked first (so a
     hook on `registry.resolve`, such as the kill-9 tests' kill point, still fires); only its
     default `run` is swapped for the agent with the pinned scorecard (decision j)."""
     if agents is not None and agent in agents:
@@ -131,6 +133,8 @@ def _resolve(
         # The checklist needs the bundle (limits, near-limit share). Its agent statuses come from
         # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
         return make_challenger_run(policy_bundle)
+    if agent == AgentName.STRUCTURING and policy_bundle is not None:
+        return make_structuring_run(policy_bundle)
     resolved = registry.resolve(agent)
     if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
         return _credit_risk_run()
@@ -200,7 +204,7 @@ def _make_agent_node(
             ),
             llm=None,
             resolver=resolver,
-            formulas=NotWiredFormulaPort(),
+            formulas=KernelFormulaPort(),
             policy=KernelPolicyEngine(policy_bundle)
             if policy_bundle is not None
             else NotWiredPolicyEnginePort(),
