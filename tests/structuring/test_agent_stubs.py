@@ -34,7 +34,7 @@ def clock() -> FakeClock:
 
 CASES = [
     ("structuring", AgentName.STRUCTURING),
-    ("cam_writer", AgentName.CAM_WRITER),
+    # CAM Writer is real since W2-SK-05; see T-CAM-150 and T-CAM-153
 ]
 
 

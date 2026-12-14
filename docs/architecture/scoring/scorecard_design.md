@@ -77,7 +77,7 @@ states the limitation. Best reachable grade B.
 
 ## 6. Missing-data policy
 A missing fact scores 0 points for its factor, is listed with status MISSING, and is **never imputed**. If the factors with data
-carry less than `min_scored_weight_pct` (70) of the card's points, the result is `INCONCLUSIVE` with reason `INSUFFICIENT_DATA`:
+carry less than `min_scored_weight_pct` (80 since scorecard 1.1.0, decision W2-RS-08; 70 in 1.0.0) of the card's points, the result is `INCONCLUSIVE` with reason `INSUFFICIENT_DATA`:
 no grade, no caps. Missing data therefore only ever lowers a score or withholds a grade; it can never raise one.
 
 ## 7. Explainability output (`ScoreResult`, local until contracts v1.0 `RiskAssessment`)
@@ -108,8 +108,8 @@ facts known; numbers are integers or plain decimal strings (no exponent) with at
 | 3 | Negative or absurd value (e.g. ABB < 0) | lowest band, never an error | T-SCR-41, T-SCR-74 |
 | 4 | Decimal ratio at 4 dp just below an edge (0.9999) | lower band | T-SCR-41 |
 | 5 | Missing fact | 0 points, MISSING, listed | T-SCR-42 |
-| 6 | Missing weight > 30 % | INCONCLUSIVE, no caps | T-SCR-43 |
-| 7 | Missing weight exactly 30 % | graded (threshold inclusive) | T-SCR-44, R4 P12 |
+| 6 | Missing weight > 20 % (1.1.0; was > 30 % in 1.0.0) | INCONCLUSIVE, no caps | T-SCR-43, T-SCR-44b, R4 P12 |
+| 7 | Missing weight exactly 20 % (1.1.0; was 30 % in 1.0.0) | graded (threshold inclusive) | T-SCR-44 |
 | 8 | No bureau / no history | thin-file card | T-SCR-45 |
 | 9 | Bureau history exactly at threshold | standard card | T-SCR-46 |
 | 10 | Thin-file applicant with perfect points | B (CAP_THIN_FILE) | T-SCR-47 |
@@ -139,8 +139,9 @@ critical fraud finding never improves the grade (T-SCR-72); the grade is monoton
 and give the same answer twice (T-SCR-74).
 
 ## 12. Open questions (for Nikhil and Saket)
-1. Is 70 % the right `min_scored_weight_pct`? R4 profile P12 (bureau score, DSCR and GST ratio all missing) is still graded C at
-   exactly 70 %. Proposal to discuss: 80 %, or "bureau score must be present on the standard card".
+1. **DECIDED 6 Dec 2026 (W2-RS-08, DECISIONS_LOG entry 47 item n): 80 %, scorecard 1.1.0.** Was: is 70 % the right
+   `min_scored_weight_pct`? R4 profile P12 (bureau score, DSCR and GST ratio all missing) was graded C at exactly 70 %; on 1.1.0
+   it is INCONCLUSIVE (rerun in `docs/architecture/api/spike_verdicts.md`).
 2. Knock-out caps (E for KYC mismatch / critical fraud, D for high fraud): accepted as caps, or should Policy block instead?
 3. Absolute ABB bands assume small MSMEs; once Structuring's EMI exists, a scale-free ratio may be better (but Credit Risk runs first).
 4. Which `BANK_TO_GST_RATIO` window to read when several exist (CCR-004 item 8b).

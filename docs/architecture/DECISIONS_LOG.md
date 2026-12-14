@@ -372,7 +372,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     replaces every finding of an agent, because it is a bigger change and a crash mid-batch would
     drop findings.
 
-43. **Known limitation: all 12 objection codes are exempt from `ev_ids`.** The `Objection`
+43. **Known limitation: all 13 objection codes are exempt from `ev_ids`.** The `Objection`
     validator uses the whole `OBJECTION_CODES` set as the "no `ev_ids` needed" set, so every
     code is currently exempt, although `challenger_design.md` says most `CHK_*` objections must
     cite evidence. Accepted for contracts v1.0 because: the checklist is deterministic code that
@@ -383,3 +383,194 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     test per `CHK_*` code asserting that the checklist emits non-empty `ev_ids` wherever
     `challenger_design.md` section 2 names evidence. Revisit the exempt set after v1.0 through
     a CCR if needed.
+
+## 2026-12-06 — Structuring agent ownership
+
+44. **Structuring agent ownership moves from Saket to Nikhil (6 Dec 2026).** Reason: Saket carried
+    four agents plus the LLM layer. Week 1 deliverables unchanged. Saket writes a short handover
+    note (inputs from Policy, binding-constraint rule, open questions). Structuring is
+    deterministic and built in Week 3. Fallback owner: Sathwik (owns `emi_amort` and
+    `max_principal_for_emi`).
+
+## 2026-12-07 — Week 2 team setup (BOARD.md section 8)
+
+45. **Week 2 decisions D-8.1 to D-8.9, recorded from `docs/team/BOARD.md` section 8 (the detail
+    lives there; if a decision changes, section 8 is edited in the same PR).** Written by Claude
+    on Nikhil's delegation (6 Dec 2026); Nikhil may overrule any of them here.
+    - **D-8.1:** the Week 2 gate is split. G2a "spine" Fri 11 Dec 22:00 (tag `week2-done`);
+      G2b "tail" Tue 15 Dec 18:00 (tag `week2-tail-done`, one extra promotion to `main`).
+    - **D-8.2 to D-8.8:** reassignments and moves. Nikhil: NK-04 to Saket (W2-SK-10), NK-07 to
+      Saket (W3-SK-04), chaos suite to Sathwik (W3-SW-02), NK-08/09/10 to Weeks 3-4, owners
+      register their own agents. Hansika: GST-3B and financial-statements parsers to Sathwik
+      (W3-SW-01), KYC/Udyam/bureau/loan-application parsers to Rishith (W3-RS-07). Saket and
+      Rishith: rows moved to Week 3 as listed. Structuring stays with Nikhil in Week 3
+      (fallback Sathwik if Nikhil is more than 1 day behind on Wed 16 Dec).
+    - **D-8.9:** conditional list, built only if capacity remains: GST-1/ITR parsers and
+      reconciliations (Wed 16 Dec), real per-agent timeout, extra bank layouts, OCR and
+      store-backed login lockout (all Mon 21 Dec), realistic narrations (Thu 17 Dec), red-team
+      corpus review (hardening window). Anything not built by its date is removed from the deck
+      and README as a claim and listed as a known limitation.
+    Entry 43 corrected in the same PR: the objection-code count is 13, not 12
+    (`CHK_CAM_INSUFFICIENT_EVIDENCE` was added in contracts 0.2.6).
+
+46. **D-R1 (6 Dec): R-SW-01 answered in `BOARD.md` section 7.1:** `PERIOD_GAP`/`MISSING_FILING` split,
+    `BANK_TO_GST_RATIO` on raw credits, `T-A69-01` flipped by removing only the xfail marker.
+
+## 2026-12-06 — Answers of 6 Dec 2026
+
+47. **Answers of 6 Dec 2026** (Nikhil). Full text also in `docs/team/BOARD.md` section 7.1.
+    - **a. Structuring (to Saket, PR #83, handover note section 5):**
+      1. `DSCR_PROFORMA`: Structuring writes it as a CALCULATED metric using the existing
+         `dscr_proforma` formula, `agent=STRUCTURING`, the same period on every run, via the
+         metric replace path, so a Fraud re-route creates no duplicate. Policy pass 2 reads it
+         from `CaseReader.metrics()`.
+      2. Node order: Structuring, Policy pass 2, Challenger. Policy runs twice. A Fraud re-route
+         re-runs Structuring and pass 2.
+      3. `NONE_FEASIBLE`: keep the requested tenure, amount 0, `sanctionable=False`. A missing
+         risk grade also gives `NONE_FEASIBLE`.
+      4. `cfads_annual_paise` is OPEN. No metric code carries CFADS. Existing debt service can
+         come from `EMI_OUTFLOW` x 12. Recommended: a small CCR adding `CFADS_ANNUAL` as a
+         Cash-Flow metric. Wait for Sathwik's R-SK-02 answer; if there is none by Wed 9 Dec
+         12:00, Nikhil writes the CCR.
+      5. Requested tenure below 12: round up to 12 and record `TENURE_LIMIT`. Otherwise the
+         nearest allowed tenure at or below the request.
+      6. CONSERVATIVE scenario: accepted, with a property test (never larger than RECOMMENDED,
+         DSCR never lower).
+    - **b. R-SW-03 ANSWERED: agree.** The 4 xfail markers stay in the Cash-Flow PR; a new test
+      proves the five Cash-Flow metrics beside them; the markers (never the assertions) come off
+      in the W2-SW-04 PR with Fraud's RANGE `BANK_TO_GST_RATIO`. The G2a line "four xfailed
+      tests now passing" moves to Wed 9 Dec.
+    - **c. R-SW-04 ANSWERED: no CCR.** The graph reads the `REQUEST_RECHECK` message from typed
+      state and passes `inputs_ref` entries `recheck_message_id` and `recheck_ev_ids`
+      (comma-separated). Cash-Flow validates the ids (an unknown id or a debit gives
+      INCONCLUSIVE plus an error).
+    - **d. Policy stage:** the stage of Policy (pass 1 or pass 2) is passed in by the graph (two
+      nodes), not inferred from whether a proposal exists. Reason: after a Fraud re-route the
+      old proposal is still in the store, so pass 1 would run as pass 2.
+    - **e. R-SW-05 ANSWERED: agree.** `DSCR` keeps citing the 3 existing input ids and stays OK.
+      The generator gets the missing F evidence id for `current_maturities_ltd_paise` in W3-NK-03
+      (Nikhil's task). Priority P1, due Week 3 (not Fri 11 Dec). Before the final demo every
+      number must trace to all of its inputs.
+    - **f. Challenger retires its own stale objections.** After computing the new set, the
+      Challenger writes SUPERSEDED for any OPEN checklist-origin objection of this run whose id
+      is not in the new set. Never CLEARED. (This uses the OPEN to SUPERSEDED replace added in
+      PR #80, W2-NK-02.)
+    - **g. Agent statuses reach the Challenger through `inputs_ref["agent_statuses"]`**
+      (for example `"FRAUD=OK,CASH_FLOW=FAILED"`), written by the graph, because `make_run` is
+      built once at worker start and cannot see the statuses of one run.
+    - **h. Note: INCONCLUSIVE because an input is missing gives a HARD objection with no
+      evidence id** (scenario B `DSCR`: no financial statements). That is correct, not a gap:
+      there is nothing to cite. The UI and the CAM must show "required document missing" for
+      it. `tests/challenger/test_entry43.py` is the only guard that Challenger objections cite
+      evidence (the contract exempts these codes from the `ev_ids` rule), so it is never
+      weakened.
+    - **i. POL-RSK-001 trace closed.** `RISK_GRADE_AVAILABLE` is a BOOL
+      (`get_risk_assessment` is not None). It is False with no assessment, so the HARD rule
+      FAILs, which is correct. Real bug: an INCONCLUSIVE grade counts as available. Saket fixes
+      it in `case_facts.py`.
+    - **j. New W2-NK-03b:** `load_scorecard()` at worker start next to `load_active_bundle()`;
+      refuse to start if the hash differs from `SCORECARD_V1_HASH`; Rishith registers his Credit
+      Risk `make_run_from_text` using it (decision D-8: each owner registers their own agent).
+      P0, 0.25, due Wed 9 Dec. Nikhil's load becomes about 6.25 days; the cut order is
+      unchanged.
+    - **k. New W2-SW-12 (Sathwik):** one generator batch, backward compatible, dry run still 0
+      mismatches: bureau report `kind` and `history_months`; evidence for name, PAN, GSTIN and
+      commencement date; Udyam number in the portal format; a real GSTIN state code (not 00);
+      the F evidence id for `current_maturities_ltd_paise` (R-SW-05). P1, 1.0, after W2-SW-04,
+      due Fri 11 Dec; if he is more than a day behind at Wed 18:00 it returns to Nikhil. R-SW-05
+      is removed from W3-NK-03 (item e above is superseded on the owner and date).
+    - **l. "Fraud finished this run"** means a `BANK_TO_GST_RATIO` metric with RANGE scope exists
+      for the run, in any status. A failed Fraud shows through `CHK_AGENT_FAILED`. Sathwik
+      confirms that Fraud always writes it.
+    - **m. R-SW-06 ANSWERED.** (a) Exception granted: Sathwik edits `synthetic/generator/` for
+      W2-SW-12 only, limited to: bureau `kind` and `history_months`; evidence for name, PAN,
+      GSTIN and commencement date; Udyam format; GSTIN state code; the F evidence id for
+      `current_maturities_ltd_paise`. Tier 1 review by Nikhil. The exception lapses when that PR
+      merges. Fraud injection and scenario definitions stay with Nikhil. (b) GSTIN state code 36;
+      the check digit stays invalid on purpose (privacy rule MASTER_PROMPT 3.7; Rishith's
+      validator does not check it). Generator tests: every generated GSTIN fails the real GSTIN
+      checksum (the algorithm lives inside the test only); the embedded PAN matches the pattern
+      with a valid holder-type letter. (c) `history_months` is the months of credit history in
+      the bureau report as the scorecard reads it (thin file: under 6 months); Rishith's
+      definition governs. The Fraud ratio rule (item l) is accepted. The real Intake agent's
+      acceptance test gains: a case with no applicant bank statement ends INCONCLUSIVE or
+      blocked and never reaches `AWAITING_APPROVAL`. Rishith's W2-RS-03 gains: "Fraud done"
+      means the ratio exists and the run is `AWAITING_APPROVAL`.
+    - **n. W2-RS-08 decided on 6 Dec.** Q1 (P12): `min_scored_weight_pct` 70 to 80, scorecard
+      version 1.1.0. Condition: a test that scenarios A and C score with all factors present.
+      Rishith's PR lands by Tue 8 Dec, before `load_scorecard()` pins `SCORECARD_V1_HASH`
+      (W2-NK-03b). Q2 (R-RS-02): an EXACT cycle gives CRITICAL (grade cap E, and `E-DEC-002`
+      refuses scenario B); a POSSIBLE match is at most MEDIUM and never caps the grade. Sathwik
+      implements it in the Fraud agent (W2-SW-07).
+    - **o. R-SW-07 CORRECTION (7 Dec).** The earlier reason was wrong. Scenarios A and C have a
+      12-month applicant bank statement (1 Apr 2025 to 31 Mar 2026), one whole-FY GSTR-3B, and
+      ITR and FS for FY2025-26. ITR or FS vs GST would align over the FY and give 5.0x. The
+      decision stands: nothing is built, W2-SW-09 stays conditional. New W3-NK-03 item: the
+      generator's ITR and FS revenue follow GST turnover on the clean scenarios (A and C), so
+      the clean case is consistent. If an ITR check is built before that, A would get a false
+      `ITR_MISMATCH`.
+    - **p. R-SW-08 ANSWERED.** (a) A private generator helper computes the valid GSTIN check
+      character and writes the next one in base 36 (deterministic, no extra RNG draw, so no
+      other value moves); the test keeps its own independent copy of the algorithm. This
+      relaxes the earlier "algorithm only in the test" rule. (b) Sathwik bumps
+      `GENERATOR_VERSION` to 0.2.0 and regenerates the labels in his PR; the label diff may
+      show only the version field and new fields. (c) PAN holder letter C for private limited
+      companies (not T), because Rishith's KYC compares the letter with the entity type. All
+      three stay inside the W2-SW-12 exception.
+    - **q. Baseline (7 Dec):** `integration` 3f16693, `make check` 2266 passed, 4 xfailed. The
+      four xfails are the T-A69 markers, removed in PR #98.
+    - **r. Integration was red from #80 (2d54b1d) until the fix PR #102 merged.** Cause: #80 x
+      #84. #80 makes `CaseReader.findings()` hide SUPERSEDED findings; #84's `test_t_pag_14`
+      read the superseded finding through it. Nikhil decided to fix the test (a one-time
+      exception to the file-ownership rule), not the agent or #80; no assertion was weakened.
+      Lesson: a PR that changes a shared reader method must grep the tests for callers
+      (CONTRIBUTING, "Before you merge").
+
+## 2026-12-07 — Answers of 7 Dec 2026
+
+48. **Answers of 7 Dec 2026** (Claude, in Nikhil's absence, on his standing delegation; Nikhil may
+    overrule). Full text in `docs/team/BOARD.md` section 7.1.
+    - **R-HK-01 accepted:** `ctx.ingest` is wired to the real `IngestionService` with the real
+      Intake agent (W2-NK-06); Intake may finish Mon 14 Dec.
+    - **R-HK-04:** worker containers need an init process; recorded as a requirement for the
+      worker compose service, not built (no such service this week).
+    - **R-HK-05 PROPOSED, needs Nikhil:** the contract (1-based T rows, CCR-001 item 12a) wins;
+      recommend one dedicated generator PR changing `row=seq` to `row=seq + 1`.
+    - **R-SW-11 (a):** the recon note 8.3 thresholds stay kernel constants. **(b) PROPOSED, needs
+      Nikhil:** a reversal raises `REVERSAL_PATTERN` and not also `ROUND_TRIPPING` (D-R1, one
+      fact one finding), with the tests listed in 7.1.
+    - **R-RS-03 accepted:** four F evidence ids for the bureau fields in `build_bureau_report`,
+      additive, in a separate generator PR.
+    - **R-RS-04 PROPOSED, needs Nikhil:** the API names the reason for a case with no review
+      packet and never offers Approve; the worker still moves the case to `AWAITING_APPROVAL`.
+
+## 2026-12-13 — Week 2 settlement
+
+49. **Week 2 settlement** (Nikhil's orchestrator session, Sun 13 Dec 2026). Four points.
+    - **a. Two commits carry a co-author trailer naming an AI tool: LEAVE.** `1cab8fd` and
+      `3de7968`, both Hansika's, came in with #154 (merge `39f1525`). The range `b2172df..37ba217`
+      was searched for a co-author trailer and for a tool-credit footer: those two commits are
+      the only hits. Decision: leave them. No history is rewritten and nothing is force-pushed.
+      The project rule (no AI attribution in commits, PR titles or PR bodies) stands for every
+      later commit.
+    - **b. One unexplained red run, cause unknown.** The fresh check on `11a5cdc` (Thu 10 Dec)
+      failed one test:
+      `test_run_02_file_check_failures_come_back_as_results_not_child_errors[data2-TRUNCATED_OR_CORRUPT-E-UPL-004]`
+      (3575 passed, 5 xfailed, 1 failed, 30 min 41 s against the usual 10 to 17 minutes). The
+      traceback was lost because the next check overwrote the output file. The next two full runs
+      on later tips passed (`37ba217` on Thu 10 Dec, and again on Sun 13 Dec from an export). A
+      load explanation is a guess, not a finding: the test uses the default 120 s limit. From now
+      on each check keeps its own output file (`~/wt/checks/<sha>.out`), so the next occurrence
+      leaves a traceback. Open.
+    - **c. Approvals.** Every approval given so far in the merge batches came from the Nikhil
+      login, by `gh pr review --approve` in the merge scripts. #133, #154, #175 and #178 were
+      merged with no review on them at all. Decision: from Week 3 a teammate reviews and
+      approves each Tier 1 code PR (the author never approves their own); the Nikhil login is not
+      a substitute for a second reader.
+    - **d. Week 2 is closed on `integration` at `37ba217`.** Every owner's final block is merged
+      and no PR is open. Fresh check of Sun 13 Dec on that commit, run from a `git archive`
+      export of it (no `.git`): "All checks passed!", "616 files already formatted", "Success: no
+      issues found in 215 source files", "Contracts: 5 kept, 0 broken.", "3576 passed, 5 xfailed
+      in 1692.53s (0:28:12)", exit 0. The five xfails are strict and none is edited here; T-FRA-21
+      flips at gate G2b (Tue 15 Dec). Thu 10 Dec check of the same commit in a worktree:
+      3576 passed, 5 xfailed, 1017.51 s.

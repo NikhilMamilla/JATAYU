@@ -87,6 +87,8 @@ METRIC_REASON: Final[Mapping[InconclusiveReason, MetricInconclusiveReason]] = Ma
         InconclusiveReason.OVERFLOW: "OVERFLOW",
         InconclusiveReason.NON_FINITE: "NON_FINITE",
         InconclusiveReason.OUT_OF_RANGE: "OUT_OF_RANGE",
+        InconclusiveReason.INSUFFICIENT_PERIOD: "INSUFFICIENT_PERIOD",
+        InconclusiveReason.NO_FINANCIALS: "NO_FINANCIALS",
     }
 )
 """Kernel reason -> ``Metric.inconclusive_reason``, always the contract value of the same name.

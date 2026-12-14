@@ -34,7 +34,9 @@ for the same key depends on the table (4 Dec 2026 decisions; full table in
   `StaleRunError` and nothing is replaced), in one transaction with one audit event per
   replaced row (`RECORD_REPLACED`; `POLICY_RESULTS_REPLACED` for policy results).
 - `cam_versions`, `objections` (material fields): different content raises
-  `ConflictingWriteError`, never overwrites. Nothing is written.
+  `ConflictingWriteError`, never overwrites. Nothing is written. The one exception: an `OPEN`
+  objection re-written as `SUPERSEDED` (a later round no longer raises it) with nothing else
+  changed is replaced, only while the run is `RUNNING`, with one `RECORD_REPLACED` event.
 
 `write_policy_results` writes every result in its tuple inside one transaction (one evaluation,
 written together) — `PolicyResult` carries no `case_id`/`run_no` of its own, unlike
@@ -49,7 +51,7 @@ from datetime import datetime
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamVersion
-from saakshya.contracts.enums import AgentName
+from saakshya.contracts.enums import AgentName, ObjectionStatus
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import CaseId, EvidenceId
 from saakshya.contracts.messages import AgentMessage
@@ -78,6 +80,15 @@ def _material(o: Objection) -> tuple[object, ...]:
     approval gate. Free text (`summary`, `basis`, `ev_ids`, ...) is deliberately not here:
     keep the first."""
     return (o.severity, o.blocker_class, o.origin, o.status, o.phase)
+
+
+def _is_supersede(stored: Objection, new: Objection) -> bool:
+    """OPEN -> SUPERSEDED with every other material field unchanged."""
+    return (
+        stored.status == ObjectionStatus.OPEN
+        and new.status == ObjectionStatus.SUPERSEDED
+        and _material(stored.model_copy(update={"status": new.status})) == _material(new)
+    )
 
 
 class ForeignAgentError(ValueError):
@@ -219,7 +230,18 @@ class StoreAgentWriter:
                     self._conn, self._case_id, self._run_no, objection, at=self._clock.now()
                 )
             elif _material(stored) != _material(objection):
-                raise self._conflict("objections", objection.objection_id)
+                if not _is_supersede(stored, objection):
+                    raise self._conflict("objections", objection.objection_id)
+                # A later round no longer raises it: the one allowed change of a stored
+                # objection. CLEARED is never overwritten (it is not OPEN, so it raises above).
+                now = self._clock.now()
+                self._guard_replace("objection supersede")
+                objections.replace_objection(self._conn, objection, at=now)
+                self._audit_replaced(
+                    record_subject_ref("objections", objection.objection_id),
+                    _sha256(stored.model_dump_json()),
+                    now,
+                )
 
     def write_message(self, message: AgentMessage) -> None:
         if message.frm != self._agent:

@@ -33,9 +33,20 @@ def _digest(*parts: str) -> str:
 
 
 def objection_id(
-    case_id: CaseId, run_no: int, code: str, ev_ids: Sequence[str], phase: Phase
+    case_id: CaseId,
+    run_no: int,
+    code: str,
+    ev_ids: Sequence[str],
+    phase: Phase,
+    discriminator: str = "",
 ) -> str:
-    return f"OBJ-{_digest(case_id, str(run_no), code, ','.join(sorted(ev_ids)), phase)}"
+    """Deterministic id. `discriminator` tells apart two objections of one code that share the same
+    evidence (for example the same code for two agents that cite none). It is hashed only when
+    non-empty, so an id built without it is unchanged."""
+    parts = [case_id, str(run_no), code, ",".join(sorted(ev_ids)), phase]
+    if discriminator:
+        parts.append(discriminator)
+    return f"OBJ-{_digest(*parts)}"
 
 
 def build_objection(
@@ -49,9 +60,18 @@ def build_objection(
     summary: str,
     ev_ids: Sequence[str],
     phase: Phase,
+    discriminator: str = "",
+    id_from_evidence: bool = True,
+    checklist_item_id: str | None = None,
 ) -> Objection:
+    """`id_from_evidence=False` keeps the id independent of the evidence list, for an objection
+    that gathers several findings (its evidence may grow between rounds, its id must not).
+    Evidence is not a material field in the store, so the first row is kept."""
     return Objection(
-        objection_id=objection_id(case_id, run_no, code, ev_ids, phase),
+        objection_id=objection_id(
+            case_id, run_no, code, ev_ids if id_from_evidence else (), phase, discriminator
+        ),
+        checklist_item_id=checklist_item_id,
         code=code,
         severity=severity,
         blocker_class=blocker_class,

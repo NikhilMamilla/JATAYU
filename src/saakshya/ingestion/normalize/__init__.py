@@ -7,6 +7,7 @@ never correct them.
 Owner: Hansika
 Layer: L2 (ingestion)
 Allowed imports: contracts and ports only (NOT store, llm, kernel, agents, orchestrator, api)
-Status: PLANNED (Week 2). Parser prototype in spike S4.
+Status: DONE for amounts, dates and balance validation (W2-HK-04, Mon 7 Dec 2026). PLANNED: periods,
+narration normalisation (`narration_norm`) and the party key.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """

@@ -33,13 +33,13 @@
 /src/saakshya/llm/                  @Saket146
 /src/saakshya/kernel/policy/        @Saket146
 /src/saakshya/agents/policy/        @Saket146
-/src/saakshya/agents/structuring/   @Saket146
+/src/saakshya/agents/structuring/   @NikhilMamilla
 /src/saakshya/agents/challenger/    @Saket146
 /src/saakshya/agents/cam_writer/    @Saket146
 /config/policy/                     @Saket146
 /tests/llm/                         @Saket146
 /tests/policy/                      @Saket146
-/tests/structuring/                 @Saket146
+/tests/structuring/                 @NikhilMamilla
 /tests/challenger/                  @Saket146
 /tests/cam/                         @Saket146
 /spikes/saket/                      @Saket146

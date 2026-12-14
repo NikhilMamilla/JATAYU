@@ -45,6 +45,7 @@ import structlog
 
 from saakshya.contracts.ids import JobId
 from saakshya.contracts.ports import Clock
+from saakshya.kernel.policy import PolicyBundle
 from saakshya.orchestrator import graph
 from saakshya.store import db, jobs, lifecycle
 from saakshya.store.repos import cases
@@ -95,6 +96,7 @@ def run_one_job(
     heartbeat_database: str | None = None,
     heartbeat_interval_s: float = DEFAULT_HEARTBEAT_INTERVAL_S,
     heartbeat_max_total_s: float = DEFAULT_HEARTBEAT_MAX_TOTAL_S,
+    policy_bundle: PolicyBundle | None = None,
 ) -> bool:
     """Claim and run the oldest claimable job. Returns `False` if nothing was claimable, or if
     the heartbeat thread lost ownership of the job while the graph was running. The JOB's own
@@ -106,6 +108,9 @@ def run_one_job(
     call for any other reason (a bug, a store error) marks the job `FAILED`, and is re-raised —
     the job queue's own retry/abandon policy decides what happens next, this function does not
     retry.
+
+    `policy_bundle` is the one bundle `policy_wiring.load_active_bundle()` returned at worker
+    start (it raises before any job is claimed if the policy file is invalid).
 
     `heartbeat_database`, when given, is the same database path `conn` was opened against
     (`:memory:` cannot be shared this way — a second `:memory:` connection is a separate, empty
@@ -151,6 +156,7 @@ def run_one_job(
                 run_id=run.run_id,
                 correlation_id=correlation_id,
                 agents_timeout_s=agents_timeout_s,
+                policy_bundle=policy_bundle,
             )
         except lifecycle.StaleRunError:
             if lost_ownership.is_set():

@@ -749,3 +749,101 @@ def test_record_subject_ref_never_exceeds_64_and_keeps_table_name() -> None:
     assert record_subject_ref("risk_assessments") == "risk_assessments"
     long_ref = record_subject_ref("risk_assessments", "X" * 80)
     assert len(long_ref) == 64 and long_ref.startswith("risk_assessments:XXXX")
+
+
+def test_objection_open_to_superseded_replaces_and_audits(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    first = _objection(AgentName.CHALLENGER)
+    writer.write_objection(first)
+    superseded = first.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+    writer.write_objection(superseded)
+    writer.write_objection(superseded)  # identical rewrite: no second event
+    assert objections.list_objections(conn, _CASE_ID, 1) == (superseded,)
+    old_hash = hashlib.sha256(first.model_dump_json().encode()).hexdigest()
+    (event,) = _replaced_events(conn)
+    assert event["subject_ref"] == "objections:OBJ-W1"
+    assert event["error_code"] == old_hash
+    assert audit_chain.verify_chain(conn) is None
+
+
+def test_objection_supersede_refused_when_run_not_running(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    first = _objection(AgentName.CHALLENGER)
+    writer.write_objection(first)
+    with pytest.raises(StaleRunError):
+        writer.write_objection(first.model_copy(update={"status": ObjectionStatus.SUPERSEDED}))
+    assert objections.list_objections(conn, _CASE_ID, 1) == (first,)
+    assert _replaced_events(conn) == []
+
+
+def test_objection_supersede_with_another_material_change_raises(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    first = _objection(AgentName.CHALLENGER)
+    writer.write_objection(first)
+    with pytest.raises(ConflictingWriteError):
+        writer.write_objection(
+            first.model_copy(
+                update={"status": ObjectionStatus.SUPERSEDED, "severity": Severity.HIGH}
+            )
+        )
+    assert objections.list_objections(conn, _CASE_ID, 1) == (first,)
+
+
+def test_objection_cleared_is_never_superseded_or_overwritten(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    open_obj = _objection(AgentName.CHALLENGER)
+    writer.write_objection(open_obj)
+    cleared = open_obj.model_copy(
+        update={
+            "status": ObjectionStatus.CLEARED,
+            "answer_text": "explained",
+            "answered_by": "user-1",
+            "answered_at": clock.now(),
+        }
+    )
+    with db.transaction(conn):
+        objections.replace_objection(conn, cleared, at=clock.now())
+    for attempt in (ObjectionStatus.SUPERSEDED, ObjectionStatus.OPEN):
+        with pytest.raises(ConflictingWriteError):
+            writer.write_objection(open_obj.model_copy(update={"status": attempt}))
+    assert objections.get_objection(conn, open_obj.objection_id) == cleared
+    assert _replaced_events(conn) == []
+
+
+def test_objection_superseded_then_reraised_open_raises(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
+    first = _objection(AgentName.CHALLENGER)
+    writer.write_objection(first)
+    writer.write_objection(first.model_copy(update={"status": ObjectionStatus.SUPERSEDED}))
+    with pytest.raises(ConflictingWriteError):
+        writer.write_objection(first)
+
+
+def test_withdrawn_finding_is_replaced_by_a_superseded_row_with_one_audit_event(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
+    original = _finding(AgentName.CASH_FLOW)
+    writer.write_finding(original)
+    withdrawn = original.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+    writer.write_finding(withdrawn)
+    writer.write_finding(withdrawn)
+    assert findings.list_findings(conn, _CASE_ID, 1) == (withdrawn,)
+    (event,) = _replaced_events(conn)
+    assert event["subject_ref"] == "findings:FINDING-W1"

@@ -203,7 +203,7 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 29 | Write without Idempotency-Key | header check | 428 E-API-007 | - | T-API-38, T-API-60 |
 | 30 | Invented decision kind ("DISBURSE") | enum | 422 E-API-002 | - | T-API-61 |
 | 31 | Run started twice | status check | 409 E-API-008 | - | T-API-41 |
-| 32 | Review packet before any run | services None | 409 E-API-008 | - | T-API-42 |
+| 32 | Review packet before any run, or a run with no `LoanProposal` or `CamVersion` (R-RS-04, agreed Tue 8 Dec: the API names the reason, the worker does not hold the case) | services None | 409 E-API-008, `details` `reason` NO_REVIEW_PACKET and `missing` (RUN, or LOAN_PROPOSAL and/or CAM_VERSION); the UI says it in words and shows no Approve | - | T-API-42, T-API-124, T-API-125, T-API-126, T-UI-35 |
 | 33 | Unknown case id / hostile id | lookup / path pattern | 404 E-API-005 / 422 | - | T-API-34 |
 | 34 | Page size above maximum | page_window | 422 E-API-002 | - | T-API-33 |
 | 35 | Body > 1 MB (declared or streamed) | middleware | 413 E-API-001 | - | T-API-14/15 |

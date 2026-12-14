@@ -1,7 +1,7 @@
 """T-FAIL (W1-10): the five failure modes `docs/architecture/failure_modes.md` documents.
 Store busy, an agent raising, an agent gracefully reporting `FAILED`, a job exhausting its
-retries, and the one real gap (no policy-bundle hash comparison exists yet, because no bundle
-loader exists yet) — each proven, or proven absent, rather than assumed.
+retries, and the policy-hash pinning primitive (the bundle comparison itself is tested in
+`tests/orchestrator/test_policy_wiring.py`) — each proven, or proven absent, rather than assumed.
 """
 
 from __future__ import annotations

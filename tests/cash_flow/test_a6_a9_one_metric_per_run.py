@@ -12,9 +12,8 @@ Every scenario the synthetic generator knows (``_BUILDERS``, so a new scenario i
 editing this file) runs through the real graph against the real store (in-memory SQLite), and
 the run's stored metrics are counted.
 
-T-A69-01 is ``xfail(strict=True)`` while the Cash-Flow and Fraud agents are stubs that write no
-metric (Week 2). Strict: once both agents write their metrics the test XPASSes, which fails the
-suite until the marker is removed, so the rule cannot stay unchecked after the agents land.
+T-A69-01 was ``xfail(strict=True)`` while the Cash-Flow and Fraud agents wrote no metric; the
+markers came off in W2-SW-04, once the real Cash-Flow agent and the Fraud stub's ratio landed.
 T-A69-02 checks the counter itself, so the guard is known to catch 0, 2, a wrong agent and a
 wrong window.
 """
@@ -84,10 +83,6 @@ def a6_a9_violations(metrics: Iterable[Metric], window: tuple[date, date]) -> li
     return out
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="Cash-Flow and Fraud agents are stubs and write no metric yet (Week 2)",
-)
 @pytest.mark.parametrize("scenario", sorted(_BUILDERS))
 def test_t_a69_01_every_scenario_run_writes_exactly_one_of_each(
     conn: sqlite3.Connection, clock: FakeClock, scenario: str

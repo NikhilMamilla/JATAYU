@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from pydantic import ValidationError
 from tests.api.helpers import TEST_SECRET, FakeClock, dev_settings
+from tests.store.policy_seed import passing_hard_result
 
 import saakshya.api.lifecycle_services as lifecycle_services_module
 from saakshya.api.app import create_app
@@ -204,7 +205,7 @@ def _simulate_worker(
         )
         for objection in objections:
             objections_repo.insert_objection(h.conn, case_id, run_no, objection, at=at)
-        for result in policy:
+        for result in policy or (passing_hard_result(),):  # a real run always has results
             policy_results.insert_policy_result(h.conn, case_id, run_no, result, at=at)
         cases.update_case_status(
             h.conn,

@@ -48,7 +48,10 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 3. For each **OPEN OVERRIDABLE** objection show a required text box (at least 10 characters) and an "Answer objection" button.
    HARD objections show no answer box and the text "Can only lead to reject or send back".
 4. **Disable "Approve for sanction" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
-   its error is shown (E-DEC-002 with the counts).
+   its error is shown (E-DEC-002 with the counts). Exception, added after the browser run on 7 Dec: once an objection has been
+   answered on this screen and no objection on it is still OPEN, Approve is enabled. "Blocked" means an OPEN rule objection
+   (API `BlockingSummary`), and the answers are the server's own replies. The screen still carries the old binding values,
+   so the server refuses them with E-DEC-001 and the stale-screen flow (rule 7) follows. Tests: T-UI-32 and T-UI-33.
 5. **One idempotency key per decision attempt** (`useIdempotencyKey`): generated when the officer opens the decision panel, reused
    on every retry of that attempt (network error, timeout), replaced only after a success or when the officer starts over.
 6. **Single submit** (`SubmitOnceButton`, R-UI-02): the button disables on the first click until the request settles.
@@ -63,6 +66,19 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
     Hansika's endpoint in Week 2). Sentences deleted for insufficient evidence are shown as such, not hidden.
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
+
+**Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
+vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.
+Choices made while building (open to review):
+- After an objection is answered, the screen updates that objection but does **not** refresh the four binding values by
+  itself: the officer reviewed those. Submitting then meets E-DEC-001 (the answer changed the case), and rule 7 applies.
+- An idempotency key belongs to one request body: a retry of the same body (network error, E-NET-003) reuses it; a refusal,
+  a success or a changed body (e.g. a reason added after E-DEC-007) starts a new attempt, so the server never sees one key
+  with two bodies (E-DEC-004).
+- Reject and Send back are disabled until the reason has 10 characters. For Approve after an answered objection the label
+  says the reason is required, but the button is not disabled: the server's E-DEC-007 is the authority and is shown.
+- No screen waits forever: every API call has a 30 s limit and then fails with the client code E-NET-003 (retryable;
+  T-UI-16).
 
 ## 6. Accessibility basics (built; not yet checked with a screen reader or a contrast tool)
 Semantic headings per page; every input has a `<label>`; visible focus ring (`:focus-visible`, 3 px); status chips carry words, not

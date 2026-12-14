@@ -14,6 +14,7 @@ import sqlite3
 
 from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.documents import Document
+from saakshya.contracts.enums import ObjectionStatus
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
@@ -89,7 +90,13 @@ class StoreCaseReader:
         return metrics.list_metrics(self._conn, self._case_id, self._run_no)
 
     def findings(self) -> tuple[Finding, ...]:
-        return findings.list_findings(self._conn, self._case_id, self._run_no)
+        """The agents' view: withdrawn (`SUPERSEDED`) findings are hidden (decisions entry 42).
+        `findings.list_findings` is the raw listing and still returns them."""
+        return tuple(
+            f
+            for f in findings.list_findings(self._conn, self._case_id, self._run_no)
+            if f.status != ObjectionStatus.SUPERSEDED
+        )
 
     def objections(self) -> tuple[Objection, ...]:
         return objections.list_objections(self._conn, self._case_id, self._run_no)

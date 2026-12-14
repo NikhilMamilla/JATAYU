@@ -8,8 +8,8 @@ describe("error message table (T-UI-02)", () => {
   it("has a non-empty message for every code", () => {
     const codes = Object.keys(ERROR_MESSAGES);
     // 61 API catalogue codes (contracts 0.2.5: 25 + E-UPL-001..010 + E-ING-001..011 + E-LLM-001..007
-    // + E-POL-001..008) + 2 client codes
-    expect(codes.length).toBe(63);
+    // + E-POL-001..008) + 3 client codes (E-NET-003, request timeout, added Week 2 with the decision screen)
+    expect(codes.length).toBe(64);
     for (const code of codes) {
       expect(code).toMatch(/^E-[A-Z]{3,4}-\d{3}$/);
       expect(friendlyMessage(code).length).toBeGreaterThan(10);

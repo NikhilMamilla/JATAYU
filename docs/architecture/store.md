@@ -12,7 +12,7 @@ same key, all in one transaction with its audit events.
 | `proposals` | `proposal_id` (derived from case+run) | REPLACE | `RECORD_REPLACED`, `error_code` = old `proposal_hash` | yes |
 | `policy_results` | `(case_id, run_no, rule_id)` | REPLACE per rule | `POLICY_RESULTS_REPLACED`, `error_code` = old outcome | yes |
 | `cam_versions` | `(case_id, run_no, version_no)` | FAIL CLOSED: `ConflictingWriteError` | none | n/a |
-| `objections` | `objection_id` | KEEP FIRST; a difference in a material field raises `ConflictingWriteError` | none | n/a |
+| `objections` | `objection_id` | KEEP FIRST; a difference in a material field raises `ConflictingWriteError`, except `OPEN` to `SUPERSEDED` with nothing else changed, which REPLACES the row | `RECORD_REPLACED` for that one case only, `error_code` = sha256 of old payload | yes (supersede only) |
 | `findings` | `finding_id` | REPLACE (changed 4 Dec 2026: the GST-versus-bank finding is legitimately re-checked on `TOTAL_INFLOW_ADJ`, so its params, severity and `ev_ids` can change under the same id) | `RECORD_REPLACED`, `error_code` = sha256 of old payload | yes |
 
 ## Rules
@@ -36,7 +36,10 @@ same key, all in one transaction with its audit events.
 - **Objection material fields:** severity, blocker class (OVERRIDABLE/HARD), origin, status,
   phase. Free text (summary, evidence ids, basis) is ignored: the first is kept. A stored
   `CLEARED` objection re-raised as `OPEN` with the same id therefore raises; it is never
-  overwritten, so an answer cannot be lost.
+  overwritten, so an answer cannot be lost. The one allowed change is `OPEN` to `SUPERSEDED`
+  (a later Challenger round no longer raises it) with every other material field unchanged:
+  the row is replaced in one transaction with one `RECORD_REPLACED` event, only while the run
+  is `RUNNING`. A `SUPERSEDED` objection does not block approval.
 - **`ConflictingWriteError`** (raised for `cam_versions` and `objections`; `store/write_errors.py`, a `ValueError` like `StaleRunError`)
   carries `case_id`, `run_no`, `table`, `key`. It is raised before any write. No API error code
   is mapped to it: none of the existing codes fits, and no code was added.
@@ -59,11 +62,10 @@ element.
 
 ## Week 2 items (owner: Nikhil)
 
-- A step that marks an objection `SUPERSEDED` when a later Challenger round no longer raises it.
-  No contract change is needed (the enum value exists) but nothing sets it today; a stale OPEN
-  RULE-origin objection would block approval.
-- `StoreCaseReader.findings()` will exclude `SUPERSEDED` findings while `list_findings` keeps them
-  (DECISIONS_LOG entry 42); a test must pin both behaviours.
+- DONE (W2-NK-02, 7 Dec 2026): `write_objection` marks an `OPEN` objection `SUPERSEDED` when a
+  later Challenger round no longer raises it. `StoreCaseReader.findings()` hides `SUPERSEDED`
+  findings while `list_findings` keeps them (DECISIONS_LOG entry 42); both are pinned by tests.
+  Nothing calls the objection step yet: the Challenger round loop is W2-NK-05.
 - The graph does not loop yet (each node runs once), so none of these replace/conflict paths run
   in production code today; they are exercised by tests only.
 

@@ -68,7 +68,8 @@ block beyond what W1-09 itself touches (agents/cash_flow, agents/fraud, agents/c
 |---|---|---|---|---|
 | Ingestion (parsers, OCR, classify, scan, validate, upload) | Hansika | not re-checked this block | see prior snapshot | Ask Hansika for her own status |
 | Finance/reconciliation kernel, Cash-Flow & Fraud agents | Sathwik | STUB | `agents/cash_flow/agent.py`, `agents/fraud/agent.py` exist as honest stubs, written against contracts v0.2.2 and last changed in PR #17; the suite is green on 1.0.0 (`make check`, 4 Dec: 2164 passed, 4 xfailed) (`IS_STUB = True`, real `run()`); exercised end-to-end through the W1-09 graph in `tests/orchestrator/` | Ask Sathwik for his own status |
-| LLM layer, policy kernel, Policy/Structuring/Challenger/CAM Writer | Saket | not re-checked this block | see prior snapshot | Ask Saket for his own status |
+| LLM layer, policy kernel, Policy/Challenger/CAM Writer | Saket | not re-checked this block | see prior snapshot | Ask Saket for his own status |
+| Structuring agent (moved from Saket, 6 Dec 2026; built in Week 3; fallback Sathwik) | Nikhil | not re-checked this block | Saket's design note and honest stub (`IS_STUB = True`) are the starting point | Nikhil |
 | Cases/decisions/audit routers, auth, React UI, scoring kernel, Credit Risk agent | Rishith | STUB | `agents/credit_risk/agent.py` exists as an honest stub (`IS_STUB = True`); exercised through the W1-09 graph | Ask Rishith for his own status |
 | Benchmarks (accuracy harness) | Sathwik/shared | not re-checked this block | see prior snapshot | Ask the owning teammate |
 

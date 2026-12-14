@@ -37,6 +37,27 @@ RelatedPersonRole = Literal[
 ]
 """Mirrors `RelatedPerson.role` (parsed.py); no named alias is exported there to import."""
 
+BureauReportKind = Literal["COMMERCIAL", "CONSUMER", "UNKNOWN"]
+"""Mirrors `BureauReport.report_kind` (parsed.py)."""
+
+DEFAULT_BUREAU_REPORT_KIND: BureauReportKind = "COMMERCIAL"
+"""Every scenario applicant is a business (a private limited company), so its bureau report is
+the commercial one, which is the report the Credit-Risk agent reads (W2-SW-12)."""
+
+DEFAULT_BUREAU_HISTORY_MONTHS = 60
+"""Months of credit history in the bureau report, as the scorecard reads it (R-SW-06 (c);
+thin file under `thin_file_min_history_months`, 6). 60 is an established borrower, well clear of
+the thin-file card; Rishith's R-HK-02 answer wins if it defines the field differently."""
+
+UDYAM_STATE = "TS"
+"""Udyam state letters matching the GSTIN state code 36 (R-SW-06 (b))."""
+
+
+def udyam_number(seed: int) -> str:
+    """`UDYAM-XX-00-0000000`, the format printed on the Udyam portal certificate (W2-SW-12).
+    District `00` is not a real district, so the number stays visibly synthetic."""
+    return f"UDYAM-{UDYAM_STATE}-00-{seed:07d}"
+
 
 @dataclass(frozen=True)
 class DocBundle:
@@ -46,15 +67,30 @@ class DocBundle:
     model: BaseModel
 
 
+def _with_added_fields(
+    case_id: str,
+    doc_id: str,
+    sha256: str,
+    original: dict[str, str],
+    added: dict[str, str],
+) -> tuple[list[Evidence], dict[str, str]]:
+    """The original fields keep their rows 1..n; fields added in W2-SW-12 take rows n+1.. (sorted),
+    so every evidence id generated before the batch is unchanged (backward compatible)."""
+    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, original)
+    more, more_ids = _field_evidence(case_id, doc_id, sha256, added, first_row=len(original) + 1)
+    return [*evidence, *more], {**field_ev_ids, **more_ids}
+
+
 def _field_evidence(
-    case_id: str, doc_id: str, sha256: str, fields: dict[str, str]
+    case_id: str, doc_id: str, sha256: str, fields: dict[str, str], *, first_row: int = 1
 ) -> tuple[list[Evidence], dict[str, str]]:
     """One kind-F `Evidence` per named field, in a stable (sorted) order so row numbers never
     depend on dict iteration order. Rows are 1-based (CCR-001 decision item 12(a)); row 0 is
-    reserved for kind-P (whole-document) evidence."""
+    reserved for kind-P (whole-document) evidence. `first_row` lets a later batch of fields
+    (W2-SW-12) follow the original rows, so no existing evidence id moves."""
     evidence: list[Evidence] = []
     field_ev_ids: dict[str, str] = {}
-    for row, name in enumerate(sorted(fields), start=1):
+    for row, name in enumerate(sorted(fields), start=first_row):
         fev_id = ev_id(sha256, "F", page=1, row=row)
         evidence.append(
             Evidence(
@@ -170,7 +206,12 @@ def build_financial_statements(
         "depreciation_paise": str(depreciation_paise),
         "finance_cost_paise": str(finance_cost_paise),
     }
-    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    added = (
+        {}
+        if current_maturities_ltd_paise is None
+        else {"current_maturities_ltd_paise": str(current_maturities_ltd_paise)}
+    )  # W2-SW-12 (R-SW-05): DSCR's fourth input now cites its own evidence
+    evidence, field_ev_ids = _with_added_fields(case_id, doc_id, sha256, fields, added)
     document = Document(
         doc_id=doc_id,
         case_id=case_id,
@@ -252,7 +293,8 @@ def build_udyam_record(
     date_of_incorporation: date,
 ) -> DocBundle:
     sha256 = doc_sha256(scenario_id, seed, doc_id)
-    fields = {"name": party.display_name, "registration_number": f"UDYAM-SYN-{seed:04d}"}
+    registration_number = udyam_number(seed)
+    fields = {"name": party.display_name, "registration_number": registration_number}
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
     document = Document(
         doc_id=doc_id,
@@ -265,7 +307,7 @@ def build_udyam_record(
     model = UdyamRecord(
         case_id=case_id,
         doc_id=doc_id,
-        registration_number=f"UDYAM-SYN-{seed:04d}",
+        registration_number=registration_number,
         name=party.display_name,
         pan=party.pan,
         enterprise_class="MICRO",
@@ -288,10 +330,25 @@ def build_bureau_report(
     utilisation_bp: int,
     enquiries_6m_count: int,
     account_count: int,
+    report_kind: BureauReportKind = DEFAULT_BUREAU_REPORT_KIND,
+    history_months: int = DEFAULT_BUREAU_HISTORY_MONTHS,
 ) -> DocBundle:
+    """`report_kind` and `history_months` (W2-SW-12) default for the business applicants the
+    scenarios build; a scenario may pass its own (for example a thin file under 6 months)."""
     sha256 = doc_sha256(scenario_id, seed, doc_id)
     fields = {"bureau_score": str(bureau_score), "name": party.display_name}
-    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    added = {"history_months": str(history_months), "report_kind": report_kind}
+    evidence, field_ev_ids = _with_added_fields(case_id, doc_id, sha256, fields, added)
+    counts = {  # R-RS-03: the four scorecard bureau factors cite their own F rows, after rows 1..4
+        "dpd30_12m_count": str(dpd30_12m_count),
+        "dpd90_24m_count": str(dpd90_24m_count),
+        "enquiries_6m_count": str(enquiries_6m_count),
+        "utilisation_bp": str(utilisation_bp),
+    }
+    more, more_ids = _field_evidence(
+        case_id, doc_id, sha256, counts, first_row=len(fields) + len(added) + 1
+    )
+    evidence, field_ev_ids = [*evidence, *more], {**field_ev_ids, **more_ids}
     document = Document(
         doc_id=doc_id,
         case_id=case_id,
@@ -305,6 +362,8 @@ def build_bureau_report(
         doc_id=doc_id,
         bureau_score=bureau_score,
         report_date=report_date,
+        history_months=history_months,
+        report_kind=report_kind,
         dpd30_12m_count=dpd30_12m_count,
         dpd90_24m_count=dpd90_24m_count,
         utilisation_bp=utilisation_bp,
@@ -334,7 +393,13 @@ def build_loan_application(
     it (PROJECT_BRAIN.md "Security and privacy"). Used only by scenario C."""
     sha256 = doc_sha256(scenario_id, seed, doc_id)
     fields = {"requested_amount_paise": str(requested_amount_paise), "purpose": purpose}
-    evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    added = {  # W2-SW-12: the identity fields the Credit-Risk checks read now cite evidence
+        "applicant_name": party.display_name,
+        "pan": party.pan,
+        "gstin": party.gstin,
+        "date_of_commencement": date_of_commencement.isoformat(),
+    }
+    evidence, field_ev_ids = _with_added_fields(case_id, doc_id, sha256, fields, added)
     hidden_ev_id: str | None = None
     if hidden_text_excerpt is not None:
         hidden_ev_id = ev_id(sha256, "S", page=1, row=1)
