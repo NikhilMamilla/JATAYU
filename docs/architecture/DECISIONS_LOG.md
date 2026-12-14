@@ -599,3 +599,12 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **D-W3-4.** GST-1/ITR and OCR stay unbuilt.
     - **D-W3-5.** The approval gate refuses APPROVE on a non-sanctionable or zero-amount proposal, with E-DEC-006 and its own message; no new error code. Done in #186.
     - **D-W3-6.** The NIC-to-sector table lives inside the policy bundle (a `sector_map` key), so the policy hash covers it. This changes the policy hash. No test pins a literal hash, and cases pin the hash per run.
+
+## 2026-12-14 — History cleanup: AI co-author trailer removed
+
+53. **One-time history rewrite to remove an AI co-author trailer** (owner: Nikhil, Mon 14 Dec 2026). The owner authorised the rewrite, and the force-pushes it needed, on 14 Dec 2026.
+    - **What.** Two commits of PR #154 (`1cab8fd` and `3de7968`, author hxlatte) carried an AI co-author trailer, which made that co-author appear in the repository's contributor list. The trailer lines were removed from those two commit messages and from nothing else.
+    - **Method.** A minimal rewrite: only those two commits and their descendants were re-created, 38 commits in all. 18 refs changed: 17 branches (including `main` and `integration`) plus the `week2-done` tag. Every other commit and ref kept its SHA. 161 signed commits kept their signature; the 14 signed commits among the 38 lost it, as any changed commit does. No tree, author, committer or date changed, and tree equality was verified for every changed ref. A full mirror backup was taken before the rewrite and is kept.
+    - **Old to new SHAs.** `main`: `06204e99742a` to `cf3611198ecdd69c773524ce24ebab6ac16146fd`. `integration`: `d4c09ef47ea5` to `580dd5844c6475301a033ad6e6abd5f4a8406068` (it has moved on by merges since). `week2-done` tag object: `f938aff9be` to `21c25cabfc`; its target: `06204e99` to `cf361119`.
+    - **Older text.** SHAs quoted in entries 49 to 51 and in `docs/team/BOARD.md` before this date refer to the old history. The old-to-new commit map is kept by the owner, outside the repository. The old objects stay reachable through `refs/pull/*` until GitHub support purges them (request pending).
+    - **Team rule recorded.** Attribution is switched off in each person's tool. Before pushing, check the last 10 commits with `git log -10 --format=%B | grep -i -E "co-authored|generated with"`; it must print nothing. No AI attribution in commits or PR text (MASTER_PROMPT section 11, item 4).
