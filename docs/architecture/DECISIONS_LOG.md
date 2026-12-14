@@ -574,3 +574,11 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       in 1692.53s (0:28:12)", exit 0. The five xfails are strict and none is edited here; T-FRA-21
       flips at gate G2b (Tue 15 Dec). Thu 10 Dec check of the same commit in a worktree:
       3576 passed, 5 xfailed, 1017.51 s.
+
+## 2026-12-14 — Week 2 settlement follow-up
+
+50. **Week 2 settlement follow-up** (Nikhil's orchestrator session, Mon 14 Dec 2026). Entry 48 is not edited; this entry corrects it.
+    - **a. R-HK-05 was AGREED on Tue 8 Dec 2026** (BOARD 7.1, with its conditions: one dedicated generator PR, every golden evidence id and every test that names a `T` id re-checked inside it). That supersedes the word "PROPOSED" in entry 48.
+    - **b. Dates.** R-HK-04, R-HK-08, R-HK-09, R-HK-10 and R-HK-11 now have the needed-by date Wed 16 Dec (Week 3 planning). R-HK-05 stays "not before Wed 16 Dec".
+    - **c. Rows added to the board:** R-HK-06 (open, no owner decision or date in the source: TBD by Nikhil) and R-HK-07 (done, built in #146). The BOARD 7.1 paragraph for R-RS-04 now says DONE (#159).
+    - **d. A clean `npm ci` passes.** From a `git archive` export of `06204e9` (main, no `.git`), in a throwaway anonymous volume over `web/node_modules` (the shared volume untouched), run as root in the `web` service: `npm ci` added 119 packages, exit 0; typecheck exit 0; `npm test` exit 0. The test counts were not captured in that run.
