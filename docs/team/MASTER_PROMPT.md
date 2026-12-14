@@ -263,6 +263,7 @@ Cut order if a week slips: P2 first, then lowest-risk P1, never P0. Specific ord
 5. Do not commit AI-tool context files (`CLAUDE.md`, `docs/ai-context/`, prompt dumps, chat exports). They were added and removed in `b72a858` and must stay out.
 6. LF line endings only. No secrets. No model weights. No `.env`. No generated data under `data/` unless a test needs a small fixture and the README says why.
 7. `.github/CODEOWNERS` maps directories to owners. A PR that touches a path you do not own will be rejected.
+8. `ruff` also formats the Python code blocks in Markdown files. Run `ruff format` on any `.md` file that has a code block before committing.
 
 ---
 

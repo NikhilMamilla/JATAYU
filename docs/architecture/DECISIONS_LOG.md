@@ -574,3 +574,37 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
       in 1692.53s (0:28:12)", exit 0. The five xfails are strict and none is edited here; T-FRA-21
       flips at gate G2b (Tue 15 Dec). Thu 10 Dec check of the same commit in a worktree:
       3576 passed, 5 xfailed, 1017.51 s.
+
+## 2026-12-14 — Week 2 settlement follow-up
+
+50. **Week 2 settlement follow-up** (Nikhil's orchestrator session, Mon 14 Dec 2026). Entry 48 is not edited; this entry corrects it.
+    - **a. R-HK-05 was AGREED on Tue 8 Dec 2026** (BOARD 7.1, with its conditions: one dedicated generator PR, every golden evidence id and every test that names a `T` id re-checked inside it). That supersedes the word "PROPOSED" in entry 48.
+    - **b. Dates.** R-HK-04, R-HK-08, R-HK-09, R-HK-10 and R-HK-11 now have the needed-by date Wed 16 Dec (Week 3 planning). R-HK-05 stays "not before Wed 16 Dec".
+    - **c. Rows added to the board:** R-HK-06 (open, no owner decision or date in the source: TBD by Nikhil) and R-HK-07 (stays OPEN, possibly answered by #146, Hansika to confirm). The BOARD 7.1 paragraph for R-RS-04 now says DONE (#159).
+    - **d. A clean `npm ci` passes.** From a `git archive` export of `06204e9` (main, no `.git`), in a throwaway anonymous volume over `web/node_modules` (the shared volume untouched), run as root in the `web` service: `npm ci` added 119 packages, exit 0; typecheck exit 0; `npm test` exit 0. The test counts were not captured in that run.
+
+## 2026-12-14 — Gate G2b scope, T-FRA-21 and the SEC fact
+
+51. **G2b scope, T-FRA-21 and the SEC fact** (owner: Nikhil, Mon 14 Dec 2026). Three decisions.
+    - **D1. G2b: the real Intake agent is tested with a fake ingest port,** as the W2-HK-06 row says. The `ctx.ingest` part of G2b ("real Intake agent through `ctx.ingest`", BOARD 8.3) is **not met**. It was moved to R-HK-01 (Week 3). The BOARD rows W2-HK-06 and W2-NK-06 already said so; the G2b row of 8.3 had not been updated, and is now.
+    - **D2. T-FRA-21.** Sathwik changes the test setup (`_graph_run`) to pass the real policy bundle. The assertion text stays unchanged, and the strict xfail is removed in the same PR. Due Tue 15 Dec 12:00; Nikhil reviews it. Until then the test does not flip by itself, because `_graph_run` passes no policy bundle (the real Policy agent and the real Challenger are only used when a bundle is wired in `graph._resolve`). `test_t_fra_21_replacement_scenario_b_case_ends_blocked` covers "scenario B ends blocked" in the meantime.
+    - **D3. SEC (`POL-SEC-001`, fact `SECTOR_CODE`).** Saket writes a short design note on Wed 16 Dec, before any code: the sector codes the policy uses, the proposed NIC-to-sector mapping, and the effect on the policy bundle hash.
+
+## 2026-12-14 — Week 3 plan decisions D-W3-1 to D-W3-6
+
+52. **Week 3 plan decisions** (owner: Nikhil, Mon 14 Dec 2026). The plan is `docs/team/week3_plan.md` (section 8); BOARD 8.10 points to it. Six decisions:
+    - **D-W3-1.** Sathwik builds the Structuring planner (a pure function); Nikhil owns Structuring and reviews it. If the planner is not in review by Thu 17 Dec 18:00, Nikhil takes it back.
+    - **D-W3-2.** Hansika builds the R-HK-01 ports (store adapters, file store, context provider, `ctx.ingest` hook); Nikhil reviews as Tier 1. It also clears R-HK-10 and R-HK-11.
+    - **D-W3-3.** CCR-005 reads and the timeout design move to the conditional list.
+    - **D-W3-4.** GST-1/ITR and OCR stay unbuilt.
+    - **D-W3-5.** The approval gate refuses APPROVE on a non-sanctionable or zero-amount proposal, with E-DEC-006 and its own message; no new error code. Done in #186.
+    - **D-W3-6.** The NIC-to-sector table lives inside the policy bundle (a `sector_map` key), so the policy hash covers it. This changes the policy hash. No test pins a literal hash, and cases pin the hash per run.
+
+## 2026-12-14 — History cleanup: AI co-author trailer removed
+
+53. **One-time history rewrite to remove an AI co-author trailer** (owner: Nikhil, Mon 14 Dec 2026). The owner authorised the rewrite, and the force-pushes it needed, on 14 Dec 2026.
+    - **What.** Two commits of PR #154 (`1cab8fd` and `3de7968`, author hxlatte) carried an AI co-author trailer, which made that co-author appear in the repository's contributor list. The trailer lines were removed from those two commit messages and from nothing else.
+    - **Method.** A minimal rewrite: only those two commits and their descendants were re-created, 38 commits in all. 18 refs changed: 17 branches (including `main` and `integration`) plus the `week2-done` tag. Every other commit and ref kept its SHA. 161 signed commits kept their signature; the 14 signed commits among the 38 lost it, as any changed commit does. No tree, author, committer or date changed, and tree equality was verified for every changed ref. A full mirror backup was taken before the rewrite and is kept.
+    - **Old to new SHAs.** `main`: `06204e99742a` to `cf3611198ecdd69c773524ce24ebab6ac16146fd`. `integration`: `d4c09ef47ea5` to `580dd5844c6475301a033ad6e6abd5f4a8406068` (it has moved on by merges since). `week2-done` tag object: `f938aff9be` to `21c25cabfc`; its target: `06204e99` to `cf361119`.
+    - **Older text.** SHAs quoted in entries 49 to 51 and in `docs/team/BOARD.md` before this date refer to the old history. The old-to-new commit map is kept by the owner, outside the repository. The old objects stay reachable through `refs/pull/*` until GitHub support purges them (request pending).
+    - **Team rule recorded.** Attribution is switched off in each person's tool. Before pushing, check the last 10 commits with `git log -10 --format=%B | grep -i -E "co-authored|generated with"`; it must print nothing. No AI attribution in commits or PR text (MASTER_PROMPT section 11, item 4).

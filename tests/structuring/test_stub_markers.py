@@ -15,3 +15,10 @@ def test_t_stub_01_agent_stub_is_marked_and_has_run(name: str) -> None:
     module = importlib.import_module(f"saakshya.agents.{name}.agent")
     assert module.IS_STUB is True
     assert callable(module.run)
+
+
+def test_t_stub_01_structuring_factory_returns_a_callable_for_a_bundle() -> None:
+    from saakshya.agents.structuring.agent import make_run
+    from saakshya.orchestrator import policy_wiring
+
+    assert callable(make_run(policy_wiring.load_active_bundle()))

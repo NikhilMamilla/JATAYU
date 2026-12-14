@@ -53,6 +53,25 @@ def test_t_ags_01_stub_is_inconclusive_and_writes_nothing(
     store_case.assert_nothing_written(conn, out)
 
 
+def test_t_ags_03_the_bundle_factory_run_behaves_as_the_stub(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    from saakshya.agents.structuring.agent import make_run
+    from saakshya.orchestrator import policy_wiring
+
+    store_case.seed(conn, clock)
+    run = make_run(policy_wiring.load_active_bundle())
+    out = run(
+        store_case.context(conn, clock, AgentName.STRUCTURING),
+        store_case.agent_input(AgentName.STRUCTURING),
+    )
+    assert out.agent is AgentName.STRUCTURING
+    assert out.status is AgentStatus.INCONCLUSIVE
+    assert out.missing == ("AGENT_STUB",)
+    assert out.errors == ()
+    store_case.assert_nothing_written(conn, out)
+
+
 @pytest.mark.parametrize(("pkg", "agent"), CASES)
 def test_t_ags_02_stub_is_deterministic_and_never_touches_the_llm(
     conn: sqlite3.Connection, clock: FakeClock, pkg: str, agent: AgentName
