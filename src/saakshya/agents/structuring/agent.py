@@ -15,6 +15,8 @@ from typing import Final
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus
+from saakshya.contracts.ports import AgentFn
+from saakshya.kernel.policy import PolicyBundle
 
 IS_STUB: Final = True
 AGENT: Final = AgentName.STRUCTURING
@@ -32,3 +34,14 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         missing=(MISSING_STUB,),
         duration_ms=0,
     )
+
+
+def make_run(bundle: PolicyBundle) -> AgentFn:
+    """The factory the graph calls when a policy bundle is wired, as for Policy. The body is still
+    the stub: the bundle (pricing, structuring limits) is read by the real agent in a later step."""
+    del bundle
+
+    def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
+        return run(ctx, inp)
+
+    return _run
