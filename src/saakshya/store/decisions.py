@@ -187,6 +187,11 @@ def finalize_decision(
                         if any(objection_blocks_approval(o) for o in case_objections):
                             refusal_code = "E-DEC-002"
                             refusal_message = "an OPEN objection blocks APPROVE"
+                        elif not proposal.sanctionable or proposal.amount_paise <= 0:
+                            refusal_code = "E-DEC-006"
+                            refusal_message = (
+                                "a non-sanctionable or zero-amount proposal blocks APPROVE"
+                            )
                         elif hard_failed:
                             refusal_code = "E-DEC-006"
                             refusal_message = (

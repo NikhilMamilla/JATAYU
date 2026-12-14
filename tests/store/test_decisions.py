@@ -675,3 +675,151 @@ def test_t_dec_102_no_policy_results_does_not_block_reject_or_send_back(
         request_id="req-1",
     )
     assert decision.kind == DecisionKind.REJECT
+
+
+# ---- E-DEC-006 for a proposal nobody can sanction (zero amount / sanctionable False) ----
+_NONE_FEASIBLE_HASH = "d" * 64
+
+
+def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    """Replace the seeded proposal of the run by a NONE_FEASIBLE one (amount 0, not sanctionable)."""
+    conn.execute("DELETE FROM proposals WHERE case_id = ?", (_CASE_ID,))
+    proposal = LoanProposal(
+        proposal_id="PROP-DEC-NF",
+        case_id=_CASE_ID,
+        run_no=1,
+        amount_paise=0,
+        tenure_months=12,
+        emi_paise=0,
+        rate_bps=1200,
+        binding_constraint="NONE_FEASIBLE",
+        risk_grade=RiskGrade.B,
+        sanctionable=False,
+        rounding_unit_paise=1_00_000,
+        proposal_hash=_NONE_FEASIBLE_HASH,
+    )
+    with db.transaction(conn):
+        proposals.insert_proposal(conn, proposal, at=clock.now())
+
+
+def _last_refusal_code(conn: sqlite3.Connection) -> str:
+    row = conn.execute(
+        "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
+    ).fetchone()
+    return str(row["error_code"])
+
+
+def _nothing_decided(conn: sqlite3.Connection) -> bool:
+    case = cases.get_case(conn, _CASE_ID)
+    decisions_n = conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"]
+    ledger_n = conn.execute("SELECT COUNT(*) AS n FROM ledger_drafts").fetchone()["n"]
+    return (
+        case is not None
+        and case.status == CaseStatus.AWAITING_APPROVAL
+        and decisions_n == 0
+        and ledger_n == 0
+    )
+
+
+def test_t_dec_110_approve_on_a_none_feasible_proposal_is_blocked_e_dec_006(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)  # one passing HARD result, no objections
+    _swap_to_none_feasible_proposal(conn, clock)
+    with pytest.raises(PolicyBlockedError, match="non-sanctionable or zero-amount"):
+        finalize_decision(
+            conn,
+            clock,
+            _request(proposal_hash=_NONE_FEASIBLE_HASH),
+            actor_user_id="officer-1",
+            request_id="req-1",
+        )
+    assert _last_refusal_code(conn) == "E-DEC-006"
+    assert _nothing_decided(conn)
+
+
+@pytest.mark.parametrize("kind", [DecisionKind.REJECT, DecisionKind.SEND_BACK])
+def test_t_dec_111_reject_and_send_back_on_a_none_feasible_proposal_still_work(
+    conn: sqlite3.Connection, clock: FakeClock, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    _swap_to_none_feasible_proposal(conn, clock)
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=kind, proposal_hash=_NONE_FEASIBLE_HASH, reason_text="nothing to sanction"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+    )
+    assert decision.kind == kind
+    ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
+    assert ledger_row["status"] == "DRAFT"
+
+
+def test_t_dec_112_a_sanctionable_proposal_still_approves(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)  # the seeded proposal is sanctionable with amount > 0
+    decision = finalize_decision(
+        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+    )
+    assert decision.kind == DecisionKind.APPROVE
+    ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
+    assert ledger_row["status"] == "SANCTIONED"
+
+
+def test_t_dec_113_an_open_blocking_objection_on_a_none_feasible_proposal_is_e_dec_002(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    _swap_to_none_feasible_proposal(conn, clock)
+    objection = Objection(
+        objection_id="OBJ-DEC-NF",
+        code="AGENT_FAILED",
+        severity=Severity.CRITICAL,
+        blocker_class=BlockerClass.HARD,
+        owner_agent=AgentName.FRAUD,
+        raised_by=AgentName.CHALLENGER,
+        summary="critical",
+        status=ObjectionStatus.OPEN,
+    )
+    with db.transaction(conn):
+        objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
+    with pytest.raises(OpenCriticalObjectionError):
+        finalize_decision(
+            conn,
+            clock,
+            _request(proposal_hash=_NONE_FEASIBLE_HASH),
+            actor_user_id="officer-1",
+            request_id="req-1",
+        )
+    assert _last_refusal_code(conn) == "E-DEC-002"
+
+
+def test_t_dec_114_none_feasible_plus_a_failing_hard_rule_reports_the_proposal_message_first(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Both refuse with E-DEC-006; the proposal check comes first, so its message wins."""
+    _seed_ready_case(conn, clock)
+    _swap_to_none_feasible_proposal(conn, clock)
+    failing = PolicyResult(
+        rule_id="RULE-DSCR",
+        outcome="FAIL",
+        kind=RuleKind.HARD,
+        value_shown="0.8",
+        threshold_shown="1.0",
+        reason_code="FAIL_THRESHOLD",
+        clause_ref="POL-5.1",
+        stage="PROPOSAL",
+    )
+    with db.transaction(conn):
+        policy_results.insert_policy_result(conn, _CASE_ID, 1, failing, at=clock.now())
+    with pytest.raises(PolicyBlockedError, match="non-sanctionable or zero-amount"):
+        finalize_decision(
+            conn,
+            clock,
+            _request(proposal_hash=_NONE_FEASIBLE_HASH),
+            actor_user_id="officer-1",
+            request_id="req-1",
+        )
+    assert _last_refusal_code(conn) == "E-DEC-006"
