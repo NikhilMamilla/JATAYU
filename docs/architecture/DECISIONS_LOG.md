@@ -589,3 +589,13 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **D1. G2b: the real Intake agent is tested with a fake ingest port,** as the W2-HK-06 row says. The `ctx.ingest` part of G2b ("real Intake agent through `ctx.ingest`", BOARD 8.3) is **not met**. It was moved to R-HK-01 (Week 3). The BOARD rows W2-HK-06 and W2-NK-06 already said so; the G2b row of 8.3 had not been updated, and is now.
     - **D2. T-FRA-21.** Sathwik changes the test setup (`_graph_run`) to pass the real policy bundle. The assertion text stays unchanged, and the strict xfail is removed in the same PR. Due Tue 15 Dec 12:00; Nikhil reviews it. Until then the test does not flip by itself, because `_graph_run` passes no policy bundle (the real Policy agent and the real Challenger are only used when a bundle is wired in `graph._resolve`). `test_t_fra_21_replacement_scenario_b_case_ends_blocked` covers "scenario B ends blocked" in the meantime.
     - **D3. SEC (`POL-SEC-001`, fact `SECTOR_CODE`).** Saket writes a short design note on Wed 16 Dec, before any code: the sector codes the policy uses, the proposed NIC-to-sector mapping, and the effect on the policy bundle hash.
+
+## 2026-12-14 — Week 3 plan decisions D-W3-1 to D-W3-6
+
+52. **Week 3 plan decisions** (owner: Nikhil, Mon 14 Dec 2026). The plan is `docs/team/week3_plan.md` (section 8); BOARD 8.10 points to it. Six decisions:
+    - **D-W3-1.** Sathwik builds the Structuring planner (a pure function); Nikhil owns Structuring and reviews it. If the planner is not in review by Thu 17 Dec 18:00, Nikhil takes it back.
+    - **D-W3-2.** Hansika builds the R-HK-01 ports (store adapters, file store, context provider, `ctx.ingest` hook); Nikhil reviews as Tier 1. It also clears R-HK-10 and R-HK-11.
+    - **D-W3-3.** CCR-005 reads and the timeout design move to the conditional list.
+    - **D-W3-4.** GST-1/ITR and OCR stay unbuilt.
+    - **D-W3-5.** The approval gate refuses APPROVE on a non-sanctionable or zero-amount proposal, with E-DEC-006 and its own message; no new error code. Done in #186.
+    - **D-W3-6.** The NIC-to-sector table lives inside the policy bundle (a `sector_map` key), so the policy hash covers it. This changes the policy hash. No test pins a literal hash, and cases pin the hash per run.

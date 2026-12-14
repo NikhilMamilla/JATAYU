@@ -458,6 +458,15 @@ Review date for this whole list: Mon 21 Dec, when Week 4 starts.
 5. **No real worker has run a case yet.** The first honest end-to-end run is the G2b test. Treat any scenario failure there as the top priority on Tue 15 Dec.
 6. **Hardware.** Saket has no GPU, Sathwik's GPU holds about 4 GiB, and the three other machines are unknown (open item for Nikhil). The demo never depends on the model.
 
+### 8.10 Week 3 plan
+The Week 3 plan is `docs/team/week3_plan.md` (made Mon 14 Dec 2026, approved by Nikhil); the five per-person prompts are `docs/team/week3_prompt_<name>.md`. Decisions recorded in its section 8 (Nikhil, Mon 14 Dec 2026; DECISIONS_LOG entry 52):
+- **D-W3-1** Sathwik builds the Structuring planner (pure function); Nikhil owns Structuring and reviews it. If the planner is not in review by Thu 17 Dec 18:00, Nikhil takes it back.
+- **D-W3-2** Hansika builds the R-HK-01 ports (store adapters, file store, context provider, `ctx.ingest` hook); Nikhil reviews as Tier 1. It also clears R-HK-10 and R-HK-11.
+- **D-W3-3** CCR-005 reads and the timeout design move to the conditional list.
+- **D-W3-4** GST-1/ITR and OCR stay unbuilt.
+- **D-W3-5** The approval gate refuses APPROVE on a non-sanctionable or zero-amount proposal, with E-DEC-006 and its own message; no new error code (done in #186).
+- **D-W3-6** The NIC-to-sector table lives inside the policy bundle (a `sector_map` key), so the policy hash covers it. This changes the policy hash. No test pins a literal hash and cases pin the hash per run.
+
 ## 9. STATUS BLOCKS (from Mon 7 Dec 2026 each person appends to their own file; format in MASTER_PROMPT 13.1)
 Blocks written before Mon 7 Dec stay below. New blocks go in the file of the person, newest at the bottom:
 - Nikhil: [status/nikhil.md](status/nikhil.md)
