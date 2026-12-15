@@ -24,8 +24,9 @@ from collections.abc import Mapping
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.documents import Document
 from saakshya.contracts.ids import CaseId
-from saakshya.contracts.ports import Clock, OriginalFileStore
+from saakshya.contracts.ports import Clock, IngestionPort, IngestionReport, OriginalFileStore
 from saakshya.ingestion.child.parent import run_in_child
+from saakshya.ingestion.service import IngestionService, StatementContext, StatementContextProvider
 from saakshya.ingestion.upload.ports import StoredSession
 from saakshya.ingestion.upload.service import (
     DEFAULT_CHUNK_BYTES,
@@ -35,8 +36,10 @@ from saakshya.ingestion.upload.service import (
 )
 from saakshya.ingestion.validate.limits import IngestLimits
 from saakshya.store import audit_chain, db, lifecycle
+from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.ingestion_writer import StoreIngestionWriters
 from saakshya.store.original_files import from_environment as originals_from_environment
-from saakshya.store.repos import documents, upload_sessions
+from saakshya.store.repos import cases, documents, upload_sessions
 
 
 class ThreadConnections:
@@ -204,3 +207,80 @@ def upload_service_from_env(env: Mapping[str, str], clock: Clock) -> UploadServi
     except ValueError:
         return None
     return build_upload_service(ThreadConnections(database), clock, originals)
+
+
+# -- the ingestion port the worker hands to Intake ----------------------------------------------------------------
+SEEDED_CREATOR = "synthetic"
+"""`cases.created_by` of a seeded fixture case (the marker `seed_case_from_bundle` writes). Seeded scenarios
+A, B and C are test fixtures and DEV ONLY demo data: they have parsed rows but no original PDFs, so they skip
+real ingestion (Nikhil, Tue 15 Dec, decision 5). A seeded and an uploaded statement for the same account must
+never share a case."""
+
+
+class NoStatementContexts:
+    """Says nobody knows who holds an account, so every bank statement fails closed with `E-ING-010`.
+
+    This is what the live worker uses today. WORKING as a fail-closed default, and also the reason a real bank
+    statement cannot be ingested live yet: the source of holder, role and account type is the officer's upload
+    slot (R-HK-06 a, PLANNED). `ingestion.statement_context.StatementContextTable` is for fixtures and tests
+    only and must never be wired here (the account it keys on is read from the uploaded document)."""
+
+    def context_for(
+        self, document: Document, account_masked: str | None = None
+    ) -> StatementContext | None:
+        return None
+
+
+class SeededCaseSkippingPort:
+    """An `IngestionPort` that skips real ingestion for seeded fixture cases and delegates for every other."""
+
+    def __init__(self, inner: IngestionPort, conn: sqlite3.Connection) -> None:
+        self._inner = inner
+        self._conn = conn
+
+    def ingest_case(self, case_id: CaseId, run_no: int) -> IngestionReport:
+        if cases.created_by(self._conn, case_id) == SEEDED_CREATOR:
+            return IngestionReport(
+                case_id=case_id, run_no=run_no, documents=(), signals=(), quality=()
+            )
+        return self._inner.ingest_case(case_id, run_no)
+
+
+def build_ingestion_service(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    originals: OriginalFileStore,
+    contexts: StatementContextProvider,
+    *,
+    limits: IngestLimits | None = None,
+    runner: Runner = run_in_child,
+) -> IngestionService:
+    """The real `IngestionService` on the worker's own connection (the worker is single-threaded)."""
+    return IngestionService(
+        readers=lambda case: StoreCaseReader(
+            conn, case_id=case, run_no=1
+        ),  # `documents()` ignores the run
+        originals=originals,
+        writers=StoreIngestionWriters(conn, clock),
+        contexts=contexts,
+        limits=limits,
+        runner=runner,
+    )
+
+
+def ingest_port_from_env(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    env: Mapping[str, str],
+    contexts: StatementContextProvider | None = None,
+) -> IngestionPort | None:
+    """The port for `ctx.ingest`, or None if `SAAKSHYA_ORIGINALS_DIR` is not set or not absolute (Intake then
+    says `INGESTION_NOT_WIRED`, as before: opt in, never guess a directory)."""
+    try:
+        originals = originals_from_environment(env)
+    except ValueError:
+        return None
+    service = build_ingestion_service(
+        conn, clock, originals, contexts if contexts is not None else NoStatementContexts()
+    )
+    return SeededCaseSkippingPort(service, conn)
