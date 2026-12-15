@@ -44,10 +44,13 @@ def test_t_adp_01b_an_unknown_label_field_fails_the_run() -> None:
 
 
 def test_t_adp_02_scenario_b_cycle_expectation_keeps_every_id_and_its_kind() -> None:
+    # Picked by code, not by position: B's label may gain other expectations (Nikhil's label PR).
     label = build_scenario_b(1)[1]
-    (expected,) = to_case_labels(label).expected_findings
-    (source,) = label.expected_findings
-    assert expected.code == "CIRCULAR_TRADING" and expected.min_severity == "HIGH"
+    adapted = to_case_labels(label).expected_findings
+    assert len(adapted) == len(label.expected_findings)  # one per label expectation, none dropped
+    (expected,) = [e for e in adapted if e.code == "CIRCULAR_TRADING"]
+    (source,) = [f for f in label.expected_findings if f.code == "CIRCULAR_TRADING"]
+    assert expected.min_severity == "HIGH"
     assert expected.must_cite_txn_ids == tuple(source.ev_ids) and len(source.ev_ids) == 6
     assert expected.must_cite_ev_kinds == ("T",)
 
@@ -108,7 +111,7 @@ def test_t_adp_06_a_malformed_range_is_refused(bounds: dict[str, object]) -> Non
 
 def test_t_adp_07_a_malformed_evidence_id_is_refused() -> None:
     label = build_scenario_b(1)[1]
-    (finding,) = label.expected_findings
+    finding = label.expected_findings[0]
     broken = finding.model_copy(update={"ev_ids": ("not-an-ev-id",)})
     with pytest.raises(ScoringInputError):
         to_case_labels(label.model_copy(update={"expected_findings": (broken,)}))
