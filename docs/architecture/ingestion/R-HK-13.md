@@ -51,15 +51,12 @@ where it is built and where it is stored:
 4. **Two different accounts must never be merged.** A masked account shows only its last four digits, so two accounts in
    one case that both end 1234 would otherwise get one hash. The bank identifier and the holder key are therefore part of
    the hash input. And if two documents in one case still give the same hash with a different holder key or a different
-   account type, the second is refused, failing closed with a new code, `ingest.account_conflict` (422, not retryable),
-   added by contract change request R-HK-14 (Nikhil's side), and an `EXTRACTION_FAILED` issue; it is never merged and
-   nothing is written for it. `E-ING-009` is not used: it means one document contradicts itself, and the officer would
-   see the wrong message for a collision between two documents. The code's detail text comes from a fixed word set:
-   no account digits and no holder name, only the kind of conflict ("same account, different holder", "same account,
-   different type").
-   **Number to check in the CCR:** the request asked for `E-ING-011`, but `E-ING-011` is already in the catalogue as
-   `ingest.unreadable_text` (`contracts/errors.py`, `api/errors.py`, `api/schemas.py`, `ingestion.md` D34, CCR-001), so
-   the next free number is `E-ING-012`. I have used the name, not a number, in this note until the CCR fixes it.
+   account type, the second is refused, failing closed with `E-ING-012` (`ingest.account_conflict`, 422, not
+   retryable; added by contract change request R-HK-14, Nikhil's side), and an `EXTRACTION_FAILED` issue; it is never
+   merged and nothing is written for it. `E-ING-009` is not used: it means one document contradicts itself, and the
+   officer would see the wrong message for a collision between two documents. (`E-ING-011` is already taken, by
+   `ingest.unreadable_text`.) The code's detail text comes from a fixed word set: no account digits and no holder name,
+   only the kind of conflict ("same account, different holder", "same account, different type").
 
 **Where the bank identifier comes from (a point to confirm).** The decision says "printed bank name or IFSC". Checked
 today: the bank parser reads no bank name or IFSC and the synthetic statement renderer does not print one
@@ -72,7 +69,7 @@ item (about 0.5 day, renderer and parser both mine).
 - two accounts in one case that print the same last four digits but differ in bank or holder key get two different hashes,
   and both statements are ingested;
 - a forced collision (same hash, different holder key; and same hash, different account type) refuses the second document
-  with `account_conflict`, writes nothing for it, and leaves the first untouched; its message carries no account digit and
+  with `E-ING-012`, writes nothing for it, and leaves the first untouched; its message carries no account digit and
   no holder name.
 
 ## Scope of migration 0007
