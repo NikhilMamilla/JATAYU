@@ -346,17 +346,32 @@ def test_iwr_14_the_same_parsed_document_twice_is_one_row_but_another_run_has_it
     assert parsed_repo.list_udyam_records(ready, CASE, 2) == (record,)
 
 
-def test_iwr_15_a_reparse_with_other_values_leaves_two_rows_and_the_reader_picks_the_latest(
+def test_iwr_15_a_reparse_with_other_values_leaves_two_rows_and_both_are_read(
     ready: sqlite3.Connection,
 ) -> None:
+    """The known limit, pinned. First write wins, so a changed re-parse of the same document is not an
+    update: both rows stay and both are read, in insertion order. A corrected parse needs a new case."""
     first = UdyamRecord.model_validate(_udyam_fields())
     second = first.model_copy(update={"name": "A CORRECTED NAME"})
     writer(ready).write_parsed(first)
     writer(ready).write_parsed(second)
-    assert counts(ready)["parsed_docs"] == 2  # both are kept
-    assert parsed_repo.list_udyam_records(ready, CASE, 1) == (
-        second,
-    )  # latest per case, run and type
+    assert counts(ready)["parsed_docs"] == 2
+    assert parsed_repo.list_udyam_records(ready, CASE, 1) == (first, second)
+
+
+def test_iwr_15b_two_different_gst_returns_in_one_run_are_both_returned(
+    ready: sqlite3.Connection,
+) -> None:
+    base = build_scenario_a(1)[0].gst_returns[0]
+    other = base.model_copy(
+        update={"form": "GSTR1", "taxable_outward_paise": base.taxable_outward_paise + 100}
+    )
+    writer(ready).write_parsed(base)
+    writer(ready).write_parsed(other)
+    writer(ready).write_parsed(base)  # a replay of the first adds nothing
+    assert counts(ready)["parsed_docs"] == 2
+    assert parsed_repo.list_gst_returns(ready, CASE, 1) == (base, other)
+    assert parsed_repo.list_gst_returns(ready, CASE, 2) == ()
 
 
 def test_iwr_16_rows_without_a_hash_are_read_exactly_as_before(ready: sqlite3.Connection) -> None:

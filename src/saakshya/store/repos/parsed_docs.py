@@ -26,7 +26,7 @@ from saakshya.contracts.parsed import (
     LoanApplication,
     UdyamRecord,
 )
-from saakshya.store.repos._blobstore import insert_blob
+from saakshya.store.repos._blobstore import fetch_payloads, insert_blob
 
 ParsedDocType = Literal[
     "GST_RETURN", "ITR", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "BUREAU_REPORT", "LOAN_APPLICATION"
@@ -60,19 +60,19 @@ def _insert(
 def _list(
     conn: sqlite3.Connection, case_id: CaseId, run_no: int, doc_type: ParsedDocType
 ) -> list[str]:
-    """Rows written without a content hash (fixtures, rows from before migration 0006) are all returned, in
-    insertion order, exactly as before. Rows the ingestion writer wrote carry a hash; a re-parse with other
-    values leaves two of them, and the reader takes the LATEST per case, run and document type (design note
-    MIGRATION_0006_NOTE.md, section 5, item 1; limit: it cannot tell a re-parse from a sibling document of the
-    same type, so it needs the `doc_id` CCR before a parser writes several rows of one type)."""
-    rows = conn.execute(
-        "SELECT payload_json, payload_sha256 FROM parsed_docs "
-        "WHERE case_id = ? AND run_no = ? AND doc_type = ? ORDER BY created_at, rowid",
-        (case_id, run_no, doc_type),
-    ).fetchall()
-    plain = [r["payload_json"] for r in rows if r["payload_sha256"] is None]
-    hashed = [r["payload_json"] for r in rows if r["payload_sha256"] is not None]
-    return plain + hashed[-1:]
+    """Every row of this case, run and document type, in insertion order, whether it was written with a
+    content hash (the ingestion writer) or without (fixtures, rows from before migration 0006).
+
+    A case can hold several returns, statements or packs of one type (several GST returns, several KYC
+    packs), so no row is ever hidden. Known limit, written plainly (Nikhil's ruling, Tue 15 Dec; design note
+    MIGRATION_0006_NOTE.md, section 5, item 1): a changed re-parse of the same document leaves two rows and
+    both are read, because first write wins and a corrected parse needs a new case, not a replaced row."""
+    return fetch_payloads(
+        conn,
+        "parsed_docs",
+        where={"case_id": case_id, "run_no": run_no, "doc_type": doc_type},
+        order_by="rowid",
+    )
 
 
 _DOC_TYPE_OF: dict[type[BaseModel], ParsedDocType] = {
