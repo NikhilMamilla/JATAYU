@@ -22,9 +22,9 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[2]
 
-EXIT_TIMEOUT_S = 180.0
-"""How long a worker that is expected to exit on its own may take. Importing the worker module
-takes about 7 s on an idle machine and more than 60 s on a loaded one (a 30 minute `make check`)."""
+WORKER_TIMEOUT_S = 180.0
+"""How long to wait for a worker to print its first line or to exit on its own. Importing the worker
+module takes about 7 s on an idle machine and more than 60 s on a loaded one (a 30 minute `make check`)."""
 
 
 def _start(env_extra: dict[str, str], remove: tuple[str, ...] = ()) -> subprocess.Popen[str]:
@@ -39,7 +39,9 @@ def _start(env_extra: dict[str, str], remove: tuple[str, ...] = ()) -> subproces
     )
 
 
-def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 60.0) -> None:
+def _wait_for_line(
+    proc: subprocess.Popen[str], needle: str, timeout_s: float = WORKER_TIMEOUT_S
+) -> None:
     """Poll the worker's stdout until `needle` appears; return at once when it does.
 
     The worker needs about 5 s to start on an idle machine and over 20 s when the machine is busy,
@@ -72,7 +74,7 @@ def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 
     )
 
 
-def _finish(proc: subprocess.Popen[str], timeout_s: float = EXIT_TIMEOUT_S) -> tuple[str, str]:
+def _finish(proc: subprocess.Popen[str], timeout_s: float = WORKER_TIMEOUT_S) -> tuple[str, str]:
     """Wait for the worker to exit and return (stdout, stderr). If it has not exited in time, kill
     it, wait for it, and fail with the elapsed time, the exit code and what it printed."""
     started = time.monotonic()
