@@ -128,4 +128,28 @@ def test_new_fields_cite_evidence_after_the_original_rows() -> None:
                 "utilisation_bp": 8,
             }, (name, seed)
         for record in bundle.udyam_records:
-            assert _rows(record.field_ev_ids) == {"name": 1, "registration_number": 2}
+            # W3-NK-03: pan and enterprise_class (POL-UDY-001) after the two rows that existed
+            assert _rows(record.field_ev_ids) == {
+                "name": 1,
+                "registration_number": 2,
+                "enterprise_class": 3,
+                "pan": 4,
+            }, (name, seed)
+
+
+def test_udyam_pan_and_enterprise_class_evidence_quotes_the_value() -> None:
+    for name, seed, bundle in bundles():
+        by_id = {e.ev_id: e for e in bundle.evidence}
+        for record, app in zip(bundle.udyam_records, bundle.loan_applications, strict=True):
+            assert record.pan == app.pan and record.enterprise_class == "MICRO", (name, seed)
+            for field_name, value in (
+                ("pan", record.pan),
+                ("enterprise_class", record.enterprise_class),
+            ):
+                ev = by_id[record.field_ev_ids[field_name]]
+                assert parse_ev_id(ev.ev_id).kind == "F", (name, seed, field_name)
+                assert ev.doc_id == record.doc_id and ev.text_excerpt == value, (
+                    name,
+                    seed,
+                    field_name,
+                )
