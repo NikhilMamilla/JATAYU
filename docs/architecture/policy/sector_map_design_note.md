@@ -3,6 +3,16 @@
 Owner: Saket. Row W3-SK-01 (Week 3, row 1). Status: PROPOSAL for Nikhil's review (docs only, no code changed).
 Decision it implements: D-W3-6 (the NIC-to-sector table lives inside the policy bundle, so the policy hash covers it).
 
+## Decisions (Nikhil, 15 Dec 2026)
+
+1. Coarse allowed sectors in the map: yes.
+2. CRYPTO: option A (`sector_codes_without_nic`). The CAM and the demo script must say that NIC alone cannot detect a crypto business.
+3. SPECULATIVE_TRADING: 6612 only, marked as an assumption. 3040 (military fighting vehicles) joins ARMS only after it is checked on the UN ISIC Rev. 4 page and linked in the PR. Checked: https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/3040 (class title confirmed; the 2520 page sends tanks to 3040).
+4. NIC edition: NIC 2008, 5-digit codes in the generator and the map, as an explicit assumption. The lookup accepts 2 to 6 digits so a NIC 2025 map can come later.
+5. Unmapped code: the existing UNKNOWN wording, no new code.
+6. The division test uses the real ISIC Rev. 4 division list as a fixture (some numbers do not exist). Hash literals were searched in fixtures and golden files, not only tests: none found.
+7. Open before Row 2 merges: the section ranges are checked against the MoSPI NIC-2008 document.
+
 ## 1. The problem
 
 POL-SEC-001 is HARD, reads the fact `SECTOR_CODE`, operator `NOT_IN [ARMS, CRYPTO, GAMBLING, SPECULATIVE_TRADING]`, `on_unknown: FAIL`.
