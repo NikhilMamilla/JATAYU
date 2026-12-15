@@ -14,6 +14,12 @@ write no `LoanProposal` or `CamVersion`. So the store has no review packet, and 
 that names what is missing (R-RS-04, agreed Tue 8 Dec: the API says why, the worker does not hold the case; T-API-124,
 T-API-125). The two acceptance checks that need the packet are strict xfails naming that dependency; they flip on their own once it
 lands. The TEST ONLY worker stand-in in `test_lifecycle_services.py` stays the labelled fallback until then.
+
+Gate G2b (Tue 15 Dec): T-API-127 takes A, B and C through the decision step as it stands today. An officer's APPROVE is
+refused with E-DEC-001 (there is no proposal to bind to), the refusal is audited, the case stays at the gate, and the
+store already holds the open HARD objections that will refuse APPROVE with E-DEC-002 once Structuring writes a proposal.
+T-API-128: a case with no applicant bank statement stops at NEEDS_DOCS (real Intake, #131; routing, #146) and is never
+offered for approval. Both describe today's stubs and change in the PR that flips T-API-121.
 """
 
 from __future__ import annotations
@@ -31,9 +37,12 @@ from tests.orchestrator.conftest import seed_case_from_bundle
 from tests.orchestrator.test_worker_process_kill9 import _stop, _wait_for_gate, _worker
 
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
+from saakshya.contracts.audit import AuditAction
+from saakshya.contracts.enums import BlockerClass, RuleKind
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.orchestrator import main
-from saakshya.store.repos import cam_versions, cases, proposals, risk_assessments
+from saakshya.store import lifecycle
+from saakshya.store.repos import cam_versions, cases, policy_results, proposals, risk_assessments
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
@@ -135,6 +144,84 @@ def test_t_api_125_a_case_with_no_run_yet_names_the_run_as_missing(h: StoreHarne
     assert resp.status_code == 409 and _err(resp) == "E-API-008"
     details = resp.json()["error"]["details"]
     assert (details["reason"], details["missing"]) == ("NO_REVIEW_PACKET", "RUN")
+
+
+def _approve_without_a_packet(h: StoreHarness, case_id: str) -> Any:
+    """APPROVE as an officer would send it with no packet to read the hashes from: the case's current version, run 1
+    and placeholder hashes (the UI offers no Approve button here; this is the server's own refusal)."""
+    detail = h.client.get(f"{CASES}/{case_id}", headers=h.headers("officer1")).json()
+    body = {
+        "kind": "APPROVE",
+        "case_version": detail["case_version"],
+        "run_no": 1,
+        "proposal_hash": "0" * 64,
+        "cam_hash": "0" * 64,
+        "reason_text": "",
+    }
+    return h.client.post(f"{CASES}/{case_id}/decision", json=body, headers=h.headers("officer1"))
+
+
+def _refusals(h: StoreHarness, case_id: str) -> list[str | None]:
+    return [
+        e.error_code
+        for e in lifecycle.list_audit(h.conn, case_id)
+        if e.action == AuditAction.DECISION_REFUSED
+    ]
+
+
+@pytest.mark.parametrize(("builder", "name"), SCENARIOS)
+def test_t_api_127_today_an_approve_on_a_real_worker_case_is_refused_and_the_case_stays_at_the_gate(
+    h: StoreHarness, builder: Builder, name: str
+) -> None:
+    case_id = _complete_with_the_real_worker(h, builder, name)
+    assert (
+        proposals.latest_proposal(h.conn, case_id, 1) is None
+    )  # today's stage: Structuring is a stub
+
+    resp = _approve_without_a_packet(h, case_id)
+    assert resp.status_code == 409, resp.text
+    assert _err(resp) == "E-DEC-001"  # no proposal, so nothing the request can be bound to
+    assert h.count("decisions", case_id) == 0
+    detail = h.client.get(f"{CASES}/{case_id}", headers=h.headers("officer1")).json()
+    assert detail["status"] == "AWAITING_APPROVAL"
+    assert _refusals(h, case_id) == ["E-DEC-001"]  # the refused attempt is in the audit trail
+    verify = h.client.get("/api/v1/audit/verify", headers=h.headers("admin1"))
+    assert verify.status_code == 200 and verify.json()["ok"] is True
+
+    # What refuses APPROVE once a proposal exists: open HARD objections, already in the store.
+    stored = objections_repo.list_objections(h.conn, case_id, 1)
+    assert any(
+        objection_blocks_approval(o) and o.blocker_class == BlockerClass.HARD for o in stored
+    )
+    if name == "B":
+        results = {r.rule_id: r for r in policy_results.list_policy_results(h.conn, case_id, 1)}
+        fraud_rule = results["POL-FRD-001"]  # the circular trading
+        assert (fraud_rule.kind, fraud_rule.outcome) == (RuleKind.HARD, "FAIL")
+
+
+def test_t_api_128_a_case_with_no_applicant_bank_statement_stops_at_needs_docs_and_is_never_offered(
+    h: StoreHarness,
+) -> None:
+    bundle, _label = build_scenario_a(1)
+    bundle.bank_statements = []  # TEST INPUT: no applicant bank statement was uploaded
+    case_id = seed_case_from_bundle(h.conn, cast(Any, h.clock), bundle, case_id="CASE-RW-NODOCS")
+    h.start_run(case_id)  # HTTP
+    ran = main.serve(h.conn, h.clock, main.prepare(), until_idle=True, worker_id="worker-rs05")
+    assert ran == 1
+
+    detail = h.client.get(f"{CASES}/{case_id}", headers=h.headers("officer1")).json()
+    assert detail["status"] == "NEEDS_DOCS"
+    assert "AWAITING_APPROVAL" not in [change["status"] for change in detail["status_history"]]
+    review = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1"))
+    assert review.status_code == 409 and _err(review) == "E-API-008"
+    assert review.json()["error"]["details"] == {
+        "status": "NEEDS_DOCS",
+        "reason": "NO_REVIEW_PACKET",
+        "missing": "LOAN_PROPOSAL,CAM_VERSION",
+    }
+    resp = _approve_without_a_packet(h, case_id)
+    assert resp.status_code == 409 and _err(resp) == "E-DEC-001"
+    assert h.count("decisions", case_id) == 0
 
 
 @pytest.mark.xfail(strict=True, reason=NEEDS_PACKET)
