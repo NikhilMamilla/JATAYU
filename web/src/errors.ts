@@ -60,6 +60,7 @@ export const ERROR_MESSAGES: Record<AnyErrorCode, string> = {
   "E-ING-009": "Some figures in this document contradict each other.",
   "E-ING-010": "Some fields in this document are not valid.",
   "E-ING-011": "Some text in this document could not be read.",
+  "E-ING-012": "This document's account does not match one already recorded.",
   // Language model (E-LLM) and lending policy (E-POL) codes, contracts 0.2.4. Never an HTTP error today: a failed
   // run or a bad policy file carries them.
   "E-LLM-001": "The language model service could not be reached. Try again shortly.",

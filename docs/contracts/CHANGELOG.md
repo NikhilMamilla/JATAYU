@@ -259,3 +259,14 @@ data. Like the other `E-LLM-*` codes it is not raised over HTTP; `api/errors.py`
 (T-API-29), and the OpenAPI snapshot, `web/src/api/schema.d.ts` and `web/src/errors.ts` list it. No
 model shape changes, so no snapshot under `tests/contracts/snapshots/` changes. `llm/error_codes.py`
 does not name it yet (Saket's file).
+
+## v1.3.0 (Tue 15 Dec 2026: R-HK-14)
+
+`CONTRACT_VERSION = "1.3.0"`. One additive change, approved by Nikhil: `ERROR_CATALOGUE` gains
+`E-ING-012` (`ingest.account_conflict`, HTTP 422, not retryable): a document's account identity
+(holder key or account type) conflicts with the one already recorded for the same account hash.
+Any detail text that goes with it comes from a fixed word set and never carries account digits or a
+holder name. `api/errors.py` mirrors it (T-API-29), and the OpenAPI snapshot,
+`web/src/api/schema.d.ts` and `web/src/errors.ts` list it. No model shape changes, so no snapshot
+under `tests/contracts/snapshots/` changes. Nothing raises it yet: the ingestion code that refuses
+the second document is a separate change.
