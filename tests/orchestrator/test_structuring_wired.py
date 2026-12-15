@@ -51,7 +51,9 @@ SCENARIOS = {
 }
 
 
-def _run(conn: sqlite3.Connection, clock: FakeClock, name: str) -> str:
+def _run(
+    conn: sqlite3.Connection, clock: FakeClock, name: str, *, errors: tuple[str, ...] = ()
+) -> str:
     case_id = seed_case_from_bundle(conn, clock, SCENARIOS[name]())
     lifecycle.start_run(conn, clock, case_id, request_id="req-1")
     state = graph.run_once(
@@ -63,7 +65,8 @@ def _run(conn: sqlite3.Connection, clock: FakeClock, name: str) -> str:
         correlation_id="corr-1",
         policy_bundle=_bundle(),
     )
-    assert state.status == CaseStatus.AWAITING_APPROVAL and state.errors == ()
+    assert state.status == CaseStatus.AWAITING_APPROVAL
+    assert tuple(e.code for e in state.errors) == errors
     with db.transaction(conn):
         users.insert_user(
             conn,
@@ -183,7 +186,8 @@ def test_t_str_54_a_proposal_write_that_raises_keeps_the_metric_and_the_case_can
         raise sqlite3.OperationalError("disk I/O error")
 
     monkeypatch.setattr(StoreAgentWriter, "write_proposal", boom)
-    case_id = _run(conn, clock, "A")  # INCONCLUSIVE does not stop the run
+    # INCONCLUSIVE does not stop the run; the agent's error is carried in the run state
+    case_id = _run(conn, clock, "A", errors=("STRUCTURING_FAILED",))
     assert proposals.latest_proposal(conn, case_id, 1) is None
     assert [
         m.status for m in metrics_repo.list_metrics(conn, case_id, 1) if m.code == "DSCR_PROFORMA"
