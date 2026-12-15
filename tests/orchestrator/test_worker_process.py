@@ -22,9 +22,13 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[2]
 
+EXIT_TIMEOUT_S = 180.0
+"""How long a worker that is expected to exit on its own may take. Importing the worker module
+takes about 7 s on an idle machine and more than 60 s on a loaded one (a 30 minute `make check`)."""
 
-def _start(env_extra: dict[str, str]) -> subprocess.Popen[str]:
-    env = {**os.environ, **env_extra}
+
+def _start(env_extra: dict[str, str], remove: tuple[str, ...] = ()) -> subprocess.Popen[str]:
+    env = {k: v for k, v in os.environ.items() if k not in remove} | env_extra
     return subprocess.Popen(
         [sys.executable, "-m", "saakshya.orchestrator.main"],
         cwd=REPO,
@@ -68,6 +72,23 @@ def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 
     )
 
 
+def _finish(proc: subprocess.Popen[str], timeout_s: float = EXIT_TIMEOUT_S) -> tuple[str, str]:
+    """Wait for the worker to exit and return (stdout, stderr). If it has not exited in time, kill
+    it, wait for it, and fail with the elapsed time, the exit code and what it printed."""
+    started = time.monotonic()
+    try:
+        return proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        elapsed = time.monotonic() - started
+        code = proc.poll()
+        proc.kill()
+        out, err = proc.communicate()
+        raise AssertionError(
+            f"worker did not exit after {elapsed:.1f} s (exit code {code}); "
+            f"stdout: {out!r}; stderr: {err!r}"
+        ) from None
+
+
 def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
     tmp_path: Path,
 ) -> None:
@@ -75,7 +96,7 @@ def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
     empty_policy = tmp_path / "no-policy"
     empty_policy.mkdir()
     proc = _start({"SAAKSHYA_DB_PATH": str(database), "SAAKSHYA_POLICY_DIR": str(empty_policy)})
-    _, err = proc.communicate(timeout=60)
+    _, err = _finish(proc)
     assert proc.returncode == 2
     lines = err.strip().splitlines()
     assert len(lines) == 1 and lines[0].startswith("POLICY_INVALID")
@@ -83,18 +104,10 @@ def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
 
 
 def test_missing_database_path_is_a_startup_refusal(tmp_path: Path) -> None:
-    env = {k: v for k, v in os.environ.items() if k != "SAAKSHYA_DB_PATH"}
-    proc = subprocess.run(
-        [sys.executable, "-m", "saakshya.orchestrator.main"],
-        cwd=REPO,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    proc = _start({}, remove=("SAAKSHYA_DB_PATH",))
+    _, err = _finish(proc)
     assert proc.returncode == 2
-    assert "SAAKSHYA_DB_PATH" in proc.stderr and len(proc.stderr.strip().splitlines()) == 1
+    assert "SAAKSHYA_DB_PATH" in err and len(err.strip().splitlines()) == 1
 
 
 def test_sigterm_on_an_idle_worker_exits_0(tmp_path: Path) -> None:
