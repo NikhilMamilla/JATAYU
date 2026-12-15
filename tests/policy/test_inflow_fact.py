@@ -7,19 +7,29 @@ unchanged: no rounding."""
 
 from __future__ import annotations
 
+import sqlite3
+from collections.abc import Iterator
 from datetime import date
 from decimal import Decimal
 from typing import Any
 
 import pytest
+from tests.orchestrator.conftest import FakeClock
 
-from saakshya.agents.policy.case_facts import build_pre_structuring_facts
+from saakshya.agents.policy.case_facts import (
+    build_pre_structuring_facts,
+    build_proposal_facts,
+)
 from saakshya.contracts.enums import AgentName, MetricStatus
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.period import Period
 from saakshya.kernel.policy import PolicyBundle, evaluate
 from saakshya.kernel.policy.schema import Outcome, PolicyStage
+from saakshya.store import db
+from saakshya.store.case_reader import StoreCaseReader
+from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import metrics
 
 pytestmark = pytest.mark.unit
 
@@ -101,11 +111,20 @@ def test_t_pol_111_every_other_case_gives_no_fact(case: dict[str, Any]) -> None:
     assert "INFLOW_CONCENTRATION" not in facts and "INFLOW_CONCENTRATION" not in ev
 
 
-def test_t_pol_112_a_value_that_is_not_a_decimal_gives_no_fact() -> None:
-    """The contract may allow an int in a RATIO metric; the rule's threshold is a Decimal ratio."""
-    for value in (1, 0):
-        facts, _ = facts_for(metric(value))
-        assert "INFLOW_CONCENTRATION" not in facts
+@pytest.mark.parametrize(("value", "expected"), [(0, Decimal(0)), (1, Decimal(1))])
+def test_t_pol_112_a_whole_number_ratio_read_back_as_an_int_still_gives_the_fact(
+    value: int, expected: Decimal
+) -> None:
+    """The store returns 1.0000 as 1 and 0.0000 as 0 (found by Sathwik). Without this a business
+    whose inflow all comes from one buyer would be UNKNOWN instead of FAIL."""
+    facts, _ = facts_for(metric(value))
+    assert facts["INFLOW_CONCENTRATION"] == expected
+    assert type(facts["INFLOW_CONCENTRATION"]) is Decimal
+
+
+@pytest.mark.parametrize("value", [2, -1, 100])
+def test_t_pol_112b_an_int_outside_zero_to_one_gives_no_fact(value: int) -> None:
+    assert "INFLOW_CONCENTRATION" not in facts_for(metric(value))[0]
 
 
 def test_t_pol_113_two_rows_give_no_fact_even_when_they_agree() -> None:
@@ -154,3 +173,82 @@ def test_t_pol_117_with_no_fact_the_rule_is_unknown_and_soft_so_it_warns(
 ) -> None:
     facts, ev = facts_for(metric(status=MetricStatus.INCONCLUSIVE))
     assert _con(shipped, facts, ev) is Outcome.UNKNOWN
+
+
+@pytest.mark.parametrize(
+    ("value", "outcome"), [(1, Outcome.FAIL), (0, Outcome.PASS), ("1.0000", Outcome.FAIL)]
+)
+def test_t_pol_118_a_single_buyer_fails_and_no_buyer_data_passes_through_the_real_engine(
+    shipped: PolicyBundle, value: Any, outcome: Outcome
+) -> None:
+    given = Decimal(value) if isinstance(value, str) else value
+    facts, ev = facts_for(metric(given))
+    assert _con(shipped, facts, ev) is outcome  # 1 is FAIL, not UNKNOWN
+
+
+@pytest.fixture
+def conn() -> Iterator[sqlite3.Connection]:
+    connection = connect_and_migrate(":memory:")
+    try:
+        yield connection
+    finally:
+        connection.close()
+
+
+@pytest.mark.parametrize(
+    ("stored", "outcome"), [("1.0000", Outcome.FAIL), ("0.0000", Outcome.PASS)]
+)
+def test_t_pol_119_a_whole_number_survives_the_real_store_and_is_judged(
+    conn: sqlite3.Connection, shipped: PolicyBundle, stored: str, outcome: Outcome
+) -> None:
+    """Write the ratio through the real store, read it back with the real reader, judge it."""
+    from tests.policy.test_policy_agent import _setup
+
+    clock = FakeClock()
+    _ctx, inp, bundle = _setup(conn, clock)
+    ev = bundle.bank_statements[0].transactions[0].ev_id
+    row = metric(Decimal(stored)).model_copy(update={"input_ev_ids": (ev,)})
+    with db.transaction(conn):
+        metrics.insert_metric(conn, inp.case_id, row, at=clock.now())
+    reader = StoreCaseReader(conn, case_id=inp.case_id, run_no=1)
+    facts, evs = build_pre_structuring_facts(reader, inp.case_id, 1, clock.now().date())
+    assert facts["INFLOW_CONCENTRATION"] == Decimal(stored)
+    assert _con(shipped, facts, evs) is outcome
+
+
+# --- DSCR_PROFORMA: the same whole-number trap (2.0000 comes back as 2) ---------------------
+
+
+def _proforma(value: Any) -> Metric:
+    return metric(value, code="DSCR_PROFORMA", agent=AgentName.STRUCTURING, mid="METRIC-DSCR-1")
+
+
+def _dscr(shipped: PolicyBundle, *metrics_: Metric) -> tuple[dict[str, Any], Outcome]:
+    facts, ev = build_proposal_facts(_Reader(metrics_))  # type: ignore[arg-type]
+    results = evaluate(shipped, facts, ev, PolicyStage.PROPOSAL)
+    return facts, next(r.outcome for r in results if r.rule_id == "POL-DSCR-001")
+
+
+@pytest.mark.parametrize("value", [2, Decimal("2.0000"), Decimal("2")])
+def test_t_pol_120_a_whole_number_dscr_is_a_fact_and_passes(
+    shipped: PolicyBundle, value: Any
+) -> None:
+    facts, outcome = _dscr(shipped, _proforma(value))
+    assert facts["DSCR_PROFORMA"] == Decimal(2) and type(facts["DSCR_PROFORMA"]) is Decimal
+    assert outcome is Outcome.PASS  # was UNKNOWN, which blocks a HARD rule, for the int
+
+
+def test_t_pol_120b_a_dscr_below_the_limit_fails_and_no_metric_is_unknown(
+    shipped: PolicyBundle,
+) -> None:
+    assert _dscr(shipped, _proforma(1))[1] is Outcome.FAIL  # 1 is below 1.25
+    assert _dscr(shipped)[1] is Outcome.UNKNOWN  # no metric at all
+
+
+def test_t_pol_120c_two_dscr_rows_or_an_inconclusive_one_give_no_fact(
+    shipped: PolicyBundle,
+) -> None:
+    two = (_proforma(2), _proforma(2).model_copy(update={"metric_id": "METRIC-DSCR-2"}))
+    assert "DSCR_PROFORMA" not in _dscr(shipped, *two)[0]
+    inconclusive = metric(status=MetricStatus.INCONCLUSIVE, code="DSCR_PROFORMA")
+    assert "DSCR_PROFORMA" not in _dscr(shipped, inconclusive)[0]
