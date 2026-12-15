@@ -59,6 +59,18 @@ class ExpectedMetricRange(BaseModel):
     max_ratio: str | None = None
 
 
+class CreditBuyer(BaseModel):
+    """Ground truth for one sales credit of the applicant: who the true buyer is and how the printed
+    name was varied. Additive (generator 0.7.0); a detector never produces it."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    ev_id: str
+    buyer_id: str
+    buyer_name: str
+    variant_kind: str
+
+
 class ScenarioLabel(BaseModel):
     """One scenario+seed's ground truth. Produced by the generator alongside the case it
     describes; never by running any agent or detector."""
@@ -76,4 +88,5 @@ class ScenarioLabel(BaseModel):
     expected_absent_codes: tuple[str, ...] = ()
     expected_metric_ranges: tuple[ExpectedMetricRange, ...] = ()
     expected_outcome: ExpectedOutcome
+    credit_buyers: tuple[CreditBuyer, ...] = ()
     notes: str = ""

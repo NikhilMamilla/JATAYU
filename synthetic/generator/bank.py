@@ -8,9 +8,11 @@ Owner: Nikhil. Money is integer paise throughout; no float anywhere in this modu
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 from random import Random
+from typing import TYPE_CHECKING
 
 from saakshya.contracts import (
     BankStatement,
@@ -26,6 +28,9 @@ from saakshya.contracts.transactions import TxnDirection
 from synthetic.generator.ids import account_no_hash, doc_sha256, ev_id
 from synthetic.generator.party import Party
 
+if TYPE_CHECKING:
+    from synthetic.generator.payers import Payer
+
 RUN_NO = 1
 """Fixed `created_run_no` for synthetic evidence; generation happens before any real run."""
 
@@ -40,6 +45,10 @@ class PlannedTxn:
     narration: str
     channel: ChannelKind
     counterparty_key: str | None = None
+    """Sets both `counterparty_raw` and `party_key` (a cycle leg: the planned key)."""
+    counterparty_raw: str | None = None
+    party_key: str | None = None
+    """Used only when `counterparty_key` is None: a payer's printed name and its `party_key_v1`."""
 
 
 @dataclass(frozen=True)
@@ -50,10 +59,18 @@ class BankStatementBundle:
 
 
 def monthly_clean_txns(
-    rng: Random, holder_key: str, period_start: date, months: int, monthly_sales_paise: int
+    rng: Random,
+    holder_key: str,
+    period_start: date,
+    months: int,
+    monthly_sales_paise: int,
+    payers: Sequence[Payer] | None = None,
 ) -> list[PlannedTxn]:
     """A healthy, unremarkable pattern: one business-sales credit and one expense debit per
-    month, with a small deterministic jitter so months are not byte-identical."""
+    month, with a small deterministic jitter so months are not byte-identical. `payers`, one per
+    month, names the payer of each sales credit (no random draw: the jitter stream is unchanged)."""
+    if payers is not None and len(payers) != months:
+        raise ValueError("one payer per month")
     txns: list[PlannedTxn] = []
     for m in range(months):
         month_start = _add_months(period_start, m)
@@ -66,6 +83,8 @@ def monthly_clean_txns(
                 amount_paise=sales,
                 narration=f"NEFT CR SALES INV {holder_key}",
                 channel=ChannelKind.NEFT,
+                counterparty_raw=None if payers is None else payers[m].counterparty_raw,
+                party_key=None if payers is None else payers[m].party_key,
             )
         )
         expense = (monthly_sales_paise * 35) // 100 + rng.randint(-20_00, 20_00)
@@ -173,8 +192,8 @@ def build_bank_statement(
                 balance_after_paise=running,
                 narration=planned.narration,
                 narration_norm=planned.narration.upper(),
-                counterparty_raw=planned.counterparty_key,
-                party_key=planned.counterparty_key,
+                counterparty_raw=planned.counterparty_key or planned.counterparty_raw,
+                party_key=planned.counterparty_key or planned.party_key,
                 channel=planned.channel,
             )
         )
