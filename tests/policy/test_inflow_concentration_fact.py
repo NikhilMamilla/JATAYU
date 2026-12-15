@@ -16,8 +16,8 @@ single-buyer business (concentration 1.0000) UNKNOWN instead of FAIL. T-ICF-02 t
 0.0000 and 1.0000 through the store, and the reading must take a RATIO int as the same exact value.
 
 Markers:
-- T-ICF-01, T-ICF-02 and T-ICF-03 are strict xfail until `case_facts.py` reads the metric. The
-  change that adds the reading removes their markers.
+- T-ICF-01, T-ICF-02 and T-ICF-03 were strict xfail until `case_facts.py` read the metric; the
+  reading PR removed their markers.
 - T-ICF-10 (scenario A through the real graph) is strict xfail until both the reading and the
   generator's payer names are on `integration`. Whichever of the two lands last removes it.
 - T-ICF-04..09 pass today, because the fact is never built. They must keep passing after the
@@ -55,10 +55,6 @@ RANGE = Period(
     kind="RANGE", start=date(2025, 10, 1), end=date(2026, 3, 31), label="2025-10-01..2026-03-31"
 )
 MONTH = Period(kind="MONTH", start=date(2026, 3, 1), end=date(2026, 3, 31), label="2026-03")
-NOT_READ_YET = pytest.mark.xfail(
-    strict=True,
-    reason="R-SW-10: case_facts.py does not read INFLOW_CONCENTRATION yet (Saket)",
-)
 
 
 @pytest.fixture
@@ -121,14 +117,12 @@ def _judge(conn: sqlite3.Connection, **kwargs: object) -> tuple[dict[str, object
 # ----------------------------------------------------------------- the fact exists (xfail for now)
 
 
-@NOT_READ_YET
 def test_t_icf_01_an_ok_range_ratio_is_the_fact_as_it_is(conn: sqlite3.Connection) -> None:
     facts, _result, _metric_row = _judge(conn, value=Decimal("0.4167"))
     assert facts[CODE] == Decimal("0.4167")
     assert type(facts[CODE]) is Decimal  # no float, no BPS conversion
 
 
-@NOT_READ_YET
 @pytest.mark.parametrize(
     ("value", "outcome"),
     [
@@ -147,7 +141,6 @@ def test_t_icf_02_boundary_through_the_real_engine(
     assert result.outcome == outcome  # type: ignore[attr-defined]
 
 
-@NOT_READ_YET
 def test_t_icf_03_the_rule_cites_the_metrics_evidence(conn: sqlite3.Connection) -> None:
     _facts, result, metric = _judge(conn, value=Decimal("0.4167"))
     assert result.input_ev_ids == metric.input_ev_ids  # type: ignore[attr-defined]
