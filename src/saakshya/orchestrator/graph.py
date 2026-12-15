@@ -35,7 +35,8 @@ from saakshya.agents.credit_risk import agent as credit_risk_agent
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
 from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
-from saakshya.agents.structuring.agent import make_stub_run as make_structuring_run
+from saakshya.agents.structuring.agent import make_run as make_structuring_run
+from saakshya.agents.structuring.planner import plan as structuring_plan
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
 from saakshya.contracts.ports import AgentFn, Clock, IngestionPort
@@ -134,7 +135,7 @@ def _resolve(
         # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
         return make_challenger_run(policy_bundle)
     if agent == AgentName.STRUCTURING and policy_bundle is not None:
-        return make_structuring_run(policy_bundle)  # the stub until step 8 wires the real planner
+        return make_structuring_run(policy_bundle, structuring_plan)
     resolved = registry.resolve(agent)
     if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
         return _credit_risk_run()

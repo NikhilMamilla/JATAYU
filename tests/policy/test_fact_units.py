@@ -164,12 +164,7 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
         assert fact in facts, f"{fact} has no value on scenario A"
         assert type(facts[fact]) is kind, f"{fact} is {type(facts[fact]).__name__}"
     unknown = {rule for rule, result in _stored(conn, case_id).items() if result[0] == "UNKNOWN"}
-    # Every rule still UNKNOWN on A has a known reason, none of them a unit: inflow concentration
-    # (not read yet, R-SW-10), and the three PROPOSAL rules (no proposal exists until Structuring
-    # is built, Week 3). The sector rule is no longer unknown: the NIC code is read.
-    assert unknown == {
-        "POL-CON-001",
-        "POL-AMT-001",
-        "POL-TEN-001",
-        "POL-DSCR-001",
-    }
+    # The one rule still UNKNOWN on A has a known reason, not a unit: inflow concentration (not read
+    # yet, R-SW-10). The three PROPOSAL rules (AMT, TEN, DSCR) were UNKNOWN until step 8; the real
+    # Structuring proposal now judges them. The sector rule is read from the NIC code.
+    assert unknown == {"POL-CON-001"}
