@@ -18,8 +18,8 @@ single-buyer business (concentration 1.0000) UNKNOWN instead of FAIL. T-ICF-02 t
 Markers:
 - T-ICF-01, T-ICF-02 and T-ICF-03 were strict xfail until `case_facts.py` read the metric; the
   reading PR removed their markers.
-- T-ICF-10 (scenario A through the real graph) is strict xfail until both the reading and the
-  generator's payer names are on `integration`. Whichever of the two lands last removes it.
+- T-ICF-10 (scenario A through the real graph) was strict xfail until both the reading and the
+  generator's payer names (0.7.0) were on `integration`; the generator PR removed the marker.
 - T-ICF-04..09 pass today, because the fact is never built. They must keep passing after the
   reading lands: they are its fail-closed cases.
 """
@@ -227,16 +227,11 @@ def _graph_con_result(conn: sqlite3.Connection, builder: object) -> object:
 
 def test_t_icf_09_scenario_b_stays_unknown_through_the_real_graph(conn: sqlite3.Connection) -> None:
     # B's statement covers one quarter, so its RANGE metrics are PARTIAL (coverage, not names):
-    # B's concentration is 0.1725 PARTIAL today and stays PARTIAL with payer names, so the rule
+    # B's concentration is 0.2760 PARTIAL with payer names (generator 0.7.0), so the rule
     # stays UNKNOWN (WARN) under the OK-only reading.
     assert _graph_con_result(conn, build_scenario_b).outcome == "UNKNOWN"  # type: ignore[attr-defined]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason="R-SW-10 and W3-SW-03: needs case_facts.py's reading (Saket) and payer names on A "
-    "(Nikhil's generator 0.7.0); the later of the two removes this marker",
-)
 def test_t_icf_10_scenario_a_passes_through_the_real_graph(conn: sqlite3.Connection) -> None:
     # Acceptance of W2-SW-10 / W3-SW-03: A's top buyer is under 50 % of A's business credits.
     result = _graph_con_result(conn, build_scenario_a)
