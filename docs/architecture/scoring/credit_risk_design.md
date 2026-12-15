@@ -147,6 +147,7 @@ output; bureau report of UNKNOWN kind; application fields without evidence) and 
 generator writes `UDYAM-SYN-0001`). B has no identity documents. The generator fixes are Sathwik's W2-SW-12 (due Fri 11
 Dec, Nikhil's answer); until then the tests build their own inputs. With labelled test input (T-CR-12..14) A grades A, C
 gives exactly A's facts, and an injected CRITICAL or HIGH fraud finding caps at E or D and is cited in the cap.
+  - *Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
 
 ## 8. Fact-building table (written Wed 2 Dec 2026 against contracts 0.2.2; updated Thu 3 Dec 2026 for 0.2.3 and A6-A9)
 Every scorecard fact (`kernel/scoring/schema.py` `KNOWN_FACTS`) and the identity inputs, with the exact contract field it is built
