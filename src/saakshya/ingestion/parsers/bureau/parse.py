@@ -65,19 +65,19 @@ DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NOT_BUREAU = "no bureau report title was found"
 DETAIL_NO_FIELDS = "the report prints no summary field of a known label"
 
-TITLE_KEY = "creditbureaureport"
+TITLE_KEY = "credit bureau report"
 LABELS: dict[str, BureauField] = {
-    "reporttype": "report_kind",
+    "report type": "report_kind",
     "name": "name",
     "pan": "pan",
-    "reportdate": "report_date",
-    "bureauscore": "bureau_score",
-    "credithistorymonths": "history_months",
-    "numberofaccounts": "account_count",
-    "accounts30dpdlast12months": "dpd30_12m_count",
-    "accounts90dpdlast24months": "dpd90_24m_count",
-    "creditutilisation": "utilisation_bp",
-    "enquirieslast6months": "enquiries_6m_count",
+    "report date": "report_date",
+    "bureau score": "bureau_score",
+    "credit history (months)": "history_months",
+    "number of accounts": "account_count",
+    "accounts 30+ dpd (last 12 months)": "dpd30_12m_count",
+    "accounts 90+ dpd (last 24 months)": "dpd90_24m_count",
+    "credit utilisation (%)": "utilisation_bp",
+    "enquiries (last 6 months)": "enquiries_6m_count",
 }
 REPORT_KINDS: dict[str, ReportKind] = {"COMMERCIAL": "COMMERCIAL", "CONSUMER": "CONSUMER"}
 
@@ -109,8 +109,12 @@ def _lines(words: tuple[Word, ...]) -> list[list[Word]]:
     return [sorted(line, key=lambda w: w.x0) for line in lines]
 
 
-def _key(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+def _label(words: list[str]) -> str | None:
+    """A printed label (or title) for lookup, under the same rule as values: None if any character is not ASCII, so a
+    look-alike (the Kelvin sign, a Cyrillic letter) or an invisible character (a zero-width space) never matches, else
+    the words joined by one space, in lowercase. Labels are then matched exactly; nothing is folded or stripped."""
+    text = " ".join(words)
+    return text.lower() if text.isascii() else None
 
 
 def read_value(field: BureauField, text: str) -> tuple[Value | None, str | None]:
@@ -155,11 +159,13 @@ def parse_bureau_report(data: bytes, *, max_pages: int = MAX_PAGES) -> BureauPar
         ordinal = 0
         for line in _lines(page.words):
             texts = [w.text for w in line]
-            if TITLE_KEY in _key(" ".join(texts)):
+            title = _label(texts)
+            if title is not None and TITLE_KEY in title:
                 titled = True
                 continue
             cut = texts.index(":") if ":" in texts else -1
-            field = LABELS.get(_key(" ".join(texts[:cut]))) if cut > 0 else None
+            label = _label(texts[:cut]) if cut > 0 else None
+            field = LABELS.get(label) if label is not None else None
             if field is None:
                 ignored += 1
                 continue
