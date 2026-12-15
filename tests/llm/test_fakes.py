@@ -121,7 +121,7 @@ def test_t_llm_10_call_log_fake_records() -> None:
 
 
 def test_t_llm_11_error_code_names_match_the_contract_catalogue() -> None:
-    assert set(error_codes.ALL_LLM_ERROR_CODES) == {f"E-LLM-00{i}" for i in range(1, 8)}
+    assert set(error_codes.ALL_LLM_ERROR_CODES) == {f"E-LLM-00{i}" for i in range(1, 9)}
     assert set(error_codes.ALL_LLM_ERROR_CODES) <= set(ERROR_CATALOGUE)
     assert ERROR_CATALOGUE[error_codes.E_LLM_UNREACHABLE].retryable is True
     assert ERROR_CATALOGUE[error_codes.E_LLM_TIMEOUT].retryable is True

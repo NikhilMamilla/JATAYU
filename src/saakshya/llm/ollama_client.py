@@ -20,7 +20,7 @@ cache. Failures are values, never exceptions:
 | invalid after the one re-ask, or a float   | FALLBACK | E-LLM-004  |
 | empty or unusable answer                   | FALLBACK | E-LLM-006  |
 | prompt too long for the context            | FAILED   | E-LLM-007  |
-| unknown prompt, version or variables       | FAILED   | E-LLM-001  |
+| unknown prompt, version, variable or schema | FAILED   | E-LLM-008  |
 
 The last row has no code of its own in the catalogue; a dedicated code needs a contract change
 request. Nothing here logs prompt text, document text or model output: only ids and counts.
@@ -45,6 +45,7 @@ from saakshya.llm.error_codes import (
     E_LLM_EMPTY_OUTPUT,
     E_LLM_INPUT_TOO_LONG,
     E_LLM_MODEL_MISSING,
+    E_LLM_PROMPT_INVALID,
     E_LLM_SCHEMA_INVALID,
     E_LLM_TIMEOUT,
     E_LLM_UNREACHABLE,
@@ -156,7 +157,7 @@ class OllamaEngine:
             spec = self._registry.get(req.prompt_id, req.prompt_version)
         except PromptError:
             log.warning("llm.prompt_error", prompt_id=req.prompt_id)
-            return _failed(E_LLM_UNREACHABLE)
+            return _failed(E_LLM_PROMPT_INVALID)
         limits = effective_limits(RegistryLimits(spec.tier, spec.max_tokens), req)
         if limits.tier_mismatch:
             log.info(
@@ -172,14 +173,18 @@ class OllamaEngine:
             rendered = spec.render(req.variables, req.evidence_ids)
         except PromptError:
             log.warning("llm.prompt_error", prompt_id=req.prompt_id)
-            return _failed(E_LLM_UNREACHABLE)
+            return _failed(E_LLM_PROMPT_INVALID)
         schema: dict[str, Any] | None = None
         if structured:
             model_cls = self._schemas.get(spec.schema_name or "")
             if model_cls is None or req.schema_name not in (None, spec.schema_name):
                 log.warning("llm.schema_unknown", prompt_id=req.prompt_id)
-                return _failed(E_LLM_UNREACHABLE)
-            schema = model_cls.model_json_schema()
+                return _failed(E_LLM_PROMPT_INVALID)
+            try:
+                schema = model_cls.model_json_schema()
+            except Exception as exc:  # a broken schema class is a prompt problem, not a network one
+                log.error("llm.schema_error", prompt_id=req.prompt_id, error=type(exc).__name__)
+                return _failed(E_LLM_PROMPT_INVALID)
         estimated = math.ceil(len(rendered.text) / self._config.chars_per_token)
         if estimated + limits.max_tokens > self._config.num_ctx:
             return _failed(E_LLM_INPUT_TOO_LONG)
