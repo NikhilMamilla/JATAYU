@@ -22,6 +22,7 @@ class FakeStore:
         self.statements: dict[tuple[str, str, int], BankStatement] = {}
         self.profiles: dict[tuple[str, int], DocumentProfile] = {}
         self.done: dict[str, str] = {}
+        self.signals: dict[tuple[str, str], Any] = {}
         self.calls: list[str] = []
         self.changes = 0
         """Writes that inserted a new row or changed an existing one. A replay must add none."""
@@ -63,8 +64,10 @@ class FakeWriter:
     def write_parsed(self, doc: Any) -> None:  # pragma: no cover  (not used by bank statements)
         raise NotImplementedError
 
-    def write_scan_signals(self, signals: Any) -> None:  # pragma: no cover
-        raise NotImplementedError
+    def write_scan_signals(self, signals: Any) -> None:
+        self._enter("write_scan_signals")
+        for signal in signals:
+            self.store.put(self.store.signals, (self.case_id, signal.ev_id), signal)
 
 
 class FakeReader:

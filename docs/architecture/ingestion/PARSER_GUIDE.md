@@ -153,15 +153,18 @@ What the service does for each document type TODAY (read from `ingestion/service
 
 Exists and merged: the bank statement path end to end (renderer, extraction, normalisation, balance check, one named profile
 and the generic fallback, child runner (#85), conversion, service, the real Intake agent: all in #131), measured on 3 layouts (spike S4
-corpus, 2,847 rows, 0 wrong rows) and the scenario documents A, B, C; and the hidden-text and tamper scanner as a library and a
-child task (#152, `scan_document`). Does **not** exist (PLANNED): any other type's parser; the scanner's result written through the
-service (`IngestionReport.signals` is always `()` until that follow-up, W3-HK-01); OCR (W4-HK-01); the classifier (W3-HK-03); the
-upload service (W3-HK-02, built but not merged); the real wiring of `ctx.ingest` and the store-side `IngestionWriter` (Nikhil,
-R-HK-01). Until those land, test through `tests/ingestion/fakes.py`.
+corpus, 2,847 rows, 0 wrong rows) and the scenario documents A, B, C; the hidden-text and tamper scanner (#152), now run through the
+service so its signals are stored and reach Intake; the upload service on the real store; the store-backed `IngestionWriter` and
+the file `OriginalFileStore`; and the opt-in `ctx.ingest` wiring for the worker. Does **not** exist (PLANNED): any other type's
+parser in the service (the KYC, Udyam, bureau and application parsers are libraries, the child tasks and service branches are
+not added yet); profile fields from the scan (`revision_count` and the PDF metadata are not filled yet); OCR (W4-HK-01); the
+classifier (W3-HK-03); and a live source of holder, role and account type for a bank statement (R-HK-13, decided: the officer's
+upload slot, migration 0007). Until the last one lands the live worker fails a bank statement closed, so end-to-end tests supply
+holders from `StatementContextTable` (fixtures only, never live).
 
 Known limits, as they are: every document and every number is synthetic and rendered by the same author as the parser, so a
 result says "works on our synthetic layouts", never "works on a real bank's"; there is no verdict on text over an image
-background (contrast is not measured there); the scanner's signals do not reach Intake yet.
+background (contrast is not measured there); the scanner's signals reach Intake only for bank statement documents today.
 
 ## 8. Run it
 
