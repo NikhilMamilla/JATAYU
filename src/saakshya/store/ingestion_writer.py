@@ -24,6 +24,7 @@ Allowed imports: contracts and stdlib only.
 from __future__ import annotations
 
 import sqlite3
+from collections.abc import Iterable
 
 from saakshya.contracts.documents import DocumentProfile
 from saakshya.contracts.enums import ExtractionSource
@@ -70,17 +71,29 @@ class StoreIngestionWriter:
         self._case_id = case_id
         self._run_no = run_no
 
+    def _own_documents(self, doc_ids: Iterable[str]) -> None:
+        """A document that exists must belong to this writer's case: evidence, a profile or a signal attached
+        to another case's document would break traceability. Must run inside the write transaction, so a
+        refusal rolls back everything the call wrote. A document that does not exist at all is left to the
+        foreign key, which raises."""
+        for doc_id in sorted(set(doc_ids)):
+            owner = ingestion_rows.document_case(self._conn, doc_id)
+            if owner is not None and owner != self._case_id:
+                raise ValueError("document belongs to another case")
+
     # -- the port ----------------------------------------------------------------------------
     def write_profile(self, profile: DocumentProfile) -> None:
         if profile.case_id != self._case_id or profile.run_no != self._run_no:
             raise ValueError("profile is for another case or run")
         with db.transaction(self._conn):
+            self._own_documents((profile.doc_id,))
             ingestion_rows.insert_profile(self._conn, profile, at=self._clock.now())
 
     def write_evidence(self, items: tuple[Evidence, ...]) -> None:
         if any(item.case_id != self._case_id for item in items):
             raise ValueError("evidence is for another case")  # checked first: all or nothing
         with db.transaction(self._conn):
+            self._own_documents(item.doc_id for item in items)
             for item in items:
                 evidence_repo.insert_evidence(self._conn, item)
 
@@ -102,6 +115,7 @@ class StoreIngestionWriter:
     def write_scan_signals(self, signals: tuple[ScanSignal, ...]) -> None:
         at = self._clock.now()
         with db.transaction(self._conn):
+            self._own_documents(signal.doc_id for signal in signals)
             for signal in signals:
                 parsed = parse_ev_id(signal.ev_id)
                 evidence_repo.insert_evidence(

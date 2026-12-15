@@ -541,3 +541,51 @@ def test_iwr_25_the_sha_of_a_document_is_what_the_file_store_returned(
 def test_iwr_26_a_run_number_below_one_is_refused(ready: sqlite3.Connection) -> None:
     with pytest.raises(ValueError):
         StoreIngestionWriter(ready, Clock(), case_id=CASE, run_no=0)
+
+
+# -- a document of another case is refused by every method that names one --------------------------
+OTHER_SHA = "cd" * 32
+
+
+@pytest.fixture
+def two_cases(ready: sqlite3.Connection) -> sqlite3.Connection:
+    add_case(ready, OTHER_CASE)
+    add_document(ready, "DOC-IWR-002", sha=OTHER_SHA, case_id=OTHER_CASE)
+    return ready
+
+
+def test_iwr_27_a_profile_for_a_document_of_another_case_is_refused_and_nothing_is_written(
+    two_cases: sqlite3.Connection,
+) -> None:
+    before = counts(two_cases)
+    with pytest.raises(ValueError):
+        writer(two_cases).write_profile(
+            profile(doc_id="DOC-IWR-002")
+        )  # profile says CASE, document is OTHER
+    assert counts(two_cases) == before
+
+
+def test_iwr_28_evidence_for_a_document_of_another_case_is_refused_and_nothing_is_written(
+    two_cases: sqlite3.Connection,
+) -> None:
+    good = evidence_row(row=0)
+    stranger = evidence_row(
+        sha=OTHER_SHA, doc_id="DOC-IWR-002", row=1
+    )  # case CASE, document of OTHER
+    before = counts(two_cases)
+    with pytest.raises(ValueError):
+        writer(two_cases).write_evidence(
+            (good, stranger)
+        )  # one bad row: the good one is not written either
+    assert counts(two_cases) == before
+
+
+def test_iwr_29_a_scan_signal_for_a_document_of_another_case_is_refused_and_nothing_is_written(
+    two_cases: sqlite3.Connection,
+) -> None:
+    good = signal(1)
+    stranger = signal(2).model_copy(update={"doc_id": "DOC-IWR-002"})
+    before = counts(two_cases)
+    with pytest.raises(ValueError):
+        writer(two_cases).write_scan_signals((good, stranger))
+    assert counts(two_cases) == before

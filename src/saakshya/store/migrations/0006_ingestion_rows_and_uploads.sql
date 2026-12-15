@@ -2,7 +2,7 @@
 -- upload service's session and chunk storage (W3 Row 3b/3c, R-HK-01, R-HK-10). Design note:
 -- docs/architecture/ingestion/MIGRATION_0006_NOTE.md (approved by Nikhil, Tue 15 Dec 2026).
 --
--- Purely additive: four new tables, two new upload tables, one new nullable column and one partial
+-- Purely additive: three new ingestion tables, two new upload tables, one new nullable column and one partial
 -- index. No existing row is rewritten, so it applies on top of any database at version 5.
 --
 -- First write wins everywhere here: the writer uses INSERT OR IGNORE, so replaying the same document
