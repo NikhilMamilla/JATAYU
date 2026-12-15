@@ -116,17 +116,17 @@ def _model_objections(
     """Layer 2. Returns the written model objections and whether the model was unusable. A write
     the store refuses is reported as unusable and never fails the checklist."""
     assert ctx.llm is not None
-    outcome = run_critique(
-        ctx.llm,
-        case_id=inp.case_id,
-        run_no=inp.run_no,
-        findings=findings,
-        metrics=metrics,
-        policy_results=policy_results,
-        checklist=checklist,
-    )
     written: list[Objection] = []
-    try:
+    try:  # everything model-related, claims building included, is outside the checklist's fate
+        outcome = run_critique(
+            ctx.llm,
+            case_id=inp.case_id,
+            run_no=inp.run_no,
+            findings=findings,
+            metrics=metrics,
+            policy_results=policy_results,
+            checklist=checklist,
+        )
         for objection in outcome.objections:
             ctx.out.write_objection(objection)
             written.append(objection)
@@ -139,12 +139,12 @@ def make_run(
     bundle: PolicyBundle,
     *,
     near_limit_pct: int = DEFAULT_NEAR_LIMIT_PCT,
-    critique: bool = True,
+    critique: bool = False,
 ) -> AgentFn:
     """Build the checklist `AgentFn`. Never raises. A second call on the same inputs writes the
     same objections again, which the store accepts as a no-op.
 
-    Layer 2 (`critique.py`) runs only when `critique` is true and `ctx.llm` is not None. Its
+    Layer 2 (`critique.py`) is OFF by default: it runs only when the caller passes `critique=True` and `ctx.llm` is not None. Setting `ctx.llm` alone never turns it on. Its
     objections are advisory (origin LLM, never blocking). If it fails, the checklist is still
     written and `missing` carries `MISSING_CRITIQUE`."""
 

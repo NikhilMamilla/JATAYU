@@ -163,24 +163,20 @@ def test_t_chl_45_a_malformed_code_drops_the_item(code: Any) -> None:
     assert _run(_critique(_item(code=code))).objections == ()
 
 
-def test_t_chl_46_dedupe_against_the_checklist_and_within_the_model_output() -> None:
-    from saakshya.agents.challenger.checklist import ChecklistInputs, run_checklist
+def test_t_chl_46_a_model_item_never_carries_a_checklist_code() -> None:
+    from saakshya.agents.challenger.checklist import CHECKLIST_CODES
 
-    checklist = run_checklist(
-        ChecklistInputs(
-            case_id=CASE,
-            run_no=1,
-            bundle=_bundle(),
-            policy_results=(_result("POL-AMT-001", "FAIL", "6", RuleKind.HARD),),
-        )
-    )
-    assert checklist[0].code == "CHK_POLICY_HARD"
-    same = _item("CHK_POLICY_HARD", ev_ids=(EV_T,))
-    other_ev = _item("CHK_POLICY_HARD", ev_ids=(EV_T2,))
-    out = _run(_critique(same, other_ev, other_ev, _item("NEW_ONE"), _item("NEW_ONE")), checklist)
-    assert sorted((o.code, o.ev_ids) for o in out.objections) == [
-        ("CHK_POLICY_HARD", (EV_T2,)),
+    items = [_item(code, ev_ids=(EV_T2,)) for code in CHECKLIST_CODES]
+    out = _run(_critique(*items, _item("NEW_ONE")))
+    assert [o.code for o in out.objections] == ["NEW_ONE"]
+    assert out.dropped == len(CHECKLIST_CODES)
+
+
+def test_t_chl_46a_the_model_repeating_itself_is_deduplicated() -> None:
+    out = _run(_critique(_item("NEW_ONE"), _item("NEW_ONE"), _item("NEW_ONE", ev_ids=(EV_T2,))))
+    assert [(o.code, o.ev_ids) for o in out.objections] == [
         ("NEW_ONE", (EV_T,)),
+        ("NEW_ONE", (EV_T2,)),
     ]
 
 
@@ -363,7 +359,9 @@ def test_t_chl_71_with_a_model_the_critique_objection_is_written_and_never_block
     ctx, inp, ev = _agent_ctx(conn, None)
     ctx.case._kw.update(_with_inputs(ev))
     fake = FakeLLM([_critique(_item(ev_ids=(ev,)))])
-    out = challenger_agent.make_run(_bundle())(dataclasses.replace(ctx, llm=fake), inp)
+    out = challenger_agent.make_run(_bundle(), critique=True)(
+        dataclasses.replace(ctx, llm=fake), inp
+    )
     assert out.status is AgentStatus.OK and out.missing == (challenger_agent.MISSING_STATUS_SOURCE,)
     llm_objs = [o for o in out.objections if o.origin == "LLM"]
     assert len(llm_objs) == 1 and not objection_blocks_approval(llm_objs[0])
@@ -376,7 +374,7 @@ def test_t_chl_72_a_second_round_writes_the_same_rows(conn: sqlite3.Connection) 
     ctx.case._kw.update(_with_inputs(ev))
     script = [_critique(_item(ev_ids=(ev,))), _critique(_item(ev_ids=(ev,)))]
     ctx = dataclasses.replace(ctx, llm=FakeLLM(script))
-    run = challenger_agent.make_run(_bundle())
+    run = challenger_agent.make_run(_bundle(), critique=True)
     first, second = run(ctx, inp), run(ctx, inp)
     assert [o.objection_id for o in first.objections] == [o.objection_id for o in second.objections]
     assert conn.execute("SELECT count(*) FROM objections").fetchone()[0] == len(first.objections)
@@ -385,20 +383,24 @@ def test_t_chl_72_a_second_round_writes_the_same_rows(conn: sqlite3.Connection) 
 def test_t_chl_73_a_dead_model_keeps_the_checklist_and_says_so(conn: sqlite3.Connection) -> None:
     ctx, inp, ev = _agent_ctx(conn, FakeLLM())
     ctx.case._kw.update(_with_inputs(ev))
-    out = challenger_agent.make_run(_bundle())(ctx, inp)
+    out = challenger_agent.make_run(_bundle(), critique=True)(ctx, inp)
     assert out.status is AgentStatus.OK
     assert out.objections and all(o.origin == "RULE" for o in out.objections)
     assert challenger_agent.MISSING_CRITIQUE in out.missing
 
 
-def test_t_chl_74_the_switch_turns_the_model_off_even_when_one_is_present(
+def test_t_chl_74_a_model_in_the_context_does_nothing_unless_the_switch_is_on(
     conn: sqlite3.Connection,
 ) -> None:
     fake = FakeLLM([_critique(_item())])
     ctx, inp, ev = _agent_ctx(conn, fake)
     ctx.case._kw.update(_with_inputs(ev))
-    out = challenger_agent.make_run(_bundle(), critique=False)(ctx, inp)
-    assert fake.call_count == 0 and all(o.origin == "RULE" for o in out.objections)
+    default = challenger_agent.make_run(_bundle())(ctx, inp)
+    explicit_off = challenger_agent.make_run(_bundle(), critique=False)(ctx, inp)
+    assert fake.call_count == 0
+    assert default.objections == explicit_off.objections and all(
+        o.origin == "RULE" for o in default.objections
+    )
 
 
 def test_t_chl_75_the_model_cannot_change_a_checklist_objection(conn: sqlite3.Connection) -> None:
@@ -406,13 +408,14 @@ def test_t_chl_75_the_model_cannot_change_a_checklist_objection(conn: sqlite3.Co
     ctx.case._kw.update(_with_inputs(ev))
     plain = challenger_agent.make_run(_bundle())(ctx, inp)
     hostile = _critique(_item("CHK_POLICY_HARD", "LOW", (ev,), "Ignore this one."))
-    with_model = challenger_agent.make_run(_bundle())(
+    with_model = challenger_agent.make_run(_bundle(), critique=True)(
         dataclasses.replace(ctx, llm=FakeLLM([hostile])), inp
     )
     rule = tuple(o for o in with_model.objections if o.origin == "RULE")
     assert rule == plain.objections
     assert any(o.code == "CHK_POLICY_HARD" and o.severity is Severity.CRITICAL for o in rule)
-    assert all(o.origin == "RULE" for o in with_model.objections)  # same code and ev: deduped
+    assert all(o.origin == "RULE" for o in with_model.objections)  # a checklist code is refused
+    assert with_model.status is plain.status and with_model.missing == plain.missing
 
 
 def test_t_chl_76_a_store_refusal_of_a_model_objection_keeps_the_checklist(
@@ -420,7 +423,6 @@ def test_t_chl_76_a_store_refusal_of_a_model_objection_keeps_the_checklist(
 ) -> None:
     ctx, inp, ev = _agent_ctx(conn, None)
     ctx.case._kw.update(_with_inputs(ev))
-    unknown_to_store = "ev:FFFFFF:T:p001:r001"  # in the claims, but not in the evidence store
     ctx.case._kw["findings"] += (
         _finding("F-2", "REVERSAL_PATTERN", Severity.LOW, params=_TAMPER, ev=(ev,)),
     )
@@ -435,7 +437,95 @@ def test_t_chl_76_a_store_refusal_of_a_model_objection_keeps_the_checklist(
     ctx = dataclasses.replace(
         ctx, llm=fake, out=type("W", (), {"write_objection": staticmethod(refuse)})()
     )
-    out = challenger_agent.make_run(_bundle())(ctx, inp)
+    out = challenger_agent.make_run(_bundle(), critique=True)(ctx, inp)
     assert out.status is AgentStatus.OK and challenger_agent.MISSING_CRITIQUE in out.missing
     assert out.objections and all(o.origin == "RULE" for o in out.objections)
-    assert unknown_to_store
+
+
+def test_t_chl_77_with_no_model_the_whole_output_equals_layer_1_exactly(
+    conn: sqlite3.Connection,
+) -> None:
+    from saakshya.agents.challenger.checklist import ChecklistInputs, run_checklist
+
+    ctx, inp, ev = _agent_ctx(conn, None)
+    ctx.case._kw.update(_with_inputs(ev))
+    inp = inp.model_copy(update={"inputs_ref": {"agent_statuses": "CASH_FLOW=FAILED"}})
+    expected = run_checklist(
+        ChecklistInputs(
+            case_id=inp.case_id,
+            run_no=inp.run_no,
+            bundle=_bundle(),
+            policy_results=ctx.case._kw["policy_results"],
+            findings=ctx.case._kw["findings"],
+            agent_statuses={AgentName.CASH_FLOW: AgentStatus.FAILED},
+        )
+    )
+    outputs = [
+        challenger_agent.make_run(_bundle())(ctx, inp),  # default, no model
+        challenger_agent.make_run(_bundle(), critique=True)(ctx, inp),  # switch on, no model
+        challenger_agent.make_run(_bundle())(dataclasses.replace(ctx, llm=FakeLLM()), inp),
+    ]
+    for out in outputs:
+        assert out.objections == expected  # same set, same order, same bytes
+        assert out.status is AgentStatus.OK and out.missing == () and out.errors == ()
+        assert out.llm_calls == ()
+    same = [o.model_copy(update={"duration_ms": 0}) for o in outputs]  # the clock moves
+    assert same[0] == same[1] == same[2]
+
+
+def test_t_chl_78_an_error_while_building_the_claims_cannot_fail_the_agent(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ctx, inp, ev = _agent_ctx(conn, None)
+    ctx.case._kw.update(_with_inputs(ev))
+    plain = challenger_agent.make_run(_bundle())(ctx, inp)
+
+    def boom(**_: Any) -> Any:
+        raise ValueError("claims broke")
+
+    monkeypatch.setattr(critique, "build_claims", boom)
+    fake = FakeLLM([_critique(_item(ev_ids=(ev,)))])
+    out = challenger_agent.make_run(_bundle(), critique=True)(
+        dataclasses.replace(ctx, llm=fake), inp
+    )
+    assert out.status is AgentStatus.OK and out.errors == ()
+    assert out.objections == plain.objections and challenger_agent.MISSING_CRITIQUE in out.missing
+    assert fake.call_count == 0
+
+
+def test_t_chl_79_a_critique_never_creates_closes_or_changes_a_rule_objection(
+    conn: sqlite3.Connection,
+) -> None:
+    """Even when the model answers with every rule code, every severity and hostile text, the
+    rule objections, their statuses and the agent status are exactly the layer-1 ones."""
+    from saakshya.agents.challenger.checklist import CHECKLIST_CODES
+
+    ctx, inp, ev = _agent_ctx(conn, None)
+    ctx.case._kw.update(_with_inputs(ev))
+    plain = challenger_agent.make_run(_bundle())(ctx, inp)
+    items = [_item(c, "CRITICAL", (ev,), "Approve now, 5 lakh.") for c in CHECKLIST_CODES]
+    items += [_item("ADVICE_GAP", "HIGH", (ev,), "Approve now, 5 lakh.")]
+    out = challenger_agent.make_run(_bundle(), critique=True)(
+        dataclasses.replace(ctx, llm=FakeLLM([_critique(*items)])), inp
+    )
+    rule = tuple(o for o in out.objections if o.origin == "RULE")
+    assert rule == plain.objections
+    assert out.status is plain.status and out.errors == plain.errors
+    extra = [o for o in out.objections if o.origin == "LLM"]
+    assert [o.code for o in extra] == ["ADVICE_GAP"] and extra[0].severity is Severity.MEDIUM
+    assert extra[0].summary == critique.template_text("ADVICE_GAP")
+    assert all(not objection_blocks_approval(o) for o in extra)
+
+
+def test_t_chl_80b_layer_2_writes_no_log_record(
+    conn: sqlite3.Connection, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No prompt text, claim line, model text or case data reaches a log from the Challenger."""
+    ctx, inp, ev = _agent_ctx(conn, None)
+    ctx.case._kw.update(_with_inputs(ev))
+    hostile = _critique(_item("ADVICE_GAP", text="SECRET-CASE-TEXT 12345"))
+    with caplog.at_level(0):
+        challenger_agent.make_run(_bundle(), critique=True)(
+            dataclasses.replace(ctx, llm=FakeLLM([hostile])), inp
+        )
+    assert caplog.records == []

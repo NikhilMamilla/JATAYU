@@ -5,7 +5,7 @@ Owner: Saket. Allowed imports: standard library, contracts, this package. Status
 The model is advisory only. It sees codes, severities, statuses and evidence ids, never document
 text and never a finding's free-text summary. Whatever it returns is filtered here, by code:
 
-- an item is dropped unless its code, severity and evidence ids are well formed and every
+- an item is dropped unless its code (never a checklist code), severity and evidence ids are well formed and every
   evidence id is one that was shown to the model;
 - severity is capped at MEDIUM; origin LLM, blocker class OVERRIDABLE and basis INFERRED are
   forced (the `Objection` contract refuses anything else); an LLM objection never blocks approval;
@@ -30,6 +30,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from saakshya.agents.challenger.checklist import CHECKLIST_CODES
 from saakshya.agents.challenger.contract_adapter import objection_id
 from saakshya.contracts.enums import (
     AgentName,
@@ -198,7 +199,7 @@ def _as_item(
     if not isinstance(raw, dict):
         return None
     code, severity, ev_raw = raw.get("code"), raw.get("severity"), raw.get("ev_ids")
-    if not isinstance(code, str) or not _CODE_RE.fullmatch(code):
+    if not isinstance(code, str) or not _CODE_RE.fullmatch(code) or code in CHECKLIST_CODES:
         return None
     if not isinstance(severity, str) or severity not in _SEVERITY_CAP:
         return None
