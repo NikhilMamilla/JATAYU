@@ -26,3 +26,11 @@ def test_committed_label_validates(path: Path) -> None:
 def test_builder_labels_validate(built_case: tuple[object, ScenarioLabel]) -> None:
     _, label = built_case
     assert ScenarioLabel.model_validate_json(label.model_dump_json()) == label
+
+
+def test_committed_b_label_expects_gst_bank_mismatch_high() -> None:
+    label = ScenarioLabel.model_validate_json(
+        (LABELS_DIR / "B_circular_1.json").read_text(encoding="utf-8")
+    )
+    codes = {f.code: f.min_severity for f in label.expected_findings}
+    assert codes == {"CIRCULAR_TRADING": "HIGH", "GST_BANK_MISMATCH": "HIGH"}

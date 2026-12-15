@@ -107,6 +107,10 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-ING-009", 422, False, "ingest.conflicting_figures"),
         _spec("E-ING-010", 422, False, "ingest.invalid_fields"),
         _spec("E-ING-011", 422, False, "ingest.unreadable_text"),
+        # E-ING-012 (contracts 1.3.0, R-HK-14): a document's account identity conflicts with one already
+        # recorded. Any detail text that goes with it is chosen from a fixed word set, never account
+        # digits or a holder name.
+        _spec("E-ING-012", 422, False, "ingest.account_conflict"),
         # E-LLM-*/E-POL-* (CCR-002 item 9, contracts 0.2.4): never raised over HTTP — nominal
         # statuses, catalogue completeness only, same as E-ING-*.
         _spec("E-LLM-001", 503, True, "llm.unreachable"),

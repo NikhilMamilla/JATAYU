@@ -786,3 +786,44 @@ Risks:
 
 Next: row 2 from Wed 16 morning, after re-reading the planner note; today, the T-FRA-21 review answers on #203.
 Not verified: CI on #203 (running).
+
+### Sathwik, Tue 15 Dec 2026 16:45 IST (Week 3 status block)
+Done today (all merged by Nikhil on `integration`):
+- Row 1, T-FRA-21: #203 (`1ca253a`).
+- Row 2, Structuring planner: #215 (`e674f5e`), after the planner-note docs #213 (`f0ec6c3`) and D-ST-7.
+- Row 3, GST-3B parser: #224 (`0cea961`).
+  - Contents: renderer (layout G1), parser, report model and conversion to `GstReturn` with evidence ids.
+  - Review fix: every line must be ASCII before anything on it is read, and the regexes use `[0-9]`. T-GST-28 to 35 cover full-width, Devanagari and Arabic-Indic digits, Cyrillic look-alikes, zero-width and direction marks, and `parse_date`.
+- Row 3, financial-statements parser: #229 (`8712fb2`), with the same contents and the same ASCII rule (T-FIN-32 to 40).
+  - `child/results.py` conflicted with #224, because both appended report classes. I resolved it with a plain merge of `integration` (`eedb510`): both sections kept, unchanged, each class with its own `failure_code`, `failure_detail` and validators.
+  - Hansika was asked to look at the file (#229 comment).
+- Checks:
+  - `make check` on the merge commit: "4244 passed, 4 xfailed"; ingestion module "1299 passed".
+  - CI "check" passed (7m48s).
+
+WORKING: GSTR-3B and financial-statement parsers on our synthetic layouts G1 and F1 only. They read and never repair; a break is a finding.
+STUB: none of mine.
+PLANNED:
+- Hansika's three wires for both parsers (her section 6 files: the `ingest_gst3b` and `ingest_financials` tasks, the report imports, the service branches).
+  - Until they land, no upload reaches the two parsers.
+  - The task lines are in the `report.py` docstrings.
+- Row 4 (below).
+- Row 5 (Week 4).
+
+Doing next: row 4, R-SW-10 and W3-SW-03 with Saket (due Tue 22 Dec 18:00).
+
+Blocked:
+- Row 4 is not started. Nikhil's order is that his generator batch merges first and I start from the new `integration` after it.
+- On `integration` `7e86fcf`:
+  - #222 (nic_code), #223 (B's own documents) and generator 0.6.0 are merged.
+  - The batch's name variants are not in yet: `bank.py` still sets `counterparty_raw` from the planned key, with no variant.
+  - R-HK-05 (1-based transaction ids) is not in yet.
+- Both touch the same transaction rows that W3-SW-03 changes, and R-HK-05 moves transaction ids. Starting now would break "change no existing evidence id" or conflict with them.
+- I start row 4 the day they merge.
+- The R-SW-10 half is `case_facts.py`, which is Saket's file: Saket makes that change, or gives written permission.
+
+Risk:
+- Row 4 moves scenario B's concentration result and the demo numbers, so it must land before the numbers freeze.
+- If the rest of Nikhil's batch lands after Thu 17, row 4 has about 2.5 days left against an estimate of 0.75. That is enough, but it goes into Tier 1 review late.
+
+Honest percent: row 1 100 %, row 2 100 %, row 3 100 % (merged; live use waits on Hansika's wires), row 4 0 %, row 5 0 % (Week 4).

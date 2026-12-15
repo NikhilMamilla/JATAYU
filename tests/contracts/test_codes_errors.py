@@ -208,6 +208,18 @@ def test_e_llm_008_prompt_invalid_is_a_non_retryable_500() -> None:
     assert numbers == list(range(1, 9))
 
 
+def test_e_ing_012_account_conflict_is_a_non_retryable_422() -> None:
+    """R-HK-14 (contracts 1.3.0): the next free E-ING number, with no gap before it."""
+    spec = ERROR_CATALOGUE["E-ING-012"]
+    assert (spec.http_status, spec.retryable, spec.message_key) == (
+        422,
+        False,
+        "ingest.account_conflict",
+    )
+    numbers = sorted(int(c[-3:]) for c in ERROR_CATALOGUE if c.startswith("E-ING-"))
+    assert numbers == list(range(1, 13))
+
+
 def test_every_e_pol_code_is_non_retryable() -> None:
     for code, spec in ERROR_CATALOGUE.items():
         if code.startswith("E-POL-"):

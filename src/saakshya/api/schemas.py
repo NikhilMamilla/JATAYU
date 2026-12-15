@@ -128,6 +128,7 @@ ErrorCode = Literal[
     "E-ING-009",
     "E-ING-010",
     "E-ING-011",
+    "E-ING-012",
     "E-LLM-001",
     "E-LLM-002",
     "E-LLM-003",
