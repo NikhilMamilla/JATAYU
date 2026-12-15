@@ -18,6 +18,14 @@ How the page is read (header-anchored, no stored coordinates):
 4. the header lines (GSTIN, return period, filing frequency, status, date of filing), the section line
    (which states the currency), the tax summary and the page footer are read by their fixed labels.
 
+Every line must be ASCII before anything on it is read (as in the KYC, Udyam and bureau parsers): a
+full-width digit, a Cyrillic or Greek look-alike, a zero-width or direction mark anywhere on a line
+refuses the whole line with E-ING-010 (kind: DATE, CURRENCY, AMOUNT or LAYOUT, by what the line would
+have been), so its values are dropped and the totals they feed break; a refused section line also fails
+the return as not in rupees (E-ING-007), and a refused title or table header leaves the layout
+unrecognised (E-ING-004). Never normalised. Patterns use
+`[0-9]`, never the regex digit class, which also matches other scripts' digits.
+
 A refused amount (E-ING-007, 008, 010; a sign marker is E-ING-010, a return amount is never negative)
 drops that value and records an issue (code, kind, page, line; never content). The same row printed twice
 with different values is a conflict (E-ING-009) and drops the value. Totals are the balance check: the
@@ -86,7 +94,7 @@ TAXABLE_COLUMN_FIELDS = tuple(taxable for taxable, _ in _ROWS.values())
 _TOTAL_KEY = "total"
 
 _GSTIN = re.compile(r"^GSTIN : (\S+)$")
-_MASKED_GSTIN = re.compile(r"^X{11}\d{4}$")
+_MASKED_GSTIN = re.compile(r"^X{11}[0-9]{4}$")
 _PERIOD = re.compile(r"^Return Period : (\S+) to (\S+)$")
 _FREQUENCY = re.compile(r"^Filing Frequency : (\S+)$")
 _STATUS = re.compile(r"^Filing Status : (.+)$")
@@ -94,7 +102,7 @@ _FILED_ON = re.compile(r"^Date of Filing : (\S+)$")
 _SECTION = re.compile(r"^OUTWARD SUPPLIES \(AMOUNTS IN (\S+)\)$")
 _SUMMARY_TITLE = "TAX SUMMARY"
 _LIABILITY = re.compile(r"^Total Tax Liability : (\S+)$")
-_FOOTER = re.compile(r"^Page \d+ of \d+$")
+_FOOTER = re.compile(r"^Page [0-9]+ of [0-9]+$")
 _STATUSES: dict[str, Literal["FILED", "NOT_FILED"]] = {"FILED": "FILED", "NOT FILED": "NOT_FILED"}
 
 BreakKind = Literal["TAXABLE", "IGST", "CGST", "SGST", "CESS", "LIABILITY"]
@@ -366,6 +374,17 @@ class _Reader:
         )
 
 
+def _non_ascii_kind(text: str, in_table: bool) -> IssueKind:
+    """The issue kind for a refused non-ASCII line: what the line would have been read as."""
+    if _PERIOD.match(text) or _FILED_ON.match(text):
+        return "DATE"
+    if _SECTION.match(text):
+        return "CURRENCY"
+    if in_table or _LIABILITY.match(text):
+        return "AMOUNT"
+    return "LAYOUT"
+
+
 def _read(pages: tuple[PageWords, ...]) -> _Reader:
     reader = _Reader(pages=len(pages))
     in_summary = False
@@ -373,6 +392,12 @@ def _read(pages: tuple[PageWords, ...]) -> _Reader:
         anchors: dict[str, _Anchor] | None = None
         for index, line in enumerate(_lines(page.words), start=1):
             text = _text(line)
+            if not text.isascii():  # before any header or value on the line is read
+                kind = _non_ascii_kind(text, anchors is not None and not in_summary)
+                reader.issue(FIELD_INVALID_CODE, kind, page.number, index)
+                if kind == "CURRENCY":  # a currency that cannot be read is not rupees: fail closed
+                    reader.currency_ok = False
+                continue
             if text == _SUMMARY_TITLE:
                 in_summary = True
             if anchors is None and (found := _header_anchors(line)) is not None:

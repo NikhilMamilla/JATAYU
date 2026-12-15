@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import logging
+from dataclasses import replace as dc_replace
 from datetime import date
 
 import pytest
@@ -23,8 +24,12 @@ from synthetic.scenarios.hidden_instruction import build_scenario_c
 from tests.ingestion.conftest import make_pdf
 
 from saakshya.contracts.parsed import GstReturn
+from saakshya.ingestion.normalize.dates import parse_date
+from saakshya.ingestion.parsers.bank.extract import PageWords, extract_pages
+from saakshya.ingestion.parsers.gst import parse as gst_parse_module
 from saakshya.ingestion.parsers.gst.parse import (
     PROFILE_ID,
+    GstParseResult,
     ParsedGstReturn,
     parse_gst3b,
 )
@@ -482,3 +487,182 @@ def test_gst_27_memory_error_passes_through_for_the_child_to_report(
     monkeypatch.setattr(gst_parse, "extract_pages", exhausted)
     with pytest.raises(MemoryError):
         parse_gst3b(_GOOD)
+
+
+# ------------------------------------------------- non-ASCII and look-alikes (Nikhil, 15 Dec)
+#
+# reportlab's built-in fonts print any non-ASCII character as an ASCII "n", so a rendered PDF cannot
+# carry these values. The tests below take the real extracted words of a rendered return, swap one word
+# for a hostile one, and run the real parser on them (only `extract_pages` is replaced).
+
+
+def _pages_with(old: str, new: str) -> tuple[PageWords, ...]:
+    """The words of FULL's rendered page, with the first word (in reading order) equal to `old`
+    replaced by `new`, at the same position."""
+    pages = extract_pages(render_gst_return(FULL).pdf, max_pages=20)
+    (page,) = pages
+    target = min((w for w in page.words if w.text == old), key=lambda w: (w.top, w.x0))
+    words = tuple(dc_replace(w, text=new) if w is target else w for w in page.words)
+    return (PageWords(page.number, words),)
+
+
+def _parse_words(monkeypatch: pytest.MonkeyPatch, pages: tuple[PageWords, ...]) -> GstParseResult:
+    from saakshya.ingestion.parsers.gst import parse as gst_parse
+
+    def fake(_data: bytes, *, max_pages: int) -> tuple[PageWords, ...]:
+        return pages
+
+    monkeypatch.setattr(gst_parse, "extract_pages", fake)
+    return parse_gst3b(b"not read: extract_pages is replaced")
+
+
+OUTWARD_FIELDS = {
+    "taxable_outward_paise",
+    "igst_paise",
+    "cgst_paise",
+    "sgst_paise",
+    "cess_paise",
+}
+FULLWIDTH_8 = chr(0xFF18)
+CYRILLIC_O = chr(0x041E)
+DEVANAGARI_1 = chr(0x0967)
+ARABIC_INDIC_1 = chr(0x0661)
+ZERO_WIDTH = chr(0x200B)
+RTL_OVERRIDE = chr(0x202E)
+
+# (the clean word, its hostile replacement)
+HOSTILE_VALUES = [
+    ("18,000.00", "1" + FULLWIDTH_8 + ",000.00"),  # full-width digit
+    ("18,000.00", "18," + CYRILLIC_O + "00.00"),  # Cyrillic O for zero
+    ("18,000.00", DEVANAGARI_1 + "8,000.00"),  # Devanagari digit
+    ("18,000.00", ARABIC_INDIC_1 + "8,000.00"),  # Arabic-Indic digit
+    ("18,000.00", "18,000.00" + ZERO_WIDTH),  # invisible character
+    ("18,000.00", RTL_OVERRIDE + "18,000.00"),  # direction override
+    ("Outward", "Outw" + chr(0x0430) + "rd"),  # Cyrillic a in the row label
+]
+
+
+def test_gst_28_the_word_swap_itself_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    result = _parse_words(monkeypatch, _pages_with("18,000.00", "18,000.00"))
+    assert result.gst_return is not None
+    assert amounts(result.gst_return) == expected_amounts(FULL)
+    assert result.gst_return.issues == () and result.gst_return.breaks == ()
+
+
+@pytest.mark.parametrize(
+    ("old", "new"), HOSTILE_VALUES, ids=[ascii(new) for _, new in HOSTILE_VALUES]
+)
+def test_gst_29_a_non_ascii_value_or_label_refuses_its_line_and_breaks_the_totals(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str
+) -> None:
+    result = _parse_words(monkeypatch, _pages_with(old, new))
+    got = result.gst_return
+    assert got is not None
+    assert not OUTWARD_FIELDS & set(got.amounts)  # the whole outward row is dropped, never read
+    assert {n: r.paise for n, r in got.amounts.items()} == {
+        k: v for k, v in expected_amounts(FULL).items() if k not in OUTWARD_FIELDS
+    }
+    assert [(i.code, i.kind, i.page) for i in got.issues] == [("E-ING-010", "AMOUNT", 1)]
+    assert break_kinds(got) == {"TAXABLE", "IGST", "CGST", "SGST", "CESS", "LIABILITY"}
+
+
+HOSTILE_HEADERS = [
+    # (clean word, hostile word, issue kind, what must be unread)
+    ("01/04/2025", "01/0" + chr(0xFF14) + "/2025", "DATE", "period"),
+    ("20/07/2025", ARABIC_INDIC_1 + "0/07/2025", "DATE", "filed_on"),
+    ("QUARTERLY", "QU" + chr(0x0410) + "RTERLY", "LAYOUT", "filing_frequency"),
+    ("FILED", "FIL" + chr(0x0415) + "D", "LAYOUT", "filing_status"),
+]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "kind", "field"), HOSTILE_HEADERS, ids=[f for *_, f in HOSTILE_HEADERS]
+)
+def test_gst_30_a_non_ascii_header_value_is_refused_with_an_issue(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, kind: str, field: str
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with(old, new)).gst_return
+    assert got is not None
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", kind)]
+    assert field not in got.positions
+    unread = {
+        "period": (got.period_start, got.period_end) == (None, None),
+        "filed_on": got.filed_on is None,
+        "filing_frequency": got.filing_frequency is None,
+        "filing_status": got.filing_status == "UNKNOWN",  # never FILED from a look-alike
+    }
+    assert unread[field]
+    assert amounts(got) == expected_amounts(FULL) and got.breaks == ()
+
+
+def test_gst_31_a_masked_gstin_with_full_width_digits_is_not_kept(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    masked = gr.masked_gstin(FULL)
+    hostile = masked[:11] + "".join(chr(0xFF10 + int(d)) for d in masked[11:])
+    got = _parse_words(monkeypatch, _pages_with(masked, hostile)).gst_return
+    assert got is not None and got.gstin_masked is None
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", "LAYOUT")]
+    assert hostile not in repr(got)
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "code"),
+    [
+        ("INR)", chr(0x0406) + "NR)", "E-ING-007"),  # a currency that cannot be read: not rupees
+        ("Taxable", "T" + chr(0x0430) + "xable", "E-ING-004"),  # table header look-alike
+        ("GSTR-3B", "GSTR-" + chr(0xFF13) + "B", "E-ING-004"),  # title look-alike
+    ],
+)
+def test_gst_32_a_non_ascii_section_header_or_title_fails_the_return(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, code: str
+) -> None:
+    result = _parse_words(monkeypatch, _pages_with(old, new))
+    assert result.gst_return is None and result.failure is not None
+    assert result.failure.code == code
+
+
+LIABILITY_TEXT = render_gst_return(FULL).totals["liability"]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "kind"),
+    [
+        (LIABILITY_TEXT, LIABILITY_TEXT + ZERO_WIDTH, "AMOUNT"),  # tax liability: no break
+        ("Total", "Total" + RTL_OVERRIDE, "AMOUNT"),  # the Total row: no stated totals
+        ("Page", "Pag" + chr(0x0435), "LAYOUT"),  # the footer
+    ],
+)
+def test_gst_33_a_non_ascii_summary_total_or_footer_line_is_refused(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, kind: str
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with(old, new)).gst_return
+    assert got is not None
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", kind)]
+    assert amounts(got) == expected_amounts(FULL) and got.breaks == ()
+    if old == "Total":
+        assert {"taxable", "igst", "cgst", "sgst", "cess"}.isdisjoint(got.stated)
+    if old == LIABILITY_TEXT:
+        assert "liability" not in got.stated
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "01/0" + chr(0xFF14) + "/2025",  # full-width digit
+        chr(0xFF10) + chr(0xFF11) + "/04/2025",
+        "01/04/" + ARABIC_INDIC_1 + "025",
+        "01/04/" + DEVANAGARI_1 + "025",
+        "01/04/2025" + ZERO_WIDTH,
+    ],
+)
+def test_gst_34_parse_date_refuses_full_width_and_other_script_digits(text: str) -> None:
+    result = parse_date(text, gst_parse_module.DATE_FORMAT)
+    assert result.value is None and result.error_code == "E-ING-008"
+    assert parse_date("01/04/2025", gst_parse_module.DATE_FORMAT).value == date(2025, 4, 1)
+
+
+def test_gst_35_the_patterns_use_ascii_digits_only() -> None:
+    assert gst_parse_module._MASKED_GSTIN.match("X" * 11 + chr(0xFF10) * 4) is None
+    assert gst_parse_module._FOOTER.match("Page " + chr(0x0661) + " of 1") is None
+    assert gst_parse_module._MASKED_GSTIN.match("X" * 11 + "0001") is not None
