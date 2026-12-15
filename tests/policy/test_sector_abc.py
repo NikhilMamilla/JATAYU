@@ -1,4 +1,4 @@
-"""T-POL-110: the shipped policy on scenarios A and C as generated (B follows with its applicant documents). `SECTOR_CODE` is read from the
+"""T-POL-110: the shipped policy on scenarios A, B and C as generated. `SECTOR_CODE` is read from the
 Udyam record's NIC 2008 code, cites that code's evidence id, and POL-SEC-001 passes on all three.
 
 The codes are the generator's (10611 flour milling, 25910 and 25920 metal products); the shipped
@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from datetime import date
 
 import pytest
-from synthetic.scenarios import build_scenario_a, build_scenario_c
+from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.policy.test_policy_agent import _bundle
 
@@ -36,8 +36,8 @@ def conn() -> Iterator[sqlite3.Connection]:
 
 @pytest.mark.parametrize(
     ("builder", "nic"),
-    [(build_scenario_a, "10611"), (build_scenario_c, "25920")],
-    ids=["A", "C"],
+    [(build_scenario_a, "10611"), (build_scenario_b, "25910"), (build_scenario_c, "25920")],
+    ids=["A", "B", "C"],
 )
 def test_t_pol_110_sector_code_comes_from_the_udyam_nic_evidence_and_the_rule_passes(
     conn: sqlite3.Connection, builder: object, nic: str
