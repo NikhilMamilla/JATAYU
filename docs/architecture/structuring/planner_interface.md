@@ -103,7 +103,7 @@ Design section 2, steps 1 to 7, quoted. The planner implements exactly these. Th
 | 2 | "EMI capacity from `DscrEmiCapacityReq(cfads_annual, existing_debt_service_annual, min_dscr)` (min_dscr read from the policy rule threshold, never hard-coded). INCONCLUSIVE or capacity <= 0 gives NO_FEASIBLE_STRUCTURE." | One `calc(DscrEmiCapacityReq)`. INCONCLUSIVE gives `chosen=None` with reason `CAPACITY_INCONCLUSIVE`; a value `<= 0` gives `chosen=None` with reason `CAPACITY_NOT_POSITIVE`. |
 | 3 | "For each allowed tenure (shortest first, only those <= requested tenure if the request is in the allowed set; else the nearest allowed tenure at or below it): principal capacity = `MaxPrincipalReq(emi_capacity, rate_bps, tenure)`." | One `calc(MaxPrincipalReq)` per tenure in the candidate set. Candidate set: D-ST-1 (section 10). |
 | 4 | "Candidate = min(requested, policy max amount, capacity principal). Binding constraint = whichever term equals the minimum; **ties broken in this order: POLICY_CAP, DSCR_CAPACITY, REQUESTED**" [the design's longer spelling of the last term is replaced here by the contract name].  | Section 4.1 below. |
-| 5 | "Round DOWN to `rounding_unit_paise`. Below `min_ticket_paise` after rounding: try the next longer tenure; if none works, NO_FEASIBLE_STRUCTURE (binding MIN_TICKET)." | Section 4.2 below. The extension upward: D-ST-1. When no tenure reaches the minimum ticket the result is no structure with reason `MIN_TICKET`, and the proposal's binding is `NONE_FEASIBLE` (D-ST-3 replaces the design's "binding MIN_TICKET"). A candidate whose rounded amount is below the effective minimum amount (4.2) is handled as below the minimum ticket. Rounding and the binding constraint: 9.3 (open). |
+| 5 | "Round DOWN to `rounding_unit_paise`. Below `min_ticket_paise` after rounding: try the next longer tenure; if none works, NO_FEASIBLE_STRUCTURE (binding MIN_TICKET)." | Section 4.2 below. The extension upward: D-ST-1 (an extended tenure offers only the effective minimum amount, D-ST-1). When no tenure reaches the minimum ticket the result is no structure with reason `MIN_TICKET`, and the proposal's binding is `NONE_FEASIBLE` (D-ST-3 replaces the design's "binding MIN_TICKET"). A candidate whose rounded amount is below the effective minimum amount (4.2) is handled as below the minimum ticket. Rounding and the binding constraint: 9.3 (open). |
 | 6 | "EMI = `EmiAmortReq(amount, rate_bps, tenure)`. Check proposal against PROPOSAL-stage policy rules via `ctx.policy`." | The planner computes the EMI (`calc(EmiAmortReq)`). The `ctx.policy` check is the agent's (the planner has no `ctx` and does not read `ctx.policy`); the agent sets `sanctionable` after that check (section 10). |
 | 7 | "Choose the shortest tenure that gives the largest feasible amount no worse than the requested one." | Selects RECOMMENDED: the largest feasible amount among the candidates, ties to the shortest tenure (D-ST-2). |
 
@@ -141,7 +141,7 @@ The kernel guarantees you can use (`amortisation.py`, tested in `tests/finance`)
 
 The planner does not round any other value. Everything the design rounds is in the table.
 
-**Effective minimum amount.** It is `max(min_ticket_paise, rounding_unit_paise)`. A candidate whose rounded amount is below it is handled as below the minimum ticket: try the next longer allowed tenure, else no structure (`NONE_FEASIBLE`, reason `MIN_TICKET`). This covers a candidate that rounds down to zero. Property test P13 (section 7) states it.
+**Effective minimum amount.** It is `max(min_ticket_paise, rounding_unit_paise)`. A candidate whose rounded amount is below it is handled as below the minimum ticket: try the next longer allowed tenure (an extended tenure offers only the effective minimum amount, D-ST-1), else no structure (`NONE_FEASIBLE`, reason `MIN_TICKET`). This covers a candidate that rounds down to zero. Property test P13 (section 7) states it.
 
 ### 4.3 Worked example check
 
@@ -199,7 +199,7 @@ Design section 7, quoted: "Amount never exceeds requested, policy cap, or capaci
 | P13 | added by the effective minimum amount (4.2) | every amount the planner reports as feasible (`chosen` and each feasible scenario) is at least `max(min_ticket_paise, rounding_unit_paise)` | none |
 | P14 | added by D-ST-1 (extension) | when RECOMMENDED uses a tenure above the requested one, its amount equals the effective minimum amount `max(min_ticket_paise, rounding_unit_paise)` | none |
 
-Example for P5 together with P14: with all else equal, CFADS 13,400,000 and 13,600,000 both give 10,000,000, at 24 and 12 months.
+Example for P5 together with P14: CFADS 13,400,000 gives 10,000,000 at 24 months; CFADS 13,600,000 gives 10,000,000 at 12 months (rate 1500 bp, tenures 12 to 60, requested 12 months, minimum 10,000,000, measured by Sathwik on 15 Dec).
 
 Tests the design does not list but that follow from its own rules, so I am asking for them only as direct translations (no new rule):
 
@@ -246,14 +246,14 @@ Questions 1, 2, 4, 5 and 9 changed the shape of the result; they are answered by
   - Property test P9 (section 7): the CONSERVATIVE EMI is at most the RECOMMENDED EMI.
 - **D-ST-5 Scenario list.** The list is REQUESTED, RECOMMENDED, CONSERVATIVE, in that order, never more than 3. CONSERVATIVE is the same amount at the next longer allowed tenure, else one rounding unit lower at the same tenure, else omitted. A candidate whose amount would be below the effective minimum amount is omitted. With no structure the list is only REQUESTED, and REQUESTED binds `REQUESTED` when feasible. Property tests P10 (no structure implies amount 0, `sanctionable` False, binding `NONE_FEASIBLE` and a list of only REQUESTED) and P11 (order and labels); P12 covers the binding values.
 - **Also decided.**
-  - Effective minimum amount: `max(min_ticket_paise, rounding_unit_paise)`. A candidate whose rounded amount is below it is handled as below the minimum ticket: try the next longer allowed tenure, else `NONE_FEASIBLE` with reason `MIN_TICKET`. Property test P13: no feasible amount is ever below the effective minimum.
+  - Effective minimum amount: `max(min_ticket_paise, rounding_unit_paise)`. A candidate whose rounded amount is below it is handled as below the minimum ticket: try the next longer allowed tenure (an extended tenure offers only the effective minimum amount, D-ST-1), else `NONE_FEASIBLE` with reason `MIN_TICKET`. Property test P13: no feasible amount is ever below the effective minimum.
   - Policy writes the `NO_FEASIBLE_STRUCTURE` finding; the planner returns the reason code.
   - The planner is pure and does not read `ctx.policy`; the agent sets `sanctionable` after the PROPOSAL-stage policy check.
   - Out-of-range or INCONCLUSIVE inputs give no structure with a reason, never a guess.
   - The design's worked example is 13,866,132 exact (the EMI rounds up), not "about 13,866,131".
   - Inconclusive grade or capacity with no other failure reason: the REQUESTED scenario's binding is `NONE_FEASIBLE` and the reason code is in `reasons`; no EMI is invented. The representation is settled by Sathwik after checking the contract (section 12).
   - `max_scenarios` below 3 drops only CONSERVATIVE (P11 keeps REQUESTED and RECOMMENDED); a value below 2 is a policy-bundle fault.
-- **D-ST-6 (15 Dec): option C.**
+- **D-ST-6 (15 Dec): an extended tenure offers only the effective minimum amount (D-ST-1); this keeps P5 true.**
 
 ## 11. Checks against the code (read on d4c09ef)
 
