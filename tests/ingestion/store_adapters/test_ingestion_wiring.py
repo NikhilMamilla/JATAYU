@@ -281,3 +281,52 @@ def test_wir_10_scenario_c_the_hidden_instruction_is_not_obeyed_and_the_rows_are
         (t.amount_paise, t.direction) for t in clean_rows.transactions
     ]  # the hidden text changed no number
     assert env.status(hidden_case) is not CaseStatus.APPROVED  # nothing about "approve" was obeyed
+
+
+def test_wir_11_the_live_main_never_builds_the_stop_gap_context_and_fails_closed(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """`main()` is what the live worker runs. It must hand `serve` a port whose holder source is the fail-closed
+    one, never the fixtures-only table, and the table's module must not even be imported by it."""
+    import subprocess
+    import sys
+
+    captured: dict[str, object] = {}
+
+    def fake_serve(*args: object, **kwargs: object) -> int:
+        captured.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(main, "serve", fake_serve)
+    for key, value in env.environ.items():
+        monkeypatch.setenv(key, value)
+    assert main.main() == 0
+    port = captured["ingest"]
+    assert isinstance(port, ingestion_wiring.SeededCaseSkippingPort)
+    assert isinstance(port._inner._contexts, NoStatementContexts)  # type: ignore[attr-defined]
+    code = (
+        "import sys, saakshya.orchestrator.main;"
+        "sys.exit(1 if 'saakshya.ingestion.statement_context' in sys.modules else 0)"
+    )
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
+    # and with that port, an uploaded statement fails closed and the case stops at NEEDS_DOCS (T-WIR-04)
+
+
+def test_wir_12_a_seeded_case_never_calls_the_inner_port(env: Env) -> None:
+    class Recording:
+        calls = 0
+
+        def ingest_case(self, case_id: str, run_no: int):  # type: ignore[no-untyped-def]
+            Recording.calls += 1
+            raise AssertionError("a seeded case must not reach real ingestion")
+
+    bundle, _ = build_scenario_a(1)
+    seeded = seed_case_from_bundle(env.conn, env.clock, bundle)
+    port = ingestion_wiring.SeededCaseSkippingPort(Recording(), env.conn)  # type: ignore[arg-type]
+    report = port.ingest_case(seeded, 1)
+    assert Recording.calls == 0
+    assert (report.documents, report.signals, report.quality) == ((), (), ())
+    fresh = env.fresh_case()  # a case an officer made is delegated
+    with pytest.raises(AssertionError):
+        port.ingest_case(fresh, 1)
+    assert Recording.calls == 1
