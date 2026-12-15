@@ -31,6 +31,7 @@ DEFAULT_MAX_DELETED_RATIO_PCT: Final = 20
 LIMITATIONS: Final = (
     "All figures come from synthetic data and a synthetic policy.",
     "This memo supports a human decision; it does not make one.",
+    "Sector screening uses the registered activity code, which cannot identify a crypto business.",
 )
 INCOMPLETE_WHAT: Final = "a complete verified memo"
 

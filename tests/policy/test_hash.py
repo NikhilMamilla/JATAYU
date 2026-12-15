@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 from tests.policy.policy_builders import TAIL, policy_text, rule_yaml
 
-from saakshya.kernel.policy import load_policy_from_text, policy_hash
+from saakshya.kernel.policy import PolicyBundle, load_policy_from_text, policy_hash
 
 pytestmark = pytest.mark.unit
 A = rule_yaml("POL-A-001", "DSCR", "GTE", '"1.25"')
@@ -55,3 +55,11 @@ def test_t_pol_64_hash_excludes_itself() -> None:
     bundle = load_policy_from_text(policy_text(A))
     tampered = bundle.model_copy(update={"policy_hash": "f" * 64})
     assert policy_hash(tampered) == bundle.policy_hash
+
+
+def test_t_pol_63_changing_one_shipped_sector_entry_changes_the_hash(
+    shipped_text: str, shipped: PolicyBundle
+) -> None:
+    changed = shipped_text.replace('"10": MANUFACTURING', '"10": MINING')
+    assert changed != shipped_text
+    assert load_policy_from_text(changed).policy_hash != shipped.policy_hash

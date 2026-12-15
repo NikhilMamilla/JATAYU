@@ -27,6 +27,7 @@ from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.enums import (
     AgentName,
     AgentStatus,
+    BlockerClass,
     CaseStatus,
     FactBasis,
     MessageKind,
@@ -37,11 +38,12 @@ from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id, parse_ev_id
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
+from saakshya.contracts.objections import Objection
 from saakshya.contracts.parsed import BankStatement, GstReturn
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.recon.cycles import CycleLimits
-from saakshya.orchestrator import graph
+from saakshya.orchestrator import graph, policy_wiring
 from saakshya.store import lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
@@ -65,6 +67,9 @@ def conn() -> Iterator[sqlite3.Connection]:
 
 
 def _graph_run(conn: sqlite3.Connection, related: bool) -> tuple[str, Any]:
+    # the real policy bundle, as the G2b replacement test gives it (tests/orchestrator/
+    # test_g2b_gate.py): with it the graph registers the real Policy agent, and the real Challenger
+    # turns B's HARD POL-FRD-001 failure and its CRITICAL cycle into open objections (T-FRA-21)
     clock = GraphClock()
     bundle, label = build_scenario_b(1, include_related_statements=related)
     case_id = seed_case_from_bundle(conn, clock, bundle)
@@ -76,6 +81,7 @@ def _graph_run(conn: sqlite3.Connection, related: bool) -> tuple[str, Any]:
         run_no=1,
         run_id=f"RUN-{case_id}-0001",
         correlation_id="corr-1",
+        policy_bundle=policy_wiring.load_active_bundle(),
     )
     return case_id, label
 
@@ -125,21 +131,44 @@ def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
     assert (mismatch.params["ratio_bp"], mismatch.params["direction"]) == (1863, "BANK_ABOVE_GST")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Needs pieces outside the Fraud agent (reported to Nikhil, 7 Dec): nothing in the graph "
-        "turns a CRITICAL fraud finding into an OPEN objection yet (Challenger is a stub; "
-        "run_once has no policy bundle), and Credit-Risk is not registered with its scorecard "
-        "in the graph (decision D-8). Fraud's part is T-FRA-20."
-    ),
-)
+def _names_the_cycle(objection: Objection) -> bool:
+    # the Challenger's objection codes are checklist ids, so the circular-trading link is in the
+    # text: CHK_CRITICAL_FINDING names the finding code, CHK_POLICY_HARD names the rule id
+    return (
+        objection.code == "CHK_CRITICAL_FINDING" and "CIRCULAR_TRADING" in objection.summary
+    ) or (objection.code == "CHK_POLICY_HARD" and "POL-FRD-001" in objection.summary)
+
+
 def test_t_fra_21_scenario_b_case_ends_blocked(conn: sqlite3.Connection) -> None:
     case_id, _ = _graph_run(conn, related=True)
-    blocking = [
-        o for o in objections_repo.list_objections(conn, case_id, 1) if objection_blocks_approval(o)
-    ]
+    objections = objections_repo.list_objections(conn, case_id, 1)
+    blocking = [o for o in objections if objection_blocks_approval(o)]
     assert blocking, "scenario B must refuse APPROVE (E-DEC-002)"
+    # every case is blocked today (no proposal, UNKNOWN facts), so "some blocking objection" alone
+    # would pass with fraud detection off: the block must come from the cycle itself. Both the
+    # critical-finding check and the HARD POL-FRD-001 failure are open, blocking, and carry the
+    # transaction ids of the circular-trading finding
+    tied = sorted((o for o in blocking if _names_the_cycle(o)), key=lambda o: o.code)
+    codes = [o.code for o in tied]
+    assert codes == ["CHK_CRITICAL_FINDING", "CHK_POLICY_HARD"], "no cycle objection"
+    cycle = next(f for f in _fraud(conn, case_id) if f.code == "CIRCULAR_TRADING")
+    for objection in tied:
+        assert objection.status is ObjectionStatus.OPEN
+        assert set(objection.ev_ids) == set(cycle.ev_ids)
+        assert all(parse_ev_id(e).kind == "T" for e in objection.ev_ids)
+    assert tied[1].blocker_class is BlockerClass.HARD  # the POL-FRD-001 failure
+
+
+def test_t_fra_21b_single_account_variant_has_no_circular_trading_objection(
+    conn: sqlite3.Connection,
+) -> None:
+    # negative control for T-FRA-21: the T-FRA-22 case (only A's statement) is blocked for other
+    # reasons, but nothing in it objects to circular trading
+    case_id, _ = _graph_run(conn, related=False)
+    objections = objections_repo.list_objections(conn, case_id, 1)
+    assert objections  # the case is still objected to (missing GST, inconclusive metrics)
+    assert [o for o in objections if _names_the_cycle(o)] == []
+    assert all("CIRCULAR_TRADING" not in o.summary for o in objections)
 
 
 def test_t_fra_22_b_single_is_not_assessable_never_clean(conn: sqlite3.Connection) -> None:

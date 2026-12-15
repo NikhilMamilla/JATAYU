@@ -52,6 +52,19 @@ def rule_yaml(
     return "\n".join(lines)
 
 
-def policy_text(*rules: str, tail: str = TAIL) -> str:
+# Added automatically when a test rule reads SECTOR_CODE and the test gave no map of its own
+# (a bundle with a SECTOR_CODE rule must carry a sector_map).
+DEFAULT_SECTORS = """
+sector_map:
+  "10": FOOD
+  "13": TEXTILES
+  "2520": ARMS
+sector_codes_without_nic: [CRYPTO]
+"""
+
+
+def policy_text(*rules: str, tail: str = TAIL, sectors: bool = True) -> str:
     body = "\n".join(rules)
+    if sectors and "SECTOR_CODE" in body and "sector_map" not in tail:
+        tail = tail + DEFAULT_SECTORS
     return f"synthetic: true\npolicy_id: TEST-POLICY\nversion: 1\nrules:\n{body}\n{tail}"
