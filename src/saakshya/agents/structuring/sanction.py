@@ -8,12 +8,12 @@ stored proposal later, and its stored results win at the approval gate (E-DEC-00
 
 A proposal is sanctionable when its amount is above zero, the bundle has at least one HARD rule of
 the PROPOSAL stage (a bundle with none is not trusted), and no such rule failed or is unknown.
-An INCONCLUSIVE or missing `DSCR_PROFORMA` gives no fact, so POL-DSCR-001 is UNKNOWN and blocks.
+An INCONCLUSIVE, missing or malformed `DSCR_PROFORMA` gives no fact, so POL-DSCR-001 is UNKNOWN and blocks.
 """
 
 from __future__ import annotations
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from saakshya.contracts.formulas import FormulaResult
 from saakshya.kernel.policy import PolicyBundle, evaluate
@@ -23,6 +23,17 @@ from saakshya.kernel.policy.schema import PolicyStage, RuleKind
 AMOUNT_FACT = "PROPOSED_AMOUNT"
 TENURE_FACT = "PROPOSED_TENURE_MONTHS"
 DSCR_FACT = "DSCR_PROFORMA"
+
+
+def _dscr_value(result: FormulaResult | None) -> Decimal | None:
+    """The DSCR as a number, or None (missing, so POL-DSCR-001 is UNKNOWN) when it is not usable."""
+    if result is None or result.status != "OK" or not result.value_text:
+        return None
+    try:
+        value = Decimal(result.value_text)
+    except InvalidOperation:
+        return None
+    return value if value.is_finite() else None
 
 
 def is_sanctionable(
@@ -36,8 +47,9 @@ def is_sanctionable(
     if amount_paise <= 0:
         return False
     facts: dict[str, object] = {AMOUNT_FACT: amount_paise, TENURE_FACT: tenure_months}
-    if dscr_proforma is not None and dscr_proforma.status == "OK" and dscr_proforma.value_text:
-        facts[DSCR_FACT] = Decimal(dscr_proforma.value_text)
+    dscr = _dscr_value(dscr_proforma)
+    if dscr is not None:
+        facts[DSCR_FACT] = dscr
     results = evaluate(bundle, facts, {}, PolicyStage.PROPOSAL)
     if not any(r.kind is RuleKind.HARD for r in results):
         return False

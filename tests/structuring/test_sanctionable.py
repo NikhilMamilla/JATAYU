@@ -127,3 +127,8 @@ def test_t_str_28_a_looser_bundle_limit_is_followed_too() -> None:
         )
         is False
     )
+
+
+@pytest.mark.parametrize("text", ["abc", "", "NaN", "Infinity", "1,4"])
+def test_t_str_29_a_malformed_pro_forma_dscr_is_missing_not_an_error(text: str) -> None:
+    assert _check(dscr=_dscr(text)) is False
