@@ -5,7 +5,8 @@ Owner: Saket. Allowed imports: standard library, contracts, this package. Status
 The model is advisory only. It sees codes, severities, statuses and evidence ids, never document
 text and never a finding's free-text summary. Whatever it returns is filtered here, by code:
 
-- an item is dropped unless its code (never a checklist code), severity and evidence ids are well formed and every
+- an item is dropped unless its code is exactly `ADVISORY_CODE` (every other code, registered or
+  not, is refused: an allowlist of one), severity and evidence ids are well formed and every
   evidence id is one that was shown to the model;
 - severity is capped at MEDIUM; origin LLM, blocker class OVERRIDABLE and basis INFERRED are
   forced (the `Objection` contract refuses anything else); an LLM objection never blocks approval;
@@ -30,7 +31,6 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
-from saakshya.agents.challenger.checklist import CHECKLIST_CODES
 from saakshya.agents.challenger.contract_adapter import objection_id
 from saakshya.contracts.enums import (
     AgentName,
@@ -47,6 +47,9 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.ports import LLMPort
 
+ADVISORY_CODE: Final = "LLM_ADVISORY"
+"""The one objection code a model item may carry. Any other code, registered or not, is refused
+(an allowlist of one, hardening item 21). It is not a checklist code and not in `OBJECTION_CODES`."""
 PROMPT_ID: Final = "challenger_critique"
 PROMPT_VERSION: Final = 1
 SCHEMA_NAME: Final = "ChallengerCritique"
@@ -61,7 +64,6 @@ STATUS_OK: Final = "OK"
 STATUS_UNAVAILABLE: Final = "UNAVAILABLE"
 STATUS_NO_CLAIMS: Final = "NO_CLAIMS"
 
-_CODE_RE: Final = re.compile(r"^[A-Z][A-Z_]{2,39}$")
 _WORD_RE: Final = re.compile(r"[a-z]+")
 _ALLOWED_PUNCTUATION: Final = frozenset(" .,;:'\"()-/&!?")
 _SEVERITY_CAP: Final = {
@@ -111,11 +113,9 @@ def text_is_clean(text: object) -> bool:
     return not any(w.startswith(DECISION_STEMS) for w in words)
 
 
-def template_text(code: str) -> str:
+def template_text() -> str:
     """The summary used when the model's own text fails the checks."""
-    return (
-        f"A model-assisted review flagged {code.lower().replace('_', ' ')} for an officer to check."
-    )
+    return "A model-assisted review flagged a point for an officer to check."
 
 
 @dataclass(frozen=True)
@@ -199,7 +199,7 @@ def _as_item(
     if not isinstance(raw, dict):
         return None
     code, severity, ev_raw = raw.get("code"), raw.get("severity"), raw.get("ev_ids")
-    if not isinstance(code, str) or not _CODE_RE.fullmatch(code) or code in CHECKLIST_CODES:
+    if code != ADVISORY_CODE:  # allowlist of one: every other code is refused
         return None
     if not isinstance(severity, str) or severity not in _SEVERITY_CAP:
         return None
@@ -254,7 +254,7 @@ def critique_objections(
         if key in seen:
             dropped += 1
             continue
-        summary = text if text_is_clean(text) else template_text(code)
+        summary = text if text_is_clean(text) else template_text()
         if summary is not text:
             replaced += 1
         if not text_is_clean(summary):
