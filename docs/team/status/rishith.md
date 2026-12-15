@@ -430,3 +430,33 @@ Needs from Nikhil:
 - Evidence read. Option (a): I add a read-only `GET /cases/{id}/evidence/{ev_id}` in my own router over the existing store read; no store or contract change. Option (b): wait for Hansika's router (Mon 21 or later). **Recommendation: (a).**
 - REJECT and SEND_BACK on a real-worker case: the decision gate's freshness check needs a proposal for every decision kind, so with no proposal an officer cannot reject either (measured on a real-worker case A: REJECT gives 409 E-DEC-001). Keep this (Structuring will fix it), or allow REJECT without a proposal? Recommendation: keep it for Week 3 and say so in the demo; not my file (store).
 - R-HK-08 (CODEOWNERS for my parser folders) before my first parser PR.
+
+### Rishith, Tue 15 Dec 2026 12:30 IST
+Done:
+- Nikhil's rulings (Tue 15 Dec) applied: (1) evidence read built as option (a); (2) REJECT with no proposal stays E-DEC-001 for Week 3 and is said in the demo (below); (3) cut order W2-RS-07, W3-RS-01, loan-application parser; (4) parser PRs wait for R-HK-08.
+- W2-RS-05 (G2b): #199 (T-API-127, T-API-128).
+- W3-RS-04 audit viewer: #206 (`feat/rishith-audit-viewer`, `4beb109`).
+- W3-RS-02 evidence read and viewer: `feat/rishith-evidence-viewer` (`e243c26`). `GET /cases/{case_id}/evidence/{ev_id}` in the cases router: same authorisation as the case read; an unknown case, an unknown id and another case's id are the same 404 E-API-005; malformed id 422; no audit row; no store or contract change. The case page's evidence chips open a panel (document, page and row, kind, how it was read, confidence as a plain number, run, excerpt as plain text; loading, not-in-this-case, error and retry states). The route is under `/cases/...`, so it does not collide with W3-HK-06's `/evidence/*`.
+- W3-RS-07 parsers, all four built (renderer, parser, strict report, conversion with kind-F evidence ids; ASCII only, nothing repaired): Udyam `a02ec97`, bureau `42afdd6` (#209), KYC `bd09029` (#208), loan application `8a4b4d3`. Udyam, bureau and KYC have `origin/integration` (45de7c4, with #198) merged in by a merge commit.
+- W2-RS-07 (docs): `docs/rishith-adr-0005-layering` (`75fbf81`): ADR 0005 (proposed), `docs/architecture/layering.md`, two SETUP troubleshooting rows.
+Evidence:
+- `make check` exit 0 on each branch before push: KYC 3636 passed; evidence viewer (base cbe62c2) 3602 passed; loan application 3657 passed; docs 3586 passed; Udyam 3697 and bureau 3669 passed (base 06cb708); 5 xfailed each; "Contracts: 5 kept, 0 broken."
+- After the integration merge: Udyam, bureau and KYC ruff, format and mypy clean; `pytest tests/ingestion tests/synthetic` 1072, 1044 and 1011 passed (KYC merge `bd09029`).
+- Evidence viewer: T-API-131..136 (T-API-135 seeds a real evidence row in the store); vitest T-UI-41..47, web 89 passed, `tsc` clean; OpenAPI snapshot diff is additive (`EvidenceView` and the new path). Browser run on the DEV ONLY demo stack: "RESULT: evidence viewer passed"; screenshots in `docs/demo/w3-rs-02/`; no dev password in any file.
+In progress:
+- Nothing being built; every Week 3 row that depends only on me is pushed.
+Blocked:
+- W3-RS-03 upload screen: Hansika's upload ports (planned Mon 21 12:00).
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and `ctx.ingest` (R-HK-01); second in the cut order.
+- Parser wiring (child task, `results.py`, service branch) is Hansika's.
+Next:
+- Open the evidence-viewer and docs PRs. Open the Udyam and loan-application PRs after R-HK-08. Then W3-RS-03 from Mon 21.
+Requests:
+- To Nikhil: R-HK-08 (CODEOWNERS for my parser folders). The KYC and bureau parser PRs (#208, #209) are already open; please treat them as waiting for R-HK-08, as ruled.
+- Demo note: with no proposal on a real-worker case, REJECT and SEND_BACK are also refused (409 E-DEC-001). Kept for Week 3 as ruled; the demo says so.
+Risks:
+- Parsed facts versus the seeded fixtures for A, B and C are checked only when W3-RS-01 reads the parsed data; any difference is reported per field, never patched in a parser.
+- In dev mode every evidence excerpt is a DEV ONLY line, because no document is stored there; real excerpts depend on the worker writing evidence rows.
+Not verified:
+- The evidence panel's 404, error and hostile-excerpt states in a browser (vitest only).
+- The four parsers inside the real worker (no wiring yet).
