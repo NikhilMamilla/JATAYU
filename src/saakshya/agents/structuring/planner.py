@@ -30,8 +30,9 @@ Readings taken where the note leaves a point open (recorded in the pull request)
   amount; otherwise its binding is the first failing check in the tie order (POLICY_CAP,
   DSCR_CAPACITY, then MIN_TICKET). When no check fails but the capacity is unknown (no grade, or
   capacity INCONCLUSIVE), its binding is NONE_FEASIBLE.
-- `max_scenarios` below 3 drops CONSERVATIVE only: P11 keeps REQUESTED and RECOMMENDED (decided
-  for 2; for 1, which the bundle validator accepts, the same is a reading pending Nikhil).
+- `max_scenarios` 2 drops CONSERVATIVE only: P11 keeps REQUESTED and RECOMMENDED. A value below 2
+  is a policy-bundle fault (note, PR #205) that the bundle validator does not refuse today (it
+  refuses only < 1), so the planner treats it as a data problem: FORMULA_INCONCLUSIVE.
 - CONSERVATIVE keeps RECOMMENDED's binding (D-ST-4 names none for it).
 - Extension above the requested tenure offers the effective minimum amount only (option C,
   decided 15 Dec; P14): see `_extend_upward`. A requested tenure below the smallest allowed one
@@ -110,7 +111,7 @@ def _input_problem(x: PlanInputs) -> str | None:
         and tenures[-1] <= _MAX_TENURE_MONTHS
         and all(a < b for a, b in pairwise(tenures))
     )
-    if not tenures_ok or not 1 <= x.max_scenarios <= 3 or x.requested_tenure_months < 1:
+    if not tenures_ok or not 2 <= x.max_scenarios <= 3 or x.requested_tenure_months < 1:
         return FORMULA_INCONCLUSIVE
     return None
 

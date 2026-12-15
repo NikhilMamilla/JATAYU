@@ -47,7 +47,7 @@ def plan_inputs(draw: st.DrawFn) -> PlanInputs:
         pricing_bps=PRICING,
         min_ticket_paise=unit * draw(st.integers(1, 20)),
         rounding_unit_paise=unit,
-        max_scenarios=draw(st.integers(1, 3)),
+        max_scenarios=draw(st.integers(2, 3)),
         tenure_options_months=tenures,
         policy_max_amount_paise=draw(st.integers(0, 600_000_000)),
         min_dscr=draw(

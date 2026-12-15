@@ -157,6 +157,17 @@ def test_t_pln_08b_the_extension_never_lowers_the_amount_as_capacity_grows() -> 
     assert below.chosen.amount_paise <= above.chosen.amount_paise
 
 
+def test_t_pln_08c_the_note_example_for_p5_with_p14() -> None:
+    # planner note section 7 (PR #205): rate 1500 bp, tenures 12 to 60, requested 12 months,
+    # minimum 10,000,000, request and cap 500,000,000
+    x = inputs(requested_tenure_months=12, requested_amount_paise=500_000_000)
+    below = planner.plan(replace(x, cfads_annual_paise=13_400_000), PORT).chosen
+    above = planner.plan(replace(x, cfads_annual_paise=13_600_000), PORT).chosen
+    assert below is not None and above is not None
+    assert (below.amount_paise, below.tenure_months) == (10_000_000, 24)
+    assert (above.amount_paise, above.tenure_months) == (10_000_000, 12)
+
+
 def test_t_pln_09_d_st_4_tenure_limit_only_above_the_longest_allowed_tenure() -> None:
     e = 1_000_000  # a capacity that binds at every allowed tenure for a Rs 4 crore request
     x = inputs(
@@ -216,11 +227,12 @@ def test_t_pln_13_max_scenarios_below_three_drops_only_conservative() -> None:
     assert labels(p) == ["REQUESTED", "RECOMMENDED"]
 
 
-def test_t_pln_13b_max_scenarios_1_keeps_requested_and_recommended() -> None:
-    # OPEN, asked of Nikhil: the bundle validator accepts max_scenarios 1 (it refuses only < 1);
-    # P11 keeps REQUESTED and RECOMMENDED, so 1 behaves as 2 until that is decided
+def test_t_pln_13b_max_scenarios_below_2_is_a_bundle_fault_and_gives_no_structure() -> None:
+    # note (PR #205): "a value below 2 is a policy-bundle fault". The bundle validator still
+    # accepts 1 (it refuses only < 1), so the planner checks it itself: a data problem gives no
+    # structure with a reason from the closed set (ruling item 4), here FORMULA_INCONCLUSIVE
     p = planner.plan(inputs(max_scenarios=1), PORT)
-    assert labels(p) == ["REQUESTED", "RECOMMENDED"]
+    assert (p.chosen, p.reasons, labels(p)) == (None, ("FORMULA_INCONCLUSIVE",), ["REQUESTED"])
 
 
 def test_t_pln_14_feasible_requested_binds_requested() -> None:
@@ -302,6 +314,7 @@ def test_t_pln_19b_effective_minimum_is_the_larger_of_ticket_and_unit() -> None:
         ({"tenure_options_months": (0, 12)}, "FORMULA_INCONCLUSIVE"),
         ({"tenure_options_months": (12, 361)}, "FORMULA_INCONCLUSIVE"),
         ({"max_scenarios": 0}, "FORMULA_INCONCLUSIVE"),
+        ({"max_scenarios": 1}, "FORMULA_INCONCLUSIVE"),
         ({"max_scenarios": 4}, "FORMULA_INCONCLUSIVE"),
         # no usable rate for the grade
         ({"pricing_bps": {"A": 1100}}, "RISK_INCONCLUSIVE"),
