@@ -4,12 +4,23 @@
 /src/saakshya/contracts/            @NikhilMamilla
 /src/saakshya/store/                @NikhilMamilla
 /src/saakshya/orchestrator/         @NikhilMamilla
-/docker/ /.github/ /pyproject.toml /uv.lock /Makefile /.importlinter @NikhilMamilla
+/docker/ @NikhilMamilla
+/.github/ @NikhilMamilla
+/pyproject.toml @NikhilMamilla
+/uv.lock @NikhilMamilla
+/Makefile @NikhilMamilla
+/.importlinter @NikhilMamilla
 /config/app.yaml                    @NikhilMamilla
-/synthetic/ /tests/integration/ /tests/chaos/ /tests/contracts/ /docs/architecture/ @NikhilMamilla
+/synthetic/ @NikhilMamilla
+/tests/integration/ @NikhilMamilla
+/tests/chaos/ @NikhilMamilla
+/tests/contracts/ @NikhilMamilla
+/docs/architecture/ @NikhilMamilla
 
 /src/saakshya/api/dev_services.py   @Rishith1705
-/docs/architecture/api/ /docs/architecture/web/ /docs/architecture/scoring/ @Rishith1705
+/docs/architecture/api/ @Rishith1705
+/docs/architecture/web/ @Rishith1705
+/docs/architecture/scoring/ @Rishith1705
 
 /src/saakshya/ingestion/            @hxlatte
 /src/saakshya/agents/intake/        @hxlatte
@@ -64,3 +75,35 @@
 
 /src/saakshya/api/routers/uploads.py  @hxlatte
 /src/saakshya/api/routers/evidence.py @hxlatte
+
+# R-HK-08: parser folders. Each line lists the author and @hxlatte (she owns the shared ingestion wires and
+# reviews the parsers). The last matching line wins, so these follow the /src/saakshya/ingestion/ and
+# /tests/ingestion/ lines above. Renderers in /synthetic/renderers/ stay with @NikhilMamilla. parsers/bank/,
+# parsers/itr/, ingestion/child/ and ingestion/service.py are not listed: they stay with @hxlatte.
+/src/saakshya/ingestion/parsers/gst/                      @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/gst_evidence.py                   @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/periods.py                        @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/parsers/financials/               @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/financials_evidence.py            @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/parsers/test_gst_*.py                    @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_gst_*.py                            @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_periods.py                          @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/parsers/test_financials_*.py             @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_financials_*.py                     @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/parsers/kyc/                      @Rishith1705 @hxlatte
+/src/saakshya/ingestion/kyc_evidence.py                   @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/udyam/                    @Rishith1705 @hxlatte
+/src/saakshya/ingestion/udyam_evidence.py                 @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/bureau/                   @Rishith1705 @hxlatte
+/src/saakshya/ingestion/bureau_evidence.py                @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/application/              @Rishith1705 @hxlatte
+/src/saakshya/ingestion/application_evidence.py           @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_kyc_*.py                    @Rishith1705 @hxlatte
+/tests/ingestion/test_kyc_*.py                            @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_udyam_*.py                  @Rishith1705 @hxlatte
+/tests/ingestion/test_udyam_*.py                          @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_bureau_*.py                 @Rishith1705 @hxlatte
+/tests/ingestion/test_bureau_*.py                         @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_application_*.py            @Rishith1705 @hxlatte
+/tests/ingestion/test_application_*.py                    @Rishith1705 @hxlatte
+/tests/ingestion/renderers/                               @NikhilMamilla
