@@ -210,3 +210,102 @@ structuring:
   rounding_unit_paise: 1000000      # 10,000 rupees
   max_scenarios: 3
   tenure_options_months: [12, 24, 36, 48, 60]
+
+# Sector map (D-W3-6): the Udyam NIC activity code (NIC 2008, aligned to ISIC Rev. 4) to a sector
+# code, by LONGEST matching prefix. SECTOR_CODE is set only on a hit; a missing or unmapped code
+# leaves POL-SEC-001 UNKNOWN, which blocks. Design: docs/architecture/policy/sector_map_design_note.md
+# Divisions 84 (public administration) and 97 to 99 are left out on purpose, so they block.
+# ASSUMPTION: the blocked classes below are a synthetic reading, to be confirmed by the policy owner:
+#   2520 weapons and ammunition (ISIC 2520); 92 gambling and betting (the whole division);
+#   6612 security and commodity brokerage stands in for speculative trading (conservative).
+sector_map:
+  "01": AGRICULTURE
+  "02": AGRICULTURE
+  "03": AGRICULTURE
+  "05": MINING
+  "06": MINING
+  "07": MINING
+  "08": MINING
+  "09": MINING
+  "10": MANUFACTURING
+  "11": MANUFACTURING
+  "12": MANUFACTURING
+  "13": MANUFACTURING
+  "14": MANUFACTURING
+  "15": MANUFACTURING
+  "16": MANUFACTURING
+  "17": MANUFACTURING
+  "18": MANUFACTURING
+  "19": MANUFACTURING
+  "20": MANUFACTURING
+  "21": MANUFACTURING
+  "22": MANUFACTURING
+  "23": MANUFACTURING
+  "24": MANUFACTURING
+  "25": MANUFACTURING
+  "26": MANUFACTURING
+  "27": MANUFACTURING
+  "28": MANUFACTURING
+  "29": MANUFACTURING
+  "30": MANUFACTURING
+  "31": MANUFACTURING
+  "32": MANUFACTURING
+  "33": MANUFACTURING
+  "35": UTILITIES
+  "36": UTILITIES
+  "37": UTILITIES
+  "38": UTILITIES
+  "39": UTILITIES
+  "41": CONSTRUCTION
+  "42": CONSTRUCTION
+  "43": CONSTRUCTION
+  "45": TRADE
+  "46": TRADE
+  "47": TRADE
+  "49": TRANSPORT
+  "50": TRANSPORT
+  "51": TRANSPORT
+  "52": TRANSPORT
+  "53": TRANSPORT
+  "55": HOSPITALITY
+  "56": HOSPITALITY
+  "58": INFO_COMM
+  "59": INFO_COMM
+  "60": INFO_COMM
+  "61": INFO_COMM
+  "62": INFO_COMM
+  "63": INFO_COMM
+  "64": FINANCIAL
+  "65": FINANCIAL
+  "66": FINANCIAL
+  "68": REAL_ESTATE
+  "69": PROFESSIONAL
+  "70": PROFESSIONAL
+  "71": PROFESSIONAL
+  "72": PROFESSIONAL
+  "73": PROFESSIONAL
+  "74": PROFESSIONAL
+  "75": PROFESSIONAL
+  "77": ADMIN_SUPPORT
+  "78": ADMIN_SUPPORT
+  "79": ADMIN_SUPPORT
+  "80": ADMIN_SUPPORT
+  "81": ADMIN_SUPPORT
+  "82": ADMIN_SUPPORT
+  "85": EDUCATION
+  "86": HEALTH
+  "87": HEALTH
+  "88": HEALTH
+  "90": ARTS_RECREATION
+  "91": ARTS_RECREATION
+  "93": ARTS_RECREATION
+  "94": OTHER_SERVICES
+  "95": OTHER_SERVICES
+  "96": OTHER_SERVICES
+  "92": GAMBLING
+  "2520": ARMS
+  "6612": SPECULATIVE_TRADING
+
+# Classes that NIC cannot identify (NIC 2008 has no crypto class). They stay in the rule so another
+# source can set SECTOR_CODE, but a NIC code alone can never produce them.
+sector_codes_without_nic: [CRYPTO]
