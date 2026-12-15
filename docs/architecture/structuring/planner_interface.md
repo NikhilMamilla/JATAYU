@@ -1,6 +1,6 @@
 # Structuring planner: interface note for Sathwik
 
-Owner: Nikhil. Reader: the author of `agents/structuring/planner.py`. Status: decisions D-ST-1 to D-ST-6 are final (Tue 15 Dec 2026). The code facts in sections 2 and 11 were read on `integration` d4c09ef on Mon 14 Dec 2026 and not re-read since. Points still open are marked [Open] in section 9; section 12 has one.
+Owner: Nikhil. Reader: the author of `agents/structuring/planner.py`. Status: decisions D-ST-1 to D-ST-6 are final (Tue 15 Dec 2026). The code facts in sections 2 and 11 were read on `integration` d4c09ef on Mon 14 Dec 2026 and not re-read since. Points still open are marked [Open] in section 9; section 12 has none.
 
 > **SYNTHETIC.** Every policy number quoted here is an invented value from `config/policy/lending_policy_v1.yaml`, not any real lender's policy.
 
@@ -278,6 +278,11 @@ Section 11.1 is the contract check from the earlier version of this note; sectio
 
 ## 12. Needs Nikhil
 
-One point is open. **Open (for Sathwik):** when the grade or the capacity is inconclusive and no other failure reason applies, the REQUESTED scenario's binding is `NONE_FEASIBLE` and the reason code is in `reasons`; no EMI is invented. How this is represented in the scenario fields is settled by Sathwik after checking the contract, and the answer is recorded here.
+Nothing is left. **Answered (Sathwik, 15 Dec, checked on `contracts/proposal.py`):** when the grade or the capacity is inconclusive and no other failure reason applies, the REQUESTED scenario stays in the list with binding `NONE_FEASIBLE`, and the reason code is in `reasons`.
+
+- The contract accepts it: `ProposalScenario` has `emi_paise: Paise` (at least 0), `rate_bps` at least 0 and no validator, and the `LoanProposal` validators check only the proposal's own fields. Test: `test_t_pln_21c_contract_accepts_emi_0_and_rate_0_in_the_requested_scenario`.
+- Grade missing or INCONCLUSIVE: there is no rate, so `rate_bps` is 0 and `emi_paise` is 0.
+- Grade known, capacity INCONCLUSIVE: the rate is known, so `rate_bps` is the grade's rate and `emi_paise` is `EMI_AMORT` of the requested amount and tenure (a formula result, not a guess; 0 if that formula is INCONCLUSIVE or the amount is 0).
+- In both cases `amount_paise` and `tenure_months` are the requested ones. The scenario list is empty only for a request no `ProposalScenario` can hold (amount below 0 or tenure below 1, which `LoanApplication` already forbids); `plan_mapping.py` handles a missing REQUESTED scenario.
 
 The points of the earlier versions of this section (the reason field, the spelling of `REQUESTED`, the reason-code names, `NONE_FEASIBLE` with `MIN_TICKET`, the Policy finding, "flagged", the scenario list and where a below-smallest tenure is recorded) are answered by D-ST-1 to D-ST-5 and are removed. The [Open] items of section 9 (3, 8, 10, 12 and the open part of 7) can be settled while the planner is written, as long as the answer is recorded here.
