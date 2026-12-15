@@ -82,10 +82,12 @@
 # parsers/itr/, ingestion/child/ and ingestion/service.py are not listed: they stay with @hxlatte.
 /src/saakshya/ingestion/parsers/gst/                      @Sai-Sathwik2718 @hxlatte
 /src/saakshya/ingestion/gst_evidence.py                   @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/periods.py                        @Sai-Sathwik2718 @hxlatte
 /src/saakshya/ingestion/parsers/financials/               @Sai-Sathwik2718 @hxlatte
 /src/saakshya/ingestion/financials_evidence.py            @Sai-Sathwik2718 @hxlatte
 /tests/ingestion/parsers/test_gst_*.py                    @Sai-Sathwik2718 @hxlatte
 /tests/ingestion/test_gst_*.py                            @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_periods.py                          @Sai-Sathwik2718 @hxlatte
 /tests/ingestion/parsers/test_financials_*.py             @Sai-Sathwik2718 @hxlatte
 /tests/ingestion/test_financials_*.py                     @Sai-Sathwik2718 @hxlatte
 /src/saakshya/ingestion/parsers/kyc/                      @Rishith1705 @hxlatte
