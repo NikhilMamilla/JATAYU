@@ -296,6 +296,15 @@ def build_udyam_record(
     registration_number = udyam_number(seed)
     fields = {"name": party.display_name, "registration_number": registration_number}
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    # W3-NK-03: pan and enterprise_class (POL-UDY-001) take rows 3 and 4, so rows 1 and 2 do not move
+    more, more_ids = _field_evidence(
+        case_id,
+        doc_id,
+        sha256,
+        {"pan": party.pan, "enterprise_class": "MICRO"},
+        first_row=len(fields) + 1,
+    )
+    evidence, field_ev_ids = [*evidence, *more], {**field_ev_ids, **more_ids}
     document = Document(
         doc_id=doc_id,
         case_id=case_id,

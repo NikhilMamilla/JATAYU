@@ -176,7 +176,7 @@ Design section 4, quoted: "REQUESTED (as asked, shown even if infeasible, flagge
 
 - RECOMMENDED is `Plan.chosen`.
 - The contract type per scenario is `ProposalScenario(label, amount_paise, tenure_months, emi_paise, rate_bps, binding_constraint)` and `LoanProposal.scenarios` has `max_length=3`.
-- The handover calls the CONSERVATIVE rule "mine and has no test yet" (open question 6). D-ST-4 and D-ST-5 (section 10) fix the three scenarios, their order, their binding values and the no-structure case: the list is REQUESTED, RECOMMENDED, CONSERVATIVE in that order, never more than 3. CONSERVATIVE is the same amount at the next longer allowed tenure, else one rounding unit lower at the same tenure, else omitted. With no structure the list holds only REQUESTED. There is no flag field: a difference shows in the scenario's tenure and label.
+- The handover calls the CONSERVATIVE rule "mine and has no test yet" (open question 6). D-ST-4 and D-ST-5 (section 10) fix the three scenarios, their order, their binding values and the no-structure case: the list is REQUESTED, RECOMMENDED, CONSERVATIVE in that order, never more than 3. CONSERVATIVE is the same amount at the next longer allowed tenure, else one rounding unit lower at the same tenure, else omitted. A candidate whose amount would be below the effective minimum amount is omitted. With no structure the list holds only REQUESTED. There is no flag field: a difference shows in the scenario's tenure and label.
 
 ## 7. Property tests the planner must pass
 
@@ -241,7 +241,7 @@ Questions 1, 2, 4, 5 and 9 changed the shape of the result; they are answered by
   - REQUESTED: the requested amount and tenure evaluated exactly, shown even if infeasible.
   - RECOMMENDED: the algorithm's result.
   - Property test P9 (section 7): the CONSERVATIVE EMI is at most the RECOMMENDED EMI.
-- **D-ST-5 Scenario list.** The list is REQUESTED, RECOMMENDED, CONSERVATIVE, in that order, never more than 3. CONSERVATIVE is the same amount at the next longer allowed tenure, else one rounding unit lower at the same tenure, else omitted. With no structure the list is only REQUESTED, and REQUESTED binds `REQUESTED` when feasible. Property tests P10 (no structure implies amount 0, `sanctionable` False, binding `NONE_FEASIBLE` and a list of only REQUESTED) and P11 (order and labels); P12 covers the binding values.
+- **D-ST-5 Scenario list.** The list is REQUESTED, RECOMMENDED, CONSERVATIVE, in that order, never more than 3. CONSERVATIVE is the same amount at the next longer allowed tenure, else one rounding unit lower at the same tenure, else omitted. A candidate whose amount would be below the effective minimum amount is omitted. With no structure the list is only REQUESTED, and REQUESTED binds `REQUESTED` when feasible. Property tests P10 (no structure implies amount 0, `sanctionable` False, binding `NONE_FEASIBLE` and a list of only REQUESTED) and P11 (order and labels); P12 covers the binding values.
 - **Also decided.**
   - Effective minimum amount: `max(min_ticket_paise, rounding_unit_paise)`. A candidate whose rounded amount is below it is handled as below the minimum ticket: try the next longer allowed tenure, else `NONE_FEASIBLE` with reason `MIN_TICKET`. Property test P13: no feasible amount is ever below the effective minimum.
   - Policy writes the `NO_FEASIBLE_STRUCTURE` finding; the planner returns the reason code.
