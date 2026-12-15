@@ -26,3 +26,13 @@ def test_every_label_ev_id_resolves(built_case: tuple[CaseBundle, ScenarioLabel]
     for finding in label.expected_findings:
         label_ev_ids.update(finding.ev_ids)
     assert label_ev_ids <= available, f"label cites missing ev_ids: {label_ev_ids - available}"
+
+
+def test_b_gst_bank_mismatch_ids_resolve_to_the_return_and_a_credits() -> None:
+    from synthetic.scenarios import build_scenario_b
+
+    bundle, label = build_scenario_b(1)
+    (finding,) = [f for f in label.expected_findings if f.code == "GST_BANK_MISMATCH"]
+    kinds = {e.ev_id: e.doc_id for e in bundle.evidence}
+    assert set(finding.ev_ids) <= set(kinds)
+    assert {kinds[e].rsplit("-DOC-", 1)[1] for e in finding.ev_ids} == {"GST", "BANK-A"}
