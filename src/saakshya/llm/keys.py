@@ -2,7 +2,8 @@
 
 Owner: Saket. Allowed imports: standard library only. Status: IMPLEMENTED (Week 1).
 
-key = sha256 of the canonical JSON of (model_digest, prompt, schema, options). Any change to the
+key = sha256 of the canonical JSON of (prompt id and version, model_digest, prompt, schema,
+options). Any change to the
 model weights (digest), the exact prompt text, the output schema or a generation option gives a
 new key, so a stale answer can never be replayed for a changed question.
 """
@@ -31,9 +32,15 @@ def cache_key(
     prompt: str,
     schema: Mapping[str, object] | None,
     options: Mapping[str, str | int | bool],
+    *,
+    prompt_id: str = "",
+    prompt_version: int = 0,
 ) -> str:
-    """Return the 64-hex cache key for one request."""
+    """Return the 64-hex cache key for one request. The prompt id and version are part of the key
+    (Nikhil, 15 Dec 2026): two prompts that render to the same text never share an answer."""
     payload = {
+        "prompt_id": prompt_id,
+        "prompt_version": prompt_version,
         "model_digest": model_digest,
         "prompt": prompt,
         "schema": dict(schema) if schema is not None else None,

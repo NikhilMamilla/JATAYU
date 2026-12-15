@@ -63,6 +63,9 @@ MIN_RATE_BPS: Final = 100
 MAX_RATE_BPS: Final = 5000
 MAX_TENURE_MONTHS: Final = 360
 MAX_SCENARIOS: Final = 3
+MAX_SECTOR_MAP_ENTRIES: Final = 500
+SECTOR_FACT: Final = "SECTOR_CODE"
+NIC_PREFIX_RE: Final = re.compile(r"^[0-9]{2,5}$")
 
 _NUMERIC_OPS: Final = frozenset(
     {Operator.LTE, Operator.GTE, Operator.LT, Operator.GT, Operator.EQ, Operator.BETWEEN}
@@ -281,6 +284,45 @@ def _validate_structuring(raw: RawStructuring) -> StructuringParams:
     )
 
 
+def _validate_sector_map(
+    raw_map: dict[str, str], without_nic: list[str], rules: list[PolicyRule]
+) -> tuple[dict[str, str], tuple[str, ...]]:
+    """Check the NIC-prefix map. Every code a SECTOR_CODE rule names must be reachable: mapped from
+    some NIC prefix, or listed in `sector_codes_without_nic` (a class NIC cannot identify)."""
+    if len(raw_map) > MAX_SECTOR_MAP_ENTRIES:
+        raise PolicyInvalid(
+            E_POL_LIMIT_EXCEEDED, f"sector_map has more than {MAX_SECTOR_MAP_ENTRIES} entries"
+        )
+    for prefix, sector in raw_map.items():
+        if not NIC_PREFIX_RE.fullmatch(prefix):
+            raise PolicyInvalid(E_POL_BAD_SECTION, "sector_map keys must be 2 to 5 ASCII digits")
+        if not ENUM_RE.fullmatch(sector):
+            raise PolicyInvalid(E_POL_BAD_SECTION, f"sector_map value for {prefix} is malformed")
+    for code in without_nic:
+        if not ENUM_RE.fullmatch(code):
+            raise PolicyInvalid(E_POL_BAD_SECTION, "sector_codes_without_nic has a bad code")
+    if len(set(without_nic)) != len(without_nic):
+        raise PolicyInvalid(E_POL_BAD_SECTION, "sector_codes_without_nic has duplicates")
+    mapped = set(raw_map.values())
+    both = mapped & set(without_nic)
+    if both:
+        raise PolicyInvalid(
+            E_POL_BAD_SECTION, f"sector codes both mapped and without NIC: {sorted(both)}"
+        )
+    sector_rules = [r for r in rules if r.fact_code == SECTOR_FACT]
+    if sector_rules and not raw_map:
+        raise PolicyInvalid(E_POL_BAD_SECTION, "a SECTOR_CODE rule needs a non-empty sector_map")
+    for rule in sector_rules:
+        names = rule.threshold if isinstance(rule.threshold, tuple) else (rule.threshold,)
+        missing = sorted(str(n) for n in names if n not in mapped and n not in without_nic)
+        if missing:
+            raise PolicyInvalid(
+                E_POL_BAD_SECTION,
+                f"rule {rule.rule_id}: sector codes {missing} are not in sector_map",
+            )
+    return dict(sorted(raw_map.items())), tuple(sorted(without_nic))
+
+
 def validate_policy(raw: RawPolicyFile) -> PolicyBundle:
     """Validate a parsed file and return the hashed bundle. Raises `PolicyInvalid` on any fault."""
     if not POLICY_ID_PATTERN.fullmatch(raw.policy_id) or raw.version < 1:
@@ -301,6 +343,9 @@ def validate_policy(raw: RawPolicyFile) -> PolicyBundle:
         by_fact[rule.fact_code].append(rule)
     for fact, group in sorted(by_fact.items()):
         _check_region(fact, group)
+    sector_map, without_nic = _validate_sector_map(
+        raw.sector_map, raw.sector_codes_without_nic, rules
+    )
     draft = PolicyBundle(
         policy_id=raw.policy_id,
         version=raw.version,
@@ -309,5 +354,7 @@ def validate_policy(raw: RawPolicyFile) -> PolicyBundle:
         rules=tuple(sorted(rules, key=lambda r: r.rule_id)),
         pricing=_validate_pricing(raw.pricing),
         structuring=_validate_structuring(raw.structuring),
+        sector_map=sector_map,
+        sector_codes_without_nic=without_nic,
     )
     return draft.model_copy(update={"policy_hash": policy_hash(draft)})

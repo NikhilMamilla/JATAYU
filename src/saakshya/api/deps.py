@@ -34,6 +34,7 @@ from saakshya.api.schemas import (
     DecisionKind,
     DecisionRequestBody,
     DecisionView,
+    EvidenceView,
     ObjectionView,
     ReviewPacket,
     Role,
@@ -231,6 +232,11 @@ class Services(Protocol):
         """Why a known case has no review packet (R-RS-04, agreed Tue 8 Dec): `["RUN"]` when it has no run yet,
         otherwise the parts its current run lacks, in this order: `LOAN_PROPOSAL`, `CAM_VERSION`. Empty when the
         packet exists or the case is unknown. A read only: it decides nothing."""
+        ...
+
+    def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
+        """One evidence row of `case_id` (W3-RS-02, ruled by Nikhil Tue 15 Dec). `None` when the id is unknown
+        OR belongs to another case: an evidence id is never readable across cases. A read only."""
         ...
 
     # Writes audit themselves, in the same transaction as the change (the store does; the dev stand-in mimics it).

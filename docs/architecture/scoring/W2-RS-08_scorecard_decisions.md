@@ -55,6 +55,8 @@ depends on which one.
 agent grades B INCONCLUSIVE (no KYC, Udyam, bureau or application), which still blocks; the cap itself is proven on A's
 documents with an injected, labelled fraud finding (test T-CR-14).
 
+*Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
+
 ## Record
 After the Wednesday decision: one line each in the requests table (section 7 of BOARD.md) and an entry in
 `docs/architecture/DECISIONS_LOG.md` (Nikhil's file; written by him or with his OK).

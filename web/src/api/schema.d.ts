@@ -153,6 +153,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/evidence/{ev_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evidence
+         * @description One evidence row of this case (W3-RS-02; ruled by Nikhil, Tue 15 Dec): same authorisation as the case
+         *     read. An unknown case, an unknown id and an id that belongs to another case are the same 404, so no
+         *     response tells one case's evidence from another's.
+         */
+        get: operations["get_evidence_api_v1_cases__case_id__evidence__ev_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/objections/{objection_id}/answer": {
         parameters: {
             query?: never;
@@ -647,7 +669,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
+            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-LLM-008" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
             /** Details */
             details?: {
                 [key: string]: string;
@@ -665,6 +687,40 @@ export interface components {
          */
         ErrorEnvelope: {
             error: components["schemas"]["ErrorBody"];
+        };
+        /**
+         * EvidenceView
+         * @description One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the
+         *     physical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is
+         *     document text: at most the cited line, typed untrusted, rendered as plain text.
+         */
+        EvidenceView: {
+            /** Case Id */
+            case_id: string;
+            /** Confidence Pct */
+            confidence_pct?: number | null;
+            /** Created Run No */
+            created_run_no: number;
+            /** Doc Id */
+            doc_id: string;
+            /** Ev Id */
+            ev_id: string;
+            /** Extraction Source */
+            extraction_source: string;
+            /**
+             * Kind
+             * @description T transaction, R table row, F field, P page, S scan signal
+             * @enum {string}
+             */
+            kind: "T" | "R" | "F" | "P" | "S";
+            /** Page */
+            page: number;
+            /** Row */
+            row: number;
+            /** Synthetic */
+            synthetic: boolean;
+            /** Text Excerpt */
+            text_excerpt: string;
         };
         /** FinalisedView */
         FinalisedView: {
@@ -1582,6 +1638,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DecisionView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_evidence_api_v1_cases__case_id__evidence__ev_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                ev_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceView"];
                 };
             };
             /** @description Unauthorized */

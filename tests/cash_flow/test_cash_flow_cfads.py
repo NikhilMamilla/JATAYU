@@ -73,8 +73,17 @@ def test_t_cfa_23_golden_values_evidence_per_code_and_equal_to_dscr(
 
 @pytest.mark.parametrize("scenario", ["B_circular", "B_circular_single_account"])
 def test_t_cfa_24_no_financial_statements_gives_no_financials_on_dscr_fy(
-    conn: sqlite3.Connection, scenario: str
+    conn: sqlite3.Connection, scenario: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    # generator 0.6.0: B carries financial statements, so the absence case is B with them taken out
+    real = _BUILDERS[scenario]
+
+    def without_statements(seed: int) -> object:
+        bundle, label = real(seed)
+        bundle.financial_statements = []
+        return bundle, label
+
+    monkeypatch.setitem(_BUILDERS, scenario, without_statements)
     out = agent.run(*scenario_context(conn, FakeClock(), scenario))
     fy = _fy(out.metrics)
     for code in CODES:

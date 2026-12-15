@@ -249,3 +249,13 @@ same PR (architecture.md 142). The contract snapshot tests are now blocking: the
 PR #45 (0.2.5: CCR-005 request 5a, `E-SYS-003`, `E-API-009`, `policy_hash` docstring) and PR #50
 (0.2.6: `AuditAction.RECORD_REPLACED`, objection code `CHK_CAM_INSUFFICIENT_EVIDENCE`,
 `CaseReader` docstring) and in `DECISIONS_LOG.md` entries 40 to 43.
+
+## v1.2.0 (Tue 15 Dec 2026: R-SK-05)
+
+`CONTRACT_VERSION = "1.2.0"`. One additive change, approved by Nikhil: `ERROR_CATALOGUE` gains
+`E-LLM-008` (`llm.prompt_invalid`, HTTP 500, not retryable): a prompt template or its variables are
+not valid. Any detail text that goes with it comes from a fixed word set, never prompt text or case
+data. Like the other `E-LLM-*` codes it is not raised over HTTP; `api/errors.py` mirrors it
+(T-API-29), and the OpenAPI snapshot, `web/src/api/schema.d.ts` and `web/src/errors.ts` list it. No
+model shape changes, so no snapshot under `tests/contracts/snapshots/` changes. `llm/error_codes.py`
+does not name it yet (Saket's file).

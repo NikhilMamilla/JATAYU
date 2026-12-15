@@ -17,8 +17,12 @@ def test_t_stub_01_agent_stub_is_marked_and_has_run(name: str) -> None:
     assert callable(module.run)
 
 
-def test_t_stub_01_structuring_factory_returns_a_callable_for_a_bundle() -> None:
+def test_t_stub_01_structuring_factory_returns_a_callable_for_a_bundle_and_a_planner() -> None:
+    from tests.structuring.fake_planner import FakePlanner
+
     from saakshya.agents.structuring.agent import make_run
+    from saakshya.agents.structuring.planner_port import Plan
     from saakshya.orchestrator import policy_wiring
 
-    assert callable(make_run(policy_wiring.load_active_bundle()))
+    planner = FakePlanner(Plan(chosen=None, scenarios=(), reasons=("MIN_TICKET",)))
+    assert callable(make_run(policy_wiring.load_active_bundle(), planner))

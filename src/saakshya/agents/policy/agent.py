@@ -173,7 +173,7 @@ def make_run(bundle: PolicyBundle) -> AgentFn:
                 facts, ev_ids = build_proposal_facts(ctx.case)
             else:
                 facts, ev_ids = build_pre_structuring_facts(
-                    ctx.case, inp.case_id, inp.run_no, started.date()
+                    ctx.case, inp.case_id, inp.run_no, started.date(), bundle.sector_map
                 )
             results = evaluate(bundle, facts, ev_ids, stage)
             ctx.out.write_policy_results(to_contract_results(results))

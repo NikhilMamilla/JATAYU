@@ -47,5 +47,57 @@ services:
     ports:
       - "127.0.0.1:5173:5173"
 
+  # Local LLM server, CPU only (W3-SK-04). NOT started by `docker compose up`, by `make check` or by
+  # CI: it sits behind the `llm` profile. Start it with:
+  #   docker compose -f docker/docker-compose.yml --profile llm up -d ollama
+  # No port is published and the network is internal, so nothing outside Docker can reach it and it
+  # cannot reach the internet. A client container joins `llm_internal` and calls http://ollama:11434.
+  # The image is pinned by digest (the multi-arch index digest, read from the registry on 15 Dec
+  # 2026 with `docker buildx imagetools inspect ollama/ollama:0.40.19`). No model weights are
+  # committed: models live in the named volume below and are pulled by hand (see ollama-pull).
+  # The GPU variant is docker-compose.gpu.yml and uses the same digest.
+  ollama:
+    profiles: ["llm"]
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    volumes:
+      - ollama_models_cpu:/root/.ollama
+    networks:
+      - llm_internal
+    environment:
+      OLLAMA_KEEP_ALIVE: "30m"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  # One-off model download. It has internet access but no server role and publishes nothing; it
+  # writes into the same named volume. Run by hand, with the model name you chose (profile llm-pull):
+  #   OLLAMA_MODEL=<name> docker compose -f docker/docker-compose.yml --profile llm-pull run ollama-pull
+  # Record the model name and its digest in docs/architecture/llm/model_registry.md.
+  ollama-pull:
+    profiles: ["llm-pull"]
+    image: ollama/ollama:0.40.19@sha256:7e8c7ba387b11b09dcce1eff1118b1ab433564ed263434a7730c209f2ee346f4
+    volumes:
+      - ollama_models_cpu:/root/.ollama
+    environment:
+      # Empty on purpose: a `:?` "required" variable would break EVERY compose command (make check,
+      # CI) even with the profile off. The script below refuses an empty name instead.
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        test -n "$$OLLAMA_MODEL" || { echo "set OLLAMA_MODEL to the model to pull" >&2; exit 2; }
+        ollama serve >/dev/null 2>&1 &
+        for i in $$(seq 1 30); do ollama list >/dev/null 2>&1 && break; sleep 1; done
+        ollama pull "$$OLLAMA_MODEL" && ollama list
+
+networks:
+  llm_internal:
+    internal: true
+
 volumes:
+  ollama_models_cpu:
   web_node_modules:

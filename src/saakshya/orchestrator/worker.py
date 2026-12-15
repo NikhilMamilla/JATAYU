@@ -44,7 +44,7 @@ import time
 import structlog
 
 from saakshya.contracts.ids import JobId
-from saakshya.contracts.ports import Clock
+from saakshya.contracts.ports import Clock, IngestionPort
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.orchestrator import graph
 from saakshya.store import db, jobs, lifecycle
@@ -97,6 +97,7 @@ def run_one_job(
     heartbeat_interval_s: float = DEFAULT_HEARTBEAT_INTERVAL_S,
     heartbeat_max_total_s: float = DEFAULT_HEARTBEAT_MAX_TOTAL_S,
     policy_bundle: PolicyBundle | None = None,
+    ingest: IngestionPort | None = None,
 ) -> bool:
     """Claim and run the oldest claimable job. Returns `False` if nothing was claimable, or if
     the heartbeat thread lost ownership of the job while the graph was running. The JOB's own
@@ -111,6 +112,9 @@ def run_one_job(
 
     `policy_bundle` is the one bundle `policy_wiring.load_active_bundle()` returned at worker
     start (it raises before any job is claimed if the policy file is invalid).
+
+    `ingest` is the ingestion port handed to the Intake node only (`graph.run_once`); `None` (the
+    default) leaves Intake without one, as before.
 
     `heartbeat_database`, when given, is the same database path `conn` was opened against
     (`:memory:` cannot be shared this way — a second `:memory:` connection is a separate, empty
@@ -157,6 +161,7 @@ def run_one_job(
                 correlation_id=correlation_id,
                 agents_timeout_s=agents_timeout_s,
                 policy_bundle=policy_bundle,
+                ingest=ingest,
             )
         except lifecycle.StaleRunError:
             if lost_ownership.is_set():
