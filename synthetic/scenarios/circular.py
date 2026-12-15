@@ -277,6 +277,16 @@ def build_scenario_b(
             ExpectedFinding(
                 code="CIRCULAR_TRADING", min_severity="HIGH", ev_ids=tuple(cited_ev_ids)
             ),
+            # the plant's arithmetic: GST 23,600,000 vs A's credits 29,002,022 (1863 bp above, outside
+            # the 1000 bp tolerance, so MEDIUM); the cycle sits on those same credits, so HIGH
+            ExpectedFinding(
+                code="GST_BANK_MISMATCH",
+                min_severity="HIGH",
+                ev_ids=(
+                    *gst.model.field_ev_ids.values(),
+                    *(t.ev_id for t in stmt_a.statement.transactions if t.direction == "CR"),
+                ),
+            ),
         )
     else:
         cited_ev_ids = [a_debit_ev_id, a_credit_ev_id]
