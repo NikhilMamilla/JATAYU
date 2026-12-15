@@ -20,6 +20,7 @@ import secrets
 import threading
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from typing import Literal
 
 from saakshya.api.auth import PasswordHasher
 from saakshya.api.deps import (
@@ -46,6 +47,7 @@ from saakshya.api.schemas import (
     DecisionKind,
     DecisionRequestBody,
     DecisionView,
+    EvidenceView,
     FindingView,
     LoanProposalView,
     MetricView,
@@ -60,6 +62,7 @@ from saakshya.api.schemas import (
     Severity,
     StatusChange,
 )
+from saakshya.contracts.ids import parse_ev_id
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
@@ -67,10 +70,30 @@ DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("admin1", Role.ADMIN),
 )
 _GENESIS_HASH = "0" * 64
+DEV_EVIDENCE_EXCERPT = "DEV ONLY demo evidence: no document is stored in dev mode."
 
 
 def _h(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
+
+
+def _cited_ids(packet: _Packet) -> set[str]:
+    """Every evidence id the packet cites (CAM sentences, objections, policy results, metrics, findings)."""
+    lists: list[list[str]] = [s.ev_ids for s in packet.cam.sentences]
+    lists += [o.ev_ids for o in packet.objections]
+    lists += [p.ev_ids for p in packet.policy_results]
+    lists += [m.ev_ids for m in packet.metrics]
+    lists += [f.ev_ids for f in packet.findings]
+    return {ev_id for ids in lists for ev_id in ids}
+
+
+_EV_KINDS: dict[str, Literal["T", "R", "F", "P", "S"]] = {
+    "T": "T",
+    "R": "R",
+    "F": "F",
+    "P": "P",
+    "S": "S",
+}
 
 
 @dataclass
@@ -271,6 +294,28 @@ class DevServices:
             if case.run_no is None:
                 return ["RUN"]
             return ["LOAN_PROPOSAL", "CAM_VERSION"]
+
+    def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
+        """DEV ONLY stand-in: no document is stored in dev mode. An id cited somewhere in this case's packet is
+        answered with its parts (kind, page, row) and a fixed DEV ONLY excerpt; any other id, including one cited
+        by another demo case, is unknown (`None`), as in the store."""
+        with self._lock:
+            case = self.cases.get(case_id)
+            if case is None or case.packet is None or ev_id not in _cited_ids(case.packet):
+                return None
+            parts = parse_ev_id(ev_id)
+            return EvidenceView(
+                ev_id=ev_id,
+                case_id=case_id,
+                doc_id=f"{case_id}-DOC-DEMO",
+                page=parts.page,
+                row=parts.row,
+                kind=_EV_KINDS[parts.kind],
+                extraction_source="pdf_text",
+                text_excerpt=DEV_EVIDENCE_EXCERPT,
+                created_run_no=case.run_no or 1,
+                synthetic=True,
+            )
 
     def create_case(
         self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str

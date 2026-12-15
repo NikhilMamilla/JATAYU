@@ -11,6 +11,7 @@ import type {
   CaseStatus,
   DecisionRequestBody,
   DecisionView,
+  EvidenceView,
   HealthResponse,
   ObjectionView,
   ReviewPacket,
@@ -152,6 +153,11 @@ export class ApiClient {
 
   getReview(caseId: string): Promise<ReviewPacket> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
+  }
+
+  /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
+  getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
   }
 
   answerObjection(
