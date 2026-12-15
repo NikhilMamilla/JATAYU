@@ -90,7 +90,9 @@ class FakeContexts:
     def __init__(self, by_doc: dict[str, StatementContext | None]) -> None:
         self.by_doc = by_doc
 
-    def context_for(self, document: Document) -> StatementContext | None:
+    def context_for(
+        self, document: Document, account_masked: str | None
+    ) -> StatementContext | None:
         return self.by_doc.get(document.doc_id)
 
 
