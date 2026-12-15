@@ -7,10 +7,14 @@ Owner: Nikhil. Allowed imports: contracts, stdlib only.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import uuid
 from datetime import datetime
 from typing import Literal
+
+from pydantic import BaseModel
 
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.parsed import (
@@ -56,8 +60,55 @@ def _insert(
 def _list(
     conn: sqlite3.Connection, case_id: CaseId, run_no: int, doc_type: ParsedDocType
 ) -> list[str]:
+    """Every row of this case, run and document type, in insertion order, whether it was written with a
+    content hash (the ingestion writer) or without (fixtures, rows from before migration 0006).
+
+    A case can hold several returns, statements or packs of one type (several GST returns, several KYC
+    packs), so no row is ever hidden. Known limit, written plainly (Nikhil's ruling, Tue 15 Dec; design note
+    MIGRATION_0006_NOTE.md, section 5, item 1): a changed re-parse of the same document leaves two rows and
+    both are read, because first write wins and a corrected parse needs a new case, not a replaced row."""
     return fetch_payloads(
-        conn, "parsed_docs", where={"case_id": case_id, "run_no": run_no, "doc_type": doc_type}
+        conn,
+        "parsed_docs",
+        where={"case_id": case_id, "run_no": run_no, "doc_type": doc_type},
+        order_by="rowid",
+    )
+
+
+_DOC_TYPE_OF: dict[type[BaseModel], ParsedDocType] = {
+    GstReturn: "GST_RETURN",
+    ItrReturn: "ITR",
+    FinancialStatements: "FINANCIAL_STATEMENTS",
+    KycPack: "KYC",
+    UdyamRecord: "UDYAM",
+    BureauReport: "BUREAU_REPORT",
+    LoanApplication: "LOAN_APPLICATION",
+}
+
+
+def insert_hashed(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int, doc: BaseModel, *, at: datetime
+) -> bool:
+    """The ingestion writer's insert, idempotent on `(case_id, run_no, doc_type, payload_sha256)`: the same
+    parsed document twice in one run is one row; the same one in another run is its own row; a changed
+    re-parse adds a row (first write is never replaced). Returns True if a row was inserted."""
+    doc_type = _DOC_TYPE_OF[type(doc)]
+    canonical = json.dumps(doc.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    digest = hashlib.sha256(canonical.encode()).hexdigest()
+    parsed_id = "PRS-" + hashlib.sha256(f"{run_no}:{doc_type}:{digest}".encode()).hexdigest()[:32]
+    return insert_blob(
+        conn,
+        "parsed_docs",
+        "parsed_id",
+        parsed_id,
+        extra_columns={
+            "case_id": case_id,
+            "run_no": run_no,
+            "doc_type": doc_type,
+            "payload_sha256": digest,
+        },
+        payload_json=doc.model_dump_json(),
+        created_at=at.isoformat(),
     )
 
 

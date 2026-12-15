@@ -73,14 +73,14 @@ def test_t_sto_llm_01_0005_applies_on_top_of_an_existing_version_4_database(tmp_
     conn.close()
 
     reopened = connect(path)
-    assert migrate(reopened) == 5
+    assert migrate(reopened) == 6
     assert reopened.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before  # untouched
     assert reopened.execute("SELECT case_id FROM cases").fetchone()["case_id"] == case_id
     tables = {
         r["name"] for r in reopened.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
     assert {"llm_cache", "llm_calls"} <= tables
-    assert migrate(reopened) == 5  # idempotent
+    assert migrate(reopened) == 6  # idempotent
     reopened.close()
 
 
