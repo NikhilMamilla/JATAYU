@@ -333,3 +333,22 @@ def test_t_str_39_the_agent_never_reads_the_llm_and_is_deterministic(
 def test_t_str_40_the_planner_is_a_required_argument() -> None:
     with pytest.raises(TypeError):
         structuring_agent.make_run(_bundle())  # type: ignore[call-arg]
+
+
+def test_t_str_41_a_proposal_write_that_raises_is_inconclusive_and_the_pro_forma_stays(
+    conn: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each store write is its own transaction (agent_writer.py), so the DSCR_PROFORMA metric written
+    before the proposal survives a failing proposal write. The agent does not raise: the run goes on,
+    INCONCLUSIVE, with no proposal in the store, so nothing exists that an officer could approve."""
+    ctx, inp = _setup(conn)
+
+    def boom(_proposal: object) -> None:
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(ctx.out, "write_proposal", boom)
+    out = _run(ctx, inp, FakePlanner(_chosen_plan()))
+    assert out.status is AgentStatus.INCONCLUSIVE
+    assert len(out.errors) == 1 and out.errors[0].code == "STRUCTURING_FAILED"
+    assert _the_proforma(ctx).status is MetricStatus.OK  # the metric stays
+    assert ctx.case.proposals() == ()

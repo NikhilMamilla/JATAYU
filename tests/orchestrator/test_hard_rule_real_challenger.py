@@ -19,11 +19,19 @@ import sqlite3
 import pytest
 from synthetic.generator.cli import _BUILDERS
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
+from tests.orchestrator.scripted import scripted
 from tests.policy.test_policy_agent import _bundle
 from tests.store.test_decisions import _proposal
 
 from saakshya.contracts.decision import DecisionRequest
-from saakshya.contracts.enums import BlockerClass, CaseStatus, DecisionKind, ObjectionStatus, Role
+from saakshya.contracts.enums import (
+    AgentName,
+    BlockerClass,
+    CaseStatus,
+    DecisionKind,
+    ObjectionStatus,
+    Role,
+)
 from saakshya.orchestrator import graph
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
@@ -47,6 +55,9 @@ def _scenario_b(conn: sqlite3.Connection, clock: FakeClock) -> str:
         run_id=f"RUN-{case_id}-0001",
         correlation_id="corr-1",
         policy_bundle=_bundle(),
+        # The proposal below is hand-built, so Structuring is a scripted no-op: the real one would
+        # store a second proposal for the same run (step 8).
+        agents={AgentName.STRUCTURING: scripted(AgentName.STRUCTURING, [])},
     )
     assert state.status == CaseStatus.AWAITING_APPROVAL and state.errors == ()
     with db.transaction(conn):
