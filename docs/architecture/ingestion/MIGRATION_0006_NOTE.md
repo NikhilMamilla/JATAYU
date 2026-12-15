@@ -1,7 +1,7 @@
-# Migration 0005 design note (W3 Row 2, R-HK-01, R-HK-10, R-HK-11)
+# Migration 0006 design note (W3 Row 2, R-HK-01, R-HK-10, R-HK-11)
 
-Owner: Hansika. Written Tue 15 Dec 2026 against `integration` at `45de7c4`. For Nikhil's approval by Thu 17 Dec 12:00;
-no migration is written before that. Everything below was read from `0001_init.sql`, `0003_scope_evidence_keys_by_case.sql`,
+Owner: Hansika. Written Tue 15 Dec 2026 against `integration` at `45de7c4`; approved by Nikhil on Tue 15 Dec with the answers
+in section 5. The number is 0006: 0005 is taken (Saket's `llm_cache` and `llm_calls`, #218). Everything below was read from `0001_init.sql`, `0003_scope_evidence_keys_by_case.sql`,
 `store/repos/*`, `store/lifecycle.py`, `contracts/ports.py` and `ingestion/upload/ports.py`. Status of every item: PLANNED.
 
 ## 1. What the three ports write today and where it would land
@@ -77,7 +77,7 @@ CREATE TABLE document_checkpoints (
 This is also the read the service needs to skip finished documents (R-HK-06 b). It needs no contract change: the service gets
 an optional read callable of its own (not a contract port).
 
-### 2.4 `parsed_docs` (changed, additive): a gap I found, needs Nikhil's decision
+### 2.4 `parsed_docs` (changed, additive): a gap I found; decided in section 5, item 1
 `parsed_docs.parsed_id` is a random uuid and `insert_*` always inserts, so writing the same parsed document twice adds a row.
 The port says "idempotent upsert, key `(case_id, doc_ev_id or doc_id, run_no)`", but `GstReturn`, `ItrReturn`,
 `FinancialStatements` and `KycPack` carry **no `case_id`, no `doc_id` and no `doc_ev_id`** (only `UdyamRecord`, `BureauReport`
@@ -90,11 +90,10 @@ and `LoanApplication` carry `case_id` and `doc_id`). So the key in the port's do
 - No parser writes these yet (W3-SW-01 and W3-RS-07 build them), so this is STUB until then; the bank statement path does not
   depend on it. I recommend the proposed option now and the CCR when the parsers land.
 
-### 2.5 `bank_statements` and `evidence`: no schema change, one behaviour to confirm
+### 2.5 `bank_statements` and `evidence`: no schema change; first write wins (section 5, item 2)
 Both are `INSERT OR IGNORE`: the first write wins. A re-run after a parser fix would silently keep the old row. For replay
 (same bytes, same parser) that is exactly right. I propose the adapter keeps it that way and does **not** replace; a changed
-re-parse of the same document within a run is then visible as "no change", which the end-to-end test pins. Confirm or tell me to
-replace with a `RECORD_REPLACED` audit event like the agent writes.
+re-parse of the same document within a run is then visible as "no change", which the end-to-end test pins. Decided: confirmed.
 
 ### 2.6 Upload side (clears R-HK-10 and R-HK-11): two more tables
 ```sql
@@ -140,12 +139,30 @@ the rows and the checkpoint leaves rows without a checkpoint; the next run re-pa
 values). No audit event is written by ingestion rows, so a replay writes zero audit events (only `register_document` audits, and
 it is idempotent on `(case_id, sha256)`).
 
-## 5. Questions for Nikhil (answers needed to start the migration)
-1. 2.4: the content-hash key now, or a CCR for `doc_id` on the four models?
-2. 2.5: first write wins (my proposal) or replace with `RECORD_REPLACED`?
-3. 2.6: chunk BLOBs in SQLite (my proposal) or chunk files?
-4. 3: may the wiring live in `orchestrator/ingestion_wiring.py`, and may I add `store/ingestion_writer.py` and
-   `store/original_files.py` (new files, Tier 1)?
-5. Seeded cases A, B, C have parsed rows but no original PDFs: the real Intake path would report every document as unreadable
-   (`E-ING-003`, original missing). My plan for Row 3 g is to render their statements with the existing renderer into the file
-   store at seed time (my estimate 0.25 day extra); the alternative is to skip real ingestion for seeded cases.
+## 5. Decisions (Nikhil, Tue 15 Dec 2026) and what each pins
+
+1. **`parsed_docs`: the content-hash key now, a CCR for `doc_id` later.** Pinned by tests: the same payload twice in one
+   run is one row; the same payload in another run is a second row (a run has its own rows); a re-parse with different values
+   leaves two rows. **How a reader picks one row when a re-parse leaves two: the latest per case, run and document type**
+   (latest = newest `created_at`, ties by `rowid`), applied only to rows the writer wrote (`payload_sha256 IS NOT NULL`), so
+   seeded fixtures, which are written without it, are read exactly as before.
+   *Limit, written plainly:* with no document id on `GstReturn`, `ItrReturn`, `FinancialStatements` and `KycPack`, the store
+   cannot tell "a re-parse of one document" from "another document of the same type". The rule therefore collapses legitimate
+   siblings (twelve monthly GST returns, several KYC packs) to one row. It is only right today because no parser writes these
+   types yet. **The CCR (a `doc_id` on those four models) must land before W3-SW-01 or W3-RS-07 writes more than one row of a
+   type per case and run.**
+2. **First write wins: `INSERT OR IGNORE`, no replace, no `RECORD_REPLACED`.** Pinned by a test: writing a different
+   statement under an existing `(case_id, statement_id)` leaves the first in place. *Limit:* a parser fix does not update an
+   existing case's evidence or statements; a corrected parse needs a new run only for the tables keyed by run (profiles,
+   scan signals, checkpoints, parsed rows), and a new case for evidence and statements.
+3. **Upload chunks are BLOBs in SQLite.** Pinned by tests (with the upload adapter in the wiring PR): chunks are deleted when
+   the file is assembled; nothing is logged; the expiry sweep removes the chunks of an expired session.
+4. **Placement.** `store/ingestion_writer.py` (this PR, with migration 0006) and `orchestrator/ingestion_wiring.py` (the
+   wiring PR). `import-linter` stays green. The `api/app.py` change is a request to Rishith when 3f starts; 3f may slip to
+   Mon 21 Dec.
+5. **Seeded scenarios A, B and C stay as test fixtures and DEV ONLY demo data, and skip real ingestion.** Real end-to-end
+   tests render PDFs with the existing renderers and run them through upload and `ctx.ingest` on a fresh case. A seeded and an
+   uploaded statement for the same account are never in one case. `StatementContextTable` is marked STUB in code and docs.
+   (This closes R-HK-12.)
+
+The earlier questions in this note are answered by the list above; their text is kept in the git history.
