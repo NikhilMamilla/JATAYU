@@ -108,6 +108,8 @@ class RawPolicyFile(_Strict):
     rules: list[RawRule]
     pricing: dict[StrictStr, StrictInt]
     structuring: RawStructuring
+    sector_map: dict[StrictStr, StrictStr] = Field(default_factory=dict)
+    sector_codes_without_nic: list[StrictStr] = Field(default_factory=list)
 
 
 class PolicyRule(_Strict):
@@ -146,6 +148,8 @@ class PolicyBundle(_Strict):
     rules: tuple[PolicyRule, ...]
     pricing: dict[str, int]
     structuring: StructuringParams
+    sector_map: dict[str, str] = Field(default_factory=dict)
+    sector_codes_without_nic: tuple[str, ...] = ()
 
 
 class PolicyResult(_Strict):
