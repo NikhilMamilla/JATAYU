@@ -356,3 +356,56 @@ def test_upl_57_a_verified_session_whose_document_has_gone_cannot_be_finalised_a
     with pytest.raises(UploadError) as caught:
         rig.finalise(session_id)
     assert caught.value.code == "E-UPL-001"
+
+
+# -- every chunk is verified against the hash recorded when it arrived (W3, Nikhil's follow-up 2) ----------------
+def _rejected_with(rig: Rig, session_id: str, code: str) -> None:
+    with pytest.raises(UploadError) as raised:
+        rig.finalise(session_id)
+    assert raised.value.code == code
+    assert rig.sessions.sessions[session_id].session.state == "REJECTED"
+    assert (
+        rig.originals.files == {} and rig.directory.registered == []
+    )  # nothing stored, nothing registered
+    assert not any(k[0] == session_id for k in rig.sessions.chunks)  # the chunk bytes are dropped
+    assert [(r.action, r.error_code) for r in rig.audit.records] == [
+        (AuditAction.DOCUMENT_REJECTED, code)
+    ]
+
+
+def test_upl_58_a_chunk_replaced_after_it_was_accepted_is_refused_and_nothing_is_stored() -> None:
+    rig = Rig()
+    session_id = rig.open(PDF)
+    rig.send(session_id, PDF)
+    original = rig.sessions.chunks[(session_id, 0)]
+    rig.sessions.chunks[(session_id, 0)] = bytes(len(original))  # same length, other bytes
+    _rejected_with(rig, session_id, "E-UPL-006")
+
+
+def test_upl_59_a_chunk_row_that_went_missing_is_refused_not_read_as_empty() -> None:
+    rig = Rig()
+    session_id = rig.open(PDF)
+    rig.send(session_id, PDF)
+    del rig.sessions.chunks[(session_id, 1)]  # the session still says chunk 1 arrived
+    _rejected_with(rig, session_id, "E-UPL-006")
+
+
+def test_upl_60_the_per_chunk_check_catches_what_the_whole_file_hash_would_pass() -> None:
+    """The declared whole-file hash is the hash of the file AFTER the swap, so size and whole-file hash both
+    match. Only the check of each chunk against the hash recorded when it arrived can refuse it."""
+    rig = Rig()
+    chunk = rig.chunk
+    swapped_piece = bytes(len(PDF[:chunk]))
+    swapped = swapped_piece + PDF[chunk:]
+    session_id = rig.open(swapped)  # declares sha(swapped) and len(swapped)
+    rig.send(session_id, PDF)  # but the client sent the real chunks and recorded their hashes
+    rig.sessions.chunks[(session_id, 0)] = (
+        swapped_piece  # storage now holds the swapped first chunk
+    )
+    _rejected_with(rig, session_id, "E-UPL-006")
+
+
+def test_upl_61_intact_chunks_still_pass_and_register() -> None:
+    rig = Rig()
+    _session_id, done = rig.upload(PDF)
+    assert done.session.state == "VERIFIED"

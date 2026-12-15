@@ -34,6 +34,7 @@ Nothing else in `contracts/` changes: no model, no field, no enum, no error code
 ## Who else is affected
 - **Contracts (Nikhil):** `codes.py` (two strings), docstring, `CONTRACT_VERSION` 1.0.0 to 1.1.0 (an additive change to a frozen registry), tag `contracts-v1.1` after the PR merges. Re-freeze checklist (`docs/contracts/FREEZE_CHECKLIST.md`): step 3, regenerate snapshots and expect zero diffs (the registry is not part of any JSON schema; I will run it and show the empty `git diff`); step 6, announce the new version and tag; step 7, owners re-sync once. The snapshot job is already blocking, so a surprise diff fails CI.
 - **Sathwik:** `kernel/finance` formulas, `agents/cash_flow` writes the two metrics (A9: exactly one FY row each), tests on A, B and C (B has no financials, so both INCONCLUSIVE `NO_FINANCIALS`). About 0.25 day (W2-SW-13, added to capacity when this is accepted: his three-week buffer is already about -0.25).
+  - *Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
 - **Saket:** Policy and CAM read neither today. Structuring (Nikhil, W3-NK-01) reads both. `CLAIM_DSCR` is unchanged.
 - **Rishith:** the scorecard reads `DSCR` only; `SCORECARD_V1_HASH` is unaffected. No policy-bundle hash change.
 - **Docs:** `ccr/CCR-003` section 5 table gains two rows (CCR-003 stays as written; this CCR is the record), `cashflow_design.md` and `finance_design.md` metric tables, `R-SK-02_metric_handover.md` section 1.

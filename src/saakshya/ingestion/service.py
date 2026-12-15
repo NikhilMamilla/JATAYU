@@ -75,8 +75,12 @@ class StatementContext:
 
 
 class StatementContextProvider(Protocol):
-    def context_for(self, document: Document) -> StatementContext | None:
-        """None if the slot did not say who holds the account: the document then fails closed."""
+    def context_for(
+        self, document: Document, account_masked: str | None
+    ) -> StatementContext | None:
+        """`account_masked` is the account number the statement itself prints (always masked), or None
+        if it printed none. None back means nobody said who holds the account: the document then
+        fails closed."""
         ...
 
 
@@ -244,7 +248,7 @@ class IngestionService:
             return self._finish(
                 writer, _failed(document, run_no, "FAILED", report.parse.failure_code)
             )
-        context = self._contexts.context_for(document)
+        context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
             return self._finish(writer, _failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
         statement = report.parse.statement

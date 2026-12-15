@@ -1,4 +1,4 @@
-"""Case list, detail, review packet, case creation and run start. Owner: Rishith.
+"""Case list, detail, review packet, evidence read, case creation and run start. Owner: Rishith.
 
 Thin router: reads go to `Services` read methods, writes go to `Services` (Nikhil's lifecycle functions in
 Week 2). Writes require an Idempotency-Key; a repeat with the same body returns the original result.
@@ -24,6 +24,7 @@ from saakshya.api.schemas import (
     CaseListResponse,
     CaseStatus,
     CreateCaseRequest,
+    EvidenceView,
     ReviewPacket,
     RunStarted,
 )
@@ -86,6 +87,23 @@ def get_review_packet(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesD
     if missing:
         details["missing"] = ",".join(missing)
     raise ApiError("E-API-008", details)
+
+
+EvidenceIdPath = Annotated[str, Path(pattern=r"^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$")]
+"""ASCII digits only (`[0-9]`, not `\\d`): a look-alike digit is a validation error, not a lookup."""
+
+
+@router.get("/{case_id}/evidence/{ev_id}", response_model=EvidenceView, responses=_ERRORS)
+def get_evidence(
+    case_id: CaseIdPath, ev_id: EvidenceIdPath, user: AnyRoleDep, services: ServicesDep
+) -> EvidenceView:
+    """One evidence row of this case (W3-RS-02; ruled by Nikhil, Tue 15 Dec): same authorisation as the case
+    read. An unknown case, an unknown id and an id that belongs to another case are the same 404, so no
+    response tells one case's evidence from another's."""
+    evidence = services.get_evidence(case_id, ev_id)
+    if evidence is None:
+        raise ApiError("E-API-005")
+    return evidence
 
 
 @router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)

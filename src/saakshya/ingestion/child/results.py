@@ -151,3 +151,220 @@ class BankIngestReport(_Report):
         if (self.parse is not None) != self.check.ok:
             raise ValueError("the parse is present exactly when the file check passed")
         return self
+
+
+# ------------------------------------------------------------- GSTR-3B (Sathwik, W3-SW-01)
+
+GstField = Literal[
+    "period",
+    "filing_frequency",
+    "filing_status",
+    "filed_on",
+    "taxable_outward_paise",
+    "zero_rated_paise",
+    "nil_exempt_paise",
+    "non_gst_paise",
+    "igst_paise",
+    "cgst_paise",
+    "sgst_paise",
+    "cess_paise",
+]
+"""`GstReturn` fields the G1 parser reads, each a valid `field_ev_ids` key."""
+
+_TaxPaise = Annotated[int, Field(strict=True, ge=0, le=_MAX_PAISE)]
+"""A return amount: never negative (a sign marker is refused by the parser)."""
+
+
+class GstPositionReport(_Report):
+    """Where a field was read: its page and 1-based ordinal among the fields read on that page."""
+
+    field: GstField
+    page: Annotated[int, Field(ge=1, le=999)]
+    ordinal: Annotated[int, Field(ge=1, le=999)]
+
+
+class GstBreakReport(_Report):
+    """A printed total against the sum of its printed parts, both as printed."""
+
+    kind: Literal["TAXABLE", "IGST", "CGST", "SGST", "CESS", "LIABILITY"]
+    stated_paise: _TaxPaise
+    computed_paise: _TaxPaise
+
+
+class GstReturnReport(_Report):
+    """One parsed GSTR-3B as the child saw it. The parent validates it, then converts it. The
+    `stated_*` values are the printed Total row and tax liability, kept for the break findings."""
+
+    profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
+    page_count: Annotated[int, Field(ge=1, le=999)]
+    gstin_masked: Annotated[str, Field(pattern=r"^X{11}\d{4}$")] | None
+    period_start: date | None
+    period_end: date | None
+    filing_frequency: Literal["MONTHLY", "QUARTERLY"] | None
+    filing_status: Literal["FILED", "NOT_FILED", "UNKNOWN"]
+    filed_on: date | None
+    taxable_outward_paise: _TaxPaise | None
+    zero_rated_paise: _TaxPaise | None
+    nil_exempt_paise: _TaxPaise | None
+    non_gst_paise: _TaxPaise | None
+    igst_paise: _TaxPaise | None
+    cgst_paise: _TaxPaise | None
+    sgst_paise: _TaxPaise | None
+    cess_paise: _TaxPaise | None
+    stated_taxable_paise: _TaxPaise | None
+    stated_igst_paise: _TaxPaise | None
+    stated_cgst_paise: _TaxPaise | None
+    stated_sgst_paise: _TaxPaise | None
+    stated_cess_paise: _TaxPaise | None
+    stated_liability_paise: _TaxPaise | None
+    positions: tuple[GstPositionReport, ...]
+    issues: tuple[IssueReport, ...]
+    breaks: tuple[GstBreakReport, ...]
+    ignored_lines: Annotated[int, Field(ge=0)]
+
+    @model_validator(mode="after")
+    def _one_position_per_field(self) -> Self:
+        fields = [p.field for p in self.positions]
+        if len(fields) != len(set(fields)):
+            raise ValueError("a field has more than one position")
+        if len({(p.page, p.ordinal) for p in self.positions}) != len(fields):
+            raise ValueError("two fields share a position")
+        if any(p.page > self.page_count for p in self.positions):
+            raise ValueError("a position is on a page the document does not have")
+        return self
+
+
+class GstParseReport(_Report):
+    """The GSTR-3B parse answer: a return, or a failure (a catalogue code and a fixed string)."""
+
+    gst_return: GstReturnReport | None
+    failure_code: str | None
+    failure_detail: Annotated[str, Field(max_length=120)] | None
+
+    @field_validator("failure_code")
+    @classmethod
+    def _failure_code_is_catalogued(cls, value: str | None) -> str | None:
+        return value if value is None else _catalogued(value)
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> Self:
+        if (self.gst_return is None) == (self.failure_code is None):
+            raise ValueError("exactly one of gst_return and failure_code is set")
+        return self
+
+
+class GstIngestReport(_Report):
+    """One GSTR-3B document's whole child run: the file and structure check, then the parse if the
+    file passed."""
+
+    check: FileCheckReport
+    parse: GstParseReport | None
+
+    @model_validator(mode="after")
+    def _parse_only_after_a_passing_check(self) -> Self:
+        if (self.parse is not None) != self.check.ok:
+            raise ValueError("the parse is present exactly when the file check passed")
+        return self
+
+
+# ------------------------------------------------- financial statements (Sathwik, W3-SW-01)
+
+FinancialsField = Literal[
+    "period",
+    "months_in_period",
+    "audited",
+    "revenue_from_operations_paise",
+    "depreciation_paise",
+    "finance_cost_paise",
+    "profit_after_tax_paise",
+    "current_maturities_ltd_paise",
+    "total_borrowings_paise",
+]
+"""`FinancialStatements` fields the F1 parser reads, each a valid `field_ev_ids` key."""
+
+
+class FieldPositionReport(_Report):
+    """Where a field was read: its page and 1-based ordinal among the fields read on that page."""
+
+    field: FinancialsField
+    page: Annotated[int, Field(ge=1, le=999)]
+    ordinal: Annotated[int, Field(ge=1, le=999)]
+
+
+class FinancialsBreakReport(_Report):
+    """The printed profit after tax against revenue less the printed expenses, both as printed."""
+
+    kind: Literal["PROFIT"]
+    stated_paise: Paise
+    computed_paise: Paise
+
+
+_Amount = Annotated[int, Field(strict=True, ge=0, le=_MAX_PAISE)]
+
+
+class FinancialsReport(_Report):
+    """One parsed financial-statements document as the child saw it. The parent validates it, then
+    converts it. `operating_expenses_paise` is printed and checked but is not a contract field."""
+
+    profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
+    page_count: Annotated[int, Field(ge=1, le=999)]
+    period_start: date | None
+    period_end: date | None
+    months_in_period: Annotated[int, Field(ge=1, le=12)] | None
+    audited: bool | None
+    revenue_from_operations_paise: _Amount | None
+    operating_expenses_paise: _Amount | None
+    depreciation_paise: _Amount | None
+    finance_cost_paise: _Amount | None
+    profit_after_tax_paise: Paise | None
+    current_maturities_ltd_paise: _Amount | None
+    total_borrowings_paise: _Amount | None
+    positions: tuple[FieldPositionReport, ...]
+    issues: tuple[IssueReport, ...]
+    breaks: tuple[FinancialsBreakReport, ...]
+    ignored_lines: Annotated[int, Field(ge=0)]
+
+    @model_validator(mode="after")
+    def _one_position_per_field(self) -> Self:
+        fields = [p.field for p in self.positions]
+        if len(fields) != len(set(fields)):
+            raise ValueError("a field has more than one position")
+        if len({(p.page, p.ordinal) for p in self.positions}) != len(fields):
+            raise ValueError("two fields share a position")
+        if any(p.page > self.page_count for p in self.positions):
+            raise ValueError("a position is on a page the document does not have")
+        return self
+
+
+class FinancialsParseReport(_Report):
+    """The financial-statements parse answer: statements, or a failure (a catalogue code and a fixed
+    string)."""
+
+    statements: FinancialsReport | None
+    failure_code: str | None
+    failure_detail: Annotated[str, Field(max_length=120)] | None
+
+    @field_validator("failure_code")
+    @classmethod
+    def _failure_code_is_catalogued(cls, value: str | None) -> str | None:
+        return value if value is None else _catalogued(value)
+
+    @model_validator(mode="after")
+    def _exactly_one(self) -> Self:
+        if (self.statements is None) == (self.failure_code is None):
+            raise ValueError("exactly one of statements and failure_code is set")
+        return self
+
+
+class FinancialsIngestReport(_Report):
+    """One financial-statements document's whole child run: the file and structure check, then the
+    parse if the file passed."""
+
+    check: FileCheckReport
+    parse: FinancialsParseReport | None
+
+    @model_validator(mode="after")
+    def _parse_only_after_a_passing_check(self) -> Self:
+        if (self.parse is not None) != self.check.ok:
+            raise ValueError("the parse is present exactly when the file check passed")
+        return self

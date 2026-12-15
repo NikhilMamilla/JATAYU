@@ -24,7 +24,7 @@ assert per_prompt.generate_structured(req).parsed_json == {"items": []}
 Rules of thumb:
 - Always branch on `result.status`. Never wrap an LLM call in try/except.
 - An empty queue behaves like a dead server (`FAILED`, `E-LLM-001`, empty `model_digest`), so a forgotten script fails loudly.
-- `failed(code)` and `fallback(code)` take an error code that is a key of `ERROR_CATALOGUE` (`E-LLM-001` to `E-LLM-007`; names in `saakshya.llm.error_codes`). Use them to test your fallback path.
+- `failed(code)` and `fallback(code)` take an error code that is a key of `ERROR_CATALOGUE` (`E-LLM-001` to `E-LLM-008`; names in `saakshya.llm.error_codes`). Use them to test your fallback path.
 - The contract rejects an impossible result: an OK result needs `text` or `parsed_json`, a FALLBACK or FAILED result needs an `error_code`, `model_digest` may be empty only when FAILED, and `parsed_json` may not contain a float.
 - `fake.calls` records `method` and the whole `request`, with shortcuts `prompt_id`, `variables`, `evidence_ids`, `schema_name`, for assertions.
 - `FakeLLMCache` and `FakeLLMCallLog` are in-memory versions of the two ports the real client will use (`CachedResponse` needs a non-empty `model_digest` and `prompt_hash`).

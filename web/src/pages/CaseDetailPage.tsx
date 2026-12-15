@@ -1,5 +1,6 @@
 // Case header, the review packet and the decision screen (W2-RS-03; rules in docs/architecture/web/web_design.md
 // section 5). The decision panel appears only while the case awaits approval; the server decides everything.
+// An evidence chip opens the evidence viewer (W3-RS-02, EvidencePanel.tsx).
 // Every document-derived string is rendered as plain text by React; nothing is rendered as HTML.
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -10,6 +11,7 @@ import { ErrorNotice, StatusChip, shortHash } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInr, formatInrOrDash } from "../lib/formatInr";
 import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./DecisionPanel";
+import { EvidencePanel } from "./EvidencePanel";
 
 export type CaseDetailState =
   | { kind: "loading" }
@@ -152,15 +154,7 @@ export function CaseDetailPage() {
       )}
 
       {evidence && (
-        <aside className="card" aria-label="Evidence viewer">
-          <h2>Evidence {evidence}</h2>
-          <p className="muted">
-            Placeholder: the evidence viewer arrives in Week 3 with the evidence endpoint (Hansika, W3-RS-02).
-          </p>
-          <button type="button" onClick={() => setEvidence(null)}>
-            Close
-          </button>
-        </aside>
+        <EvidencePanel client={client} caseId={detail.case_id} evId={evidence} onClose={() => setEvidence(null)} />
       )}
     </section>
   );

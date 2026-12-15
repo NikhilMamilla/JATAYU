@@ -6,11 +6,14 @@
 // - Never retries anything automatically: a write is only repeated by the user, with the same idempotency key.
 import { ApiError } from "../errors";
 import type {
+  AuditListResponse,
+  AuditVerifyResponse,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
   DecisionRequestBody,
   DecisionView,
+  EvidenceView,
   HealthResponse,
   ObjectionView,
   ReviewPacket,
@@ -154,6 +157,11 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
   }
 
+  /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
+  getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
   answerObjection(
     caseId: string,
     objectionId: string,
@@ -169,5 +177,15 @@ export class ApiClient {
       body,
       idempotencyKey,
     });
+  }
+
+  listAudit(filter: { page?: number; pageSize?: number; caseId?: string } = {}): Promise<AuditListResponse> {
+    return this.request("GET", "/api/v1/audit", {
+      query: { case_id: filter.caseId, page: filter.page, page_size: filter.pageSize },
+    });
+  }
+
+  verifyAudit(): Promise<AuditVerifyResponse> {
+    return this.request("GET", "/api/v1/audit/verify");
   }
 }

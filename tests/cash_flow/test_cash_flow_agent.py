@@ -173,11 +173,13 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
     assert set(dscr.input_ev_ids) == cited and len(dscr.input_ev_ids) == 4
 
 
-def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
+def test_t_cfa_02b_scenario_b_is_partial_and_dscr_comes_from_its_own_financials(
     conn: sqlite3.Connection,
 ) -> None:
+    # generator 0.6.0: B carries the applicant's financial statements (A's values), so the
+    # statement-based figures are A's; every bank-based figure below is unchanged
     out = agent.run(*scenario_context(conn, FakeClock(), "B_circular"))
-    assert (out.status, out.missing) == (AgentStatus.INCONCLUSIVE, ("FINANCIAL_STATEMENTS",))
+    assert (out.status, out.missing) == (AgentStatus.OK, ())
     assert headline(out) == {
         "TOTAL_INFLOW": ("PARTIAL", 29_002_022, None),
         "TOTAL_OUTFLOW": ("PARTIAL", 13_399_548, None),
@@ -189,12 +191,12 @@ def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
         "ABB": ("PARTIAL", 27_980_329, None),
         "EMI_OUTFLOW": ("PARTIAL", 0, None),
         "DSCR_BANK_PROXY": ("INCONCLUSIVE", None, "ZERO_DENOMINATOR"),
-        "DSCR": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
+        "DSCR": ("OK", Decimal("3.3333"), None),  # was INCONCLUSIVE NO_FINANCIALS; A's value
         # hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22
         # business credits = 0.172401..., rounded up to 4 dp
         "INFLOW_CONCENTRATION": ("PARTIAL", Decimal("0.1725"), None),
-        "CFADS_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),  # CCR-006: no statements
-        "DEBT_SERVICE_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
+        "CFADS_ANNUAL": ("OK", 200_000_000, None),  # was INCONCLUSIVE NO_FINANCIALS; A's value
+        "DEBT_SERVICE_ANNUAL": ("OK", 60_000_000, None),  # was INCONCLUSIVE NO_FINANCIALS
     }
     # 3 months x 6 + 11 RANGE + 3 FY (W2-SW-10: 26 -> 30; W2-SW-14, CFADS and debt service: 32)
     assert len(out.metrics) == 32

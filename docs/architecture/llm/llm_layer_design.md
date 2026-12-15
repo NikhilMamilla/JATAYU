@@ -77,7 +77,7 @@ res = ctx.llm.generate_text(
 Agents never import `saakshya.llm` (import-linter); they only see `ctx.llm`.
 
 ## 3. Request pipeline (in order)
-1. **Budget check** against the bound `Budget` (`max_llm_calls`, `max_tokens`, `max_wall_s`). Exhausted: FAILED `E-LLM-005`, no call.
+1. **Budget check** against the bound `Budget` (`max_llm_calls`, `max_tokens`, `max_wall_s`). Exhausted: FAILED `E-LLM-005`, no call. *Implemented in `llm/budgeted.py` (W3-SK-04): the check runs after the cache lookup and before the model call, so a cache hit or a replay costs no budget. A failed call counts as a call; the token limit of the last call is clamped to what is left; the last answer may overshoot the token budget once.*
 2. **Prompt render** from the registry (section 4). A missing or undeclared variable is a programming error caught by tests.
 3. **Injection hardening** (3.1) on the variables the front matter marks as document data.
 4. **Cache lookup** `sha256(model_digest, prompt, schema, options)`. Hit returns `cached=True`, no model call.
@@ -107,6 +107,7 @@ Options `temperature 0, seed 42, num_ctx 4096 (8192 for the CAM), num_predict <=
 | Over budget | local check | E-LLM-005 | FAILED | rule stands | checklist only | template | omitted |
 | Empty output | empty text | E-LLM-006 | FALLBACK | rule stands | checklist only | template | omitted |
 | Input too long | local check | E-LLM-007 | FAILED | rule stands | checklist only | template | omitted |
+| Prompt not valid (contracts 1.2.0, R-SK-05) | local check | E-LLM-008 | FAILED | rule stands | checklist only | template | omitted |
 A fallback is visible (agent status `fallback`), never a block.
 
 ## 7. Resource plan
