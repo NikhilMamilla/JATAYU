@@ -1,8 +1,8 @@
 """Parse one loan application form PDF into its printed fields, each with the place it was printed.
 
 `parse_application` runs only in the child process. It never raises (except `MemoryError`) and never repairs a
-value. Same reading as the other field-sheet parsers (Udyam, bureau, KYC): lines by top edge; the title
-"LOAN APPLICATION FORM" must be on a page (else E-ING-004); a field line is `<label> : <value>` with the label
+value. Same reading as the other field-sheet parsers (Udyam, bureau, KYC): lines by top edge; the first
+non-empty line must be exactly the title (else E-ING-004); a field line is `<label> : <value>` with the label
 matched against `LABELS`; each field line takes the next 1-based ordinal on its page whether or not its value is
 used. Any other line, including hidden or instruction-like text, is ignored: document text never routes,
 branches or changes a value (PARSER_GUIDE 4).
@@ -62,7 +62,9 @@ DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NOT_APPLICATION = "no loan application title was found"
 DETAIL_NO_FIELDS = "the form prints no field of a known label"
 
-TITLE_KEY = "loan application form"
+# The whole printed title, in lowercase. Only the document's first non-empty line is compared with it, by equality
+# (Hansika's review, Tue 15 Dec): a title inside a field value, on a later line or with other words is not a title.
+TITLE_KEY = "loan application form (synthetic)"
 LABELS: dict[str, ApplicationField] = {
     "applicant name": "applicant_name",
     "pan": "pan",
@@ -143,16 +145,18 @@ def parse_application(data: bytes, *, max_pages: int = MAX_PAGES) -> Application
         return _failed(CRASH_CODE, DETAIL_UNREADABLE)
 
     titled = False
+    first_line = True
     ignored = 0
     seen: list[_Seen] = []
     for page in pages:
         ordinal = 0
         for line in _lines(page.words):
             texts = [w.text for w in line]
-            title = _label(texts)
-            if title is not None and TITLE_KEY in title:
-                titled = True
-                continue
+            if first_line:
+                first_line = False
+                titled = _label(texts) == TITLE_KEY
+                if titled:
+                    continue
             cut = texts.index(":") if ":" in texts else -1
             label = _label(texts[:cut]) if cut > 0 else None
             field = LABELS.get(label) if label is not None else None

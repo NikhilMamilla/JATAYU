@@ -371,3 +371,60 @@ def test_app_15_a_title_with_a_non_ascii_character_is_not_a_title(
         ap.UNSUPPORTED_LAYOUT_CODE,
         ap.DETAIL_NOT_APPLICATION,
     )
+
+
+# T-APP-16..18 (Hansika's review, Tue 15 Dec): the title is read only from the document's first non-empty line, by
+# exact lowercase equality with the whole printed title (after the ASCII rule), never as a substring of any line. So
+# another document type that prints this parser's title inside a field value is refused, as is a title that is not
+# the first line or carries other words.
+OTHER_TITLE = "CREDIT BUREAU REPORT (SYNTHETIC)"  # the first line of a bureau report
+
+
+def _refused(monkeypatch: pytest.MonkeyPatch, *pages: PageWords) -> tuple[str | None, str | None]:
+    monkeypatch.setattr(ap, "extract_pages", lambda data, max_pages: pages)
+    result = parse_application(b"stand-in: extract_pages is replaced")
+    return result.failure_code, result.failure_detail
+
+
+@pytest.mark.parametrize(
+    "value", [lr.TITLE, "LOAN APPLICATION FORM"], ids=["full-title", "old-title-key"]
+)
+def test_app_16_another_document_with_this_title_in_a_field_value_is_refused(
+    monkeypatch: pytest.MonkeyPatch, value: str
+) -> None:
+    pan = printed_value(A, "pan")
+    assert pan is not None
+    page = _page(OTHER_TITLE.split(), ["Applicant", "Name", ":", *value.split()], ["PAN", ":", pan])
+    assert _refused(monkeypatch, page) == (ap.UNSUPPORTED_LAYOUT_CODE, ap.DETAIL_NOT_APPLICATION)
+
+
+@pytest.mark.parametrize(
+    "first_lines",
+    [
+        [["Office", "copy"], lr.TITLE.split()],
+        [[*lr.TITLE.split(), "COPY"]],
+        [["COPY", "OF", *lr.TITLE.split()]],
+        [["LOAN", "APPLICATION", "FORM"]],
+    ],
+    ids=["exact-title-on-the-second-line", "trailing-word", "leading-words", "old-title-key-alone"],
+)
+def test_app_17_only_the_exact_title_as_the_first_line_counts(
+    monkeypatch: pytest.MonkeyPatch, first_lines: list[list[str]]
+) -> None:
+    pan = printed_value(A, "pan")
+    assert pan is not None
+    page = _page(*first_lines, ["PAN", ":", pan])
+    assert _refused(monkeypatch, page) == (ap.UNSUPPORTED_LAYOUT_CODE, ap.DETAIL_NOT_APPLICATION)
+
+
+def test_app_18_the_title_is_the_first_line_of_the_first_page_with_text(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pan = printed_value(A, "pan")
+    assert pan is not None
+    blank = PageWords(number=1, words=())
+    second = PageWords(number=2, words=_page(lr.TITLE.split(), ["PAN", ":", pan]).words)
+    monkeypatch.setattr(ap, "extract_pages", lambda data, max_pages: (blank, second))
+    got = ok(b"stand-in: extract_pages is replaced")
+    assert got.pan == pan and got.page_count == 2
+    assert [(r.field, r.page) for r in got.refs] == [("pan", 2)]
