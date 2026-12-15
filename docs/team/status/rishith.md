@@ -396,3 +396,37 @@ Final verdict:
 - W2-RS-06 DONE (#124, #138, #174; v1.0 in this PR)
 - W2-RS-07 MOVED (Week 3)
 - W2-RS-08 DONE (#97, #115)
+
+### Rishith, Tue 15 Dec 2026 11:00 IST (Week 3 acknowledgement)
+Rishith: API, web, Credit Risk; Week 3 rows W2-RS-05 (G2b), W3-RS-02, W3-RS-04, W3-RS-07, W3-RS-03, W3-RS-01, W2-RS-07.
+
+Start-of-session checklist (MASTER_PROMPT 6.1):
+- Fresh clone after the history cleanup. The old clone was renamed, not deleted, and its unpushed work saved as patches outside the repository. Every branch is cut from `origin/integration`.
+- `make doctor`: "ALL PINNED PACKAGES MATCH"; uv.lock sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`.
+- `make check` on `06cb708`: "All checks passed!", "625 files already formatted", "Success: no issues found in 215 source files", "Contracts: 5 kept, 0 broken.", "3586 passed, 5 xfailed in 485.27s".
+
+Work list (subtasks of at most half a day; riskiest or most blocking first inside each row):
+
+| Row | Subtask | Acceptance test | Depends on | Most likely way it goes wrong | Days |
+|---|---|---|---|---|---|
+| 1 G2b (W2-RS-05) | T-API-127 (A, B, C) and T-API-128 in `tests/api/test_real_worker.py`; PR by 16:00 | APPROVE refused E-DEC-001 and audited, case stays at the gate, open HARD objections stored (B: POL-FRD-001 FAIL); no-statement case stops at NEEDS_DOCS | nothing | they describe today's stubs, so they change in the Structuring PR that flips T-API-121 | 0.5 |
+| 2 Audit viewer (W3-RS-04) | Admin screen over `GET /audit` and `GET /audit/verify` | vitest: events listed, chain result shown in words, empty and error states, non-admin gets no screen; browser screenshots | nothing (both endpoints exist) | the list endpoint's paging and filters do not fit a screen; then the screen shows the latest page and says so | 1.0 |
+| 2 Evidence viewer (W3-RS-02) | (a) the API read; (b) panel behind every evidence chip; (c) empty, error and "not found" states | vitest per state; the document, page and field shown for each id, as plain text | **no evidence endpoint exists today**; Hansika's evidence router is planned from Mon 21 | blocked on the read; see Needs | 1.5 |
+| 3 Parsers (W3-RS-07) | Udyam first: renderer, `parse.py`, report model, conversion, tests; then KYC, bureau, loan application | each parser on its generated PDF gives the seeded facts for A, B and C, with field evidence ids; a mangled file gives a finding or a refusal, never a repaired value; look-alike characters rejected | `PARSER_GUIDE.md`; Hansika adds the three shared wires; CODEOWNERS (R-HK-08) | the generated fields and the seeded fixture disagree (names, formats); found per field and reported, never "fixed" in the parser | 3.25 |
+| 4 Upload screen (W3-RS-03) | Screen on the upload router; OCR wording function (T-UI-15); password prompt with the 3-attempt count | vitest per state; a browser upload on the dev stack | Hansika's ports merged (planned Mon 21 12:00) | ports late, so the screen ships against a stubbed client, labelled | 1.0 |
+| 4 Credit Risk on parsed docs (W3-RS-01) | Read the parsed KYC, Udyam, bureau and application data; remove the fixture reads | A, B, C grades unchanged through the real graph | the four parsers; `ctx.ingest` (R-HK-01) | parsed and seeded data differ, so a grade moves; explained value by value | 0.5 |
+| 5 W2-RS-07 | ADR 0005, `layering.md`, setup line | docs PR merged | nothing | cut first | 0.5 |
+
+Progress when posted: row 1 pushed (`test/rishith-real-worker-decision`, PR text ready); the audit viewer is built and in its final check (`feat/rishith-audit-viewer`).
+
+Estimate: about 8.25 days of work against about 7 working days (Tue 15 to Wed 23 Dec). Proposed cuts, in this order: W2-RS-07 (0.5, to the hardening window, as planned); then W3-RS-01 (0.5, the plan already says Week 3 to 4); then the loan-application parser if the first three run late.
+
+Top three risks:
+1. The evidence viewer has no API read until Hansika's evidence router (Mon 21 or later).
+2. Parsed facts must equal the seeded ones for A, B and C. Any generator mismatch is found per field and reported, not patched.
+3. The parser folders are still owned by Hansika in CODEOWNERS (R-HK-08 open), and the shared wires in `child/` and `service.py` are hers.
+
+Needs from Nikhil:
+- Evidence read. Option (a): I add a read-only `GET /cases/{id}/evidence/{ev_id}` in my own router over the existing store read; no store or contract change. Option (b): wait for Hansika's router (Mon 21 or later). **Recommendation: (a).**
+- REJECT and SEND_BACK on a real-worker case: the decision gate's freshness check needs a proposal for every decision kind, so with no proposal an officer cannot reject either (measured on a real-worker case A: REJECT gives 409 E-DEC-001). Keep this (Structuring will fix it), or allow REJECT without a proposal? Recommendation: keep it for Week 3 and say so in the demo; not my file (store).
+- R-HK-08 (CODEOWNERS for my parser folders) before my first parser PR.
