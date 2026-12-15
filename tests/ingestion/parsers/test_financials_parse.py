@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import io
 import logging
+from dataclasses import replace as dc_replace
+from datetime import date
 
 import pytest
 from hypothesis import HealthCheck, given, settings
@@ -22,9 +24,13 @@ from synthetic.scenarios.hidden_instruction import build_scenario_c
 from tests.ingestion.conftest import make_pdf
 
 from saakshya.contracts.parsed import FinancialStatements
+from saakshya.ingestion.normalize.dates import parse_date
+from saakshya.ingestion.parsers.bank.extract import PageWords, extract_pages
+from saakshya.ingestion.parsers.financials import parse as fs_parse_module
 from saakshya.ingestion.parsers.financials.parse import (
     OPEX,
     PROFILE_ID,
+    FinancialsParseResult,
     ParsedFinancialStatements,
     parse_financial_statements,
 )
@@ -445,3 +451,167 @@ def test_fin_31_a_missing_profit_never_gets_filled_from_the_computation() -> Non
     assert "profit_after_tax_paise" not in got.amounts
     (item,) = got.breaks
     assert (item.stated_paise, item.computed_paise) == (0, A.profit_after_tax_paise)
+
+
+# ------------------------------------------- non-ASCII and look-alikes (as #224, Nikhil 15 Dec)
+#
+# reportlab's built-in fonts print any non-ASCII character as an ASCII "n", so a rendered PDF cannot
+# carry these values. The tests below take the real extracted words of a rendered document, swap one
+# word for a hostile one, and run the real parser on them (only `extract_pages` is replaced).
+
+FULL_PRINTED = render_financial_statements(FULL).printed
+FINANCE = FULL_PRINTED["finance_cost_paise"]
+PROFIT_TEXT = FULL_PRINTED["profit_after_tax_paise"]
+BORROWINGS = FULL_PRINTED["total_borrowings_paise"]
+FULLWIDTH_2 = chr(0xFF12)
+CYRILLIC_O = chr(0x041E)
+DEVANAGARI_5 = chr(0x096B)
+ARABIC_INDIC_5 = chr(0x0665)
+ZERO_WIDTH = chr(0x200B)
+RTL_OVERRIDE = chr(0x202E)
+
+
+def _pages_with(old: str, new: str) -> tuple[PageWords, ...]:
+    """The words of FULL's rendered page, with the first word (in reading order) equal to `old`
+    replaced by `new`, at the same position."""
+    pages = extract_pages(render_financial_statements(FULL).pdf, max_pages=20)
+    (page,) = pages
+    target = min((w for w in page.words if w.text == old), key=lambda w: (w.top, w.x0))
+    words = tuple(dc_replace(w, text=new) if w is target else w for w in page.words)
+    return (PageWords(page.number, words),)
+
+
+def _parse_words(
+    monkeypatch: pytest.MonkeyPatch, pages: tuple[PageWords, ...]
+) -> FinancialsParseResult:
+    def fake(_data: bytes, *, max_pages: int) -> tuple[PageWords, ...]:
+        return pages
+
+    monkeypatch.setattr(fs_parse_module, "extract_pages", fake)
+    return parse_financial_statements(b"not read: extract_pages is replaced")
+
+
+def test_fin_32_the_word_swap_itself_changes_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    got = _parse_words(monkeypatch, _pages_with(FINANCE, FINANCE)).statements
+    assert got is not None
+    assert amounts(got) == expected_amounts(FULL) and got.issues == () and got.breaks == ()
+
+
+HOSTILE_PL = [
+    # (clean word, hostile word, the field whose line is refused)
+    (FINANCE, FINANCE[:-4] + FULLWIDTH_2 + FINANCE[-3:], "finance_cost_paise"),
+    (FINANCE, FINANCE.replace("0", CYRILLIC_O, 1), "finance_cost_paise"),
+    (FINANCE, DEVANAGARI_5 + FINANCE[1:], "finance_cost_paise"),
+    (FINANCE, ARABIC_INDIC_5 + FINANCE[1:], "finance_cost_paise"),
+    (FINANCE, FINANCE + ZERO_WIDTH, "finance_cost_paise"),
+    (PROFIT_TEXT, RTL_OVERRIDE + PROFIT_TEXT, "profit_after_tax_paise"),
+    ("Finance", "Fin" + chr(0x0430) + "nce", "finance_cost_paise"),  # Cyrillic a in the label
+]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "field"), HOSTILE_PL, ids=[ascii(n) for _, n, _ in HOSTILE_PL]
+)
+def test_fin_33_a_non_ascii_profit_and_loss_value_or_label_is_refused_and_breaks(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, field: str
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with(old, new)).statements
+    assert got is not None
+    assert amounts(got) == {k: v for k, v in expected_amounts(FULL).items() if k != field}
+    assert [(i.code, i.kind, i.page) for i in got.issues] == [("E-ING-010", "AMOUNT", 1)]
+    assert [b.kind for b in got.breaks] == ["PROFIT"]
+
+
+def test_fin_34_a_non_ascii_borrowings_value_is_refused_with_an_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with(BORROWINGS, BORROWINGS + ZERO_WIDTH)).statements
+    assert got is not None and "total_borrowings_paise" not in got.amounts
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", "AMOUNT")]
+    assert got.breaks == ()
+
+
+HOSTILE_HEADERS = [
+    ("01/04/2025", "01/0" + chr(0xFF14) + "/2025", "DATE", "period"),
+    ("12", "1" + FULLWIDTH_2, "LAYOUT", "months_in_period"),
+    ("AUDITED", "AUDI" + chr(0x0422) + "ED", "LAYOUT", "audited"),  # Cyrillic T
+]
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "kind", "field"), HOSTILE_HEADERS, ids=[f for *_, f in HOSTILE_HEADERS]
+)
+def test_fin_35_a_non_ascii_header_value_is_refused_with_an_issue(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, kind: str, field: str
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with(old, new)).statements
+    assert got is not None
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", kind)]
+    assert field not in got.positions
+    unread = {
+        "period": (got.period_start, got.period_end) == (None, None),
+        "months_in_period": got.months_in_period is None,
+        "audited": got.audited is None,  # never True from a look-alike
+    }
+    assert unread[field]
+    assert amounts(got) == expected_amounts(FULL) and got.breaks == ()
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "code"),
+    [
+        ("INR)", chr(0x0406) + "NR)", "E-ING-007"),  # a currency that cannot be read: not rupees
+        ("STATEMENTS", "ST" + chr(0x0410) + "TEMENTS", "E-ING-004"),  # title look-alike
+    ],
+)
+def test_fin_36_a_non_ascii_section_or_title_fails_the_statements(
+    monkeypatch: pytest.MonkeyPatch, old: str, new: str, code: str
+) -> None:
+    result = _parse_words(monkeypatch, _pages_with(old, new))
+    assert result.statements is None and result.failure is not None
+    assert result.failure.code == code
+
+
+def test_fin_37_a_non_ascii_table_header_leaves_its_lines_unread_with_an_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The profit-and-loss header is refused, so its lines have no anchors and are not read; the
+    borrowings table keeps its own header. The conversion then refuses the missing lines."""
+    got = _parse_words(monkeypatch, _pages_with("Particulars", "P" + chr(0x0430) + "rticulars"))
+    statements = got.statements
+    assert statements is not None
+    assert [(i.code, i.kind) for i in statements.issues] == [("E-ING-010", "LAYOUT")]
+    assert set(statements.amounts) == {"current_maturities_ltd_paise", "total_borrowings_paise"}
+
+
+def test_fin_38_a_non_ascii_footer_is_refused_and_changes_no_value(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    got = _parse_words(monkeypatch, _pages_with("Page", "Pag" + chr(0x0435))).statements
+    assert got is not None
+    # F1 has no summary section: a line below the borrowings table sits in the table region, so its
+    # refusal is an AMOUNT issue (the GSTR-3B footer, below its tax summary, is LAYOUT)
+    assert [(i.code, i.kind) for i in got.issues] == [("E-ING-010", "AMOUNT")]
+    assert amounts(got) == expected_amounts(FULL) and got.breaks == ()
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "01/0" + chr(0xFF14) + "/2025",
+        chr(0xFF10) + chr(0xFF11) + "/04/2025",
+        "01/04/" + ARABIC_INDIC_5 + "025",
+        "01/04/" + DEVANAGARI_5 + "025",
+        "01/04/2025" + ZERO_WIDTH,
+    ],
+)
+def test_fin_39_parse_date_refuses_full_width_and_other_script_digits(text: str) -> None:
+    result = parse_date(text, fs_parse_module.DATE_FORMAT)
+    assert result.value is None and result.error_code == "E-ING-008"
+    assert parse_date("01/04/2025", fs_parse_module.DATE_FORMAT).value == date(2025, 4, 1)
+
+
+def test_fin_40_the_patterns_use_ascii_digits_only() -> None:
+    assert fs_parse_module._FOOTER.match("Page " + chr(0x0661) + " of 1") is None
+    assert fs_parse_module._MONTHS_VALUE.match(chr(0xFF11) + chr(0xFF12)) is None
+    assert fs_parse_module._FOOTER.match("Page 1 of 1") is not None

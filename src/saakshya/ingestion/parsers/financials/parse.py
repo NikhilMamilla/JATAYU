@@ -17,6 +17,14 @@ How the page is read (header-anchored, no stored coordinates):
 4. the header lines (financial period, months in the period, audit status), the section titles (which
    state the currency) and the page footer are read by their fixed labels.
 
+Every line must be ASCII before anything on it is read (as in the GSTR-3B, KYC, Udyam and bureau
+parsers): a full-width digit, a Cyrillic or Greek look-alike, a zero-width or direction mark anywhere on
+a line refuses the whole line with E-ING-010 (kind: DATE, CURRENCY, AMOUNT or LAYOUT, by what the line
+would have been), so its value is dropped and the profit check breaks if it was a profit-and-loss line;
+a refused section title also fails the statements as not in rupees (E-ING-007), and a refused title or
+table header leaves the layout unrecognised (E-ING-004). Never normalised. Patterns use `[0-9]`, never
+the regex digit class, which also matches other scripts' digits.
+
 Refusals: an amount the shared normaliser refuses (E-ING-007, 008, 010) drops the value with an issue
 (code, kind, page, line; never content). Only the profit after tax may be negative (a minus sign or
 parentheses); a sign marker on any other line, and `Dr`/`Cr` on any line, is E-ING-010. The same line
@@ -92,7 +100,7 @@ _MONTHS = re.compile(r"^Months in Period : (\S+)$")
 _MONTHS_VALUE = re.compile(r"^[0-9]{1,2}$")
 _AUDIT = re.compile(r"^Audit Status : (.+)$")
 _SECTION = re.compile(r"^(?:STATEMENT OF PROFIT AND LOSS|BORROWINGS) \(AMOUNTS IN (\S+)\)$")
-_FOOTER = re.compile(r"^Page \d+ of \d+$")
+_FOOTER = re.compile(r"^Page [0-9]+ of [0-9]+$")
 _AUDITS = {"AUDITED": True, "UNAUDITED": False}
 
 BreakKind = Literal["PROFIT"]
@@ -319,15 +327,31 @@ class _Reader:
         return () if stated == computed else (FsBreak("PROFIT", stated, computed),)
 
 
+def _non_ascii_kind(text: str, in_table: bool) -> IssueKind:
+    """The issue kind for a refused non-ASCII line: what the line would have been read as."""
+    if _PERIOD.match(text):
+        return "DATE"
+    if _SECTION.match(text):
+        return "CURRENCY"
+    return "AMOUNT" if in_table else "LAYOUT"
+
+
 def _read(pages: tuple[PageWords, ...]) -> _Reader:
     reader = _Reader(pages=len(pages))
     for page in pages:
         anchors: dict[str, _Anchor] | None = None
         for index, line in enumerate(_lines(page.words), start=1):
+            text = _text(line)
+            if not text.isascii():  # before any header or value on the line is read
+                kind = _non_ascii_kind(text, anchors is not None)
+                reader.issue(FIELD_INVALID_CODE, kind, page.number, index)
+                if kind == "CURRENCY":  # a currency that cannot be read is not rupees: fail closed
+                    reader.currency_ok = False
+                continue
             if (found := _header_anchors(line)) is not None:  # each table has its own header
                 anchors, reader.saw_header = found, True
                 continue
-            if reader.info(_text(line), page.number, index, line[0].x0):
+            if reader.info(text, page.number, index, line[0].x0):
                 continue
             if anchors is None or (cells := _cells(line, anchors)) is None:
                 reader.ignored += 1
