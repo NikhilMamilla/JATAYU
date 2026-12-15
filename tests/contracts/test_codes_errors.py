@@ -176,6 +176,7 @@ def test_error_catalogue_has_every_ccr002_llm_and_pol_code() -> None:
         "E-LLM-005",
         "E-LLM-006",
         "E-LLM-007",
+        "E-LLM-008",
         "E-POL-001",
         "E-POL-002",
         "E-POL-003",
@@ -191,8 +192,20 @@ def test_error_catalogue_has_every_ccr002_llm_and_pol_code() -> None:
 def test_e_llm_retryable_flags_match_ccr002_item_9() -> None:
     assert ERROR_CATALOGUE["E-LLM-001"].retryable is True
     assert ERROR_CATALOGUE["E-LLM-002"].retryable is True
-    for code in ("E-LLM-003", "E-LLM-004", "E-LLM-005", "E-LLM-006", "E-LLM-007"):
+    for code in ("E-LLM-003", "E-LLM-004", "E-LLM-005", "E-LLM-006", "E-LLM-007", "E-LLM-008"):
         assert ERROR_CATALOGUE[code].retryable is False
+
+
+def test_e_llm_008_prompt_invalid_is_a_non_retryable_500() -> None:
+    """R-SK-05 (contracts 1.2.0): the next free E-LLM number, with no gap before it."""
+    spec = ERROR_CATALOGUE["E-LLM-008"]
+    assert (spec.http_status, spec.retryable, spec.message_key) == (
+        500,
+        False,
+        "llm.prompt_invalid",
+    )
+    numbers = sorted(int(c[-3:]) for c in ERROR_CATALOGUE if c.startswith("E-LLM-"))
+    assert numbers == list(range(1, 9))
 
 
 def test_every_e_pol_code_is_non_retryable() -> None:
