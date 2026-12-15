@@ -216,7 +216,7 @@ structuring:
 # leaves POL-SEC-001 UNKNOWN, which blocks. Design: docs/architecture/policy/sector_map_design_note.md
 # Divisions 84 (public administration) and 97 to 99 are left out on purpose, so they block.
 # ASSUMPTION: the blocked classes below are a synthetic reading, to be confirmed by the policy owner:
-#   2520 weapons and ammunition (ISIC 2520); 92 gambling and betting (the whole division);
+#   2520 weapons and ammunition and 3040 military fighting vehicles (ISIC Rev. 4); 92 gambling and betting (the whole division);
 #   6612 security and commodity brokerage stands in for speculative trading (conservative).
 sector_map:
   "01": AGRICULTURE
@@ -304,6 +304,7 @@ sector_map:
   "96": OTHER_SERVICES
   "92": GAMBLING
   "2520": ARMS
+  "3040": ARMS
   "6612": SPECULATIVE_TRADING
 
 # Classes that NIC cannot identify (NIC 2008 has no crypto class). They stay in the rule so another

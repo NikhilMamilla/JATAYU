@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 import pytest
+from tests.policy.isic_rev4_divisions import LEFT_OUT, REAL_DIVISIONS
 
 from saakshya.agents.policy.case_facts import build_pre_structuring_facts
 from saakshya.contracts.ids import CaseId, DocId
@@ -101,6 +102,8 @@ def _sec(shipped: PolicyBundle, facts: dict[str, Any], ev: dict[str, tuple[str, 
         ("10711", Outcome.PASS),  # food manufacturing
         ("25910", Outcome.PASS),  # fabricated metal, not weapons
         ("25201", Outcome.FAIL),  # weapons and ammunition
+        ("30400", Outcome.FAIL),  # military fighting vehicles
+        ("30110", Outcome.PASS),  # other transport equipment: not blocked
         ("92009", Outcome.FAIL),  # gambling and betting
         ("66120", Outcome.FAIL),  # brokerage (stands in for speculative trading)
         ("66190", Outcome.PASS),  # other financial auxiliary: not blocked
@@ -126,31 +129,12 @@ def test_t_pol_107_an_unknown_sector_blocks_and_a_clean_one_does_not_block_on_se
     assert "POL-SEC-001" not in {r.rule_id for r in blocking(results)}
 
 
-def test_t_pol_108_every_division_the_product_serves_maps_and_only_92_is_gambling(
-    shipped: PolicyBundle,
-) -> None:
-    """NIC 2008 divisions: 01-03, 05-09, 10-33, 35-39, 41-43, 45-47, 49-53, 55-56, 58-66, 68-75,
-    77-82, 85-88, 90-96 are served. 84 (public administration) and 97-99 are left out on purpose."""
-    served = [
-        *range(1, 4),
-        *range(5, 34),
-        *range(35, 40),
-        *range(41, 44),
-        *range(45, 48),
-        *range(49, 54),
-        55,
-        56,
-        *range(58, 67),
-        68,
-        *range(69, 76),
-        *range(77, 83),
-        *range(85, 89),
-        *range(90, 97),
-    ]
+def test_t_pol_108_every_real_division_maps_except_the_left_out_ones(shipped: PolicyBundle) -> None:
     two_digit = {k for k in shipped.sector_map if len(k) == 2}
-    assert two_digit == {f"{d:02d}" for d in served}
-    gambling = {k for k, v in shipped.sector_map.items() if v == "GAMBLING"}
-    assert gambling == {"92"}
+    assert two_digit <= REAL_DIVISIONS  # no key names a division that does not exist
+    assert REAL_DIVISIONS - two_digit == LEFT_OUT
+    assert {k for k, v in shipped.sector_map.items() if v == "GAMBLING"} == {"92"}
     assert shipped.sector_map["2520"] == "ARMS"
+    assert shipped.sector_map["3040"] == "ARMS"
     assert shipped.sector_map["6612"] == "SPECULATIVE_TRADING"
     assert shipped.sector_codes_without_nic == ("CRYPTO",)
