@@ -83,3 +83,13 @@ For K16 (lock): the write fails as a store error reported by the agent, not rais
 3. Should `RECORD_REPLACED` be zero on every replay (A2)? My reading is yes, from the existing tests.
 4. Are the ingestion child and upload kill points in scope, or do they stay with Hansika?
 5. Should the suite run nightly in CI, or on demand?
+
+## 7. Decisions (Nikhil, 15 Dec 2026)
+
+Nikhil's answers to the questions in section 6:
+
+1. **Kill points:** K1 to K16 (section 2) are the kill-point list, accepted as written.
+2. **Status after `ABANDONED` (K15):** pending a code read on Nikhil's side. Until he answers, no test asserts a case status after `ABANDONED`.
+3. **`RECORD_REPLACED`:** must be zero on every replay. A2 stands as written (it also counts `POLICY_RESULTS_REPLACED`).
+4. **Ingestion child and upload kill points:** these stay with Hansika and are out of this suite.
+5. **When it runs:** on demand, and once before gate G4 (Fri 25 Dec). It does not run nightly in CI.
