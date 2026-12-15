@@ -399,6 +399,24 @@ def test_t_pln_21c_contract_accepts_emi_0_and_rate_0_in_the_requested_scenario(
     ]
 
 
+def test_t_pln_21d_capacity_inconclusive_proposal_has_no_amount_even_with_a_real_requested_emi() -> (
+    None
+):
+    # grade known (C, 1500 bp), capacity INCONCLUSIVE: the REQUESTED scenario carries the real
+    # EMI of the request with binding NONE_FEASIBLE (accepted), but the proposal itself is the
+    # no-structure shape: amount 0, EMI 0, not sanctionable, even when the caller passes True
+    x = inputs(cfads_annual_paise=None)
+    proposal = proposal_from_plan(
+        case_id="CASE-PLN", run_no=1, plan=planner.plan(x, PORT), inputs=x, sanctionable=True
+    )
+    assert (proposal.amount_paise, proposal.emi_paise, proposal.sanctionable) == (0, 0, False)
+    assert proposal.binding_constraint == "NONE_FEASIBLE"
+    assert (proposal.tenure_months, proposal.rate_bps) == (36, 1500)
+    (requested,) = proposal.scenarios
+    assert (requested.label, requested.binding_constraint) == ("REQUESTED", "NONE_FEASIBLE")
+    assert requested.emi_paise == emi(40 * LAKH, 1500, 36) > 0
+
+
 def test_t_pln_22_no_structure_maps_to_a_valid_none_feasible_proposal() -> None:
     x = inputs(requested_amount_paise=LAKH // 2)
     proposal = proposal_from_plan(
