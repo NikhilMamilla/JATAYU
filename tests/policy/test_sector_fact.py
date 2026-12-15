@@ -102,7 +102,7 @@ def _sec(shipped: PolicyBundle, facts: dict[str, Any], ev: dict[str, tuple[str, 
         ("10711", Outcome.PASS),  # food manufacturing
         ("25910", Outcome.PASS),  # fabricated metal, not weapons
         ("25201", Outcome.FAIL),  # weapons and ammunition
-        ("30400", Outcome.FAIL),  # military fighting vehicles
+        ("30400", Outcome.FAIL),  # NIC 2008 3040: weapons and ammunition, includes tanks
         ("30110", Outcome.PASS),  # other transport equipment: not blocked
         ("92009", Outcome.FAIL),  # gambling and betting
         ("66120", Outcome.FAIL),  # brokerage (stands in for speculative trading)

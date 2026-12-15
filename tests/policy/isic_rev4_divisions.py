@@ -2,7 +2,8 @@
 
 Some numbers do not exist (04, 34, 40, 44, 48, 54, 57, 67, 76, 83, 89), so a test must not loop
 over 01 to 99. Source: UN Statistics Division, ISIC Rev. 4, https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/
-Cross-check against the MoSPI NIC-2008 document is still open (see the SEC design note).
+Checked against the MoSPI NIC-2008 publication (nic_2008_17apr09.pdf, Section/Division table):
+the 88 divisions are identical.
 """
 
 from __future__ import annotations
