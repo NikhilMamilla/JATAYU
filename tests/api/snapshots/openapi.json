@@ -912,6 +912,95 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "EvidenceView": {
+        "additionalProperties": false,
+        "description": "One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the\nphysical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is\ndocument text: at most the cited line, typed untrusted, rendered as plain text.",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "confidence_pct": {
+            "anyOf": [
+              {
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confidence Pct"
+          },
+          "created_run_no": {
+            "minimum": 1.0,
+            "title": "Created Run No",
+            "type": "integer"
+          },
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "ev_id": {
+            "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+            "title": "Ev Id",
+            "type": "string"
+          },
+          "extraction_source": {
+            "title": "Extraction Source",
+            "type": "string"
+          },
+          "kind": {
+            "description": "T transaction, R table row, F field, P page, S scan signal",
+            "enum": [
+              "T",
+              "R",
+              "F",
+              "P",
+              "S"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "page": {
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "row": {
+            "maximum": 999.0,
+            "minimum": 0.0,
+            "title": "Row",
+            "type": "integer"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "text_excerpt": {
+            "maxLength": 2000,
+            "title": "Text Excerpt",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "ev_id",
+          "case_id",
+          "doc_id",
+          "page",
+          "row",
+          "kind",
+          "extraction_source",
+          "text_excerpt",
+          "created_run_no",
+          "synthetic"
+        ],
+        "title": "EvidenceView",
+        "type": "object"
+      },
       "FinalisedView": {
         "additionalProperties": false,
         "properties": {
@@ -2663,6 +2752,125 @@
         "summary": "Submit Decision",
         "tags": [
           "decisions"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/evidence/{ev_id}": {
+      "get": {
+        "description": "One evidence row of this case (W3-RS-02; ruled by Nikhil, Tue 15 Dec): same authorisation as the case\nread. An unknown case, an unknown id and an id that belongs to another case are the same 404, so no\nresponse tells one case's evidence from another's.",
+        "operationId": "get_evidence_api_v1_cases__case_id__evidence__ev_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "ev_id",
+            "required": true,
+            "schema": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$",
+              "title": "Ev Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Evidence",
+        "tags": [
+          "cases"
         ]
       }
     },

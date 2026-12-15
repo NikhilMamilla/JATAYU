@@ -35,10 +35,10 @@ from saakshya.agents.credit_risk import agent as credit_risk_agent
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
 from saakshya.agents.credit_risk.agent import make_run_from_text as make_credit_risk_run_from_text
 from saakshya.agents.policy.agent import make_run as make_policy_run
-from saakshya.agents.structuring.agent import make_run as make_structuring_run
+from saakshya.agents.structuring.agent import make_stub_run as make_structuring_run
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
-from saakshya.contracts.ports import AgentFn, Clock
+from saakshya.contracts.ports import AgentFn, Clock, IngestionPort
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.kernel.policy import PolicyBundle
@@ -134,7 +134,7 @@ def _resolve(
         # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
         return make_challenger_run(policy_bundle)
     if agent == AgentName.STRUCTURING and policy_bundle is not None:
-        return make_structuring_run(policy_bundle)
+        return make_structuring_run(policy_bundle)  # the stub until step 8 wires the real planner
     resolved = registry.resolve(agent)
     if agent == AgentName.CREDIT_RISK and resolved is credit_risk_agent.run:
         return _credit_risk_run()
@@ -186,6 +186,7 @@ def _make_agent_node(
     agents_timeout_s: dict[str, int],
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
+    ingest: IngestionPort | None = None,
 ) -> Callable[[GraphState], dict[str, Any]]:
     agent = node.agent
 
@@ -208,6 +209,8 @@ def _make_agent_node(
             policy=KernelPolicyEngine(policy_bundle)
             if policy_bundle is not None
             else NotWiredPolicyEnginePort(),
+            # Intake only (CCR-001 item 11, Q9): no other agent may reach ingestion
+            ingest=ingest if agent == AgentName.INTAKE else None,
         )
         inp = AgentInput(
             case_id=case_id,
@@ -361,6 +364,7 @@ def build_graph(
     agents_timeout_s: dict[str, int] | None = None,
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
+    ingest: IngestionPort | None = None,
 ) -> CompiledStateGraph[GraphState, None, GraphState, GraphState]:
     """Compile one graph for this `(case_id, run_no)`. Cheap to call per run: nodes close over
     the real connection/clock, never over mutable module state."""
@@ -380,6 +384,7 @@ def build_graph(
                 agents_timeout_s=timeouts,
                 policy_bundle=policy_bundle,
                 agents=agents,
+                ingest=ingest,
             ),
         )  # type: ignore[call-overload]  # langgraph's add_node overloads don't match a plain Callable cleanly
     builder.add_node(
@@ -469,6 +474,7 @@ def run_once(
     agents_timeout_s: dict[str, int] | None = None,
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
+    ingest: IngestionPort | None = None,
 ) -> CaseState:
     """Pin the run's policy hash, run the compiled graph to completion, and return the final
     `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft.
@@ -497,6 +503,7 @@ def run_once(
         agents_timeout_s=agents_timeout_s,
         policy_bundle=policy_bundle,
         agents=agents,
+        ingest=ingest,
     )
     initial: GraphState = {
         "case_id": case_id,

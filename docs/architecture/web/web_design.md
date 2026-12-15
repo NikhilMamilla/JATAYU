@@ -12,8 +12,8 @@ and it must show the officer exactly what they are approving. **The server decid
 |---|---|---|---|
 | 1 | **Login** | username/password form, error with code, redirect back to where the user was going | - |
 | 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | upload control (Week 2, Hansika's endpoint), status filter, paging controls |
-| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence placeholder panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
-| 3 | **Evidence and CAM viewer** | placeholder panel opened from an evidence chip | Week 2: real evidence excerpts (Hansika); full CAM view |
+| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
+| 3 | **Evidence and CAM viewer** | evidence panel opened from an evidence chip (W3-RS-02): one row from `GET /cases/{case_id}/evidence/{ev_id}` (document, page and row, kind, how it was read, confidence as a plain number, run, excerpt as plain text); loading, not-in-this-case (404), error and retry states | full CAM view; the page image around the excerpt |
 | 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
 Always visible on every screen: the **synthetic-data banner** ("SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes
 every decision.") and the footer line showing whether the API is reachable (proves the proxy path at checkpoint 1).
@@ -62,8 +62,8 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
    rule makes approval impossible (E-DEC-006), so the screen offers only Reject / Send back and says why.
 9. Wording: "Approve for sanction", "Reject", "Send back", and "Sanction (draft)" for the result. **Never** any word that suggests
    moving money (a web test scans `web/src` for it, T-UI-14).
-10. **Provenance:** every CAM sentence shows its evidence chips (`ev:...`); clicking opens the evidence view (placeholder in Week 1,
-    Hansika's endpoint in Week 2). Sentences deleted for insufficient evidence are shown as such, not hidden.
+10. **Provenance:** every CAM sentence shows its evidence chips (`ev:...`); clicking opens the evidence panel (W3-RS-02,
+    read from the case's own evidence route, ruled Tue 15 Dec). Sentences deleted for insufficient evidence are shown as such, not hidden.
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
 

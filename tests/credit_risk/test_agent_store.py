@@ -127,8 +127,24 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     assert sorted(f.code for f in reader.findings()) == codes
 
 
-def test_t_cr_41_b_as_generated_has_no_identity_documents(conn: sqlite3.Connection) -> None:
+def test_t_cr_41_b_as_generated_has_identity_documents(conn: sqlite3.Connection) -> None:
+    # generator 0.6.0: B carries the applicant's KYC pack and Udyam record (A's values)
     _, out, _ = _run_on_store(conn, build_scenario_b)
+    assert {m.code: m.value for m in out.metrics} == {"KYC_MATCH": 1, "UDYAM_VALID": 1}
+    assert "MISSING_SOURCE:UDYAM_RECORD" not in out.missing
+
+
+def test_t_cr_41b_a_case_without_identity_documents_is_inconclusive(
+    conn: sqlite3.Connection,
+) -> None:
+    # the absence case of the old T-CR-41: B with the KYC pack and the Udyam record taken out
+    def build(seed: int) -> tuple[CaseBundle, object]:
+        bundle, label = build_scenario_b(seed)
+        bundle.kyc_packs = []
+        bundle.udyam_records = []
+        return bundle, label
+
+    _, out, _ = _run_on_store(conn, build)
     assert out.status == AgentStatus.INCONCLUSIVE, out.errors
     assert {m.code: m.value for m in out.metrics} == {"KYC_MATCH": None, "UDYAM_VALID": None}
     assert "MISSING_SOURCE:UDYAM_RECORD" in out.missing

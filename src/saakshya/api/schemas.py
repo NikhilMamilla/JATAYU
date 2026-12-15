@@ -319,6 +319,26 @@ class FindingView(ApiModel):
     ev_ids: list[EvidenceId]
 
 
+class EvidenceView(ApiModel):
+    """One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the
+    physical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is
+    document text: at most the cited line, typed untrusted, rendered as plain text."""
+
+    ev_id: EvidenceId
+    case_id: str
+    doc_id: str
+    page: int = Field(ge=0, le=999)
+    row: int = Field(ge=0, le=999)
+    kind: Literal["T", "R", "F", "P", "S"] = Field(
+        description="T transaction, R table row, F field, P page, S scan signal"
+    )
+    extraction_source: str
+    confidence_pct: int | None = Field(default=None, ge=0, le=100)
+    text_excerpt: UntrustedText
+    created_run_no: int = Field(ge=1)
+    synthetic: bool
+
+
 class BlockingSummary(ApiModel):
     """Computed by the services layer (the store in Week 2), never by the API or the UI.
     Same meaning as contracts `review.BlockingSummary`: blocked iff any objection is OPEN and RULE-origin

@@ -23,6 +23,9 @@ from saakshya.contracts.ids import parse_ev_id
 
 LABEL_B = Path(__file__).resolve().parents[2] / "synthetic" / "labels" / "B_circular_1.json"
 GST_DOC = "SYN-CASE-B_circular-0001-DOC-GST"
+APPLICANT_DOCS = [
+    f"SYN-CASE-B_circular-0001-DOC-{x}" for x in ("ITR", "FS", "KYC", "UDYAM", "BUREAU", "LOANAPP")
+]
 BANK_DOCS = [f"SYN-CASE-B_circular-0001-DOC-BANK-{x}" for x in "ABC"]
 
 
@@ -43,8 +46,9 @@ def test_b_has_one_filed_quarterly_return_for_its_statement_quarter() -> None:
     credits = sum(t.amount_paise for t in applicant.transactions if t.direction == "CR")
     assert credits == 29_002_022  # 1863 bp above the 23,600,000 invoice value
     # its own document, last in the bundle, and every field cites an F row of that document
-    assert [d.doc_id for d in bundle.documents] == [*BANK_DOCS, GST_DOC]
-    doc = bundle.documents[-1]
+    # 0.6.0 (3c): the applicant's own documents follow the return; the first four are as before
+    assert [d.doc_id for d in bundle.documents] == [*BANK_DOCS, GST_DOC, *APPLICANT_DOCS]
+    doc = bundle.documents[len(BANK_DOCS)]
     assert doc.doc_type is DocType.GST_RETURN_3B
     rows = {e.ev_id: e for e in bundle.evidence}
     assert sorted(gst.field_ev_ids) == [
@@ -64,8 +68,8 @@ def test_nothing_of_bs_statements_moved() -> None:
     assert label.planted_defects == committed.planted_defects
     assert label.expected_findings == committed.expected_findings
     assert label.expected_outcome == committed.expected_outcome == "BLOCKED"
-    # every evidence row is a statement's, except the new return's own
-    assert {e.doc_id for e in bundle.evidence} == {*BANK_DOCS, GST_DOC}
+    # every evidence row is a statement's, the return's, or one of the applicant's own documents (0.6.0)
+    assert {e.doc_id for e in bundle.evidence} == {*BANK_DOCS, GST_DOC, *APPLICANT_DOCS}
 
 
 def test_b_single_a_and_c_get_no_new_return() -> None:
@@ -79,5 +83,6 @@ def test_b_single_a_and_c_get_no_new_return() -> None:
 def test_generator_version_is_bumped() -> None:
     # 0.5.0 (8 Dec 2026): the bureau report date of scenarios A and C moved to 2026-11-20 so that
     # POL-BUR-002 passes at the demo dates. B's quarterly GST return is unchanged since 0.4.0.
-    assert GENERATOR_VERSION == "0.5.0"
+    # 0.6.0 (15 Dec 2026): the Udyam record of A and C carries a NIC 2008 code; B's output is unchanged.
+    assert GENERATOR_VERSION == "0.6.0"
     assert build_scenario_b(1)[0].generator_version == GENERATOR_VERSION

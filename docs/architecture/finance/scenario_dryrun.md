@@ -123,6 +123,8 @@ every other value is the same.
 
 Rows: 76; match yes 74, n/a 2 (scenario B has no financial statements, so no DSCR), NO 0.
 
+*Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
+
 DSCR_PROFORMA against the HARD rule `POL-DSCR-001` (`config/policy/lending_policy_v1.yaml`:
 `fact: DSCR_PROFORMA`, `operator: GTE`, `threshold: "1.25"`, marked ASSUMPTION there). The
 comparison below is the kernel value against that threshold, done by hand; the policy engine
@@ -171,6 +173,7 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
     (13001219 paise) includes it.
   - Design 2.7 has no rule for credits from a declared related entity. The promoter rule needs
     a `KycPack`, and scenario B has none.
+    - *Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
   - The agreed route (decisions A10) is the Fraud agent's `RECHECK_INFLOW_EXCLUDING`
     message. Cash-Flow then recomputes turnover without the cycle rows. That loop is Week 2
     work.
@@ -190,6 +193,7 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   - DSCR and DSCR_PROFORMA cannot be computed. The agent must write DSCR INCONCLUSIVE
     `NO_FINANCIALS`, never a value.
   - Promoter-capital exclusion cannot run either: it needs KYC related persons.
+  - *Note (15 Dec 2026): from generator 0.6.0 scenario B carries A's non-bank documents; this text describes 0.5.0.*
 - **F-DR-5. B covers 3 full months.** That is below `cashflow.required_months: 12` and the
   6-month bounce lookback. BOUNCE_COUNT is `PARTIAL` (3 months used), and the agent will mark
   the period metrics PARTIAL. This is as designed, and is listed so it is not read as a clean

@@ -139,10 +139,16 @@ def test_t_cam_123_what_does_not_exist_is_stated_as_missing_not_invented(
     runs: dict[str, ClaimInputs],
 ) -> None:
     claims_b = build_claims(runs["B"])
-    assert not _by_code(claims_b, "CLAIM_REQUESTED_AMOUNT")  # B has no loan application
-    assert not _by_code(claims_b, "CLAIM_RISK_GRADE")  # grade is INCONCLUSIVE on B
+    # B now carries a loan application (same request as A) and a risk grade, so those
+    # are stated; only the proposed structure does not exist yet and must be missing.
+    amount_b = _by_code(claims_b, "CLAIM_REQUESTED_AMOUNT")
+    assert len(amount_b) == 1 and amount_b[0].ev_ids
+    assert _values(amount_b[0])["TENURE"] == "36"
+    grade_b = _by_code(claims_b, "CLAIM_RISK_GRADE")
+    assert len(grade_b) == 1 and grade_b[0].ev_ids
     missing_b = {_values(c)["WHAT"] for c in _by_code(claims_b, "CLAIM_MISSING_EVIDENCE")}
-    assert {"the requested amount", "the risk grade", "the proposed structure"} <= missing_b
+    assert "the proposed structure" in missing_b
+    assert not {"the requested amount", "the risk grade"} & missing_b
     for name in ("A", "B", "C"):  # no proposal exists yet (Structuring is a stub)
         claims = build_claims(runs[name])
         assert not _by_code(claims, "CLAIM_PROPOSAL")
