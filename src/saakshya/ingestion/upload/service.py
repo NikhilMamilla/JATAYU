@@ -210,9 +210,16 @@ class UploadService:
         missing = sorted(set(range(session.chunk_count)) - set(session.chunks_received))
         if missing:
             raise UploadError("E-UPL-006", {"missing": ",".join(str(i) for i in missing)})
-        data = b"".join(
-            self._sessions.get_chunk(session_id, i) or b"" for i in range(session.chunk_count)
-        )
+        pieces: list[bytes] = []
+        for index in range(session.chunk_count):
+            piece = self._sessions.get_chunk(session_id, index)
+            recorded = stored.chunk_sha256.get(index)
+            # Every chunk is checked against the hash recorded when it arrived, before anything is joined: a chunk
+            # that was replaced, corrupted or lost since then is refused here, whatever the whole-file hash says.
+            if piece is None or recorded is None or hashlib.sha256(piece).hexdigest() != recorded:
+                self._reject(stored, "E-UPL-006", request_id)
+            pieces.append(piece)
+        data = b"".join(pieces)
         if (
             len(data) != session.expected_size_bytes
             or hashlib.sha256(data).hexdigest() != session.expected_sha256
