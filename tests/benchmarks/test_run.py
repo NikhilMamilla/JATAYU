@@ -1,8 +1,9 @@
-"""T-RUN-01..08: the W2-SW-11 runner through the real graph (accuracy_report_design.md 2)."""
+"""T-RUN-01..10: the W2-SW-11 runner through the real graph (accuracy_report_design.md 2)."""
 
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -119,3 +120,20 @@ def test_t_run_08_main_writes_markdown_and_json(tmp_path: Path) -> None:
                 "c",
             ]
         )
+
+
+def test_t_run_09_every_run_is_labelled_with_its_generator_version() -> None:
+    run = run_case("A_clean", 1)
+    assert run.label.generator_version == "0.6.0"  # the version this report was measured on
+    markdown, data = build_report([run], META)
+    assert "- Generator version(s): 0.6.0" in markdown
+    assert json.loads(data)["meta"]["generator_versions"] == ["0.6.0"]
+
+
+def test_t_run_10_a_label_with_an_unknown_field_fails_the_run() -> None:
+    from tests.benchmarks.test_labels_adapter import _LabelWithANewField
+
+    run = run_case("A_clean", 1)
+    extended = replace(run, label=_LabelWithANewField(**run.label.model_dump()))
+    with pytest.raises(ScoringInputError, match="neither scored nor named"):
+        build_report([extended], META)

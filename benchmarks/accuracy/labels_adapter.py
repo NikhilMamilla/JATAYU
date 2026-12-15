@@ -3,8 +3,8 @@
 Owner: Sathwik. Design: docs/architecture/benchmarks/accuracy_report_design.md section 2, step 1.
 
 Rules
-- Every label field is either mapped or listed in `NOT_SCORED` with the reason; a test fails when the
-  label schema gains a field that is neither, so no field is ever dropped silently.
+- Every label field is either mapped or listed in `NOT_SCORED` with the reason. A label carrying any
+  other field fails the run (`to_case_labels` refuses it), so no field is ever dropped silently.
 - An expected finding's evidence ids are the ids it must cite, and their kinds (T, S, F...) are the
   kinds it must cite.
 - A metric range has paise bounds or ratio bounds, never both and never neither. A missing bound is
@@ -82,7 +82,11 @@ def _range(r: ExpectedMetricRange) -> MetricRange:
 
 
 def to_case_labels(label: ScenarioLabel) -> CaseLabels:
-    """The scoring function's labels for one generated case."""
+    """The scoring function's labels for one generated case. A field that is neither mapped nor
+    named in `NOT_SCORED` fails the run."""
+    unknown = sorted(set(type(label).model_fields) - MAPPED - set(NOT_SCORED))
+    if unknown:
+        raise ScoringInputError(f"label field(s) neither scored nor named: {', '.join(unknown)}")
     findings = tuple(
         ExpectedFinding(
             code=f.code,

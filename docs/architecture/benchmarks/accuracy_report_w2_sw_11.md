@@ -16,7 +16,7 @@ python -m benchmarks.consistency.run --seed 1 --runs 5 --out /bench/consistency.
 
 - 80 cases: A, B, B-single and C on seeds 1 to 20. Both commands together took about 35 s, including the container start.
 - Each case is seeded into an in-memory store with the orchestrator tests' helper, then run by `graph.run_once` with the active policy bundle to the human gate.
-- The generated outputs are kept unedited in [runs/2026-12-15-dev-seeds/](runs/2026-12-15-dev-seeds/): `accuracy_report.md`, `accuracy_report.json` and `consistency.md`. They list every miss, every recalculated value and every outcome.
+- The generated outputs are kept unedited in [runs/2026-12-15-dev-seeds-gen-0.6.0/](runs/2026-12-15-dev-seeds-gen-0.6.0/): `accuracy_report.md`, `accuracy_report.json` and `consistency.md`. They list every miss, every recalculated value and every outcome.
 
 ## 2. Results (MEASURED)
 

@@ -31,6 +31,18 @@ def test_t_adp_01_every_label_field_is_mapped_or_named_as_not_scored() -> None:
     assert not MAPPED & set(NOT_SCORED)
 
 
+class _LabelWithANewField(ScenarioLabel):
+    """A future label schema with a field the adapter does not know."""
+
+    expected_cash_share: str = "0.10"
+
+
+def test_t_adp_01b_an_unknown_label_field_fails_the_run() -> None:
+    label = _LabelWithANewField(**build_scenario_a(1)[1].model_dump())
+    with pytest.raises(ScoringInputError, match="expected_cash_share"):
+        to_case_labels(label)
+
+
 def test_t_adp_02_scenario_b_cycle_expectation_keeps_every_id_and_its_kind() -> None:
     label = build_scenario_b(1)[1]
     (expected,) = to_case_labels(label).expected_findings
