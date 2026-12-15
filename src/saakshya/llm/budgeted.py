@@ -60,7 +60,11 @@ class LlmEngine(Protocol):
     """Renders prompts and talks to the model. Implemented by the Ollama client (W2-SK-07)."""
 
     def prepare(self, req: LLMRequest, *, structured: bool) -> Prepared | LLMResult:
-        """The prepared call, or a FAILED result (unknown prompt, input too long...)."""
+        """The prepared call, or a FAILED result (unknown prompt, input too long...).
+
+        Must do no I/O: no network, no file or database access. Replay mode calls it too, and
+        replay must work with no model and no server running.
+        """
         ...
 
     def run(self, prepared: Prepared) -> LLMResult:
