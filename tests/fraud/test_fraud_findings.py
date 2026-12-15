@@ -41,7 +41,7 @@ from saakshya.contracts.parsed import BankStatement, GstReturn
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.recon.cycles import CycleLimits
-from saakshya.orchestrator import graph
+from saakshya.orchestrator import graph, policy_wiring
 from saakshya.store import lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
@@ -65,6 +65,9 @@ def conn() -> Iterator[sqlite3.Connection]:
 
 
 def _graph_run(conn: sqlite3.Connection, related: bool) -> tuple[str, Any]:
+    # the real policy bundle, as the G2b replacement test gives it (tests/orchestrator/
+    # test_g2b_gate.py): with it the graph registers the real Policy agent, and the real Challenger
+    # turns B's HARD POL-FRD-001 failure and its CRITICAL cycle into open objections (T-FRA-21)
     clock = GraphClock()
     bundle, label = build_scenario_b(1, include_related_statements=related)
     case_id = seed_case_from_bundle(conn, clock, bundle)
@@ -76,6 +79,7 @@ def _graph_run(conn: sqlite3.Connection, related: bool) -> tuple[str, Any]:
         run_no=1,
         run_id=f"RUN-{case_id}-0001",
         correlation_id="corr-1",
+        policy_bundle=policy_wiring.load_active_bundle(),
     )
     return case_id, label
 
@@ -125,15 +129,6 @@ def test_t_fra_20_scenario_b_exact_cycle_is_critical_through_the_graph(
     assert (mismatch.params["ratio_bp"], mismatch.params["direction"]) == (1863, "BANK_ABOVE_GST")
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Needs pieces outside the Fraud agent (reported to Nikhil, 7 Dec): nothing in the graph "
-        "turns a CRITICAL fraud finding into an OPEN objection yet (Challenger is a stub; "
-        "run_once has no policy bundle), and Credit-Risk is not registered with its scorecard "
-        "in the graph (decision D-8). Fraud's part is T-FRA-20."
-    ),
-)
 def test_t_fra_21_scenario_b_case_ends_blocked(conn: sqlite3.Connection) -> None:
     case_id, _ = _graph_run(conn, related=True)
     blocking = [
