@@ -25,6 +25,7 @@ from synthetic.scenarios.hidden_instruction import build_scenario_c
 from tests.ingestion.conftest import make_pdf
 
 from saakshya.contracts.parsed import UdyamRecord
+from saakshya.ingestion.parsers.bank.extract import PageWords, Word
 from saakshya.ingestion.parsers.udyam import parse as up
 from saakshya.ingestion.parsers.udyam.parse import parse_udyam, read_value
 from saakshya.ingestion.parsers.udyam.report import (
@@ -395,3 +396,83 @@ def test_udy_15_the_report_and_the_conversion_import_no_pdf_library() -> None:
 def test_udy_15b_the_parser_itself_does_load_one() -> None:
     # The negative control: if this printed [], the check above would prove nothing.
     assert "pdfplumber" in _loaded("import saakshya.ingestion.parsers.udyam.parse")
+
+
+# T-UDY-16..18 (Nikhil's review of #210, Tue 15 Dec): labels follow the same rule as values. Any non-ASCII character
+# makes a line's label unknown, so a look-alike or an invisible character can never make a line count as a field.
+# Built with chr() so this file stays ASCII.
+KELVIN = chr(0x212A)  # folds to "k" under str.lower()
+ZERO_WIDTH_SPACE = chr(0x200B)
+CYRILLIC_A = chr(0x0430)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        [KELVIN],
+        ["Na" + ZERO_WIDTH_SPACE + "me", "of", "Enterprise"],
+        ["N" + CYRILLIC_A + "me", "of", "Enterprise"],
+        ["Name", "of", "Enterprise" + ZERO_WIDTH_SPACE],
+    ],
+    ids=["kelvin", "zero-width-space", "cyrillic-a", "trailing-zero-width-space"],
+)
+def test_udy_16_a_label_with_any_non_ascii_character_has_no_key(words: list[str]) -> None:
+    assert up._label(words) is None
+
+
+def test_udy_16b_an_ascii_label_matches_only_exactly_in_lowercase() -> None:
+    assert up.LABELS.get(up._label(["Name", "of", "Enterprise"]) or "") == "name"
+    assert up.LABELS.get(up._label(["NAME", "OF", "ENTERPRISE"]) or "") == "name"
+    for near in (
+        ["Name-of", "Enterprise"],
+        ["Nameof", "Enterprise"],
+        ["Name", "of", "Enterprise."],
+    ):
+        assert up.LABELS.get(up._label(near) or "") is None, near
+
+
+def _page(*lines: list[str]) -> PageWords:
+    words = [
+        Word(text=text, x0=100 * i, x1=100 * i + 90, top=1000 * n)
+        for n, line in enumerate(lines)
+        for i, text in enumerate(line)
+    ]
+    return PageWords(number=1, words=tuple(words))
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        ["Na" + ZERO_WIDTH_SPACE + "me", "of", "Enterprise"],
+        ["N" + CYRILLIC_A + "me", "of", "Enterprise"],
+    ],
+    ids=["zero-width-space", "cyrillic-a"],
+)
+def test_udy_17_a_field_line_with_a_non_ascii_label_is_ignored_not_read(
+    monkeypatch: pytest.MonkeyPatch, label: list[str]
+) -> None:
+    name = printed_value(FULL, "name")
+    pan = printed_value(FULL, "pan")
+    assert name is not None and pan is not None
+    page = _page(ur.TITLE.split(), ["PAN", ":", pan], [*label, ":", *name.split()])
+    monkeypatch.setattr(up, "extract_pages", lambda data, max_pages: (page,))
+    got = ok(b"stand-in: extract_pages is replaced")
+    assert (got.pan, got.name) == (pan, None)
+    assert got.ignored_lines == 1
+    assert [r.field for r in got.refs] == ["pan"]
+
+
+def test_udy_18_a_title_with_a_non_ascii_character_is_not_a_title(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    title = ur.TITLE.replace("A", CYRILLIC_A.upper(), 1).split()  # Cyrillic capital A
+    assert title != ur.TITLE.split()
+    pan = printed_value(FULL, "pan")
+    assert pan is not None
+    page = _page(title, ["PAN", ":", pan])
+    monkeypatch.setattr(up, "extract_pages", lambda data, max_pages: (page,))
+    result = parse_udyam(b"stand-in: extract_pages is replaced")
+    assert (result.failure_code, result.failure_detail) == (
+        up.UNSUPPORTED_LAYOUT_CODE,
+        up.DETAIL_NOT_UDYAM,
+    )
