@@ -731,3 +731,58 @@ Final verdict (Week 2):
 - W2-SW-12 DONE (#99)
 - W2-SW-13 DONE (#149)
 - W2-SW-14 DONE (#147)
+
+### Sathwik, Tue 15 Dec 2026 11:44 IST (Week 3 acknowledgement and work list)
+Sathwik: Cash-Flow and Fraud owner. This week I build the Structuring planner (pure function), then the GST-3B and financial-statement parsers. Fresh clone of `integration` ace5a2f (history cleaned 14 Dec); `make doctor`: "ALL PINNED PACKAGES MATCH".
+
+Done: row 1, T-FRA-21. #203 is open, due 12:00 and opened 11:44. `_graph_run` passes the real policy bundle, the strict xfail is removed, and the assertion is byte-identical. Old setup: "1 failed" (`assert []`); new: "1 passed". `make check`: "3587 passed, 4 xfailed" (5 before; T-FRA-21 left).
+
+Rows, in order:
+
+| Row | Due | Estimate (days) |
+|---|---|---|
+| 1. T-FRA-21 | Tue 15 12:00 | 0.25, done (#203) |
+| 2. Structuring planner | PR by Thu 17 18:00 | 1.6 |
+| 3. GST-3B and financial-statement parsers | Thu 17 to Mon 21 | 2.25 |
+| 4. R-SW-10 and W3-SW-03 with Saket | Tue 22 18:00 | 0.75 |
+| 5. Accuracy report (W2-SW-11), then the chaos suite (W3-SW-02) | Week 4 | 0.75 + 1.5 |
+
+Rows 1 to 4: about 4.85 days against about 5.5 available (Tue 15 afternoon to Tue 22). Row 5 is Week 4. No cut needed. GST-1 and ITR stay unbuilt.
+
+Work list, row 2 (planner). Branch `feat/sathwik-structuring-planner`. Files: `agents/structuring/planner.py` and `tests/structuring/test_planner*.py`. Starts Wed 16, after re-reading `planner_interface.md` (#194 merged). Riskiest first:
+- (a) 0.15. Types `PlanInputs`, `PlannedScenario`, `Plan`, and the golden test of note 4.3 through `KernelFormulaPort`: 346,167,208; 346,000,000; 11,994,204; 13,866,132. Risk: copying the design's approximate figures; I take the exact ones from the kernel.
+- (b) 0.25. One tenure: grade to rate, EMI capacity, principal capacity, min(requested, policy cap, capacity) with the tie order POLICY_CAP, DSCR_CAPACITY, REQUESTED on exact paise, round down. Risk: the tie test after rounding instead of before.
+- (c) 0.2. Effective minimum amount `max(min_ticket, rounding_unit)` and tenure extension upward (D-ST-1, P13). Risk: a request below the smallest allowed tenure.
+- (d) 0.1. RECOMMENDED: the largest feasible amount, ties to the shortest tenure (D-ST-2).
+- (e) 0.25. Scenarios: REQUESTED, RECOMMENDED, CONSERVATIVE (D-ST-4, D-ST-5; P9, P11, P12). TENURE_LIMIT only when the requested tenure is above the longest allowed one and DSCR_CAPACITY would bind. Risk: CONSERVATIVE below the effective minimum (omitted).
+- (f) 0.15. No-structure cases and the five reason codes (D-ST-3, P8, P10). A port stub returning INCONCLUSIVE gives FORMULA_INCONCLUSIVE.
+- (g) 0.4. Hypothesis property tests P1 to P13, none dropped, plus tie-order, pricing A to E and failure-table tests.
+- (h) 0.1. Self-review, `make check`, PR listing each D-ST with its test.
+- Depends on: the formula port (merged, #185) and the contract types (`contracts/proposal.py`).
+- Open note items (3, 8, 10, 12): I take the note's plain reading and write it down in the PR.
+
+Work list, row 3 (parsers). Follows Hansika's `PARSER_GUIDE.md` (#134), in her order. GST-3B first, then financial statements, each as:
+- renderer with ground truth (CLEAN, TAMPERED, DELETED) 0.25;
+- `parse.py` on the clean variant, anchored on header labels 0.25;
+- tamper, delete and refusal tests 0.2;
+- never-raises and logs-nothing tests 0.1;
+- report model and conversion to the contract model 0.2;
+- for the second parser only, the child-process and service tests 0.15.
+
+Depends on: R-HK-08 (CODEOWNERS for `parsers/gst/`, `parsers/financials/`, `synthetic/renderers/`, `tests/ingestion/parsers/`) and Hansika's three wires (task, report import, service branch). Rule: never repair a number; a break is a finding.
+
+Work list, row 4. Payer names on A, B and C business credits, the top buyer below 50 % (0.5). Then, with Saket, `POL-CON-001` PASS on A through the real graph (0.25). Every golden value re-checked and listed. Needs Nikhil's written OK first; it moves B's concentration and the demo numbers, so it lands before the freeze.
+
+Blocked: none today.
+Needs from Nikhil:
+- (1) R-HK-08: CODEOWNERS for the parser folders before Thu 17;
+- (2) the written OK for W3-SW-03 (generator) before I start row 4;
+- (3) confirm `tests/structuring/` as the planner tests' place (`agents/structuring/` is yours in CODEOWNERS; D-W3-1 gives me the planner).
+
+Risks:
+- (1) The planner deadline is Thu 17 18:00; if (g) runs late, I open the PR with P1 to P13 done and the extra example tests listed as left.
+- (2) The parsers depend on R-HK-08 and Hansika's wires.
+- (3) W3-SW-03 moves golden values and demo numbers, so it must land before the freeze.
+
+Next: row 2 from Wed 16 morning, after re-reading the planner note; today, the T-FRA-21 review answers on #203.
+Not verified: CI on #203 (running).

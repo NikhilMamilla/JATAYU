@@ -6,8 +6,9 @@ Rules of this module (fail closed):
 - A fact is present only when exactly one clear source exists. A metric that is INCONCLUSIVE, has no
   value, or appears more than once for the same code (ambiguous period) gives NO fact, so a HARD
   rule on it is UNKNOWN and blocks.
-- No fact is invented. `SECTOR_CODE` and `INFLOW_CONCENTRATION` have no contract source yet
-  (CCR-002), so they are never present.
+- No fact is invented. `SECTOR_CODE` comes from the Udyam `nic_code` through the policy bundle's
+  `sector_map` (longest prefix, evidence id required). `INFLOW_CONCENTRATION` has no source yet, so
+  it is never present.
 - Facts of the PROPOSAL stage (amount, tenure, DSCR_PROFORMA) come from Structuring's proposal and
   its `DSCR_PROFORMA` metric; `build_proposal_facts` builds them. Exactly one proposal must exist
   for the run, else there is no fact and the HARD rule is UNKNOWN (blocks).
@@ -15,6 +16,7 @@ Rules of this module (fail closed):
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import date
 from decimal import Decimal
 
@@ -23,6 +25,7 @@ from saakshya.contracts.ids import CaseId
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.ports import CaseReader
 from saakshya.contracts.risk import RiskGrade
+from saakshya.kernel.policy.sector import sector_for_nic
 
 FactValue = int | Decimal | bool | str
 BOUNCE_METRIC = "BOUNCE_COUNT"
@@ -49,10 +52,14 @@ def _months_between(start: date, end: date) -> int | None:
 
 
 def build_pre_structuring_facts(
-    case: CaseReader, case_id: CaseId, run_no: int, today: date
+    case: CaseReader,
+    case_id: CaseId,
+    run_no: int,
+    today: date,
+    sector_map: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, FactValue], dict[str, tuple[str, ...]]]:
     """Return (facts, ev_ids by fact code) for the PRE_STRUCTURING rules. `today` comes from the
-    injected clock, never from the system."""
+    injected clock, never from the system. `sector_map` is the policy bundle's NIC-prefix table."""
     facts: dict[str, FactValue] = {}
     ev: dict[str, tuple[str, ...]] = {}
     metrics = case.metrics()
@@ -75,6 +82,16 @@ def build_pre_structuring_facts(
         # CASH_DEPOSIT_SHARE is BPS, an int (CCR-003 section 5; 2500 = 25 percent). The rule's
         # threshold is a ratio ("0.40"), so convert exactly. Any other unit gives no fact.
         facts["CASH_DEPOSIT_SHARE"] = Decimal(cash.value) / Decimal(BPS_PER_UNIT)
+
+    # SECTOR_CODE: exactly one Udyam record, a NIC code that hits the bundle's map by longest prefix,
+    # and an evidence id for that field. Anything else gives no fact (POL-SEC-001 UNKNOWN, blocks).
+    udyam = case.udyam_records()
+    if sector_map and len(udyam) == 1:
+        sector = sector_for_nic(sector_map, udyam[0].nic_code)
+        nic_ev = udyam[0].field_ev_ids.get("nic_code")
+        if sector is not None and nic_ev:
+            facts["SECTOR_CODE"] = sector
+            ev["SECTOR_CODE"] = (nic_ev,)
 
     apps = case.loan_applications()
     if len(apps) == 1 and apps[0].date_of_commencement is not None:
