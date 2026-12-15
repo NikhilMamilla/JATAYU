@@ -84,5 +84,27 @@ def test_generator_version_is_bumped() -> None:
     # 0.5.0 (8 Dec 2026): the bureau report date of scenarios A and C moved to 2026-11-20 so that
     # POL-BUR-002 passes at the demo dates. B's quarterly GST return is unchanged since 0.4.0.
     # 0.6.0 (15 Dec 2026): the Udyam record of A and C carries a NIC 2008 code; B's output is unchanged.
-    assert GENERATOR_VERSION == "0.6.0"
+    # 0.6.1 (15 Dec 2026): B's label also expects GST_BANK_MISMATCH, HIGH; no row, amount or id moves.
+    assert GENERATOR_VERSION == "0.6.1"
     assert build_scenario_b(1)[0].generator_version == GENERATOR_VERSION
+
+
+def test_b_label_expects_gst_bank_mismatch_high() -> None:
+    bundle, label = build_scenario_b(1)
+    (finding,) = [f for f in label.expected_findings if f.code == "GST_BANK_MISMATCH"]
+    assert finding.min_severity == "HIGH"
+    (gst,) = bundle.gst_returns
+    stmt_a = bundle.bank_statements[0]  # applicant A's statement is added first
+    credits = [t for t in stmt_a.transactions if t.direction == "CR"]
+    # the ids are the return's four fields and A's credits, from the plant and not from a finding
+    assert set(finding.ev_ids) == {*gst.field_ev_ids.values(), *(t.ev_id for t in credits)}
+    invoice_value = 23_600_000  # taxable 20,000,000 + CGST 1,800,000 + SGST 1,800,000
+    bank = sum(t.amount_paise for t in credits)
+    diff_bp = (
+        (bank - invoice_value) * 10_000 // bank
+    )  # measured on the larger side, as the rule does
+    assert bank == 29_002_022 and 1860 <= diff_bp <= 1865  # outside the 1000 bp tolerance, MEDIUM
+    # the cycle's own credit sits on those credits, which makes it HIGH
+    assert any(e in finding.ev_ids for e in label.planted_defects[0].ev_ids)
+    single = build_scenario_b(1, include_related_statements=False)[1]
+    assert not [f for f in single.expected_findings if f.code == "GST_BANK_MISMATCH"]
