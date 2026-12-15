@@ -116,6 +116,9 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-LLM-005", 500, False, "llm.over_budget"),
         _spec("E-LLM-006", 500, False, "llm.empty_output"),
         _spec("E-LLM-007", 500, False, "llm.input_too_long"),
+        # E-LLM-008 (contracts 1.2.0, R-SK-05): a prompt template or its variables are not valid. Any
+        # detail text that goes with it is chosen from a fixed word set, never prompt text or case data.
+        _spec("E-LLM-008", 500, False, "llm.prompt_invalid"),
         _spec("E-POL-001", 500, False, "policy.invalid_file"),
         _spec("E-POL-002", 500, False, "policy.duplicate_rule_id"),
         _spec("E-POL-003", 500, False, "policy.unknown_fact"),

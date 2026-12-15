@@ -107,6 +107,7 @@ Options `temperature 0, seed 42, num_ctx 4096 (8192 for the CAM), num_predict <=
 | Over budget | local check | E-LLM-005 | FAILED | rule stands | checklist only | template | omitted |
 | Empty output | empty text | E-LLM-006 | FALLBACK | rule stands | checklist only | template | omitted |
 | Input too long | local check | E-LLM-007 | FAILED | rule stands | checklist only | template | omitted |
+| Prompt not valid (contracts 1.2.0, R-SK-05) | local check | E-LLM-008 | FAILED | rule stands | checklist only | template | omitted |
 A fallback is visible (agent status `fallback`), never a block.
 
 ## 7. Resource plan

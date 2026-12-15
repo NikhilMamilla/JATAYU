@@ -135,6 +135,7 @@ ErrorCode = Literal[
     "E-LLM-005",
     "E-LLM-006",
     "E-LLM-007",
+    "E-LLM-008",
     "E-POL-001",
     "E-POL-002",
     "E-POL-003",

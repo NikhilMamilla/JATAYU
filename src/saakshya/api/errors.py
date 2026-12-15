@@ -132,6 +132,7 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-LLM-005": ErrorSpec(500, False, "This step went over its language model token budget."),
         "E-LLM-006": ErrorSpec(500, False, "The language model returned an empty answer."),
         "E-LLM-007": ErrorSpec(500, False, "The input is too long for the language model."),
+        "E-LLM-008": ErrorSpec(500, False, "The prompt for the language model is not valid."),
         "E-POL-001": ErrorSpec(500, False, "The lending policy file is not valid."),
         "E-POL-002": ErrorSpec(500, False, "The lending policy file uses a rule id twice."),
         "E-POL-003": ErrorSpec(
