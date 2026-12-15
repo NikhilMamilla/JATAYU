@@ -7,8 +7,11 @@ Rules of this module (fail closed):
   value, or appears more than once for the same code (ambiguous period) gives NO fact, so a HARD
   rule on it is UNKNOWN and blocks.
 - No fact is invented. `SECTOR_CODE` comes from the Udyam `nic_code` through the policy bundle's
-  `sector_map` (longest prefix, evidence id required). `INFLOW_CONCENTRATION` has no source yet, so
-  it is never present.
+  `sector_map` (longest prefix, evidence id required).
+- `INFLOW_CONCENTRATION` (R-SW-10) is present only when exactly one metric of that code exists and it
+  is Cash-Flow's, status OK, unit RATIO, period kind RANGE, value a `Decimal` in 0..1. It is
+  passed on unchanged (no rounding). INCONCLUSIVE, PARTIAL, a wrong unit or period, a non-Decimal,
+  an out-of-range value or two rows give no fact, so POL-CON-001 is UNKNOWN (SOFT, WARN).
 - Facts of the PROPOSAL stage (amount, tenure, DSCR_PROFORMA) come from Structuring's proposal and
   its `DSCR_PROFORMA` metric; `build_proposal_facts` builds them. Exactly one proposal must exist
   for the run, else there is no fact and the HARD rule is UNKNOWN (blocks).
@@ -29,6 +32,7 @@ from saakshya.kernel.policy.sector import sector_for_nic
 
 FactValue = int | Decimal | bool | str
 BOUNCE_METRIC = "BOUNCE_COUNT"
+INFLOW_METRIC = "INFLOW_CONCENTRATION"
 BPS_PER_UNIT = 10_000
 _MEDIUM_PLUS = frozenset({Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL})
 
@@ -82,6 +86,19 @@ def build_pre_structuring_facts(
         # CASH_DEPOSIT_SHARE is BPS, an int (CCR-003 section 5; 2500 = 25 percent). The rule's
         # threshold is a ratio ("0.40"), so convert exactly. Any other unit gives no fact.
         facts["CASH_DEPOSIT_SHARE"] = Decimal(cash.value) / Decimal(BPS_PER_UNIT)
+
+    inflow = _single(metrics, INFLOW_METRIC)
+    if (
+        inflow is not None
+        and inflow.status is MetricStatus.OK
+        and inflow.agent == AgentName.CASH_FLOW
+        and inflow.unit == "RATIO"
+        and inflow.period.kind == "RANGE"
+        and isinstance(inflow.value, Decimal)
+        and Decimal(0) <= inflow.value <= Decimal(1)
+    ):
+        facts["INFLOW_CONCENTRATION"] = inflow.value
+        ev["INFLOW_CONCENTRATION"] = tuple(inflow.input_ev_ids)
 
     # SECTOR_CODE: exactly one Udyam record, a NIC code that hits the bundle's map by longest prefix,
     # and an evidence id for that field. Anything else gives no fact (POL-SEC-001 UNKNOWN, blocks).
