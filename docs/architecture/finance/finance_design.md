@@ -216,7 +216,7 @@ The definition handed to Saket in `R-SK-02_metric_handover.md` section 3, unchan
 - **Evidence:** the top counterparty's credits (numerator), then the other business credits (denominator), then the statements' document evidence ids.
 - **Worked example (T-CON-01):** business credits Rs 50,00,000: SHAKTI TEXTILES PVT LTD and M/S SHAKTI TEXTILES (one EXACT node) Rs 20,00,000, MEHTA STEEL WORKS Rs 15,00,000, cash Rs 5,00,000, unnamed Rs 10,00,000 (a loan disbursal of Rs 7,00,000 is not business) -> **0.4000**.
 - **POL-CON-001 through the real policy engine (T-CFA-15, scenario A's real statement with payer names set):** Shakti Apr-Aug, Mehta Sep-Dec: 4,99,94,986 / 11,99,97,070 = 0.416635 -> **0.4167 PASS**; Shakti Apr-Oct: 6,99,99,365 / 11,99,97,070 = 0.583342 -> **0.5834 FAIL**; A as generated -> INCONCLUSIVE, rule UNKNOWN (WARN).
-- **Measured (seed 1, real graph):** A and C INCONCLUSIVE `MISSING_INPUT` (no credit names its payer: request R-SW-09); B and B-single PARTIAL **0.1725** (hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22).
+- **Measured (seed 1, real graph):** A and C OK **0.3334** (C names its buyers on A's schedule) (generator 0.7.0 names the buyers; both are lower bounds, the true top share in the label is 0.4167 because some name variants of the top buyer do not merge); B and B-single PARTIAL **0.2760** (hand: the top buyer sent Rs 80,023.64 of Rs 2,90,020.22 = 8,002,364 / 29,002,022 paise, rounded up). Before 0.7.0: A and C INCONCLUSIVE `MISSING_INPUT`, B and B-single PARTIAL 0.1725 (the cycle's own credit).
 
 ## 3. Metric catalogue
 | Code | Unit | Quantisation | Period | Writer | Formula id v | Inputs (evidence) |
