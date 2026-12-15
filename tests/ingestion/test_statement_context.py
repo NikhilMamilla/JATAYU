@@ -160,3 +160,12 @@ def test_ctx_11_the_period_of_a_statement_is_not_used_to_pick_a_context() -> Non
     later = A.model_copy(update={"period_start": date(2030, 1, 1), "period_end": date(2030, 2, 1)})
     table = table_of(A)
     assert table.context_for(document(), masked_account(later)) == context_of(A)
+
+
+def test_ctx_12_the_table_says_it_is_a_stub() -> None:
+    """It matches on an account read from the uploaded document, so it is never a live source of truth."""
+    from saakshya.ingestion import statement_context
+
+    assert statement_context.IS_STUB is True
+    doc = statement_context.__doc__ or ""
+    assert "NEVER wire this table into a live upload path" in doc

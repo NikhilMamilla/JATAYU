@@ -10,20 +10,30 @@ How a statement is matched: by the account number the statement prints, which is
 printed account is missing, unknown, or known with two different contexts. Nothing is guessed from the
 document's name, size, period or page count.
 
-STUB: this is a lookup table, not a source of truth. It does not hash an account number (`account_no_hash`
-is copied from the statement it was built from; the HMAC scheme, the J2 gate, does not exist yet), it keeps
-no document text, and it logs nothing.
+STUB (`IS_STUB = True`): this is a lookup table, not a source of truth. WORKING as a table, STUB as a source
+of truth. It does not hash an account number (`account_no_hash` is copied from the statement it was built
+from; the HMAC scheme, the J2 gate, does not exist yet), it keeps no document text, and it logs nothing.
 
-Owner: Hansika. Layer: L2 (ingestion). Allowed imports: contracts and ports only.
+NEVER wire this table into a live upload path. The account it is keyed on is read from the uploaded document
+itself, so whoever writes the document chooses which row of the table it matches: a file that prints another
+party's masked account would be given that party's holder key and role (an applicant's statement could claim
+to be a related entity's, or the reverse). It is for synthetic scenario fixtures and tests only. The real
+source is the officer's upload slot (R-HK-06 a), which the officer states, not the document.
+
+Owner: Hansika. Layer: L2 (ingestion). Imports: contracts, and `ingestion.service` for the `StatementContext`
+type (an ingestion module, so no layering rule is crossed).
 """
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable
+from typing import Final
 
 from saakshya.contracts.documents import Document
 from saakshya.contracts.parsed import BankStatement
 from saakshya.ingestion.service import StatementContext
+
+IS_STUB: Final = True
 
 _AMBIGUOUS = object()
 
