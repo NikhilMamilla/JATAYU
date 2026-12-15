@@ -65,7 +65,9 @@ findings are consequences of a case, not detections: they are listed in the repo
 
 NOT_MEASURED: Final = (
     "Recall of ROUND_TRIPPING, REVERSAL_PATTERN and RELATED_PARTY: no scenario plants them (n/a).",
-    "Recall of WINDOW_DRESSING and GST_BANK_MISMATCH: only their false positives are measured.",
+    "Recall of WINDOW_DRESSING: only its false positives are measured (absent on A).",
+    "GST_BANK_MISMATCH: recall on B only (one planted shape, label since generator 0.6.1); "
+    "false positives on A and C.",
     "Payer-name variants: not in the generator yet (Nikhil's 0.7.0); F3 and F4 stay same-author.",
     "Real bank statements, real counterparty strings, real GST, ITR or financial documents.",
     "Hold-out seeds 1000 to 1019 (Nikhil, Week 4).",

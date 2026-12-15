@@ -19,6 +19,7 @@ from benchmarks.accuracy.run import (
     run_case,
 )
 from benchmarks.accuracy.scoring import ScoringInputError
+from synthetic.generator import GENERATOR_VERSION
 
 pytestmark = pytest.mark.unit
 
@@ -123,11 +124,13 @@ def test_t_run_08_main_writes_markdown_and_json(tmp_path: Path) -> None:
 
 
 def test_t_run_09_every_run_is_labelled_with_its_generator_version() -> None:
+    # The run carries the version it was generated with (0.6.0 for run 1, 0.6.1 since Nikhil's
+    # label change #265); the header and the JSON print exactly that version.
     run = run_case("A_clean", 1)
-    assert run.label.generator_version == "0.6.0"  # the version this report was measured on
+    assert run.label.generator_version == GENERATOR_VERSION
     markdown, data = build_report([run], META)
-    assert "- Generator version(s): 0.6.0" in markdown
-    assert json.loads(data)["meta"]["generator_versions"] == ["0.6.0"]
+    assert f"- Generator version(s): {GENERATOR_VERSION}" in markdown
+    assert json.loads(data)["meta"]["generator_versions"] == [GENERATOR_VERSION]
 
 
 def test_t_run_10_a_label_with_an_unknown_field_fails_the_run() -> None:

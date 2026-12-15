@@ -20,6 +20,8 @@ python -m benchmarks.consistency.run --seed 1 --runs 5 --out /bench/consistency.
 
 ## 2. Results (MEASURED)
 
+These are run 1's numbers (generator 0.6.0). Run 2, after Nikhil's label correction, is in section 7.
+
 | Measure | Result | Reading |
 |---|---|---|
 | Recall | 20/40 (50.0 %) | CIRCULAR_TRADING 20/20; HIDDEN_TEXT 0/20 (section 3.1) |
@@ -74,6 +76,8 @@ I changed neither.
 
 **Decision (Nikhil, 15 Dec):** Nikhil corrects B's label in a small PR, justified by the planted cycle arithmetic, and I review it; I do not edit the label. After it merges, the report is re-run into a new folder next to this run, and this run stays in the repo unchanged.
 
+The label change merged in #265 (generator 0.6.1). The re-run is section 7.
+
 ## 4. Scoring decision (confirmed by Nikhil, 15 Dec)
 
 Only findings of the detecting agents (Intake, Cash-Flow, Fraud) are scored. Findings of the Policy agent are listed in the generated report's "Findings not scored" table with their counts, not dropped:
@@ -100,4 +104,43 @@ This was my reading of "actual output" in benchmark_design.md section 1. Nikhil 
 
 ## 6. Tuning
 
-None. Neither miss is a threshold: one is a missing wire (3.1), the other a label question (3.2). No detector constant was changed, and no hold-out seed was generated or run.
+None. Neither miss is a threshold: one is a missing wire (3.1), the other a label question (3.2), settled by the label change in section 7. No detector constant was changed, and no hold-out seed was generated or run.
+
+## 7. Run 2: after the B label change (15 Dec 2026)
+
+**What changed.** Nikhil's #265 (`7d37435`, generator 0.6.1) adds one expectation to B's label: `GST_BANK_MISMATCH`, minimum HIGH. Its evidence ids are B's GST field ids and every credit row of account A. Between run 1 and run 2, the only change under `synthetic/` is the label: the documents, amounts, dates and narrations are the same. No detector, threshold or scoring rule changed.
+
+**Why.** The label change was derived from the plant's construction, not from the detector's output:
+- the plant puts 23,600,000 paise of GST turnover against 29,002,022 paise of credits on account A, 1863 bp apart, outside the 1000 bp tolerance, so MEDIUM;
+- the planted cycle sits on those same credits, which raises it one level to HIGH.
+
+I reviewed the arithmetic against the scenario code after #265 merged. Over seeds 1 to 20 the gap is 1860 to 1865 bp, so HIGH holds on every seed. The label was not edited by me.
+
+**How it was run.** Same commands as section 1, on `integration` `884e41e` plus this branch:
+
+```bash
+python -m benchmarks.accuracy.run --seeds 1-20 --out-dir /bench --date 2026-12-15 --commit 884e41e
+python -m benchmarks.consistency.run --seed 1 --runs 5 --out /bench/consistency.md
+```
+
+The outputs are kept unedited in [runs/2026-12-15-dev-seeds-gen-0.6.1-label-b2/](runs/2026-12-15-dev-seeds-gen-0.6.1-label-b2/). Run 1's folder is unchanged.
+
+**Before and after (MEASURED).**
+
+| Measure | Run 1 (generator 0.6.0) | Run 2 (generator 0.6.1) |
+|---|---|---|
+| Recall | 20/40 (50.0 %) | 40/60 (66.7 %) |
+| Precision | 20/40 (50.0 %) | 40/40 (100.0 %) |
+| Evidence recall | 120/140 (85.7 %) | 280/300 (93.3 %) |
+| Metrics within range | 40/40 | 40/40 |
+| Independent recalculation | 320/320 exact | 320/320 exact |
+| Consistency, 5 runs | 4/4 | 4/4 |
+| `GST_BANK_MISMATCH` TP / FN / FP | 0 / 0 / 20 | 20 / 0 / 0 |
+| `HIDDEN_TEXT` TP / FN / FP | 0 / 20 / 0 | 0 / 20 / 0 |
+
+Each B case's `GST_BANK_MISMATCH` finding cites all 8 label ids (4 GST fields and A's 4 credit rows), so the 20 findings that were false positives in run 1 are true positives in run 2. The other changes follow from them: evidence recall gains 160 ids, and precision loses its 20 false positives.
+
+**What run 2 does not change.**
+- The 20 HIDDEN_TEXT misses remain. They are the missing scanner wire in section 3.1, PLANNED.
+- `GST_BANK_MISMATCH` recall is measured on one planted shape: B's GST return and A's credits, with the same dates on every seed. 20/20 there is one pattern with 20 sets of amounts. Section 5 applies unchanged.
+
