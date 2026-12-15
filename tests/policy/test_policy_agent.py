@@ -7,7 +7,8 @@ scenario's own data:
   0.5.0; it was 2026-01-15, 321 days old, so the demo showed a stale-bureau warning on A and C)
   -> 12 days old on the fake clock's day (POL-BUR-002 needs <= 90: PASS, a SOFT rule; the stale
   case, FAIL, is pinned by T-PAG-17b with a later clock);
-- nothing has computed metrics yet, so bounce, KYC, Udyam, sector are unknown and block (HARD);
+- nothing has computed metrics yet, so bounce, KYC and Udyam are unknown and block (HARD); the sector
+  is read from the Udyam NIC code (generator 0.6.0: 10611 maps to MANUFACTURING) and passes;
 - no risk assessment exists, so POL-RSK-001 (HARD, must be true) fails.
 """
 
@@ -113,7 +114,7 @@ def test_t_pag_01_scenario_a_pre_structuring_results(
     assert stored["POL-BUR-001"] == ("PASS", "760")
     assert stored["POL-BUR-002"] == ("PASS", "12")  # 2026-11-20 to 2026-12-02
     assert stored["POL-RSK-001"] == ("FAIL", "false")
-    for rule in ("POL-BNC-001", "POL-KYC-001", "POL-UDY-001", "POL-SEC-001"):
+    for rule in ("POL-BNC-001", "POL-KYC-001", "POL-UDY-001"):
         assert stored[rule][0] == "UNKNOWN", rule  # HARD unknown: blocks, never passes
     for rule in ("POL-AMT-001", "POL-TEN-001", "POL-DSCR-001"):
         assert rule not in stored  # PROPOSAL stage: not judged before Structuring
@@ -151,7 +152,7 @@ def test_t_pag_02_metrics_make_hard_rules_pass(conn: sqlite3.Connection, clock: 
     assert stored["POL-BNC-001"] == ("PASS", "2")
     assert stored["POL-KYC-001"] == ("PASS", "true")
     assert stored["POL-UDY-001"] == ("PASS", "true")
-    assert stored["POL-SEC-001"][0] == "UNKNOWN"  # no contract source for the sector yet
+    assert stored["POL-SEC-001"][0] == "PASS"  # the Udyam NIC code is read (W3-NK-03)
 
 
 def test_t_pag_03_ambiguous_metric_is_not_a_fact(
