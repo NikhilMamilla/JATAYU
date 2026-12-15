@@ -50,6 +50,7 @@ from saakshya.api.schemas import (
     CreateCaseRequest,
     DecisionRequestBody,
     DecisionView,
+    EvidenceView,
     FindingView,
     LoanProposalView,
     MetricView,
@@ -76,6 +77,7 @@ from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.repos import audit_log, cam_versions, proposals, users
+from saakshya.store.repos import evidence as evidence_repo
 
 _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
@@ -205,6 +207,25 @@ class LifecycleServices:
         if cam_versions.latest_cam_version(conn, case_id, run_no) is None:
             missing.append("CAM_VERSION")
         return missing
+
+    def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
+        """The store's existing read, scoped by case in its own query (`evidence.get_evidence`)."""
+        row = evidence_repo.get_evidence(self._conn(), ev_id, case_id)
+        if row is None:
+            return None
+        return EvidenceView(
+            ev_id=row.ev_id,
+            case_id=row.case_id,
+            doc_id=row.doc_id,
+            page=row.page,
+            row=row.row,
+            kind=row.kind,
+            extraction_source=row.extraction_source.value,
+            confidence_pct=row.confidence_pct,
+            text_excerpt=row.text_excerpt,
+            created_run_no=row.created_run_no,
+            synthetic=self._synthetic_cases,
+        )
 
     # ------------------------------------------------------------ cases (writes; the store audits)
     def create_case(

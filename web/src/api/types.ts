@@ -20,6 +20,7 @@ export type FindingView = Schemas["FindingView"];
 export type DecisionRequestBody = Schemas["DecisionRequestBody"];
 export type DecisionView = Schemas["DecisionView"];
 export type PolicyResultView = Schemas["PolicyResultView"];
+export type EvidenceView = Schemas["EvidenceView"];
 export type AuditAction = Schemas["AuditAction"];
 export type AuditEventView = Schemas["AuditEventView"];
 export type AuditListResponse = Schemas["AuditListResponse"];

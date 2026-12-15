@@ -47,3 +47,4 @@ caption { text-align: left; padding-bottom: 0.5rem; }
 .list li { margin-bottom: 0.5rem; }
 .timeline { padding-left: 1.25rem; }
 .evidence { background: var(--panel); color: var(--accent); border: 1px solid var(--line); padding: 0 0.4rem; font-family: ui-monospace, monospace; font-size: 0.8rem; margin-left: 0.25rem; }
+.excerpt { background: var(--panel); border: 1px solid var(--line); padding: 0.5rem; white-space: pre-wrap; overflow-wrap: anywhere; }
