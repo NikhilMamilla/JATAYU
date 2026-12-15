@@ -11,7 +11,8 @@ and it must show the officer exactly what they are approving. **The server decid
 | # | Screen | Week 1 (built) | Later |
 |---|---|---|---|
 | 1 | **Login** | username/password form, error with code, redirect back to where the user was going | - |
-| 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | upload control (Week 2, Hansika's endpoint), status filter, paging controls |
+| 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | status filter, paging controls |
+| 2a | **Upload** (W3-RS-03, `/cases/{id}/upload`, linked from the case page for officers and admins) | one PDF per upload into a document slot: SHA-256 of the file and of each chunk, chunks sent in order with progress, finalise; password prompt with the screen's own count of wrong passwords (3, then E-UPL-009 ends it); field cleared after each try; refusals in words with their code; an analyst sees why there is no form. **Runs on the STUB client** (`web/src/upload/uploadClient.ts`), labelled STUB on screen, until the upload service is connected (W3-HK-02); `VITE_UPLOAD_BACKEND=api` switches to the router | resumable upload (P2); the OCR wording (the upload answer carries no page confidence) |
 | 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence placeholder panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
 | 3 | **Evidence and CAM viewer** | placeholder panel opened from an evidence chip | Week 2: real evidence excerpts (Hansika); full CAM view |
 | 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
@@ -113,4 +114,5 @@ comparison words.
 counted in `pages_low` even when its OCR confidence is 70 or higher, so `min_confidence_pct` can be 70 or more while `pages_low`
 is greater than zero. "Below threshold" next to it would then be false.
 **Status:** the function and its test are built; no screen shows these values yet. The API's finding view carries no params today,
-and the upload and evidence screens are PLANNED (Week 2). When a screen shows them, it uses this function.
+and the upload answer (`FinalisedView`: the document, `duplicate` and the session) carries no page confidence, so the upload
+screen (W3-RS-03, Tue 15 Dec) has nothing to show with it. When an API answer carries these values, the screen uses this function.
