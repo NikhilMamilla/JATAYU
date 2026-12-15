@@ -608,3 +608,22 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **Old to new SHAs.** `main`: `06204e99742a` to `cf3611198ecdd69c773524ce24ebab6ac16146fd`. `integration`: `d4c09ef47ea5` to `580dd5844c6475301a033ad6e6abd5f4a8406068` (it has moved on by merges since). `week2-done` tag object: `f938aff9be` to `21c25cabfc`; its target: `06204e99` to `cf361119`.
     - **Older text.** SHAs quoted in entries 49 to 51 and in `docs/team/BOARD.md` before this date refer to the old history. The old-to-new commit map is kept by the owner, outside the repository. The old objects stay reachable through `refs/pull/*` until GitHub support purges them (request pending).
     - **Team rule recorded.** Attribution is switched off in each person's tool. Before pushing, check the last 10 commits with `git log -10 --format=%B | grep -i -E "co-authored|generated with"`; it must print nothing. No AI attribution in commits or PR text (MASTER_PROMPT section 11, item 4).
+## 2026-12-15 — Gate G2b passed
+
+54. **G2b recorded as PASSED** (owner: Nikhil, Tue 15 Dec 2026). The full local check on `integration` tip `1ca253a` (`make check` in a fresh tree on exactly that commit) is green: **3593 passed, 4 xfailed, 0 failed, in 11 min 25 s.** The four xfails are the strict ones expected: T-API-121 for A, B and C and T-API-122 (they need the real Structuring and CAM Writer agents; Week 3). The amended G2b row of BOARD 8.3 (entry 51) was read clause by clause against the tests on that tip:
+
+    | # | Clause | Test and file | Result |
+    |---|---|---|---|
+    | 1 | Real Fraud agent detects B with transaction `ev_ids` on every cycle edge | T-FRA-20, `tests/fraud/test_fraud_findings.py`; T-FRA-21 ties the objections to the cycle's transaction ids | met |
+    | 2 | `MULTIHOP_NOT_ASSESSABLE` for the single-account variant | `tests/orchestrator/test_real_agents_a_b.py`; T-FRA-22 | met |
+    | 3 | Re-route loop on the real Fraud agent | `tests/orchestrator/test_graph_real_recheck_b.py`; `tests/orchestrator/test_graph_reroute.py` | met |
+    | 4 | Real Intake agent tested with a fake ingest port | `tests/intake/test_intake_agent.py` (INT-01 to INT-15) | met by amendment (entry 51, D1: the `ctx.ingest` wiring is R-HK-01, Week 3) |
+    | 5 | APPROVE with no policy results blocked (E-DEC-006) | T-API-64 in `tests/api/test_decisions.py`; T-API-130 | met |
+    | 6 | An LLM cannot override a HARD rule through the real graph | T-LLM-HARD-01, 07 and 08 in `tests/orchestrator/` | met |
+    | 7 | B after the objection is answered: E-DEC-002 through the real graph, E-DEC-006 through `POL-FRD-001` with the Challenger stubbed, class unchanged | `tests/orchestrator/test_g2b_gate.py::test_scenario_b_answered_objection_then_approve_is_still_refused`; T-LLM-HARD-01 | met |
+    | 8 | T-FRA-21 passes unweakened | `tests/fraud/test_fraud_findings.py::test_t_fra_21_scenario_b_case_ends_blocked` | met, kept and strengthened: the original assertion line (`assert blocking, "scenario B must refuse APPROVE (E-DEC-002)"`) stays; assertions that the block comes from the circular-trading finding (`CHK_CRITICAL_FINDING` and `CHK_POLICY_HARD` open, blocking, carrying the cycle's transaction ids) and a negative control, T-FRA-21b, were added (#203) |
+    | 9 | A, B and C green end to end with real agents | `tests/orchestrator/test_real_challenger_graph.py` and `test_policy_wiring.py` (A, B, C); `test_real_agents_a_b.py` (A, B); API row T-API-120, 123, 124, 125, 127 and 128 pass | met |
+    | 10 | Decision screen finished | browser run `docs/demo/w2-rs-03/` (`README.md`, `run_log.txt`, screenshots `A1` to `C5`): on the DEV ONLY demo cases A approve works, B shows no Approve button and the server refuses an approve with E-DEC-002, C shows the answer, the stale refusal E-DEC-001, E-DEC-007 and the approval; `RESULT: all three flows passed`. `real-worker/` in the same folder shows the cases the real worker completed: no review packet, no Approve button | met on demo data. For real-worker cases the screen shows "no review packet yet", because the real Structuring agent is Week 3 |
+
+    - **After the tip.** PRs #201, #202, #207 and #212 were merged after `1ca253a`; `integration` is at `ba8f033` (checked by GitHub's `check` on each head, not by a new full local check).
+    - **Not claimed.** The decision screen on a case the real pipeline completes needs a loan proposal, which needs the Structuring agent (Week 3, steps 7 and 8).

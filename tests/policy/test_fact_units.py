@@ -145,7 +145,9 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
     from saakshya.store.case_reader import StoreCaseReader
 
     reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
-    facts, _ev = build_pre_structuring_facts(reader, case_id, 1, clock.now().date())
+    facts, _ev = build_pre_structuring_facts(
+        reader, case_id, 1, clock.now().date(), sector_map=_bundle().sector_map
+    )  # the map the Policy agent passes
     expected_types = {
         "BOUNCE_COUNT": int,
         "KYC_MATCH": bool,
@@ -156,16 +158,16 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
         "RISK_GRADE_AVAILABLE": bool,
         "GST_BANK_MISMATCH_MEDIUM_PLUS": bool,
         "UDYAM_VALID": bool,  # W3-NK-03: the Udyam record now cites its PAN and class
+        "SECTOR_CODE": str,  # W3-NK-03: the Udyam record now carries a NIC 2008 code with evidence
     }
     for fact, kind in expected_types.items():
         assert fact in facts, f"{fact} has no value on scenario A"
         assert type(facts[fact]) is kind, f"{fact} is {type(facts[fact]).__name__}"
     unknown = {rule for rule, result in _stored(conn, case_id).items() if result[0] == "UNKNOWN"}
-    # Every rule still UNKNOWN on A has a known reason, none of them a unit: sector (no source),
-    # inflow concentration (not read yet, R-SW-10), and the three PROPOSAL
-    # rules (no proposal exists until Structuring is built, Week 3).
+    # Every rule still UNKNOWN on A has a known reason, none of them a unit: inflow concentration
+    # (not read yet, R-SW-10), and the three PROPOSAL rules (no proposal exists until Structuring
+    # is built, Week 3). The sector rule is no longer unknown: the NIC code is read.
     assert unknown == {
-        "POL-SEC-001",
         "POL-CON-001",
         "POL-AMT-001",
         "POL-TEN-001",

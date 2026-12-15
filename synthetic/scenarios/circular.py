@@ -12,6 +12,9 @@ and 24,002,022 without the cycle's credit (167 bp, within): the cycle alone expl
 added after the three statements and draws nothing from the RNG, so no existing row, amount or
 evidence id moves. The single-account variant has no return (unchanged).
 
+Since W3-NK-03c both variants also carry A's ITR, financial statements, KYC pack, Udyam record,
+bureau report and loan application, with scenario A's values (see `_add_applicant_documents`).
+
 Owner: Nikhil.
 """
 
@@ -24,12 +27,21 @@ from saakshya.contracts import BankStatement, ChannelKind
 from saakshya.contracts.transactions import TxnDirection
 from synthetic.generator.bank import PlannedTxn, build_bank_statement, monthly_clean_txns
 from synthetic.generator.bundle import CaseBundle
-from synthetic.generator.documents import build_gst_return
+from synthetic.generator.documents import (
+    build_bureau_report,
+    build_financial_statements,
+    build_gst_return,
+    build_itr_return,
+    build_kyc_pack,
+    build_loan_application,
+    build_udyam_record,
+)
 from synthetic.generator.ids import gstin_hash
 from synthetic.generator.party import Party, make_party
-from synthetic.generator.periods import quarter_period
+from synthetic.generator.periods import fy_period, quarter_period
 from synthetic.labels import CycleEdge, ExpectedFinding, PlantedDefect, ScenarioLabel
 from synthetic.labels.schema import ExpectedOutcome
+from synthetic.scenarios import clean as a_clean
 
 SCENARIO_ID = "B_circular"
 CYCLE_AMOUNT_PAISE = 5_000_000  # Rs 50,000, identical on every leg: nets to zero exactly
@@ -66,6 +78,77 @@ def _find_cycle_ev_id(statement: BankStatement, direction: TxnDirection) -> str:
         ):
             return txn.ev_id
     raise AssertionError(f"cycle leg not found on statement {statement.statement_id}")
+
+
+def _add_applicant_documents(bundle: CaseBundle, seed: int, case_id: str, party: Party) -> None:
+    """W3-NK-03c: A's non-bank documents (ITR, financial statements, KYC, Udyam, bureau report, loan
+    application), with the same values scenario A uses, so B no longer ends INCONCLUSIVE for want of
+    identity and bureau documents. Added after everything else and drawing nothing from the RNG, so
+    no existing row, amount or evidence id moves."""
+    itr = build_itr_return(
+        scenario_id=SCENARIO_ID,
+        seed=seed,
+        case_id=case_id,
+        doc_id=f"{case_id}-DOC-ITR",
+        assessment_year="2026-27",
+        period=fy_period(2025),
+        gross_receipts_paise=a_clean.REVENUE_PAISE,
+        net_profit_paise=a_clean.PAT_PAISE,
+    )
+    bundle.add_doc(itr.document, itr.evidence, itr.model)
+    fin_stmt = build_financial_statements(
+        scenario_id=SCENARIO_ID,
+        seed=seed,
+        case_id=case_id,
+        doc_id=f"{case_id}-DOC-FS",
+        period=fy_period(2025),
+        revenue_from_operations_paise=a_clean.REVENUE_PAISE,
+        profit_after_tax_paise=a_clean.PAT_PAISE,
+        depreciation_paise=a_clean.DEPRECIATION_PAISE,
+        finance_cost_paise=a_clean.FINANCE_COST_PAISE,
+        current_maturities_ltd_paise=a_clean.CURRENT_MATURITIES_PAISE,
+    )
+    bundle.add_doc(fin_stmt.document, fin_stmt.evidence, fin_stmt.model)
+    kyc = build_kyc_pack(
+        scenario_id=SCENARIO_ID,
+        seed=seed,
+        case_id=case_id,
+        doc_id=f"{case_id}-DOC-KYC",
+        party=party,
+        date_of_incorporation=date(2015, 6, 1),
+    )
+    bundle.add_doc(kyc.document, kyc.evidence, kyc.model)
+    udyam = build_udyam_record(
+        SCENARIO_ID, seed, case_id, f"{case_id}-DOC-UDYAM", party, date(2015, 6, 1)
+    )
+    bundle.add_doc(udyam.document, udyam.evidence, udyam.model)
+    bureau = build_bureau_report(
+        SCENARIO_ID,
+        seed,
+        case_id,
+        f"{case_id}-DOC-BUREAU",
+        party,
+        report_date=date(2026, 11, 20),
+        bureau_score=760,
+        dpd30_12m_count=0,
+        dpd90_24m_count=0,
+        utilisation_bp=2000,
+        enquiries_6m_count=1,
+        account_count=3,
+    )
+    bundle.add_doc(bureau.document, bureau.evidence, bureau.model)
+    loan_app = build_loan_application(
+        SCENARIO_ID,
+        seed,
+        case_id,
+        f"{case_id}-DOC-LOANAPP",
+        party,
+        requested_amount_paise=200_000_000,
+        tenure_months=36,
+        purpose="WORKING_CAPITAL",
+        date_of_commencement=date(2015, 6, 1),
+    )
+    bundle.add_doc(loan_app.document, loan_app.evidence, loan_app.model)
 
 
 def build_scenario_b(
@@ -204,6 +287,8 @@ def build_scenario_b(
             "confirmed. Expected: MULTIHOP_NOT_ASSESSABLE, not a clean pass (CCR-003 item 1)."
         )
         expected_findings = ()
+
+    _add_applicant_documents(bundle, seed, case_id, party_a)
 
     label = ScenarioLabel(
         scenario_id=f"{SCENARIO_ID}{variant_suffix}",
