@@ -1,6 +1,6 @@
 # Structuring planner: interface note for Sathwik
 
-Owner: Nikhil. Reader: the author of `agents/structuring/planner.py`. Status: decisions D-ST-1 to D-ST-6 are final (Tue 15 Dec 2026). The code facts in sections 2 and 11 were read on `integration` d4c09ef on Mon 14 Dec 2026 and not re-read since. Points still open are marked [Open] in section 9; section 12 has none.
+Owner: Nikhil. Reader: the author of `agents/structuring/planner.py`. Status: decisions D-ST-1 to D-ST-7 are final (Tue 15 Dec 2026). The code facts in sections 2 and 11 were read on `integration` d4c09ef on Mon 14 Dec 2026 and not re-read since. Points still open are marked [Open] in section 9; section 12 has none.
 
 > **SYNTHETIC.** Every policy number quoted here is an invented value from `config/policy/lending_policy_v1.yaml`, not any real lender's policy.
 
@@ -161,6 +161,8 @@ What the planner returns: `Plan(chosen=None, scenarios=(REQUESTED only), reasons
 | `MIN_TICKET` | no tenure gives a rounded amount at or above the effective minimum amount (4.2; design step 5; design section 3: "requested below min ticket", "rounding down to zero") |
 | `FORMULA_INCONCLUSIVE` | a formula returns INCONCLUSIVE (design section 3: "EMI overflow/formula port INCONCLUSIVE"); never a guess |
 
+Exception (section 12): when the grade or the capacity is inconclusive and no other failure reason applies, the REQUESTED scenario's binding is `NONE_FEASIBLE`, not `MIN_TICKET`, `DSCR_CAPACITY` or `POLICY_CAP`. Amount and tenure are the requested ones. When only the capacity is inconclusive it carries the grade's rate and `EMI_AMORT` of the requested amount and tenure (0 if that formula is INCONCLUSIVE); when the grade is missing, rate 0 and EMI 0.
+
 The REQUESTED scenario's `binding_constraint` shows why the request failed: `MIN_TICKET`, `DSCR_CAPACITY` or `POLICY_CAP`.
 
 What the **agent** does with it (the planner writes none of this):
@@ -239,7 +241,7 @@ Questions 1, 2, 4, 5 and 9 changed the shape of the result; they are answered by
 
 - **D-ST-1 Tenures.** Candidates are the allowed tenures in ascending order, at or below the requested tenure. If the requested tenure is below the smallest allowed one, use the smallest allowed tenure; this shows in the scenario's tenure field, not as a binding. If none of those tenures reaches the effective minimum amount `max(min_ticket_paise, rounding_unit_paise)`, extend upward one allowed tenure at a time, up to the longest allowed one. An extended tenure (above the requested one) offers only the effective minimum amount. The extension stops at the first allowed tenure above the requested one where that amount is feasible: the DSCR capacity and the policy cap allow at least that amount, and the requested amount is at least that amount. If the requested amount is below the effective minimum amount, no tenure works: `NONE_FEASIBLE` with reason `MIN_TICKET`. A scenario that uses a tenure above the requested one must be visible in the scenario (its tenure and label; there is no flag field, D-ST-4).
 - **D-ST-2 Step 7.** Take the largest feasible amount among the candidates; ties go to the shortest tenure. "No worse than the requested one" holds by construction. The extension rule of D-ST-1 applies only when none of those tenures (at or below the requested one) reaches the effective minimum amount.
-- **D-ST-3 No structure.** With no structure the proposal's `binding_constraint` is `NONE_FEASIBLE` (amount 0, EMI 0, `sanctionable` False). Reason codes are returned in the planner's `Plan` as information only: the agent carries them in `AgentOutput.missing`, nothing reads them and the store keeps none. This is a known limit; a possible later fix, on the hardening list, is that `CHK_AGENT_INCONCLUSIVE` reads the Structuring status. The REQUESTED scenario's `binding_constraint` shows why the request failed: `MIN_TICKET`, `DSCR_CAPACITY` or `POLICY_CAP`. The reason set is closed: `RISK_INCONCLUSIVE`, `CAPACITY_INCONCLUSIVE`, `CAPACITY_NOT_POSITIVE`, `MIN_TICKET`, `FORMULA_INCONCLUSIVE`. A formula that returns INCONCLUSIVE gives `FORMULA_INCONCLUSIVE`, never a guess. Policy writes `NO_FEASIBLE_STRUCTURE` for every proposal whose binding is `NONE_FEASIBLE`.
+- **D-ST-3 No structure.** With no structure the proposal's `binding_constraint` is `NONE_FEASIBLE` (amount 0, EMI 0, `sanctionable` False). Reason codes are returned in the planner's `Plan` as information only: the agent carries them in `AgentOutput.missing`, nothing reads them and the store keeps none. This is a known limit; a possible later fix, on the hardening list, is that `CHK_AGENT_INCONCLUSIVE` reads the Structuring status. The REQUESTED scenario's `binding_constraint` shows why the request failed: `MIN_TICKET`, `DSCR_CAPACITY` or `POLICY_CAP`. The reason set is closed: `RISK_INCONCLUSIVE`, `CAPACITY_INCONCLUSIVE`, `CAPACITY_NOT_POSITIVE`, `MIN_TICKET`, `FORMULA_INCONCLUSIVE`. A formula that returns INCONCLUSIVE gives `FORMULA_INCONCLUSIVE`, never a guess. Policy writes `NO_FEASIBLE_STRUCTURE` for every proposal whose binding is `NONE_FEASIBLE`. Exception (section 12): when the grade or the capacity is inconclusive and no other failure reason applies, the REQUESTED scenario's binding is `NONE_FEASIBLE`, not `MIN_TICKET`, `DSCR_CAPACITY` or `POLICY_CAP`; amount and tenure are the requested ones; when only the capacity is inconclusive it carries the grade's rate and `EMI_AMORT` of the requested amount and tenure (0 if that formula is INCONCLUSIVE); when the grade is missing, rate 0 and EMI 0.
 - **D-ST-4 Scenario bindings.** There is no flag field; a difference is visible in the scenario's tenure and label. `TENURE_LIMIT` is a scenario's binding only when the requested tenure was above the longest allowed one and `DSCR_CAPACITY` would otherwise bind; otherwise the tie-order value (`POLICY_CAP`, `DSCR_CAPACITY`, `REQUESTED`) stays. The contract spelling is `REQUESTED`.
   - REQUESTED: the requested amount and tenure evaluated exactly, shown even if infeasible.
   - RECOMMENDED: the algorithm's result.
@@ -251,9 +253,10 @@ Questions 1, 2, 4, 5 and 9 changed the shape of the result; they are answered by
   - The planner is pure and does not read `ctx.policy`; the agent sets `sanctionable` after the PROPOSAL-stage policy check.
   - Out-of-range or INCONCLUSIVE inputs give no structure with a reason, never a guess.
   - The design's worked example is 13,866,132 exact (the EMI rounds up), not "about 13,866,131".
-  - Inconclusive grade or capacity with no other failure reason: the REQUESTED scenario's binding is `NONE_FEASIBLE` and the reason code is in `reasons`; no EMI is invented. The representation is settled by Sathwik after checking the contract (section 12).
+  - Inconclusive grade or capacity with no other failure reason: the REQUESTED scenario's binding is `NONE_FEASIBLE` and the reason code is in `reasons`; no EMI is invented beyond the rule in section 12.
   - `max_scenarios` below 3 drops only CONSERVATIVE (P11 keeps REQUESTED and RECOMMENDED); a value below 2 is a policy-bundle fault.
 - **D-ST-6 (15 Dec): an extended tenure offers only the effective minimum amount (D-ST-1); this keeps P5 true.**
+- **D-ST-7 (15 Dec): a requested tenure below the smallest allowed one is replaced by the smallest allowed tenure, which is the base candidate, not an extension; it offers the full feasible amount; D-ST-6 extension rules apply only above it.**
 
 ## 11. Checks against the code (read on d4c09ef)
 
