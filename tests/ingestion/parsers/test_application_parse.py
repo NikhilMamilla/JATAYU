@@ -29,6 +29,7 @@ from saakshya.ingestion.parsers.application.report import (
     ApplicationParseReport,
     ApplicationReport,
 )
+from saakshya.ingestion.parsers.bank.extract import PageWords, Word
 
 pytestmark = pytest.mark.unit
 
@@ -294,3 +295,79 @@ def test_app_12_the_report_and_the_conversion_import_no_pdf_library() -> None:
         == []
     )
     assert "pdfplumber" in _loaded("import saakshya.ingestion.parsers.application.parse")
+
+
+# T-APP-label rule (Nikhil's review, Tue 15 Dec): labels follow the same rule as values. Any non-ASCII character
+# makes a line's label unknown, so a look-alike or an invisible character can never make a line count as a field.
+# Built with chr() so this file stays ASCII.
+KELVIN = chr(0x212A)  # folds to "k" under str.lower()
+ZERO_WIDTH_SPACE = chr(0x200B)
+CYRILLIC_A = chr(0x0430)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        [KELVIN],
+        ["Applicant", "Na" + ZERO_WIDTH_SPACE + "me"],
+        ["Applicant", "N" + CYRILLIC_A + "me"],
+        ["Applicant", "Name" + ZERO_WIDTH_SPACE],
+    ],
+    ids=["kelvin", "zero-width-space", "cyrillic-a", "trailing-zero-width-space"],
+)
+def test_app_13_a_label_with_any_non_ascii_character_has_no_key(words: list[str]) -> None:
+    assert ap._label(words) is None
+
+
+def test_app_13b_an_ascii_label_matches_only_exactly_in_lowercase() -> None:
+    assert ap.LABELS.get(ap._label(["Applicant", "Name"]) or "") == "applicant_name"
+    assert ap.LABELS.get(ap._label(["APPLICANT", "NAME"]) or "") == "applicant_name"
+    for near in (["Applicant", "Name."], ["Applicant", "Name-"]):
+        assert ap.LABELS.get(ap._label(near) or "") is None, near
+
+
+def _page(*lines: list[str]) -> PageWords:
+    words = [
+        Word(text=text, x0=100 * i, x1=100 * i + 90, top=1000 * n)
+        for n, line in enumerate(lines)
+        for i, text in enumerate(line)
+    ]
+    return PageWords(number=1, words=tuple(words))
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        ["Applicant", "Na" + ZERO_WIDTH_SPACE + "me"],
+        ["Applicant", "N" + CYRILLIC_A + "me"],
+    ],
+    ids=["zero-width-space", "cyrillic-a"],
+)
+def test_app_14_a_field_line_with_a_non_ascii_label_is_ignored_not_read(
+    monkeypatch: pytest.MonkeyPatch, label: list[str]
+) -> None:
+    name = printed_value(A, "applicant_name")
+    pan = printed_value(A, "pan")
+    assert name is not None and pan is not None
+    page = _page(lr.TITLE.split(), ["PAN", ":", pan], [*label, ":", *name.split()])
+    monkeypatch.setattr(ap, "extract_pages", lambda data, max_pages: (page,))
+    got = ok(b"stand-in: extract_pages is replaced")
+    assert (got.pan, got.applicant_name) == (pan, None)
+    assert got.ignored_lines == 1
+    assert [r.field for r in got.refs] == ["pan"]
+
+
+def test_app_15_a_title_with_a_non_ascii_character_is_not_a_title(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    title = lr.TITLE.replace("A", CYRILLIC_A.upper(), 1).split()  # Cyrillic capital A
+    assert title != lr.TITLE.split()
+    pan = printed_value(A, "pan")
+    assert pan is not None
+    page = _page(title, ["PAN", ":", pan])
+    monkeypatch.setattr(ap, "extract_pages", lambda data, max_pages: (page,))
+    result = parse_application(b"stand-in: extract_pages is replaced")
+    assert (result.failure_code, result.failure_detail) == (
+        ap.UNSUPPORTED_LAYOUT_CODE,
+        ap.DETAIL_NOT_APPLICATION,
+    )
