@@ -4,7 +4,7 @@ Owner: Saket
 Allowed imports: contracts, kernel, ports
 Status: STUB for the registry (`run`, `IS_STUB`). REAL and tested: `make_run(...)` runs the 11-row
 deterministic checklist (`checklist.py`, W2-SK-03) and writes its objections through `ctx.out`.
-NOT YET: the optional LLM critique, the post-CAM checklist and loop control.
+The optional LLM critique (layer 2) is in `critique.py`. NOT YET: the post-CAM checklist and loop control.
 
 `make_run(bundle)` takes the pinned policy bundle (for `CHK_STALE_BUREAU` and `CHK_NEAR_LIMIT`).
 Per-run agent statuses (for `CHK_AGENT_FAILED` and `CHK_FALLBACK_USED`) come from
@@ -19,7 +19,7 @@ the Challenger wrote earlier and that is not in the new set is rewritten as SUPE
 objection is never touched. The store accepts exactly that change (PR #80) and only while the run
 is RUNNING; a write it refuses makes the whole call return FAILED, never a silent skip.
 
-The default `run` never raises, never reads `ctx.llm`, fabricates no finding, metric, objection or message,
+`make_run` reads `ctx.llm` only for layer 2 and only when it is set. The default `run` never raises, never reads `ctx.llm`, fabricates no finding, metric, objection or message,
 and reports status `inconclusive` with `missing` = AGENT_STUB so the orchestrator and the officer
 can see it did no work. `run` was held back on 3 Dec because `tests/orchestrator/test_registry.py`
 asserted that the Challenger had no `run`; that test no longer depends on any real agent (PR #46).
@@ -37,9 +37,13 @@ from saakshya.agents.challenger.checklist import (
     ChecklistInputs,
     run_checklist,
 )
+from saakshya.agents.challenger.critique import STATUS_UNAVAILABLE, run_critique
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, ObjectionStatus
+from saakshya.contracts.findings import Finding
+from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
+from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.ports import AgentFn
 from saakshya.kernel.policy import PolicyBundle
 
@@ -48,6 +52,7 @@ AGENT: Final = AgentName.CHALLENGER
 MISSING_STUB: Final = "AGENT_STUB"
 MISSING_STATUS_SOURCE: Final = "AGENT_STATUS_SOURCE"
 MISSING_STATUS_IGNORED: Final = "AGENT_STATUS_IGNORED"
+MISSING_CRITIQUE: Final = "LLM_CRITIQUE_UNAVAILABLE"
 ERROR_INTERNAL: Final = "CHALLENGER_INTERNAL"
 STATUS_KEY: Final = "agent_statuses"
 
@@ -100,13 +105,48 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     )
 
 
+def _model_objections(
+    ctx: AgentContext,
+    inp: AgentInput,
+    findings: Sequence[Finding],
+    metrics: Sequence[Metric],
+    policy_results: Sequence[PolicyResult],
+    checklist: tuple[Objection, ...],
+) -> tuple[tuple[Objection, ...], bool]:
+    """Layer 2. Returns the written model objections and whether the model was unusable. A write
+    the store refuses is reported as unusable and never fails the checklist."""
+    assert ctx.llm is not None
+    written: list[Objection] = []
+    try:  # everything model-related, claims building included, is outside the checklist's fate
+        outcome = run_critique(
+            ctx.llm,
+            case_id=inp.case_id,
+            run_no=inp.run_no,
+            findings=findings,
+            metrics=metrics,
+            policy_results=policy_results,
+            checklist=checklist,
+        )
+        for objection in outcome.objections:
+            ctx.out.write_objection(objection)
+            written.append(objection)
+    except Exception:
+        return tuple(written), True
+    return tuple(written), outcome.status == STATUS_UNAVAILABLE
+
+
 def make_run(
     bundle: PolicyBundle,
     *,
     near_limit_pct: int = DEFAULT_NEAR_LIMIT_PCT,
+    critique: bool = False,
 ) -> AgentFn:
-    """Build the checklist `AgentFn`. Never raises, never reads `ctx.llm`. A second call on the
-    same inputs writes the same objections again, which the store accepts as a no-op."""
+    """Build the checklist `AgentFn`. Never raises. A second call on the same inputs writes the
+    same objections again, which the store accepts as a no-op.
+
+    Layer 2 (`critique.py`) is OFF by default: it runs only when the caller passes `critique=True` and `ctx.llm` is not None. Setting `ctx.llm` alone never turns it on. Its
+    objections are advisory (origin LLM, never blocking). If it fails, the checklist is still
+    written and `missing` carries `MISSING_CRITIQUE`."""
 
     def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         started = ctx.clock.now()
@@ -124,13 +164,16 @@ def make_run(
                 statuses, ignored = parse_agent_statuses(raw)
                 if ignored:
                     missing.append(f"{MISSING_STATUS_IGNORED}:{ignored}")
+            policy_results = ctx.case.policy_results()
+            findings = ctx.case.findings()
+            metrics = ctx.case.metrics()
             objections = run_checklist(
                 ChecklistInputs(
                     case_id=inp.case_id,
                     run_no=inp.run_no,
-                    policy_results=ctx.case.policy_results(),
-                    findings=ctx.case.findings(),
-                    metrics=ctx.case.metrics(),
+                    policy_results=policy_results,
+                    findings=findings,
+                    metrics=metrics,
                     proposals=ctx.case.proposals(),
                     agent_statuses=statuses,
                     bundle=bundle,
@@ -141,6 +184,13 @@ def make_run(
                 ctx.out.write_objection(objection)
             for retired in stale_objections(ctx.case.objections(), objections):
                 ctx.out.write_objection(retired)
+            if critique and ctx.llm is not None:
+                extra, unavailable = _model_objections(
+                    ctx, inp, findings, metrics, policy_results, objections
+                )
+                objections = objections + extra
+                if unavailable:
+                    missing.append(MISSING_CRITIQUE)
         except Exception as exc:  # the agent must never raise
             error = AgentError(code=ERROR_INTERNAL, message=type(exc).__name__, retryable=True)
             return AgentOutput(
