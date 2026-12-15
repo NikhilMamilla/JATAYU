@@ -142,15 +142,14 @@ it is idempotent on `(case_id, sha256)`).
 ## 5. Decisions (Nikhil, Tue 15 Dec 2026) and what each pins
 
 1. **`parsed_docs`: the content-hash key now, a CCR for `doc_id` later.** Pinned by tests: the same payload twice in one
-   run is one row; the same payload in another run is a second row (a run has its own rows); a re-parse with different values
-   leaves two rows. **How a reader picks one row when a re-parse leaves two: the latest per case, run and document type**
-   (latest = newest `created_at`, ties by `rowid`), applied only to rows the writer wrote (`payload_sha256 IS NOT NULL`), so
-   seeded fixtures, which are written without it, are read exactly as before.
-   *Limit, written plainly:* with no document id on `GstReturn`, `ItrReturn`, `FinancialStatements` and `KycPack`, the store
-   cannot tell "a re-parse of one document" from "another document of the same type". The rule therefore collapses legitimate
-   siblings (twelve monthly GST returns, several KYC packs) to one row. It is only right today because no parser writes these
-   types yet. **The CCR (a `doc_id` on those four models) must land before W3-SW-01 or W3-RS-07 writes more than one row of a
-   type per case and run.**
+   run is one row; the same payload in another run is a second row (a run has its own rows); two different returns of one
+   type in one run (two GST returns) are both read.
+   **The reader returns every row of the case, run and document type, in insertion order** (Nikhil's ruling, Tue 15 Dec,
+   replacing my earlier "latest per type", which would have hidden all but one of several GST returns, financial statements or
+   KYC packs). *Known limit, pinned by a test:* a changed re-parse of the same document leaves two rows and both are read.
+   That is the first-write-wins rule (item 2) applied to this table: a corrected parse needs a new case, not a replaced row.
+   Until the CCR puts a `doc_id` on `GstReturn`, `ItrReturn`, `FinancialStatements` and `KycPack`, the store cannot tell a
+   re-parse from a sibling document.
 2. **First write wins: `INSERT OR IGNORE`, no replace, no `RECORD_REPLACED`.** Pinned by a test: writing a different
    statement under an existing `(case_id, statement_id)` leaves the first in place. *Limit:* a parser fix does not update an
    existing case's evidence or statements; a corrected parse needs a new run only for the tables keyed by run (profiles,
