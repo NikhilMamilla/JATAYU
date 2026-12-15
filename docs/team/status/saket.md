@@ -133,3 +133,18 @@ Final verdict (state per row):
 - W2-SK-10 DONE (#113). W2-SK-11 DONE (#141). W2-SK-12 DONE (#143).
 - Open request R-SW-10: PARTIAL, not done (see Requests).
 
+
+### Saket, Tue 15 Dec 2026 21:00 IST (Week 3, day 2)
+Done:
+- W3-SK-01 (row 1) SEC design note: #197, merged. Decisions and the MoSPI NIC-2008 check are in the note. The stale 3040 sentence is removed in this PR.
+- W3-SK-02 (row 2) sector map: #201, approved by Nikhil, merges after his G2b check. WORKING with hand-built Udyam records. 3040 added to ARMS; one CAM limitation line (activity code cannot identify a crypto business). MoSPI check: 88 divisions match the test fixture; no division unverified.
+- W3-SK-04 first part (row 4): `llm/budgeted.py`, a per-agent `LLMPort` with budget, cache, call log and replay-only mode over an `LlmEngine` interface, 17 tests (T-LLM-60 to 76). Branch `feat/saket-llm-port-budget`, no PR number yet. WORKING with a scripted engine; STUB for everything that needs a model (no engine exists yet).
+Evidence: `make check` on the Row 4 branch: `3606 passed, 5 xfailed in 357.69s (0:05:57)`. On the #201 branch: `3649 passed, 5 xfailed in 320.44s (0:05:20)`. `make doctor` on 15 Dec: ALL PINNED PACKAGES MATCH. The 5 xfails are the strict ones (T-API-121 A, B, C, T-API-122, T-FRA-21); none XPASS, none edited. Mutation check on the call budget (`>=` to `>`): 3 tests fail.
+In progress: W3-SK-04, about 35%: budget, cache, call log and replay are done. Left: the store tables (`llm_cache`, `llm_calls`), the CPU `ollama` compose service pinned by digest, and wiring the port per agent in `graph.py`. All three are in Nikhil's directories; asked him to confirm (Tier 1, one PR per piece).
+Blocked: row 3 (INFLOW_CONCENTRATION, R-SW-10 and W3-SW-03) waits for Nikhil's written OK and for Sathwik. I will not touch `config/policy` or `case_facts.py` until #201 merges. End-to-end SECTOR_CODE on scenarios A, B, C waits for Nikhil's generator evidence for nic_code (row 3b).
+Next: Ollama client and prompt registry (W2-SK-07) inside `llm/`, tested against a local fake HTTP server; then re-ask and replay (W2-SK-08).
+Percent per row [ESTIMATE]: row 1 100 (merged). Row 2 95 (approved; end-to-end case waits for the generator and the merge). Row 3 0 (waiting). Row 4: W3-SK-04 35, W2-SK-07 0, W2-SK-08 0, W3-SK-01 to 03 0, Policy Step 9 wording 0, benchmark 0.
+Sizes for the rows the plan left open [ESTIMATE]: W3-SK-01 Challenger layer 2 about 1.5 days; W3-SK-02 CAM rewording about 1.5 days; W3-SK-03 unknown, I need its task text from Nikhil. Row 4 total is about 8 days against about 4 free days, so the cut order in my prompt applies (W3-SK-03, then layer 2 and CAM rewording, then Ollama and replay).
+Requests: R-SK-03 (to Nikhil): may I write the migration for `llm_cache` and `llm_calls`, the `ollama` compose service and the `graph.py` wiring as Tier 1 PRs? R-SK-04 (to Nikhil): what is W3-SK-03?
+Risks: (1) Row 4 is over capacity, cuts may be needed. (2) Nikhil's three files for W3-SK-04 are on the critical path of a working LLM demo. (3) The 6612 mapping for speculative trading is an assumption; NIC alone cannot detect a crypto business (stated in the CAM limitations; the demo script wording is not mine).
+Not verified: any live model (none exists in the repo yet); the Ollama image and compose service; SECTOR_CODE through the real graph with a generator nic_code; the demo-script wording about crypto.
