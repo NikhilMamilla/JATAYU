@@ -521,3 +521,8 @@ def test_iwr_25_the_sha_of_a_document_is_what_the_file_store_returned(
     _service, document = build_rig(conn, tmp_path)
     pdf = render_bank_statement(A).pdf
     assert document.sha256 == hashlib.sha256(pdf).hexdigest()
+
+
+def test_iwr_26_a_run_number_below_one_is_refused(ready: sqlite3.Connection) -> None:
+    with pytest.raises(ValueError):
+        StoreIngestionWriter(ready, Clock(), case_id=CASE, run_no=0)
