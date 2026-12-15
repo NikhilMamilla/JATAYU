@@ -247,3 +247,10 @@ def test_t_llm_33_no_text_can_break_out_of_the_block(text: str) -> None:
     block = hardening.wrap_doc_data(EV, text)
     assert block.count(hardening.DATA_CLOSE) == 1
     assert block.count(hardening.DATA_OPEN) == 1
+
+
+def test_t_llm_23_the_prompt_id_and_version_are_part_of_the_cache_key() -> None:
+    base = keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=1)
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="b", prompt_version=1) != base
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=2) != base
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=1) == base

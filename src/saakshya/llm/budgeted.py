@@ -54,6 +54,8 @@ class Prepared:
     model_digest: str
     max_tokens: int
     tier: ModelTier
+    prompt_id: str = ""
+    prompt_version: int = 0
 
 
 class LlmEngine(Protocol):
@@ -146,7 +148,12 @@ class BudgetedLLM:
             return self._finish(req, prepared)
 
         key = cache_key(
-            prepared.model_digest, prepared.prompt_text, prepared.schema, prepared.options
+            prepared.model_digest,
+            prepared.prompt_text,
+            prepared.schema,
+            prepared.options,
+            prompt_id=prepared.prompt_id,
+            prompt_version=prepared.prompt_version,
         )
         hit = self._lookup(key)
         if hit is not None:
