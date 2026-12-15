@@ -11,7 +11,7 @@ Decision it implements: D-W3-6 (the NIC-to-sector table lives inside the policy 
 4. NIC edition: NIC 2008, 5-digit codes in the generator and the map, as an explicit assumption. The lookup accepts 2 to 6 digits so a NIC 2025 map can come later.
 5. Unmapped code: the existing UNKNOWN wording, no new code.
 6. The division test uses the real ISIC Rev. 4 division list as a fixture (some numbers do not exist). Hash literals were searched in fixtures and golden files, not only tests: none found.
-7. Open before Row 2 merges: the section ranges are checked against the MoSPI NIC-2008 document.
+7. Checked against the MoSPI NIC-2008 publication (https://www.mospi.gov.in/sites/default/files/main_menu/national_industrial_classification/nic_2008_17apr09.pdf, read in full as text): the 88 divisions and their sections A to U match the list used in the tests exactly (missing numbers: 04, 34, 40, 44, 48, 54, 57, 67, 76, 83, 89). Class 2520 and 3040 are both titled "Manufacture of weapons and ammunition" in NIC 2008 (3040 includes tanks and other vehicles; 2520 excludes tanks and refers to 3040). 6612 is "Security and commodity contracts brokerage". Division 92 is "Gambling and betting activities" (class 9200, sub-classes 92001, 92002, 92009). Correction: the title "military fighting vehicles" for 3040 is the ISIC Rev. 4 title; the NIC title differs, the content is the same.
 
 ## 1. The problem
 
@@ -32,12 +32,12 @@ The only source is the Udyam record's `nic_code` (`contracts/parsed.py`, `UdyamR
 
 | Class | Code (NIC 2008 = ISIC Rev. 4 to 4 digits) | Source read | State |
 |---|---|---|---|
-| Weapons and ammunition | 2520 (division 25, group 252) | UN Statistics Division ISIC Rev. 4, code 2520 page: https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/2520 | [VERIFIED against ISIC Rev. 4]; not checked in the MoSPI NIC-2008 PDF itself |
+| Weapons and ammunition | 2520 (division 25, group 252) | UN Statistics Division ISIC Rev. 4, code 2520 page: https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/2520 | [VERIFIED against ISIC Rev. 4 and the MoSPI NIC-2008 PDF, class 2520 and sub-class 25200] |
 | Gambling and betting | division 92, class 9200, sub-classes 92001 (wholesale lottery tickets), 92002 (retail lottery tickets), 92009 (other gambling and betting) | NIC-2008 listings: https://www.incorpx.io/nic-2008/class-9200 and https://dge.gov.in/national-industrial-classification (DGE table, page 31); ISIC Rev. 4 division 92: https://unstats.un.org/unsd/classifications/Econ/Detail/EN/27/92 | [VERIFIED] division 92 contains only class 9200 |
 | Security and commodity brokerage | 6612 | UNSD ISIC Rev. 4, code 6612 page: https://unstats.un.org/unsd/classifications/Econ/Structure/Detail/EN/27/6612 | [VERIFIED] code and title; the mapping to "speculative trading" is an ASSUMPTION (section 5) |
-| Section ranges (section 4) | divisions per section | ISIC Rev. 4 structure (same publication family) | [NOT VERIFIED] line by line; to be checked against the MoSPI NIC-2008 document before Row 2 merges |
+| Section ranges (section 4) | divisions per section | ISIC Rev. 4 structure (same publication family) | [VERIFIED] against the MoSPI NIC-2008 PDF: all 88 divisions match |
 
-Primary source still to open before Row 2: the MoSPI NIC-2008 publication (mospi.gov.in). Third-party pages were used only to cross-check codes.
+Primary source: the MoSPI NIC-2008 publication, now read (see Decisions item 7).
 Military fighting vehicles (ISIC 3040) may also belong under ARMS. I did not verify it, so it is **not** in the proposal. Nikhil decides.
 
 ## 4. Shape of `sector_map`
