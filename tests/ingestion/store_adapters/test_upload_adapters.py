@@ -335,3 +335,13 @@ def test_upa_14_two_different_files_in_one_case_are_two_documents(rig: Rig) -> N
     assert first.document.doc_id != second.document.doc_id and not second.duplicate
     assert rig.count("documents") == 2
     assert rig.audit_actions() == ["DOCUMENT_REGISTERED", "DOCUMENT_REGISTERED"]
+
+
+def test_upa_15_no_file_content_reaches_the_audit_log_or_the_session_rows(rig: Rig) -> None:
+    sid = rig.upload(PDF)
+    rig.service.finalise(sid, actor_user_id="u-officer", request_id="req-1")
+    audit = repr([tuple(r) for r in rig.conn.execute("SELECT * FROM audit_log")])
+    sessions = repr([tuple(r) for r in rig.conn.execute("SELECT * FROM upload_sessions")])
+    for blob in (audit, sessions):
+        assert "%PDF" not in blob
+        assert PDF[200:240].decode("latin-1") not in blob  # no slice of the file's own bytes
