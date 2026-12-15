@@ -6,6 +6,8 @@
 // - Never retries anything automatically: a write is only repeated by the user, with the same idempotency key.
 import { ApiError } from "../errors";
 import type {
+  AuditListResponse,
+  AuditVerifyResponse,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
@@ -169,5 +171,15 @@ export class ApiClient {
       body,
       idempotencyKey,
     });
+  }
+
+  listAudit(filter: { page?: number; pageSize?: number; caseId?: string } = {}): Promise<AuditListResponse> {
+    return this.request("GET", "/api/v1/audit", {
+      query: { case_id: filter.caseId, page: filter.page, page_size: filter.pageSize },
+    });
+  }
+
+  verifyAudit(): Promise<AuditVerifyResponse> {
+    return this.request("GET", "/api/v1/audit/verify");
   }
 }
