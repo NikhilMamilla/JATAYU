@@ -155,21 +155,18 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
         "BUREAU_AGE_DAYS": int,
         "RISK_GRADE_AVAILABLE": bool,
         "GST_BANK_MISMATCH_MEDIUM_PLUS": bool,
+        "UDYAM_VALID": bool,  # W3-NK-03: the Udyam record now cites its PAN and class
     }
     for fact, kind in expected_types.items():
         assert fact in facts, f"{fact} has no value on scenario A"
         assert type(facts[fact]) is kind, f"{fact} is {type(facts[fact]).__name__}"
-    # UDYAM_VALID has no value for a stated reason that is not a unit: the Credit-Risk metric is
-    # INCONCLUSIVE (MISSING_INPUT) because no Udyam record is parsed yet.
-    assert "UDYAM_VALID" not in facts
     unknown = {rule for rule, result in _stored(conn, case_id).items() if result[0] == "UNKNOWN"}
     # Every rule still UNKNOWN on A has a known reason, none of them a unit: sector (no source),
-    # inflow concentration (not read yet, R-SW-10), Udyam (missing input), and the three PROPOSAL
+    # inflow concentration (not read yet, R-SW-10), and the three PROPOSAL
     # rules (no proposal exists until Structuring is built, Week 3).
     assert unknown == {
         "POL-SEC-001",
         "POL-CON-001",
-        "POL-UDY-001",
         "POL-AMT-001",
         "POL-TEN-001",
         "POL-DSCR-001",
