@@ -25,10 +25,14 @@ def test_udr_02_the_ground_truth_is_every_filled_field_once_in_print_order() -> 
     assert rendered.pdf.startswith(b"%PDF-")
 
 
-def test_udr_03_a_field_with_no_value_is_not_printed() -> None:
-    assert A.nic_code is None  # until the generator batch; then this test moves to another field
-    assert "nic_code" not in {p.field for p in render_udyam(A).printed}
-    assert printed_value(A, "nic_code") is None
+@pytest.mark.parametrize("field", FIELD_NAMES)
+def test_udr_03_a_field_with_no_value_is_not_printed(field: str) -> None:
+    # Since the generator batch (#222) scenarios A, B and C fill every Udyam field, so the empty field is made here
+    # rather than taken from the scenario data, which can change again.
+    record = A.model_copy(update={field: None})
+    assert getattr(record, field) is None
+    assert field not in {p.field for p in render_udyam(record).printed}
+    assert printed_value(record, field) is None
 
 
 def test_udr_04_the_variants_change_exactly_one_field() -> None:
