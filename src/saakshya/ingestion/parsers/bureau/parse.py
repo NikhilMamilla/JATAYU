@@ -5,9 +5,9 @@ reports as E-ING-002) and never repairs or derives a value.
 
 How a page is read (anchored on labels, never on stored coordinates), the same way as the Udyam parser:
 1. words are grouped into lines by their top edge;
-2. a document is a bureau report only if a line reads "CREDIT BUREAU REPORT" (else E-ING-004);
-3. a field line is `<label> : <value>`; the label is matched, lower-cased with everything but letters and
-   digits removed, against the fixed table `LABELS`. Every other line (the account table included) is ignored:
+2. a document is a bureau report only if its first non-empty line is exactly the title (else E-ING-004);
+3. a field line is `<label> : <value>`; the label is matched exactly, in lowercase and ASCII only, against
+   the fixed table `LABELS`. Every other line (the account table included) is ignored:
    R-HK-02, no value is ever counted from account rows or derived from an account's open date;
 4. each field line takes the next 1-based ordinal on its page, whether or not its value is used.
 
@@ -65,7 +65,9 @@ DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NOT_BUREAU = "no bureau report title was found"
 DETAIL_NO_FIELDS = "the report prints no summary field of a known label"
 
-TITLE_KEY = "credit bureau report"
+# The whole printed title, in lowercase. Only the document's first non-empty line is compared with it, by equality
+# (Hansika's review, Tue 15 Dec): a title inside a field value, on a later line or with other words is not a title.
+TITLE_KEY = "credit bureau report (synthetic)"
 LABELS: dict[str, BureauField] = {
     "report type": "report_kind",
     "name": "name",
@@ -153,16 +155,18 @@ def parse_bureau_report(data: bytes, *, max_pages: int = MAX_PAGES) -> BureauPar
         return _failed(CRASH_CODE, DETAIL_UNREADABLE)
 
     titled = False
+    first_line = True
     ignored = 0
     seen: list[_Seen] = []
     for page in pages:
         ordinal = 0
         for line in _lines(page.words):
             texts = [w.text for w in line]
-            title = _label(texts)
-            if title is not None and TITLE_KEY in title:
-                titled = True
-                continue
+            if first_line:
+                first_line = False
+                titled = _label(texts) == TITLE_KEY
+                if titled:
+                    continue
             cut = texts.index(":") if ":" in texts else -1
             label = _label(texts[:cut]) if cut > 0 else None
             field = LABELS.get(label) if label is not None else None
