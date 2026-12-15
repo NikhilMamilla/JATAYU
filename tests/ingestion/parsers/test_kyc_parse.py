@@ -22,6 +22,7 @@ from synthetic.scenarios.hidden_instruction import build_scenario_c
 from tests.ingestion.conftest import make_pdf
 
 from saakshya.contracts.parsed import KycPack
+from saakshya.ingestion.parsers.bank.extract import PageWords, Word
 from saakshya.ingestion.parsers.kyc import parse as kp
 from saakshya.ingestion.parsers.kyc.parse import parse_kyc, read_value
 from saakshya.ingestion.parsers.kyc.report import KYC_FIELDS, KycParseReport, KycReport
@@ -260,3 +261,95 @@ def test_kyc_11_the_report_and_the_conversion_import_no_pdf_library() -> None:
         == []
     )
     assert "pdfplumber" in _loaded("import saakshya.ingestion.parsers.kyc.parse")
+
+
+# T-KYC-label rule (Nikhil's review, Tue 15 Dec): labels follow the same rule as values. Any non-ASCII character
+# makes a line's label unknown, so a look-alike or an invisible character can never make a line count as a field.
+# Built with chr() so this file stays ASCII.
+KELVIN = chr(0x212A)  # folds to "k" under str.lower()
+ZERO_WIDTH_SPACE = chr(0x200B)
+CYRILLIC_A = chr(0x0430)
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        [KELVIN],
+        ["Na" + ZERO_WIDTH_SPACE + "me"],
+        ["N" + CYRILLIC_A + "me"],
+        ["Name" + ZERO_WIDTH_SPACE],
+    ],
+    ids=["kelvin", "zero-width-space", "cyrillic-a", "trailing-zero-width-space"],
+)
+def test_kyc_12_a_label_with_any_non_ascii_character_has_no_key(words: list[str]) -> None:
+    assert kp._label(words) is None
+
+
+def test_kyc_12b_an_ascii_label_matches_only_exactly_in_lowercase() -> None:
+    assert kp.LABELS.get(kp._label(["Name"]) or "") == "name"
+    assert kp.LABELS.get(kp._label(["NAME"]) or "") == "name"
+    for near in (["Name."], ["Name-"]):
+        assert kp.LABELS.get(kp._label(near) or "") is None, near
+
+
+def _page(*lines: list[str]) -> PageWords:
+    words = [
+        Word(text=text, x0=100 * i, x1=100 * i + 90, top=1000 * n)
+        for n, line in enumerate(lines)
+        for i, text in enumerate(line)
+    ]
+    return PageWords(number=1, words=tuple(words))
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        ["Na" + ZERO_WIDTH_SPACE + "me"],
+        ["N" + CYRILLIC_A + "me"],
+    ],
+    ids=["zero-width-space", "cyrillic-a"],
+)
+def test_kyc_13_a_field_line_with_a_non_ascii_label_is_ignored_not_read(
+    monkeypatch: pytest.MonkeyPatch, label: list[str]
+) -> None:
+    name = printed_value(FULL, "name")
+    pan = printed_value(FULL, "pan")
+    assert name is not None and pan is not None
+    page = _page(kr.TITLE.split(), ["PAN", ":", pan], [*label, ":", *name.split()])
+    monkeypatch.setattr(kp, "extract_pages", lambda data, max_pages: (page,))
+    got = ok(b"stand-in: extract_pages is replaced")
+    assert (got.pan, got.name) == (pan, None)
+    assert got.ignored_lines == 1
+    assert [r.field for r in got.refs] == ["pan"]
+
+
+def test_kyc_14_a_title_with_a_non_ascii_character_is_not_a_title(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    title = kr.TITLE.replace("O", chr(0x041E), 1).split()  # Cyrillic capital O (the title has no A)
+    assert title != kr.TITLE.split()
+    pan = printed_value(FULL, "pan")
+    assert pan is not None
+    page = _page(title, ["PAN", ":", pan])
+    monkeypatch.setattr(kp, "extract_pages", lambda data, max_pages: (page,))
+    result = parse_kyc(b"stand-in: extract_pages is replaced")
+    assert (result.failure_code, result.failure_detail) == (
+        kp.UNSUPPORTED_LAYOUT_CODE,
+        kp.DETAIL_NOT_KYC,
+    )
+
+
+def test_kyc_15_a_title_with_the_kelvin_sign_is_not_a_title(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # "\u212aNOW YOUR CUSTOMER".lower() is "know your customer": the old key would have accepted it as the title.
+    title = kr.TITLE.replace("K", KELVIN, 1).split()
+    pan = printed_value(FULL, "pan")
+    assert pan is not None
+    page = _page(title, ["PAN", ":", pan])
+    monkeypatch.setattr(kp, "extract_pages", lambda data, max_pages: (page,))
+    result = parse_kyc(b"stand-in: extract_pages is replaced")
+    assert (result.failure_code, result.failure_detail) == (
+        kp.UNSUPPORTED_LAYOUT_CODE,
+        kp.DETAIL_NOT_KYC,
+    )

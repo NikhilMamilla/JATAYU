@@ -56,12 +56,12 @@ DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NOT_KYC = "no KYC record title was found"
 DETAIL_NO_FIELDS = "the record prints no field of a known label"
 
-TITLE_KEY = "knowyourcustomer"
+TITLE_KEY = "know your customer"
 LABELS: dict[str, KycField] = {
     "name": "name",
     "pan": "pan",
     "gstin": "gstin",
-    "dateofbirthincorporation": "date_of_birth_or_incorporation",
+    "date of birth / incorporation": "date_of_birth_or_incorporation",
 }
 
 _PATTERNS: dict[str, re.Pattern[str]] = {
@@ -93,8 +93,12 @@ def _lines(words: tuple[Word, ...]) -> list[list[Word]]:
     return [sorted(line, key=lambda w: w.x0) for line in lines]
 
 
-def _key(text: str) -> str:
-    return re.sub(r"[^a-z0-9]", "", text.lower())
+def _label(words: list[str]) -> str | None:
+    """A printed label (or title) for lookup, under the same rule as values: None if any character is not ASCII, so a
+    look-alike (the Kelvin sign, a Cyrillic letter) or an invisible character (a zero-width space) never matches, else
+    the words joined by one space, in lowercase. Labels are then matched exactly; nothing is folded or stripped."""
+    text = " ".join(words)
+    return text.lower() if text.isascii() else None
 
 
 def read_value(field: KycField, text: str) -> tuple[Value | None, str | None]:
@@ -125,11 +129,13 @@ def parse_kyc(data: bytes, *, max_pages: int = MAX_PAGES) -> KycParseReport:
         ordinal = 0
         for line in _lines(page.words):
             texts = [w.text for w in line]
-            if TITLE_KEY in _key(" ".join(texts)):
+            title = _label(texts)
+            if title is not None and TITLE_KEY in title:
                 titled = True
                 continue
             cut = texts.index(":") if ":" in texts else -1
-            field = LABELS.get(_key(" ".join(texts[:cut]))) if cut > 0 else None
+            label = _label(texts[:cut]) if cut > 0 else None
+            field = LABELS.get(label) if label is not None else None
             if field is None:
                 ignored += 1
                 continue
