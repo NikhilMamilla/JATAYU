@@ -511,7 +511,7 @@ def _challenger_ctx(
         agent=AgentName.CHALLENGER,
     )
     return (
-        dataclasses.replace(ctx, case=reader, out=writer),
+        dataclasses.replace(ctx, case=reader, out=writer, llm=None),
         inp.model_copy(update={"agent": AgentName.CHALLENGER}),
         ev,
     )
