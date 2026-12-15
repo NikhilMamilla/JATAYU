@@ -1,10 +1,6 @@
-"""Structuring planner (Week 3 row 2): docs/architecture/structuring/planner_interface.md.
-
-Every expected number is taken from the kernel through the real formula port
-(`KernelFormulaPort`, the object the graph puts in `ctx.formulas`), never from the design's
-approximate figures. All data is synthetic; the policy values are the shipped invented ones
-(`config/policy/lending_policy_v1.yaml`).
-"""
+"""Structuring planner rules (Week 3 row 2): examples for docs/architecture/structuring/planner_interface.md,
+sections 3 to 6 and D-ST-1 to D-ST-5. Every expected number comes from the kernel through the real
+formula port (`KernelFormulaPort`). All data is synthetic."""
 
 from __future__ import annotations
 
@@ -12,123 +8,25 @@ from dataclasses import replace
 from decimal import Decimal
 
 import pytest
-from hypothesis import given, settings
-from hypothesis import strategies as st
+from tests.structuring.planner_support import (
+    LAKH,
+    PORT,
+    PRICING,
+    InconclusivePort,
+    by_label,
+    cfads_for_capacity,
+    emi,
+    inputs,
+    labels,
+    largest_capacity_below,
+    principal,
+)
 
 from saakshya.agents.structuring import planner
 from saakshya.agents.structuring.plan_mapping import proposal_from_plan
-from saakshya.agents.structuring.planner_port import Plan, PlanInputs, PlannedScenario
-from saakshya.contracts.formulas import (
-    DscrEmiCapacityReq,
-    EmiAmortReq,
-    FormulaRequest,
-    FormulaResult,
-    MaxPrincipalReq,
-)
 from saakshya.contracts.risk import RiskGrade
-from saakshya.kernel.finance.registry import KernelFormulaPort
 
 pytestmark = pytest.mark.unit
-
-PORT = KernelFormulaPort()
-LAKH = 100_000 * 100  # Rs 1 lakh in paise: the shipped min ticket, 10,000,000
-PRICING = {"A": 1100, "B": 1300, "C": 1500, "D": 1800, "E": 2200}
-TENURES = (12, 24, 36, 48, 60)
-
-
-def inputs(**changes: object) -> PlanInputs:
-    """The shipped bundle's structuring values; a grade C (1500 bps) applicant asking for
-    Rs 40 lakh over 36 months, with a large capacity unless a test says otherwise."""
-    base = PlanInputs(
-        requested_amount_paise=40 * LAKH,
-        requested_tenure_months=36,
-        cfads_annual_paise=600 * LAKH,
-        existing_debt_service_annual_paise=0,
-        grade=RiskGrade.C,
-        pricing_bps=PRICING,
-        min_ticket_paise=LAKH,
-        rounding_unit_paise=LAKH // 10,
-        max_scenarios=3,
-        tenure_options_months=TENURES,
-        policy_max_amount_paise=500_000_000,
-        min_dscr=Decimal("1.25"),
-    )
-    return replace(base, **changes)  # type: ignore[arg-type]
-
-
-def paise(request: FormulaRequest) -> int:
-    result = PORT.calc(request)
-    assert result.status == "OK" and result.value_text is not None
-    return int(result.value_text)
-
-
-def capacity(x: PlanInputs) -> int:
-    assert x.cfads_annual_paise is not None and x.existing_debt_service_annual_paise is not None
-    return paise(
-        DscrEmiCapacityReq(
-            cfads_annual_paise=x.cfads_annual_paise,
-            existing_debt_service_annual_paise=x.existing_debt_service_annual_paise,
-            min_dscr=x.min_dscr,
-        )
-    )
-
-
-def principal(emi_capacity: int, rate: int, tenure: int) -> int:
-    return paise(
-        MaxPrincipalReq(emi_capacity_paise=emi_capacity, rate_bps=rate, tenure_months=tenure)
-    )
-
-
-def emi(amount: int, rate: int, tenure: int) -> int:
-    return paise(EmiAmortReq(principal_paise=amount, rate_bps=rate, tenure_months=tenure))
-
-
-def cfads_for_capacity(emi_capacity: int, min_dscr: Decimal = Decimal("1.25")) -> int:
-    """A CFADS whose EMI capacity is exactly ``emi_capacity`` (no existing debt): the kernel floors
-    ``cfads / min_dscr / 12``, so ``ceil(emi_capacity * 12 * min_dscr)`` lands on it."""
-    needed = Decimal(emi_capacity * 12) * min_dscr
-    value = int(needed.to_integral_value(rounding="ROUND_CEILING"))
-    probe = inputs(cfads_annual_paise=value, min_dscr=min_dscr)
-    assert capacity(probe) == emi_capacity
-    return value
-
-
-def largest_capacity_below(minimum: int, rate: int, tenure: int) -> int:
-    """The largest EMI capacity whose capacity principal at ``tenure`` is below ``minimum``."""
-    low, high = 1, minimum  # principal(minimum) >= minimum for any tenure >= 1
-    assert principal(low, rate, tenure) < minimum
-    while high - low > 1:
-        middle = (low + high) // 2
-        low, high = (middle, high) if principal(middle, rate, tenure) < minimum else (low, middle)
-    return low
-
-
-def labels(p: Plan) -> list[str]:
-    return [s.label for s in p.scenarios]
-
-
-def by_label(p: Plan, label: str) -> PlannedScenario:
-    return next(s for s in p.scenarios if s.label == label)
-
-
-class InconclusivePort:
-    """A formula port that answers INCONCLUSIVE for one formula id, the real kernel otherwise."""
-
-    def __init__(self, formula_id: str) -> None:
-        self.formula_id = formula_id
-
-    def calc(self, request: FormulaRequest) -> FormulaResult:
-        result = PORT.calc(request)
-        if request.formula_id != self.formula_id:
-            return result
-        return FormulaResult(
-            formula_id=result.formula_id,
-            formula_version=result.formula_version,
-            status="INCONCLUSIVE",
-            value_text=None,
-            unit=result.unit,
-            reason="OVERFLOW",
-        )
 
 
 # ----------------------------------------------------------------- golden figures (note 4.3)
@@ -217,8 +115,12 @@ def test_t_pln_06_d_st_1_only_tenures_at_or_below_the_requested_one_when_one_rea
 
 
 def test_t_pln_07_d_st_1_below_the_smallest_allowed_tenure_uses_the_smallest() -> None:
+    # READING, asked of Nikhil: D-ST-1 makes the smallest allowed tenure the candidate, so D-ST-2
+    # gives the full amount there; the extension rule (minimum amount only, P14) starts above it.
+    # The literal "a tenure above the requested one" would offer only the minimum at 12 months
     p = planner.plan(inputs(requested_tenure_months=6), PORT)
     assert p.chosen is not None and p.chosen.tenure_months == 12
+    assert p.chosen.amount_paise == 40 * LAKH
     # the tenure difference is visible in the scenario, not as a binding (D-ST-1, D-ST-4)
     assert p.chosen.binding_constraint == "REQUESTED"
     assert by_label(p, "REQUESTED").tenure_months == 6
@@ -233,8 +135,8 @@ def test_t_pln_08_d_st_1_extends_upward_only_when_no_candidate_reaches_the_minim
         inputs(requested_tenure_months=12, cfads_annual_paise=cfads_for_capacity(e)), PORT
     )
     assert p.chosen is not None and p.chosen.tenure_months == 24
-    # ASSUMPTION pending Nikhil (P5 against D-ST-1): a tenure above the requested one offers
-    # the effective minimum amount, not the full 24-month capacity amount
+    # option C (Nikhil, 15 Dec; P14): a tenure above the requested one offers the effective
+    # minimum amount, not the full 24-month capacity amount
     assert (p.chosen.amount_paise, p.chosen.binding_constraint) == (LAKH, "DSCR_CAPACITY")
     assert p.chosen.emi_paise == emi(LAKH, 1500, 24)
     assert by_label(p, "REQUESTED").binding_constraint == "DSCR_CAPACITY"
@@ -314,6 +216,13 @@ def test_t_pln_13_max_scenarios_below_three_drops_only_conservative() -> None:
     assert labels(p) == ["REQUESTED", "RECOMMENDED"]
 
 
+def test_t_pln_13b_max_scenarios_1_keeps_requested_and_recommended() -> None:
+    # OPEN, asked of Nikhil: the bundle validator accepts max_scenarios 1 (it refuses only < 1);
+    # P11 keeps REQUESTED and RECOMMENDED, so 1 behaves as 2 until that is decided
+    p = planner.plan(inputs(max_scenarios=1), PORT)
+    assert labels(p) == ["REQUESTED", "RECOMMENDED"]
+
+
 def test_t_pln_14_feasible_requested_binds_requested() -> None:
     p = planner.plan(inputs(), PORT)
     requested = by_label(p, "REQUESTED")
@@ -378,11 +287,51 @@ def test_t_pln_19b_effective_minimum_is_the_larger_of_ticket_and_unit() -> None:
     assert at_ticket.chosen is not None and at_ticket.chosen.amount_paise == LAKH
 
 
-def test_t_pln_19c_inputs_the_bundle_validator_forbids_are_refused() -> None:
-    with pytest.raises(ValueError, match="multiple"):
-        planner.plan(inputs(min_ticket_paise=LAKH + 1), PORT)
-    with pytest.raises(ValueError, match="increasing"):
-        planner.plan(inputs(tenure_options_months=(24, 12)), PORT)
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        # the amount rules cannot be applied: no amount can be shown to reach the minimum
+        ({"min_ticket_paise": LAKH + 1}, "MIN_TICKET"),  # not a multiple of the unit
+        ({"min_ticket_paise": 0}, "MIN_TICKET"),
+        ({"rounding_unit_paise": 0}, "MIN_TICKET"),
+        ({"rounding_unit_paise": -LAKH}, "MIN_TICKET"),
+        # the tenure or scenario settings are out of the formulas' range
+        ({"tenure_options_months": (24, 12)}, "FORMULA_INCONCLUSIVE"),
+        ({"tenure_options_months": (12, 12)}, "FORMULA_INCONCLUSIVE"),
+        ({"tenure_options_months": ()}, "FORMULA_INCONCLUSIVE"),
+        ({"tenure_options_months": (0, 12)}, "FORMULA_INCONCLUSIVE"),
+        ({"tenure_options_months": (12, 361)}, "FORMULA_INCONCLUSIVE"),
+        ({"max_scenarios": 0}, "FORMULA_INCONCLUSIVE"),
+        ({"max_scenarios": 4}, "FORMULA_INCONCLUSIVE"),
+        # no usable rate for the grade
+        ({"pricing_bps": {"A": 1100}}, "RISK_INCONCLUSIVE"),
+        ({"pricing_bps": {**PRICING, "C": -1}}, "RISK_INCONCLUSIVE"),
+    ],
+)
+def test_t_pln_19c_a_data_problem_gives_no_structure_with_a_closed_set_reason(
+    changes: dict[str, object], reason: str
+) -> None:
+    # item 4 of the 15 Dec ruling: input checks live inside plan(), never an exception, never a
+    # guess. The bundle validator already refuses every one of these values
+    p = planner.plan(inputs(**changes), PORT)
+    assert (p.chosen, p.reasons, labels(p)) == (None, (reason,), ["REQUESTED"])
+    assert reason in planner.REASONS
+
+
+@pytest.mark.parametrize(
+    ("changes", "reason"),
+    [
+        ({"requested_amount_paise": -1}, "MIN_TICKET"),
+        ({"requested_tenure_months": 0}, "FORMULA_INCONCLUSIVE"),
+    ],
+)
+def test_t_pln_19d_a_request_no_scenario_can_hold_gives_an_empty_list(
+    changes: dict[str, object], reason: str
+) -> None:
+    # LoanApplication forbids these; a REQUESTED scenario with them would break ProposalScenario,
+    # so the list is empty (plan_mapping handles a missing REQUESTED scenario)
+    p = planner.plan(inputs(**changes), PORT)
+    assert (p.chosen, p.scenarios, p.reasons) == (None, (), (reason,))
 
 
 @pytest.mark.parametrize("formula_id", ["MAX_PRINCIPAL_FOR_EMI", "EMI_AMORT"])
@@ -397,6 +346,46 @@ def test_t_pln_21_capacity_formula_inconclusive_is_capacity_inconclusive() -> No
     assert (p.chosen, p.reasons) == (None, ("CAPACITY_INCONCLUSIVE",))
 
 
+def test_t_pln_21b_reading_1_requested_binds_none_feasible_when_nothing_else_fails() -> None:
+    # ruling item 2: grade or capacity INCONCLUSIVE and no other failure: REQUESTED binds
+    # NONE_FEASIBLE and the reason is in `reasons`; no EMI is invented (no rate: EMI 0, rate 0)
+    no_grade = planner.plan(inputs(grade=None), PORT)
+    requested = by_label(no_grade, "REQUESTED")
+    assert (requested.emi_paise, requested.rate_bps) == (0, 0)
+    assert (requested.binding_constraint, no_grade.reasons) == (
+        "NONE_FEASIBLE",
+        ("RISK_INCONCLUSIVE",),
+    )
+    # with a grade the rate is known, so the EMI of the request is the formula's, not a guess
+    no_capacity = planner.plan(inputs(cfads_annual_paise=None), PORT)
+    requested = by_label(no_capacity, "REQUESTED")
+    assert (requested.emi_paise, requested.rate_bps) == (emi(40 * LAKH, 1500, 36), 1500)
+    assert (requested.binding_constraint, no_capacity.reasons) == (
+        "NONE_FEASIBLE",
+        ("CAPACITY_INCONCLUSIVE",),
+    )
+    # another failure that is known still names itself
+    over_cap = planner.plan(inputs(grade=None, requested_amount_paise=600_000_000), PORT)
+    assert by_label(over_cap, "REQUESTED").binding_constraint == "POLICY_CAP"
+    under_ticket = planner.plan(inputs(grade=None, requested_amount_paise=LAKH - 1), PORT)
+    assert by_label(under_ticket, "REQUESTED").binding_constraint == "MIN_TICKET"
+
+
+@pytest.mark.parametrize("changes", [{"grade": None}, {"cfads_annual_paise": None}])
+def test_t_pln_21c_contract_accepts_emi_0_and_rate_0_in_the_requested_scenario(
+    changes: dict[str, object],
+) -> None:
+    # ProposalScenario has emi_paise >= 0 and rate_bps >= 0, so the REQUESTED scenario stays
+    x = inputs(**changes)
+    proposal = proposal_from_plan(
+        case_id="CASE-PLN", run_no=1, plan=planner.plan(x, PORT), inputs=x, sanctionable=False
+    )
+    assert proposal.binding_constraint == "NONE_FEASIBLE"
+    assert [(s.label, s.binding_constraint) for s in proposal.scenarios] == [
+        ("REQUESTED", "NONE_FEASIBLE")
+    ]
+
+
 def test_t_pln_22_no_structure_maps_to_a_valid_none_feasible_proposal() -> None:
     x = inputs(requested_amount_paise=LAKH // 2)
     proposal = proposal_from_plan(
@@ -405,139 +394,3 @@ def test_t_pln_22_no_structure_maps_to_a_valid_none_feasible_proposal() -> None:
     assert (proposal.amount_paise, proposal.emi_paise, proposal.sanctionable) == (0, 0, False)
     assert proposal.binding_constraint == "NONE_FEASIBLE"
     assert [s.label for s in proposal.scenarios] == ["REQUESTED"]
-
-
-# ------------------------------------------------------------------- property tests P1-P13
-
-GRADES = st.sampled_from([*map(RiskGrade, PRICING), RiskGrade.INCONCLUSIVE, None])
-
-
-@st.composite
-def plan_inputs(draw: st.DrawFn) -> PlanInputs:
-    unit = draw(st.sampled_from([100_000, 1_000_000, 5_000_000]))
-    tenures = tuple(sorted(draw(st.sets(st.integers(1, 360), min_size=1, max_size=6))))
-    return PlanInputs(
-        requested_amount_paise=draw(st.integers(0, 800_000_000)),
-        requested_tenure_months=draw(st.integers(1, 400)),
-        cfads_annual_paise=draw(st.one_of(st.none(), st.integers(-100_000_000, 2_000_000_000))),
-        existing_debt_service_annual_paise=draw(st.one_of(st.none(), st.integers(0, 500_000_000))),
-        grade=draw(GRADES),
-        pricing_bps=PRICING,
-        min_ticket_paise=unit * draw(st.integers(1, 20)),
-        rounding_unit_paise=unit,
-        max_scenarios=draw(st.integers(1, 3)),
-        tenure_options_months=tenures,
-        policy_max_amount_paise=draw(st.integers(0, 600_000_000)),
-        min_dscr=draw(
-            st.sampled_from([Decimal("1"), Decimal("1.25"), Decimal("1.5"), Decimal("2.5")])
-        ),
-    )
-
-
-def amount(p: Plan) -> int:
-    return p.chosen.amount_paise if p.chosen is not None else 0
-
-
-@settings(max_examples=300, deadline=None)
-@given(plan_inputs())
-def test_p_pln_01_to_04_and_06_and_13_bounds_of_every_chosen_amount(x: PlanInputs) -> None:
-    p = planner.plan(x, PORT)
-    if p.chosen is None:
-        return
-    c, effective_minimum = p.chosen, max(x.min_ticket_paise, x.rounding_unit_paise)
-    e = capacity(x)
-    assert c.amount_paise <= x.requested_amount_paise  # P1
-    assert c.amount_paise <= x.policy_max_amount_paise  # P2
-    assert c.amount_paise <= principal(e, c.rate_bps, c.tenure_months)  # P3
-    assert c.emi_paise <= e  # P4
-    assert c.amount_paise % x.rounding_unit_paise == 0  # P6
-    feasible = [c, *(s for s in p.scenarios if s.label == "CONSERVATIVE")]
-    requested = by_label(p, "REQUESTED")
-    if requested.binding_constraint == "REQUESTED":
-        feasible.append(requested)
-    assert all(s.amount_paise >= effective_minimum for s in feasible)  # P13
-
-
-@settings(max_examples=300, deadline=None)
-@given(plan_inputs(), st.integers(0, 500_000_000))
-def test_p_pln_05_more_dscr_capacity_never_lowers_the_amount(x: PlanInputs, extra: int) -> None:
-    if x.cfads_annual_paise is None:
-        return
-    more = replace(x, cfads_annual_paise=x.cfads_annual_paise + extra)
-    assert amount(planner.plan(x, PORT)) <= amount(planner.plan(more, PORT))
-
-
-@settings(max_examples=200, deadline=None)
-@given(plan_inputs())
-def test_p_pln_07_idempotent_with_the_same_proposal_hash(x: PlanInputs) -> None:
-    first, second = planner.plan(x, PORT), planner.plan(x, PORT)
-    assert first == second
-    hashes = {
-        proposal_from_plan(
-            case_id="CASE-P7", run_no=1, plan=p, inputs=x, sanctionable=False
-        ).proposal_hash
-        for p in (first, second)
-    }
-    assert len(hashes) == 1
-
-
-@settings(max_examples=300, deadline=None)
-@given(plan_inputs())
-def test_p_pln_08_09_10_11_12_shape_of_every_plan(x: PlanInputs) -> None:
-    p = planner.plan(x, PORT)
-    names = labels(p)
-    # P11: order, no repeat, REQUESTED first, RECOMMENDED iff chosen, CONSERVATIVE only with it
-    assert names[0] == "REQUESTED" and len(names) == len(set(names)) <= 3
-    assert names == [n for n in ("REQUESTED", "RECOMMENDED", "CONSERVATIVE") if n in names]
-    assert ("RECOMMENDED" in names) == (p.chosen is not None)
-    assert "CONSERVATIVE" not in names or "RECOMMENDED" in names
-    # P8, P10: no structure is a valid NONE_FEASIBLE proposal holding only REQUESTED
-    proposal = proposal_from_plan(case_id="CASE-P10", run_no=1, plan=p, inputs=x, sanctionable=True)
-    if p.chosen is None:
-        assert p.reasons and set(p.reasons) <= set(planner.REASONS)
-        assert names == ["REQUESTED"]
-        assert (proposal.amount_paise, proposal.emi_paise, proposal.sanctionable) == (0, 0, False)
-        assert proposal.binding_constraint == "NONE_FEASIBLE"
-    else:
-        assert p.reasons == ()
-        assert by_label(p, "RECOMMENDED") == p.chosen
-    # P9: the CONSERVATIVE EMI is at most the RECOMMENDED EMI
-    if "CONSERVATIVE" in names and p.chosen is not None:
-        assert by_label(p, "CONSERVATIVE").emi_paise <= p.chosen.emi_paise
-    # P12: binding values per scenario
-    requested = by_label(p, "REQUESTED")
-    assert requested.binding_constraint in {
-        "REQUESTED",
-        "MIN_TICKET",
-        "DSCR_CAPACITY",
-        "POLICY_CAP",
-        "TENURE_LIMIT",
-        "NONE_FEASIBLE",
-    }
-    for s in p.scenarios:
-        if s.binding_constraint == "TENURE_LIMIT":
-            assert x.requested_tenure_months > max(x.tenure_options_months)
-
-
-@settings(max_examples=500, deadline=None)
-@given(
-    st.sampled_from([*map(RiskGrade, PRICING)]),
-    st.sampled_from(TENURES[:-1]),
-    st.integers(1, 20_000_000),
-    st.integers(0, 10_000_000),
-)
-def test_p_pln_05b_monotone_where_the_tenure_extension_applies(
-    grade: RiskGrade, requested_tenure: int, cfads: int, extra: int
-) -> None:
-    # P5 with the shipped bundle, a large request and capacities around the point where the
-    # shortest tenures reach the 1 lakh minimum: the region where D-ST-1 extends upward (at
-    # 1500 bps the 12-month minimum is reached near CFADS 13.5 million). Checked to fail under
-    # the plain reading of D-ST-1 (full capacity amount at the extended tenure).
-    x = inputs(
-        grade=grade,
-        requested_amount_paise=400_000_000,
-        requested_tenure_months=requested_tenure,
-        cfads_annual_paise=cfads,
-    )
-    more = replace(x, cfads_annual_paise=cfads + extra)
-    assert amount(planner.plan(x, PORT)) <= amount(planner.plan(more, PORT))

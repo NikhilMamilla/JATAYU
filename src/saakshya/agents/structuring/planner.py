@@ -8,8 +8,9 @@ sections 3 to 7 and decisions D-ST-1 to D-ST-5.
 Pure and deterministic: it reads no store, clock or context. Every EMI, capacity and principal comes
 from `formulas.calc`; the planner itself only compares, takes a minimum and rounds DOWN to the
 rounding unit (note 4.2). A formula result that is INCONCLUSIVE (or malformed) is data: it gives no
-structure with a reason code, never a guess (D-ST-3). It raises only on a `PlanInputs` that breaks
-what the policy bundle validator and the application contract already guarantee.
+structure with a reason code, never a guess (D-ST-3). So does a data problem in `PlanInputs` (a
+value the bundle validator or `LoanApplication` would refuse): `plan` checks its inputs itself and
+never raises on them (ruling of 15 Dec, item 4).
 
 Readings taken where the note leaves a point open (recorded in the pull request):
 
@@ -17,17 +18,25 @@ Readings taken where the note leaves a point open (recorded in the pull request)
   grade with no pricing entry (the bundle validator requires all five).
 - A requested amount that is not a multiple of the unit still binds `REQUESTED` after the
   round-down (note 9.3, plain reading: the minimum is taken before rounding).
-- Reasons: one code, the first failing step in design order (grade, capacity, tenures).
+- Reasons: one code, the first failing step: input checks, then design order (grade, capacity,
+  tenures). A data problem maps into the closed set by what it stops: the amount rules
+  (min ticket, rounding unit) give MIN_TICKET; the tenure or scenario settings give
+  FORMULA_INCONCLUSIVE; a grade with no usable rate gives RISK_INCONCLUSIVE.
+- A request no `ProposalScenario` can hold (amount below 0, tenure below 1) gives an empty
+  scenario list; otherwise a plan always holds REQUESTED.
 - REQUESTED: the requested amount and tenure evaluated exactly. Its EMI is 0 when there is no
   rate, the amount is 0, or the EMI formula is INCONCLUSIVE. It is feasible when it is within the
   policy cap, within the DSCR capacity at the requested tenure and at least the effective minimum
   amount; otherwise its binding is the first failing check in the tie order (POLICY_CAP,
   DSCR_CAPACITY, then MIN_TICKET). When no check fails but the capacity is unknown (no grade, or
   capacity INCONCLUSIVE), its binding is NONE_FEASIBLE.
-- `max_scenarios` below 3 drops CONSERVATIVE only: P11 keeps REQUESTED and RECOMMENDED.
+- `max_scenarios` below 3 drops CONSERVATIVE only: P11 keeps REQUESTED and RECOMMENDED (decided
+  for 2; for 1, which the bundle validator accepts, the same is a reading pending Nikhil).
 - CONSERVATIVE keeps RECOMMENDED's binding (D-ST-4 names none for it).
-- Extension above the requested tenure (D-ST-1) offers the effective minimum amount: see
-  `_extend_upward`. ASSUMPTION pending Nikhil's answer: the plain reading breaks P5.
+- Extension above the requested tenure offers the effective minimum amount only (option C,
+  decided 15 Dec; P14): see `_extend_upward`. A requested tenure below the smallest allowed one
+  makes the smallest allowed tenure the candidate, with the full D-ST-2 amount (D-ST-1); the
+  extension starts above it. That last point is a reading pending Nikhil.
 """
 
 from __future__ import annotations
@@ -64,6 +73,10 @@ REASONS: Final = (
 """The closed reason set of D-ST-3 (note section 5)."""
 
 
+_MAX_TENURE_MONTHS: Final = 360
+"""The longest tenure the bundle validator and the amortisation formulas accept."""
+
+
 class _Inconclusive(Exception):
     """A formula answered INCONCLUSIVE, or with a malformed result: internal control flow only."""
 
@@ -84,19 +97,22 @@ def _paise(formulas: FormulaPort, build: Callable[[], FormulaRequest]) -> int:
         raise _Inconclusive from error
 
 
-def _check_inputs(x: PlanInputs) -> None:
-    """What the bundle validator (`kernel/policy/validate.py`) and `LoanApplication` guarantee."""
-    if x.rounding_unit_paise <= 0 or x.min_ticket_paise <= 0 or x.max_scenarios <= 0:
-        raise ValueError("min ticket, rounding unit and max_scenarios must be positive")
-    if x.max_scenarios > 3:
-        raise ValueError("max_scenarios must be <= 3")
-    if x.min_ticket_paise % x.rounding_unit_paise != 0:
-        raise ValueError("min ticket must be a multiple of the rounding unit")
+def _input_problem(x: PlanInputs) -> str | None:
+    """A value the bundle validator (`kernel/policy/validate.py`) or `LoanApplication` would refuse,
+    as a reason from the closed set; None when the inputs are sound."""
+    unit, ticket = x.rounding_unit_paise, x.min_ticket_paise
+    if unit <= 0 or ticket <= 0 or ticket % unit != 0 or x.requested_amount_paise < 0:
+        return MIN_TICKET
     tenures = x.tenure_options_months
-    if not tenures or tenures[0] < 1 or any(a >= b for a, b in pairwise(tenures)):
-        raise ValueError("tenure options must be non-empty and strictly increasing from 1")
-    if x.requested_amount_paise < 0 or x.requested_tenure_months < 1:
-        raise ValueError("requested amount must be >= 0 and requested tenure >= 1")
+    tenures_ok = (
+        bool(tenures)
+        and tenures[0] >= 1
+        and tenures[-1] <= _MAX_TENURE_MONTHS
+        and all(a < b for a, b in pairwise(tenures))
+    )
+    if not tenures_ok or not 1 <= x.max_scenarios <= 3 or x.requested_tenure_months < 1:
+        return FORMULA_INCONCLUSIVE
+    return None
 
 
 class _Planner:
@@ -106,7 +122,8 @@ class _Planner:
         self.x = x
         self.formulas = formulas
         self.minimum = max(x.min_ticket_paise, x.rounding_unit_paise)  # effective minimum (4.2)
-        self.above_longest = x.requested_tenure_months > x.tenure_options_months[-1]
+        tenures = x.tenure_options_months  # may be empty here: `_input_problem` runs after
+        self.above_longest = bool(tenures) and x.requested_tenure_months > tenures[-1]
         self.rate: int | None = None
         self.capacity: int | None = None
 
@@ -135,13 +152,13 @@ class _Planner:
     def run(self) -> Plan:
         x = self.x
         # step 1: rate from the grade
-        if (
-            x.grade is None
-            or x.grade == RiskGrade.INCONCLUSIVE
-            or x.grade.value not in x.pricing_bps
-        ):
+        grade = x.grade
+        if grade is None or grade == RiskGrade.INCONCLUSIVE:
             return self.no_structure(RISK_INCONCLUSIVE)
-        self.rate = x.pricing_bps[x.grade.value]
+        rate = x.pricing_bps.get(grade.value)
+        if rate is None or rate < 0:  # no usable rate for the grade
+            return self.no_structure(RISK_INCONCLUSIVE)
+        self.rate = rate
         # step 2: EMI capacity
         cfads, debt = x.cfads_annual_paise, x.existing_debt_service_annual_paise
         if cfads is None or debt is None:
@@ -199,10 +216,10 @@ class _Planner:
 
     def _extend_upward(self, longer: tuple[int, ...]) -> PlannedScenario | None:
         """D-ST-1: no candidate reaches the effective minimum, so try each longer allowed tenure
-        in turn. ASSUMPTION (asked of Nikhil): a tenure above the requested one offers only the
-        effective minimum amount. Offering the full capacity amount there, the plain reading,
-        breaks P5: a little more CFADS can make a short tenure feasible at a smaller amount than
-        the long tenure gave. Change only this function if the answer differs.
+        in turn, stopping at the first one where the effective minimum amount is feasible.
+        Option C (Nikhil, 15 Dec; P14): an extended tenure offers only that minimum amount.
+        Offering the full capacity amount there breaks P5: a little more CFADS can make a
+        shorter tenure feasible at a smaller amount than the longer tenure gave.
 
         The candidates failed while the request and the cap reach the minimum only because of
         the DSCR capacity, so the binding is DSCR_CAPACITY (never TENURE_LIMIT: the extension
@@ -275,11 +292,16 @@ class _Planner:
         return PlannedScenario(label, amount, tenure, self.emi(amount, tenure), self.rate, binding)
 
     def no_structure(self, reason: str) -> Plan:
-        """D-ST-3 and D-ST-5: no structure holds only the REQUESTED scenario and one reason."""
+        """D-ST-3 and D-ST-5: no structure holds only the REQUESTED scenario and one reason; no
+        scenario at all when the request itself is one no `ProposalScenario` can hold."""
+        x = self.x
+        if x.requested_amount_paise < 0 or x.requested_tenure_months < 1:
+            return Plan(chosen=None, scenarios=(), reasons=(reason,))
         return Plan(chosen=None, scenarios=(self.requested(),), reasons=(reason,))
 
 
 def plan(inputs: PlanInputs, formulas: FormulaPort) -> Plan:
     """The planner (note section 1). Conforms to `planner_port.Planner`."""
-    _check_inputs(inputs)
-    return _Planner(inputs, formulas).run()
+    planner = _Planner(inputs, formulas)
+    problem = _input_problem(inputs)
+    return planner.no_structure(problem) if problem is not None else planner.run()
