@@ -93,4 +93,4 @@
 /tests/ingestion/test_bureau_*.py                         @Rishith1705 @hxlatte
 /tests/ingestion/parsers/test_application_*.py            @Rishith1705 @hxlatte
 /tests/ingestion/test_application_*.py                    @Rishith1705 @hxlatte
-/tests/ingestion/renderers/                               @Rishith1705 @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/renderers/                               @NikhilMamilla
