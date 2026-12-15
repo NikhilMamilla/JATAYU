@@ -13,6 +13,7 @@ from tests.structuring.planner_support import (
     PORT,
     PRICING,
     InconclusivePort,
+    amount,
     by_label,
     cfads_for_capacity,
     emi,
@@ -114,10 +115,43 @@ def test_t_pln_06_d_st_1_only_tenures_at_or_below_the_requested_one_when_one_rea
     assert p.chosen.binding_constraint == "REQUESTED"
 
 
+def test_t_pln_06b_d_st_2_a_longer_tenure_with_a_strictly_larger_amount_wins() -> None:
+    # capacity binds at every candidate: 12 and 24 months give strictly less than 36, so D-ST-2
+    # (largest amount, ties to the shortest) takes 36; a planner that always took the shortest
+    # tenure would answer 12 months and fail here
+    x = inputs(
+        requested_amount_paise=400_000_000,
+        cfads_annual_paise=cfads_for_capacity(12_000_000),
+    )
+    unit = x.rounding_unit_paise
+    by_tenure = {t: principal(12_000_000, 1500, t) // unit * unit for t in (12, 24, 36)}
+    assert by_tenure[12] < by_tenure[24] < by_tenure[36] == 346_000_000
+    p = planner.plan(x, PORT)
+    assert p.chosen is not None
+    assert (p.chosen.tenure_months, p.chosen.amount_paise) == (36, by_tenure[36])
+    assert p.chosen.amount_paise > by_tenure[12]
+
+
+def test_t_pln_06c_p5_with_a_requested_tenure_below_the_smallest_allowed_one() -> None:
+    # D-ST-7: requested 6 months, options from 12: 12 is the base candidate with the full amount.
+    # More CFADS never lowers the amount, across the point where 12 months reaches the minimum
+    e = largest_capacity_below(LAKH, 1500, 12)
+    amounts = [
+        amount(
+            planner.plan(
+                inputs(requested_tenure_months=6, cfads_annual_paise=cfads_for_capacity(c)), PORT
+            )
+        )
+        for c in (e - 1000, e, e + 1, e + 1000, 2 * e, 10 * e)
+    ]
+    assert amounts == sorted(amounts)
+    assert amounts[1] == LAKH  # just below: the extension to 24 offers only the minimum (D-ST-6)
+    assert amounts[2] == LAKH and amounts[-1] > LAKH  # 12 months now feasible, full amount above
+
+
 def test_t_pln_07_d_st_1_below_the_smallest_allowed_tenure_uses_the_smallest() -> None:
-    # READING, asked of Nikhil: D-ST-1 makes the smallest allowed tenure the candidate, so D-ST-2
-    # gives the full amount there; the extension rule (minimum amount only, P14) starts above it.
-    # The literal "a tenure above the requested one" would offer only the minimum at 12 months
+    # D-ST-7 (Nikhil, 15 Dec): the smallest allowed tenure is the base candidate and offers the
+    # full feasible amount; the extension rule (minimum amount only, P14) starts above it
     p = planner.plan(inputs(requested_tenure_months=6), PORT)
     assert p.chosen is not None and p.chosen.tenure_months == 12
     assert p.chosen.amount_paise == 40 * LAKH

@@ -3,7 +3,7 @@
 Owner: Sathwik (Week 3, Row 2). Allowed imports: contracts, standard library, this package
 (`planner_port` holds the types; they are imported, never redefined).
 Status: IMPLEMENTED. Spec: docs/architecture/structuring/planner_interface.md (authoritative),
-sections 3 to 7 and decisions D-ST-1 to D-ST-5.
+sections 3 to 7 and decisions D-ST-1 to D-ST-7.
 
 Pure and deterministic: it reads no store, clock or context. Every EMI, capacity and principal comes
 from `formulas.calc`; the planner itself only compares, takes a minimum and rounds DOWN to the
@@ -11,6 +11,26 @@ rounding unit (note 4.2). A formula result that is INCONCLUSIVE (or malformed) i
 structure with a reason code, never a guess (D-ST-3). So does a data problem in `PlanInputs` (a
 value the bundle validator or `LoanApplication` would refuse): `plan` checks its inputs itself and
 never raises on them (ruling of 15 Dec, item 4).
+
+Decisions (Nikhil, 14 and 15 Dec 2026) and where each lives:
+
+- D-ST-1 Tenures: candidates are the allowed tenures at or below the requested one; if none reaches
+  the effective minimum amount, extend upward one allowed tenure at a time (`structure`,
+  `_extend_upward`).
+- D-ST-2 Choice: the largest feasible amount among the candidates, ties to the shortest tenure
+  (`structure`); the extension applies only when no candidate reaches the effective minimum.
+- D-ST-3 No structure: chosen None, one reason from the closed set `REASONS`, the REQUESTED scenario
+  only (`no_structure`); a formula INCONCLUSIVE is FORMULA_INCONCLUSIVE, never a guess.
+- D-ST-4 Scenario bindings: no flag field; TENURE_LIMIT replaces DSCR_CAPACITY only when the requested
+  tenure is above the longest allowed one (`tenure_limit`); REQUESTED is evaluated exactly
+  (`requested`).
+- D-ST-5 Scenario list: REQUESTED, RECOMMENDED, CONSERVATIVE, at most 3; CONSERVATIVE is the same
+  amount at the next longer allowed tenure, else one unit lower, else omitted (`conservative`).
+- D-ST-6 Extension amount: an extended tenure (above the requested one) offers only the effective
+  minimum amount, at the first allowed tenure where it is feasible; this keeps P5 (`_extend_upward`).
+- D-ST-7 Below the smallest tenure: a requested tenure below the smallest allowed one makes that
+  smallest tenure the base candidate, offering the full feasible amount; the extension starts above
+  it (`structure`).
 
 Readings taken where the note leaves a point open (recorded in the pull request):
 
@@ -34,10 +54,6 @@ Readings taken where the note leaves a point open (recorded in the pull request)
   is a policy-bundle fault (note, PR #205) that the bundle validator does not refuse today (it
   refuses only < 1), so the planner treats it as a data problem: FORMULA_INCONCLUSIVE.
 - CONSERVATIVE keeps RECOMMENDED's binding (D-ST-4 names none for it).
-- Extension above the requested tenure offers the effective minimum amount only (option C,
-  decided 15 Dec; P14): see `_extend_upward`. A requested tenure below the smallest allowed one
-  makes the smallest allowed tenure the candidate, with the full D-ST-2 amount (D-ST-1); the
-  extension starts above it. That last point is a reading pending Nikhil.
 """
 
 from __future__ import annotations
@@ -185,6 +201,7 @@ class _Planner:
 
     def structure(self) -> Plan:
         tenures = self.x.tenure_options_months
+        # D-ST-1, and D-ST-7: below the smallest allowed tenure, that tenure is the base candidate
         candidates = [t for t in tenures if t <= self.x.requested_tenure_months] or [tenures[0]]
         top: tuple[int, int, BindingConstraint] | None = None  # amount, tenure, binding
         for tenure in candidates:  # ascending, so a strict ">" keeps the shortest on a tie (D-ST-2)
@@ -218,7 +235,7 @@ class _Planner:
     def _extend_upward(self, longer: tuple[int, ...]) -> PlannedScenario | None:
         """D-ST-1: no candidate reaches the effective minimum, so try each longer allowed tenure
         in turn, stopping at the first one where the effective minimum amount is feasible.
-        Option C (Nikhil, 15 Dec; P14): an extended tenure offers only that minimum amount.
+        D-ST-6 (option C, Nikhil 15 Dec; P14): an extended tenure offers only that minimum amount.
         Offering the full capacity amount there breaks P5: a little more CFADS can make a
         shorter tenure feasible at a smaller amount than the longer tenure gave.
 

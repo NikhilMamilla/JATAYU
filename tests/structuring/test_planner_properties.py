@@ -222,3 +222,24 @@ def test_p_pln_15_never_raises_and_every_reason_is_in_the_closed_set(x: PlanInpu
     assert set(p.reasons) <= set(planner.REASONS) and len(p.reasons) <= 1
     assert (p.chosen is None) == bool(p.reasons)
     assert len(p.scenarios) <= 3
+
+
+@settings(max_examples=500, deadline=None)
+@given(
+    st.sampled_from([*map(RiskGrade, PRICING)]),
+    st.integers(1, 11),
+    st.integers(1, 20_000_000),
+    st.integers(0, 10_000_000),
+)
+def test_p_pln_05c_monotone_with_a_requested_tenure_below_the_smallest_allowed_one(
+    grade: RiskGrade, requested_tenure: int, cfads: int, extra: int
+) -> None:
+    # P5 under D-ST-7: requested tenure 1 to 11 months, options from 12 (the base candidate)
+    x = inputs(
+        grade=grade,
+        requested_amount_paise=400_000_000,
+        requested_tenure_months=requested_tenure,
+        cfads_annual_paise=cfads,
+    )
+    more = replace(x, cfads_annual_paise=cfads + extra)
+    assert amount(planner.plan(x, PORT)) <= amount(planner.plan(more, PORT))
