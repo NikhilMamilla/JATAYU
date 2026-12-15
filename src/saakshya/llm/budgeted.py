@@ -39,7 +39,11 @@ from saakshya.contracts.llm import (
     ModelTier,
 )
 from saakshya.contracts.ports import Clock, LLMCachePort, LLMCallLogPort
-from saakshya.llm.error_codes import E_LLM_OVER_BUDGET, E_LLM_UNREACHABLE
+from saakshya.llm.error_codes import (
+    E_LLM_OVER_BUDGET,
+    E_LLM_PROMPT_INVALID,
+    E_LLM_UNREACHABLE,
+)
 from saakshya.llm.keys import cache_key
 
 
@@ -142,8 +146,8 @@ class BudgetedLLM:
     def _call(self, req: LLMRequest, *, structured: bool) -> LLMResult:
         try:
             prepared = self._engine.prepare(req, structured=structured)
-        except Exception:
-            return self._finish(req, _failed(E_LLM_UNREACHABLE))
+        except Exception:  # prepare does no I/O, so this is never "server unreachable"
+            return self._finish(req, _failed(E_LLM_PROMPT_INVALID))
         if isinstance(prepared, LLMResult):
             return self._finish(req, prepared)
 

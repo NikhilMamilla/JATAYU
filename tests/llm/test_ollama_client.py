@@ -22,6 +22,7 @@ from saakshya.llm.error_codes import (
     E_LLM_EMPTY_OUTPUT,
     E_LLM_INPUT_TOO_LONG,
     E_LLM_MODEL_MISSING,
+    E_LLM_PROMPT_INVALID,
     E_LLM_SCHEMA_INVALID,
     E_LLM_TIMEOUT,
     E_LLM_UNREACHABLE,
@@ -189,12 +190,56 @@ def test_t_llm_123_the_request_may_lower_the_token_limit_but_never_raise_it() ->
 def test_t_llm_124_an_unknown_prompt_version_or_variable_is_a_failed_value(req: LLMRequest) -> None:
     result = engine_for(Server()).prepare(req, structured=False)
     assert isinstance(result, LLMResult) and result.status is LLMStatus.FAILED
-    assert result.error_code == E_LLM_UNREACHABLE  # no dedicated code exists; see the PR note
+    assert (
+        result.error_code == E_LLM_PROMPT_INVALID
+    )  # one case per parameter: prompt, version, variable
 
 
 def test_t_llm_125_a_structured_call_needs_a_known_schema() -> None:
     result = engine_for(Server()).prepare(hello(), structured=True)  # say_hello has no schema
     assert isinstance(result, LLMResult) and result.status is LLMStatus.FAILED
+    assert result.error_code == E_LLM_PROMPT_INVALID
+
+
+def test_t_llm_125b_a_request_naming_another_schema_is_prompt_invalid() -> None:
+    req = make_request("guess_type", {"doc_text": "x"}, evidence_ids=(EV,), schema_name="Other")
+    result = engine_for(Server()).prepare(req, structured=True)
+    assert isinstance(result, LLMResult) and result.error_code == E_LLM_PROMPT_INVALID
+
+
+def test_t_llm_125c_a_schema_class_that_raises_is_a_failed_value_and_leaks_nothing() -> None:
+    class Broken(BaseModel):
+        @classmethod
+        def model_json_schema(cls, *_: Any, **__: Any) -> dict[str, Any]:
+            raise RuntimeError("secret document text must not leak")
+
+    cfg = OllamaConfig(base_url="http://ollama:11434", models={ModelTier.SMALL: SMALL})
+    engine = OllamaEngine(REGISTRY, cfg, {"Guess": Broken}, transport=httpx.MockTransport(Server()))
+    with capture_logs() as logs:
+        result = engine.prepare(guess(), structured=True)
+    assert isinstance(result, LLMResult) and result.status is LLMStatus.FAILED
+    assert result.error_code == E_LLM_PROMPT_INVALID
+    assert "secret" not in repr(logs) and "secret" not in repr(result)
+
+
+def test_t_llm_125d_prompt_invalid_has_fixed_detail_and_no_case_data() -> None:
+    with capture_logs() as logs:
+        result = engine_for(Server()).prepare(
+            make_request("say_hello", {"wrong": "PRIVATE-VALUE"}), structured=False
+        )
+    assert isinstance(result, LLMResult)
+    assert "PRIVATE-VALUE" not in repr(logs) and "PRIVATE-VALUE" not in repr(result)
+
+
+def test_t_llm_125e_unreachable_is_raised_only_when_the_provider_really_is() -> None:
+    # every prompt, version, variable and schema fault is 008 (tests 124, 125 to 125c) ...
+    server = Server()
+    server.chat_replies.append(httpx.ConnectError("refused"))
+    assert run(engine_for(server), hello(), structured=False).error_code == E_LLM_UNREACHABLE
+    # ... and a request that is fine but meets a server that answers is never 001
+    ok = Server()
+    ok.reply("hi")
+    assert run(engine_for(ok), hello(), structured=False).error_code is None
 
 
 def test_t_llm_126_a_tier_with_no_configured_model_is_model_missing() -> None:

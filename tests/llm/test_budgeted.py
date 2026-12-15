@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import pytest
 
@@ -14,6 +15,7 @@ from saakshya.llm.budgeted import BudgetedLLM, Prepared
 from saakshya.llm.error_codes import (
     E_LLM_INPUT_TOO_LONG,
     E_LLM_OVER_BUDGET,
+    E_LLM_PROMPT_INVALID,
     E_LLM_UNREACHABLE,
 )
 from saakshya.llm.fakes import FakeLLMCache, FakeLLMCallLog, make_request
@@ -188,6 +190,18 @@ def test_t_llm_70_an_engine_that_raises_gives_a_failed_value_never_an_exception(
     port, _, _, log, _ = make(Boom())
     result = ask(port)
     assert result.status is LLMStatus.FAILED and result.error_code == E_LLM_UNREACHABLE
+    assert "secret" not in repr(log.calls) and "secret" not in repr(result)
+
+
+def test_t_llm_70b_a_prepare_that_raises_is_a_failed_value_and_never_an_exception() -> None:
+    class Boom(Engine):
+        def prepare(self, req: Any, *, structured: bool) -> Any:
+            raise RuntimeError("secret document text must not leak")
+
+    port, engine, _, log, _ = make(Boom())
+    result = ask(port)
+    assert result.status is LLMStatus.FAILED and result.error_code == E_LLM_PROMPT_INVALID
+    assert engine.runs == 0 and len(log.calls) == 1
     assert "secret" not in repr(log.calls) and "secret" not in repr(result)
 
 
