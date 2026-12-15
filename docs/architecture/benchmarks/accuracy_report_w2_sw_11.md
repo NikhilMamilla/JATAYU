@@ -52,6 +52,12 @@ The reason is written in `ingestion/service.py`: the hidden-text and tamper scan
 
 So this is a missing wire, not a detector threshold, and there is nothing to tune. It stays a miss until the scanner is wired (Hansika). The C label stays as it is.
 
+What each path needs before HIDDEN_TEXT can be measured (Nikhil, 15 Dec):
+- **Seeded path (this benchmark):** scan signals from the real scanner, run on the rendered document. Hand-written signals are not acceptable: they would test the label against itself. **PLANNED.**
+- **Live path:** Hansika's wiring of the scanner into `IngestionService`, so an uploaded PDF's signals reach Intake. Hansika is wiring it. **PLANNED.**
+
+Until one of them lands, HIDDEN_TEXT detection is PLANNED. No rate measured here may be presented as hidden-text detection.
+
 ### 3.2 GST_BANK_MISMATCH on B: 20 false positives
 
 Fraud raises `GST_BANK_MISMATCH` HIGH on every B case. Seed 1:
@@ -66,7 +72,9 @@ This is a **label question for Nikhil** (the labels are his, and I never edit th
 
 I changed neither.
 
-## 4. Scoring decision to confirm (Nikhil)
+**Decision (Nikhil, 15 Dec):** Nikhil corrects B's label in a small PR, justified by the planted cycle arithmetic, and I review it; I do not edit the label. After it merges, the report is re-run into a new folder next to this run, and this run stays in the repo unchanged.
+
+## 4. Scoring decision (confirmed by Nikhil, 15 Dec)
 
 Only findings of the detecting agents (Intake, Cash-Flow, Fraud) are scored. Findings of the Policy agent are listed in the generated report's "Findings not scored" table with their counts, not dropped:
 - B: `POLICY_HARD_FAIL` CRITICAL ×20 and `POLICY_SOFT_FAIL` HIGH ×20;
@@ -74,7 +82,7 @@ Only findings of the detecting agents (Intake, Cash-Flow, Fraud) are scored. Fin
 
 They are the policy's consequences of a case, not detections. Scored, they would add 40 false positives on B and make precision 20/80.
 
-This is my reading of "actual output" in benchmark_design.md section 1. If Nikhil wants them scored, it is a one-line change (`SCORED_AGENTS` in `benchmarks/accuracy/run.py`) and a re-run.
+This was my reading of "actual output" in benchmark_design.md section 1. Nikhil confirmed it on 15 Dec: policy findings stay unscored.
 
 ## 5. What these numbers do not say
 
