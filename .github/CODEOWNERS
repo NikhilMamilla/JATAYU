@@ -64,3 +64,33 @@
 
 /src/saakshya/api/routers/uploads.py  @hxlatte
 /src/saakshya/api/routers/evidence.py @hxlatte
+
+# R-HK-08: parser folders. Each line lists the author and @hxlatte (she owns the shared ingestion wires and
+# reviews the parsers). The last matching line wins, so these follow the /src/saakshya/ingestion/ and
+# /tests/ingestion/ lines above. Renderers in /synthetic/renderers/ stay with @NikhilMamilla. parsers/bank/,
+# parsers/itr/, ingestion/child/ and ingestion/service.py are not listed: they stay with @hxlatte.
+/src/saakshya/ingestion/parsers/gst/                      @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/gst_evidence.py                   @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/parsers/financials/               @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/financials_evidence.py            @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/parsers/test_gst_*.py                    @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_gst_*.py                            @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/parsers/test_financials_*.py             @Sai-Sathwik2718 @hxlatte
+/tests/ingestion/test_financials_*.py                     @Sai-Sathwik2718 @hxlatte
+/src/saakshya/ingestion/parsers/kyc/                      @Rishith1705 @hxlatte
+/src/saakshya/ingestion/kyc_evidence.py                   @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/udyam/                    @Rishith1705 @hxlatte
+/src/saakshya/ingestion/udyam_evidence.py                 @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/bureau/                   @Rishith1705 @hxlatte
+/src/saakshya/ingestion/bureau_evidence.py                @Rishith1705 @hxlatte
+/src/saakshya/ingestion/parsers/application/              @Rishith1705 @hxlatte
+/src/saakshya/ingestion/application_evidence.py           @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_kyc_*.py                    @Rishith1705 @hxlatte
+/tests/ingestion/test_kyc_*.py                            @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_udyam_*.py                  @Rishith1705 @hxlatte
+/tests/ingestion/test_udyam_*.py                          @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_bureau_*.py                 @Rishith1705 @hxlatte
+/tests/ingestion/test_bureau_*.py                         @Rishith1705 @hxlatte
+/tests/ingestion/parsers/test_application_*.py            @Rishith1705 @hxlatte
+/tests/ingestion/test_application_*.py                    @Rishith1705 @hxlatte
+/tests/ingestion/renderers/                               @Rishith1705 @Sai-Sathwik2718 @hxlatte
