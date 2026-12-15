@@ -498,7 +498,8 @@ Blocked:
 - W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired (R-HK-01).
 Next:
 - Answer any review comment on #208, #209 and #219 the same day it comes.
-- Wednesday, if Nikhil agrees: push `feat/rishith-upload-screen` and open its PR (STUB), and open the status/demo PR from `docs/rishith-status-tue15`.
+- Wednesday, upload screen (order 2): merge `origin/integration` into `feat/rishith-upload-screen` again (first done locally tonight, `a4e82d9`), regenerate `web/src/api/schema.d.ts`, run web `tsc` and vitest, and report. Only after that: push it and open its PR, base `integration`, labelled STUB everywhere.
+- #208, #209 and #219 are not changed or rebased.
 - Re-run the evidence and audit viewers in a browser on `integration` before the demo shows them.
 Requests:
 - To Nikhil: none open.
