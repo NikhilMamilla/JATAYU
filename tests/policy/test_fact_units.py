@@ -16,8 +16,8 @@ Fact and metric units, as read by `case_facts.py` (checked in T-PAG-33):
 | PROPOSED_AMOUNT | proposal | PAISE, int |
 | PROPOSED_TENURE_MONTHS | proposal | MONTHS, int |
 | DSCR_PROFORMA | metric DSCR_PROFORMA | RATIO, Decimal |
-Not read at all: SECTOR_CODE (no source) and INFLOW_CONCENTRATION (RATIO; written since W2-SW-10,
-reading it is R-SW-10, a separate change)."""
+| INFLOW_CONCENTRATION | metric of the same code | RATIO, Decimal, RANGE, status OK (R-SW-10) |
+On scenario A it is still not a fact (the metric is not OK there until the generator names payers)."""
 
 from __future__ import annotations
 
@@ -164,7 +164,7 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
         assert fact in facts, f"{fact} has no value on scenario A"
         assert type(facts[fact]) is kind, f"{fact} is {type(facts[fact]).__name__}"
     unknown = {rule for rule, result in _stored(conn, case_id).items() if result[0] == "UNKNOWN"}
-    # The one rule still UNKNOWN on A has a known reason, not a unit: inflow concentration (not read
-    # yet, R-SW-10). The three PROPOSAL rules (AMT, TEN, DSCR) were UNKNOWN until step 8; the real
+    # The one rule still UNKNOWN on A has a known reason, not a unit: inflow concentration (read since
+    # R-SW-10, but A's metric is not OK until the generator PR). The three PROPOSAL rules (AMT, TEN, DSCR) were UNKNOWN until step 8; the real
     # Structuring proposal now judges them. The sector rule is read from the NIC code.
     assert unknown == {"POL-CON-001"}
