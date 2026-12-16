@@ -42,3 +42,8 @@ def test_t_chl_81_the_body_uses_only_the_declared_variable_once_and_forbids_the_
     assert "SYSTEM:" in body and "USER:" in body and body.isascii()
     for word in ("digit", "approve", "sanction", "reject", "decline", "advisory"):
         assert word in body
+
+
+def test_t_chl_82_the_prompt_names_the_one_advisory_code() -> None:
+    _, body = _split()
+    assert critique.ADVISORY_CODE in body

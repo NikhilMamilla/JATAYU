@@ -7,8 +7,12 @@ Rules of this module (fail closed):
   value, or appears more than once for the same code (ambiguous period) gives NO fact, so a HARD
   rule on it is UNKNOWN and blocks.
 - No fact is invented. `SECTOR_CODE` comes from the Udyam `nic_code` through the policy bundle's
-  `sector_map` (longest prefix, evidence id required). `INFLOW_CONCENTRATION` has no source yet, so
-  it is never present.
+  `sector_map` (longest prefix, evidence id required).
+- `INFLOW_CONCENTRATION` (R-SW-10) is present only when exactly one metric of that code exists and it
+  is Cash-Flow's, status OK, unit RATIO, period kind RANGE, value a `Decimal` in 0..1 (or a
+  non-bool int, which the store returns for 1.0000 and 0.0000; it becomes `Decimal(value)`). It is
+  passed on unchanged (no rounding). INCONCLUSIVE, PARTIAL, a wrong unit or period, a non-Decimal,
+  an out-of-range value or two rows give no fact, so POL-CON-001 is UNKNOWN (SOFT, WARN).
 - Facts of the PROPOSAL stage (amount, tenure, DSCR_PROFORMA) come from Structuring's proposal and
   its `DSCR_PROFORMA` metric; `build_proposal_facts` builds them. Exactly one proposal must exist
   for the run, else there is no fact and the HARD rule is UNKNOWN (blocks).
@@ -29,6 +33,7 @@ from saakshya.kernel.policy.sector import sector_for_nic
 
 FactValue = int | Decimal | bool | str
 BOUNCE_METRIC = "BOUNCE_COUNT"
+INFLOW_METRIC = "INFLOW_CONCENTRATION"
 BPS_PER_UNIT = 10_000
 _MEDIUM_PLUS = frozenset({Severity.MEDIUM, Severity.HIGH, Severity.CRITICAL})
 
@@ -42,6 +47,17 @@ def _single(metrics: tuple[Metric, ...], code: str) -> Metric | None:
     if metric.status is MetricStatus.INCONCLUSIVE or metric.value is None:
         return None
     return metric
+
+
+def _as_ratio(value: object) -> Decimal | None:
+    """A RATIO metric value as a Decimal. The store reads a whole-number ratio back as an int (1.0000
+    returns as 1, 0.0000 as 0), so a non-bool int is accepted and converted exactly; a bool, a float
+    or anything else is not a ratio (a `Metric` already turns a bool into a number)."""
+    if isinstance(value, Decimal):
+        return value
+    if isinstance(value, int) and not isinstance(value, bool):
+        return Decimal(value)
+    return None
 
 
 def _months_between(start: date, end: date) -> int | None:
@@ -82,6 +98,20 @@ def build_pre_structuring_facts(
         # CASH_DEPOSIT_SHARE is BPS, an int (CCR-003 section 5; 2500 = 25 percent). The rule's
         # threshold is a ratio ("0.40"), so convert exactly. Any other unit gives no fact.
         facts["CASH_DEPOSIT_SHARE"] = Decimal(cash.value) / Decimal(BPS_PER_UNIT)
+
+    inflow = _single(metrics, INFLOW_METRIC)
+    share = _as_ratio(inflow.value) if inflow is not None else None
+    if (
+        inflow is not None
+        and share is not None
+        and inflow.status is MetricStatus.OK
+        and inflow.agent == AgentName.CASH_FLOW
+        and inflow.unit == "RATIO"
+        and inflow.period.kind == "RANGE"
+        and Decimal(0) <= share <= Decimal(1)
+    ):
+        facts["INFLOW_CONCENTRATION"] = share
+        ev["INFLOW_CONCENTRATION"] = tuple(inflow.input_ev_ids)
 
     # SECTOR_CODE: exactly one Udyam record, a NIC code that hits the bundle's map by longest prefix,
     # and an evidence id for that field. Anything else gives no fact (POL-SEC-001 UNKNOWN, blocks).
@@ -160,7 +190,8 @@ def build_proposal_facts(
 
     `PROPOSED_AMOUNT` and `PROPOSED_TENURE_MONTHS` come from the one `LoanProposal` of the run;
     zero or several proposals give no fact. `DSCR_PROFORMA` comes from the metric of that code
-    written by Structuring (the proposal has no field for it); an INCONCLUSIVE, missing or
+    written by Structuring (the proposal has no field for it); a whole-number value read back as an int
+    (2.0000 returns as 2) counts, as for `INFLOW_CONCENTRATION`; an INCONCLUSIVE, missing or
     ambiguous metric gives no fact. A proposal has no evidence ids of its own, so those facts cite
     none; the metric's own input evidence is cited for `DSCR_PROFORMA`."""
     facts: dict[str, FactValue] = {}
@@ -172,7 +203,8 @@ def build_proposal_facts(
         ev["PROPOSED_AMOUNT"] = ()
         ev["PROPOSED_TENURE_MONTHS"] = ()
     proforma = _single(case.metrics(), "DSCR_PROFORMA")
-    if proforma is not None and isinstance(proforma.value, Decimal):
-        facts["DSCR_PROFORMA"] = proforma.value
+    dscr = _as_ratio(proforma.value) if proforma is not None else None
+    if proforma is not None and dscr is not None:
+        facts["DSCR_PROFORMA"] = dscr
         ev["DSCR_PROFORMA"] = tuple(proforma.input_ev_ids)
     return facts, ev

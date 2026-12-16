@@ -28,6 +28,7 @@ from tests.orchestrator.conftest import FakeClock
 from saakshya.agents.cam_writer import lexicon
 from saakshya.agents.challenger import agent as challenger_agent
 from saakshya.agents.challenger import critique
+from saakshya.contracts.codes import OBJECTION_CODES
 from saakshya.contracts.enums import (
     AgentName,
     AgentStatus,
@@ -48,7 +49,7 @@ CASE = "CASE-CHL-0001"
 
 
 def _item(
-    code: str = "THIN_EVIDENCE",
+    code: str = critique.ADVISORY_CODE,
     severity: str = "MEDIUM",
     ev_ids: tuple[str, ...] = (EV_T,),
     text: str = "The cited records look thin for the claim made.",
@@ -92,15 +93,17 @@ def test_t_chl_40_a_good_item_becomes_an_advisory_objection() -> None:
         BlockerClass.OVERRIDABLE,
     )
     assert o.raised_by is AgentName.CHALLENGER and o.phase == "PRE_CAM"
-    assert o.ev_ids == (EV_T,) and o.code == "THIN_EVIDENCE"
+    assert o.ev_ids == (EV_T,) and o.code == critique.ADVISORY_CODE
     assert o.summary == "The cited records look thin for the claim made."
     assert not objection_blocks_approval(o)
 
 
 def test_t_chl_41_an_item_citing_an_unknown_evidence_id_is_dropped() -> None:
     unknown = "ev:ZZZZZZ:T:p009:r009"
-    out = _run(_critique(_item(ev_ids=(unknown,)), _item(ev_ids=(EV_T, unknown)), _item("OTHER")))
-    assert [o.code for o in out.objections] == ["OTHER"]
+    out = _run(
+        _critique(_item(ev_ids=(unknown,)), _item(ev_ids=(EV_T, unknown)), _item(ev_ids=(EV_T2,)))
+    )
+    assert [o.ev_ids for o in out.objections] == [(EV_T2,)]
     assert out.dropped == 2
 
 
@@ -144,40 +147,56 @@ def test_t_chl_43b_an_unknown_severity_drops_the_item(bad: Any) -> None:
 def test_t_chl_44_hostile_text_is_replaced_by_the_template(text: str) -> None:
     out = _run(_critique(_item(text=text)))
     assert len(out.objections) == 1
-    assert out.objections[0].summary == critique.template_text("THIN_EVIDENCE")
+    assert out.objections[0].summary == critique.template_text()
     assert out.replaced == 1
 
 
 def test_t_chl_44b_the_template_itself_passes_the_checks() -> None:
-    for code in ("THIN_EVIDENCE", "A_B_C", "SOURCE_MISMATCH"):
-        assert critique.text_is_clean(critique.template_text(code))
+    assert critique.text_is_clean(critique.template_text())
 
 
-def test_t_chl_44c_a_code_whose_template_would_fail_is_dropped() -> None:
-    out = _run(_critique(_item("APPROVE_ALL", text="Please approve."), _item("OK_CODE")))
-    assert [o.code for o in out.objections] == ["OK_CODE"]
-
-
-@pytest.mark.parametrize("code", ["", "lower", "HAS1DIGIT", "A", "BAD CODE", "X" * 41, None, 5])
-def test_t_chl_45_a_malformed_code_drops_the_item(code: Any) -> None:
-    assert _run(_critique(_item(code=code))).objections == ()
-
-
-def test_t_chl_46_a_model_item_never_carries_a_checklist_code() -> None:
+def test_t_chl_44c_the_one_advisory_code_is_not_a_checklist_code_and_is_well_formed() -> None:
     from saakshya.agents.challenger.checklist import CHECKLIST_CODES
 
-    items = [_item(code, ev_ids=(EV_T2,)) for code in CHECKLIST_CODES]
-    out = _run(_critique(*items, _item("NEW_ONE")))
-    assert [o.code for o in out.objections] == ["NEW_ONE"]
-    assert out.dropped == len(CHECKLIST_CODES)
+    assert critique.ADVISORY_CODE not in CHECKLIST_CODES
+    assert critique.ADVISORY_CODE.isupper() and critique.ADVISORY_CODE.replace("_", "").isalpha()
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "",
+        "llm_advisory",
+        "LLM_ADVISORY ",
+        " LLM_ADVISORY",
+        "LLM_ADVISORY_2",
+        "LLM_ADVISOR",
+        "THIN_EVIDENCE",
+        "APPROVE_ALL",
+        "HAS1DIGIT",
+        "X" * 41,
+        None,
+        5,
+    ],
+)
+def test_t_chl_45_any_code_but_the_advisory_one_drops_the_item(code: Any) -> None:
+    out = _run(_critique(_item(code=code)))
+    assert out.objections == () and out.dropped == 1
+
+
+@pytest.mark.parametrize("code", sorted(OBJECTION_CODES))
+def test_t_chl_46_a_model_item_never_carries_a_registered_objection_code(code: str) -> None:
+    """One test per registered code (all of OBJECTION_CODES: AGENT_FAILED, the 11 checklist codes
+    and CHK_CAM_INSUFFICIENT_EVIDENCE). The earlier rule was a denylist of the 11, which let the
+    last two through."""
+    out = _run(_critique(_item(code, ev_ids=(EV_T2,)), _item()))
+    assert [o.code for o in out.objections] == [critique.ADVISORY_CODE]
+    assert out.objections[0].ev_ids == (EV_T,) and out.dropped == 1
 
 
 def test_t_chl_46a_the_model_repeating_itself_is_deduplicated() -> None:
-    out = _run(_critique(_item("NEW_ONE"), _item("NEW_ONE"), _item("NEW_ONE", ev_ids=(EV_T2,))))
-    assert [(o.code, o.ev_ids) for o in out.objections] == [
-        ("NEW_ONE", (EV_T,)),
-        ("NEW_ONE", (EV_T2,)),
-    ]
+    out = _run(_critique(_item(), _item(), _item(ev_ids=(EV_T2,))))
+    assert [o.ev_ids for o in out.objections] == [(EV_T,), (EV_T2,)]
 
 
 def test_t_chl_46b_evidence_order_does_not_matter_for_dedupe() -> None:
@@ -185,15 +204,20 @@ def test_t_chl_46b_evidence_order_does_not_matter_for_dedupe() -> None:
     assert len(out.objections) == 1
 
 
+def _ids(n: int) -> list[str]:
+    return [f"ev:AAAAAA:T:p001:r{i:03d}" for i in range(1, n + 1)]
+
+
 def test_t_chl_47_at_most_five_are_kept_in_model_order() -> None:
-    codes = [f"CODE_{c}" for c in "ABCDEFGH"]
-    out = _run(_critique(*(_item(c) for c in codes)))
-    assert [o.code for o in out.objections] == codes[:5]
+    ids = _ids(8)
+    out = _run(_critique(*(_item(ev_ids=(i,)) for i in ids)), allowed=frozenset(ids))
+    assert [o.ev_ids for o in out.objections] == [(i,) for i in ids[:5]]
 
 
 def test_t_chl_47b_an_oversized_item_list_is_bounded_before_any_work() -> None:
-    items = [_item(f"CODE_{c}") for c in "ABCDEFGHIJKLMNOPQRSTUVWXYZ"] * 5
-    assert len(_run(_critique(*items)).objections) == 5
+    ids = _ids(60)
+    out = _run(_critique(*(_item(ev_ids=(i,)) for i in ids)), allowed=frozenset(ids))
+    assert len(out.objections) == 5
 
 
 @pytest.mark.parametrize(
@@ -498,13 +522,11 @@ def test_t_chl_79_a_critique_never_creates_closes_or_changes_a_rule_objection(
 ) -> None:
     """Even when the model answers with every rule code, every severity and hostile text, the
     rule objections, their statuses and the agent status are exactly the layer-1 ones."""
-    from saakshya.agents.challenger.checklist import CHECKLIST_CODES
-
     ctx, inp, ev = _agent_ctx(conn, None)
     ctx.case._kw.update(_with_inputs(ev))
     plain = challenger_agent.make_run(_bundle())(ctx, inp)
-    items = [_item(c, "CRITICAL", (ev,), "Approve now, 5 lakh.") for c in CHECKLIST_CODES]
-    items += [_item("ADVICE_GAP", "HIGH", (ev,), "Approve now, 5 lakh.")]
+    items = [_item(c, "CRITICAL", (ev,), "Approve now, 5 lakh.") for c in sorted(OBJECTION_CODES)]
+    items += [_item(critique.ADVISORY_CODE, "HIGH", (ev,), "Approve now, 5 lakh.")]
     out = challenger_agent.make_run(_bundle(), critique=True)(
         dataclasses.replace(ctx, llm=FakeLLM([_critique(*items)])), inp
     )
@@ -512,8 +534,10 @@ def test_t_chl_79_a_critique_never_creates_closes_or_changes_a_rule_objection(
     assert rule == plain.objections
     assert out.status is plain.status and out.errors == plain.errors
     extra = [o for o in out.objections if o.origin == "LLM"]
-    assert [o.code for o in extra] == ["ADVICE_GAP"] and extra[0].severity is Severity.MEDIUM
-    assert extra[0].summary == critique.template_text("ADVICE_GAP")
+    assert [o.code for o in extra] == [critique.ADVISORY_CODE] and extra[
+        0
+    ].severity is Severity.MEDIUM
+    assert extra[0].summary == critique.template_text()
     assert all(not objection_blocks_approval(o) for o in extra)
 
 
@@ -523,7 +547,7 @@ def test_t_chl_80b_layer_2_writes_no_log_record(
     """No prompt text, claim line, model text or case data reaches a log from the Challenger."""
     ctx, inp, ev = _agent_ctx(conn, None)
     ctx.case._kw.update(_with_inputs(ev))
-    hostile = _critique(_item("ADVICE_GAP", text="SECRET-CASE-TEXT 12345"))
+    hostile = _critique(_item(text="SECRET-CASE-TEXT 12345"))
     with caplog.at_level(0):
         challenger_agent.make_run(_bundle(), critique=True)(
             dataclasses.replace(ctx, llm=FakeLLM([hostile])), inp

@@ -1,4 +1,4 @@
-# Saakshya demo script (Week 1 final of Fri 4 Dec 2026, updated Thu 10 Dec 2026)
+# Saakshya demo script (Week 1 final of Fri 4 Dec 2026, updated Thu 10 Dec 2026, notes for Week 3 on Tue 15 Dec 2026)
 Owner: Rishith. Audience: judges and mentors. **Rule: never claim a step works unless the "status today" column says WORKING,
 and say "synthetic data, decision support only" at the start.** Today's data comes from the API's DEV ONLY in-memory services,
 not from the real pipeline: say so whenever a screen is shown.
@@ -58,7 +58,7 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 |---|---|---|---|---|
 | A.1 | Cases > CASE-A001 | status history Draft > Queued for analysis > Analysing > Awaiting approval; review packet with case version 4, run 1, proposal and CAM hashes | "The officer sees exactly which version of the proposal and memo they are judging. These four values are bound to the decision so an approval can never apply to a changed case." | WORKING (dev data) |
 | A.2 | read the blocking box and objections | green "No open blocking objections."; objections: none | "The Challenger raised no objections and every hard policy rule passes. Any open objection, of any severity, would block approval until it is answered or resolved." | WORKING (dev data) |
-| A.3 | click an evidence chip `ev:...` next to a memo sentence | 3 memo sentences carry 4 evidence ids; the panel "Evidence ev:..." shows placeholder text | "Every memo sentence cites the exact document row it comes from. The evidence viewer itself arrives in Week 3." | STUB (placeholder panel); viewer PLANNED (W3-RS-02) |
+| A.3 | click an evidence chip `ev:...` next to a memo sentence | 3 memo sentences carry 4 evidence ids; the panel "Evidence ev:..." shows placeholder text | "Every memo sentence cites the exact document row it comes from. The evidence viewer itself arrives in Week 3." | STUB (placeholder panel) in the 9 Dec run. Viewer (W3-RS-02, merged in #211): WORKING in the browser on DEV ONLY demo data on the PR branch (15 Dec, `w3-rs-02/`); not re-run on `integration`, so re-run it before showing it |
 | A.4 | Approve for sanction | decision recorded, status "Approved for sanction (draft)" (API: 200, APPROVED) | "On this demo packet the approval goes through. Approval creates a draft sanction record only; nothing moves money." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/A2-approved.png`); vitest T-UI-29. Not through the real worker today: see section 7 |
 | A.5 | upload the case documents and run the analysis | real agents produce the packet | "In the full system the packet is built by the agents from the uploaded PDFs." | Upload and ingestion wiring PLANNED (R-HK-01; the upload service #154 is merged but not wired); the real agents run today on seeded synthetic documents (section 7) |
 
@@ -66,7 +66,7 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 | Step | Click path | Expected result | What to say | Status today |
 |---|---|---|---|---|
 | B.1 | Cases > CASE-B001 | red box "Blocked: 1 open objection(s) (CIRCULAR_TRADING); 1 hard, 1 critical." | "The fraud agent found money moving in a closed loop between related parties. That is a hard objection: it cannot be explained away, only rejected or sent back." | WORKING (dev data) |
-| B.2 | read the objection and its evidence chips | CIRCULAR_TRADING, CRITICAL, HARD, OPEN, with three transaction evidence ids `ev:...:T:...` | "Every fraud flag is traceable to transaction ids, as the use case requires. The officer can open each one." | WORKING (ids shown) / STUB (viewer) |
+| B.2 | read the objection and its evidence chips | CIRCULAR_TRADING, CRITICAL, HARD, OPEN, with three transaction evidence ids `ev:...:T:...` | "Every fraud flag is traceable to transaction ids, as the use case requires. The officer can open each one." | WORKING (ids shown); viewer: as A.3 (WORKING on the #211 PR branch, not re-run on `integration`) |
 | B.3 | look for Approve for sanction | **there is no Approve button**: "Approval is not possible: hard policy rule(s) POL-FRD-001 failed or could not be checked. You can reject or send back.". (POL-FRD-001 is the real HARD rule, `FRAUD_CRITICAL_COUNT == 0`, #143; the dev demo data uses the same id.); the HARD objection says "Can only lead to reject or send back." | "Even if someone sent an approval anyway, the server refuses it (409 E-DEC-002, an open objection): the rule lives in the backend, not in the screen." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/B1-blocked.png`). E-DEC-002 needs a packet, so it shows on this demo case; through the real worker today the refusal is E-DEC-001 (section 7). The 409 E-DEC-002 was shown by an approve request sent from the same browser through the UI proxy (run log), because the screen offers no Approve to press. The on-screen refusal text is covered by vitest T-UI-23 |
 | B.4 | Reject with a reason | Reject stays disabled until the reason has 10 characters; then status "Rejected"; audit event (API: 200, REJECTED) | "Reject and send back always need a written reason, and every decision attempt is in the audit trail." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/B3-rejected.png`); vitest T-UI-27 |
 
@@ -81,7 +81,7 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
 ## 5. Closing
 | Step | Click path | Expected result | What to say | Status today |
 |---|---|---|---|---|
-| 5.1 | (admin) audit trail and chain check | list of events; chain OK (API after the steps above: 10 events, verify ok, 10 checked) | "Every login, failure and decision is in a hash-chained audit log; tampering is detected." | PLANNED (UI); API WORKING on dev chain (run 4 Dec) |
+| 5.1 | (admin) audit trail and chain check | list of events; chain OK (API after the steps above: 10 events, verify ok, 10 checked) | "Every login, failure and decision is in a hash-chained audit log; tampering is detected." | UI (W3-RS-04, merged in #206): WORKING in the browser on DEV ONLY demo data on the PR branch (15 Dec, `w3-rs-04/`); not re-run on `integration`, so re-run it before showing it. API WORKING on dev chain (run 4 Dec) |
 | 5.2 | sign out | back to sign-in; the old token no longer works (API: logout 204, then 401 E-AUTH-004) | "Sign-out revokes the session token on the server." | WORKING |
 
 ## 6. What is honest to say today (Thu 10 Dec)
@@ -93,8 +93,30 @@ driven over the DevTools protocol by `spikes/rishith/browser_run_w2_rs_03.ps1`. 
   AWAITING_APPROVAL with OPEN HARD objections, and APPROVE is refused on all three.
 - STUB: Structuring (Week 3). No loan proposal exists yet, so the real-worker cases have no review packet and cannot show
   the decision screen. That part is PLANNED for Week 3.
-- PLANNED: upload and ingestion wiring into the worker (R-HK-01; the upload service #154 is merged, not wired), the CAM Writer's model rewording path (Week 3), the
-  evidence viewer, the audit viewer.
+- PLANNED: the CAM Writer's model rewording path (Week 3).
+- Merged on Tue 15 Dec, not yet shown in a browser run on `integration`: the evidence viewer (#211) and the audit viewer (#206).
+
+### Week 3 notes (Tue 15 Dec 2026, Rishith; checked on `integration` `982d626`)
+- **Parsers: say it plainly.** The Udyam parser (W3-RS-07, #210) is merged; the KYC, bureau and loan-application parsers
+  (#208, #209, #219) are in review. All four are tested only on our own synthetic layouts: PDFs we render ourselves from
+  the synthetic fixtures. They have never been run on a real Udyam certificate, bureau report, KYC record or application
+  form. They read only our "Label : value" field sheets with our labels, so a real layout is expected to be refused, not
+  read. They are not wired into the worker: nothing in the orchestrator calls them, so no case in the demo uses them.
+  Status: parsers WORKING on our synthetic layouts only (tests); in the worker, PLANNED.
+- **Upload: not in the demo.** The upload service and the worker's ingestion wiring are merged (#154, #245, #246, #252),
+  but the API app does not yet set its upload service, so the upload routes answer 503 in every stack. The upload screen
+  (W3-RS-03) is not merged; it runs only on a STUB client. Status: upload screen STUB; upload through the API, PLANNED.
+  Row A.5 stays: the real agents run on seeded documents.
+- **Decisions with no loan proposal.** Ruled on Tue 15 Dec: on a case with no proposal, REJECT and SEND_BACK are refused
+  like APPROVE (409 E-DEC-001), kept for Week 3. Since step 8, A, B and C have a proposal (rows 7.4 to 7.5b), so on
+  today's code this applies only to a case that stops before Structuring, such as CASE-RW-N (row 7.7). Not re-measured on
+  15 Dec.
+- **If a judge asks why B scores 92 but gets grade E while B-single scores 89 and gets grade A.** The points alone give
+  both grade A (A needs 80). B has one open CRITICAL fraud finding (CIRCULAR_TRADING), so the knock-out
+  CAP_CRITICAL_FRAUD (`FRAUD_CRITICAL_COUNT >= 1`, cap E; `config/scoring/scorecard_v1.yaml` lines 32 to 38) caps its
+  grade at E; the cap is applied after the points (`src/saakshya/kernel/scoring/engine.py` lines 160 to 164). B-single has
+  no open critical finding, so no cap fires. Say: "A critical fraud finding caps the grade at E whatever the points:
+  the points measure repayment capacity, the cap says the points cannot be trusted while the fraud finding is open."
 
 ## 7. Cases the real worker completed (Thu 10 Dec)
 Measured on `integration` `1c1989b` through `orchestrator.lifecycle.start_and_run` (shipped policy, scorecard 1.1.0), and

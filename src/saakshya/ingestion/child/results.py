@@ -106,7 +106,7 @@ class StatementReport(_Report):
 
     profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
     page_count: Annotated[int, Field(ge=1, le=999)]
-    account_masked: Annotated[str, Field(pattern=r"^X{4,}\d{4}$")] | None
+    account_masked: Annotated[str, Field(pattern=r"^X{4,}[0-9]{4}$")] | None
     period_start: date | None
     period_end: date | None
     opening_paise: Paise | None
@@ -197,7 +197,7 @@ class GstReturnReport(_Report):
 
     profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
     page_count: Annotated[int, Field(ge=1, le=999)]
-    gstin_masked: Annotated[str, Field(pattern=r"^X{11}\d{4}$")] | None
+    gstin_masked: Annotated[str, Field(pattern=r"^X{11}[0-9]{4}$")] | None
     period_start: date | None
     period_end: date | None
     filing_frequency: Literal["MONTHLY", "QUARTERLY"] | None

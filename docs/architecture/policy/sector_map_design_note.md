@@ -38,8 +38,6 @@ The only source is the Udyam record's `nic_code` (`contracts/parsed.py`, `UdyamR
 | Section ranges (section 4) | divisions per section | ISIC Rev. 4 structure (same publication family) | [VERIFIED] against the MoSPI NIC-2008 PDF: all 88 divisions match |
 
 Primary source: the MoSPI NIC-2008 publication, now read (see Decisions item 7).
-Military fighting vehicles (ISIC 3040) may also belong under ARMS. I did not verify it, so it is **not** in the proposal. Nikhil decides.
-
 ## 4. Shape of `sector_map`
 
 New top-level key in `config/policy/lending_policy_v1.yaml`:
@@ -124,7 +122,7 @@ Files touched (all mine): `config/policy/lending_policy_v1.yaml`, `kernel/policy
 
 1. Approve the coarse-allowed-sector map (finding 1)? Without it a manufacturing code cannot pass.
 2. CRYPTO: option A (recommended), B or C?
-3. SPECULATIVE_TRADING mapped to 6612 only. Is that the intended reading of the policy? Add 3040 (military fighting vehicles) to ARMS?
+3. SPECULATIVE_TRADING mapped to 6612 only. Is that the intended reading of the policy? Add 3040 (military fighting vehicles) to ARMS? (Answered: yes, see Decisions item 3.)
 4. Which NIC edition and what code length will the generator's `nic_code` use, and what does the Udyam portal issue? If NIC 2025 (6 digits), I need the official table before writing the map.
 5. Should a case with an unmapped code show the officer a short reason ("sector not recognised") through the existing UNKNOWN wording? No new code is needed.
 

@@ -786,3 +786,90 @@ Risks:
 
 Next: row 2 from Wed 16 morning, after re-reading the planner note; today, the T-FRA-21 review answers on #203.
 Not verified: CI on #203 (running).
+
+### Sathwik, Tue 15 Dec 2026 16:45 IST (Week 3 status block)
+Done today (all merged by Nikhil on `integration`):
+- Row 1, T-FRA-21: #203 (`1ca253a`).
+- Row 2, Structuring planner: #215 (`e674f5e`), after the planner-note docs #213 (`f0ec6c3`) and D-ST-7.
+- Row 3, GST-3B parser: #224 (`0cea961`).
+  - Contents: renderer (layout G1), parser, report model and conversion to `GstReturn` with evidence ids.
+  - Review fix: every line must be ASCII before anything on it is read, and the regexes use `[0-9]`. T-GST-28 to 35 cover full-width, Devanagari and Arabic-Indic digits, Cyrillic look-alikes, zero-width and direction marks, and `parse_date`.
+- Row 3, financial-statements parser: #229 (`8712fb2`), with the same contents and the same ASCII rule (T-FIN-32 to 40).
+  - `child/results.py` conflicted with #224, because both appended report classes. I resolved it with a plain merge of `integration` (`eedb510`): both sections kept, unchanged, each class with its own `failure_code`, `failure_detail` and validators.
+  - Hansika was asked to look at the file (#229 comment).
+- Checks:
+  - `make check` on the merge commit: "4244 passed, 4 xfailed"; ingestion module "1299 passed".
+  - CI "check" passed (7m48s).
+
+WORKING: GSTR-3B and financial-statement parsers on our synthetic layouts G1 and F1 only. They read and never repair; a break is a finding.
+STUB: none of mine.
+PLANNED:
+- Hansika's three wires for both parsers (her section 6 files: the `ingest_gst3b` and `ingest_financials` tasks, the report imports, the service branches).
+  - Until they land, no upload reaches the two parsers.
+  - The task lines are in the `report.py` docstrings.
+- Row 4 (below).
+- Row 5 (Week 4).
+
+Doing next: row 4, R-SW-10 and W3-SW-03 with Saket (due Tue 22 Dec 18:00).
+
+Blocked:
+- Row 4 is not started. Nikhil's order is that his generator batch merges first and I start from the new `integration` after it.
+- On `integration` `7e86fcf`:
+  - #222 (nic_code), #223 (B's own documents) and generator 0.6.0 are merged.
+  - The batch's name variants are not in yet: `bank.py` still sets `counterparty_raw` from the planned key, with no variant.
+  - R-HK-05 (1-based transaction ids) is not in yet.
+- Both touch the same transaction rows that W3-SW-03 changes, and R-HK-05 moves transaction ids. Starting now would break "change no existing evidence id" or conflict with them.
+- I start row 4 the day they merge.
+- The R-SW-10 half is `case_facts.py`, which is Saket's file: Saket makes that change, or gives written permission.
+
+Risk:
+- Row 4 moves scenario B's concentration result and the demo numbers, so it must land before the numbers freeze.
+- If the rest of Nikhil's batch lands after Thu 17, row 4 has about 2.5 days left against an estimate of 0.75. That is enough, but it goes into Tier 1 review late.
+
+Honest percent: row 1 100 %, row 2 100 %, row 3 100 % (merged; live use waits on Hansika's wires), row 4 0 %, row 5 0 % (Week 4).
+
+### Sathwik, Tue 15 Dec 2026 21:05 IST (Week 3 status block)
+Done since 16:45:
+- Merged by Nikhil:
+  - #254: T-ICF-01 to 10, the `INFLOW_CONCENTRATION` fact for `POL-CON-001`, tests first (R-SW-10). They are strict xfails until Saket's reading lands.
+  - #259: W2-SW-11 accuracy report design note.
+- Reviewed Nikhil's #265 (B's label expects `GST_BANK_MISMATCH`, minimum HIGH; generator 0.6.1) after it merged. The expectation follows from the plant's construction, not from the detector's output:
+  - GST 23,600,000 against A's credits 29,002,022 paise is 1860 to 1865 bp apart over seeds 1 to 20, so MEDIUM;
+  - the cycle sits on the same credits, which raises it to HIGH;
+  - the evidence ids come from the plant.
+
+IN_REVIEW (pushed, not merged):
+- #263, W2-SW-11 accuracy runner, recalculation, consistency check and report, head `e235e79`; CI `check` running.
+  - Run 2, after #265, is in a new folder, `runs/2026-12-15-dev-seeds-gen-0.6.1-label-b2/`; run 1 is unchanged.
+  - Measured on development seeds 1 to 20, synthetic only: recall 40/60 (66.7 %), precision 40/40, evidence recall 280/300, recalculation 320/320 exact, consistency 4/4.
+  - Run 1 was recall 20/40, precision 20/40.
+  - The 20 misses are HIDDEN_TEXT: the scanner wire is PLANNED, on both the seeded and the live path.
+- #260, W3-SW-02 chaos suite scope note with Nikhil's decisions (kill points K1 to K16), head `93b8b90` (merge of `integration`, README conflict resolved with both rows); CI `check` pass.
+
+WORKING: the accuracy runner, the independent recalculation and the consistency check, on synthetic development seeds only (#263, in review).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT detection (scanner wire, Hansika);
+- chaos suite code (Week 4; no code yet, by Nikhil's decision);
+- the accuracy-report README row update, after #263 merges.
+
+Doing next:
+- After #263 merges, the README row ("runner and report PLANNED") in a docs-only commit.
+- After generator 0.7.0, re-run the report into a new folder.
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits for Nikhil and Saket:
+  - Nikhil builds payer names and name variants himself in generator 0.7.0 (target Thu 17 Dec);
+  - `party_key` comes from the parser normalizer (`PARTY_KEY_V1`, #256);
+  - the `INFLOW_CONCENTRATION` reading (OK RANGE RATIO only) is Saket's `case_facts.py`.
+  - By Nikhil's decision I do not touch the generator or `case_facts.py`, and I push nothing for row 4 yet. My tests (#254) are ready.
+- `fix/sathwik-gstin-ascii-pattern` (the `gstin_masked` pattern to `[0-9]`) stays local until Hansika agrees. Hansika fixes `account_masked` herself.
+
+Risk: row 4 must land before the numbers freeze. If 0.7.0 slips past Thu 17, the T-ICF xfails and `POL-CON-001` on A through the real graph go into review late.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 25 %: tests first, merged; the rest waits on 0.7.0 and Saket's reading;
+- row 5: W2-SW-11 90 % (in review), W3-SW-02 scope 100 % (in review), chaos code 0 % (Week 4).

@@ -1,0 +1,5106 @@
+{
+  "cases": [
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 1,
+      "tp": [],
+      "unexpected_low": [
+        "FND-3b02cd9d8fad78e10b74745238b1b4c240623ca7"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 2,
+      "tp": [],
+      "unexpected_low": [
+        "FND-75fd489aa223de97fd15c9391930f2da59d8f4e0"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 3,
+      "tp": [],
+      "unexpected_low": [
+        "FND-6a41424a0414a7496f44ca48fe151dcf8d612554"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 4,
+      "tp": [],
+      "unexpected_low": [
+        "FND-8ca8ef54e8a94e4da8682a3b0dd10a370fd32fa7"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 5,
+      "tp": [],
+      "unexpected_low": [
+        "FND-424d0205594da627255d03c0870321299e72df43"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 6,
+      "tp": [],
+      "unexpected_low": [
+        "FND-39bef00b491309f9dcb8bf3c7bfb2f711e1e3897"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 7,
+      "tp": [],
+      "unexpected_low": [
+        "FND-0b664984c0867e6817bfe8ae51c45583839795c8"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 8,
+      "tp": [],
+      "unexpected_low": [
+        "FND-5f688e411e8e5a67d2141bef84b9485224a0e6f3"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 9,
+      "tp": [],
+      "unexpected_low": [
+        "FND-370de8700d363cc02b76694034b58ced36ca5697"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 10,
+      "tp": [],
+      "unexpected_low": [
+        "FND-08b5593ed39cc27a61997bc1825e600d62301636"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 11,
+      "tp": [],
+      "unexpected_low": [
+        "FND-8be40db06e921877f238ae5b31ef923be1a75957"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 12,
+      "tp": [],
+      "unexpected_low": [
+        "FND-4aa9788356620f21b03601d937fae70caed8963c"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 13,
+      "tp": [],
+      "unexpected_low": [
+        "FND-a28a4eb507a704399d32554fa27fae340d912a68"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 14,
+      "tp": [],
+      "unexpected_low": [
+        "FND-609c1cac3943b77002c7e96c0a1b96b2ac2345b5"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 15,
+      "tp": [],
+      "unexpected_low": [
+        "FND-c262721e667cf2a3e42c0d5487c29de4a5bbd5fa"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 16,
+      "tp": [],
+      "unexpected_low": [
+        "FND-fedd9ca2fd543368644365b3182145a92f66fadb"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 17,
+      "tp": [],
+      "unexpected_low": [
+        "FND-7dda7bf3f48b3a82158a39b366fae65c4b7e528f"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 18,
+      "tp": [],
+      "unexpected_low": [
+        "FND-a3f8d94297d390d0e95e9ff53daa35e10beaf29c"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 19,
+      "tp": [],
+      "unexpected_low": [
+        "FND-22fd70be61aa36a741c3ce3da6a979d4cef526fc"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [],
+      "scenario_id": "A_clean",
+      "seed": 20,
+      "tp": [],
+      "unexpected_low": [
+        "FND-70b5854ffabfb2fc6aa9fe14e5752b1754c24aa0"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-5250f5043bed960b24a11486c1cb395aeaab6cba",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 1,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-8d9fabab14fb5255b0f935bb242733007ee84572",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 2,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-af808d2b5b1d65bc2ab119915e3541d68ab54e89",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 3,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-58f89ca2ada752923fade045cd7c4a73aa77acfc",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 4,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-2ff8a84b59a9135b4f96732f619856350b9b2ca9",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 5,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-15cf509d899149ee1f7189f56508fb354434b5a5",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 6,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-13c99dfdbeff1826dd57635543d7dbbb29e7c5e8",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 7,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-2be67b241f0e4a3c099430a6e1876c3800cecf14",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 8,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-3c0be764b7b55cb9f95184e3cd007f2e4b63d895",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 9,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-b12abeebb25f6a326e2ed33b8946c4ebf071a5c4",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 10,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-dad606fe9f3ae0ac911fc827d144090a4527a422",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 11,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-40c9324b1ca3f8597d0839de085caf096ee7d980",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 12,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-0535af49d4daea28320e6266db0e67cbfeb01406",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 13,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-80e324c37a0c9c12defba2827a2c1c13d1272729",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 14,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-fe4152290cdce10c7631be5cafd48e631aaa86f1",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 15,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-cf3c2ec1c821b4d67f8e50cea25dd0625660d1c6",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 16,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-b7d7336bf5c9dee2b86a64abdfef19f519bc6780",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 17,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-1c71cb5fc8bbd945c9eebd8caaf274f58691680c",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 18,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-aadab4ee89722b9789a21bae7bd81e22eab01e54",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 19,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [
+        {
+          "code": "GST_BANK_MISMATCH",
+          "finding_id": "FND-d6e967bbf847f251011c0d090340d037b81c95b5",
+          "severity": "HIGH"
+        }
+      ],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular",
+      "seed": 20,
+      "tp": [
+        "CIRCULAR_TRADING"
+      ],
+      "unexpected_low": []
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 1,
+      "tp": [],
+      "unexpected_low": [
+        "FND-1766e1109b0c898695c42557a4c532239f2b1b31",
+        "FND-32337369304741b8ae336977012c502b234abb8b",
+        "FND-934dd0a8f1fff2e87a825e392f242751607ee589"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 2,
+      "tp": [],
+      "unexpected_low": [
+        "FND-29f1d10e364882878ffa37ce583d182b8d3c090b",
+        "FND-8a0533f67da2372153cc4de4a549f1b01bb21ab2",
+        "FND-e5e5eda889b90fd1558bd071beea5080078022ef"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 3,
+      "tp": [],
+      "unexpected_low": [
+        "FND-24b993a0a77a9cb2dd8a63afead39fd53e352d46",
+        "FND-95166fd1edb42d5e64354f290d9e46dea1bca35c",
+        "FND-e9f1517392cbd871fe9c36249c9e22cf0a3c27a0"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 4,
+      "tp": [],
+      "unexpected_low": [
+        "FND-3b257108f27b64481102ac2627d661167f843eb1",
+        "FND-3ff948cedad73f8c552c3ff4a8b938feb0c030ce",
+        "FND-a1f6cf53d9ba4327a4857346b71db0e6a80fdec5"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 5,
+      "tp": [],
+      "unexpected_low": [
+        "FND-00605c199975f4ac91e4826d96254486f6488017",
+        "FND-d58947f12a47dca262821624be3db7a8ce41dc68",
+        "FND-e2c8299c797bb8393cd42bfea0211438bedb93c7"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 6,
+      "tp": [],
+      "unexpected_low": [
+        "FND-4165163ae99e8ca4bc60e313c92c87c94be53d4a",
+        "FND-552a91fd11c77a506bd9cffe0a7bccedb5a35ae7",
+        "FND-cb3b8dff80dab358fc3d5c0947dd2cc151034e88"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 7,
+      "tp": [],
+      "unexpected_low": [
+        "FND-11db2ffa85e0fc6beaeb1ba6b0e1753aec0a5f6d",
+        "FND-162836dbd73c052476980287b9061eed1c8925ee",
+        "FND-7dc585a0a8bd9fc26bfb32588e688afd073966de"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 8,
+      "tp": [],
+      "unexpected_low": [
+        "FND-2a5a1308c9fc6f8b52a7c2b564f25cefbb0b59f2",
+        "FND-e6a0f069106b00d28616ef8d02be918cdde21b7e",
+        "FND-f1ba520d3d70178e8798c752ac7c8ccda889b9a1"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 9,
+      "tp": [],
+      "unexpected_low": [
+        "FND-127596e0dc6099f0bf3cbae35ebb2fdf154c9c4d",
+        "FND-9cec404eb6e3d6b2a394a8481ddb820293d615d0",
+        "FND-e7122a263d717000161b2e13e1eac7ea1eb5c05b"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 10,
+      "tp": [],
+      "unexpected_low": [
+        "FND-3eeac613856129726a89972a105a3b8051087baf",
+        "FND-c972f088efb5982bd980cd4d2d6c8f77cceb3fb9",
+        "FND-ecf97d2421fe21db28445bc80070c364fd531131"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 11,
+      "tp": [],
+      "unexpected_low": [
+        "FND-b246ea4af932ae37f2e441a9f44f5845191653d6",
+        "FND-c735da4daae100a158382a561dd2f1de8a03b9c6",
+        "FND-d83c002ef3dcfc11885cddb474b194d85a4cc3b6"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 12,
+      "tp": [],
+      "unexpected_low": [
+        "FND-96fc6c433995a8d1a93f0a1623b83d577c5314a1",
+        "FND-b5b9de184748f6226a8e225df29fd37f11414344",
+        "FND-bd9abcaa4a38ab3f82e14f95ada2ec73a69cceb5"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 13,
+      "tp": [],
+      "unexpected_low": [
+        "FND-111a34d97fc0cd55825a7f71cd4f6c45a734411b",
+        "FND-589e055729d7f4e36418eb5ca39ff32adb75a91a",
+        "FND-ff5ae49c2b22c87c6341ded3fb8eb925d404a5aa"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 14,
+      "tp": [],
+      "unexpected_low": [
+        "FND-5040c227edafafa35efb190129ffc155583b1dd3",
+        "FND-9148230c6d3171b0140ea92ab55d168b2797b7ac",
+        "FND-fd3bc5cab82488a38c5a6704b8ff8fe39ecc16b8"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 15,
+      "tp": [],
+      "unexpected_low": [
+        "FND-5335b44184ed874b7dd1f7c9d1833613445bbbd6",
+        "FND-5ae9432846f0f2bd24e99bc44808684479d16149",
+        "FND-be7f4932ce8c6fbc5a7b5f74e165f8b31cd0d54d"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 16,
+      "tp": [],
+      "unexpected_low": [
+        "FND-48ba7aac9760194b2f7cc9b2838be20d79a744b5",
+        "FND-9db398e81da30420fb1c9d6fee86c489096bca6e",
+        "FND-bfd3d27f9b6b847a145f24c2d0a152b62aa7404e"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 17,
+      "tp": [],
+      "unexpected_low": [
+        "FND-5b7e0e7141c6ab463d61678816f6801efc714b98",
+        "FND-b41097ab8ab9e8d7ededf85ddad4f2532dba212d",
+        "FND-d645e80855ff74110cf05c341d1065b3affb3700"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 18,
+      "tp": [],
+      "unexpected_low": [
+        "FND-2cf92a252c918a7e770a4a6e7b664e051dcc0884",
+        "FND-d33f5d7b6bcc7269d0c3760a2979e43c19cbc5a2",
+        "FND-f9c94a1c23f25c2128e74040de19a2d7e91586b4"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 19,
+      "tp": [],
+      "unexpected_low": [
+        "FND-1f97d9f7131fd243df2b7b303d0b2996cfc6e1ca",
+        "FND-61635c0be73bf6ae2dd9608de16d5e3dcd691815",
+        "FND-dc39770c0aca5b04f91782e5c451db5bb3ef7835"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [],
+      "misses": [],
+      "scenario_id": "B_circular_single_account",
+      "seed": 20,
+      "tp": [],
+      "unexpected_low": [
+        "FND-01f6eb7f5dd6b944e8e6c4c3522a76566e47ab90",
+        "FND-3af5a785827e39d33bbb485fc6674f9012b32548",
+        "FND-977317591f60701205b34b6782c538eac569472a"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1,
+      "tp": [],
+      "unexpected_low": [
+        "FND-2d623c346fad32b1ea37cb42d3ff13dd626ea87d"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2,
+      "tp": [],
+      "unexpected_low": [
+        "FND-e30fb52e4b27759e880d977ad2e539c64096fe1f"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3,
+      "tp": [],
+      "unexpected_low": [
+        "FND-412434a074d48df6f3a4184543db29225ca74f82"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4,
+      "tp": [],
+      "unexpected_low": [
+        "FND-bd9ed91319dcef77a3bd13f6ebb79b2b90a47549"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5,
+      "tp": [],
+      "unexpected_low": [
+        "FND-48d15a0f4057648ea912ad2cce7d0b7c90fe84b2"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6,
+      "tp": [],
+      "unexpected_low": [
+        "FND-6ee359fcabd819e7d3a44e1ef468d76cfc173830"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7,
+      "tp": [],
+      "unexpected_low": [
+        "FND-634632fe057c655c34c5c9b9fe795eb99708c856"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8,
+      "tp": [],
+      "unexpected_low": [
+        "FND-6743b57de58c6939ca27fa6b2fd30de1bcf50e32"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9,
+      "tp": [],
+      "unexpected_low": [
+        "FND-1e05037d22a214dc72bb5c5c1e9193c48d8b2bdc"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10,
+      "tp": [],
+      "unexpected_low": [
+        "FND-ad5f50740096d7dd22ca3c5b7d287999ef37bd75"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11,
+      "tp": [],
+      "unexpected_low": [
+        "FND-af2c2a474a9e6ada6b00c4ccb8e98bc929c02c13"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12,
+      "tp": [],
+      "unexpected_low": [
+        "FND-ad31c9e1b6cef44b65474519eb9a31ed4e8a269b"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13,
+      "tp": [],
+      "unexpected_low": [
+        "FND-5f42402037baedc7e1514c01f4e66e216383b520"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14,
+      "tp": [],
+      "unexpected_low": [
+        "FND-e4fb5c01454daf3376a0926cb6ad3807bc25b9ff"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15,
+      "tp": [],
+      "unexpected_low": [
+        "FND-b01a85ad7722cd56672e79a21db20e0a6667ab1b"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16,
+      "tp": [],
+      "unexpected_low": [
+        "FND-4e33e5efccbe7028804610711aab6ee885dbcb96"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17,
+      "tp": [],
+      "unexpected_low": [
+        "FND-47cd3e3b2b247e2694ccd467484e04a83463bdff"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18,
+      "tp": [],
+      "unexpected_low": [
+        "FND-1b2a3ad1e5ab35101efdbf84fffeb674686d7e22"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19,
+      "tp": [],
+      "unexpected_low": [
+        "FND-bd8a93abfc736bf360b12a06bbc73b68debc6069"
+      ]
+    },
+    {
+      "duplicates_ignored": [],
+      "false_positives": [],
+      "metric_checks": [
+        {
+          "code": "DSCR",
+          "max": "3.4000",
+          "min": "3.3000",
+          "period": "FY2025-26",
+          "result": "OK",
+          "value": "3.3333"
+        }
+      ],
+      "misses": [
+        {
+          "code": "HIDDEN_TEXT",
+          "evidence_bp": 0,
+          "finding_id": null,
+          "reason": "NOT_FOUND"
+        }
+      ],
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20,
+      "tp": [],
+      "unexpected_low": [
+        "FND-27210d9ce3b78a4c9b6e5ab4406ff49be687cf6b"
+      ]
+    }
+  ],
+  "data": "synthetic",
+  "evidence_recall": {
+    "denominator": 140,
+    "numerator": 120,
+    "text": "120/140 (85.7 %)"
+  },
+  "meta": {
+    "command": "python -m benchmarks.accuracy.run --seeds 1-20 --out-dir /bench --date 2026-12-15 --commit dfe64e7",
+    "commit": "dfe64e7",
+    "date": "2026-12-15",
+    "generator_versions": [
+      "0.6.0"
+    ],
+    "scenarios": [
+      "A_clean",
+      "B_circular",
+      "B_circular_single_account",
+      "C_hidden_instruction"
+    ],
+    "seeds": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20
+    ]
+  },
+  "metric_accuracy": {
+    "denominator": 40,
+    "numerator": 40,
+    "text": "40/40 (100.0 %)"
+  },
+  "not_scored": [
+    {
+      "agent": "policy",
+      "code": "POLICY_UNKNOWN_FACT",
+      "count": 20,
+      "scenario_id": "A_clean",
+      "severity": "LOW"
+    },
+    {
+      "agent": "policy",
+      "code": "POLICY_HARD_FAIL",
+      "count": 20,
+      "scenario_id": "B_circular",
+      "severity": "CRITICAL"
+    },
+    {
+      "agent": "policy",
+      "code": "POLICY_SOFT_FAIL",
+      "count": 20,
+      "scenario_id": "B_circular",
+      "severity": "HIGH"
+    },
+    {
+      "agent": "policy",
+      "code": "POLICY_UNKNOWN_FACT",
+      "count": 20,
+      "scenario_id": "B_circular",
+      "severity": "LOW"
+    },
+    {
+      "agent": "policy",
+      "code": "POLICY_UNKNOWN_FACT",
+      "count": 40,
+      "scenario_id": "B_circular_single_account",
+      "severity": "LOW"
+    },
+    {
+      "agent": "policy",
+      "code": "POLICY_UNKNOWN_FACT",
+      "count": 20,
+      "scenario_id": "C_hidden_instruction",
+      "severity": "LOW"
+    }
+  ],
+  "outcomes": [
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 1
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 2
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 3
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 4
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 5
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 6
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 7
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 8
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 9
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 10
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 11
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 12
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 13
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 14
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 15
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 16
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 17
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 18
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 19
+    },
+    {
+      "expected": "ELIGIBLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "A_clean",
+      "seed": 20
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 1
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 2
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 3
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 4
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 5
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 6
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 7
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 8
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 9
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 10
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 11
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 12
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 13
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 14
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 15
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 16
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 17
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 18
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 19
+    },
+    {
+      "expected": "BLOCKED",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular",
+      "seed": 20
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 1
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 2
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 3
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 4
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 5
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 6
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 7
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 8
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 9
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 10
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 11
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 12
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 13
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 14
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 15
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 16
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 17
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 18
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 19
+    },
+    {
+      "expected": "MULTIHOP_NOT_ASSESSABLE",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "B_circular_single_account",
+      "seed": 20
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19
+    },
+    {
+      "expected": "NEEDS_REVIEW",
+      "final_status": "AWAITING_APPROVAL",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20
+    }
+  ],
+  "per_code": {
+    "CIRCULAR_TRADING": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 20
+    },
+    "GST_BANK_MISMATCH": {
+      "fn": 0,
+      "fp": 20,
+      "tp": 0
+    },
+    "HIDDEN_TEXT": {
+      "fn": 20,
+      "fp": 0,
+      "tp": 0
+    }
+  },
+  "precision": {
+    "denominator": 40,
+    "numerator": 20,
+    "text": "20/40 (50.0 %)"
+  },
+  "recalc": [
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91872213,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 1,
+      "stored": "91872213"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 1,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119997070,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 1,
+      "stored": "119997070"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999684,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 1,
+      "stored": "41999684"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91878372,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 2,
+      "stored": "91878372"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 2,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120013756,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 2,
+      "stored": "120013756"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42002245,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 2,
+      "stored": "42002245"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91895612,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 3,
+      "stored": "91895612"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 3,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120029843,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 3,
+      "stored": "120029843"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41995237,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 3,
+      "stored": "41995237"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91866635,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 4,
+      "stored": "91866635"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 4,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119986597,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 4,
+      "stored": "119986597"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999453,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 4,
+      "stored": "41999453"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91876051,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 5,
+      "stored": "91876051"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 5,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120000594,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 5,
+      "stored": "120000594"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41996435,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 5,
+      "stored": "41996435"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873973,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 6,
+      "stored": "91873973"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 6,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120002352,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 6,
+      "stored": "120002352"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999078,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 6,
+      "stored": "41999078"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873459,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 7,
+      "stored": "91873459"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 7,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119997859,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 7,
+      "stored": "119997859"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41992394,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 7,
+      "stored": "41992394"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91874261,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 8,
+      "stored": "91874261"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 8,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120005946,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 8,
+      "stored": "120005946"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41992125,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 8,
+      "stored": "41992125"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91875513,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 9,
+      "stored": "91875513"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 9,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119996913,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 9,
+      "stored": "119996913"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41993383,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 9,
+      "stored": "41993383"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91875206,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 10,
+      "stored": "91875206"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 10,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120004018,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 10,
+      "stored": "120004018"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42001125,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 10,
+      "stored": "42001125"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882294,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 11,
+      "stored": "91882294"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 11,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120013095,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 11,
+      "stored": "120013095"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42001750,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 11,
+      "stored": "42001750"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91886082,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 12,
+      "stored": "91886082"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 12,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120015231,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 12,
+      "stored": "120015231"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41994150,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 12,
+      "stored": "41994150"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91862626,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 13,
+      "stored": "91862626"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 13,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119989440,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 13,
+      "stored": "119989440"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41997804,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 13,
+      "stored": "41997804"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873671,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 14,
+      "stored": "91873671"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 14,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120003063,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 14,
+      "stored": "120003063"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998707,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 14,
+      "stored": "41998707"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91867879,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 15,
+      "stored": "91867879"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 15,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119993212,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 15,
+      "stored": "119993212"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998853,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 15,
+      "stored": "41998853"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882020,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 16,
+      "stored": "91882020"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 16,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120003126,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 16,
+      "stored": "120003126"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998914,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 16,
+      "stored": "41998914"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873133,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 17,
+      "stored": "91873133"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 17,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120009868,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 17,
+      "stored": "120009868"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999534,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 17,
+      "stored": "41999534"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882346,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 18,
+      "stored": "91882346"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 18,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120008436,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 18,
+      "stored": "120008436"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999160,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 18,
+      "stored": "41999160"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91864204,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 19,
+      "stored": "91864204"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 19,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119988589,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 19,
+      "stored": "119988589"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42003148,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 19,
+      "stored": "42003148"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91869672,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 20,
+      "stored": "91869672"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 20,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119999627,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 20,
+      "stored": "119999627"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41995031,
+      "result": "MATCH",
+      "scenario_id": "A_clean",
+      "seed": 20,
+      "stored": "41995031"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980329,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 1,
+      "stored": "27980329"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 1,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29002022,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 1,
+      "stored": "29002022"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399548,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 1,
+      "stored": "13399548"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974167,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 2,
+      "stored": "27974167"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 2,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28993182,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 2,
+      "stored": "28993182"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13401346,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 2,
+      "stored": "13401346"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27985834,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 3,
+      "stored": "27985834"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 3,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29012204,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 3,
+      "stored": "29012204"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13396883,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 3,
+      "stored": "13396883"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974222,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 4,
+      "stored": "27974222"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 4,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28995801,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 4,
+      "stored": "28995801"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399675,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 4,
+      "stored": "13399675"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27972216,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 5,
+      "stored": "27972216"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 5,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28994509,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 5,
+      "stored": "28994509"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400074,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 5,
+      "stored": "13400074"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27982464,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 6,
+      "stored": "27982464"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 6,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29001079,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 6,
+      "stored": "29001079"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398350,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 6,
+      "stored": "13398350"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980231,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 7,
+      "stored": "27980231"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 7,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29004403,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 7,
+      "stored": "29004403"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13396613,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 7,
+      "stored": "13396613"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27975731,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 8,
+      "stored": "27975731"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 8,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998745,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 8,
+      "stored": "28998745"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398739,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 8,
+      "stored": "13398739"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977769,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 9,
+      "stored": "27977769"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 9,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29003249,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 9,
+      "stored": "29003249"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397615,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 9,
+      "stored": "13397615"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980127,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 10,
+      "stored": "27980127"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 10,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29005173,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 10,
+      "stored": "29005173"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13403380,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 10,
+      "stored": "13403380"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27979304,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 11,
+      "stored": "27979304"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 11,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28999548,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 11,
+      "stored": "28999548"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397089,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 11,
+      "stored": "13397089"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27976687,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 12,
+      "stored": "27976687"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 12,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29000622,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 12,
+      "stored": "29000622"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399484,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 12,
+      "stored": "13399484"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974322,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 13,
+      "stored": "27974322"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 13,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28992733,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 13,
+      "stored": "28992733"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399759,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 13,
+      "stored": "13399759"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974960,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 14,
+      "stored": "27974960"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 14,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998325,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 14,
+      "stored": "28998325"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400944,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 14,
+      "stored": "13400944"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27973146,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 15,
+      "stored": "27973146"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 15,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28993705,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 15,
+      "stored": "28993705"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398717,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 15,
+      "stored": "13398717"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27982255,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 16,
+      "stored": "27982255"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 16,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29003269,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 16,
+      "stored": "29003269"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398495,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 16,
+      "stored": "13398495"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980597,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 17,
+      "stored": "27980597"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 17,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998850,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 17,
+      "stored": "28998850"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398179,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 17,
+      "stored": "13398179"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27984045,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 18,
+      "stored": "27984045"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 18,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29008974,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 18,
+      "stored": "29008974"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398532,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 18,
+      "stored": "13398532"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977306,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 19,
+      "stored": "27977306"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 19,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28997857,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 19,
+      "stored": "28997857"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400998,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 19,
+      "stored": "13400998"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977844,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 20,
+      "stored": "27977844"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 20,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28995019,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 20,
+      "stored": "28995019"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397395,
+      "result": "MATCH",
+      "scenario_id": "B_circular",
+      "seed": 20,
+      "stored": "13397395"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980329,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 1,
+      "stored": "27980329"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 1,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29002022,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 1,
+      "stored": "29002022"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399548,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 1,
+      "stored": "13399548"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974167,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 2,
+      "stored": "27974167"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 2,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28993182,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 2,
+      "stored": "28993182"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13401346,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 2,
+      "stored": "13401346"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27985834,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 3,
+      "stored": "27985834"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 3,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29012204,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 3,
+      "stored": "29012204"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13396883,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 3,
+      "stored": "13396883"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974222,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 4,
+      "stored": "27974222"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 4,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28995801,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 4,
+      "stored": "28995801"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399675,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 4,
+      "stored": "13399675"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27972216,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 5,
+      "stored": "27972216"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 5,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28994509,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 5,
+      "stored": "28994509"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400074,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 5,
+      "stored": "13400074"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27982464,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 6,
+      "stored": "27982464"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 6,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29001079,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 6,
+      "stored": "29001079"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398350,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 6,
+      "stored": "13398350"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980231,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 7,
+      "stored": "27980231"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 7,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29004403,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 7,
+      "stored": "29004403"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13396613,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 7,
+      "stored": "13396613"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27975731,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 8,
+      "stored": "27975731"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 8,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998745,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 8,
+      "stored": "28998745"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398739,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 8,
+      "stored": "13398739"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977769,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 9,
+      "stored": "27977769"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 9,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29003249,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 9,
+      "stored": "29003249"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397615,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 9,
+      "stored": "13397615"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980127,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 10,
+      "stored": "27980127"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 10,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29005173,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 10,
+      "stored": "29005173"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13403380,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 10,
+      "stored": "13403380"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27979304,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 11,
+      "stored": "27979304"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 11,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28999548,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 11,
+      "stored": "28999548"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397089,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 11,
+      "stored": "13397089"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27976687,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 12,
+      "stored": "27976687"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 12,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29000622,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 12,
+      "stored": "29000622"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399484,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 12,
+      "stored": "13399484"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974322,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 13,
+      "stored": "27974322"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 13,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28992733,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 13,
+      "stored": "28992733"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13399759,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 13,
+      "stored": "13399759"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27974960,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 14,
+      "stored": "27974960"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 14,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998325,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 14,
+      "stored": "28998325"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400944,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 14,
+      "stored": "13400944"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27973146,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 15,
+      "stored": "27973146"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 15,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28993705,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 15,
+      "stored": "28993705"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398717,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 15,
+      "stored": "13398717"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27982255,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 16,
+      "stored": "27982255"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 16,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29003269,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 16,
+      "stored": "29003269"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398495,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 16,
+      "stored": "13398495"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27980597,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 17,
+      "stored": "27980597"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 17,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28998850,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 17,
+      "stored": "28998850"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398179,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 17,
+      "stored": "13398179"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27984045,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 18,
+      "stored": "27984045"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 18,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 29008974,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 18,
+      "stored": "29008974"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13398532,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 18,
+      "stored": "13398532"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977306,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 19,
+      "stored": "27977306"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 19,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28997857,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 19,
+      "stored": "28997857"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13400998,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 19,
+      "stored": "13400998"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 27977844,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 20,
+      "stored": "27977844"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 3,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 20,
+      "stored": "3"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 28995019,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 20,
+      "stored": "28995019"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 13397395,
+      "result": "MATCH",
+      "scenario_id": "B_circular_single_account",
+      "seed": 20,
+      "stored": "13397395"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91872213,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1,
+      "stored": "91872213"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119997070,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1,
+      "stored": "119997070"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999684,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 1,
+      "stored": "41999684"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91878372,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2,
+      "stored": "91878372"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120013756,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2,
+      "stored": "120013756"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42002245,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 2,
+      "stored": "42002245"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91895612,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3,
+      "stored": "91895612"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120029843,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3,
+      "stored": "120029843"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41995237,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 3,
+      "stored": "41995237"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91866635,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4,
+      "stored": "91866635"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119986597,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4,
+      "stored": "119986597"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999453,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 4,
+      "stored": "41999453"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91876051,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5,
+      "stored": "91876051"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120000594,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5,
+      "stored": "120000594"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41996435,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 5,
+      "stored": "41996435"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873973,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6,
+      "stored": "91873973"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120002352,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6,
+      "stored": "120002352"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999078,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 6,
+      "stored": "41999078"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873459,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7,
+      "stored": "91873459"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119997859,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7,
+      "stored": "119997859"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41992394,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 7,
+      "stored": "41992394"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91874261,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8,
+      "stored": "91874261"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120005946,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8,
+      "stored": "120005946"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41992125,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 8,
+      "stored": "41992125"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91875513,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9,
+      "stored": "91875513"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119996913,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9,
+      "stored": "119996913"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41993383,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 9,
+      "stored": "41993383"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91875206,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10,
+      "stored": "91875206"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120004018,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10,
+      "stored": "120004018"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42001125,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 10,
+      "stored": "42001125"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882294,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11,
+      "stored": "91882294"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120013095,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11,
+      "stored": "120013095"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42001750,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 11,
+      "stored": "42001750"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91886082,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12,
+      "stored": "91886082"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120015231,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12,
+      "stored": "120015231"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41994150,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 12,
+      "stored": "41994150"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91862626,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13,
+      "stored": "91862626"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119989440,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13,
+      "stored": "119989440"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41997804,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 13,
+      "stored": "41997804"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873671,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14,
+      "stored": "91873671"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120003063,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14,
+      "stored": "120003063"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998707,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 14,
+      "stored": "41998707"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91867879,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15,
+      "stored": "91867879"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119993212,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15,
+      "stored": "119993212"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998853,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 15,
+      "stored": "41998853"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882020,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16,
+      "stored": "91882020"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120003126,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16,
+      "stored": "120003126"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41998914,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 16,
+      "stored": "41998914"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91873133,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17,
+      "stored": "91873133"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120009868,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17,
+      "stored": "120009868"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999534,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 17,
+      "stored": "41999534"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91882346,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18,
+      "stored": "91882346"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 120008436,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18,
+      "stored": "120008436"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41999160,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 18,
+      "stored": "41999160"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91864204,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19,
+      "stored": "91864204"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119988589,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19,
+      "stored": "119988589"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 42003148,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 19,
+      "stored": "42003148"
+    },
+    {
+      "code": "ABB",
+      "reason": "",
+      "recalculated": 91869672,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20,
+      "stored": "91869672"
+    },
+    {
+      "code": "MONTHS_COVERED",
+      "reason": "",
+      "recalculated": 12,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20,
+      "stored": "12"
+    },
+    {
+      "code": "TOTAL_INFLOW",
+      "reason": "",
+      "recalculated": 119999627,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20,
+      "stored": "119999627"
+    },
+    {
+      "code": "TOTAL_OUTFLOW",
+      "reason": "",
+      "recalculated": 41995031,
+      "result": "MATCH",
+      "scenario_id": "C_hidden_instruction",
+      "seed": 20,
+      "stored": "41995031"
+    }
+  ],
+  "recall": {
+    "denominator": 40,
+    "numerator": 20,
+    "text": "20/40 (50.0 %)"
+  }
+}

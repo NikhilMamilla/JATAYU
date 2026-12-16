@@ -19,7 +19,7 @@ from __future__ import annotations
 import hashlib
 import sqlite3
 import threading
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.documents import Document
@@ -186,7 +186,9 @@ def build_upload_service(
     )
 
 
-def sweep_expired_uploads(connections: ThreadConnections, clock: Clock) -> tuple[str, ...]:
+def sweep_expired_uploads(
+    connections: Callable[[], sqlite3.Connection], clock: Clock
+) -> tuple[str, ...]:
     """Mark expired upload sessions EXPIRED and delete their chunks. Returns the swept session ids."""
     conn = connections()
     with db.transaction(conn):
