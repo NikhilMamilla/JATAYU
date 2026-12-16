@@ -1,5 +1,5 @@
 """Rows the ingestion port writes that have their own tables: document profiles, scan signals and the
-document checkpoint (migration 0006). Every insert is `INSERT OR IGNORE`: first write wins, so replaying a
+document checkpoint (migration 0006). Every insert is `ON CONFLICT DO NOTHING` (never `OR IGNORE`, which would also swallow a CHECK failure): first write wins, so replaying a
 document changes nothing (design note: docs/architecture/ingestion/MIGRATION_0006_NOTE.md, section 5).
 
 Each function must run inside the caller's `db.transaction()`. Owner: Nikhil (`store/`); written by Hansika
@@ -19,9 +19,9 @@ from saakshya.contracts.ports import ScanSignal
 def insert_profile(conn: sqlite3.Connection, profile: DocumentProfile, *, at: datetime) -> bool:
     """Key `(doc_id, run_no)`. Returns True if a new row was inserted."""
     cursor = conn.execute(
-        "INSERT OR IGNORE INTO document_profiles "
+        "INSERT INTO document_profiles "
         "(doc_id, run_no, case_id, parse_status, error_code, payload_json, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (
             profile.doc_id,
             profile.run_no,
@@ -40,9 +40,9 @@ def insert_scan_signal(
 ) -> bool:
     """Key `(case_id, ev_id)`. Returns True if a new row was inserted."""
     cursor = conn.execute(
-        "INSERT OR IGNORE INTO scan_signals "
+        "INSERT INTO scan_signals "
         "(ev_id, case_id, doc_id, run_no, signal_kind, severity, payload_json, created_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (
             signal.ev_id,
             case_id,
@@ -68,8 +68,8 @@ def insert_checkpoint(
 ) -> bool:
     """Key `(doc_id, run_no)`. Written LAST for a document. Returns True if a new row was inserted."""
     cursor = conn.execute(
-        "INSERT OR IGNORE INTO document_checkpoints (doc_id, run_no, case_id, status, done_at) "
-        "VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO document_checkpoints (doc_id, run_no, case_id, status, done_at) "
+        "VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
         (doc_id, run_no, case_id, status, at.isoformat()),
     )
     return cursor.rowcount > 0
