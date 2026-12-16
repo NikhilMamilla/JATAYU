@@ -60,6 +60,13 @@ What each path needs before HIDDEN_TEXT can be measured (Nikhil, 15 Dec):
 
 Until one of them lands, HIDDEN_TEXT detection is PLANNED. No rate measured here may be presented as hidden-text detection.
 
+**Update, 16 Dec: the live path landed.** Hansika's #269 runs the scanner through `IngestionService`. Measured on `integration` `65f2065` with the same throwaway script as above (not committed), on seeds 1 to 20:
+- C's statement was rendered twice, once with the renderer's `HIDDEN_TEXT` variant and once clean, then uploaded and ingested by the worker;
+- Intake raised `HIDDEN_TEXT` MEDIUM, citing a scan-signal evidence row, on 20/20 hidden PDFs and on 0/20 clean PDFs;
+- MEDIUM meets the C label's minimum severity. The label's evidence id cannot be compared: an uploaded document gets a new document id, so this is not a scored rate.
+
+So the live path is **WORKING** on our synthetic renderer's hidden-text variant only. It says nothing about other ways of hiding text or about real documents. The seeded path, which this benchmark scores, still has no scan signals, so the 20 HIDDEN_TEXT misses stay in runs 1 and 2. They are **PLANNED** until the benchmark runs the real scanner on the rendered document.
+
 ### 3.2 GST_BANK_MISMATCH on B: 20 false positives
 
 Fraud raises `GST_BANK_MISMATCH` HIGH on every B case. Seed 1:
@@ -141,6 +148,6 @@ The outputs are kept unedited in [runs/2026-12-15-dev-seeds-gen-0.6.1-label-b2/]
 Each B case's `GST_BANK_MISMATCH` finding cites all 8 label ids (4 GST fields and A's 4 credit rows), so the 20 findings that were false positives in run 1 are true positives in run 2. The other changes follow from them: evidence recall gains 160 ids, and precision loses its 20 false positives.
 
 **What run 2 does not change.**
-- The 20 HIDDEN_TEXT misses remain. They are the missing scanner wire in section 3.1, PLANNED.
+- The 20 HIDDEN_TEXT misses remain. They are the missing scanner wire in section 3.1, PLANNED. Since 16 Dec the live path raises it (section 3.1, update); the seeded path that this benchmark scores does not.
 - `GST_BANK_MISMATCH` recall is measured on one planted shape: B's GST return and A's credits, with the same dates on every seed. 20/20 there is one pattern with 20 sets of amounts. Section 5 applies unchanged.
 
