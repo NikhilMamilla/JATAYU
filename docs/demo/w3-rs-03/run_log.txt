@@ -1,0 +1,34 @@
+Upload screen browser run, 2026-12-15 07:05 UTC, Chrome/158.0.8127.108 (headless), UI http://127.0.0.1:5173, DEV ONLY demo data (synthetic), STUB upload client
+1 officer1 opens the upload screen from CASE-A001 and uploads a PDF
+  ok   login page with the synthetic banner (456 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (1231 ms)
+  ok   case page has the Upload documents link (556 ms)
+  ok   upload screen shown (22 ms)
+  ok   the screen says STUB in words
+  file chosen: stub-plain.pdf
+  click 'Upload': clicked
+  ok   upload finished (6 ms)
+  ok   pages and document id shown
+  ok   no file name on screen
+  shot UP-01-uploaded.png
+2 a password-protected PDF: the prompt, three wrong passwords, then E-UPL-009
+  click 'Upload another document': clicked
+  ok   form back (5 ms)
+  file chosen: stub-password-protected.pdf
+  click 'Upload': clicked
+  ok   password prompt shown (6 ms)
+  ok   attempt count shown
+  ok   password field hides what is typed
+  shot UP-02-password-prompt.png
+  click 'Open the file': clicked
+  ok   wrong password 1 counted (5 ms)
+  ok   field cleared after try 1
+  click 'Open the file': clicked
+  ok   wrong password 2 counted (20 ms)
+  ok   field cleared after try 2
+  click 'Open the file': clicked
+  ok   third wrong password ends the prompt (E-UPL-009) (11 ms)
+  ok   no password field after E-UPL-009
+  shot UP-03-attempts-used-up.png
+RESULT: upload screen passed on the STUB client (upload, password prompt, three wrong passwords, E-UPL-009)

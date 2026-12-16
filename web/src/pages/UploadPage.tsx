@@ -1,0 +1,257 @@
+// Upload screen (W3-RS-03): one PDF per upload into a document slot of a case, then the password prompt when the file is
+// password-protected. Runs on the STUB client (web/src/upload/uploadClient.ts) until Hansika's upload service is
+// connected; the screen says STUB in words while it does. Officers and admins only (the router's rule); an analyst sees
+// why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
+import { useMemo, useState } from "react";
+import { Link, useParams } from "react-router-dom";
+
+import type { DocType, FinalisedView } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { ErrorNotice } from "../components/common";
+import { type ApiError, toApiError } from "../errors";
+import {
+  MAX_PASSWORD_ATTEMPTS,
+  StubUploadClient,
+  UPLOAD_BACKEND,
+  type UploadClient,
+  type UploadProgress,
+  runUpload,
+} from "../upload/uploadClient";
+
+export const SLOT_LABELS: Readonly<Record<Exclude<DocType, "UNKNOWN">, string>> = {
+  BANK_STATEMENT: "Bank statement",
+  GST_RETURN_1: "GST return (GSTR-1)",
+  GST_RETURN_3B: "GST return (GSTR-3B)",
+  ITR: "Income tax return",
+  FINANCIAL_STATEMENTS: "Financial statements",
+  KYC: "KYC record",
+  UDYAM: "Udyam certificate",
+  BUREAU_REPORT: "Credit bureau report",
+  LOAN_APPLICATION: "Loan application",
+};
+const SLOTS = Object.keys(SLOT_LABELS) as Exclude<DocType, "UNKNOWN">[];
+
+export const STUB_NOTE =
+  "STUB: this screen uses an in-browser stand-in for the upload service. Nothing is stored or sent to the server, and " +
+  "a password-protected file cannot be opened. The upload service is not connected yet (W3-HK-02).";
+export const ANALYST_NOTE = "Only officers and admins can upload documents. You can view this case.";
+
+export type UploadState =
+  | { kind: "idle" }
+  | { kind: "busy"; step: string; progress: UploadProgress | null }
+  | { kind: "password"; sessionId: string; wrong: number }
+  | { kind: "done"; view: FinalisedView }
+  | { kind: "error"; error: ApiError };
+
+/** The attempt line under the password field. The server counts too and decides; this is the screen's own count. */
+export function attemptsText(wrong: number): string {
+  const left = Math.max(0, MAX_PASSWORD_ATTEMPTS - wrong);
+  return `Wrong passwords so far: ${wrong} of ${MAX_PASSWORD_ATTEMPTS}. ${left} ${left === 1 ? "attempt" : "attempts"} left.`;
+}
+
+export function progressText(progress: UploadProgress | null): string {
+  return progress === null ? "" : `Sent part ${progress.sent} of ${progress.total}.`;
+}
+
+const STUB_CLIENT = new StubUploadClient(); // one per page load, so a password prompt survives a re-render
+
+export function UploadPage({ uploadClient }: { uploadClient?: UploadClient }) {
+  const { caseId = "" } = useParams();
+  const { client, session } = useAuth();
+  const target = useMemo<UploadClient>(
+    () => uploadClient ?? (UPLOAD_BACKEND === "api" ? client : STUB_CLIENT),
+    [uploadClient, client],
+  );
+  const isStub = target instanceof StubUploadClient;
+  const canUpload = session?.user.role === "officer" || session?.user.role === "admin";
+
+  return (
+    <section aria-labelledby="upload-title">
+      <p>
+        <Link to={`/cases/${encodeURIComponent(caseId)}`}>← Back to {caseId}</Link>
+      </p>
+      <h1 id="upload-title">Upload documents for {caseId}</h1>
+      {isStub && (
+        <div className="stub" role="note">
+          {STUB_NOTE}
+        </div>
+      )}
+      {canUpload ? <UploadForm caseId={caseId} client={target} /> : <p className="muted">{ANALYST_NOTE}</p>}
+    </section>
+  );
+}
+
+export function UploadForm({ caseId, client }: { caseId: string; client: UploadClient }) {
+  const [slot, setSlot] = useState<Exclude<DocType, "UNKNOWN">>("BANK_STATEMENT");
+  const [file, setFile] = useState<File | null>(null);
+  const [state, setState] = useState<UploadState>({ kind: "idle" });
+  const busy = state.kind === "busy";
+
+  async function start() {
+    if (!file) return;
+    setState({ kind: "busy", step: "Checking the file…", progress: null });
+    try {
+      const outcome = await runUpload(client, { caseId, slot, file }, (progress) =>
+        setState({ kind: "busy", step: "Sending…", progress }),
+      );
+      setState(
+        outcome.kind === "done"
+          ? { kind: "done", view: outcome.view }
+          : { kind: "password", sessionId: outcome.sessionId, wrong: 0 },
+      );
+    } catch (err: unknown) {
+      setState({ kind: "error", error: toApiError(err) });
+    }
+  }
+
+  function reset() {
+    setFile(null);
+    setState({ kind: "idle" });
+  }
+
+  if (state.kind === "done") return <UploadDone view={state.view} onAnother={reset} />;
+  if (state.kind === "password") {
+    return (
+      <PasswordPrompt
+        client={client}
+        sessionId={state.sessionId}
+        wrong={state.wrong}
+        onWrong={(wrong) => setState({ kind: "password", sessionId: state.sessionId, wrong })}
+        onDone={(view) => setState({ kind: "done", view })}
+        onError={(error) => setState({ kind: "error", error })}
+      />
+    );
+  }
+
+  return (
+    <form
+      className="card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void start();
+      }}
+    >
+      <p>
+        <label htmlFor="slot">Document</label>{" "}
+        <select id="slot" value={slot} disabled={busy} onChange={(e) => setSlot(e.target.value as typeof slot)}>
+          {SLOTS.map((value) => (
+            <option key={value} value={value}>
+              {SLOT_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </p>
+      <p>
+        <label htmlFor="file">PDF file</label>{" "}
+        <input
+          id="file"
+          type="file"
+          accept=".pdf,application/pdf"
+          disabled={busy}
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            if (state.kind === "error") setState({ kind: "idle" });
+          }}
+        />
+      </p>
+      <button type="submit" disabled={busy || file === null}>
+        Upload
+      </button>
+      {state.kind === "busy" && (
+        <p aria-live="polite">
+          {state.step} {progressText(state.progress)}
+        </p>
+      )}
+      {state.kind === "error" && (
+        <>
+          <ErrorNotice error={state.error} />
+          <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
+        </>
+      )}
+    </form>
+  );
+}
+
+export function PasswordPrompt({
+  client,
+  sessionId,
+  wrong,
+  onWrong,
+  onDone,
+  onError,
+}: {
+  client: UploadClient;
+  sessionId: string;
+  wrong: number;
+  onWrong: (wrong: number) => void;
+  onDone: (view: FinalisedView) => void;
+  onError: (error: ApiError) => void;
+}) {
+  const [value, setValue] = useState("");
+  const [sending, setSending] = useState(false);
+
+  async function submit() {
+    const password = value;
+    setValue(""); // the field is cleared at once; the value lives only in this call
+    setSending(true);
+    try {
+      onDone(await client.submitPassword(sessionId, password));
+    } catch (err: unknown) {
+      const error = toApiError(err);
+      if (error.code === "E-UPL-003") onWrong(wrong + 1);
+      else onError(error); // E-UPL-009 (attempts used up) and anything else end the prompt
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <form
+      className="card"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (value !== "" && !sending) void submit();
+      }}
+    >
+      <h2>This PDF is password-protected</h2>
+      <p>Enter the password the borrower gave for this file. It is used once to open the file and is not stored.</p>
+      {wrong > 0 && (
+        <p className="error" role="alert">
+          The password was not accepted.
+        </p>
+      )}
+      <p>
+        <label htmlFor="pdf-password">Password</label>{" "}
+        <input
+          id="pdf-password"
+          type="password"
+          autoComplete="off"
+          value={value}
+          disabled={sending}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </p>
+      <p className="muted">{attemptsText(wrong)}</p>
+      <button type="submit" disabled={sending || value === ""}>
+        Open the file
+      </button>
+    </form>
+  );
+}
+
+export function UploadDone({ view, onAnother }: { view: FinalisedView; onAnother: () => void }) {
+  const { document } = view;
+  const slot = document.doc_type === "UNKNOWN" ? "Document" : SLOT_LABELS[document.doc_type];
+  return (
+    <div className="ok" role="status">
+      <p>
+        Uploaded: {slot} · {document.page_count} {document.page_count === 1 ? "page" : "pages"} · document{" "}
+        <code>{document.doc_id}</code>
+      </p>
+      {view.duplicate && <p>This file was already uploaded to this case; the existing document is kept.</p>}
+      <button type="button" onClick={onAnother}>
+        Upload another document
+      </button>
+    </div>
+  );
+}
