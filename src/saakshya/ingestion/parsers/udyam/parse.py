@@ -7,10 +7,10 @@ twice with two different values is dropped with E-ING-009.
 
 How a page is read (anchored on labels, never on stored coordinates):
 1. words are grouped into lines by their top edge;
-2. a document is a Udyam certificate only if a line reads "UDYAM REGISTRATION CERTIFICATE" (else E-ING-004);
+2. a document is a Udyam certificate only if its first non-empty line is exactly the title (else E-ING-004);
 3. a field line is `<label> : <value>`: the words before the first `:` word are the label, the words after it
-   the value, joined with one space. A label is matched after lower-casing and removing everything that is not
-   a letter or a digit, against the fixed table `LABELS`. Other lines are ignored (counted, text not kept);
+   the value, joined with one space. A label is matched exactly, in lowercase and ASCII only, against the fixed
+   table `LABELS`. Other lines are ignored (counted, text not kept);
 4. each field line takes the next 1-based ordinal on its page, whether or not its value is used, so an
    evidence id never moves because another value was refused.
 
@@ -68,7 +68,9 @@ DETAIL_UNREADABLE = "the file could not be read as a PDF with text"
 DETAIL_NOT_UDYAM = "no Udyam certificate title was found"
 DETAIL_NO_FIELDS = "the certificate prints no field of a known label"
 
-TITLE_KEY = "udyam registration certificate"
+# The whole printed title, in lowercase. Only the document's first non-empty line is compared with it, by equality
+# (Hansika's review, Tue 15 Dec): a title inside a field value, on a later line or with other words is not a title.
+TITLE_KEY = "udyam registration certificate (synthetic)"
 LABELS: dict[str, UdyamField] = {
     "udyam registration number": "registration_number",
     "name of enterprise": "name",
@@ -153,16 +155,18 @@ def parse_udyam(data: bytes, *, max_pages: int = MAX_PAGES) -> UdyamParseReport:
         return _failed(CRASH_CODE, DETAIL_UNREADABLE)
 
     titled = False
+    first_line = True
     ignored = 0
     seen: list[_Seen] = []
     for page in pages:
         ordinal = 0
         for line in _lines(page.words):
             texts = [w.text for w in line]
-            title = _label(texts)
-            if title is not None and TITLE_KEY in title:
-                titled = True
-                continue
+            if first_line:
+                first_line = False
+                titled = _label(texts) == TITLE_KEY
+                if titled:
+                    continue
             cut = texts.index(":") if ":" in texts else -1
             label = _label(texts[:cut]) if cut > 0 else None
             field = LABELS.get(label) if label is not None else None
