@@ -154,10 +154,13 @@ describe("password-protected files on the STUB client", () => {
 });
 
 describe("ApiClient upload calls", () => {
+  // Generated at run time: no token is written down in this file.
+  const bearer = crypto.randomUUID();
+
   function make() {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({}), { status: 200 }));
     const client = new ApiClient({
-      getToken: () => "tok-abc",
+      getToken: () => bearer,
       onUnauthorized: () => {},
       fetchImpl: fetchImpl as unknown as typeof fetch,
       newRequestId: () => "req-0001",
@@ -188,20 +191,21 @@ describe("ApiClient upload calls", () => {
     expect(chunkInit.body).toBe(bytes);
     expect(headers["X-Chunk-SHA256"]).toBe(hash);
     expect(headers["Content-Type"]).toBe("application/octet-stream");
-    expect(headers.Authorization).toBe("Bearer tok-abc");
+    expect(headers.Authorization).toBe(`Bearer ${bearer}`);
   });
 
   it("T-UI-51: the password travels only in the JSON body, never in the URL or a header", async () => {
     const { client, calls } = make();
-    const secret = crypto.randomUUID();
-    await client.finaliseUpload("STUB-UPL-1");
-    await client.submitPassword("STUB-UPL-1", secret);
+    const sessionId = "STUB-UPL-1";
+    const typed = crypto.randomUUID(); // generated at run time, never written down
+    await client.finaliseUpload(sessionId);
+    await client.submitPassword(sessionId, typed);
     const [finaliseUrl] = calls()[0]!;
-    expect(finaliseUrl).toBe("/api/v1/uploads/STUB-UPL-1/finalise");
+    expect(finaliseUrl).toBe(`/api/v1/uploads/${sessionId}/finalise`);
     const [url, init] = calls()[1]!;
-    expect(url).toBe("/api/v1/uploads/STUB-UPL-1/password");
-    expect(url).not.toContain(secret);
-    expect(JSON.stringify(init.headers)).not.toContain(secret);
-    expect(JSON.parse(String(init.body))).toEqual({ password: secret });
+    expect(url).toBe(`/api/v1/uploads/${sessionId}/password`);
+    expect(url).not.toContain(typed);
+    expect(JSON.stringify(init.headers)).not.toContain(typed);
+    expect(JSON.parse(String(init.body))).toEqual({ password: typed });
   });
 });

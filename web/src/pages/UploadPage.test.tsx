@@ -10,9 +10,13 @@ import { ApiError } from "../errors";
 import { StubUploadClient, type UploadClient } from "../upload/uploadClient";
 import { ANALYST_NOTE, PasswordPrompt, STUB_NOTE, UploadPage, attemptsText } from "./UploadPage";
 
-const auth = vi.hoisted(() => ({ role: "officer" as "officer" | "analyst" | "admin" }));
+// The session token is generated at run time: no token is written down in this file.
+const auth = vi.hoisted(() => ({
+  role: "officer" as "officer" | "analyst" | "admin",
+  bearer: crypto.randomUUID(),
+}));
 vi.mock("../auth/AuthContext", () => ({
-  useAuth: () => ({ client: {}, session: { token: "t", user: { username: "u1", role: auth.role } } }),
+  useAuth: () => ({ client: {}, session: { token: auth.bearer, user: { username: "u1", role: auth.role } } }),
 }));
 
 const encoder = new TextEncoder();
