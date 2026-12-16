@@ -17,12 +17,16 @@ Per document:
 4. a document that fails (unreadable, refused, no parser, no identity) gets a profile with its status and
    a catalogue code, an issue for Intake, and a checkpoint. It never stops the other documents.
 
+The hidden-text and tamper scanner (`scan_document`) runs in its own limited child on every document that passed the
+file check, including one whose statement is later refused. Its signals are written after the profile and before the
+checkpoint (`write_scan_signals`) and returned in `IngestionReport.signals`. A scan that failed or is incomplete is a
+visible `EXTRACTION_FAILED` issue: no signals is never read as "nothing hidden" unless the scan was complete.
+
 A failure of the store or the original file store is not a document failure: it is raised, nothing is
 checkpointed, and the next run starts again.
 
 What this does NOT do yet (PLANNED): parsers for the other document types (those documents get
-`FAILED` with `E-ING-004` and an issue, never an invented result), the hidden-text and tamper scanner
-(`signals` is always empty), OCR, password prompts (an encrypted file is `NEEDS_PASSWORD`), and skipping
+`FAILED` with `E-ING-004` and an issue, never an invented result), OCR, password prompts (an encrypted file is `NEEDS_PASSWORD`), and skipping
 documents already checkpointed (there is no port to read a checkpoint; replay is safe without it).
 
 Owner: Hansika
@@ -49,19 +53,24 @@ from saakshya.contracts.ports import (
     IngestionReport,
     IngestionWriter,
     OriginalFileStore,
+    ScanSignal,
 )
 from saakshya.ingestion.bank_evidence import BankConversion, StatementIdentity, to_bank_statement
 from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import BankIngestReport, StatementReport
+from saakshya.ingestion.scan.report import ScanReport
+from saakshya.ingestion.scan.signals import to_scan_signals
 from saakshya.ingestion.validate.limits import IngestLimits
 
 INGEST_TASK = "saakshya.ingestion.child.tasks:ingest_bank"
+SCAN_TASK = "saakshya.ingestion.child.tasks:scan_document"
 
 UNSUPPORTED_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
 CRASH_CODE: str = ERROR_CATALOGUE["E-ING-003"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 PASSWORD_CODE: str = ERROR_CATALOGUE["E-UPL-003"].code
 CONFLICT_CODE: str = ERROR_CATALOGUE["E-ING-009"].code
+SCAN_INCOMPLETE_CODE: str = ERROR_CATALOGUE["E-ING-005"].code
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +105,7 @@ ParseStatus = Literal["PARSED", "PARTIAL", "FAILED", "NEEDS_PASSWORD", "REJECTED
 class _Result:
     profile: DocumentProfile
     issues: tuple[IngestionIssue, ...]
+    signals: tuple[ScanSignal, ...] = ()
 
 
 def _profile(
@@ -206,15 +216,17 @@ class IngestionService:
         writer = self._writers(case_id, run_no)
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
+        signals: list[ScanSignal] = []
         for document in documents:
             result = self._ingest_document(document, run_no, writer)
             profiles.append(result.profile)
             quality.extend(result.issues)
+            signals.extend(result.signals)
         return IngestionReport(
             case_id=case_id,
             run_no=run_no,
             documents=tuple(profiles),
-            signals=(),
+            signals=tuple(signals),
             quality=tuple(quality),
         )
 
@@ -243,14 +255,18 @@ class IngestionService:
             return self._finish(
                 writer, _failed(document, run_no, "REJECTED", report.check.error_code)
             )
+        signals, scan_issues = self._scan(document, data)
+
+        def finish(result: _Result) -> _Result:
+            issues = (*result.issues, *scan_issues)
+            return self._finish(writer, _Result(result.profile, issues, signals))
+
         assert report.parse is not None
         if report.parse.statement is None:
-            return self._finish(
-                writer, _failed(document, run_no, "FAILED", report.parse.failure_code)
-            )
+            return finish(_failed(document, run_no, "FAILED", report.parse.failure_code))
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
-            return self._finish(writer, _failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
+            return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
         statement = report.parse.statement
         conversion = to_bank_statement(
             statement,
@@ -266,19 +282,39 @@ class IngestionService:
             ),
         )
         if conversion.statement is None:
-            return self._finish(
-                writer,
-                _failed(document, run_no, "FAILED", conversion.error_code or FIELD_INVALID_CODE),
+            return finish(
+                _failed(document, run_no, "FAILED", conversion.error_code or FIELD_INVALID_CODE)
             )
         issues = _issues_for(document, statement, conversion)
         status: ParseStatus = "PARTIAL" if statement.issues else "PARSED"
         profile = _profile(document, run_no, status, pages=statement.page_count)
         writer.write_evidence(conversion.evidence)  # rows first ...
         writer.write_bank_statement(conversion.statement)
-        return self._finish(writer, _Result(profile, issues))  # ... the checkpoint last
+        return finish(
+            _Result(profile, issues)
+        )  # ... the profile, the scan signals, the checkpoint last
+
+    def _scan(
+        self, document: Document, data: bytes
+    ) -> tuple[tuple[ScanSignal, ...], tuple[IngestionIssue, ...]]:
+        """Run the hidden-text and tamper scanner on a file that passed the file check, in its own limited child.
+
+        A scan that failed, or that says it could not look at something (`incomplete`, or signals dropped past
+        the evidence row limit), is NEVER read as "nothing hidden": it comes back as a visible
+        `EXTRACTION_FAILED` issue for Intake, with a catalogue code and no document text."""
+        outcome = self._runner(SCAN_TASK, data, limits=self._limits, result_model=ScanReport)
+        if outcome.result is None:
+            return (), (_extraction_failed(document, outcome.error_code or CRASH_CODE, "TEXT"),)
+        report: ScanReport = outcome.result
+        converted = to_scan_signals(report, document.doc_id, document.sha256)
+        if report.incomplete or converted.dropped:
+            return converted.signals, (_extraction_failed(document, SCAN_INCOMPLETE_CODE, "TEXT"),)
+        return converted.signals, ()
 
     @staticmethod
     def _finish(writer: IngestionWriter, result: _Result) -> _Result:
         writer.write_profile(result.profile)
+        if result.signals:
+            writer.write_scan_signals(result.signals)  # after the profile, before the checkpoint
         writer.mark_document_done(result.profile.doc_id, result.profile.parse_status)
         return result

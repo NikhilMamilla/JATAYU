@@ -2,9 +2,8 @@
 
 Evidence ids are `ev:{doc_short}:S:p###:r###`: the page the signal is on (page 0 for a whole-document signal) and
 a 1-based ordinal among that page's signals, in the order the scan found them (a page's order is the page's
-drawing order, so it is the same on every run). Built with `contracts.ids.make_ev_id` directly because the
-`evidence_builder` helper is not in `integration` yet; the rules are the same (S rows are 1-based, page 0 only
-for whole-document evidence).
+drawing order, so it is the same on every run). Built with `evidence_builder.scan_signal_ev_id` (S rows are
+1-based, page 0 only for whole-document evidence).
 
 Never raises for a report that passed validation: a page that somehow carries more signals than an evidence
 row can number keeps the first 999 and the loss is returned, so the caller can mark the scan incomplete.
@@ -14,8 +13,8 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.ports import ScanSignal
+from saakshya.ingestion.evidence_builder import scan_signal_ev_id
 from saakshya.ingestion.scan.report import ScanReport
 
 MAX_ROW = 999
@@ -42,7 +41,7 @@ def to_scan_signals(report: ScanReport, doc_id: str, doc_sha256: str) -> SignalC
         next_row[draft.page] = row
         signals.append(
             ScanSignal(
-                ev_id=make_ev_id(doc_sha256, "S", draft.page, row),
+                ev_id=scan_signal_ev_id(doc_sha256, draft.page, row),
                 doc_id=doc_id,
                 signal_kind=draft.kind,
                 page=draft.page,
