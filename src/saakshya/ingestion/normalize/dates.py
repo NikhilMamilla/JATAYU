@@ -37,15 +37,15 @@ _MONTHS = {
 
 # format -> (regex with named groups d, m, y)
 DATE_FORMATS: dict[str, re.Pattern[str]] = {
-    "%d/%m/%Y": re.compile(r"^(?P<d>\d{2})/(?P<m>\d{2})/(?P<y>\d{4})$"),
-    "%d-%m-%Y": re.compile(r"^(?P<d>\d{2})-(?P<m>\d{2})-(?P<y>\d{4})$"),
-    "%d.%m.%Y": re.compile(r"^(?P<d>\d{2})\.(?P<m>\d{2})\.(?P<y>\d{4})$"),
-    "%m/%d/%Y": re.compile(r"^(?P<m>\d{2})/(?P<d>\d{2})/(?P<y>\d{4})$"),
-    "%m-%d-%Y": re.compile(r"^(?P<m>\d{2})-(?P<d>\d{2})-(?P<y>\d{4})$"),
-    "%m.%d.%Y": re.compile(r"^(?P<m>\d{2})\.(?P<d>\d{2})\.(?P<y>\d{4})$"),
-    "%Y-%m-%d": re.compile(r"^(?P<y>\d{4})-(?P<m>\d{2})-(?P<d>\d{2})$"),
-    "%d-%b-%y": re.compile(r"^(?P<d>\d{2})-(?P<m>[A-Za-z]{3})-(?P<y>\d{2})$"),
-    "%d-%b-%Y": re.compile(r"^(?P<d>\d{2})-(?P<m>[A-Za-z]{3})-(?P<y>\d{4})$"),
+    "%d/%m/%Y": re.compile(r"^(?P<d>[0-9]{2})/(?P<m>[0-9]{2})/(?P<y>[0-9]{4})$"),
+    "%d-%m-%Y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[0-9]{2})-(?P<y>[0-9]{4})$"),
+    "%d.%m.%Y": re.compile(r"^(?P<d>[0-9]{2})\.(?P<m>[0-9]{2})\.(?P<y>[0-9]{4})$"),
+    "%m/%d/%Y": re.compile(r"^(?P<m>[0-9]{2})/(?P<d>[0-9]{2})/(?P<y>[0-9]{4})$"),
+    "%m-%d-%Y": re.compile(r"^(?P<m>[0-9]{2})-(?P<d>[0-9]{2})-(?P<y>[0-9]{4})$"),
+    "%m.%d.%Y": re.compile(r"^(?P<m>[0-9]{2})\.(?P<d>[0-9]{2})\.(?P<y>[0-9]{4})$"),
+    "%Y-%m-%d": re.compile(r"^(?P<y>[0-9]{4})-(?P<m>[0-9]{2})-(?P<d>[0-9]{2})$"),
+    "%d-%b-%y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[A-Za-z]{3})-(?P<y>[0-9]{2})$"),
+    "%d-%b-%Y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[A-Za-z]{3})-(?P<y>[0-9]{4})$"),
 }
 
 
@@ -83,7 +83,7 @@ def parse_date(text: str, date_format: str) -> DateResult:
         return _refuse(FIELD_INVALID_CODE, DETAIL_NOT_A_DAY)
 
 
-_NUMERIC = re.compile(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2}|\d{4})$")
+_NUMERIC = re.compile(r"^([0-9]{1,2})[/.-]([0-9]{1,2})[/.-]([0-9]{2}|[0-9]{4})$")
 
 
 @dataclass(frozen=True, slots=True)

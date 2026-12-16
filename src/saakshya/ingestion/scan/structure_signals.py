@@ -65,7 +65,7 @@ DETAIL_DATES: Final = "the modification date is earlier than the creation date"
 DETAIL_PHRASE: Final = "an instruction-like phrase is present outside the page text"
 
 _PHRASE_FIELDS: Final = ("/Title", "/Subject", "/Keywords", "/Author", "/Creator", "/Producer")
-_PDF_DATE: Final = re.compile(r"^D:(\d{4})(\d{2})(\d{2})(\d{2})?(\d{2})?(\d{2})?")
+_PDF_DATE: Final = re.compile(r"^D:([0-9]{4})([0-9]{2})([0-9]{2})([0-9]{2})?([0-9]{2})?([0-9]{2})?")
 
 
 @dataclass(frozen=True, slots=True)

@@ -53,7 +53,7 @@ class BankLayoutProfile:
     closing_pattern: str = r"^closing balance$"
     brought_forward_pattern: str = r"^(balance )?(b/f|brought forward)$"
     carried_forward_pattern: str = r"^(balance )?(c/f|carried forward)$"
-    footer_pattern: str = r"^page \d+( of \d+)?$"
+    footer_pattern: str = r"^page [0-9]+( of [0-9]+)?$"
     summary_title: str = "STATEMENT SUMMARY"
     summary_labels: tuple[tuple[str, str], ...] = field(
         default=(
