@@ -511,3 +511,69 @@ Risks:
 Not verified:
 - The upload screen against the real upload router.
 - The parsers inside the real worker (not wired).
+
+### Rishith, Wed 16 Dec 2026 14:30 IST (day's status block; refreshed at 21:00 only if something changes)
+DONE (merged): #266 (Tue status block and the Week 3 demo-script notes; check green on `da648b3`). Earlier: #199, #200, #206, #210, #211, #217, #257.
+Everything else below is IN_REVIEW (pushed, not merged).
+
+Open PRs, all IN_REVIEW, base `integration`:
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red on an old commit (below) | the GitGuardian incident marked as a false positive; then review (Nikhil, web) |
+| #280 | this status block | the PR's head | the GitHub check on that head | merge |
+
+Work done since the last block:
+- Title rule (Hansika's review of document-type confusion). The title is now read only from the document's first non-empty line, by exact lowercase equality with the whole printed title (after the ASCII rule), never as a substring of any line. `TITLE_KEY` is the whole printed title, e.g. `"udyam registration certificate (synthetic)"`. One commit on each of #208, #209 and #219, and the same fix for the merged Udyam parser on a new branch (#273).
+  - Tests first, three per parser. 6 of the 7 new cases failed before the fix. Another document type that prints this parser's title in a field value (the full title, or the old key) is refused. The exact title on the second line, the title with a leading or trailing word, and the old key alone are refused. The title on the first line of the first page with text is accepted.
+  - Every rendered document of ours (scenarios A and C, every variant) has the full title exactly once, as its first line, so no clean document changes result.
+- W3-RS-03 upload screen (order 2). Merged `integration` `a3058fe` into `feat/rishith-upload-screen` (merge commit `544af67`, no conflicts) and pushed it. `npm run gen:api` reproduces `integration`'s `schema.d.ts` exactly, so the PR does not change that file. Labelled STUB in the code, on screen and in the PR text.
+Evidence:
+- Parsers, focused tests after the title fix: KYC 60, bureau 89, loan application 73, Udyam 118 passed (parser tests and the evidence tests). `parse.py` has 100% line and branch coverage in all four. `ruff check` and `ruff format --check` are clean on the changed files. The GitHub check is green on all four heads.
+- Upload screen after the merge: web `tsc` clean, vitest 16 files and 119 tests passed. No literal password, key or token in the branch's changed files. The browser run on the STUB client is from `fb58efc` (Tue 15 Dec), before the two merges.
+- #279 GitGuardian: it flagged a "Generic Password" at `web/src/upload/uploadClient.test.ts` line 198 in commit `fb58efc`: `submitPassword("STUB-UPL-1", ...)`. The quoted value is the upload session id, not a password; every password in these tests is generated at run time. Fixed in `ef5c8ff` (tests only, assertions unchanged): the session id and the typed password are named variables, and the two made-up literal tokens (`"tok-abc"`, `"t"`) are now generated at run time. Web `tsc` clean, vitest 16 files and 119 tests passed. GitGuardian still reports the same incident (43346642), only in `fb58efc`, because it scans every commit in the PR; nothing new was found in `ef5c8ff`.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service. The upload routes exist and `ingestion_wiring.py` can build an `UploadService` (#245, #252). But nothing in the API app sets `app.state.upload_service` (`upload_service_from_env` is not called), so the routes answer 503 in every stack. Checked on `integration` `a3058fe`.
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired into the worker (R-HK-01).
+Next:
+- Answer any review comment on #208, #209, #219, #273 and #279 the same day it comes.
+- Re-run the evidence and audit viewers in a browser on `integration` before the demo shows them.
+Requests:
+- To Hansika: review of #208, #209, #219 and #273 (ingestion tree). For W3-RS-03: set the API's upload service (`app.state.upload_service`), so the screen can leave the STUB client.
+- To Nikhil: review of #279 (web). And, for #279: mark GitGuardian incident 43346642 as a false positive (details below); history cannot be rewritten, so only the dashboard can clear it.
+Risks:
+- The parsers read only our own "Label : value" layouts with our exact titles, which include "(SYNTHETIC)". A real document's layout is expected to be refused, not read.
+Not verified:
+- The upload screen against the real upload router (503 today).
+- The parsers inside the real worker (not wired).
+- The evidence and audit viewers in a browser on `integration` (only on their PR branches, 15 Dec).
+
+### Rishith, Thu 17 Dec 2026 20:05 IST (day's status block)
+DONE (merged): nothing new since Wed. Earlier: #199, #200, #206, #210, #211, #217, #257, #266.
+Everything below is IN_REVIEW (pushed, not merged). No new code today.
+
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review; its PR body is still empty (the PR text with the synthetic-layouts statement is ready to paste) |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red | GitGuardian incident 43346642 marked as a false positive (dashboard); the PR title and body (STUB) set; then review (Nikhil, web) |
+| #280 | the Wed and Thu status blocks | the PR's head | the GitHub check on that head | merge |
+
+Review comments: none on #208, #209, #219, #273, #279 or #280 at 20:00.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service: nothing in the API app sets `app.state.upload_service`, so the upload routes answer 503 (as on Wed).
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired into the worker (R-HK-01).
+Requests:
+- To Hansika: review of #208, #209, #219 and #273.
+- To Nikhil: mark GitGuardian incident 43346642 on #279 as a false positive (a test session id, `"STUB-UPL-1"`, read as a password; fixed in `ef5c8ff`, still reported only in the older commit `fb58efc`); then review #279.
+Not verified:
+- The upload screen against the real upload router; the parsers inside the real worker; the evidence and audit viewers in a browser on `integration`.
