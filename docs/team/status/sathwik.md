@@ -922,3 +922,42 @@ Honest percent:
 - row 3 100 %;
 - row 4 40 % (tests ready, reading merged; waits on 0.7.0);
 - row 5: W2-SW-11 100 % (merged; README row in review), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
+
+### Sathwik, Thu 17 Dec 2026 12:35 IST (Week 3 status block for Thu, posted early in place of the 21:00 block)
+Posted at 12:35, not 21:00. Anything that lands after 12:35 is in Fri's block.
+
+Done since the 12:15 block (#282): nothing new. `integration` is still `65f2065`.
+
+IN_REVIEW (pushed, not merged; CI `check` pass on both heads):
+- #281, head `77fb723`:
+  - benchmarks README: the accuracy-report row changes from PLANNED to WORKING;
+  - report section 3.1: HIDDEN_TEXT on the live path, 20/20 hidden-text PDFs and 0/20 clean PDFs, seeds 1 to 20.
+- #282, head `f810839`: Thu 12:15 status block (covers the missed Wed 21:00 block).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path;
+- chaos suite code (Week 4; no code yet, by Nikhil's decision).
+
+Doing next: when generator 0.7.0 merges, the same day:
+- remove the T-ICF-10 xfail marker (assertion unchanged);
+- re-run the accuracy report into a new folder;
+- report `POL-CON-001` on scenario A through the real graph.
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits on generator 0.7.0 (Nikhil, target Thu 17 Dec).
+  - At 12:35 the generator is 0.6.1, and no 0.7.0 branch or PR is visible.
+  - `tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed" (only T-ICF-10).
+  - By Nikhil's decision, I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00, before the numbers freeze. My part after 0.7.0 is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
