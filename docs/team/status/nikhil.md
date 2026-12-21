@@ -299,3 +299,33 @@ Next:
 2. Hansika: the five #270 changes and `upload_service`; Saket and Hansika: item 39 after CCR-008.
 3. Sathwik: the accuracy report's static payer-name line; generator 0.8.0 seed variety (Week 4) before any hold-out seed.
 4. CCR-007 written and merged.
+
+### Nikhil, Mon 21 Dec 2026, 21:00 (Week 3 gate G3a: integration promoted to main)
+Written from `origin/integration` 1e166d6 and `origin/main` 41a0a7d. Docs only. Every PR number and SHA below was read from GitHub or `git log`.
+
+Merged since this morning (merge commit; all but #291 into `integration`):
+- Parsers and fixtures: #208 23dfaba, #209 100b3be, #219 9abf77c, #273 c645606.
+- Docs: #277 96f4da4, #278 ab57b29 (hardening items 38 to 40), #280 a232431, #281 fa366c3, #282 920eed0, #284 e5b46f2, #285 204501e, #288 a0a4d38 (decisions 62 to 69, CCR-008), #289 2b45c16, #290 b28ac44.
+- Code: #286 11b0c72 (hardening item 30: an abandoned job fails its run and interrupts its case), #287 1e166d6 (generator 0.7.0 and the T-SCN-62 count, 1583 to 2123).
+- #283 was not merged by me: it conflicted with #282; its head is in integration through #285.
+- #291 41a0a7d: `integration` promoted to `main` (G3a). The `week3-done` tag is not created yet; it waits for Nikhil's confirmation of the #291 merge.
+
+WORKING (merged and running; evidence: `checktip.sh` on 1e166d6, ruff clean, mypy 255 files, contracts 5 kept 0 broken, 5073 passed): generator 0.7.0 payer names on A, B and C; INFLOW_CONCENTRATION read on A and C as a lower bound (seeded data only, DEV ONLY, R-HK-12); an abandoned job fails its run and sets the case INTERRUPTED. Not checked on `main` itself: a separate `make check` on 41a0a7d.
+
+IN_REVIEW (pushed, not merged):
+- #292: CCR-008 marked APPROVED and its scan-failure addendum (closes item 38(b)); CCR-007 written (`POL-FRD-001` missing from `RULE_CODES`).
+- This status block (its own PR).
+
+Open, not mine:
+- #270 (Hansika, slots): none of the five required changes is in the diff.
+- #279 (Rishith, upload screen): GitGuardian incident 43346642 is not marked.
+
+PLANNED:
+- CCR-007 implementation (needs Nikhil's decision on the CCR).
+- Hidden-text and scan-failure objection (`CHK_SCAN_SIGNAL`): CCR-008 approved; implementation by Hansika and Saket by Wed 23 Dec, otherwise the deck says PLANNED.
+- `app.state.upload_service` (Hansika), due Tue 22 Dec; until then the upload routes answer 503.
+- Generator 0.8.0 seed variety (Week 4, Sathwik) before any hold-out seed.
+
+Needs Nikhil: confirm the #291 merge so I can tag; decide CCR-007; decide whether a document that failed to parse also raises an objection (CCR-008 addendum, not decided there).
+
+Not verified: a `make check` on `main` 41a0a7d; scenario C's scan signal on the seeded path (hardening item 32); the web INTERRUPTED chip and run-start button (Rishith's screen).
