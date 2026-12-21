@@ -37,15 +37,6 @@ from saakshya.store.repos import objections as objection_repo
 
 pytestmark = pytest.mark.unit
 
-REPEAT_GAP = pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "gap in the merged item 19 code: a point the model raises again after it was CLEARED or "
-        "retired is written again, the store refuses it, and the round reports "
-        "LLM_CRITIQUE_UNAVAILABLE although the model answered"
-    ),
-)
-
 RECORDED = Path(__file__).parent / "recorded" / "critique_round_1.json"
 EV_1 = "ev:3A9F1C:F:p001:r001"
 EV_2 = "ev:3A9F1C:F:p001:r002"
@@ -102,7 +93,6 @@ def test_t_chl_120_a_round_with_no_items_retires_everything_raised_before(
     assert len(case.model_rows()) == 2  # kept as SUPERSEDED, not deleted
 
 
-@REPEAT_GAP
 def test_t_chl_121_a_point_cleared_by_the_officer_and_raised_again_is_not_a_failure(
     conn: sqlite3.Connection,
 ) -> None:
@@ -126,7 +116,6 @@ def test_t_chl_121_a_point_cleared_by_the_officer_and_raised_again_is_not_a_fail
     )
 
 
-@REPEAT_GAP
 def test_t_chl_122_a_retired_point_raised_again_is_not_a_failure(
     conn: sqlite3.Connection,
 ) -> None:
@@ -255,3 +244,37 @@ def test_t_chl_127_an_answer_with_an_unknown_field_is_unusable_as_a_whole() -> N
     data["items"][0]["amount"] = 5
     out, _ = _through_engine(json.dumps(data))
     assert out.status == critique.STATUS_UNAVAILABLE and out.objections == ()
+
+
+def test_t_chl_128_a_cleared_point_raised_again_does_not_stop_a_new_point_in_the_same_round(
+    conn: sqlite3.Connection,
+) -> None:
+    case = Case(conn)
+    case.say(case.ev1)
+    (row,) = case.model_rows()
+    cleared = row.model_copy(
+        update={
+            "status": ObjectionStatus.CLEARED,
+            "answer_text": "Reviewed with the applicant.",
+            "answered_by": "officer-1",
+            "answered_at": datetime(2026, 12, 22, tzinfo=UTC),
+        }
+    )
+    objection_repo.replace_objection(conn, cleared, at=datetime(2026, 12, 22, tzinfo=UTC))
+    out = case.say(case.ev1, case.ev2)  # the cleared point again, and a new one
+    assert out.status is AgentStatus.OK and challenger_agent.MISSING_CRITIQUE not in out.missing
+    by_ev = {o.ev_ids: o.status for o in case.model_rows()}
+    assert by_ev[(case.ev1,)] is ObjectionStatus.CLEARED  # the officer's answer stands
+    assert by_ev[(case.ev2,)] is ObjectionStatus.OPEN  # the new point is still raised
+    assert all(o.ev_ids == (case.ev2,) for o in out.objections if o.origin == "LLM")
+
+
+def test_t_chl_129_the_same_open_point_raised_again_is_still_a_silent_no_op(
+    conn: sqlite3.Connection,
+) -> None:
+    case = Case(conn)
+    case.say(case.ev1)
+    before = {o.objection_id: o for o in case.model_rows()}
+    out = case.say(case.ev1)
+    assert out.status is AgentStatus.OK and challenger_agent.MISSING_CRITIQUE not in out.missing
+    assert {o.objection_id: o for o in case.model_rows()} == before
