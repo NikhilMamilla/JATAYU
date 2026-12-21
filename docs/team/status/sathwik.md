@@ -1003,3 +1003,51 @@ Honest percent:
 - row 3 100 %;
 - row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
 - row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4, starts Mon).
+
+### Sathwik, Mon 21 Dec 2026 13:50 IST (Week 3 status block for Mon, posted early in place of the 21:00 block)
+Posted at 13:50, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done today:
+- Merged by Nikhil this morning:
+  - #281: the accuracy-report README row is WORKING, and the HIDDEN_TEXT live-path note is in report section 3.1;
+  - #282, #283 and #285: status blocks;
+  - #284: `BOARD.md` cells for W2-SW-11 and W3-SW-03.
+- #290 (merged, `b28ac44`): the chaos note follows decision 69 (#286). K15 now asserts the run `FAILED`, the case `INTERRUPTED`, `RUN_FAILED` after `JOB_ABANDONED`, and no approval. The note no longer says "pending".
+- Reviewed #287 (generator 0.7.0). I diagnosed its red `check`: T-SCN-62's benign corpus grew by the 540 new payer names, (12 A + 12 C + 3 B) × 20 seeds, and 1583 + 540 = 2123.
+  - I ran the two scanner text rules directly on all 14 distinct names; neither flags anything.
+  - I also confirmed Nikhil's two edits in my files and the share arithmetic (B 0.2760, A true 0.4167).
+  - Nikhil pinned the new count (`a0852ce`) and merged #287 (`1e166d6`). CI on `integration` after the merge: success.
+
+Row 4 (R-SW-10 and W3-SW-03): no longer blocked.
+- Generator 0.7.0 is on `integration`, and #287 removed the T-ICF-10 marker with its assertion unchanged.
+- Measured by Nikhil in #287, and green in CI on `integration`: `POL-CON-001` is PASS on scenario A through the real graph. `INFLOW_CONCENTRATION` on A reads 0.3334 OK, a lower bound; the label's true share is 0.4167.
+- I have not re-run this myself today: the dev container is not available on my machine (Docker Desktop is not running).
+- Left, mine, before Tue 22 Dec 18:00:
+  - the run report's limitation line ("Payer-name variants: not in the generator yet") in `benchmarks/accuracy/run.py`;
+  - the accuracy report re-run into a new folder next to runs 1 and 2;
+  - the merged-POSSIBLE reading measured next to the shipped one (decision 68, hardening item 26).
+  - The re-run and the measurement need the dev container.
+
+IN_REVIEW: none of mine open right now.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only);
+- `POL-CON-001` PASS on A (seeded data only; a real upload has no payer names, so the rule is UNKNOWN there).
+STUB: none of mine.
+PLANNED:
+- the row 4 re-run and the report line (above);
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4);
+- generator 0.8.0, seed variety (decision 67, Week 4, mine), before any hold-out run.
+
+Blocked: nothing on others. My local dev container is down, and I am fixing that first.
+
+Risk: if the dev container is not back today, the row 4 re-run slips towards the Tue 22 Dec 18:00 deadline. The work itself is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 75 % (generator, reading and tests merged and green; report line and re-run left);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 % (K15 settled, #290), chaos code 0 % (Week 4).
