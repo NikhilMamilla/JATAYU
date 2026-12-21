@@ -37,7 +37,7 @@ from saakshya.agents.challenger.checklist import (
     ChecklistInputs,
     run_checklist,
 )
-from saakshya.agents.challenger.critique import STATUS_UNAVAILABLE, run_critique
+from saakshya.agents.challenger.critique import STATUS_OK, STATUS_UNAVAILABLE, run_critique
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, ObjectionStatus
 from saakshya.contracts.findings import Finding
@@ -55,6 +55,8 @@ MISSING_STATUS_IGNORED: Final = "AGENT_STATUS_IGNORED"
 MISSING_CRITIQUE: Final = "LLM_CRITIQUE_UNAVAILABLE"
 ERROR_INTERNAL: Final = "CHALLENGER_INTERNAL"
 STATUS_KEY: Final = "agent_statuses"
+RETIRED_REASON: Final = " [Closed: a later model review did not raise this point again.]"
+_SUMMARY_MAX: Final = 500
 
 
 def parse_agent_statuses(text: str) -> tuple[dict[AgentName, AgentStatus], int]:
@@ -92,6 +94,34 @@ def stale_objections(
     )
 
 
+def stale_model_objections(
+    existing: Sequence[Objection], current: Sequence[Objection]
+) -> tuple[Objection, ...]:
+    """Hardening item 19. Earlier-round MODEL objections that are still OPEN but that the latest
+    model round did not raise, as SUPERSEDED copies whose summary says why. Only an OPEN, LLM-origin,
+    PRE_CAM objection raised by the Challenger is retired, whatever its code (a row from before the
+    one-code allowlist must not linger either). A CLEARED one, a rule objection, a post-CAM one and
+    another agent's are never returned. The store accepts exactly this change (OPEN to SUPERSEDED)."""
+    keep = {o.objection_id for o in current}
+    out = []
+    for o in existing:
+        if (
+            o.status is ObjectionStatus.OPEN
+            and o.origin == "LLM"
+            and o.phase == "PRE_CAM"
+            and o.raised_by is AGENT
+            and o.objection_id not in keep
+        ):
+            room = _SUMMARY_MAX - len(RETIRED_REASON)
+            summary = (
+                o.summary if RETIRED_REASON in o.summary else o.summary[:room] + RETIRED_REASON
+            )
+            out.append(
+                o.model_copy(update={"status": ObjectionStatus.SUPERSEDED, "summary": summary})
+            )
+    return tuple(out)
+
+
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """`AgentFn` for this agent (contracts.ports.AgentFn)."""
     del ctx  # the stub reads nothing from the context
@@ -118,6 +148,8 @@ def _model_objections(
     assert ctx.llm is not None
     written: list[Objection] = []
     try:  # everything model-related, claims building included, is outside the checklist's fate
+        existing = ctx.case.objections()
+        stored = {o.objection_id: o for o in existing}
         outcome = run_critique(
             ctx.llm,
             case_id=inp.case_id,
@@ -128,8 +160,14 @@ def _model_objections(
             checklist=checklist,
         )
         for objection in outcome.objections:
+            old = stored.get(objection.objection_id)
+            if old is not None and old.status is not ObjectionStatus.OPEN:
+                continue  # answered or already retired: the store would refuse a re-open
             ctx.out.write_objection(objection)
             written.append(objection)
+        if outcome.status == STATUS_OK:  # only a round that really consulted the model retires
+            for retired in stale_model_objections(existing, outcome.objections):
+                ctx.out.write_objection(retired)
     except Exception:
         return tuple(written), True
     return tuple(written), outcome.status == STATUS_UNAVAILABLE
