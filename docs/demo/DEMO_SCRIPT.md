@@ -99,7 +99,9 @@ PLANNED. This section shows how the screen treats such an objection, not that th
 - WORKING through the real worker on seeded synthetic documents (section 7): Intake, Cash-Flow, Fraud, Credit Risk, Policy,
   Structuring, the Challenger and the CAM Writer (deterministic, no model call; the CAM Writer is template-only). A and C reach
   the officer with no open objection and can be approved. B is refused with E-DEC-002.
-- DEV ONLY demo data, not detection: the HIDDEN_TEXT objection on CASE-C001 (section 4). Hidden-text detection is PLANNED.
+- DEV ONLY demo data, not detection: the HIDDEN_TEXT objection on CASE-C001 (section 4), a dev case only. Hidden-text detection
+  is PLANNED.
+- STUB for the demo: running an interrupted analysis again. Retry with uploaded documents is UNCHECKED (section 7, known limit).
 - PLANNED: the CAM Writer's model rewording path (Week 3).
 - WORKING on DEV ONLY demo data, browser run on `integration` `65f2065` on Mon 21 Dec: the evidence viewer (#211) and the audit viewer (#206).
 
@@ -146,9 +148,12 @@ Note (21 Dec 2026): rows 7.1 to 7.3 and 7.6 are new. The Thu 10 Dec versions (no
 graph before Structuring; their screenshots stay in `w2-rs-03/real-worker/` as a record. Rows 7.4 and 7.5 were measured on 15 Dec;
 the grades and points and B's 13 objections were the same on 21 Dec. Row 7.5b was not re-measured.
 
-**Do not demo a retry of an interrupted case to the end.** On seeded documents, a second run stops at "Needs documents": parsed
-records belong to one run, and the seeded ones exist only for run 1. In the full system the worker reads the uploaded documents
-again for each run; that path is not run end to end yet.
+**Known limit: do not demo a retry to the end (ruled Mon 21 Dec).**
+- On seeded documents a second run stops at "Needs documents": parsed records belong to one run, and the seeded ones exist
+  only for run 1 (seen on CASE-RW-I, 21 Dec).
+- Retry with uploaded documents: **UNCHECKED**. Nobody has run it.
+- Status of the "Run the analysis again" button for the demo: **STUB** (Nikhil, 21 Dec): never present it as a working retry.
+  What it does today: it sends the real start-run request and the server queues run 2.
 
 ### Inflow concentration and payer names (generator 0.7.0, #287; on `integration`, Mon 21 Dec 2026)
 - **What the numbers are.** Scenarios A and C name their buyers on the sales credits (five fictional buyers, name variants such as case, spacing, company suffix, M/S prefix and typos). `INFLOW_CONCENTRATION` reads **0.3334** on both. Say it as a read value with the true share next to it: "0.3334 read, 0.4167 true, a lower bound". It is a lower bound because some name variants of the top buyer do not merge (a typo, "P LTD", a city tail). B and B-single read **0.2760 PARTIAL** (three months of statements) and that is exact.
