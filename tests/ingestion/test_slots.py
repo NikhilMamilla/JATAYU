@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import re
+from datetime import date
 from pathlib import Path
 
 import pytest
@@ -294,12 +295,97 @@ def test_slt_13_the_same_hash_with_another_holder_or_type_refuses_the_second_doc
     )  # no identity in it
 
 
-def test_slt_14_the_same_hash_with_the_same_holder_and_type_is_the_same_account_and_both_stay() -> (
+def pdfs_with_periods(first: tuple[date, date], second: tuple[date, date]) -> dict[str, bytes]:
+    """Two statements of scenario B rendered with the given periods (the period is printed, so it is parsed)."""
+    one = B[0].model_copy(update={"period_start": first[0], "period_end": first[1]})
+    two = B[1].model_copy(update={"period_start": second[0], "period_end": second[1]})
+    return {
+        "DOC-SLT-A": render_bank_statement(one).pdf,
+        "DOC-SLT-B": render_bank_statement(two).pdf,
+    }
+
+
+Q1 = (date(2025, 4, 1), date(2025, 6, 30))
+Q2 = (date(2025, 7, 1), date(2025, 9, 30))
+OVERLAPS_Q1 = (date(2025, 6, 15), date(2025, 9, 30))
+
+
+def test_slt_14_the_same_hash_with_the_same_holder_and_type_and_another_period_is_one_account_and_both_stay() -> (
     None
 ):
-    """Two statements of one account (two periods) share a hash: that is not a conflict."""
+    """Two statements of one account for two different periods share a hash: that is not a conflict. (Decision 61,
+    PR-B: this test used to render two statements with the same period; the same period is now an overlap.)"""
     contexts = Forced({"DOC-SLT-A": ctx("ACME TRADERS"), "DOC-SLT-B": ctx("ACME TRADERS")})
-    report, store = run_service(two_pdfs(), contexts)
+    report, store = run_service(pdfs_with_periods(Q1, Q2), contexts)
+    assert all(p.parse_status in ("PARSED", "PARTIAL") for p in report.documents)  # type: ignore[attr-defined]
+    assert len(store.statements) == 2
+
+
+def test_slt_19_a_second_statement_whose_period_overlaps_one_in_the_same_slot_is_refused() -> None:
+    """Decision 61: the interim hash cannot tell two accounts that share case, bank, holder, type and last four digits
+    apart, so a second statement for the same period of that slot is refused (E-ING-012), never merged."""
+    contexts = Forced({"DOC-SLT-A": ctx("ACME TRADERS"), "DOC-SLT-B": ctx("ACME TRADERS")})
+    report, store = run_service(pdfs_with_periods(Q1, OVERLAPS_Q1), contexts)
+    first, second = report.documents  # type: ignore[attr-defined]
+    assert first.parse_status in ("PARSED", "PARTIAL")
+    assert (second.doc_id, second.parse_status, second.error_code) == (
+        "DOC-SLT-B",
+        "FAILED",
+        "E-ING-012",
+    )
+    assert len(store.statements) == 1  # nothing for the second
+    assert all(e.doc_id == "DOC-SLT-A" for e in store.evidence.values())
+    assert store.done == {"DOC-SLT-A": first.parse_status, "DOC-SLT-B": "FAILED"}
+    issue = [i for i in report.quality if i.doc_id == "DOC-SLT-B"]  # type: ignore[attr-defined]
+    assert [(i.code, i.params["error_code"]) for i in issue] == [("EXTRACTION_FAILED", "E-ING-012")]
+    assert "ACME" not in repr(issue) and "2025" not in repr(
+        issue
+    )  # no holder and no date in the issue
+
+
+def test_slt_20_two_adjacent_periods_do_not_overlap_and_both_are_ingested() -> None:
+    contexts = Forced({"DOC-SLT-A": ctx("ACME TRADERS"), "DOC-SLT-B": ctx("ACME TRADERS")})
+    adjacent = (date(2025, 7, 1), date(2025, 9, 30))  # the day after the first period ends
+    report, store = run_service(pdfs_with_periods(Q1, adjacent), contexts)
+    assert all(p.parse_status in ("PARSED", "PARTIAL") for p in report.documents)  # type: ignore[attr-defined]
+    assert len(store.statements) == 2
+
+
+def test_slt_21_one_shared_day_is_an_overlap() -> None:
+    contexts = Forced({"DOC-SLT-A": ctx("ACME TRADERS"), "DOC-SLT-B": ctx("ACME TRADERS")})
+    touching = (date(2025, 6, 30), date(2025, 9, 30))  # starts on the day the first period ends
+    report, _ = run_service(pdfs_with_periods(Q1, touching), contexts)
+    assert [p.error_code for p in report.documents] == [None, "E-ING-012"]  # type: ignore[attr-defined]
+
+
+def test_slt_22_a_different_holder_key_never_collides_even_for_the_same_period() -> None:
+    """Through the real slot provider: the holder key is in the hash input, so the same period under another
+    holder is another account and both are ingested."""
+    slots_by_doc = {
+        "DOC-SLT-A": slot(role="APPLICANT", holder="ACME TRADERS"),
+        "DOC-SLT-B": slot(role="RELATED_ENTITY", holder="BETA TRADERS"),
+    }
+    first, second = B[0], with_masked_of(B[1], B[0])  # the same printed last four digits too
+    pdfs = {
+        "DOC-SLT-A": render_bank_statement(first).pdf,
+        "DOC-SLT-B": render_bank_statement(second).pdf,
+    }
+    report, store = run_service(pdfs, SlotStatementContexts(slots_by_doc.get))
+    assert all(p.parse_status in ("PARSED", "PARTIAL") for p in report.documents)  # type: ignore[attr-defined]
+    assert len({s.account_no_hash for s in store.statements.values()}) == 2
+
+
+def test_slt_23_the_same_period_for_another_bank_is_another_slot_and_both_are_ingested() -> None:
+    slots_by_doc = {
+        "DOC-SLT-A": slot(ifsc="SYNB0000001"),
+        "DOC-SLT-B": slot(ifsc="SYNB0000002"),
+    }
+    first, second = B[0], with_masked_of(B[1], B[0])
+    pdfs = {
+        "DOC-SLT-A": render_bank_statement(first).pdf,
+        "DOC-SLT-B": render_bank_statement(second).pdf,
+    }
+    report, store = run_service(pdfs, SlotStatementContexts(slots_by_doc.get))
     assert all(p.parse_status in ("PARSED", "PARTIAL") for p in report.documents)  # type: ignore[attr-defined]
     assert len(store.statements) == 2
 
