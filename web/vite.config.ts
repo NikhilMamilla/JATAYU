@@ -29,5 +29,7 @@ export default defineConfig({
     include: ["src/**/*.test.{ts,tsx}"],
     setupFiles: ["src/test-setup.ts"],
     restoreMocks: true,
+    // Without this vitest reads every CSS file as an empty string, so a test about styles.css would check nothing.
+    css: true,
   },
 });

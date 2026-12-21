@@ -96,6 +96,17 @@ describe("ApiClient", () => {
     expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-0123456789abcdef");
   });
 
+  it("T-UI-57 starts a run with the idempotency key and no body", async () => {
+    const fetchImpl = vi.fn(async () => json(202, { case_id: "CASE-A001", run_no: 2, status: "QUEUED", case_version: 5 }));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await expect(client.startRun("CASE-A001", "key-0123456789abcdef")).resolves.toMatchObject({ run_no: 2 });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/cases/CASE-A001/runs");
+    expect(init.method).toBe("POST");
+    expect(init.body).toBeUndefined();
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-0123456789abcdef");
+  });
+
   it("T-UI-08 refuses absolute or foreign URLs and encodes path ids", async () => {
     const fetchImpl = vi.fn(async () => json(200, {}));
     const { client } = make(fetchImpl as unknown as typeof fetch);
