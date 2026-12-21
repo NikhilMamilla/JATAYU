@@ -61,6 +61,7 @@ CHECKLIST_CODES: Final[tuple[str, ...]] = (
     "CHK_NEAR_LIMIT",
     "CHK_CONTRADICTION",
     "CHK_BINDING_NOT_REQUESTED",
+    "CHK_SCAN_SIGNAL",
 )
 
 # Findings that are tamper or identity signals: a CRITICAL one is HARD, any other is overridable.
@@ -163,6 +164,52 @@ def _critical_finding(inp: ChecklistInputs) -> list[Objection]:
                 blocker,
                 AgentName.FRAUD,
                 f"An open CRITICAL finding {f.code} needs an officer's attention.",
+                f.ev_ids,
+                discriminator=f.finding_id,
+            )
+        )
+    return out
+
+
+# CCR-008: scanner finding codes that raise an overridable objection at MEDIUM or HIGH. A CRITICAL
+# one stays `CHK_CRITICAL_FINDING` (HARD for these codes), so one finding never raises two objections.
+SCAN_FINDING_CODES: Final = frozenset(
+    {"HIDDEN_TEXT", "TAMPER_METADATA", "ACTIVE_CONTENT", "INJECTION_PHRASE"}
+)
+SCAN_STAGE: Final = "SCAN"
+"""`params["stage"]` of an Intake `EXTRACTION_FAILED` finding that came from a failed or incomplete
+scan. Ingestion must set it (CCR-008 addendum); a parse failure uses TEXT or TABLE and is not decided."""
+_SCAN_SEVERITIES: Final = frozenset({Severity.MEDIUM, Severity.HIGH})
+SCAN_SIGNAL_TEXT: Final = (
+    "A document scan found {code}; an officer must review the document before approval."
+)
+SCAN_FAILED_TEXT: Final = (
+    "A document scan did not finish; an officer must review the document before approval."
+)
+
+
+def _scan_signal(inp: ChecklistInputs) -> list[Objection]:
+    """CCR-008: one OVERRIDABLE objection per OPEN Intake scanner finding at MEDIUM or HIGH, and per
+    OPEN Intake scan failure. The text is fixed (the finding's code is a registered enum value, never
+    document text). LOW, INFO and CRITICAL raise nothing here."""
+    out = []
+    for f in _open_non_policy(inp.findings):
+        if f.agent is not AgentName.INTAKE:
+            continue
+        if f.code in SCAN_FINDING_CODES and f.severity in _SCAN_SEVERITIES:
+            text = SCAN_SIGNAL_TEXT.format(code=f.code)
+        elif f.code == "EXTRACTION_FAILED" and f.params.get("stage") == SCAN_STAGE:
+            text = SCAN_FAILED_TEXT
+        else:
+            continue
+        out.append(
+            _obj(
+                inp,
+                "CHK_SCAN_SIGNAL",
+                f.severity,
+                BlockerClass.OVERRIDABLE,
+                AgentName.INTAKE,
+                text,
                 f.ev_ids,
                 discriminator=f.finding_id,
             )
@@ -372,7 +419,7 @@ def _binding_not_requested(inp: ChecklistInputs) -> list[Objection]:
 
 
 def run_checklist(inp: ChecklistInputs) -> tuple[Objection, ...]:
-    """All 11 rows, in the design's order. Ids are unique within the result."""
+    """All 12 rows, in the design's order (the scan row, CCR-008, last). Ids are unique within the result."""
     rows = (
         _policy_hard,
         _critical_finding,
@@ -385,6 +432,7 @@ def run_checklist(inp: ChecklistInputs) -> tuple[Objection, ...]:
         _near_limit,
         _contradiction,
         _binding_not_requested,
+        _scan_signal,
     )
     objections = [o for row in rows for o in row(inp)]
     return tuple({o.objection_id: o for o in objections}.values())
