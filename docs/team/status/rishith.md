@@ -626,3 +626,33 @@ Hardening item 40, approved today:
 - CASE-C001 says on screen "DEV ONLY: demo case. This hidden-text objection is hand-built and not produced by the detection pipeline." IN_REVIEW: `fix/rishith-case-c-dev-only-label`, `997f448`. Hidden-text detection is PLANNED.
 Not started, by decision: W3-RS-06 (NO), W3-RS-05 (Week 4).
 Not verified: the parsers inside the real worker; the upload screen against the real router; a real document excerpt in the evidence viewer.
+
+### Rishith, Mon 21 Dec 2026 19:21 IST (evening block, for 21:00)
+Merged today: #208, #209, #219, #273 (W3-RS-07 parsers), #279 (W3-RS-03 upload screen, **STUB client**), #280.
+IN_REVIEW (open, base `integration`, no reviews yet):
+| PR | What | Head | `check` |
+|---|---|---|---|
+| #297 | W3-RS-01 reader for parsed identity documents, **not used on the live path** | `d5182c0` | new head tonight (test renumbered to T-CR-61); was green on `bc4a72d` |
+| #298 | raw "{ABB}" text in the CASE-A001 demo memo | `12609e5` | green |
+| #299 | Interrupted state, run-again button (**STUB for the demo**) | `78b7a0e` | green |
+| #300 | CASE-C001 says DEV ONLY (hardening 40) | `997f448` | green |
+| #301 | demo re-run on generator 0.7.0, demo script | `98233c1` | green |
+| PR to be opened | every signed-in screen says the documents are seeded (decision 63), `feat/rishith-seeded-documents-note` | `359992f` | not started |
+
+Week 3 rows:
+| Row | State |
+|---|---|
+| W3-RS-01 Credit Risk on parsed documents | IN_REVIEW (#297), reader only. Going live waits for classification (W3-HK-03) and the worker wiring |
+| W3-RS-02 evidence viewer | DONE (#211). It reads `GET /cases/{case_id}/evidence/{ev_id}` in `routers/cases.py` (ruled 15 Dec), so it does not wait for W3-HK-06. Run tonight in store mode: a chip opened the stored bank row of a real-worker case |
+| W3-RS-03 upload screen | Screen merged on the STUB client (#279). Real client OPEN: waits for `app.state.upload_service` (Hansika, Tue 22 Dec 12:00). Slot dropdowns OPEN: wait for #270 |
+| W3-RS-04 audit viewer | DONE (#206); the chain check is admin only |
+| W3-RS-05 accessibility | MOVED to Week 4 (board) |
+| W3-RS-06 store-backed lockout | CUT (decision 64). The in-memory lockout stays; a restart clears it |
+| W3-RS-07 identity parsers | DONE (#210, #208, #209, #219, #273), tested on our own synthetic layouts only; not wired into the worker |
+| W2-RS-07 ADR 0005, layering.md (moved to Week 3) | DONE (merged) |
+
+Notes:
+- #279 and #219 were merged with an empty description. #279 is the upload screen on an in-browser STUB client: it stores and sends nothing, data is synthetic, and the real upload routes answer 503. #219 is the loan-application parser with field evidence ids, synthetic layouts only.
+- #300 screenshots re-checked for passwords. I opened all five PNGs and read them: no password text and no password field. The files hold image data only (no text chunks, nothing after the end marker), and they are byte-for-byte the files of the 21 Dec run.
+PLANNED, not built: hidden-text blocking (`CHK_SCAN_SIGNAL`), unread documents (`CHK_DOCUMENT_UNREAD`, decision 72), retry of an interrupted run to the end (with uploaded documents: UNCHECKED).
+Next: after #297 to #301 merge, one browser run on the demo machine, with the date recorded here.
