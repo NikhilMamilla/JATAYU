@@ -1,6 +1,6 @@
 # W3-SW-02 chaos suite: scope and design note
 
-Owner: Sathwik. Status: **scope, 15 Dec 2026.** Code (written by Nikhil as a backstop): harness and K1 to K4 merged (#306); K5 to K8 IN_REVIEW (#313); K9 to K16 PLANNED. Kill points accepted by Nikhil on 15 Dec (section 7); the K15 case status was answered on 21 Dec (decision 69, section 7 item 2); the `RECORD_REPLACED` rule was amended on 21 Dec (decision 70, section 7 item 3). Code is Week 4.
+Owner: Sathwik. Status: **scope, 15 Dec 2026.** Code (written by Nikhil as a backstop): harness and K1 to K4 merged (#306); K5 to K8 merged (#313); K9 and K10 merged (#321), K10 passing since the hardening 44 fix (#326); K11 to K16 PLANNED. Kill points accepted by Nikhil on 15 Dec (section 7); the K15 case status was answered on 21 Dec (decision 69, section 7 item 2); the `RECORD_REPLACED` rule was amended on 21 Dec (decision 70, section 7 item 3). Code is Week 4.
 
 The suite is Week 4 (board: 1.5 days, reassigned from Nikhil's parked list). It needs Nikhil's list of kill points, which is his row 6 small item (Fri 18 to Mon 21 Dec). The kill points below are my **proposal** for that list. Nothing is built until he confirms or replaces it.
 
@@ -26,7 +26,7 @@ Each kill is placed from outside the code under test, with the same `sitecustomi
 
 | Id | Where | How |
 |---|---|---|
-| K1 to K9 | At the start of each graph node (`intake`, `cash_flow`, `fraud`, `credit_risk`, `policy_pass1`, `structuring`, `policy_pass2`, `challenger`, `cam_writer`), before the agent runs | SIGKILL when `registry.resolve` is asked for that node's agent (Policy twice: by stage) |
+| K1 to K9 | At the start of each graph node (`intake`, `cash_flow`, `fraud`, `credit_risk`, `policy_pass1`, `structuring`, `policy_pass2`, `challenger`, `cam_writer`), before the agent runs | SIGKILL when `registry.resolve` is asked for that node's agent (Policy twice: by stage). With the real policy bundle wired, the graph builds Policy, Structuring and the Challenger through its own factories and never asks the registry, so K5 to K8 wrap `graph.make_policy_run` (call 1 is pass 1, K5; call 2 is pass 2, K7), `make_structuring_run` (K6) and `make_challenger_run` (K8) instead; the graph calls them inside each node at run time (#313). |
 | K10 | `cash_flow_recheck` on scenario B (Fraud's REQUEST_RECHECK loop) | SIGKILL when Cash-Flow is resolved the second time |
 | K11 | Inside an agent, after its first write and before its last | SIGKILL from a wrapper on the agent writer after N writes (N = 1 and N = half), for Cash-Flow and Fraud |
 | K12 | Inside a store transaction, before commit | SIGKILL from a wrapper just before `COMMIT` |
