@@ -1205,3 +1205,47 @@ Honest percent:
 - row 3 100 % (B and B-single tests in review, #317);
 - row 4 95 % (DONE when #302 merges);
 - row 5: W2-SW-11 100 %, W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 in review (#326).
+
+### Sathwik, Mon 21 Dec 2026 21:51 IST (Week 3 close-out, after the evening merges)
+Written from `origin/integration` `9a58856`. Since the 20:18 block, Nikhil merged #302, #303, #307, #317, #318, #326 and #331 (and his #324).
+
+Week 3 items I own:
+
+| Item | State | PR |
+|---|---|---|
+| Row 1: T-FRA-21 setup (real policy bundle in `_graph_run`) | merged 15 Dec | #203 |
+| Row 2: Structuring planner (pure `plan`, P1 to P14) | merged 15 Dec | #215 (note #213) |
+| Row 3, W3-SW-01: GSTR-3B and financial-statements parsers | merged 15 Dec; B and B-single tests merged 21 Dec | #224, #229, #317 |
+| Row 4: W2-SW-10, W3-SW-03, R-SW-10 | merged 21 Dec (W2-SW-10 and W3-SW-03 DONE on the board via #302; R-SW-10 cell in #333) | #254, #295, #302 |
+| Row 5: W2-SW-11 accuracy report, runs 1 to 3 | merged | #263, #295 |
+| Row 5: W3-SW-02 chaos suite | design merged (#318); code by Nikhil's backstop: K1 to K10 merged (#306, #313, #321); K11 to K16 PLANNED (Nikhil's backstop; I review) | |
+| Hardening 25 and 26 (`INFLOW_CONCENTRATION` "at least") | merged 21 Dec | #303 |
+| Hardening 44 (K10 recovery) | merged 21 Dec, before its Thu 24 Dec cap | #326 |
+
+IN_REVIEW (mine):
+- #332: chaos note, the K5 to K8 placement on the graph factories, and the header status line.
+- #333: board status cells for W3-SW-01 and W3-SW-02; R-SW-10 closed as DONE.
+- This status file.
+
+Opened on my behalf by Nikhil: #306, #313 and #321, all merged. No K11 to K13 PR is open yet; I review each against my requirements list when it opens.
+
+WORKING:
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- recovery from a kill at the re-check node, scenario B (K10 passes since #326);
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- The chaos note's A3 wording: it waits for hardening 42 (Wed 23 Dec) and 43 (Thu 24 Dec). I have not started it.
+- The accuracy report re-run on `integration` (development seeds 1 to 20): it waits for Rishith's #297. #306, #308 and #311 are merged. Not started.
+- Generator 0.8.0 (decision 67): Week 4. Not started; it does not start before this week's PRs are merged.
+
+Week 3 items not started: none of mine. The two waiting items are listed under PLANNED with their reasons.
+
+Blocked: nothing of mine.
+
+Risk: none for Week 3. Week 4 risk: generator 0.8.0 must merge before any hold-out run.
+
+Honest percent:
+- rows 1 to 4: 100 % (merged);
+- row 5: W2-SW-11 100 %; W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 100 % (merged).
