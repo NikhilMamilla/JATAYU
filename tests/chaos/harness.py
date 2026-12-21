@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -35,12 +36,12 @@ POLICY_REPLACED = "POLICY_RESULTS_REPLACED"
 OFFICER_STATES = frozenset({CaseStatus.APPROVED, CaseStatus.REJECTED})
 
 CHILD = """
-import os, signal, sys
+import contextlib, os, signal, sys
 from tests.chaos.harness import build
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from saakshya.contracts.enums import AgentName
 from saakshya.orchestrator import graph, policy_wiring, registry, worker
-from saakshya.store import db, lifecycle
+from saakshya.store import agent_writer, db, jobs, lifecycle
 
 database, scenario, target, kill_at, with_bundle = sys.argv[1:6]
 kind, name = target.split(":")
@@ -62,7 +63,7 @@ if kind == "registry":
         return real(agent)
 
     registry.resolve = resolve
-else:  # "graph": a factory the graph calls when a policy bundle is wired (Policy, Structuring, Challenger)
+elif kind == "graph":  # a factory the graph calls when a policy bundle is wired
     real_factory = getattr(graph, name)
 
     def factory(*args, **kwargs):
@@ -70,13 +71,114 @@ else:  # "graph": a factory the graph calls when a policy bundle is wired (Polic
         return real_factory(*args, **kwargs)
 
     setattr(graph, name, factory)
+elif kind in ("write", "txn"):
+    # "write": die right after the nth write_* call of this agent has committed.
+    # "txn": die inside the nth write transaction of this agent, after its statements ran and
+    # before COMMIT (the process dies with the transaction open; SQLite rolls it back).
+    target_agent = AgentName(name)
+    inside = {"on": False}
+
+    def wrap(fn):
+        def method(self, *args, **kwargs):
+            mine = self._agent is target_agent
+            inside["on"] = mine and kind == "txn"
+            try:
+                result = fn(self, *args, **kwargs)
+            finally:
+                inside["on"] = False
+            if mine and kind == "write":
+                maybe_kill()
+            return result
+
+        return method
+
+    for attr in dir(agent_writer.StoreAgentWriter):
+        if attr.startswith("write_"):
+            setattr(
+                agent_writer.StoreAgentWriter,
+                attr,
+                wrap(getattr(agent_writer.StoreAgentWriter, attr)),
+            )
+    if kind == "txn":
+        real_tx = db.transaction
+
+        @contextlib.contextmanager
+        def tx(conn):
+            with real_tx(conn) as inner:
+                yield inner
+                if inside["on"]:
+                    maybe_kill()
+
+        db.transaction = tx
+elif kind == "gate":  # the graph reached the gate; die before the job is marked SUCCEEDED
+    real_complete = jobs.complete
+
+    def complete(conn, job_id, **kwargs):
+        if kwargs.get("status") == "SUCCEEDED":
+            maybe_kill()
+        return real_complete(conn, job_id, **kwargs)
+
+    jobs.complete = complete
+else:
+    raise SystemExit("unknown kill kind " + kind)
 bundle = policy_wiring.load_active_bundle() if with_bundle == "1" else None
 conn = db.connect_and_migrate(database)
 clock = FakeClock()
 case_id = seed_case_from_bundle(conn, clock, build(scenario))
 lifecycle.start_run(conn, clock, case_id, request_id="req-1")
 worker.run_one_job(conn, clock, worker_id="worker-killed", policy_bundle=bundle)
+print("COUNT", asked["n"])
 """
+
+
+# Rows that a finished run leaves besides the contract payloads; no timestamp column (a recovery
+# runs on another clock). `evidence` and `messages` are the ones a payload-only compare misses.
+EXTRA_PAYLOADS = {
+    "messages": "SELECT msg_id, frm, to_agent, kind, payload_json FROM messages",
+    "evidence": "SELECT * FROM evidence",
+    "risk_assessments": "SELECT payload_json FROM risk_assessments",
+}
+COUNTED_TABLES = (
+    "metrics",
+    "findings",
+    "objections",
+    "messages",
+    "risk_assessments",
+    "policy_results",
+    "proposals",
+    "cam_versions",
+    "evidence",
+    "runs",
+    "jobs",
+)
+# RECORD_REPLACED subject refs are "<table>:<id>"; these are the tables whose rows carry ev_ids.
+EV_ID_TABLES = {"findings": "finding_id", "metrics": "metric_id", "objections": "objection_id"}
+
+
+def _replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
+    """Evidence ids of every record a RECORD_REPLACED names, read from the raw rows (SUPERSEDED
+    ones included). It fails on a table or an id it cannot resolve, so it cannot pass vacuously."""
+    refs = [
+        r["subject_ref"]
+        for r in conn.execute(
+            "SELECT subject_ref FROM audit_log WHERE action = ? ORDER BY seq", ("RECORD_REPLACED",)
+        )
+    ]
+    out: dict[str, tuple[str, ...]] = {}
+    for ref in refs:
+        table, _, record_id = ref.partition(":")
+        if table not in EV_ID_TABLES or not record_id:
+            raise AssertionError(f"harness cannot read the evidence ids of {ref!r}")
+        id_column = EV_ID_TABLES[table]
+        rows = [
+            r["payload_json"]
+            for r in conn.execute(f"SELECT {id_column}, payload_json FROM {table}")
+            if r[id_column].startswith(record_id)  # the ref is cut at 64 characters
+        ]
+        if len(rows) != 1:
+            raise AssertionError(f"{ref!r} names {len(rows)} rows, expected exactly one")
+        out[ref] = tuple(json.loads(rows[0])["ev_ids"])
+    return out
 
 
 def build(scenario: str) -> CaseBundle:
@@ -112,6 +214,10 @@ class Snapshot:
     chain_break: int | None
     job: tuple[str, int]  # (status, attempt)
     narrations: frozenset[str]
+    job_count: int  # rows in `jobs`: a recovery must not add one
+    job_open: int  # jobs still RUNNING or QUEUED
+    run_completed: int  # RUN_COMPLETED events
+    table_counts: dict[str, int]  # row counts of the run's tables, compared with the clean run
 
 
 def kill_at(
@@ -184,16 +290,10 @@ def snapshot(database: Path) -> Snapshot:
             name: sorted(json.dumps(r.model_dump(mode="json"), sort_keys=True) for r in rows)
             for name, rows in parts.items()
         }
+        for name, query in EXTRA_PAYLOADS.items():
+            payloads[name] = sorted(json.dumps(list(r)) for r in conn.execute(query))
         actions = [r["action"] for r in conn.execute("SELECT action FROM audit_log ORDER BY seq")]
-        refs = [
-            r["subject_ref"]
-            for r in conn.execute(
-                "SELECT subject_ref FROM audit_log WHERE action = ? ORDER BY seq",
-                ("RECORD_REPLACED",),
-            )
-        ]
-        ev_by_finding = {f.finding_id: tuple(f.ev_ids) for f in reader.findings()}
-        replaced_ev_ids = {ref: ev_by_finding.get(ref.split(":", 1)[-1], ()) for ref in refs}
+        replaced_ev_ids = _replaced_ev_ids(conn)
         job = conn.execute("SELECT status, attempt FROM jobs").fetchone()
         status = lifecycle.get_status(conn, case_id)
         assert status is not None
@@ -207,6 +307,65 @@ def snapshot(database: Path) -> Snapshot:
             chain_break=audit_chain.verify_chain(conn),
             job=(job["status"], job["attempt"]),
             narrations=frozenset(t.narration for t in reader.transactions()),
+            job_count=conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
+            job_open=conn.execute(
+                "SELECT COUNT(*) FROM jobs WHERE status IN ('RUNNING', 'QUEUED')"
+            ).fetchone()[0],
+            run_completed=actions.count("RUN_COMPLETED"),
+            table_counts={
+                t: conn.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in COUNTED_TABLES
+            },
         )
     finally:
         conn.close()
+
+
+def writes(agent: AgentName) -> str:
+    """Kill target: right after the nth `write_*` call of this agent has committed."""
+    return f"write:{agent.value}"
+
+
+def txn(agent: AgentName) -> str:
+    """Kill target: inside the nth write transaction of this agent, before COMMIT."""
+    return f"txn:{agent.value}"
+
+
+GATE = "gate:job"  # the graph is done and the case is at the gate; the job is not yet SUCCEEDED
+
+
+def count_calls(tmp: Path, scenario: str, where: AgentName | str, *, bundle: bool = False) -> int:
+    """How many times a kill target is reached in an uninterrupted run (`nth=0` never kills)."""
+    killed = kill_at(tmp, scenario, where, nth=0, bundle=bundle)
+    assert killed.returncode == 0, killed.output[-2000:]
+    return int(killed.output.rsplit("COUNT", 1)[1].split()[0])
+
+
+def assert_recovers(
+    after: Snapshot, expected: Snapshot, killed_output: str, *, policy_replay: bool = True
+) -> None:
+    """A1 to A6 of the design note (decision 70) plus the checks that the K1 to K10 review asked
+    for: an explicit final status, one job and one RUN_COMPLETED, no job left open, the same row
+    counts in every table of the run, no second run. `policy_replay=False` leaves out the
+    POLICY_RESULTS_REPLACED count (hardening 43), for the kills after Policy has written."""
+    assert after.payloads == expected.payloads, "A1: the stored payloads differ from the clean run"
+    assert after.replaced_events == expected.replaced_events, "A2: RECORD_REPLACED differs"
+    assert after.replaced_ev_ids == expected.replaced_ev_ids, "A2: a replaced record's ev_ids moved"
+    if policy_replay:
+        assert after.policy_replaced_events == expected.policy_replaced_events, "A2: policy"
+    assert after.chain_break is None, "A3: the audit chain does not verify"
+    assert expected.status is CaseStatus.AWAITING_APPROVAL, expected.status
+    assert after.status is CaseStatus.AWAITING_APPROVAL, f"A4: {after.status}"
+    assert after.job == ("SUCCEEDED", 2), f"A5: {after.job}"
+    assert (after.job_count, after.job_open) == (1, 0), f"A5: {after.job_count}, {after.job_open}"
+    assert after.run_completed == 1, f"A5: {after.run_completed} RUN_COMPLETED"
+    assert after.table_counts == expected.table_counts, "A1: row counts differ"
+    assert after.table_counts["runs"] == 1, "a recovery must not start a second run"
+    assert not [n for n in expected.narrations if n and n in killed_output], "A6: document text"
+
+
+def clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
+    """True if `got` is the clean audit sequence with exactly one `JOB_REQUEUED` inserted."""
+    return any(
+        [*clean_actions[:k], "JOB_REQUEUED", *clean_actions[k:]] == got
+        for k in range(len(clean_actions) + 1)
+    )
