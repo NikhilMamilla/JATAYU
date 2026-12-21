@@ -1,0 +1,50 @@
+Week 3 real-worker browser run, 2026-12-21 08:50 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, API in store mode; seeded synthetic test input, not uploaded
+1 sign in as officer1
+  ok   login page with the synthetic banner (378 ms)
+  click 'Sign in': clicked
+  ok   case list with CASE-RW-A, B, C, N and I (496 ms)
+  shot RW-00-case-list.png
+A: three LOW same-party findings in the memo, no open objection, Approve works
+  ok   CASE-RW-A open (166 ms)
+  ok   CASE-RW-A: synthetic banner on screen
+  ok   CASE-RW-A: no raw {PLACEHOLDER} on screen
+  memo sentences naming POSSIBLE_SAME_PARTY: 3
+  ok   A: the memo does not say 'no fraud signals'
+  ok   A: no open objection
+  ok   A: Approve for sanction is enabled
+  shot RW-A-review.png
+  click 'Approve for sanction': clicked
+  ok   A: decision recorded (181 ms)
+  shot RW-A-approved.png
+  ok   case list shown again (171 ms)
+C: three LOW same-party findings in the memo, no open objection, Approve works
+  ok   CASE-RW-C open (169 ms)
+  ok   CASE-RW-C: synthetic banner on screen
+  ok   CASE-RW-C: no raw {PLACEHOLDER} on screen
+  memo sentences naming POSSIBLE_SAME_PARTY: 3
+  ok   C: the memo does not say 'no fraud signals'
+  ok   C: no open objection
+  ok   C: Approve for sanction is enabled
+  shot RW-C-review.png
+  click 'Approve for sanction': clicked
+  ok   C: decision recorded (10 ms)
+  shot RW-C-approved.png
+  ok   case list shown again (165 ms)
+B: hard fraud rule, no Approve on screen, the server refuses with E-DEC-002
+  ok   CASE-RW-B open (182 ms)
+  ok   CASE-RW-B: synthetic banner on screen
+  ok   CASE-RW-B: no raw {PLACEHOLDER} on screen
+  ok   B: no Approve for sanction button
+  ok   B: the failed hard rule POL-FRD-001 is named
+  page says: Blocked: 13 open objection(s) (CHK_CRITICAL_FINDING, CHK_MISSING_MONTHS, CHK_NEAR_LIMIT, CHK_POLICY_HARD); 1 hard, 2 critical.
+  shot RW-B-blocked.png
+  B approve sent from the same browser with the packet's own hashes: HTTP 409 E-DEC-002
+  ok   case list shown again (172 ms)
+N: no applicant bank statement, the case stops at NEEDS_DOCS
+  ok   CASE-RW-N open (203 ms)
+  ok   CASE-RW-N: synthetic banner on screen
+  ok   CASE-RW-N: no raw {PLACEHOLDER} on screen
+  ok   N: no decision panel
+  ok   N: no Approve for sanction button
+  shot RW-N-needs-docs.png
+RESULT: A and C approved, B refused (E-DEC-002), N stopped at Needs documents
