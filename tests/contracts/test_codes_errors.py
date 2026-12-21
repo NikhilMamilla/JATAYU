@@ -106,13 +106,36 @@ def test_objection_codes_adds_the_11_challenger_checklist_ids() -> None:
 
 
 def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_else() -> None:
-    """CCR-008: one new objection code and no second one; no finding, metric, claim or rule code changes."""
+    """CCR-008: one new objection code and no second one; no finding, metric, claim or rule code changes.
+
+    The count is not pinned: the next CCR code (`CHK_DOCUMENT_UNREAD`, decision 72) must not break this test. It
+    asserts that the code is registered once and that the 13 codes that existed before CCR-008 are all still there."""
+    before_ccr_008 = {
+        "AGENT_FAILED",
+        "CHK_POLICY_HARD",
+        "CHK_CRITICAL_FINDING",
+        "CHK_AGENT_FAILED",
+        "CHK_AGENT_INCONCLUSIVE",
+        "CHK_GST_MISSING",
+        "CHK_FALLBACK_USED",
+        "CHK_MISSING_MONTHS",
+        "CHK_STALE_BUREAU",
+        "CHK_NEAR_LIMIT",
+        "CHK_CONTRADICTION",
+        "CHK_BINDING_NOT_REQUESTED",
+        "CHK_CAM_INSUFFICIENT_EVIDENCE",
+    }
+    assert len(before_ccr_008) == 13 and before_ccr_008 <= OBJECTION_CODES
     assert "CHK_SCAN_SIGNAL" in OBJECTION_CODES
     assert validate_code("objection", "CHK_SCAN_SIGNAL")
     for kind in ("finding", "metric", "claim", "rule"):
         assert not validate_code(kind, "CHK_SCAN_SIGNAL")  # type: ignore[arg-type]
-    assert len(OBJECTION_CODES) == 14  # 13 before CCR-008, plus exactly one
-    assert sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
+    assert (
+        sum(code == "CHK_SCAN_SIGNAL" for code in OBJECTION_CODES) == 1
+    )  # registered once (a set, so at most once)
+    assert (
+        sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
+    )  # and no second scan code
 
 
 def test_contract_version_follows_ccr_008() -> None:
