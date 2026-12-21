@@ -21,6 +21,7 @@ from tests.orchestrator.conftest import FakeClock as GraphClock
 from tests.orchestrator.conftest import seed_case_from_bundle
 from tests.store.conftest import FakeClock
 
+from saakshya.agents.cash_flow import agent as cash_flow
 from saakshya.agents.fraud import agent
 from saakshya.contracts.agent_io import AgentContext, Budget
 from saakshya.contracts.audit import AuditAction
@@ -439,6 +440,18 @@ class _Reader:
         return tuple(self.store.metrics.values())
 
 
+def _answer(excluded: tuple[str, ...], rows: tuple[Transaction, ...] = ROUND_TRIP_ROWS) -> Metric:
+    """Cash-Flow's ``TOTAL_INFLOW_ADJ`` answering a re-check that leaves out ``excluded``."""
+    inputs = cash_flow.CaseInputs((_statement(rows),), (), frozenset(), ())
+    refs = {
+        cash_flow.RECHECK_MESSAGE_ID_KEY: "MSG-1",
+        cash_flow.RECHECK_EV_IDS_KEY: ",".join(excluded),
+    }
+    built = cash_flow.plan(inputs, sc.CASE_ID, 1, recheck=cash_flow.read_recheck(refs))
+    (metric,) = [m for m in built.metrics if m.code == "TOTAL_INFLOW_ADJ"]
+    return metric
+
+
 def _round(store: FakeStore) -> Any:
     ctx = AgentContext(
         case=cast(Any, _Reader(store)),
@@ -453,16 +466,26 @@ def _round(store: FakeStore) -> Any:
     return agent.run(ctx, sc.agent_input(ME))
 
 
-def test_t_loop_01_ten_rounds_send_one_request_and_never_repeat_it() -> None:
+def test_t_loop_01_resends_the_same_request_while_unanswered_and_never_after_an_answer() -> None:
+    """Hardening 44 (decision 77, ruling A): while Cash-Flow has not answered, every round sends the
+    same request again (one message in the store); once it has answered, never again. The bound
+    on re-routes is the orchestrator's cap of 2 (`loop.may_reroute`)."""
     store = FakeStore((_statement(),), (_gst(),))
     sent: list[AgentMessage] = []
     for _ in range(10):  # a fake orchestrator that re-routes every time, ignoring its cap
-        out = _round(store)
+        out = _round(store)  # and Cash-Flow never answers
         assert out.status is AgentStatus.INCONCLUSIVE, out.errors
         sent.extend(m for m in out.messages if m.kind is MessageKind.REQUEST_RECHECK)
-    assert len(sent) == 1  # at most 2 is the rule; the set never grows here, so exactly 1
-    assert len(store.messages) == 1
+    assert len(sent) == 10 and len({m.model_dump_json() for m in sent}) == 1  # the same one
+    assert len(store.messages) == 1  # the store keeps one
     assert store.calls[-1] == "metric:BANK_TO_GST_RATIO"  # the ratio is written last
+    (ask,) = sent[:1]
+    answer = _answer(ask.ev_ids)
+    store.metrics[answer.metric_id] = answer  # Cash-Flow answers once
+    for _ in range(10):
+        out = _round(store)
+        assert not [m for m in out.messages if m.kind is MessageKind.REQUEST_RECHECK]
+    assert len(store.messages) == 1
 
 
 def test_t_fra_29_a_strictly_larger_flagged_set_asks_again() -> None:
@@ -478,7 +501,13 @@ def test_t_fra_29_a_strictly_larger_flagged_set_asks_again() -> None:
     (old,) = [m for m in first if m.kind is MessageKind.REQUEST_RECHECK]
     (new,) = second
     assert set(new.ev_ids) > set(old.ev_ids) and new.msg_id != old.msg_id
-    assert len(_round(store).messages) == 0  # and a third identical round asks nothing
+    # Hardening 44 (ruling A): unanswered, a third identical round sends the same request again;
+    # once Cash-Flow has answered the larger set, a further identical round asks nothing
+    (again,) = [m for m in _round(store).messages if m.kind is MessageKind.REQUEST_RECHECK]
+    assert again == new
+    answer = _answer(new.ev_ids, more)
+    store.metrics[answer.metric_id] = answer
+    assert not [m for m in _round(store).messages if m.kind is MessageKind.REQUEST_RECHECK]
 
 
 def test_t_fra_30_a_withdrawn_finding_is_superseded_with_the_same_id() -> None:
