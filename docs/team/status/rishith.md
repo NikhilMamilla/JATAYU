@@ -656,3 +656,23 @@ Notes:
 - #300 screenshots re-checked for passwords. I opened all five PNGs and read them: no password text and no password field. The files hold image data only (no text chunks, nothing after the end marker), and they are byte-for-byte the files of the 21 Dec run.
 PLANNED, not built: hidden-text blocking (`CHK_SCAN_SIGNAL`), unread documents (`CHK_DOCUMENT_UNREAD`, decision 72), retry of an interrupted run to the end (with uploaded documents: UNCHECKED).
 Next: after #297 to #301 merge, one browser run on the demo machine, with the date recorded here.
+
+### Rishith, Mon 21 Dec 2026 22:10 IST (night block, `integration` `9a58856`)
+Merged since the evening block: #298, #299, #300, #301, #319, #320.
+| Item | PR or branch | Head | State |
+|---|---|---|---|
+| W3-RS-01 reader for parsed identity documents, not on the live path | #297 | `d5182c0` | IN_REVIEW. `check` red on the known flaky `test_sigterm_on_an_idle_worker_exits_0` only; the re-run is Nikhil's |
+| W3-RS-03 upload screen on the real upload API, T-UI-60 to T-UI-63 | `feat/rishith-upload-real-client`, PR to be opened | `2763ac0` | pushed, `check` not started |
+| W3-RS-03 slot fields: role, account type, holder, IFSC | none | none | PLANNED, blocked: the upload API has no field for them |
+| CASE-C001 memo sentence in `dev_services.py` | none | none | not started: waits for Nikhil's confirmed OK |
+| Browser check on the demo machine | none | none | script ready, not run: waits for #297 |
+
+What runs (browser run in store mode on synthetic files, `docs/demo/w3-upload-api/` on the upload branch):
+- WORKING: upload from the screen to the API, a file in several parts, a duplicate, a refused non-PDF, a protected PDF with a wrong and then the right password. The files and documents are in the store.
+- PLANNED: analysing an uploaded document. The real worker refused all four: the bank statement with E-ING-010 (nobody can record whose account it is), the Udyam, KYC and financial files with E-ING-004 (no parser wired). The screens say so.
+- STUB: the in-browser upload client, now only for tests and `VITE_UPLOAD_BACKEND=stub`.
+
+Needed from others:
+- Hansika, with a go from Nikhil: an optional `bank_slot` in the create-upload request, kept by the session and written to `document_slots`, and the live worker reading it. No contract or config change. Full text: request 9 in `docs/architecture/api/REQUESTS_TO_NIKHIL.md` on the upload branch.
+- Nikhil: the #297 re-run, and the OK for the CASE-C001 sentence.
+Next: when #297 and the upload PR are merged, `spikes/rishith/demo_machine_check.ps1` once on the demo machine, with the date recorded here.
