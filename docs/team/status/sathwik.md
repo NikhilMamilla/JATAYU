@@ -1051,3 +1051,50 @@ Honest percent:
 - row 3 100 %;
 - row 4 75 % (generator, reading and tests merged and green; report line and re-run left);
 - row 5: W2-SW-11 100 %, W3-SW-02 scope 100 % (K15 settled, #290), chaos code 0 % (Week 4).
+
+### Sathwik, Mon 21 Dec 2026 14:19 IST (Week 3 status block for Mon, update to the 13:50 block, posted in place of the 21:00 block)
+Posted at 14:19, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 13:50:
+- Row 4 (R-SW-10 and W3-SW-03): my remaining work is in #295 (IN_REVIEW, head `7035879`, CI `check` pass). It contains three things:
+  1. the run report's payer-name limitation line now says generator 0.7.0 is in, and that `INFLOW_CONCENTRATION` on A and C is a lower bound;
+  2. accuracy run 3, generator 0.7.0, seeds 1 to 20, in a new folder (`runs/2026-12-21-dev-seeds-gen-0.7.0/`); runs 1 and 2 are unchanged;
+  3. report section 8, the decision 68 measurement (below).
+- Run 3, measured: every score equals run 2.
+  - recall 40/60, precision 40/40, evidence recall 280/300, metrics in range 40/40;
+  - recalculation 320/320 exact, consistency 4/4;
+  - unexpected LOW findings (A / B / B-single / C) go from 20 / 0 / 60 / 20 to 80 / 0 / 60 / 80: three `POSSIBLE_SAME_PARTY` per seed on A and C, listed, not counted as false positives.
+- Decision 68, `INFLOW_CONCENTRATION` from the real Cash-Flow `plan`, seeds 1 to 20:
+  - on A and C, shipped is 0.3333 to 0.3334, below the true 0.4167 to 0.4168 on all 20 seeds;
+  - merging POSSIBLE links gives the true share, but one of its three links per seed joins two different buyers (the planted look-alike pair);
+  - so the shipped reading stays the default; `POL-CON-001` is PASS on A either way;
+  - B: all three readings are equal (0.2759 to 0.2761 PARTIAL).
+- Targeted tests on #295's branch (dev container): "132 passed" (`tests/benchmarks`, T-ICF including T-ICF-10, `tests/synthetic/test_buyer_payers.py`, `tests/cash_flow`).
+- The dev container is back: I started Docker Desktop.
+
+IN_REVIEW: #294 (this status file) and #295 (row 4 finish).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check, now on generator 0.7.0 (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic variant only);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4);
+- generator 0.8.0, seed variety (decision 67, Week 4, mine).
+
+Doing next:
+- After #295 merges: mark W2-SW-10 and W3-SW-03 DONE in `BOARD.md`.
+- Week 4: the chaos suite (K1 to K16; K15 is settled by decision 69), then generator 0.8.0 before any hold-out run.
+
+Blocked: nothing.
+
+Risk: none for row 4. It is due Tue 22 Dec 18:00 and is in review with a green `check`.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 95 % (all work in review in #295; DONE when merged);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % (Week 4).
