@@ -97,14 +97,6 @@ def test_k12_a_kill_before_commit_of_the_cam_writer_recovers_to_the_clean_run(
     harness.assert_recovers(after, clean[scenario], killed.output, policy_replay=False)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 43, decision 74): after a kill before the CAM Writer commits, Policy "
-        "has written both passes and the replay logs one POLICY_RESULTS_REPLACED per rule for rows "
-        "that did not change. Fixed Thu 24 Dec 2026; this flips to a pass then."
-    ),
-)
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
 def test_k12_a_policy_replay_logs_no_replacement_for_identical_rows(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]

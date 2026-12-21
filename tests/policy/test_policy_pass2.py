@@ -248,9 +248,9 @@ def test_t_pag_14_changed_proposal_replaces_one_row_per_rule_and_audits_it(
     assert len(stored) == 15  # still one row per rule
     assert stored["POL-AMT-001"] == ("PASS", "300000000")  # the latest pass 2 wins
     assert second.findings == ()  # nothing failed this time
-    # NOTE: the store audits every re-written policy row, identical or not (it does not compare
-    # content, contrary to its docstring; flagged to Nikhil), so all three rules are logged.
-    assert sorted(_events(conn, "POLICY_RESULTS_REPLACED")) == sorted(PASS2_RULES)
+    # Hardening 43: the store compares content, so only the row that differs is replaced and
+    # logged; the other two pass-2 rows came out identical and write nothing.
+    assert _events(conn, "POLICY_RESULTS_REPLACED") == ["POL-AMT-001"]
     # CaseReader.findings() hides SUPERSEDED findings (W2-NK-02), so the stale row is read from the
     # raw listing, the way the store's own tests do
     raw = findings_repo.list_findings(conn, inp.case_id, inp.run_no)

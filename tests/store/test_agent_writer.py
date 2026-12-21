@@ -300,6 +300,44 @@ def test_write_policy_results_rewrite_replaces_and_audits(
     assert audit_chain.verify_chain(conn) is None
 
 
+def test_write_policy_results_identical_rewrite_writes_and_logs_nothing(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Hardening 43: rows equal to the stored ones are a replay, not a replacement."""
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    rows = (_policy_result("RULE-1", outcome="PASS"), _policy_result("RULE-2", outcome="FAIL"))
+    writer.write_policy_results(rows)
+    before = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    chain_end = conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
+
+    writer.write_policy_results(rows)
+
+    assert before == []
+    assert audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED) == []
+    assert conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0] == chain_end
+    stored = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert stored == {"RULE-1": "PASS", "RULE-2": "FAIL"}
+
+
+def test_write_policy_results_mixed_rewrite_replaces_and_logs_only_the_changed_rule(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1"), _policy_result("RULE-2")))
+
+    writer.write_policy_results(
+        (_policy_result("RULE-1"), _policy_result("RULE-2", outcome="FAIL"))
+    )
+
+    events = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    assert [(e["subject_ref"], e["error_code"]) for e in events] == [("RULE-2", "PASS")]
+    stored = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert stored == {"RULE-1": "PASS", "RULE-2": "FAIL"}
+    assert audit_chain.verify_chain(conn) is None
+
+
 def test_write_policy_results_rewrite_leaves_other_rules_untouched(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:

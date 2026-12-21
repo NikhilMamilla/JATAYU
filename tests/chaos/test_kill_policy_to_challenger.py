@@ -73,16 +73,6 @@ def test_the_clean_baseline_with_the_bundle(clean: dict[str, harness.Snapshot]) 
     assert {c.policy_replaced_events for c in clean.values()} == {0}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 43, decision 74): write_policy_results deletes and re-inserts its rows and audits one "
-        "POLICY_RESULTS_REPLACED per existing rule even when the payload is identical, so a replay "
-        "of Policy pass 1 after a kill at K6, K7 or K8 logs one event per rule (15 on scenario C) "
-        "for rows that did not change. Other writes skip an identical rewrite. Reported, not "
-        "accepted: Nikhil fixes it on Thu 24 Dec 2026 and this flips to a pass when the Policy write skips identical rows."
-    ),
-)
 @pytest.mark.parametrize("point", ["K6_structuring", "K7_policy_pass2", "K8_challenger"])
 def test_a_policy_replay_logs_no_replacement_for_identical_rows(
     point: str, tmp_path: Path, clean: dict[str, harness.Snapshot]

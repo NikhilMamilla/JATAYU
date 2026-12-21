@@ -288,16 +288,20 @@ class StoreAgentWriter:
             return
         with db.transaction(self._conn):
             now = self._clock.now()
-            incoming = {result.rule_id for result in results}
-            if any(
-                existing.rule_id in incoming
+            # Hardening 43: a row equal to the stored one is a replay; write and log only the rest.
+            stored = {
+                existing.rule_id: existing.model_dump_json()
                 for existing in policy_results.list_policy_results(
                     self._conn, self._case_id, self._run_no
                 )
-            ):
+            }
+            changed = tuple(r for r in results if stored.get(r.rule_id) != r.model_dump_json())
+            if not changed:
+                return
+            if any(r.rule_id in stored for r in changed):
                 self._guard_replace("policy result replace")
             replaced = policy_results.replace_policy_results(
-                self._conn, self._case_id, self._run_no, results, at=now
+                self._conn, self._case_id, self._run_no, changed, at=now
             )
             for rule_id, old_outcome in replaced:
                 audit_chain.append_event(
