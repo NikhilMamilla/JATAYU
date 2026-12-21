@@ -1249,3 +1249,39 @@ Risk: none for Week 3. Week 4 risk: generator 0.8.0 must merge before any hold-o
 Honest percent:
 - rows 1 to 4: 100 % (merged);
 - row 5: W2-SW-11 100 %; W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 100 % (merged).
+
+### Sathwik, Mon 21 Dec 2026 23:43 IST (update after the late merges)
+Written from `origin/integration` `2d597f5`. Since the 21:51 block, Nikhil merged #332, #333, #334, #343 and #348 (mine) and #344, #346 and #352 (his).
+
+Done (merged) since 21:51:
+- #343: W2-SW-07 DONE on the board. Acceptance (1) is met by T-FRA-21, which passes on `integration`.
+- #348: accuracy run 4 on `integration` `46dd886` (generator 0.7.0, development seeds 1 to 20; no hold-out seed). Recall 40/60, precision 40/40, evidence recall 280/300, metrics in range 40/40, recalculation 320/320 exact, consistency 4/4. Every score equals run 3.
+- #332, #333, #334: on `integration` byte-identical to my PR heads (checked).
+
+Reviews posted (comments, no approvals):
+- #344 (K11 to K13): the must list was met except the metric evidence field. K13 is expected behaviour, not a gap. I asked for a K11 kill at Cash-Flow's last write on B and for zero `RUN_FAILED`.
+- #346 (K14 to K16), after its merge: K14 and K15 met. K16 fails closed, which is acceptable, but the missing retry is a gap, now hardening row 45 (#352, PLANNED, a known limit, not before G4; I do not build it). The three #344 fixes were not in #346; Nikhil's follow-up PR carries them, and I review it when it opens (not open at 23:43).
+
+IN_REVIEW (mine): this status file.
+
+Opened on my behalf by Nikhil, merged: #306, #313, #321, #344, #346 (chaos K1 to K16). The follow-up PR with the #344 fixes: not open yet.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on `integration` (generator 0.7.0, synthetic development seeds);
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- recovery from a kill at the re-check node, scenario B (K10, since #326);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- A6 in the chaos suite (amounts and the recovery worker's logs searched for document text): folded into the final whole-suite chaos PR before G4, tests first.
+- Chaos note wording: A3 after hardening 42 (Wed 23 Dec), the Policy replay wording after hardening 43 (Thu 24 Dec), and the K13 and K16 job-status lines with A3. Hardening 42 and 43 are Nikhil's; I review them.
+- Hardening 45 (retry a retryable agent error): a known limit, not scheduled before G4; not mine to build.
+- Generator 0.8.0 (decision 67): Week 4, when Nikhil selects it. Not started.
+
+Blocked: nothing of mine.
+
+Risk: none for Week 3.
+
+Honest percent:
+- rows 1 to 4: 100 % (merged);
+- row 5: W2-SW-11 100 % (run 4 merged); W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K16 merged, the #344 fix-ups and A6 PLANNED); hardening 44 100 % (merged).
