@@ -122,6 +122,8 @@ def test_k16_a_write_lock_fails_the_run_closed_without_a_partial_row(
     assert after.audit_actions.count("RUN_FAILED") == 1
     assert "RUN_COMPLETED" not in after.audit_actions
     assert after.chain_break is None
+    found = harness.document_text_in(killed.output, after.narrations, after.amounts)
+    assert not found, f"{len(found)} document strings in the logs"  # A6
     assert after.table_counts[table] == rows_before
     stored = _rows(killed.database, f"SELECT payload_json FROM {table}")
     assert len(stored) == rows_before
