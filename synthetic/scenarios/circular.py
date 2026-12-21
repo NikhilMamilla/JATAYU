@@ -38,6 +38,7 @@ from synthetic.generator.documents import (
 )
 from synthetic.generator.ids import gstin_hash
 from synthetic.generator.party import Party, make_party
+from synthetic.generator.payers import SCHEDULE_B, credit_buyers, payers_for
 from synthetic.generator.periods import fy_period, quarter_period
 from synthetic.labels import CycleEdge, ExpectedFinding, PlantedDefect, ScenarioLabel
 from synthetic.labels.schema import ExpectedOutcome
@@ -163,7 +164,9 @@ def build_scenario_b(
     party_b = make_party(rng, SCENARIO_ID, "B")
     party_c = make_party(rng, SCENARIO_ID, "C")
 
-    a_txns = monthly_clean_txns(rng, party_a.key, PERIOD_START, 3, 8_000_000)
+    a_txns = monthly_clean_txns(
+        rng, party_a.key, PERIOD_START, 3, 8_000_000, payers_for(SCHEDULE_B)
+    )
     a_txns.append(_cycle_leg(_LEG_1_DATE, "DR", party_b, "LEG1"))
     a_txns.append(_cycle_leg(_LEG_3_DATE, "CR", party_c, "LEG3"))
     stmt_a = build_bank_statement(
@@ -283,7 +286,7 @@ def build_scenario_b(
                 code="GST_BANK_MISMATCH",
                 min_severity="HIGH",
                 ev_ids=(
-                    *gst.model.field_ev_ids.values(),
+                    *gst.field_ev_ids.values(),
                     *(t.ev_id for t in stmt_a.statement.transactions if t.direction == "CR"),
                 ),
             ),
@@ -316,6 +319,7 @@ def build_scenario_b(
         expected_findings=expected_findings,
         expected_absent_codes=("HIDDEN_TEXT",),
         expected_outcome=expected_outcome,
+        credit_buyers=credit_buyers(stmt_a.statement.transactions, SCHEDULE_B),
         notes=(
             "include_related_statements="
             f"{include_related_statements}; see CCR-003-004-decisions.md item 1."

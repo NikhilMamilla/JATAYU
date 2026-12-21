@@ -42,6 +42,7 @@ NOT_SCORED: Final = {
     "planted_defects": "the generator's own description; expected_findings is what is scored",
     "expected_outcome": "listed next to the case's final status in the report, not scored",
     "notes": "free text",
+    "credit_buyers": "the true buyer of each sales credit (generator 0.7.0), used for the INFLOW lower-bound note, not a finding",
 }
 OPEN_LOW: Final = Decimal("-Infinity")
 OPEN_HIGH: Final = Decimal("Infinity")

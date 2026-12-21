@@ -111,13 +111,22 @@ def test_t_cam_120_scenario_a_every_claim_is_grounded_and_figures_are_code_forma
             assert claim.ev_ids and all(inp.resolves(ev) for ev in claim.ev_ids)
 
 
-def test_t_cam_121_a_and_c_say_no_fraud_signals_and_state_the_check_that_could_not_run(
+def test_t_cam_121_a_and_c_state_the_three_low_possible_links_and_the_check_that_could_not_run(
     runs: dict[str, ClaimInputs],
 ) -> None:
+    # Generator 0.7.0: three LOW POSSIBLE_SAME_PARTY findings on A and on C (T-FRA-23), so the memo
+    # no longer says "no fraud signals"; each link is stated with its two credits as evidence.
     for name in ("A", "C"):
-        claims = build_claims(runs[name])
-        assert len(_by_code(claims, "CLAIM_NO_FRAUD_SIGNALS")) == 1
-        assert not _by_code(claims, "CLAIM_FRAUD_FLAG")
+        inp = runs[name]
+        claims = build_claims(inp)
+        assert not _by_code(claims, "CLAIM_NO_FRAUD_SIGNALS")
+        flags = _by_code(claims, "CLAIM_FRAUD_FLAG")
+        assert sorted(_values(c)["CODE"] for c in flags) == ["POSSIBLE_SAME_PARTY"] * 3
+        links = sorted(
+            tuple(sorted(f.ev_ids)) for f in inp.findings if f.code == "POSSIBLE_SAME_PARTY"
+        )
+        assert sorted(c.ev_ids for c in flags) == links
+        assert all(_values(c)["TXN_COUNT"] == "2" for c in flags)
         missing = {_values(c)["WHAT"] for c in _by_code(claims, "CLAIM_MISSING_EVIDENCE")}
         assert "MULTIHOP_NOT_ASSESSABLE" in missing  # a limit of the checks, stated
 

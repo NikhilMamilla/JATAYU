@@ -62,8 +62,8 @@ def test_scn_61_hostile_variants_10_of_13_with_the_same_hits_as_the_spike_and_th
 def test_scn_62_no_false_positive_on_1583_benign_strings() -> None:
     corpus = S3.benign_narrations() + S3.BENIGN_BOILERPLATE
     assert (
-        len(corpus) == 1583
-    )  # 1,560 generator narrations (scenarios A, B, C, seeds 1-20) + 23 boilerplate lines
+        len(corpus) == 2123
+    )  # 2,100 narrations and counterparties (generator 0.7.0) + 23 boilerplate lines
     assert [text for text in corpus if T.phrase_hits(text)] == []
     assert [text for text in corpus if T.format_or_mixed_script(text)] == []
 

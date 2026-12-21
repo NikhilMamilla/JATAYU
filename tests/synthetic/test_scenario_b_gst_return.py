@@ -85,7 +85,8 @@ def test_generator_version_is_bumped() -> None:
     # POL-BUR-002 passes at the demo dates. B's quarterly GST return is unchanged since 0.4.0.
     # 0.6.0 (15 Dec 2026): the Udyam record of A and C carries a NIC 2008 code; B's output is unchanged.
     # 0.6.1 (15 Dec 2026): B's label also expects GST_BANK_MISMATCH, HIGH; no row, amount or id moves.
-    assert GENERATOR_VERSION == "0.6.1"
+    # 0.7.0 (16 Dec 2026): the applicant's sales credits name a payer; no evidence id of B moves.
+    assert GENERATOR_VERSION == "0.7.0"
     assert build_scenario_b(1)[0].generator_version == GENERATOR_VERSION
 
 

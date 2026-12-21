@@ -185,17 +185,33 @@ def test_t_fra_22_b_single_is_not_assessable_never_clean(conn: sqlite3.Connectio
 
 
 @pytest.mark.parametrize("builder", [build_scenario_a, build_scenario_c], ids=["A", "C"])
-def test_t_fra_23_a_and_c_raise_only_the_single_account_limitation(
+def test_t_fra_23_a_and_c_raise_the_single_account_limitation_and_three_low_possible_links(
     conn: sqlite3.Connection, builder: Any
 ) -> None:
-    # One applicant statement; GST within tolerance (ratio 1.0169: 169 bp); no round-trip pair
-    bundle, _ = builder(1)
+    # One applicant statement; GST within tolerance (ratio 1.0169: 169 bp); no round-trip pair.
+    # Generator 0.7.0 writes buyer names with planted variants (C uses A's schedule). The Fraud path
+    # reports each near-spelling pair it does not merge as one LOW POSSIBLE_SAME_PARTY finding
+    # citing the two credits: two pairs are spellings of one buyer (QUILLON truncated, ZORVEX
+    # reordered against a typo) and one is the planted look-alike pair of two different buyers
+    # (VELDORA TEXTILES and VELDORA TEXTURES). LOW: no checklist rule raises an objection on it.
+    bundle, label = builder(1)
     out = agent.plan(
         agent.CaseInputs(tuple(bundle.bank_statements), tuple(bundle.gst_returns), frozenset()),
         bundle.case_id,
         1,
     )
-    assert [f.code for f in out.findings] == ["MULTIHOP_NOT_ASSESSABLE"]
+    codes = [f.code for f in out.findings]
+    assert sorted(codes) == ["MULTIHOP_NOT_ASSESSABLE"] + ["POSSIBLE_SAME_PARTY"] * 3
+    txn_ev_ids = {t.ev_id for s in bundle.bank_statements for t in s.transactions}
+    buyer_of = {b.ev_id: b.buyer_id for b in label.credit_buyers}
+    same_buyer = 0
+    for f in (f for f in out.findings if f.code == "POSSIBLE_SAME_PARTY"):
+        assert f.severity == Severity.LOW
+        assert f.basis == FactBasis.RISK_INDICATOR
+        assert len(f.ev_ids) == 2 and set(f.ev_ids) <= txn_ev_ids  # traced to the two credits
+        left, right = (buyer_of[e] for e in f.ev_ids)
+        same_buyer += left == right
+    assert same_buyer == 2  # the third link is the look-alike pair, reported, never merged
     assert out.messages == () and out.withdrawn == ()
     assert out.missing == ("MULTIHOP_NOT_ASSESSABLE",)
 

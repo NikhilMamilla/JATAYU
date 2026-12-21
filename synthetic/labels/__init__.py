@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from synthetic.labels.schema import (
+    CreditBuyer,
     CycleEdge,
     ExpectedFinding,
     ExpectedMetricRange,
@@ -11,6 +12,7 @@ from synthetic.labels.schema import (
 )
 
 __all__ = [
+    "CreditBuyer",
     "CycleEdge",
     "ExpectedFinding",
     "ExpectedMetricRange",

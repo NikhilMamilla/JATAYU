@@ -26,6 +26,7 @@ from synthetic.generator.documents import (
 )
 from synthetic.generator.ids import gstin_hash
 from synthetic.generator.party import make_party
+from synthetic.generator.payers import SCHEDULE_A, credit_buyers, payers_for
 from synthetic.generator.periods import fy_period
 from synthetic.labels import ExpectedMetricRange, ScenarioLabel
 
@@ -53,7 +54,9 @@ def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
     period_start = date(2025, 4, 1)
     period_end = date(2026, 3, 31)
 
-    planned_txns = monthly_clean_txns(rng, party.key, period_start, 12, MONTHLY_SALES_PAISE)
+    planned_txns = monthly_clean_txns(
+        rng, party.key, period_start, 12, MONTHLY_SALES_PAISE, payers_for(SCHEDULE_A)
+    )
     stmt_bundle = build_bank_statement(
         scenario_id=SCENARIO_ID,
         seed=seed,
@@ -170,6 +173,7 @@ def build_scenario_a(seed: int) -> tuple[CaseBundle, ScenarioLabel]:
             ExpectedMetricRange(code="DSCR", min_ratio="3.3000", max_ratio="3.4000"),
         ),
         expected_outcome="ELIGIBLE",
+        credit_buyers=credit_buyers(stmt_bundle.statement.transactions, SCHEDULE_A),
         notes=(
             "Clean baseline: bank/GST reconcile within recon.tolerance_bp (1000 bp); plain DSCR "
             "3.3333 (excluding the proposed loan); DSCR_PROFORMA 1.4315 at the loan's 12 % "
