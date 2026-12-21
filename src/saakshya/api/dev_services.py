@@ -802,7 +802,7 @@ def _case_c(now: datetime) -> _Case:
             [
                 (
                     "Document integrity",
-                    "Hidden text was found in an uploaded document and was ignored.",
+                    "DEV ONLY: this demo case contains a hand-written hidden-text example; no detection ran on it.",
                     [ev_scan],
                 ),
                 ("Cash flow", "Monthly credits are stable over 12 months (synthetic).", [ev_bank]),

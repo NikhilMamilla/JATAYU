@@ -39,6 +39,12 @@ def test_t_api_137_case_c_says_dev_only_on_screen_and_the_other_demo_cases_do_no
     (finding,) = packet["findings"]
     assert finding["text"].startswith(label)
     assert label in packet["cam"]["limitations"]
+    memo = [sentence["text"] for sentence in packet["cam"]["sentences"]]
+    assert (
+        "DEV ONLY: this demo case contains a hand-written hidden-text example; no detection ran on it."
+        in memo
+    )
+    assert not any("was found" in text for text in memo)  # the memo claims no detection either
     for case_id in ("CASE-A001", "CASE-B001"):
         assert "DEV ONLY" not in h.client.get(f"{CASES}/{case_id}/review", headers=headers).text
 
