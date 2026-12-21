@@ -1,7 +1,7 @@
 # CCR-008: an overridable objection for scanner findings at MEDIUM or above
 Requested by: Nikhil   Date: Mon 21 Dec 2026   Needed by: Wed 23 Dec 2026 (implementation by Hansika and Saket)
 
-Status: PROPOSED (this document). Nothing under `contracts/` is changed by it. CCR-007 (`POL-FRD-001` into `RULE_CODES`) keeps its number.
+Status: **APPROVED 21 Dec 2026 (Nikhil, merged via #288).** The addendum below (scan failure or incomplete scan) is PROPOSED in the PR that adds it. Nothing under `contracts/` is changed by this file. CCR-007 (`POL-FRD-001` into `RULE_CODES`) has its own file, `CCR-007_pol_frd_001_rule_codes.md`.
 
 Source: hardening item 39 (`docs/architecture/HARDENING_LIST.md`), approved Mon 21 Dec 2026 (DECISIONS_LOG entry 62).
 
@@ -66,5 +66,29 @@ Severity mapping (what the scanner emits today):
 - Sathwik: the accuracy report does not score objections; no change.
 - DEMO_SCRIPT and deck: case C wording, and the DEV ONLY label of the demo objection (hardening item 40).
 
+## Addendum (Mon 21 Dec 2026): a failed or incomplete scan raises the same overridable objection
+Closes hardening item 38(b). Item 38(a) (Intake adds the scan issue to `missing`) stays with Hansika and is not part of this CCR.
+
+**Problem.** A scan that crashes, reports `incomplete`, or drops signals past the row limit becomes an `EXTRACTION_FAILED` ingestion issue (`ingestion/service.py:297-312`). Intake turns it into a HIGH finding with basis MISSING (`agents/intake/agent.py:142`). Nothing reads that finding at the gate: `CHK_AGENT_INCONCLUSIVE` reads only INCONCLUSIVE mandatory metrics (`agents/challenger/checklist.py:190-204`), not an agent's status or a finding. So a case whose scan did not finish can be approved with no objection.
+
+**Ruling (item 38(b), decided as an overridable objection, not a HARD rule).**
+| Item | Proposal |
+|---|---|
+| Code | the same `CHK_SCAN_SIGNAL`; no second code, no new finding code |
+| Also fires on | each OPEN Intake `EXTRACTION_FAILED` finding whose `stage` is the scan (a failed or incomplete scan, or signals dropped past the row limit) |
+| Does not fire on | an `EXTRACTION_FAILED` finding of another stage (a document that failed to parse is still the item 1 gap, not decided here); a finding that is not OPEN |
+| Class | OVERRIDABLE, origin RULE, severity = the finding's (HIGH) |
+| Evidence | the finding's own evidence ids |
+| Id | deterministic from (case, run, code, finding id), as above |
+| Text | fixed sentence, no document text: "A document scan did not finish; an officer must review the document before approval." |
+
+**No new HARD rule.** `CHK_AGENT_INCONCLUSIVE` and every policy rule are unchanged. The officer reads the document, answers the objection in writing, and APPROVE then needs `reason_text` (E-DEC-002, then E-DEC-007). REJECT and SEND_BACK are never blocked.
+
+**Tests (written first, added to the list above).** A scan that crashes, a scan reporting `incomplete`, and signals dropped past the row limit each raise exactly one `CHK_SCAN_SIGNAL` and APPROVE is refused E-DEC-002; a clean, complete scan raises none; an `EXTRACTION_FAILED` finding of another stage raises none; replay writes nothing new; a model item carrying the code is refused (T-CHL-46).
+
+**Not decided here.** Whether a document that failed to parse (not a scan failure) also raises an objection. The registry and snapshot tests change once, with the first CCR-008 code.
+
 ## Nikhil's decision (accepted / changed / rejected) and date
 Ruling recorded Mon 21 Dec 2026 (DECISIONS_LOG entry 62): an OVERRIDABLE objection for scanner findings at MEDIUM or above. The contract change itself is accepted when this CCR is merged; implementation by Wed 23 Dec 2026, otherwise the deck says hidden-text blocking is PLANNED.
+
+**Decision recorded:** APPROVED, Nikhil, 21 Dec 2026, merged via #288 (the main text). The addendum above is approved when this PR is merged.
