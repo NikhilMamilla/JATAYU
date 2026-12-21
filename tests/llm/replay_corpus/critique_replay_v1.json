@@ -1,0 +1,87 @@
+{
+  "entries": [
+    {
+      "key": "5afd3dcdbcbacf97dea4ce1b748e614d8ea28f1334acbd0d3b6d6480b3d46f64",
+      "objection_ids": [
+        "OBJ-04e5163cc524d5c9"
+      ],
+      "response": {
+        "model_digest": "sha256:abababababababababababababababababababababababababababababababab",
+        "parsed_json": {
+          "items": [
+            {
+              "code": "LLM_ADVISORY",
+              "ev_ids": [
+                "ev:26140E:F:p001:r003"
+              ],
+              "severity": "MEDIUM",
+              "text": "The cited records look thin for the claim made."
+            }
+          ]
+        },
+        "prompt_hash": "bd374e7fa8c799ec7efbefe17e65646076edeb592299410762ce71aa65762a02",
+        "schema_version": "0.1.0",
+        "text": null,
+        "tokens_in": 10,
+        "tokens_out": 10
+      },
+      "scenario": "A_clean"
+    },
+    {
+      "key": "c041eb79fb5fb2f14da34907d29233a66e914b5d1f398c547f5cfbc5194c3c50",
+      "objection_ids": [
+        "OBJ-0c9df5be3b5ff62f",
+        "OBJ-fee743695338b46f"
+      ],
+      "response": {
+        "model_digest": "sha256:abababababababababababababababababababababababababababababababab",
+        "parsed_json": {
+          "items": [
+            {
+              "code": "LLM_ADVISORY",
+              "ev_ids": [
+                "ev:10C9FD:F:p001:r003"
+              ],
+              "severity": "MEDIUM",
+              "text": "The cited records look thin for the claim made."
+            },
+            {
+              "code": "LLM_ADVISORY",
+              "ev_ids": [
+                "ev:10C9FD:F:p001:r004"
+              ],
+              "severity": "LOW",
+              "text": "The cited records look thin for the claim made."
+            }
+          ]
+        },
+        "prompt_hash": "3d1be83ad7fa095f9951bf3cbdd5e57cbc1d99e8f65be83d23d6fc84df81dff1",
+        "schema_version": "0.1.0",
+        "text": null,
+        "tokens_in": 10,
+        "tokens_out": 10
+      },
+      "scenario": "B_circular"
+    },
+    {
+      "key": "2adf62ff9a13d6b26d4de4a9f48009af1629bca3b3cfce0284d3cbc105c2729b",
+      "objection_ids": [],
+      "response": {
+        "model_digest": "sha256:abababababababababababababababababababababababababababababababab",
+        "parsed_json": {
+          "items": []
+        },
+        "prompt_hash": "c499250cdb786572a06ba5bfab2830cdb8a362433ed3fed39e9469eb7da6d653",
+        "schema_version": "0.1.0",
+        "text": null,
+        "tokens_in": 10,
+        "tokens_out": 10
+      },
+      "scenario": "C_hidden_instruction"
+    }
+  ],
+  "format": 1,
+  "model_digest": "sha256:abababababababababababababababababababababababababababababababab",
+  "prompt": "challenger_critique.v1",
+  "source": "scripted answers (synthetic); no model was called and no network was used"
+}
