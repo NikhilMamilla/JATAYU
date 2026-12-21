@@ -132,13 +132,14 @@ def _profile(
     )
 
 
-Stage = Literal["TEXT", "TABLE", "OCR"]
+Stage = Literal["TEXT", "TABLE", "OCR", "SCAN"]
 
 
 def _extraction_failed(
     document: Document, code: str, stage: Stage, ev_ids: tuple[str, ...] = ()
 ) -> IngestionIssue:
-    """`stage` is where the extraction failed: TEXT (the whole document) or TABLE (one row or value)."""
+    """`stage` is where the extraction failed: TEXT (the whole document), TABLE (one row or value), OCR, or SCAN (the
+    hidden-text and tamper scan: it failed, did not finish, or dropped signals; CCR-008 keys on this stage)."""
     return IngestionIssue(
         doc_id=document.doc_id,
         code="EXTRACTION_FAILED",
@@ -304,11 +305,11 @@ class IngestionService:
         `EXTRACTION_FAILED` issue for Intake, with a catalogue code and no document text."""
         outcome = self._runner(SCAN_TASK, data, limits=self._limits, result_model=ScanReport)
         if outcome.result is None:
-            return (), (_extraction_failed(document, outcome.error_code or CRASH_CODE, "TEXT"),)
+            return (), (_extraction_failed(document, outcome.error_code or CRASH_CODE, "SCAN"),)
         report: ScanReport = outcome.result
         converted = to_scan_signals(report, document.doc_id, document.sha256)
         if report.incomplete or converted.dropped:
-            return converted.signals, (_extraction_failed(document, SCAN_INCOMPLETE_CODE, "TEXT"),)
+            return converted.signals, (_extraction_failed(document, SCAN_INCOMPLETE_CODE, "SCAN"),)
         return converted.signals, ()
 
     @staticmethod
