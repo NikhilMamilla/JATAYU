@@ -2,8 +2,8 @@
 (W3, R-HK-13, decided Tue 15 Dec 2026: Option A with four conditions).
 
 The officer states the holder's role, the account type, the holder and the bank (IFSC) at upload; the PDF does not
-say them. The INTERIM `account_no_hash` is never a secret and never an identity, and two different accounts that
-print the same last four digits must never be merged."""
+say them. The INTERIM `account_no_hash` is never a secret and never an identity, and accounts that differ in case, bank, holder or last four
+digits get different hashes (accounts that share all five are one account to it)."""
 
 from __future__ import annotations
 
@@ -112,9 +112,11 @@ def test_slt_06_the_interim_hash_is_a_lowercase_sha256_and_is_named_interim() ->
     assert "INTERIM" in doc and "never a secret" in doc and "never an identity" in doc
 
 
-def test_slt_07_the_same_last_four_digits_never_merge_two_accounts() -> None:
+def test_slt_07_the_same_last_four_digits_do_not_merge_accounts_that_differ_in_bank_or_holder() -> (
+    None
+):
     """Condition 4: bank and holder are in the hash input, so accounts that print the same last four digits
-    get different hashes unless bank, holder and case are all the same."""
+    get different hashes unless bank, holder and case are all the same (then it is one account to the hash)."""
     base = interim_account_hash(CASE, IFSC, "ACME TRADERS", "XXXXXXXX1234")
     assert (
         interim_account_hash(CASE, "SYNB0000002", "ACME TRADERS", "XXXXXXXX1234") != base
@@ -324,3 +326,33 @@ def test_slt_16_the_slot_source_keeps_the_interim_hash_out_of_secrets_and_logs()
     source = Path("src/saakshya/ingestion/slots.py").read_text(encoding="utf-8")
     assert "import logging" not in source and "print(" not in source
     assert "\\d" not in source  # ASCII digits only
+
+
+# -- the INTERIM hash must go when the HMAC scheme lands (R-HK-13 condition 3) ---------------------------------
+def _files_using_hmac(root: Path) -> list[str]:
+    """Source files under `root` that build an HMAC (`hmac.new`, `hmac.digest`, `hmac.HMAC`): the scheme of decision
+    38. `hmac.compare_digest` (a constant-time compare, used by `validate/hashing.py`) is not a scheme."""
+    pattern = re.compile(r"\bhmac\.(new|digest|HMAC)\(|from hmac import[^\n]*\b(new|digest|HMAC)\b")
+    return sorted(
+        str(f) for f in root.rglob("*.py") if pattern.search(f.read_text(encoding="utf-8"))
+    )
+
+
+def test_slt_17_the_build_fails_if_an_hmac_scheme_lands_while_the_interim_hash_is_still_in_use() -> (
+    None
+):
+    """Condition 3: when ingestion starts using `hmac`, `INTERIM_ACCOUNT_HASH` and `interim_account_hash` must be
+    removed in the same change. Until then this finds no HMAC use; the day it does, this test fails."""
+    ingestion = Path(slots.__file__).parent
+    assert slots.INTERIM_ACCOUNT_HASH is True
+    assert _files_using_hmac(ingestion) == [], (
+        "an HMAC scheme now exists: remove interim_account_hash and INTERIM_ACCOUNT_HASH (R-HK-13, condition 3)"
+    )
+
+
+def test_slt_18_the_hmac_finder_sees_a_scheme_and_ignores_a_compare(tmp_path: Path) -> None:
+    """The check above is not vacuous: it reports files that build an HMAC and ignores `compare_digest`."""
+    (tmp_path / "a.py").write_text("import hmac\nhmac.new(key, msg, 'sha256')\n", encoding="utf-8")
+    (tmp_path / "b.py").write_text("from hmac import digest\n", encoding="utf-8")
+    (tmp_path / "c.py").write_text("import hmac\nhmac.compare_digest(a, b)\n", encoding="utf-8")
+    assert [Path(f).name for f in _files_using_hmac(tmp_path)] == ["a.py", "b.py"]

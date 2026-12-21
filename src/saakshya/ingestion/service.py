@@ -279,8 +279,8 @@ class IngestionService:
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
             return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
-        # Two different accounts are never merged: the same account hash with another holder key or account type
-        # is a conflict. The first document (by id) stays; the second is refused and nothing is written for it.
+        # Accounts that share case, bank, holder, type and last four digits are one account to the hash. The same
+        # hash with another holder key or account type is a conflict. The first document (by id) stays; the second is refused and nothing is written for it.
         fingerprint = (context.account_holder_key, context.account_type)
         known = accounts.get(context.account_no_hash)
         if known is not None and known != fingerprint:

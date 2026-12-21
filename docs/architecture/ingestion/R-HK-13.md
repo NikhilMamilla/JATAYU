@@ -2,8 +2,7 @@
 
 Owner: Hansika. Written for Nikhil's ruling, Thu 17 Dec 2026.
 
-**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: decided, not built (migration 0007
-starts after the two wiring PRs merge). The API field and the dropdowns are Rishith's, from Mon 21 Dec, after 0007 lands.
+**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: built in PR #270 (migration 0007), IN_REVIEW, not merged. The API field and the dropdowns are Rishith's, from Mon 21 Dec, after 0007 lands.
 
 ## The gap
 
@@ -48,13 +47,16 @@ where it is built and where it is stored:
    rely on it staying hidden, and nothing may use it to decide that two people are the same person.
 3. It is replaced, not migrated around, when the HMAC scheme exists; a test fails the build if the HMAC scheme lands and
    the interim function is still called.
-4. **Two different accounts must never be merged.** A masked account shows only its last four digits, so two accounts in
-   one case that both end 1234 would otherwise get one hash. The bank identifier and the holder key are therefore part of
-   the hash input. And if two documents in one case still give the same hash with a different holder key or a different
-   account type, the second is refused, failing closed with `E-ING-012` (`ingest.account_conflict`, 422, not
-   retryable; added by contract change request R-HK-14, Nikhil's side), and an `EXTRACTION_FAILED` issue; it is never
-   merged and nothing is written for it. `E-ING-009` is not used: it means one document contradicts itself, and the
-   officer would see the wrong message for a collision between two documents. (`E-ING-011` is already taken, by
+4. **What the hash can and cannot tell apart.** A masked account shows only its last four digits, so the bank
+   identifier and the holder key are part of the hash input, with the case id: two accounts that differ in any of
+   case, bank, holder key or last four digits get different hashes. Two accounts that share the case, the bank, the
+   holder key, the account type and the last four digits are **one account** to this hash; it cannot tell them apart and
+   does not try (the last-four collision is a documented limit, not a guarantee). If two documents in one case give
+   the same hash with a different holder key or a different account type, the second is refused, failing closed with
+   `E-ING-012` (`ingest.account_conflict`, 422, not retryable; added by contract change request R-HK-14, Nikhil's side),
+   and an `EXTRACTION_FAILED` issue; nothing is written for it. With the same holder key and type the second document is
+   taken as another statement of the same account. `E-ING-009` is not used: it means one document contradicts itself,
+   and the officer would see the wrong message for a collision between two documents. (`E-ING-011` is already taken, by
    `ingest.unreadable_text`.) The code's detail text comes from a fixed word set: no account digits and no holder name,
    only the kind of conflict ("same account, different holder", "same account, different type").
 

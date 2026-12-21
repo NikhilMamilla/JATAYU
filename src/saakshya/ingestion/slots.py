@@ -13,9 +13,12 @@ key and the masked account number the statement prints. Four conditions, from th
    nothing may rely on it staying hidden, and nothing may use it to decide that two people are the same person.
 3. It is replaced when the HMAC scheme exists. `INTERIM_ACCOUNT_HASH` is the one switch: the day the scheme lands,
    this function and that constant are removed together.
-4. Two different accounts are never merged. A masked account shows only its last four digits, so the bank and the
-   holder are part of the input; and `IngestionService` refuses a second document in a case that gives the same
-   hash with a different holder key or account type (`E-ING-012`).
+4. What the hash can and cannot tell apart. The case, the bank, the holder key and the last four digits are in the
+   input, so accounts that differ in any of them get different hashes. Two accounts that share the case, the bank,
+   the holder key, the account type and the last four digits are ONE account to this hash: a masked number cannot
+   tell them apart and this scheme does not try. `IngestionService` refuses a second document in a case that gives
+   the same hash with a different holder key or account type (`E-ING-012`); with the same holder key and type the
+   second document is taken as another statement of the same account.
 
 No logging, no document text, ASCII only (`[0-9]`, never the digit shorthand). Owner: Hansika. Layer: L2.
 Allowed imports: contracts and ports only.
