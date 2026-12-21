@@ -252,6 +252,20 @@ only ABB filtered on `holder_role` (so ABB matched in the first run). Fix, test 
   identical (F-DR-9).
 - `make check` on the same commit: green, 2024 passed, 62 deselected, 4 xfailed.
 
+## Rerun on 21 Dec 2026 (generator 0.7.0, W3-SW-03 golden re-check)
+
+W3-SW-03's acceptance asks for every golden value to be re-checked after the payer names, this dry run included.
+
+- Code: `integration` at `a106ce7`, with generator 0.7.0 from #287; the last commit touching `synthetic/` is `9279aa7`. Branch `docs/sathwik-dryrun-gen-0.7.0`. No change to the kernel or to the spike scripts.
+- Seed 1 of the four scenarios was generated into a fresh folder (git-ignored; nothing generated is committed). The four `label.json` files equal `synthetic/labels/*_1.json` as JSON. A byte compare differs only in formatting.
+- Result: **mismatches: 0**, exit 0. 84 yes, 0 n/a, 0 NO.
+- The 76 rows of the 4 Dec table have the same values. The payer names (`counterparty_raw`, `party_key`) feed none of the values this dry run checks, and no amount, date or narration moved (#287).
+- 8 rows are new or changed, all on B and B-single:
+  - DSCR (FY) is now 3.3333 (was n/a: no `FinancialStatements` or `LoanApplication`);
+  - four new rows each: the proposed loan EMI (6,642,862 paise), the year-1 interest and principal (20,831,233 / 58,883,112), DSCR_PROFORMA at 12 % (1.4315) and at 0 % (1.5789).
+  - These come from B's own documents (generator 0.6.0, #223), not from 0.7.0. Kernel and hand values agree on every one, and they equal A's.
+- `INFLOW_CONCENTRATION` is not part of this dry run (it was written after 3 Dec). Its values on 0.7.0 are checked in `tests/cash_flow` (T-CFA-02, T-CFA-02b), in T-ICF-10, and against the label's true shares in `docs/architecture/benchmarks/accuracy_report_w2_sw_11.md` section 8.
+
 ## Contract needs
 
 The dry run found no contract need, so no CCR-003 addendum was written: every finding is a
