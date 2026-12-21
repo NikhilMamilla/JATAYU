@@ -20,6 +20,9 @@ What it does, in order:
    `missing` = `APPLICANT_BANK_STATEMENT`.
 3. A document that could not be read (FAILED, REJECTED, NEEDS_PASSWORD) is named in `missing`
    (`DOCUMENT_NOT_READ:<doc_id>`), never hidden.
+4. A document whose scan did not complete (an `EXTRACTION_FAILED` issue with stage `SCAN`) is named in `missing`
+   (`SCAN_NOT_COMPLETE:<doc_id>`, one per document, sorted, after the `DOCUMENT_NOT_READ` entries). Intake is then
+   INCONCLUSIVE; it blocks nothing by itself (CCR-008's `CHK_SCAN_SIGNAL` does).
 
 Status: `inconclusive` if anything is missing, `failed` if ingestion or a write raised, else `ok`. It
 never raises. Finding ids are deterministic (a replay writes the same ids, so the store makes it a no-op).
@@ -49,6 +52,10 @@ AGENT: Final = AgentName.INTAKE
 MISSING_INGESTION: Final = "INGESTION_NOT_WIRED"
 MISSING_APPLICANT_STATEMENT: Final = "APPLICANT_BANK_STATEMENT"
 NOT_READ_PREFIX: Final = "DOCUMENT_NOT_READ:"
+SCAN_NOT_COMPLETE_PREFIX: Final = "SCAN_NOT_COMPLETE:"
+"""One entry per document whose scan did not complete (item 38(a)): the scan failed, said it was incomplete or dropped
+signals (an `EXTRACTION_FAILED` issue with stage `SCAN`, #316). It makes Intake INCONCLUSIVE and blocks nothing by
+itself: CCR-008's `CHK_SCAN_SIGNAL` does the blocking."""
 UNHANDLED_PREFIX: Final = "UNHANDLED_ISSUE:"
 UNREAD_STATUSES: Final = frozenset({"FAILED", "REJECTED", "NEEDS_PASSWORD"})
 EV_IDS_CAP: Final = 60
@@ -229,6 +236,13 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
                 for profile in report.documents
                 if profile.parse_status in UNREAD_STATUSES
             ]
+            missing += sorted(
+                {
+                    SCAN_NOT_COMPLETE_PREFIX + issue.doc_id
+                    for issue in report.quality
+                    if issue.code == "EXTRACTION_FAILED" and issue.params.get("stage") == "SCAN"
+                }
+            )  # one entry per document, in a stable order
         applicant = [s for s in ctx.case.bank_statements() if s.holder_role == "APPLICANT"]
         if not applicant:
             missing.append(MISSING_APPLICANT_STATEMENT)
