@@ -98,10 +98,48 @@ def test_objection_codes_adds_the_11_challenger_checklist_ids() -> None:
                 "CHK_CONTRADICTION",
                 "CHK_BINDING_NOT_REQUESTED",
                 "CHK_CAM_INSUFFICIENT_EVIDENCE",
+                "CHK_SCAN_SIGNAL",  # CCR-008 (contracts 1.4.0): a scanner finding for an officer to review
             }
         )
         == OBJECTION_CODES
     )
+
+
+def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_else() -> None:
+    """CCR-008: one new objection code and no second one; no finding, metric, claim or rule code changes.
+
+    The count is not pinned: the next CCR code (`CHK_DOCUMENT_UNREAD`, decision 72) must not break this test. It
+    asserts that the code is registered once and that the 13 codes that existed before CCR-008 are all still there."""
+    before_ccr_008 = {
+        "AGENT_FAILED",
+        "CHK_POLICY_HARD",
+        "CHK_CRITICAL_FINDING",
+        "CHK_AGENT_FAILED",
+        "CHK_AGENT_INCONCLUSIVE",
+        "CHK_GST_MISSING",
+        "CHK_FALLBACK_USED",
+        "CHK_MISSING_MONTHS",
+        "CHK_STALE_BUREAU",
+        "CHK_NEAR_LIMIT",
+        "CHK_CONTRADICTION",
+        "CHK_BINDING_NOT_REQUESTED",
+        "CHK_CAM_INSUFFICIENT_EVIDENCE",
+    }
+    assert len(before_ccr_008) == 13 and before_ccr_008 <= OBJECTION_CODES
+    assert "CHK_SCAN_SIGNAL" in OBJECTION_CODES
+    assert validate_code("objection", "CHK_SCAN_SIGNAL")
+    for kind in ("finding", "metric", "claim", "rule"):
+        assert not validate_code(kind, "CHK_SCAN_SIGNAL")  # type: ignore[arg-type]
+    assert (
+        sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
+    )  # and no second scan code
+
+
+def test_contract_version_is_at_least_1_4_0_the_release_of_ccr_008() -> None:
+    """CCR-008 is contracts 1.4.0. Not pinned to equality: the next CCR bumps the version and must not break this."""
+    from saakshya.contracts import CONTRACT_VERSION
+
+    assert tuple(int(part) for part in CONTRACT_VERSION.split(".")) >= (1, 4, 0)
 
 
 def test_error_catalogue_round_trip() -> None:
