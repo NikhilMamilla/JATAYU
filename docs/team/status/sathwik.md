@@ -873,3 +873,52 @@ Honest percent:
 - row 3 100 %;
 - row 4 25 %: tests first, merged; the rest waits on 0.7.0 and Saket's reading;
 - row 5: W2-SW-11 90 % (in review), W3-SW-02 scope 100 % (in review), chaos code 0 % (Week 4).
+
+### Sathwik, Thu 17 Dec 2026 12:15 IST (Week 3 status block; the Wed 16 Dec 21:00 block was missed, this one covers Wed and Thu morning)
+Done since Tue 21:05:
+- Merged by Nikhil on Tue 15 Dec evening:
+  - #263, W2-SW-11 accuracy runner and report, runs 1 and 2;
+  - #260, W3-SW-02 chaos suite scope note;
+  - #267, the status block.
+- Measured on `integration` `65f2065`, after Hansika's scan wiring (#269):
+  - HIDDEN_TEXT on the live upload path, seeds 1 to 20. Intake raised `HIDDEN_TEXT` MEDIUM on 20/20 hidden-text PDFs and on 0/20 clean PDFs.
+  - Method: throwaway script, not committed; synthetic renderer variant only.
+  - The seeded path that the benchmark scores still has no scan signals, so runs 1 and 2 keep their 20 misses.
+
+IN_REVIEW (pushed, not merged):
+- #281, head `77fb723`, CI `check` pass. It does two things:
+  - changes the accuracy-report row in the benchmarks README from "runner and report PLANNED" to WORKING (#263);
+  - adds the live-path HIDDEN_TEXT measurement to report section 3.1.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (the benchmark would need to run the real scanner on the rendered document);
+- chaos suite code (Week 4; no code yet, by Nikhil's decision).
+
+Closed without a PR:
+- My local `fix/sathwik-gstin-ascii-pattern` (`gstin_masked` to `[0-9]`) is not needed: Hansika's #268 made the same change. The branch stays local and unpushed.
+
+Row 4 (R-SW-10 and W3-SW-03):
+- `pytest tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed".
+- T-ICF-01 to 03 pass: Saket's reading merged (#255), and Saket removed their xfail markers.
+- Only T-ICF-10 (`POL-CON-001` on scenario A through the real graph) is still xfail. It needs payer names on A, which is Nikhil's generator 0.7.0.
+
+Doing next: when 0.7.0 merges, the same day:
+- remove the T-ICF-10 marker (assertion unchanged);
+- re-run the accuracy report into a new folder next to runs 1 and 2;
+- report `POL-CON-001` on A.
+
+Blocked:
+- Row 4 waits on generator 0.7.0 (Nikhil, target Thu 17 Dec). On `integration` the generator is 0.6.1, and I see no 0.7.0 branch or PR. By Nikhil's decision I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00 and must land before the numbers freeze. My part after 0.7.0 is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
