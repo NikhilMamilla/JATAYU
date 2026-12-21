@@ -71,14 +71,6 @@ def _clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED, because "
-        "lifecycle.begin_run appends the audit event on every call, also when the case is already "
-        "RUNNING. Reported, not accepted: this flips to a pass when begin_run stops doing that."
-    ),
-)
 @pytest.mark.parametrize("point", sorted(KILL_POINTS))
 def test_the_audit_sequence_is_the_clean_one_plus_one_requeue(
     point: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
