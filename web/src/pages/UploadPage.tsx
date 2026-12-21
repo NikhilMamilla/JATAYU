@@ -1,6 +1,6 @@
 // Upload screen (W3-RS-03): one PDF per upload into a document slot of a case, then the password prompt when the file is
-// password-protected. Runs on the STUB client (web/src/upload/uploadClient.ts) until Hansika's upload service is
-// connected; the screen says STUB in words while it does. Officers and admins only (the router's rule); an analyst sees
+// password-protected. The file goes to the upload API through the session's ApiClient. The STUB client
+// (web/src/upload/uploadClient.ts) runs only with VITE_UPLOAD_BACKEND=stub, and the screen then says STUB. Officers and admins only (the router's rule); an analyst sees
 // why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -33,7 +33,12 @@ const SLOTS = Object.keys(SLOT_LABELS) as Exclude<DocType, "UNKNOWN">[];
 
 export const STUB_NOTE =
   "STUB: this screen uses an in-browser stand-in for the upload service. Nothing is stored or sent to the server, and " +
-  "a password-protected file cannot be opened. The upload service is not connected yet (W3-HK-02).";
+  "a password-protected file cannot be opened.";
+/** What an upload does and does not do today. The worker refuses every uploaded document: a bank statement with E-ING-010
+ * (nobody recorded whose account it is, R-HK-13) and every other type with E-ING-004 (no parser wired). Change this text
+ * when that changes. */
+export const API_NOTE =
+  "The file is checked and stored with this case. The analysis cannot read uploaded documents yet.";
 export const ANALYST_NOTE = "Only officers and admins can upload documents. You can view this case.";
 
 export type UploadState =
@@ -71,11 +76,9 @@ export function UploadPage({ uploadClient }: { uploadClient?: UploadClient }) {
         <Link to={`/cases/${encodeURIComponent(caseId)}`}>← Back to {caseId}</Link>
       </p>
       <h1 id="upload-title">Upload documents for {caseId}</h1>
-      {isStub && (
-        <div className="stub" role="note">
-          {STUB_NOTE}
-        </div>
-      )}
+      <div className={isStub ? "stub" : "muted"} role="note">
+        {isStub ? STUB_NOTE : API_NOTE}
+      </div>
       {canUpload ? <UploadForm caseId={caseId} client={target} /> : <p className="muted">{ANALYST_NOTE}</p>}
     </section>
   );

@@ -14,8 +14,8 @@ export function SyntheticBanner() {
 }
 
 export const SEEDED_DOCUMENTS_NOTE =
-  "Demo path: the documents behind these cases are seeded synthetic test data, not uploaded files. The upload service " +
-  "is not connected yet.";
+  "Demo path: the documents behind these cases are seeded synthetic test data, not uploaded files. The analysis " +
+  "cannot read uploaded files yet.";
 
 /** Decision 63 (21 Dec): the demo runs on seeded documents and every screen that shows a case says so. Remove it only
  * when the worker reads documents that were uploaded through the screen. */

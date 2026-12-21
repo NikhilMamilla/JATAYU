@@ -131,7 +131,7 @@ try {
     Save-Shot "SD-02-evidence-from-the-store"
     Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'Upload documents').click(); return true; })()" | Out-Null
     Wait-Js "document.querySelector('#upload-title')" "upload screen open"
-    Assert-Js "$(Text-Has $seeded) && $(Text-Has 'STUB: this screen uses')" "seeded note and STUB note on the upload screen"
+    Assert-Js "$(Text-Has $seeded) && $(Text-Has 'The analysis cannot read uploaded documents yet.')" "seeded note and the upload limit on the upload screen"
     Save-Shot "SD-03-upload"
     Write-Log "RESULT: note on every screen checked, evidence row read from the store"
 }

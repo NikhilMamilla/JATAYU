@@ -6,7 +6,8 @@ param(
     [string]$CaseId = "CASE-A001"
 )
 # Browser run of the upload screen (W3-RS-03) on the DEV ONLY demo stack (SETUP section 7, demo data). The screen runs on
-# its in-browser STUB client (no upload service is connected yet), so nothing is stored or sent to the server. Signs in as
+# its in-browser STUB client (start the web container with VITE_UPLOAD_BACKEND=stub; since 21 Dec the default is the real
+# API, see browser_run_w3_upload_api.ps1), so nothing is stored or sent to the server. Signs in as
 # officer1, uploads a small hand-made PDF, then a hand-made PDF marked as password-protected, and gives three wrong
 # passwords (random GUIDs made at run time). The dev password is read from the API container log at run time and is never
 # written to any file, screenshot or log. Synthetic data only.

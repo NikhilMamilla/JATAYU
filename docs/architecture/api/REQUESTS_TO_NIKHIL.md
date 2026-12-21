@@ -115,3 +115,19 @@ and E-API-008 is "action not allowed in this state". Today the adapter returns E
 `message_key="api.username_taken"`, used only by the admin user-creation path (not built yet; only admins call it, so it reveals
 nothing to an anonymous caller). Then `api/errors.py` and the `ErrorCode` literal mirror it (T-API-28/29). Status: DONE
 (accepted in CCR-005 item 5, contracts 0.2.5). `LifecycleServices.create_user` raises E-API-009 since Fri 4 Dec (T-API-109).
+
+## 9. Upload API: a place for what the officer states about a bank statement (raised Mon 21 Dec 2026, W3-RS-03, R-HK-13)
+Reason: `BankSlot`, `SlotStatementContexts` and the `document_slots` table are merged (#270), but nothing in `src/` writes the
+table or uses the provider, and `POST /api/v1/uploads` refuses an extra field (`CreateUploadRequest` has `extra="forbid"`). So
+the upload screen has nowhere to send role, account type, holder and IFSC, and the worker refuses every uploaded bank
+statement with E-ING-010 (run on 21 Dec, `docs/demo/w3-upload-api/`). `routers/uploads.py` and `ingestion/` are Hansika's, so
+nothing is changed here. Smallest change, no change under `contracts/` or `config/`, and no new migration expected:
+1. `routers/uploads.py`: `CreateUploadRequest` gets an optional `bank_slot` with `role`, `account_type`, `holder` and
+   `bank_ifsc`, checked with `BankSlot.parse`. Required for a BANK_STATEMENT, refused for any other slot; a bad value is the
+   existing E-API-002 with the field name, never the typed value.
+2. `ingestion/upload` and its store adapter: the session keeps the slot, and registering the document writes one
+   `document_slots` row.
+3. `orchestrator/ingestion_wiring.py`: the live worker uses `SlotStatementContexts` over that table instead of
+   `NoStatementContexts`.
+Then Rishith adds the fields to the screen: role (APPLICANT, PROMOTER, RELATED_ENTITY, OTHER) and account type (CURRENT,
+SAVINGS, CC, OD, OTHER) as dropdowns, holder and IFSC as text fields. Status: OPEN, needs Hansika (1 to 3) and a go from Nikhil.
