@@ -23,7 +23,7 @@ from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenar
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import AgentName, CaseStatus
-from saakshya.orchestrator import sweeper, worker
+from saakshya.orchestrator import policy_wiring, sweeper, worker
 from saakshya.store import audit_chain, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 
@@ -31,6 +31,7 @@ REPO = Path(__file__).resolve().parents[2]
 SEED = 1
 SCENARIOS = ("A", "B", "B_single", "C")
 REPLACED_EVENTS = ("RECORD_REPLACED", "POLICY_RESULTS_REPLACED")
+POLICY_REPLACED = "POLICY_RESULTS_REPLACED"
 OFFICER_STATES = frozenset({CaseStatus.APPROVED, CaseStatus.REJECTED})
 
 CHILD = """
@@ -38,28 +39,43 @@ import os, signal, sys
 from tests.chaos.harness import build
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from saakshya.contracts.enums import AgentName
-from saakshya.orchestrator import registry, worker
+from saakshya.orchestrator import graph, policy_wiring, registry, worker
 from saakshya.store import db, lifecycle
 
-database, scenario, kill_agent, kill_at = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4])
-real = registry.resolve
+database, scenario, target, kill_at, with_bundle = sys.argv[1:6]
+kind, name = target.split(":")
 asked = {"n": 0}
 
 
-def resolve(agent):
-    if agent is AgentName(kill_agent):
-        asked["n"] += 1
-        if asked["n"] == kill_at:
-            os.kill(os.getpid(), signal.SIGKILL)
-    return real(agent)
+def maybe_kill():
+    asked["n"] += 1
+    if asked["n"] == int(kill_at):
+        os.kill(os.getpid(), signal.SIGKILL)
 
 
-registry.resolve = resolve
+if kind == "registry":
+    real = registry.resolve
+
+    def resolve(agent):
+        if agent is AgentName(name):
+            maybe_kill()
+        return real(agent)
+
+    registry.resolve = resolve
+else:  # "graph": a factory the graph calls when a policy bundle is wired (Policy, Structuring, Challenger)
+    real_factory = getattr(graph, name)
+
+    def factory(*args, **kwargs):
+        maybe_kill()
+        return real_factory(*args, **kwargs)
+
+    setattr(graph, name, factory)
+bundle = policy_wiring.load_active_bundle() if with_bundle == "1" else None
 conn = db.connect_and_migrate(database)
 clock = FakeClock()
 case_id = seed_case_from_bundle(conn, clock, build(scenario))
 lifecycle.start_run(conn, clock, case_id, request_id="req-1")
-worker.run_one_job(conn, clock, worker_id="worker-killed")
+worker.run_one_job(conn, clock, worker_id="worker-killed", policy_bundle=bundle)
 """
 
 
@@ -90,18 +106,25 @@ class Snapshot:
     status: CaseStatus
     payloads: dict[str, list[str]]
     audit_actions: list[str]
-    replaced_events: int
+    replaced_events: int  # RECORD_REPLACED only
+    policy_replaced_events: int  # POLICY_RESULTS_REPLACED
     replaced_ev_ids: dict[str, tuple[str, ...]]  # replaced finding -> its evidence ids
     chain_break: int | None
     job: tuple[str, int]  # (status, attempt)
     narrations: frozenset[str]
 
 
-def kill_at(tmp: Path, scenario: str, agent: AgentName, *, nth: int = 1) -> Killed:
-    database = tmp / f"killed-{scenario}-{agent.value}-{nth}.db"
+def kill_at(
+    tmp: Path, scenario: str, where: AgentName | str, *, nth: int = 1, bundle: bool = False
+) -> Killed:
+    """SIGKILL the first worker when `where` is asked for the `nth` time: an agent (through
+    `registry.resolve`) or `"graph:<factory>"` (a factory the graph calls when a policy bundle is
+    wired). `bundle=True` runs the worker with the real policy bundle, as the live worker does."""
+    target = f"registry:{where.value}" if isinstance(where, AgentName) else where
+    database = tmp / f"killed-{scenario}-{target.replace(':', '-')}-{nth}-{int(bundle)}.db"
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p)}
     child = subprocess.run(
-        [sys.executable, "-c", CHILD, str(database), scenario, agent.value, str(nth)],
+        [sys.executable, "-c", CHILD, str(database), scenario, target, str(nth), str(int(bundle))],
         cwd=REPO,
         env=env,
         capture_output=True,
@@ -117,26 +140,28 @@ def kill_at(tmp: Path, scenario: str, agent: AgentName, *, nth: int = 1) -> Kill
     return Killed(database, row["case_id"], child.returncode, child.stdout + child.stderr)
 
 
-def recover(database: Path, *, workers: int = 1) -> None:
+def recover(database: Path, *, workers: int = 1, bundle: bool = False) -> None:
     """The sweeper requeues the stuck job an hour later; a second worker runs it."""
     clock = FakeClock(datetime(2026, 12, 2, 21, 0, 0, tzinfo=UTC))
+    active = policy_wiring.load_active_bundle() if bundle else None
     conn = db.connect_and_migrate(str(database))
     try:
         sweeper.run_once(conn, clock, abandoned_after_s=60, max_attempts=5)
         for n in range(workers):
-            worker.run_one_job(conn, clock, worker_id=f"worker-recovered-{n}")
+            worker.run_one_job(conn, clock, worker_id=f"worker-recovered-{n}", policy_bundle=active)
     finally:
         conn.close()
 
 
-def clean_run(tmp: Path, scenario: str) -> Path:
-    database = tmp / f"clean-{scenario}.db"
+def clean_run(tmp: Path, scenario: str, *, bundle: bool = False) -> Path:
+    database = tmp / f"clean-{scenario}-{int(bundle)}.db"
+    active = policy_wiring.load_active_bundle() if bundle else None
     conn = db.connect_and_migrate(str(database))
     try:
         clock = FakeClock()
         case_id = seed_case_from_bundle(conn, clock, build(scenario))
         lifecycle.start_run(conn, clock, case_id, request_id="req-1")
-        worker.run_one_job(conn, clock, worker_id="worker-clean")
+        worker.run_one_job(conn, clock, worker_id="worker-clean", policy_bundle=active)
     finally:
         conn.close()
     return database
@@ -163,8 +188,8 @@ def snapshot(database: Path) -> Snapshot:
         refs = [
             r["subject_ref"]
             for r in conn.execute(
-                "SELECT subject_ref FROM audit_log WHERE action IN (?, ?) ORDER BY seq",
-                REPLACED_EVENTS,
+                "SELECT subject_ref FROM audit_log WHERE action = ? ORDER BY seq",
+                ("RECORD_REPLACED",),
             )
         ]
         ev_by_finding = {f.finding_id: tuple(f.ev_ids) for f in reader.findings()}
@@ -176,7 +201,8 @@ def snapshot(database: Path) -> Snapshot:
             status=status.status,
             payloads=payloads,
             audit_actions=actions,
-            replaced_events=sum(a in REPLACED_EVENTS for a in actions),
+            replaced_events=actions.count("RECORD_REPLACED"),
+            policy_replaced_events=actions.count(POLICY_REPLACED),
             replaced_ev_ids=replaced_ev_ids,
             chain_break=audit_chain.verify_chain(conn),
             job=(job["status"], job["attempt"]),
