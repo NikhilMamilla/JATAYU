@@ -1,4 +1,4 @@
-"""T-CHL-90..: retiring model objections of earlier Challenger rounds (hardening item 19, W3-SK-01a).
+"""T-CHL-100..: retiring model objections of earlier Challenger rounds (hardening item 19, W3-SK-01a).
 
 Before: `stale_objections` touched only RULE-origin objections, and the severity is part of a model
 objection's id, so a model that stopped raising a point left it OPEN and a different rating added
@@ -62,7 +62,7 @@ def _model_ids(reader: Any) -> list[str]:
     return [o.objection_id for o in reader.objections() if o.origin == "LLM"]
 
 
-def test_t_chl_90_a_point_the_model_stops_raising_is_retired(conn: sqlite3.Connection) -> None:
+def test_t_chl_100_a_point_the_model_stops_raising_is_retired(conn: sqlite3.Connection) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
     fake = FakeLLM([_critique(_item(ev_ids=(ev,))), _critique()])
     ctx = dataclasses.replace(ctx, llm=fake)
@@ -76,7 +76,7 @@ def test_t_chl_90_a_point_the_model_stops_raising_is_retired(conn: sqlite3.Conne
     assert fake.call_count == 2
 
 
-def test_t_chl_91_a_different_rating_of_the_same_point_leaves_exactly_one_open(
+def test_t_chl_101_a_different_rating_of_the_same_point_leaves_exactly_one_open(
     conn: sqlite3.Connection,
 ) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
@@ -100,7 +100,7 @@ def test_t_chl_91_a_different_rating_of_the_same_point_leaves_exactly_one_open(
     assert len(open_model) == 1
 
 
-def test_t_chl_92_the_same_point_again_keeps_the_same_row_open_and_writes_nothing_new(
+def test_t_chl_102_the_same_point_again_keeps_the_same_row_open_and_writes_nothing_new(
     conn: sqlite3.Connection,
 ) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
@@ -113,7 +113,7 @@ def test_t_chl_92_the_same_point_again_keeps_the_same_row_open_and_writes_nothin
     assert all(o.status is ObjectionStatus.OPEN for o in reader.objections() if o.origin == "LLM")
 
 
-def test_t_chl_93_a_cleared_model_objection_is_never_touched(conn: sqlite3.Connection) -> None:
+def test_t_chl_103_a_cleared_model_objection_is_never_touched(conn: sqlite3.Connection) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
     ctx = dataclasses.replace(ctx, llm=FakeLLM([_critique(_item(ev_ids=(ev,))), _critique()]))
     run = challenger_agent.make_run(_bundle(), critique=True)
@@ -131,7 +131,7 @@ def test_t_chl_93_a_cleared_model_objection_is_never_touched(conn: sqlite3.Conne
     assert _status_by_id(reader)[raised.objection_id] is ObjectionStatus.CLEARED
 
 
-def test_t_chl_94_a_round_where_the_model_failed_retires_nothing(conn: sqlite3.Connection) -> None:
+def test_t_chl_104_a_round_where_the_model_failed_retires_nothing(conn: sqlite3.Connection) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
     ctx = dataclasses.replace(
         ctx, llm=FakeLLM([_critique(_item(ev_ids=(ev,))), failed("E-LLM-001")])
@@ -143,7 +143,7 @@ def test_t_chl_94_a_round_where_the_model_failed_retires_nothing(conn: sqlite3.C
     assert _status_by_id(reader)[raised.objection_id] is ObjectionStatus.OPEN
 
 
-def test_t_chl_95_a_round_with_no_claims_or_the_switch_off_retires_nothing(
+def test_t_chl_105_a_round_with_no_claims_or_the_switch_off_retires_nothing(
     conn: sqlite3.Connection,
 ) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
@@ -162,7 +162,7 @@ def test_t_chl_95_a_round_with_no_claims_or_the_switch_off_retires_nothing(
     assert _status_by_id(reader)[raised.objection_id] is ObjectionStatus.OPEN
 
 
-def test_t_chl_96_retiring_never_changes_a_rule_objection(conn: sqlite3.Connection) -> None:
+def test_t_chl_106_retiring_never_changes_a_rule_objection(conn: sqlite3.Connection) -> None:
     ctx, inp, ev, reader, _ = _setup(conn, [])
     ctx = dataclasses.replace(ctx, llm=FakeLLM([_critique(_item(ev_ids=(ev,))), _critique()]))
     run = challenger_agent.make_run(_bundle(), critique=True)
@@ -187,7 +187,7 @@ def _model_objection(**update: Any) -> Objection:
     return base.model_copy(update=fields)
 
 
-def test_t_chl_97_the_pure_rule_retires_only_open_advisory_model_objections_not_raised_again() -> (
+def test_t_chl_107_the_pure_rule_retires_only_open_advisory_model_objections_not_raised_again() -> (
     None
 ):
     mine = _model_objection()
