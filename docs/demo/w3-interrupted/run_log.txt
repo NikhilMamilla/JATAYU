@@ -1,0 +1,21 @@
+Week 3 real-worker browser run, 2026-12-21 08:50 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, API in store mode; seeded synthetic test input, not uploaded
+1 sign in as officer1
+  ok   login page with the synthetic banner (376 ms)
+  click 'Sign in': clicked
+  ok   case list with CASE-RW-A, B, C, N and I (506 ms)
+  shot RW-00-case-list.png
+I: the worker went silent, the case is INTERRUPTED
+  ok   CASE-RW-I open (169 ms)
+  ok   CASE-RW-I: synthetic banner on screen
+  ok   CASE-RW-I: no raw {PLACEHOLDER} on screen
+  ok   I: status shown as 'Interrupted'
+  ok   I: the Interrupted chip has its own style
+  ok   I: the page says the analysis stopped
+  ok   I: no decision panel
+  ok   I: no Approve for sanction button
+  shot RW-I-interrupted.png
+  click 'Run the analysis again': clicked
+  ok   I: run 2 queued by the server (177 ms)
+  ok   I: the button is disabled while the run is queued
+  shot RW-I-run-again.png
+RESULT: interrupted case passed (own style, no Approve, run 2 queued through the API)
