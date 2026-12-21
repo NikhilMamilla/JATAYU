@@ -6,9 +6,8 @@ TAMPER_METADATA, ACTIVE_CONTENT or INJECTION_PHRASE and severity MEDIUM or HIGH 
 OVERRIDABLE objection; so does each OPEN Intake EXTRACTION_FAILED finding whose stage is the scan.
 LOW and INFO raise nothing; CRITICAL stays `CHK_CRITICAL_FINDING`. No HARD rule, no second code.
 
-Two tests need the one contract change of CCR-008 (the code in `OBJECTION_CODES`): an objection
-with no evidence id is valid only for a registered code. They are strict xfail until that PR
-merges; whoever merges last removes `NEEDS_CONTRACT`."""
+The code is registered in `OBJECTION_CODES` (contracts 1.4.0), so an objection with no evidence id
+(a failed scan) is valid and every test here runs."""
 
 from __future__ import annotations
 
@@ -22,7 +21,6 @@ from tests.store.test_decisions import _CASE_ID, _request, _seed_ready_case
 
 from saakshya.agents.challenger import critique
 from saakshya.agents.challenger.checklist import CHECKLIST_CODES, run_checklist
-from saakshya.contracts.codes import OBJECTION_CODES
 from saakshya.contracts.enums import (
     AgentName,
     BlockerClass,
@@ -45,11 +43,6 @@ pytestmark = pytest.mark.unit
 CODE = "CHK_SCAN_SIGNAL"
 SIGNAL_TEXT = "A document scan found {code}; an officer must review the document before approval."
 FAILED_TEXT = "A document scan did not finish; an officer must review the document before approval."
-NEEDS_CONTRACT = pytest.mark.xfail(
-    CODE not in OBJECTION_CODES,
-    strict=True,
-    reason="CCR-008 contract change (CHK_SCAN_SIGNAL in OBJECTION_CODES) is not merged yet",
-)
 PARAMS: dict[str, dict[str, Any]] = {
     "HIDDEN_TEXT": {"signal_kind": "OFF_PAGE", "signal_count": 1},
     "TAMPER_METADATA": {"signal_kind": "MOD_DATE", "signal_count": 1},
@@ -177,7 +170,6 @@ def test_t_chl_97_the_summary_never_carries_finding_text() -> None:
 # --- a failed or incomplete scan (the addendum) --------------------------------------------
 
 
-@NEEDS_CONTRACT
 @pytest.mark.parametrize("error_code", ["E-ING-003", "E-ING-005"])
 def test_t_chl_100_a_failed_or_incomplete_scan_raises_one_overridable_objection(
     error_code: str,
@@ -204,7 +196,6 @@ def test_t_chl_103_a_clean_complete_scan_raises_nothing() -> None:
     assert scan_objections() == []
 
 
-@NEEDS_CONTRACT
 def test_t_chl_104_a_scan_failure_and_a_signal_on_one_document_are_two_objections() -> None:
     out = scan_objections(failed_scan(), scan_finding())
     assert sorted(o.summary for o in out) == sorted(
