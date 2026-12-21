@@ -24,6 +24,8 @@ cases from the real pipeline. Every check is in `run_log.txt`: `RESULT: all thre
 | C | `C5-approved.png` | Approve with a reason, then decision recorded |
 
 ## Run 2: cases the REAL worker completed (`real-worker/`)
+**Out of date since Structuring was wired (step 8). The current run is `docs/demo/w3-real-worker/` (Mon 21 Dec).**
+
 Script `spikes/rishith/browser_run_w2_real_worker.ps1`. A, B and C were seeded as labelled test input into a fresh store file
 (the upload service is merged but not wired), run by `saakshya.orchestrator.main` (`prepare` then `serve`: 4 jobs; A, B and C
 AWAITING_APPROVAL, N NEEDS_DOCS), and served by the API with `SAAKSHYA_SERVICES=store`. CASE-RW-N is scenario A seeded without

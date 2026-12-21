@@ -605,3 +605,24 @@ Risks:
 - On the demo data, a memo sentence shows the raw text "{ABB}" ("Average bank balance over 12 months is {ABB}"; `src/saakshya/api/dev_services.py` line 685). A judge will see it on CASE-A001. Not fixed; it needs a small PR.
 Not verified:
 - The upload screen against the real upload router; the parsers inside the real worker; a real document excerpt in the evidence viewer.
+
+### Rishith, Mon 21 Dec 2026 14:22 IST (second block today; refreshed at 21:00 if something changes)
+Merged since the morning block: #208, #209, #219, #273, #279 (upload screen, **STUB client**), #280.
+IN_REVIEW (pushed; not merged; the GitHub check runs once each PR is open):
+| Item | Branch | Head |
+|---|---|---|
+| Raw "{ABB}" text in the CASE-A001 demo memo | `fix/rishith-demo-memo-placeholder` | `12609e5` |
+| Web: Interrupted style, "Run the analysis again" button | `feat/rishith-interrupted-state` | `78b7a0e` |
+| W3-RS-01 reader for parsed identity documents, **not used on the live path** | `feat/rishith-credit-risk-parsed-docs` | `bc4a72d` |
+| Demo re-run on generator 0.7.0, demo script, this block | `docs/rishith-demo-gen-070` | the PR's head |
+
+WORKING, run today on `integration` `b898360` (seeded synthetic documents, real worker, browser): A and C approved, with three LOW POSSIBLE_SAME_PARTY flags in the memo; B refused with E-DEC-002; N stops at "Needs documents". Evidence: `docs/demo/w3-real-worker/`.
+Blocked:
+- W3-RS-03 on the real upload client: waits for Hansika's `app.state.upload_service`. The switch exists (`VITE_UPLOAD_BACKEND=api`); STUB stays the default until the route answers 202.
+- Upload form fields (holder key, account type, bank IFSC): waits for #270 and Hansika's API field names.
+Finding for Nikhil and Hansika:
+- A run started again from INTERRUPTED on seeded documents stops at "Needs documents": parsed records belong to one run and the seeded ones exist only for run 1. The retry button works; do not demo the retry to the end. Not checked with uploaded documents.
+Question for Nikhil (hardening item 40):
+- The CASE-C001 objection has no DEV ONLY label on screen; `dev_services.py` never had one. I labelled the demo script. The screen text needs one more change in that file: may I make it?
+Not started, by decision: W3-RS-06 (NO), W3-RS-05 (Week 4).
+Not verified: the parsers inside the real worker; the upload screen against the real router; a real document excerpt in the evidence viewer.
