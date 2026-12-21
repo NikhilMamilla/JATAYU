@@ -135,10 +135,11 @@ def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_els
     )  # and no second scan code
 
 
-def test_contract_version_follows_ccr_008() -> None:
+def test_contract_version_is_at_least_1_4_0_the_release_of_ccr_008() -> None:
+    """CCR-008 is contracts 1.4.0. Not pinned to equality: the next CCR bumps the version and must not break this."""
     from saakshya.contracts import CONTRACT_VERSION
 
-    assert CONTRACT_VERSION == "1.4.0"
+    assert tuple(int(part) for part in CONTRACT_VERSION.split(".")) >= (1, 4, 0)
 
 
 def test_error_catalogue_round_trip() -> None:
