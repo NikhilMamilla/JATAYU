@@ -21,6 +21,27 @@ def _err(resp: object) -> dict[str, object]:
     return dict(resp.json()["error"])  # type: ignore[attr-defined]
 
 
+def test_t_api_137_case_c_says_dev_only_on_screen_and_the_other_demo_cases_do_not(
+    h: Harness,
+) -> None:
+    """Hardening item 40: the hidden-text objection of CASE-C001 is hand-built demo data, not detection, and the text
+    the officer reads says so. The demo cases A and B carry no such label."""
+    headers = h.as_user("officer1")
+    label = (
+        "DEV ONLY: demo case. This hidden-text objection is hand-built and not produced by the "
+        "detection pipeline."
+    )
+    packet = h.client.get(f"{CASES}/CASE-C001/review", headers=headers).json()
+    (objection,) = packet["objections"]
+    assert objection["text"].startswith(label)
+    assert "<script>alert(1)</script>" in objection["text"]  # still shown verbatim, as plain text
+    (finding,) = packet["findings"]
+    assert finding["text"].startswith(label)
+    assert label in packet["cam"]["limitations"]
+    for case_id in ("CASE-A001", "CASE-B001"):
+        assert "DEV ONLY" not in h.client.get(f"{CASES}/{case_id}/review", headers=headers).text
+
+
 def test_t_api_30_every_data_route_requires_a_token(h: Harness) -> None:
     public = {"/api/v1/health", "/api/v1/ready", "/api/v1/auth/login"}
     for path, methods in h.client.get("/openapi.json").json()["paths"].items():
