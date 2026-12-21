@@ -1098,3 +1098,50 @@ Honest percent:
 - row 3 100 %;
 - row 4 95 % (all work in review in #295; DONE when merged);
 - row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % (Week 4).
+
+### Sathwik, Mon 21 Dec 2026 15:35 IST (21:00 status block for Mon, posted early)
+Posted at 15:35, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 14:19:
+- #295 (row 4: run report line, accuracy run 3 on generator 0.7.0, report section 8) merged at 14:34.
+- Reviewed #306 (chaos harness and K1 to K4) as owner of the design note: a comment, not an approval (https://github.com/NikhilMamilla/JATAYU/pull/306#issuecomment-7908518611). I checked A1 to A6 one by one:
+  - A1: evidence and risk assessments are not compared, and superseded findings are hidden by the reader;
+  - A2: no raw row count, and the replaced-event check uses the clean baseline, not zero;
+  - A3: the sequence check runs on A only;
+  - A4: `AWAITING_APPROVAL` and "no job left RUNNING" are not asserted;
+  - A5: "exactly once" is not asserted;
+  - A6: amounts and the recovery worker's logs are not searched.
+  Two rulings are asked of Nikhil: B's clean `RECORD_REPLACED` (baseline or finding), and the extra `CASE_STATUS_CHANGED` from `lifecycle.begin_run`.
+
+IN_REVIEW (mine):
+- #302: scenario dry-run re-check on generator 0.7.0 (W3-SW-03 golden re-check). Head `681a437`, `check` pass, base `integration`. 0 mismatches. It carries the `BOARD.md` cells that mark W2-SW-10 and W3-SW-03 DONE, so they count as DONE only once #302 is merged, not before.
+- #303: `INFLOW_CONCENTRATION` is a lower bound, how to read and quote it (hardening item 25, decision 68). Head `f099b61`, `check` pass, base `integration`.
+- This status file.
+
+Opened on behalf of Sathwik by Nikhil, IN_REVIEW (not my work done):
+- #306: chaos harness, kill points K1 to K4, `make chaos` (W3-SW-02 group 1). Head `b66dfa9`, `check` pass. My review is above.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic variant only);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- generator 0.8.0, seed variety (decision 67, Week 4, mine), before any hold-out run;
+- chaos kill points beyond K1 to K4: Nikhil's backstop is building them, and I am not starting any chaos code.
+
+Doing next:
+- After #302 merges: W2-SW-10 and W3-SW-03 are DONE on the board.
+- Review each further chaos PR against A1 to A6.
+- Week 4: generator 0.8.0.
+
+Blocked: nothing of mine. #306 waits on the two rulings above.
+
+Risk: none for row 4 (due Tue 22 Dec 18:00); its last piece, #302, is in review with a green `check`.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 95 % (DONE when #302 merges);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % of mine (Nikhil's K1 to K4 backstop is in review).
