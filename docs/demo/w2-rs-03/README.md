@@ -43,3 +43,7 @@ its bank statement. Every check is in `real-worker/run_log.txt`: `RESULT: A, B a
   (Saket's T-LLM-HARD-08, which seeds a proposal by hand).
 - The B refusal on the demo case is not pressed through the screen, because the screen offers no Approve button for B.
 - The worker process: run 2 used the worker loop in a one-off container (`main.serve`, until idle), not the long-running process.
+
+## Case A screenshots replaced (Mon 21 Dec 2026)
+`A1-review.png` and `A2-approved.png` are from a run on commit `8ae6f7f`, after the raw `{ABB}` text was fixed: the memo now shows the
+average balance as an amount. The same script passed all three flows. The other screenshots and `run_log.txt` are from 9 Dec.

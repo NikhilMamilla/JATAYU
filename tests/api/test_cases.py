@@ -8,6 +8,7 @@ import pytest
 from tests.api.helpers import Harness
 
 from saakshya.api.schemas import AuditAction
+from saakshya.contracts.money import format_inr
 
 CASES = "/api/v1/cases"
 
@@ -195,3 +196,21 @@ def test_t_api_126_the_dev_services_name_the_missing_run(h: Harness) -> None:
         "reason": "NO_REVIEW_PACKET",
         "missing": "RUN",
     }
+
+
+def test_t_api_136_demo_memos_show_values_not_raw_placeholders(h: Harness) -> None:
+    """The memo text of every demo case is what the officer reads: no `{NAME}` placeholder is left in it, and the
+    average bank balance is the same number as the case's own ABB metric."""
+    headers = h.as_user("officer1")
+    for case_id in ("CASE-A001", "CASE-B001", "CASE-C001"):
+        packet = h.client.get(f"{CASES}/{case_id}/review", headers=headers).json()
+        texts = [s["text"] for s in packet["cam"]["sentences"]] + packet["cam"]["limitations"]
+        assert texts
+        for text in texts:
+            assert "{" not in text and "}" not in text, (case_id, text)
+
+    packet = h.client.get(f"{CASES}/CASE-A001/review", headers=headers).json()
+    abb = next(m["value_text"] for m in packet["metrics"] if m["code"] == "ABB")
+    assert packet["cam"]["sentences"][0]["text"] == (
+        f"Average bank balance over 12 months is {format_inr(int(abb))} (synthetic)."
+    )

@@ -63,6 +63,7 @@ from saakshya.api.schemas import (
     StatusChange,
 )
 from saakshya.contracts.ids import parse_ev_id
+from saakshya.contracts.money import format_inr
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
@@ -675,6 +676,7 @@ def _metric(
 def _case_a(now: datetime) -> _Case:
     cid = "CASE-A001"
     ev_bank, ev_gst = "ev:A1B2C3:T:p002:r014", "ev:A1B2C4:F:p001:r003"
+    abb_paise = 84_250_000
     packet = _Packet(
         proposal=_proposal(cid, 200_000_000, 6_642_900, 1200, "B", "REQUESTED_AMOUNT"),
         cam=_cam(
@@ -682,7 +684,7 @@ def _case_a(now: datetime) -> _Case:
             [
                 (
                     "Cash flow",
-                    "Average bank balance over 12 months is {ABB} (synthetic).",
+                    f"Average bank balance over 12 months is {format_inr(abb_paise)} (synthetic).",
                     [ev_bank],
                 ),
                 (
@@ -716,7 +718,7 @@ def _case_a(now: datetime) -> _Case:
             ),
         ],
         metrics=[
-            _metric("ABB", "84250000", "PAISE", [ev_bank]),
+            _metric("ABB", str(abb_paise), "PAISE", [ev_bank]),
             _metric("BOUNCE_COUNT", "0", "COUNT", [ev_bank]),
             _metric("DSCR", "1.6200", "RATIO", [ev_gst]),
             _metric("KYC_MATCH", "1", "BOOL", ["ev:A1B2C6:F:p001:r002"]),
