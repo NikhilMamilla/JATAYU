@@ -1,0 +1,18 @@
+Seeded-documents note and evidence viewer, 2026-12-21 13:50 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, API in store mode; seeded synthetic test input, not uploaded
+  ok   login page with the synthetic banner (666 ms)
+  ok   no note on the sign-in page
+  click 'Sign in': clicked
+  ok   case list with CASE-RW-A (1250 ms)
+  ok   note on the case list
+  shot SD-01-case-list.png
+  ok   CASE-RW-A open with evidence chips (208 ms)
+  ok   note on the case page
+  click chip ev:76906A:T:p001:r000 (a bank transaction row)
+  ok   evidence panel open for that chip (220 ms)
+  panel says: Evidence ev:76906A:T:p001:r000 Document CASE-RW-A-SYN-CASE-A_clean-0001-DOC-BANK Where Page 1 · Row 0 Kind Transaction Read by Table extraction Confidence Not recorded Recorded in run 1 Text on the document NEFT CR SALES INV SYN-PARTY-A_clean-APPLICANT Synthetic data. Close
+  ok   the row comes from the store, not from the dev placeholder
+  shot SD-02-evidence-from-the-store.png
+  ok   upload screen open (9 ms)
+  ok   seeded note and STUB note on the upload screen
+  shot SD-03-upload.png
+RESULT: note on every screen checked, evidence row read from the store

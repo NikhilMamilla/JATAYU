@@ -13,6 +13,20 @@ export function SyntheticBanner() {
   );
 }
 
+export const SEEDED_DOCUMENTS_NOTE =
+  "Demo path: the documents behind these cases are seeded synthetic test data, not uploaded files. The upload service " +
+  "is not connected yet.";
+
+/** Decision 63 (21 Dec): the demo runs on seeded documents and every screen that shows a case says so. Remove it only
+ * when the worker reads documents that were uploaded through the screen. */
+export function SeededDocumentsNote() {
+  return (
+    <div className="stub" role="note">
+      {SEEDED_DOCUMENTS_NOTE}
+    </div>
+  );
+}
+
 const STATUS_LABELS: Record<CaseStatus, string> = {
   DRAFT: "Draft",
   UPLOADED: "Documents uploaded",
