@@ -1,6 +1,6 @@
 # W3-SW-02 chaos suite: scope and design note
 
-Owner: Sathwik. Status: **scope only, 15 Dec 2026. No code.**
+Owner: Sathwik. Status: **scope only, 15 Dec 2026. No code.** Kill points accepted by Nikhil on 15 Dec (section 7); the K15 case status was answered on 21 Dec (decision 69, section 7 item 2). Code is Week 4.
 
 The suite is Week 4 (board: 1.5 days, reassigned from Nikhil's parked list). It needs Nikhil's list of kill points, which is his row 6 small item (Fri 18 to Mon 21 Dec). The kill points below are my **proposal** for that list. Nothing is built until he confirms or replaces it.
 
@@ -14,7 +14,7 @@ Board acceptance: "kill the worker at each node, restart, same final state, no d
 - Recovery model (`orchestrator/worker.py`, `store/jobs.py`):
   - no mid-graph checkpoint; a requeued job re-runs the graph from the start;
   - every agent write is idempotent on its own id; a different second write is replaced with one `RECORD_REPLACED` audit event, only while the run is `RUNNING`;
-  - `sweep_abandoned` requeues a `RUNNING` job whose heartbeat is older than `abandoned_after_s` (`JOB_REQUEUED`), or marks it `ABANDONED` once `attempt` reaches `max_attempts` (`JOB_ABANDONED`);
+  - `sweep_abandoned` requeues a `RUNNING` job whose heartbeat is older than `abandoned_after_s` (`JOB_REQUEUED`), or marks it `ABANDONED` once `attempt` reaches `max_attempts` (`JOB_ABANDONED`). Since #286 (hardening item 30, on `integration` `11b0c72`), when that job's run is still the case's live run, the same transaction sets the run `FAILED` and the case `INTERRUPTED`, with a `RUN_FAILED` event after `JOB_ABANDONED`;
   - the `worker:` block of `config/app.yaml` sets 60 s and 5.
 - Ingestion child process (`ingestion/child/parent.py`): deadline gives `E-ING-001`, `MemoryError` under the cap gives `E-ING-002`, and a crash or signal kill gives `E-ING-003`.
 
@@ -55,7 +55,10 @@ For K1 to K14, after recovery (sweeper, then a second worker):
 | A5 | The job ends `SUCCEEDED` exactly once, with `attempt` = kills + 1. No job is completed by a worker that lost ownership (K14: the first worker returns `False` and leaves the job alone). |
 | A6 | Nothing from the documents (narration, amounts) appears on the killed process's stderr or in any log. |
 
-For K15 (every attempt killed): after `max_attempts`, the job is `ABANDONED` with one `JOB_ABANDONED` event, the chain verifies, and the case is not approvable. Which case status it should show then is an **open question for Nikhil**; I will not guess it in a test.
+For K15 (every attempt killed): after `max_attempts`, the job is `ABANDONED` with one `JOB_ABANDONED` event, the chain verifies, and the case is not approvable. It also asserts the case status, which Nikhil set in decision 69 (#286):
+- the run is `FAILED` and the case is `INTERRUPTED`;
+- `RUN_FAILED` comes after `JOB_ABANDONED`;
+- the case is not approvable (E-DEC-001), and a new run can start from `INTERRUPTED`.
 
 For K16 (lock): the write fails as a store error reported by the agent, not raised past it. The job is retried by the sweeper or fails closed. There must be no partial row.
 
@@ -89,7 +92,7 @@ For K16 (lock): the write fails as a store error reported by the agent, not rais
 Nikhil's answers to the questions in section 6:
 
 1. **Kill points:** K1 to K16 (section 2) are the kill-point list, accepted as written.
-2. **Status after `ABANDONED` (K15):** pending a code read on Nikhil's side. Until he answers, no test asserts a case status after `ABANDONED`.
+2. **Status after `ABANDONED` (K15):** answered on Mon 21 Dec, decision 69, implemented in #286 (hardening item 30). The run is `FAILED` and the case `INTERRUPTED`, in the same transaction, with `RUN_FAILED` after `JOB_ABANDONED`. `INTERRUPTED` is never approvable, and a new run starts from it. K15 asserts exactly this (section 3).
 3. **`RECORD_REPLACED`:** must be zero on every replay. A2 stands as written (it also counts `POLICY_RESULTS_REPLACED`).
 4. **Ingestion child and upload kill points:** these stay with Hansika and are out of this suite.
 5. **When it runs:** on demand, and once before gate G4 (Fri 25 Dec). It does not run nightly in CI.
