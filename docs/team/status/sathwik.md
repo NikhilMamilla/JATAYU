@@ -1145,3 +1145,63 @@ Honest percent:
 - row 3 100 %;
 - row 4 95 % (DONE when #302 merges);
 - row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % of mine (Nikhil's K1 to K4 backstop is in review).
+
+### Sathwik, Mon 21 Dec 2026 20:18 IST (21:00 status block for Mon, update to the 15:35 block)
+Posted at 20:18, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 15:35:
+- W3-SW-01 test gap closed in review: #317 runs the financial-statements parser on scenarios B and B-single, which have carried statements since generator 0.6 and which no test parsed. The parser reads both correctly: every value equals the fixture, with no breaks and no issues. No xfail was needed.
+- Chaos design note follows decision 70: #318. A2 now says replacements equal the clean baseline (A 0, B 1, B-single 0, C 0), never above it, with evidence ids unchanged.
+- Hardening 44 (K10, decision 77, Nikhil's ruling A): #326.
+  - Fraud counts its own stored findings as "already asked" only once this run has a Cash-Flow `TOTAL_INFLOW_ADJ` (any status), so a replay after a kill re-sends the same re-check message.
+  - T-LOOP-01 and the third round of T-FRA-29 follow the new rule. The K10 strict xfail is off, and K10 also compares the message rows.
+  - Clean runs of A, B, B-single and C are byte-identical before and after the fix.
+  - Results: K10 passes ("5 passed, 1 xfailed in 45.98s"); focused tests "124 passed" and "179 passed".
+- Reviews as owner of the chaos design note (comments, no approvals):
+  - #306 at `08c938a`;
+  - #313 (K5 to K8);
+  - #321 (K9, K10), with my hardening 44 seam and a list of requirements for K11 to K16, which Nikhil accepted as the contract for those groups.
+- Decision 74: my reading is used. Pass 1 and pass 2 judge disjoint rules, so a clean run logs no `POLICY_RESULTS_REPLACED`.
+- I agree with both store fixes: hardening 42 (`begin_run` audits only a real status change) and hardening 43 (an identical Policy write logs nothing).
+
+IN_REVIEW (mine):
+- #302 (row 4 close; the board cells for W2-SW-10 and W3-SW-03 count only after it merges), head `681a437`, `check` pass.
+- #303 (hardening 25 and 26, `INFLOW_CONCENTRATION` quoted as "at least"), head `f099b61`, `check` pass.
+- #307 (15:35 status block), head `4d2770a`, `check` pass.
+- #317 (financial statements on B and B-single, T-FIN-41 to 43), head `e7d1c56`, `check` pass.
+- #318 (chaos note, decision 70), head `149adb2`, `check` pass.
+- #326 (hardening 44 fix, T-FRA-55 to 57), head `7636006`, `check` pass. Cap Thu 24 Dec 12:00.
+- This status file.
+
+Opened on my behalf by Nikhil (not my work done):
+- #306 (harness, K1 to K4), merged 19:14.
+- #313 (K5 to K8), merged 19:54.
+- #321 (K9, K10), merged 19:54.
+- K11 to K16: PLANNED, built by Nikhil's backstop. I am not building them; I review each PR against my list.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- recovery from a kill between Fraud's two passes: until #326 merges;
+- generator 0.8.0 (decision 67, Week 4, mine), not before this week's PRs merge;
+- the accuracy report re-run on `integration` after #306, #308, #311 and Rishith's PRs.
+
+Doing next:
+- After #302 merges: a board PR closing W2-SW-10, W3-SW-03 and R-SW-10, and adding status cells for W3-SW-01 and W3-SW-02.
+- After hardening 42 and 43: the A3 wording in the chaos note.
+- The K5 to K8 placement wording (unblocked, #313 merged): waiting for Nikhil to say on #318 or in a new PR.
+- Review the hardening 43 PR and the K11 to K16 chaos PRs.
+
+Blocked: nothing of mine.
+
+Risk: hardening 44 must merge by Thu 24 Dec 12:00. If not, it becomes a known limit, PLANNED, with the xfail put back.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 % (B and B-single tests in review, #317);
+- row 4 95 % (DONE when #302 merges);
+- row 5: W2-SW-11 100 %, W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 in review (#326).
