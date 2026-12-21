@@ -39,7 +39,7 @@ from saakshya.agents.structuring.agent import make_run as make_structuring_run
 from saakshya.agents.structuring.planner import plan as structuring_plan
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
 from saakshya.contracts.enums import AgentName, AgentStatus
-from saakshya.contracts.ports import AgentFn, Clock, IngestionPort
+from saakshya.contracts.ports import AgentFn, Clock, IngestionPort, LLMPort
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.kernel.policy import PolicyBundle
@@ -119,8 +119,23 @@ pin a real bundle hash. The `runs.policy_hash` DB column stores exactly this val
 whatever the real Policy node computes once it exists, with no other code changing."""
 
 
+LlmFor = Callable[[AgentName], LLMPort]
+"""W3-SK-04: a function from an agent to the `LLMPort` for ONE call of that agent (a fresh
+budgeted port each time). Only the Challenger is ever asked, and only when `challenger_critique`
+is also on. Nothing in the product path passes one (the worker does not), so every `ctx.llm` is
+None unless a caller wires a client in: a fake in tests, an engine only at a composition root."""
+
+
+def _critique_on(llm_for: LlmFor | None, challenger_critique: bool) -> bool:
+    """The model path needs BOTH a way to get a port and the switch; either alone is off."""
+    return llm_for is not None and challenger_critique
+
+
 def _resolve(
-    agent: AgentName, policy_bundle: PolicyBundle | None, agents: Mapping[AgentName, AgentFn] | None
+    agent: AgentName,
+    policy_bundle: PolicyBundle | None,
+    agents: Mapping[AgentName, AgentFn] | None,
+    critique: bool = False,
 ) -> AgentFn:
     """A caller's override first (scripted agents in tests), then the real Policy, Challenger and
     Structuring factories when a bundle is wired, then the registry. For Credit Risk the registry is still asked first (so a
@@ -133,6 +148,8 @@ def _resolve(
     if agent == AgentName.CHALLENGER and policy_bundle is not None:
         # The checklist needs the bundle (limits, near-limit share). Its agent statuses come from
         # `_inputs_ref`, so the checklist never reports AGENT_STATUS_SOURCE as missing.
+        if critique:  # the call is unchanged when the model path is off (the default)
+            return make_challenger_run(policy_bundle, critique=True)
         return make_challenger_run(policy_bundle)
     if agent == AgentName.STRUCTURING and policy_bundle is not None:
         return make_structuring_run(policy_bundle, structuring_plan)
@@ -175,6 +192,17 @@ def _credit_risk_run() -> AgentFn:
     return make_credit_risk_run_from_text(active.text, pinned_hash=SCORECARD_V1_HASH)
 
 
+def _port_for(agent: AgentName, llm_for: LlmFor | None) -> LLMPort | None:
+    """The port for one call, or None if the factory fails: a model that cannot be had is the same
+    as no model (the checklist stands alone), never a failed node."""
+    if llm_for is None:
+        return None
+    try:
+        return llm_for(agent)
+    except Exception:
+        return None
+
+
 def _make_agent_node(
     node: Node,
     conn: sqlite3.Connection,
@@ -188,8 +216,11 @@ def _make_agent_node(
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
     ingest: IngestionPort | None = None,
+    llm_for: LlmFor | None = None,
+    challenger_critique: bool = False,
 ) -> Callable[[GraphState], dict[str, Any]]:
     agent = node.agent
+    model_on = agent == AgentName.CHALLENGER and _critique_on(llm_for, challenger_critique)
 
     def _node(state: GraphState) -> dict[str, Any]:
         resolver = StoreEvidenceResolver(conn)
@@ -204,7 +235,7 @@ def _make_agent_node(
             budget=Budget(
                 max_tokens=0, max_llm_calls=0, max_wall_s=_node_timeout_s(agent, agents_timeout_s)
             ),
-            llm=None,
+            llm=_port_for(agent, llm_for) if model_on else None,
             resolver=resolver,
             formulas=KernelFormulaPort(),
             policy=KernelPolicyEngine(policy_bundle)
@@ -224,7 +255,7 @@ def _make_agent_node(
             budget=ctx.budget,
             attempt=1,
         )
-        agent_fn = _resolve(agent, policy_bundle, agents)
+        agent_fn = _resolve(agent, policy_bundle, agents, critique=model_on)
         output = guarded.call_agent(agent_fn, ctx, inp)
         agent_status = dict(state.get("agent_status", {}))
         agent_status[agent.value] = {
@@ -366,6 +397,8 @@ def build_graph(
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
     ingest: IngestionPort | None = None,
+    llm_for: LlmFor | None = None,
+    challenger_critique: bool = False,
 ) -> CompiledStateGraph[GraphState, None, GraphState, GraphState]:
     """Compile one graph for this `(case_id, run_no)`. Cheap to call per run: nodes close over
     the real connection/clock, never over mutable module state."""
@@ -386,6 +419,8 @@ def build_graph(
                 policy_bundle=policy_bundle,
                 agents=agents,
                 ingest=ingest,
+                llm_for=llm_for,
+                challenger_critique=challenger_critique,
             ),
         )  # type: ignore[call-overload]  # langgraph's add_node overloads don't match a plain Callable cleanly
     builder.add_node(
@@ -476,6 +511,8 @@ def run_once(
     policy_bundle: PolicyBundle | None = None,
     agents: Mapping[AgentName, AgentFn] | None = None,
     ingest: IngestionPort | None = None,
+    llm_for: LlmFor | None = None,
+    challenger_critique: bool = False,
 ) -> CaseState:
     """Pin the run's policy hash, run the compiled graph to completion, and return the final
     `CaseState` snapshot. Never calls `finalize_decision`; never creates a ledger draft.
@@ -484,7 +521,11 @@ def run_once(
     keeps its pinned hash, so every agent sees the hash the run was pinned to; if the worker now
     holds a different bundle, the Policy agent fails with `POLICY_HASH_MISMATCH` and the run ends
     in `AGENT_FAILED` (failure mode 5) rather than evaluating against the wrong policy. Without
-    a bundle the run is pinned to `PROVISIONAL_POLICY_HASH` (no real Policy agent)."""
+    a bundle the run is pinned to `PROVISIONAL_POLICY_HASH` (no real Policy agent).
+
+    `llm_for` and `challenger_critique` (W3-SK-04) are the only way a model reaches an agent: both
+    default off, only the Challenger is ever given a port, and the worker passes neither, so
+    `ctx.llm` is None everywhere in the product path."""
     run = cases.get_run(conn, case_id, run_no)
     policy_hash = (
         run.policy_hash
@@ -505,6 +546,8 @@ def run_once(
         policy_bundle=policy_bundle,
         agents=agents,
         ingest=ingest,
+        llm_for=llm_for,
+        challenger_critique=challenger_critique,
     )
     initial: GraphState = {
         "case_id": case_id,
