@@ -676,3 +676,24 @@ Needed from others:
 - Hansika, with a go from Nikhil: an optional `bank_slot` in the create-upload request, kept by the session and written to `document_slots`, and the live worker reading it. No contract or config change. Full text: request 9 in `docs/architecture/api/REQUESTS_TO_NIKHIL.md` on the upload branch.
 - Nikhil: the #297 re-run, and the OK for the CASE-C001 sentence.
 Next: when #297 and the upload PR are merged, `spikes/rishith/demo_machine_check.ps1` once on the demo machine, with the date recorded here.
+
+### Rishith, Mon 21 Dec 2026 23:35 IST (after the demo-machine browser check)
+Merged since the night block: #297 (W3-RS-01 reader, not on the live path), #339, #340, #345.
+
+**Browser check, Mon 21 Dec 2026, 23:22 IST (17:52 UTC), on `integration` `a83d055`, a clean checkout on Rishith's laptop.** One run of `spikes/rishith/demo_machine_check.ps1`, Chrome 159, API in store mode, synthetic data: all four parts passed, no failure. If the demo uses another machine, run the script there once.
+| Part | Seen |
+|---|---|
+| Seeded-documents note | on the case list, the case page and the upload screen; not on the sign-in page. An evidence chip opened the stored bank row |
+| Real-worker cases | A and C: three POSSIBLE_SAME_PARTY flags, no open objection, approved. B: no Approve button, 13 open objections, a forced approve got 409 E-DEC-002. N: "Needs documents" |
+| Interrupted case | own style, no Approve button; the run-again button queued run 2 (**STUB for the demo**: a retry to the end is not shown) |
+| Upload through the API | normal PDF, 8 MB file, duplicate, refused non-PDF, protected PDF with a wrong and then the right password: 4 files and 4 documents in the store |
+
+Known limit seen in the same run: the real worker refused all four uploaded documents (bank statement E-ING-010, the others E-ING-004). Uploading is WORKING; analysing an uploaded document is PLANNED. The demo stays on seeded documents.
+
+| Item | Branch | Head | State |
+|---|---|---|---|
+| CASE-C001 memo sentence, T-API-137 extended (one line in `dev_services.py`, approved by Nikhil 21 Dec) | `fix/rishith-case-c-memo-line` | `d75a424` | pushed, PR to be opened |
+| Evidence viewer no longer waits for W3-HK-06 (dropped) | `docs/rishith-evidence-viewer-no-router` | `c7858c5` | pushed, PR to be opened |
+| W3-RS-03 slot dropdowns | none | none | PLANNED: built after Hansika's PR-B (due Wed 23 Dec 12:00); plan in `docs/architecture/web/slot_fields_plan.md` |
+
+Week 3 rows: W3-RS-01 DONE (reader only, not on the live path). W3-RS-02, 04, 07 DONE. W3-RS-03 DONE up to "stored", slot dropdowns PLANNED. W3-RS-05 MOVED to Week 4. W3-RS-06 CUT.
