@@ -1,6 +1,6 @@
 # W3-SW-02 chaos suite: scope and design note
 
-Owner: Sathwik. Status: **scope only, 15 Dec 2026. No code.** Kill points accepted by Nikhil on 15 Dec (section 7); the K15 case status was answered on 21 Dec (decision 69, section 7 item 2). Code is Week 4.
+Owner: Sathwik. Status: **scope, 15 Dec 2026.** Code (written by Nikhil as a backstop): harness and K1 to K4 merged (#306); K5 to K8 IN_REVIEW (#313); K9 to K16 PLANNED. Kill points accepted by Nikhil on 15 Dec (section 7); the K15 case status was answered on 21 Dec (decision 69, section 7 item 2); the `RECORD_REPLACED` rule was amended on 21 Dec (decision 70, section 7 item 3). Code is Week 4.
 
 The suite is Week 4 (board: 1.5 days, reassigned from Nikhil's parked list). It needs Nikhil's list of kill points, which is his row 6 small item (Fri 18 to Mon 21 Dec). The kill points below are my **proposal** for that list. Nothing is built until he confirms or replaces it.
 
@@ -49,7 +49,7 @@ For K1 to K14, after recovery (sweeper, then a second worker):
 | Id | Assertion |
 |---|---|
 | A1 | The store equals a clean, uninterrupted run of the same case. Metrics, findings, policy results, objections, the proposal and the claims are compared by id and by payload, not only by id. |
-| A2 | No duplicate rows, and zero `RECORD_REPLACED` / `POLICY_RESULTS_REPLACED` events: the replay writes byte-identical rows. |
+| A2 | No duplicate rows. The number of `RECORD_REPLACED` and of `POLICY_RESULTS_REPLACED` events after the replay equals that scenario's clean-run baseline and never exceeds it: A 0, B 1, B-single 0, C 0 (decision 70; B's one is Fraud's re-check loop rewriting its `GST_BANK_MISMATCH` finding on the second pass). A replaced record keeps the same evidence ids as in the clean run. A kill never adds a replacement. |
 | A3 | `verify_chain` returns `None` (the audit chain is intact). The sequence of audit actions equals the clean run's plus one `JOB_REQUEUED` per requeue. That is my expectation; any other difference (for example a second `RUN_STARTED` or `CASE_STATUS_CHANGED`) is reported as a finding, not written into the test as accepted. |
 | A4 | The case ends at `AWAITING_APPROVAL` (the gate). It never reaches an officer decision state by itself, and never while a job is still `RUNNING`. |
 | A5 | The job ends `SUCCEEDED` exactly once, with `attempt` = kills + 1. No job is completed by a worker that lost ownership (K14: the first worker returns `False` and leaves the job alone). |
@@ -93,6 +93,6 @@ Nikhil's answers to the questions in section 6:
 
 1. **Kill points:** K1 to K16 (section 2) are the kill-point list, accepted as written.
 2. **Status after `ABANDONED` (K15):** answered on Mon 21 Dec, decision 69, implemented in #286 (hardening item 30). The run is `FAILED` and the case `INTERRUPTED`, in the same transaction, with `RUN_FAILED` after `JOB_ABANDONED`. `INTERRUPTED` is never approvable, and a new run starts from it. K15 asserts exactly this (section 3).
-3. **`RECORD_REPLACED`:** must be zero on every replay. A2 stands as written (it also counts `POLICY_RESULTS_REPLACED`).
+3. **`RECORD_REPLACED`:** must be zero on every replay. A2 stands as written (it also counts `POLICY_RESULTS_REPLACED`). **Amended by decision 70 (Mon 21 Dec 2026, #308):** group 1 (#306) showed that scenario B's clean, uninterrupted run already has one `RECORD_REPLACED`, so "zero" became "equal to the scenario's clean-run baseline (A 0, B 1, B-single 0, C 0), never above it, evidence ids of a replaced record unchanged". A2 in section 3 now says this. Whether the re-check pass should rewrite a finding with a different payload at all stays open; decision 70 does not change it.
 4. **Ingestion child and upload kill points:** these stay with Hansika and are out of this suite.
 5. **When it runs:** on demand, and once before gate G4 (Fri 25 Dec). It does not run nightly in CI.
