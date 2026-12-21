@@ -71,7 +71,8 @@ def test_t_jab_01_abandoned_job_fails_the_run_and_interrupts_the_case(
     actions = _actions(conn, case_id)
     assert actions.count("JOB_ABANDONED") == 1
     assert actions.count("RUN_FAILED") == 1
-    assert actions.index("JOB_ABANDONED") < actions.index("RUN_FAILED")
+    seq = {e.action.value: e.seq for e in lifecycle.list_audit(conn, case_id)}
+    assert seq["JOB_ABANDONED"] < seq["RUN_FAILED"]  # list_audit is newest first; seq is the order
     assert lifecycle.verify_audit_chain(conn) is None
 
 
