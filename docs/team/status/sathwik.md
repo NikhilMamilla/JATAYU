@@ -922,3 +922,84 @@ Honest percent:
 - row 3 100 %;
 - row 4 40 % (tests ready, reading merged; waits on 0.7.0);
 - row 5: W2-SW-11 100 % (merged; README row in review), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
+
+### Sathwik, Thu 17 Dec 2026 12:35 IST (Week 3 status block for Thu, posted early in place of the 21:00 block)
+Posted at 12:35, not 21:00. Anything that lands after 12:35 is in Fri's block.
+
+Done since the 12:15 block (#282): nothing new. `integration` is still `65f2065`.
+
+IN_REVIEW (pushed, not merged; CI `check` pass on both heads):
+- #281, head `77fb723`:
+  - benchmarks README: the accuracy-report row changes from PLANNED to WORKING;
+  - report section 3.1: HIDDEN_TEXT on the live path, 20/20 hidden-text PDFs and 0/20 clean PDFs, seeds 1 to 20.
+- #282, head `f810839`: Thu 12:15 status block (covers the missed Wed 21:00 block).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path;
+- chaos suite code (Week 4; no code yet, by Nikhil's decision).
+
+Doing next: when generator 0.7.0 merges, the same day:
+- remove the T-ICF-10 xfail marker (assertion unchanged);
+- re-run the accuracy report into a new folder;
+- report `POL-CON-001` on scenario A through the real graph.
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits on generator 0.7.0 (Nikhil, target Thu 17 Dec).
+  - At 12:35 the generator is 0.6.1, and no 0.7.0 branch or PR is visible.
+  - `tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed" (only T-ICF-10).
+  - By Nikhil's decision, I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00, before the numbers freeze. My part after 0.7.0 is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
+
+### Sathwik, Sun 20 Dec 2026 20:22 IST (Week 3 status block; the Fri 18 and Sat 19 Dec blocks were missed, this one covers Fri to Sun)
+Done since Thu 12:35: nothing new. `integration` is still `65f2065`; nothing has merged since Wed 16 Dec.
+
+IN_REVIEW (pushed, not merged; CI `check` pass on every head):
+- #281: the accuracy-report README row becomes WORKING, and report section 3.1 records HIDDEN_TEXT on the live path (20/20 hidden PDFs, 0/20 clean, seeds 1 to 20).
+- #282 and #283: the two Thu 17 Dec status blocks. This PR merges both branches (merge commits, both blocks kept in order), so merging this PR also lands them.
+- #284: `BOARD.md` status cells for W2-SW-11 (DONE, #263) and W3-SW-03 (BLOCKED on generator 0.7.0).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4).
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits on generator 0.7.0 (Nikhil, target was Thu 17 Dec).
+  - At 20:22 IST on Sun 20 Dec, the generator on `integration` is 0.6.1, and I see no 0.7.0 branch or PR.
+  - `tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed". Only T-ICF-10 is left (`POL-CON-001` on scenario A through the real graph).
+  - By Nikhil's decision, I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00, and my part after 0.7.0 is about half a day:
+- remove the T-ICF-10 marker (assertion unchanged);
+- re-run the accuracy report into a new folder;
+- report `POL-CON-001` on A.
+
+If 0.7.0 merges by Tue 12:00, row 4 lands on time. If it lands later, row 4 misses Tue 18:00, and I will say so in Tuesday's block the moment that is clear.
+
+Doing next (Week 4 starts Mon 21 Dec):
+- W3-SW-02 chaos suite, per `chaos_suite_design.md` (K1 to K16), from Mon. K15 is tested after Nikhil's hardening item 30 fix (abandoned job: run FAILED, case INTERRUPTED), planned for Mon 21 Dec.
+- Row 4 the same day 0.7.0 merges.
+- Hardening item 25 (metric note) once named payers exist; item 26 (POSSIBLE merge) measured on 0.7.0's variants, for Nikhil's decision.
+- Needs from Nikhil: the date for 0.7.0, and whether the conditional parsers (8.7, W2-SW-09) are in for Week 4 (review date Mon 21 Dec).
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4, starts Mon).
