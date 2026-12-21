@@ -38,7 +38,7 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Web API types (contracts 0.2.6) | DONE (4 Dec) | `npm run gen:api` from the unchanged snapshot: `AuditAction` gains `RECORD_REPLACED`; nothing else changed |
 | Contracts 1.0.0 freeze (tag `contracts-v1.0`, PR #66) | DONE (4 Dec), batch C | whole suite green on 1.0.0 with no change to my paths (`make check` 2162 passed, 4 xfailed on the fresh branch); OpenAPI snapshot rebuilt with `SAAKSHYA_UPDATE_SNAPSHOTS=1` and `schema.d.ts` with `npm run gen:api` on purpose: both byte-identical (the freeze changed only `CONTRACT_VERSION`, which the API schema does not carry; `info.version` is the API's own 0.1.0) |
 | Decision screen (Approve for sanction / Reject / Send back) | PLANNED (Week 2/3) | rules written; `useIdempotencyKey` + `SubmitOnceButton` built and tested |
-| Evidence viewer | STUB (placeholder panel) | real endpoint is Hansika's, Week 2 |
+| Evidence viewer (W3-RS-02) | DONE (#211) | reads `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py` (ruled 15 Dec; no separate evidence router). On the DEV ONLY demo cases the text is a labelled placeholder; in store mode it is the stored row |
 | Spike R2: dev loop / Vite proxy | DONE (1 Dec) | `spike_verdicts.md`; no polling needed; browser check done (Chrome 158) |
 | Spike R3: OpenAPI to TypeScript | DONE (1 Dec) | `spike_verdicts.md`; schema change breaks typecheck as intended |
 | Scorecard design note (factors, cut-offs, knock-outs, thin-file, missing data, hash, validation, 29-row edge table) | DONE (1 Dec) | `docs/architecture/scoring/scorecard_design.md` |

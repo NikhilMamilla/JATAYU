@@ -195,7 +195,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 | ID | Task | Pri | Days | Target week | Reason for the order |
 |---|---|---|---|---|---|
 | W3-RS-01 | Credit-Risk agent reads the **parsed** KYC, Udyam, bureau and application documents once Hansika's parsers land (W3-HK-05); remove the fixture reads | P0 | 0.5 | Week 3 to 4 | upstream parsers are Week 3 |
-| W3-RS-02 | Evidence viewer on Hansika's evidence router (chips open the source page and row; text only, never HTML) | P1 | 1.0 | Week 3 | needs W3-HK-06; fallback is the dev view |
+| W3-RS-02 | Evidence viewer on `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py` (chips show the source page and row; text only, never HTML). DONE (#211) | P1 | 1.0 | Week 3 | none: W3-HK-06 was dropped (Nikhil, Mon 21 Dec) |
 | W3-RS-03 | Upload screen on Hansika's upload router, including the OCR wording function (T-UI-15): "Lowest page confidence", "Pages flagged for review", one neutral note, never a threshold comparison; password prompt with the 3-attempt count | P0 | 1.0 | Week 3 | needs W3-HK-02; the officer's first screen in the live demo |
 | W3-RS-04 | Audit viewer screen and chain-verify button (admin) | P1 | 0.75 | Week 3 | the demo's closing step is currently API-only |
 | W3-RS-05 | Accessibility check with a real tool (contrast and keyboard path, screen-reader pass on the decision screen) and a browser check on the demo machine | P2 | 0.5 | Week 4 | last browser check was 3 Dec |
