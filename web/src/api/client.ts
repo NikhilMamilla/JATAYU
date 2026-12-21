@@ -19,6 +19,7 @@ import type {
   HealthResponse,
   ObjectionView,
   ReviewPacket,
+  RunStarted,
   TokenResponse,
   UploadChunkAck,
   UploadSession,
@@ -195,6 +196,11 @@ export class ApiClient {
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
   getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
+  /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */
+  startRun(caseId: string, idempotencyKey: string): Promise<RunStarted> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/runs`, { idempotencyKey });
   }
 
   answerObjection(

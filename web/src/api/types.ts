@@ -19,6 +19,7 @@ export type CamSentenceView = Schemas["CamSentenceView"];
 export type FindingView = Schemas["FindingView"];
 export type DecisionRequestBody = Schemas["DecisionRequestBody"];
 export type DecisionView = Schemas["DecisionView"];
+export type RunStarted = Schemas["RunStarted"];
 export type PolicyResultView = Schemas["PolicyResultView"];
 export type EvidenceView = Schemas["EvidenceView"];
 export type AuditAction = Schemas["AuditAction"];
