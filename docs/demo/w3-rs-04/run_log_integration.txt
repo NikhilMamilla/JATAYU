@@ -1,0 +1,26 @@
+Audit viewer browser run, 2026-12-21 05:14 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, DEV ONLY demo data (synthetic)
+1 admin1: the audit trail and the chain check
+  ok   login page with the synthetic banner (1809 ms)
+  click 'Sign in': clicked
+  ok   admin1 signed in (1192 ms)
+  ok   header has the Audit trail link
+  ok   audit trail lists events (335 ms)
+  ok   actions are shown in words
+  ok   synthetic banner on screen
+  shot AU-01-admin-audit-trail.png
+  click 'Verify the hash chain': clicked
+  ok   chain check result shown (87 ms)
+  result: Chain intact: 2 events checked, each hash links to the one before it.
+  ok   the demo chain verifies
+  ok   the check itself appears in the list (27 ms)
+  shot AU-02-admin-chain-verified.png
+  click 'Sign out': clicked
+  ok   signed out (116 ms)
+2 officer1: the audit trail without the chain check
+  ok   login page with the synthetic banner (667 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (1168 ms)
+  ok   audit trail lists events for officer1 (416 ms)
+  ok   no chain check button for an officer
+  shot AU-03-officer-audit-trail.png
+RESULT: audit viewer passed (admin list and chain check, officer list without the check)
