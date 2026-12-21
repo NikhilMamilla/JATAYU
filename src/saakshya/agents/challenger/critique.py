@@ -31,6 +31,8 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from pydantic import BaseModel, ConfigDict
+
 from saakshya.agents.challenger.contract_adapter import objection_id
 from saakshya.contracts.enums import (
     AgentName,
@@ -54,6 +56,30 @@ PROMPT_ID: Final = "challenger_critique"
 PROMPT_VERSION: Final = 1
 SCHEMA_NAME: Final = "ChallengerCritique"
 MAX_TOKENS: Final = 800
+
+
+class CritiqueItem(BaseModel):
+    """One item of the model's JSON answer, as plain text fields. What the fields may hold is
+    decided later, item by item, in `_as_item` (code allowlist, evidence ids, severity cap)."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    code: str
+    severity: str
+    ev_ids: list[str]
+    text: str
+
+
+class ChallengerCritique(BaseModel):
+    """The shape of the model's whole answer (`challenger_critique` prompt, schema_name). Frozen,
+    and unknown fields are refused at both levels, so a reply with an extra field is unusable as a
+    whole and the critique falls back to the checklist alone."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    items: list[CritiqueItem]
+
+
+SCHEMAS: Final[Mapping[str, type[BaseModel]]] = {SCHEMA_NAME: ChallengerCritique}
+"""What the engine is given as its `schemas` argument for this prompt."""
 MAX_LLM_OBJECTIONS: Final = 5
 MAX_ITEMS_READ: Final = 20
 MAX_EV_PER_ITEM: Final = 20
