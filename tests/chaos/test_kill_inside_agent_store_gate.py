@@ -62,6 +62,21 @@ def test_k11_a_kill_after_n_writes_of_an_agent_recovers_to_the_clean_run(
         harness.assert_recovers(after, clean[scenario], killed.output)
 
 
+def test_k11_a_kill_at_the_last_cash_flow_write_on_b_recovers_to_the_clean_run(
+    tmp_path: Path, clean: dict[str, harness.Snapshot]
+) -> None:
+    """Scenario B only: Cash-Flow runs twice (first pass and Fraud's re-check). The last write of
+    the second run is the last one before Fraud's second pass, the gap Sathwik raised on #321."""
+    (tmp_path / "count").mkdir()
+    total = harness.count_calls(
+        tmp_path / "count", "B", harness.writes(AgentName.CASH_FLOW), bundle=True
+    )
+    killed, after = _kill_recover_snapshot(
+        tmp_path / "k", "B", harness.writes(AgentName.CASH_FLOW), total
+    )
+    harness.assert_recovers(after, clean["B"], killed.output)
+
+
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
 @pytest.mark.parametrize("agent", (AgentName.CASH_FLOW, AgentName.POLICY), ids=lambda a: a.value)
 def test_k12_a_kill_before_commit_leaves_nothing_behind(
