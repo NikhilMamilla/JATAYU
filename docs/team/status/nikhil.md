@@ -265,3 +265,37 @@ Final verdict, my Week 2:
 Not verified: the browser on a NEEDS_DOCS case (Rishith's Friday run); a real Structuring proposal (Week 3); the long-running worker with a wired `ctx.ingest` (Week 3); GitGuardian's detail page for #154 (the incident on the old commit was dismissed by Nikhil, not re-read by me).
 
 Next (Week 3, not started): R-HK-01 adapters and wiring, CCR-007 (`POL-FRD-001` missing from `RULE_CODES`), parser folders in CODEOWNERS (R-HK-08), R-SW-10 with W3-SW-03, Structuring (W3-NK-01), ADR 0005 and `layering.md`.
+
+### Nikhil, Mon 21 Dec 2026 (Week 3 catch-up: merges, generator 0.7.0, hardening item 30, rulings)
+Written from `origin/integration` ab57b29. Docs only. Every PR number and SHA below was read from GitHub or `git log`.
+
+Merged today (merge commit, `--admin`, each on the exact reviewed head with `check` green; IN integration, WORKING on integration):
+- #208 23dfaba, #209 100b3be, #219 9abf77c, #273 c645606 (parsers and fixtures).
+- #277 96f4da4, #280 a232431, #281 fa366c3, #282 920eed0, #284 e5b46f2, #285 204501e, #278 ab57b29 (docs; #278 carries hardening items 38 to 40).
+- #283 not merged by me: it conflicted with #282 on `docs/team/status/sathwik.md`. Its head ee980be is in integration through #285, so GitHub marked it merged.
+
+IN_REVIEW (pushed, not merged; merge gate is `check` on the exact head):
+- #287 f93c696: generator 0.7.0 (payer names on buyer sales credits; three LOW `POSSIBLE_SAME_PARTY` findings on A and C; `credit_buyers` NOT_SCORED; T-ICF-10 xfail removed). Local: focused 442 passed, consumer suites 2651 passed; accuracy precision 40/40 before and after.
+- #286 74715f3: hardening item 30 (an abandoned job fails its run and sets the case INTERRUPTED with a `RUN_FAILED` event; retry from INTERRUPTED; never approvable). Tests T-JAB-01 to 07 written first.
+- #288 d8320e5: DECISIONS_LOG 62 to 69 (Mon 21 Dec rulings) and CCR-008 (scanner objection, item 39, PROPOSED).
+- This status block (its own PR).
+
+Open, not mine, not merged:
+- #270 e7668ef (Hansika, slots): none of the five required changes is in the diff (STATUS row naming INTERIM; a test that fails when HMAC lands; honest hash wording in `slots.py`; ON CONFLICT DO NOTHING called out (IWR-30); the R-HK-13 condition 4 wording).
+- #279 ef5c8ff (Rishith, upload screen): `check` green, GitGuardian red (incident 43346642), needs Nikhil to read and mark it.
+
+Blocked:
+- G3a promotion has not happened: `main` is 4427049 (Mon 14 Dec), no `week3-done` tag. The integration-to-main PR waits for #286 and #287 to merge and a green `checktip.sh` on that tip.
+- CCR-007 (`POL-FRD-001` into `RULE_CODES`) is not done: `contracts/codes.py:126-141` has no `POL-FRD-001`.
+- Item 39 implementation (Hansika and Saket) waits for CCR-008 approval; due Wed 23 Dec, else the deck says PLANNED.
+- `app.state.upload_service` (Hansika) due Tue 22 Dec; until then the upload routes answer 503.
+
+Verified today: CODEOWNERS parser folders (R-HK-08) on integration (#226); kill-point list K1 to K16 accepted (`chaos_suite_design.md`, DECISIONS_LOG 59); merged, clean worktrees removed without `--force` (unmerged or dirty ones kept).
+
+Not verified: a full `make check` on ab57b29 (each merge relied on `check` on its head); scenario C's scan signal on the seeded path (item 32); the web INTERRUPTED chip and run-start button (Rishith's screen).
+
+Next:
+1. Nikhil reviews and merges #286 and #287; then `checktip.sh` on the new tip and the integration-to-main PR (no tag).
+2. Hansika: the five #270 changes and `upload_service`; Saket and Hansika: item 39 after CCR-008.
+3. Sathwik: the accuracy report's static payer-name line; generator 0.8.0 seed variety (Week 4) before any hold-out seed.
+4. CCR-007 written and merged.
