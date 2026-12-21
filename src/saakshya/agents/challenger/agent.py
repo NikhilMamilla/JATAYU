@@ -152,12 +152,16 @@ def _model_objections(
             policy_results=policy_results,
             checklist=checklist,
         )
+        stored = {o.objection_id: o for o in ctx.case.objections()}
         for objection in outcome.objections:
+            earlier = stored.get(objection.objection_id)
+            if earlier is not None and earlier.status is not ObjectionStatus.OPEN:
+                continue  # answered or retired before: the store never re-opens it, so skip it
             ctx.out.write_objection(objection)
             written.append(objection)
         # retire only after the model answered; a failed or empty round retires nothing
         if outcome.status == STATUS_OK:
-            for retired in stale_model_objections(ctx.case.objections(), written):
+            for retired in stale_model_objections(tuple(stored.values()), outcome.objections):
                 ctx.out.write_objection(retired)
     except Exception:
         return tuple(written), True
