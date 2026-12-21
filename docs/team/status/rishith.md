@@ -677,7 +677,7 @@ Needed from others:
 - Nikhil: the #297 re-run, and the OK for the CASE-C001 sentence.
 Next: when #297 and the upload PR are merged, `spikes/rishith/demo_machine_check.ps1` once on the demo machine, with the date recorded here.
 
-### Rishith, Mon 21 Dec 2026 23:35 IST (after the demo-machine browser check)
+### Rishith, Mon 21 Dec 2026 23:25 IST (after the demo-machine browser check)
 Merged since the night block: #297 (W3-RS-01 reader, not on the live path), #339, #340, #345.
 
 **Browser check, Mon 21 Dec 2026, 23:22 IST (17:52 UTC), on `integration` `a83d055`, a clean checkout on Rishith's laptop.** One run of `spikes/rishith/demo_machine_check.ps1`, Chrome 159, API in store mode, synthetic data: all four parts passed, no failure. If the demo uses another machine, run the script there once.
