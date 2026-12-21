@@ -68,7 +68,9 @@ NOT_MEASURED: Final = (
     "Recall of WINDOW_DRESSING: only its false positives are measured (absent on A).",
     "GST_BANK_MISMATCH: recall on B only (one planted shape, label since generator 0.6.1); "
     "false positives on A and C.",
-    "Payer-name variants: not in the generator yet (Nikhil's 0.7.0); F3 and F4 stay same-author.",
+    "Payer-name variants (generator 0.7.0): same-author, fixed schedules; INFLOW_CONCENTRATION "
+    "on A and C is a lower bound, because POSSIBLE links never merge in the Cash-Flow path "
+    "(decision 68).",
     "Real bank statements, real counterparty strings, real GST, ITR or financial documents.",
     "Hold-out seeds 1000 to 1019 (Nikhil, Week 4).",
     "The GST-3B and financial-statement parsers (their own tests, same-author layouts G1 and F1).",
