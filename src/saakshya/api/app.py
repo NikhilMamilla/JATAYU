@@ -9,6 +9,7 @@ functions (via `Services`), and the approval invariant lives in the store, not i
 from __future__ import annotations
 
 import importlib
+import os
 import re
 import secrets
 import sys
@@ -28,6 +29,7 @@ from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, Sy
 from saakshya.api.errors import error_response, register_exception_handlers
 from saakshya.api.routers import audit, cases, decisions, health
 from saakshya.api.routers import auth as auth_router
+from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
 
 log = structlog.get_logger(__name__)
 
@@ -221,6 +223,9 @@ def create_app(
     app.state.settings = settings
     app.state.services = services
     app.state.clock = clock
+    app.state.upload_service = upload_service_from_env(
+        os.environ, clock
+    )  # None: the routes answer 503
     app.state.auth = AuthComponents(
         hasher=hasher,
         tokens=TokenService(secret, timedelta(minutes=settings.access_token_minutes), clock),
