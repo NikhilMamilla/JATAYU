@@ -215,8 +215,17 @@ The definition handed to Saket in `R-SK-02_metric_handover.md` section 3, unchan
 - **Status:** business credits 0 -> `INCONCLUSIVE` (`ZERO_DENOMINATOR`); no business credit attributable -> `INCONCLUSIVE` (`MISSING_INPUT`), never 0; otherwise the window's range status (`coverage_status`). Ties: the smaller node key.
 - **Evidence:** the top counterparty's credits (numerator), then the other business credits (denominator), then the statements' document evidence ids.
 - **Worked example (T-CON-01):** business credits Rs 50,00,000: SHAKTI TEXTILES PVT LTD and M/S SHAKTI TEXTILES (one EXACT node) Rs 20,00,000, MEHTA STEEL WORKS Rs 15,00,000, cash Rs 5,00,000, unnamed Rs 10,00,000 (a loan disbursal of Rs 7,00,000 is not business) -> **0.4000**.
-- **POL-CON-001 through the real policy engine (T-CFA-15, scenario A's real statement with payer names set):** Shakti Apr-Aug, Mehta Sep-Dec: 4,99,94,986 / 11,99,97,070 = 0.416635 -> **0.4167 PASS**; Shakti Apr-Oct: 6,99,99,365 / 11,99,97,070 = 0.583342 -> **0.5834 FAIL**; A as generated -> INCONCLUSIVE, rule UNKNOWN (WARN).
+- **POL-CON-001 through the real policy engine (T-CFA-17, scenario A's real statement with payer names set by hand):** Shakti Apr-Aug, Mehta Sep-Dec: 4,99,94,986 / 11,99,97,070 = 0.416635 -> **0.4167 PASS**; Shakti Apr-Oct: 6,99,99,365 / 11,99,97,070 = 0.583342 -> **0.5834 FAIL**; A with no payer named -> INCONCLUSIVE, rule UNKNOWN (WARN). Since generator 0.7.0, A as generated names its buyers: PASS through the real graph (T-ICF-10).
 - **Measured (seed 1, real graph):** A and C OK **0.3334** (C names its buyers on A's schedule) (generator 0.7.0 names the buyers; both are lower bounds, the true top share in the label is 0.4167 because some name variants of the top buyer do not merge); B and B-single PARTIAL **0.2760** (hand: the top buyer sent Rs 80,023.64 of Rs 2,90,020.22 = 8,002,364 / 29,002,022 paise, rounded up). Before 0.7.0: A and C INCONCLUSIVE `MISSING_INPUT`, B and B-single PARTIAL 0.1725 (the cycle's own credit).
+- **How to read and quote it (hardening item 25; decision 68):**
+  - The value is a **lower bound** on the top buyer's true share. Quote it as "at least 0.3334", never as "0.3334" alone.
+  - The cause is splitting: a typo, initials, a truncated name or a city tail can make one buyer into two nodes, so the top share is understated. `POL-CON-001` (at most 0.50) can then PASS on a case whose true share would FAIL.
+  - Rounding up only protects against rounding. It does not undo a split.
+- **Measured: shipped, merged and true** (seeds 1 to 20, real Cash-Flow `plan`, decision 68, hardening item 26; `docs/architecture/benchmarks/accuracy_report_w2_sw_11.md` section 8):
+  - A and C: shipped 0.3333 to 0.3334 against a true share of 0.4167 to 0.4168, so shipped is below the true share on all 20 seeds.
+  - Merging POSSIBLE links gives 0.4167 to 0.4168 there. But one of its three links on every seed joins two different buyers (the planted look-alike pair), and it leaves the top share alone only because both of those buyers are small.
+  - B and B-single: all three readings are equal (0.2759 to 0.2761 PARTIAL).
+  - The shipped reading stays the default. The merged reading is reported, never used.
 
 ## 3. Metric catalogue
 | Code | Unit | Quantisation | Period | Writer | Formula id v | Inputs (evidence) |
