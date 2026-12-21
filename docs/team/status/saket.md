@@ -180,3 +180,26 @@ Blocked: nothing I can act on. Row 3 beyond #255 waits on the generator PR.
 Percent per row [ESTIMATE]: row 1 100 (merged). Row 2 100 (merged). Row 3 90 (reading and tests in review; A's graph proof left). Row 4: W3-SK-04 85, W2-SK-07 100, W2-SK-08 40, W3-SK-01 90 (merged; hardening left), W3-SK-02 0, W3-SK-03 0, Step 9 wording 0, benchmark 0.
 Risks: (1) Row 4 is still over capacity; W3-SK-03 is already cut, next in the cut order are layer 2 and CAM rewording, then Ollama and replay. (2) Layer 2 has never run on a real large model, and earlier-round model objections are never retired (hardening list).
 Not verified: the GitHub check on the head SHAs above (I cannot read it from here); layer 2 on a real model; A's PASS through the real graph; the board cells for the rows above.
+
+
+### Saket, Mon 21 Dec 2026 21:00 IST (Week 3)
+Base: `origin/integration` a106ce7. No status block was posted for Wed 16 to Sun 20 Dec, and nothing below claims work for those days beyond what git shows.
+Merged (from `git log origin/integration --merges`): #277 (my status corrections of 16 Dec, merged Mon 21 Dec 11:37), and earlier #255 (R-SW-10), #261 (allowlist), #274 (CAM limitation line), #275 (CAM rewording scope note). Nikhil's #287 (generator payer names, merged Mon 21 Dec 13:04) closed the last open step of Row 3.
+Row 3 verified: on a106ce7 the strict xfail on T-ICF-10 is gone and T-PAG-33 pins `unknown == set()`. Targeted run, `pytest tests/policy/test_inflow_concentration_fact.py tests/policy/test_fact_units.py tests/policy/test_inflow_fact.py`: 61 passed, no xfail, no xpass. Row 3 (R-SW-10, W3-SW-03 reading half) is DONE: #254, #255, #287.
+Rulings received from Nikhil (recorded, nothing built on them yet):
+- CAM rewording (W3-SK-02): a discarded sentence replaced by its template does not count toward `deleted_count`; `fallback_used` only when a whole section fell back because the model was unusable; SMALL model first; no contract change; off by default; every number and evidence id verbatim or the model text is discarded. CAP: not green by Wed 23 Dec 18:00 means CUT and the deck says PLANNED. It is the first thing cut.
+- Hardening items 19 and 20: yes, now; together they are W3-SK-01. `LLM_ADVISORY` stays unregistered. W3-SK-03 is cut. No LLM is called in the product path; `graph.py` passes `llm=None`.
+Not started (all PLANNED, order from Nikhil):
+1. CCR-008 with Hansika, due Wed 23 Dec 18:00: a scanner finding at MEDIUM or above, and an EXTRACTION_FAILED scan finding, raises an overridable objection `CHK_SCAN_SIGNAL`; no HARD rule, no second code. Mine: objection raising and approval-gate behaviour. Hansika: scan-side output and the contract addition (separate PR). Tests first: override works, HARD objections still cannot be overridden, LOW scanner findings raise nothing. I have not yet read `docs/ccr/CCR-008_scanner_objection.md`. Dependency: the code needs Hansika's contract PR to land first (or in parallel on a shared constant).
+2. W3-SK-01a (item 19): retire earlier-round model objections with a reason when a later round runs; only `LLM_ADVISORY` accepted; off by default.
+3. W3-SK-01b (item 20): `ChallengerCritique` schema class (frozen, unknown fields refused) plus a replay test with no network.
+4. CAM memo check: confirm the A and C memos (three LOW findings, no `CLAIM_NO_FRAUD_SIGNALS`) and DEMO_SCRIPT wording stay accurate.
+5. W2-SK-08 replay corpus, then W3-SK-04 graph wiring (model path off by default, advisory only).
+6. W3-SK-02 only after 1 and 2 are in review, under the cap.
+Sizes [ESTIMATE, hours]: CCR-008 objection and gate about 5; W3-SK-01a about 3; W3-SK-01b about 3; CAM memo check about 1.5; W2-SK-08 about 4; W3-SK-04 wiring about 4; W3-SK-02 about 14.
+Evidence: the targeted run above only. No full `make check` (rule); I have not read the GitHub check on any head SHA.
+Percent per row [ESTIMATE]: rows 1, 2, 3 100 (merged). W3-SK-04: 85 (port, store tables, compose merged; graph wiring left). W2-SK-07 100. W2-SK-08 40. W3-SK-01: 75 (layer 2 and allowlist merged; items 19 and 20 left). W3-SK-02: 10 (scope note merged; no code). CCR-008 objection: 0. W3-SK-03: cut.
+Blocked: nothing now. CCR-008 needs Hansika's contract addition for the code constant.
+Requests: none open.
+Risks: (1) Wed 23 Dec 18:00 is two days away. CCR-008 (about 5) plus W3-SK-01a and 01b (about 6) is about 11 hours and should fit; W3-SK-02 (about 14) does not fit before the cap on top of them, so it is likely CUT and the deck should say PLANNED. (2) CCR-008 depends on Hansika's PR. (3) Layer 2 has never run on a real large model.
+Not verified: the GitHub check on any head SHA; CCR-008 text (not read yet); the A and C memos after #287; layer 2 on a real model.
