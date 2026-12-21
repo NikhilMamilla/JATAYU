@@ -31,8 +31,27 @@ DEFAULT_MAX_DELETED_RATIO_PCT: Final = 20
 LIMITATIONS: Final = (
     "All figures come from synthetic data and a synthetic policy.",
     "This memo supports a human decision; it does not make one.",
+    "Sector screening uses the registered activity code, which cannot identify a crypto business.",
 )
+INFLOW_METRIC_CODE: Final = "INFLOW_CONCENTRATION"
+INFLOW_RULE_ID: Final = "POL-CON-001"
+INFLOW_LIMITATION: Final = (
+    "Inflow concentration is a lower bound when one payer appears under several names. "
+    "Where payer names are not filled, as on a real upload, the check is inconclusive "
+    "and its policy rule is unknown."
+)
+"""Added after `LIMITATIONS` only when the case has the metric or the rule result (it would be
+noise on a case the check never touched). Display only: no figure and no evidence id."""
 INCOMPLETE_WHAT: Final = "a complete verified memo"
+
+
+def limitations_for(inp: ClaimInputs) -> tuple[str, ...]:
+    """The base limitations, plus the inflow concentration line when this case has an
+    `INFLOW_CONCENTRATION` metric or a `POL-CON-001` result."""
+    touched = any(m.code == INFLOW_METRIC_CODE for m in inp.metrics) or any(
+        r.rule_id == INFLOW_RULE_ID for r in inp.policy_results
+    )
+    return (*LIMITATIONS, INFLOW_LIMITATION) if touched else LIMITATIONS
 
 
 @dataclass(frozen=True)
@@ -73,6 +92,7 @@ def build_cam(
         total += extra.total_candidates
         deleted += extra.deleted_count
 
+    limitations = limitations_for(inp)
     latest = max(existing, key=lambda v: v.version_no, default=None)
 
     def make(version_no: int) -> CamVersion:
@@ -85,7 +105,7 @@ def build_cam(
             total_candidate_sentences=total,
             fallback_used=False,
             insufficient_evidence=insufficient,
-            limitations=LIMITATIONS,
+            limitations=limitations,
         )
 
     if latest is not None:

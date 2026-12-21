@@ -73,3 +73,8 @@ element.
 
 `call_id` in the `llm.tier_mismatch` log event is made by the Week 2 LLM client and appears only
 in the log, never on a contract record. No contract change.
+
+## LLM cache and call log (migration 0005, W3-SK-04)
+`llm_cache(cache_key, model_digest, prompt_hash, response_json, created_at)`: one row per key, first write wins, never overwritten, so a replay always sees the first answer. The key is built by `llm/keys.py` (64 lowercase hex). It holds the model's own answer, not the prompt.
+`llm_calls`: append-only (update and delete are refused by triggers). One row per call or refusal: case, run, agent, prompt id and version, model name and digest, `input_hash` (sha256 of the rendered prompt), status, cached flag, token counts, duration, error code. It never stores prompt text or document text. Foreign key to `runs(case_id, run_no)`.
+Ports: `store/llm_ports.py` gives `StoreLLMCache` and `StoreLLMCallLog` (bound to one case, run and agent). `llm/` never imports `store`; the orchestrator builds these and passes them in. Neither writes to the audit chain: the call log is accounting, not a state change.

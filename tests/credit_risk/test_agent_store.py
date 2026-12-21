@@ -78,7 +78,8 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     conn: sqlite3.Connection, builder: Builder
 ) -> None:
     # W2-SW-12 closed the old thin-file gap (the bureau report is now COMMERCIAL with 60 months of history) and
-    # the old Udyam gap (the number is now in the portal format, and the application cites its name and PAN).
+    # the old Udyam gap (the number is now in the portal format, and the application cites its name and PAN);
+    # W3-NK-03 added field evidence for the Udyam PAN and enterprise class, so UDYAM_VALID is fully checked.
     # Generator 0.3.0 (R-RS-03) cites the bureau's DPD, utilisation and enquiry fields. Expected from
     # config/scoring/scorecard_v1.yaml, standard card, with A's and C's bureau values: score 760 is BS_GE_750 (20 of
     # 20); 0 DPD30 is DPD30_0 (15 of 15); 0 DPD90 is DPD90_0 (10 of 10); utilisation 2000 bp is UTIL_LT_30 (5 of 5);
@@ -108,7 +109,6 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     assert {
         "MISSING_SOURCE:FRAUD_CRITICAL_COUNT",
         "MISSING_METRIC:ABB",
-        "UNCHECKED:UDYAM_VALID:ENTERPRISE_CLASS",
     } <= set(out.missing)
     bureau_gaps = {
         "NO_EVIDENCE:BUREAU_DPD30_12M",
@@ -120,15 +120,31 @@ def test_t_cr_40_a_and_c_as_generated_are_inconclusive_and_say_why(
     metrics = {m.code: m.value for m in out.metrics}
     assert metrics == {
         "KYC_MATCH": 1,
-        "UDYAM_VALID": None,
-    }  # Udyam: format passes, class and PAN unchecked
+        "UDYAM_VALID": 1,
+    }  # Udyam: format, class and PAN all checked (W3-NK-03 gave class and PAN evidence)
     reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
     assert reader.get_risk_assessment(case_id, 1) == out.risk_assessment
     assert sorted(f.code for f in reader.findings()) == codes
 
 
-def test_t_cr_41_b_as_generated_has_no_identity_documents(conn: sqlite3.Connection) -> None:
+def test_t_cr_41_b_as_generated_has_identity_documents(conn: sqlite3.Connection) -> None:
+    # generator 0.6.0: B carries the applicant's KYC pack and Udyam record (A's values)
     _, out, _ = _run_on_store(conn, build_scenario_b)
+    assert {m.code: m.value for m in out.metrics} == {"KYC_MATCH": 1, "UDYAM_VALID": 1}
+    assert "MISSING_SOURCE:UDYAM_RECORD" not in out.missing
+
+
+def test_t_cr_41b_a_case_without_identity_documents_is_inconclusive(
+    conn: sqlite3.Connection,
+) -> None:
+    # the absence case of the old T-CR-41: B with the KYC pack and the Udyam record taken out
+    def build(seed: int) -> tuple[CaseBundle, object]:
+        bundle, label = build_scenario_b(seed)
+        bundle.kyc_packs = []
+        bundle.udyam_records = []
+        return bundle, label
+
+    _, out, _ = _run_on_store(conn, build)
     assert out.status == AgentStatus.INCONCLUSIVE, out.errors
     assert {m.code: m.value for m in out.metrics} == {"KYC_MATCH": None, "UDYAM_VALID": None}
     assert "MISSING_SOURCE:UDYAM_RECORD" in out.missing

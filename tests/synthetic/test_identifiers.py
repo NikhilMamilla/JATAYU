@@ -128,4 +128,42 @@ def test_new_fields_cite_evidence_after_the_original_rows() -> None:
                 "utilisation_bp": 8,
             }, (name, seed)
         for record in bundle.udyam_records:
-            assert _rows(record.field_ev_ids) == {"name": 1, "registration_number": 2}
+            # W3-NK-03: pan and enterprise_class (POL-UDY-001) after the two rows that existed
+            assert _rows(record.field_ev_ids) == {
+                "name": 1,
+                "registration_number": 2,
+                "enterprise_class": 3,
+                "pan": 4,
+                "nic_code": 5,
+            }, (name, seed)
+
+
+def test_udyam_pan_and_enterprise_class_evidence_quotes_the_value() -> None:
+    for name, seed, bundle in bundles():
+        by_id = {e.ev_id: e for e in bundle.evidence}
+        for record, app in zip(bundle.udyam_records, bundle.loan_applications, strict=True):
+            assert record.pan == app.pan and record.enterprise_class == "MICRO", (name, seed)
+            for field_name, value in (
+                ("pan", record.pan),
+                ("enterprise_class", record.enterprise_class),
+            ):
+                ev = by_id[record.field_ev_ids[field_name]]
+                assert parse_ev_id(ev.ev_id).kind == "F", (name, seed, field_name)
+                assert ev.doc_id == record.doc_id and ev.text_excerpt == value, (
+                    name,
+                    seed,
+                    field_name,
+                )
+
+
+def test_udyam_nic_code_is_a_five_digit_nic_2008_subclass_with_evidence() -> None:
+    expected = {"A_clean": "10611", "C_hidden_instruction": "25920"}
+    for name, seed, bundle in bundles():
+        by_id = {e.ev_id: e for e in bundle.evidence}
+        for record in bundle.udyam_records:
+            code = record.nic_code
+            assert code is not None and len(code) == 5 and code.isdigit(), (name, seed)
+            assert code[:2] == "10" or code[:2] == "25", (name, seed)  # manufacturing, allowed
+            assert name not in expected or code == expected[name], (name, seed)
+            ev = by_id[record.field_ev_ids["nic_code"]]
+            assert ev.doc_id == record.doc_id and ev.text_excerpt == code, (name, seed)

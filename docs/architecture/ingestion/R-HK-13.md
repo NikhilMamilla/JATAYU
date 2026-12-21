@@ -1,0 +1,79 @@
+# R-HK-13: what says who holds an account on the live path
+
+Owner: Hansika. Written for Nikhil's ruling, Thu 17 Dec 2026.
+
+**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: decided, not built (migration 0007
+starts after the two wiring PRs merge). The API field and the dropdowns are Rishith's, from Mon 21 Dec, after 0007 lands.
+
+## The gap
+
+Today a bank statement PDF cannot be ingested live. The worker has no source for `account_holder_key`,
+`holder_role`, `account_type` and `account_no_hash`, so it fails closed: the document gets `E-ING-010` and the case
+stops at NEEDS_DOCS (`NoStatementContexts`, tested by T-WIR-04 and T-WIR-11). The stop-gap table
+(`StatementContextTable`, STUB) keys on an account number printed in the uploaded file, so the document would choose
+its own role; it is for fixtures and tests only and is never wired into a live path (T-WIR-11 checks that the live
+`main()` does not even import it).
+
+## Option A: the officer states it at upload (recommended)
+
+The create-upload request gets two officer-chosen fields: the role (APPLICANT, RELATED_ENTITY, GUARANTOR, OTHER) and
+the account type. The holder key is the case's applicant for APPLICANT; for the other roles the officer types a party
+label (ASCII, length-limited). These travel in the API request and the upload session payload I already store, and are
+copied to one small table keyed by document (migration 0007), which a `StatementContextProvider` reads. No contract
+changes: `StatementContext` is ingestion's own type and the frozen `UploadSession` and `Document` are untouched.
+
+- Cost: about 0.6 day mine (table, provider, tests); 0.25 day Rishith (the API field); 0.5 day Rishith (two
+  dropdowns on the upload screen).
+- It matches R-HK-06 (a) and the design note ("the officer's upload slot"), and the officer, not the file, decides the
+  role, which is the property the table lacks.
+- The slot is the same one that decides the document type today, so the Week 3 classifier (W3-HK-03) can still raise
+  `DOC_TYPE_UNCERTAIN` when the file disagrees with it.
+
+## Option B: take the holder from the Udyam and loan-application parsers (not recommended)
+
+Those parsers read the applicant's name, PAN and GSTIN from documents. That can identify the applicant's account only
+if the statement prints a matching name, and it can never give the role of a related entity (scenario B's other two
+accounts). It lets a document decide its own role, the same problem as the table, and it makes ingestion order matter
+(the application would have to be parsed before the statement).
+
+## `account_no_hash` (INTERIM): the four conditions
+
+`StatementContext` needs a lowercase SHA-256 `account_no_hash`, and the HMAC scheme (the J2 gate) does not exist yet.
+The value is an **INTERIM** hash of the case id, the bank identifier, the holder key and the masked account number the
+statement prints (`XXXXXXXX1234`), joined with a separator that cannot occur in any of them. Conditions, all written
+where it is built and where it is stored:
+1. It is named INTERIM everywhere: in the code (`INTERIM_ACCOUNT_HASH`), in its docstring, in `STATUS.md`, and in the
+   test that pins it.
+2. It is never a secret and never an identity. A masked account has few digits, so anyone can recompute it; nothing may
+   rely on it staying hidden, and nothing may use it to decide that two people are the same person.
+3. It is replaced, not migrated around, when the HMAC scheme exists; a test fails the build if the HMAC scheme lands and
+   the interim function is still called.
+4. **Two different accounts must never be merged.** A masked account shows only its last four digits, so two accounts in
+   one case that both end 1234 would otherwise get one hash. The bank identifier and the holder key are therefore part of
+   the hash input. And if two documents in one case still give the same hash with a different holder key or a different
+   account type, the second is refused, failing closed with `E-ING-012` (`ingest.account_conflict`, 422, not
+   retryable; added by contract change request R-HK-14, Nikhil's side), and an `EXTRACTION_FAILED` issue; it is never
+   merged and nothing is written for it. `E-ING-009` is not used: it means one document contradicts itself, and the
+   officer would see the wrong message for a collision between two documents. (`E-ING-011` is already taken, by
+   `ingest.unreadable_text`.) The code's detail text comes from a fixed word set: no account digits and no holder name,
+   only the kind of conflict ("same account, different holder", "same account, different type").
+
+**Where the bank identifier comes from (a point to confirm).** The decision says "printed bank name or IFSC". Checked
+today: the bank parser reads no bank name or IFSC and the synthetic statement renderer does not print one
+(`BankStatement.bank_name` is not filled). So the first cut takes the IFSC the officer states at upload, validated as
+`[A-Z]{4}0[A-Z0-9]{6}` (a third field next to role and account type, one more input for Rishith's screen). Printing a bank
+identifier on the synthetic statement and reading it back, to cross-check what the officer stated, is a later hardening
+item (about 0.5 day, renderer and parser both mine).
+
+**Tests (both required):**
+- two accounts in one case that print the same last four digits but differ in bank or holder key get two different hashes,
+  and both statements are ingested;
+- a forced collision (same hash, different holder key; and same hash, different account type) refuses the second document
+  with `E-ING-012`, writes nothing for it, and leaves the first untouched; its message carries no account digit and
+  no holder name.
+
+## Scope of migration 0007
+
+One small table keyed by document: `document_slots(doc_id, case_id, role, account_type, holder_key, bank_ifsc)`, written
+when the upload is finalised from the fields the officer sent, read by a `StatementContextProvider`. No contract change:
+`StatementContext` is ingestion's own type, and the frozen `UploadSession` and `Document` are untouched.

@@ -121,7 +121,7 @@ def test_t_llm_10_call_log_fake_records() -> None:
 
 
 def test_t_llm_11_error_code_names_match_the_contract_catalogue() -> None:
-    assert set(error_codes.ALL_LLM_ERROR_CODES) == {f"E-LLM-00{i}" for i in range(1, 8)}
+    assert set(error_codes.ALL_LLM_ERROR_CODES) == {f"E-LLM-00{i}" for i in range(1, 9)}
     assert set(error_codes.ALL_LLM_ERROR_CODES) <= set(ERROR_CATALOGUE)
     assert ERROR_CATALOGUE[error_codes.E_LLM_UNREACHABLE].retryable is True
     assert ERROR_CATALOGUE[error_codes.E_LLM_TIMEOUT].retryable is True
@@ -247,3 +247,10 @@ def test_t_llm_33_no_text_can_break_out_of_the_block(text: str) -> None:
     block = hardening.wrap_doc_data(EV, text)
     assert block.count(hardening.DATA_CLOSE) == 1
     assert block.count(hardening.DATA_OPEN) == 1
+
+
+def test_t_llm_23_the_prompt_id_and_version_are_part_of_the_cache_key() -> None:
+    base = keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=1)
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="b", prompt_version=1) != base
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=2) != base
+    assert keys.cache_key("d1", "prompt", None, OPTS, prompt_id="a", prompt_version=1) == base

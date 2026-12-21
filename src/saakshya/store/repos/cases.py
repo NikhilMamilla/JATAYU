@@ -70,6 +70,12 @@ def get_case(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
     return _row_to_record(row)
 
 
+def created_by(conn: sqlite3.Connection, case_id: CaseId) -> str | None:
+    """Who created the case (a user id, or `synthetic` for a seeded fixture), or None if there is no such case."""
+    row = conn.execute("SELECT created_by FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+    return None if row is None else str(row["created_by"])
+
+
 def list_cases(
     conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
 ) -> tuple[CaseRecord, ...]:

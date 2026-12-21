@@ -284,6 +284,16 @@ def build_kyc_pack(
     return DocBundle(document=document, evidence=evidence, field_ev_ids=field_ev_ids, model=model)
 
 
+NIC_2008_SUBCLASS = {
+    "A_clean": "10611",  # flour milling (class 1061, grain mill products)
+    "B_circular": "25910",  # forging, pressing, stamping and roll-forming of metal (class 2591)
+    "C_hidden_instruction": "25920",  # machining; treatment and coating of metals (class 2592)
+}
+"""NIC 2008, 5-digit sub-class, one per scenario, all in section C (manufacturing), none in a blocked
+sector. ASSUMPTION (W3-NK-03b): the edition is NIC 2008, not NIC 2025; see the PR for sources. A
+scenario that is not listed here has no Udyam record, so the lookup fails loudly (KeyError)."""
+
+
 def build_udyam_record(
     scenario_id: str,
     seed: int,
@@ -296,6 +306,21 @@ def build_udyam_record(
     registration_number = udyam_number(seed)
     fields = {"name": party.display_name, "registration_number": registration_number}
     evidence, field_ev_ids = _field_evidence(case_id, doc_id, sha256, fields)
+    # W3-NK-03: pan and enterprise_class (POL-UDY-001) take rows 3 and 4, so rows 1 and 2 do not move
+    more, more_ids = _field_evidence(
+        case_id,
+        doc_id,
+        sha256,
+        {"pan": party.pan, "enterprise_class": "MICRO"},
+        first_row=len(fields) + 1,
+    )
+    evidence, field_ev_ids = [*evidence, *more], {**field_ev_ids, **more_ids}
+    # W3-NK-03b: nic_code takes row 5, a third batch, so rows 1 to 4 do not move
+    nic_code = NIC_2008_SUBCLASS[scenario_id]
+    more, more_ids = _field_evidence(
+        case_id, doc_id, sha256, {"nic_code": nic_code}, first_row=len(evidence) + 1
+    )
+    evidence, field_ev_ids = [*evidence, *more], {**field_ev_ids, **more_ids}
     document = Document(
         doc_id=doc_id,
         case_id=case_id,
@@ -311,6 +336,7 @@ def build_udyam_record(
         name=party.display_name,
         pan=party.pan,
         enterprise_class="MICRO",
+        nic_code=nic_code,
         date_of_incorporation=date_of_incorporation,
         field_ev_ids=field_ev_ids,
     )

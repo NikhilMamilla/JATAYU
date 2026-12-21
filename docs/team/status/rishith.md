@@ -396,3 +396,212 @@ Final verdict:
 - W2-RS-06 DONE (#124, #138, #174; v1.0 in this PR)
 - W2-RS-07 MOVED (Week 3)
 - W2-RS-08 DONE (#97, #115)
+
+### Rishith, Tue 15 Dec 2026 11:00 IST (Week 3 acknowledgement)
+Rishith: API, web, Credit Risk; Week 3 rows W2-RS-05 (G2b), W3-RS-02, W3-RS-04, W3-RS-07, W3-RS-03, W3-RS-01, W2-RS-07.
+
+Start-of-session checklist (MASTER_PROMPT 6.1):
+- Fresh clone after the history cleanup. The old clone was renamed, not deleted, and its unpushed work saved as patches outside the repository. Every branch is cut from `origin/integration`.
+- `make doctor`: "ALL PINNED PACKAGES MATCH"; uv.lock sha256 `1c0598087e5d8279afcfec7297b7ffd747e3ea4e8bdd9d3e433341ee0ff8975e`.
+- `make check` on `06cb708`: "All checks passed!", "625 files already formatted", "Success: no issues found in 215 source files", "Contracts: 5 kept, 0 broken.", "3586 passed, 5 xfailed in 485.27s".
+
+Work list (subtasks of at most half a day; riskiest or most blocking first inside each row):
+
+| Row | Subtask | Acceptance test | Depends on | Most likely way it goes wrong | Days |
+|---|---|---|---|---|---|
+| 1 G2b (W2-RS-05) | T-API-127 (A, B, C) and T-API-128 in `tests/api/test_real_worker.py`; PR by 16:00 | APPROVE refused E-DEC-001 and audited, case stays at the gate, open HARD objections stored (B: POL-FRD-001 FAIL); no-statement case stops at NEEDS_DOCS | nothing | they describe today's stubs, so they change in the Structuring PR that flips T-API-121 | 0.5 |
+| 2 Audit viewer (W3-RS-04) | Admin screen over `GET /audit` and `GET /audit/verify` | vitest: events listed, chain result shown in words, empty and error states, non-admin gets no screen; browser screenshots | nothing (both endpoints exist) | the list endpoint's paging and filters do not fit a screen; then the screen shows the latest page and says so | 1.0 |
+| 2 Evidence viewer (W3-RS-02) | (a) the API read; (b) panel behind every evidence chip; (c) empty, error and "not found" states | vitest per state; the document, page and field shown for each id, as plain text | **no evidence endpoint exists today**; Hansika's evidence router is planned from Mon 21 | blocked on the read; see Needs | 1.5 |
+| 3 Parsers (W3-RS-07) | Udyam first: renderer, `parse.py`, report model, conversion, tests; then KYC, bureau, loan application | each parser on its generated PDF gives the seeded facts for A, B and C, with field evidence ids; a mangled file gives a finding or a refusal, never a repaired value; look-alike characters rejected | `PARSER_GUIDE.md`; Hansika adds the three shared wires; CODEOWNERS (R-HK-08) | the generated fields and the seeded fixture disagree (names, formats); found per field and reported, never "fixed" in the parser | 3.25 |
+| 4 Upload screen (W3-RS-03) | Screen on the upload router; OCR wording function (T-UI-15); password prompt with the 3-attempt count | vitest per state; a browser upload on the dev stack | Hansika's ports merged (planned Mon 21 12:00) | ports late, so the screen ships against a stubbed client, labelled | 1.0 |
+| 4 Credit Risk on parsed docs (W3-RS-01) | Read the parsed KYC, Udyam, bureau and application data; remove the fixture reads | A, B, C grades unchanged through the real graph | the four parsers; `ctx.ingest` (R-HK-01) | parsed and seeded data differ, so a grade moves; explained value by value | 0.5 |
+| 5 W2-RS-07 | ADR 0005, `layering.md`, setup line | docs PR merged | nothing | cut first | 0.5 |
+
+Progress when posted: row 1 pushed (`test/rishith-real-worker-decision`, PR text ready); the audit viewer is built and in its final check (`feat/rishith-audit-viewer`).
+
+Estimate: about 8.25 days of work against about 7 working days (Tue 15 to Wed 23 Dec). Proposed cuts, in this order: W2-RS-07 (0.5, to the hardening window, as planned); then W3-RS-01 (0.5, the plan already says Week 3 to 4); then the loan-application parser if the first three run late.
+
+Top three risks:
+1. The evidence viewer has no API read until Hansika's evidence router (Mon 21 or later).
+2. Parsed facts must equal the seeded ones for A, B and C. Any generator mismatch is found per field and reported, not patched.
+3. The parser folders are still owned by Hansika in CODEOWNERS (R-HK-08 open), and the shared wires in `child/` and `service.py` are hers.
+
+Needs from Nikhil:
+- Evidence read. Option (a): I add a read-only `GET /cases/{id}/evidence/{ev_id}` in my own router over the existing store read; no store or contract change. Option (b): wait for Hansika's router (Mon 21 or later). **Recommendation: (a).**
+- REJECT and SEND_BACK on a real-worker case: the decision gate's freshness check needs a proposal for every decision kind, so with no proposal an officer cannot reject either (measured on a real-worker case A: REJECT gives 409 E-DEC-001). Keep this (Structuring will fix it), or allow REJECT without a proposal? Recommendation: keep it for Week 3 and say so in the demo; not my file (store).
+- R-HK-08 (CODEOWNERS for my parser folders) before my first parser PR.
+
+### Rishith, Tue 15 Dec 2026 12:30 IST
+(Corrected the same day after Nikhil's review: this block first said "Done" for pushed work, but DONE means merged and
+none of this is merged, so the heading is now IN_REVIEW; and it said the Udyam PR opens after R-HK-08, but #210 was
+already open, so "Next" and "Requests" now say so. PR numbers #210 and #211 added; nothing else changed.)
+IN_REVIEW (pushed, not merged):
+- Nikhil's rulings (Tue 15 Dec) applied: (1) evidence read built as option (a); (2) REJECT with no proposal stays E-DEC-001 for Week 3 and is said in the demo (below); (3) cut order W2-RS-07, W3-RS-01, loan-application parser; (4) parser PRs wait for R-HK-08.
+- W2-RS-05 (G2b): #199 (T-API-127, T-API-128).
+- W3-RS-04 audit viewer: #206 (`feat/rishith-audit-viewer`, `4beb109`).
+- W3-RS-02 evidence read and viewer: #211 (`feat/rishith-evidence-viewer`, `e243c26`). `GET /cases/{case_id}/evidence/{ev_id}` in the cases router: same authorisation as the case read; an unknown case, an unknown id and another case's id are the same 404 E-API-005; malformed id 422; no audit row; no store or contract change. The case page's evidence chips open a panel (document, page and row, kind, how it was read, confidence as a plain number, run, excerpt as plain text; loading, not-in-this-case, error and retry states). The route is under `/cases/...`, so it does not collide with W3-HK-06's `/evidence/*`.
+- W3-RS-07 parsers, all four built (renderer, parser, strict report, conversion with kind-F evidence ids; ASCII only, nothing repaired): Udyam `a02ec97` (#210), bureau `42afdd6` (#209), KYC `bd09029` (#208), loan application `8a4b4d3`. Udyam, bureau and KYC have `origin/integration` (45de7c4, with #198) merged in by a merge commit.
+- W2-RS-07 (docs): `docs/rishith-adr-0005-layering` (`75fbf81`): ADR 0005 (proposed), `docs/architecture/layering.md`, two SETUP troubleshooting rows.
+Evidence:
+- `make check` exit 0 on each branch before push: KYC 3636 passed; evidence viewer (base cbe62c2) 3602 passed; loan application 3657 passed; docs 3586 passed; Udyam 3697 and bureau 3669 passed (base 06cb708); 5 xfailed each; "Contracts: 5 kept, 0 broken."
+- After the integration merge: Udyam, bureau and KYC ruff, format and mypy clean; `pytest tests/ingestion tests/synthetic` 1072, 1044 and 1011 passed (KYC merge `bd09029`).
+- Evidence viewer: T-API-131..136 (T-API-135 seeds a real evidence row in the store); vitest T-UI-41..47, web 89 passed, `tsc` clean; OpenAPI snapshot diff is additive (`EvidenceView` and the new path). Browser run on the DEV ONLY demo stack: "RESULT: evidence viewer passed"; screenshots in `docs/demo/w3-rs-02/`; no dev password in any file.
+In progress:
+- Nothing being built; every Week 3 row that depends only on me is pushed.
+Blocked:
+- W3-RS-03 upload screen: Hansika's upload ports (planned Mon 21 12:00).
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and `ctx.ingest` (R-HK-01); second in the cut order.
+- Parser wiring (child task, `results.py`, service branch) is Hansika's.
+Next:
+- Open the evidence-viewer PR (opened: #211). The Udyam PR is already open (#210). The loan-application and docs (ADR 0005) PRs open on Wednesday, after review of the open ones (Nikhil, Tue 15 Dec). Then W3-RS-03.
+Requests:
+- To Nikhil: R-HK-08 (CODEOWNERS for my parser folders). The KYC, bureau and Udyam parser PRs (#208, #209, #210) are already open; please treat them as waiting for R-HK-08, as ruled.
+- Demo note: with no proposal on a real-worker case, REJECT and SEND_BACK are also refused (409 E-DEC-001). Kept for Week 3 as ruled; the demo says so.
+Risks:
+- Parsed facts versus the seeded fixtures for A, B and C are checked only when W3-RS-01 reads the parsed data; any difference is reported per field, never patched in a parser.
+- In dev mode every evidence excerpt is a DEV ONLY line, because no document is stored there; real excerpts depend on the worker writing evidence rows.
+Not verified:
+- The evidence panel's 404, error and hostile-excerpt states in a browser (vitest only).
+- The four parsers inside the real worker (no wiring yet).
+
+### Rishith, Tue 15 Dec 2026 18:15 IST (day's status block; refreshed at 21:00 only if something changes)
+DONE (merged): #199 (W2-RS-05 G2b real-worker decision test), #200 (Week 3 acknowledgement and the 12:30 block), #206 (W3-RS-04 audit viewer), #217 (W2-RS-07 ADR 0005, `layering.md`, SETUP rows), #211 (W3-RS-02 evidence read and viewer, `584a405`; check green on `8165c31`) and #210 (W3-RS-07 Udyam parser, `737ad1d`; check green on `57bd1ac`). Also merged: Nikhil's #226 (R-HK-08, CODEOWNERS for my parser folders).
+Everything else below is IN_REVIEW (pushed, not merged) or local.
+
+Open PRs, all IN_REVIEW. The label-matching follow-up is done in each, the GitHub check is green on each head, and each waits only on Hansika's review (ingestion tree):
+| PR | Row | Head | Waits for |
+|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `7c09a76` | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `2d513e9` | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `b5acfb9` | Hansika's review |
+
+#210's red check (fixed, then merged): the check failed on the PR merge with `integration`, not on the head itself. The generator batch (#222) gave scenario A a NIC code, so T-UDR-03's assumption `A.nic_code is None` failed. On `integration`, scenarios A, B and C fill all six Udyam fields, so no scenario field could take its place. Fix `57bd1ac` (one test file): T-UDR-03 now sets each of the six fields to None on a copy of A's record and checks that the field is not printed. On the merge with `integration`, `tests/ingestion` and `tests/synthetic` 1318 passed. `grep "nic_code is None" tests/` on #208, #209 and #219 (heads and merges with `integration`) finds only `tests/contracts/test_parsed.py:275`. That line checks the contract default, not scenario data, so it was left unchanged.
+
+Not opened as PRs (no new PRs today, as asked):
+- W3-RS-03 upload screen: branch `feat/rishith-upload-screen`, **local only, not pushed**. It is built against a stubbed client (`StubUploadClient`) and labelled STUB in the code, on screen and in the drafted PR text. My earlier "upload branches" wording was wrong: nothing for the upload screen is pushed. `integration` `982d626` is now merged into it locally (`a4e82d9`, a normal merge commit). The conflicts in `App.tsx`, `client.ts`, `types.ts` and `web_design.md` were resolved by keeping both sides (upload plus the evidence and audit viewers). `schema.d.ts` is `integration`'s version, which `npm run gen:api` reproduces exactly. Web `tsc` clean, vitest 16 files and 119 tests passed. It stays STUB: the upload routes exist and `ingestion_wiring.py` can build an `UploadService` (#245, #252), but nothing in the API app sets `app.state.upload_service`, so the routes answer 503 in every stack.
+- This block and the corrections asked for in #200: branch `docs/rishith-status-tue15` (no PR). #200 merged before the corrections went in. On this branch, the 12:30 block now says IN_REVIEW instead of "Done" and says the Udyam PR (#210) was already open. `integration` `982d626` is merged into this branch (`6c007c4`).
+- The Week 3 demo-script notes, rewritten against `integration` `982d626`, are on this branch. The no-proposal E-DEC-001 ruling now applies only to a case that stops before Structuring (CASE-RW-N, row 7.7), because step 8 gives A, B and C a proposal. The evidence and audit viewers (#211, #206) are marked merged, but not yet re-run in a browser on `integration`. The notes say plainly that the parsers are tested only on our own synthetic layouts and are not called by the orchestrator. Upload is marked as not in the demo (the API answers 503). The notes also give the scorecard answer for a judge: B 92 points is grade E because of the knock-out CAP_CRITICAL_FRAUD (`config/scoring/scorecard_v1.yaml` lines 32 to 38).
+
+Review comments: none on #208, #209 or #219 (or on the merged #206, #210, #211 and #217) at 18:00, so none is unanswered.
+
+Work done today, beyond the PRs above:
+- Label rule (review follow-up 3), one commit per parser PR, done without waiting for Hansika's review, as asked. A label or title with any non-ASCII character is refused: the line is ignored, never read. An ASCII label must match the printed label exactly, in lowercase, with no `.lower()` folding and no stripping of invisible characters. Values are unchanged. Tests at function level and parser level cover the Kelvin sign U+212A, a zero-width space inside a label and a Cyrillic "а" inside a label. KYC also has a Kelvin-sign title test (the old key accepted that title). `parse.py` keeps 100% line and branch coverage. Removing the ASCII check makes 4 tests fail in Udyam, 4 in bureau, 5 in KYC and 4 in loan application.
+- Synthetic layouts only (follow-up 4): every parser PR text says plainly that the parsers are tested on our own synthetic layouts, not on real documents, and are not wired into the worker. The demo script says the same.
+- W3-RS-03 upload screen on the STUB client. The browser run passed on the STUB client (`docs/demo/w3-rs-03/` on the local branch). It has not been run against the real upload service.
+Evidence:
+- Since the 11:26 rule, small PRs rely on the GitHub check on the exact head; I have stopped the local `make check` queue. Focused runs on each label commit: ruff and lint clean; label and parse tests: Udyam 101 passed, bureau 76, KYC 45, loan application 58. #210 fix: see above.
+- #208, #209 and #219 merge cleanly with `integration` `982d626` (checked with `git merge-tree`; no branch changed). On each merged tree, `tests/ingestion`, `tests/synthetic` and `tests/contracts` (unit markers) pass: KYC 2211, bureau 2243, loan application 2231. So the #210 kind of failure is not waiting in them today.
+- Upload screen (local): web `tsc` clean, vitest 101 passed (T-UI-48..55 new). Three mutations each fail a test: not clearing the password field, checking a 4th password, and ignoring a refused chunk acknowledgement. No dev password in any file.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired (R-HK-01).
+Next:
+- Answer any review comment on #208, #209 and #219 the same day it comes.
+- Wednesday, upload screen (order 2): merge `origin/integration` into `feat/rishith-upload-screen` again (first done locally tonight, `a4e82d9`), regenerate `web/src/api/schema.d.ts`, run web `tsc` and vitest, and report. Only after that: push it and open its PR, base `integration`, labelled STUB everywhere.
+- #208, #209 and #219 are not changed or rebased.
+- Re-run the evidence and audit viewers in a browser on `integration` before the demo shows them.
+Requests:
+- To Nikhil: none open.
+- To Hansika (FYI, for W3-RS-03): the API app does not set `app.state.upload_service`; `upload_service_from_env` in `ingestion_wiring.py` is not called anywhere, so the upload routes answer 503. The upload screen stays STUB until that is wired.
+- To Hansika: review of #208, #209 and #219 (ingestion tree).
+Risks:
+- The parsers read only our own "Label : value" layouts; a real document's layout is expected to be refused, not read.
+- `web/src/api/schema.d.ts` changed on `integration` with #211 and #239 (64 to 65 error codes). The upload branch now carries `integration`'s version (merged locally). If `integration` changes the file again before its PR opens, merge again and check `gen:api`.
+Not verified:
+- The upload screen against the real upload router.
+- The parsers inside the real worker (not wired).
+
+### Rishith, Wed 16 Dec 2026 14:30 IST (day's status block; refreshed at 21:00 only if something changes)
+DONE (merged): #266 (Tue status block and the Week 3 demo-script notes; check green on `da648b3`). Earlier: #199, #200, #206, #210, #211, #217, #257.
+Everything else below is IN_REVIEW (pushed, not merged).
+
+Open PRs, all IN_REVIEW, base `integration`:
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red on an old commit (below) | the GitGuardian incident marked as a false positive; then review (Nikhil, web) |
+| #280 | this status block | the PR's head | the GitHub check on that head | merge |
+
+Work done since the last block:
+- Title rule (Hansika's review of document-type confusion). The title is now read only from the document's first non-empty line, by exact lowercase equality with the whole printed title (after the ASCII rule), never as a substring of any line. `TITLE_KEY` is the whole printed title, e.g. `"udyam registration certificate (synthetic)"`. One commit on each of #208, #209 and #219, and the same fix for the merged Udyam parser on a new branch (#273).
+  - Tests first, three per parser. 6 of the 7 new cases failed before the fix. Another document type that prints this parser's title in a field value (the full title, or the old key) is refused. The exact title on the second line, the title with a leading or trailing word, and the old key alone are refused. The title on the first line of the first page with text is accepted.
+  - Every rendered document of ours (scenarios A and C, every variant) has the full title exactly once, as its first line, so no clean document changes result.
+- W3-RS-03 upload screen (order 2). Merged `integration` `a3058fe` into `feat/rishith-upload-screen` (merge commit `544af67`, no conflicts) and pushed it. `npm run gen:api` reproduces `integration`'s `schema.d.ts` exactly, so the PR does not change that file. Labelled STUB in the code, on screen and in the PR text.
+Evidence:
+- Parsers, focused tests after the title fix: KYC 60, bureau 89, loan application 73, Udyam 118 passed (parser tests and the evidence tests). `parse.py` has 100% line and branch coverage in all four. `ruff check` and `ruff format --check` are clean on the changed files. The GitHub check is green on all four heads.
+- Upload screen after the merge: web `tsc` clean, vitest 16 files and 119 tests passed. No literal password, key or token in the branch's changed files. The browser run on the STUB client is from `fb58efc` (Tue 15 Dec), before the two merges.
+- #279 GitGuardian: it flagged a "Generic Password" at `web/src/upload/uploadClient.test.ts` line 198 in commit `fb58efc`: `submitPassword("STUB-UPL-1", ...)`. The quoted value is the upload session id, not a password; every password in these tests is generated at run time. Fixed in `ef5c8ff` (tests only, assertions unchanged): the session id and the typed password are named variables, and the two made-up literal tokens (`"tok-abc"`, `"t"`) are now generated at run time. Web `tsc` clean, vitest 16 files and 119 tests passed. GitGuardian still reports the same incident (43346642), only in `fb58efc`, because it scans every commit in the PR; nothing new was found in `ef5c8ff`.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service. The upload routes exist and `ingestion_wiring.py` can build an `UploadService` (#245, #252). But nothing in the API app sets `app.state.upload_service` (`upload_service_from_env` is not called), so the routes answer 503 in every stack. Checked on `integration` `a3058fe`.
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired into the worker (R-HK-01).
+Next:
+- Answer any review comment on #208, #209, #219, #273 and #279 the same day it comes.
+- Re-run the evidence and audit viewers in a browser on `integration` before the demo shows them.
+Requests:
+- To Hansika: review of #208, #209, #219 and #273 (ingestion tree). For W3-RS-03: set the API's upload service (`app.state.upload_service`), so the screen can leave the STUB client.
+- To Nikhil: review of #279 (web). And, for #279: mark GitGuardian incident 43346642 as a false positive (details below); history cannot be rewritten, so only the dashboard can clear it.
+Risks:
+- The parsers read only our own "Label : value" layouts with our exact titles, which include "(SYNTHETIC)". A real document's layout is expected to be refused, not read.
+Not verified:
+- The upload screen against the real upload router (503 today).
+- The parsers inside the real worker (not wired).
+- The evidence and audit viewers in a browser on `integration` (only on their PR branches, 15 Dec).
+
+### Rishith, Thu 17 Dec 2026 20:05 IST (day's status block)
+DONE (merged): nothing new since Wed. Earlier: #199, #200, #206, #210, #211, #217, #257, #266.
+Everything below is IN_REVIEW (pushed, not merged). No new code today.
+
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review; its PR body is still empty (the PR text with the synthetic-layouts statement is ready to paste) |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red | GitGuardian incident 43346642 marked as a false positive (dashboard); the PR title and body (STUB) set; then review (Nikhil, web) |
+| #280 | the Wed and Thu status blocks | the PR's head | the GitHub check on that head | merge |
+
+Review comments: none on #208, #209, #219, #273, #279 or #280 at 20:00.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service: nothing in the API app sets `app.state.upload_service`, so the upload routes answer 503 (as on Wed).
+- W3-RS-01 Credit Risk on parsed documents: needs the parsers merged and wired into the worker (R-HK-01).
+Requests:
+- To Hansika: review of #208, #209, #219 and #273.
+- To Nikhil: mark GitGuardian incident 43346642 on #279 as a false positive (a test session id, `"STUB-UPL-1"`, read as a password; fixed in `ef5c8ff`, still reported only in the older commit `fb58efc`); then review #279.
+Not verified:
+- The upload screen against the real upload router; the parsers inside the real worker; the evidence and audit viewers in a browser on `integration`.
+
+### Rishith, Mon 21 Dec 2026 10:50 IST (day's status block; refreshed at 21:00 only if something changes)
+No block was posted from Fri 18 to Sun 20 Dec. No PR of mine merged since #266; `integration` is still `65f2065` (Wed 16 Dec).
+All of these are IN_REVIEW, base `integration`, with no reviews or review comments, and merge cleanly:
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review; PR title and body still to be filled in (me) |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red (incident 43346642, false positive, old commit `fb58efc` only) | the incident marked in the dashboard; PR title and body (me); Nikhil's review |
+| #280 | status blocks, demo script | the PR's head | the GitHub check on that head | merge |
+
+Work done today:
+- Evidence and audit viewers run in a browser on `integration` `65f2065`, DEV ONLY demo data: evidence on CASE-A001 and CASE-B001 (two of the three circular-trading transaction ids), audit list and chain check as admin1, audit list without the check as officer1. All passed; logs in `docs/demo/w3-rs-02/` and `docs/demo/w3-rs-04/`. DEMO_SCRIPT rows A.3, B.2 and 5.1 now say WORKING on DEV ONLY demo data.
+- Upload screen (#279) run in a browser on its current head `ef5c8ff`, STUB client: upload, password prompt, three wrong passwords, E-UPL-009. Passed. No code changed.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service: nothing in the API app sets `app.state.upload_service`, so the upload routes answer 503.
+- W3-RS-01 Credit Risk on parsed documents: needs #208, #209, #219 and #273 merged and the parsers wired into the worker (R-HK-01).
+Requests:
+- To Hansika: review of #208, #209, #219 and #273; and set the API's upload service.
+- To Nikhil: mark incident 43346642 as a false positive, then review #279; decide today whether W3-RS-06 (store-backed lockout, P2) starts. I have not started it.
+Risks:
+- On the demo data, a memo sentence shows the raw text "{ABB}" ("Average bank balance over 12 months is {ABB}"; `src/saakshya/api/dev_services.py` line 685). A judge will see it on CASE-A001. Not fixed; it needs a small PR.
+Not verified:
+- The upload screen against the real upload router; the parsers inside the real worker; a real document excerpt in the evidence viewer.

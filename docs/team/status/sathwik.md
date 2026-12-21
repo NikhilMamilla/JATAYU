@@ -731,3 +731,275 @@ Final verdict (Week 2):
 - W2-SW-12 DONE (#99)
 - W2-SW-13 DONE (#149)
 - W2-SW-14 DONE (#147)
+
+### Sathwik, Tue 15 Dec 2026 11:44 IST (Week 3 acknowledgement and work list)
+Sathwik: Cash-Flow and Fraud owner. This week I build the Structuring planner (pure function), then the GST-3B and financial-statement parsers. Fresh clone of `integration` ace5a2f (history cleaned 14 Dec); `make doctor`: "ALL PINNED PACKAGES MATCH".
+
+Done: row 1, T-FRA-21. #203 is open, due 12:00 and opened 11:44. `_graph_run` passes the real policy bundle, the strict xfail is removed, and the assertion is byte-identical. Old setup: "1 failed" (`assert []`); new: "1 passed". `make check`: "3587 passed, 4 xfailed" (5 before; T-FRA-21 left).
+
+Rows, in order:
+
+| Row | Due | Estimate (days) |
+|---|---|---|
+| 1. T-FRA-21 | Tue 15 12:00 | 0.25, done (#203) |
+| 2. Structuring planner | PR by Thu 17 18:00 | 1.6 |
+| 3. GST-3B and financial-statement parsers | Thu 17 to Mon 21 | 2.25 |
+| 4. R-SW-10 and W3-SW-03 with Saket | Tue 22 18:00 | 0.75 |
+| 5. Accuracy report (W2-SW-11), then the chaos suite (W3-SW-02) | Week 4 | 0.75 + 1.5 |
+
+Rows 1 to 4: about 4.85 days against about 5.5 available (Tue 15 afternoon to Tue 22). Row 5 is Week 4. No cut needed. GST-1 and ITR stay unbuilt.
+
+Work list, row 2 (planner). Branch `feat/sathwik-structuring-planner`. Files: `agents/structuring/planner.py` and `tests/structuring/test_planner*.py`. Starts Wed 16, after re-reading `planner_interface.md` (#194 merged). Riskiest first:
+- (a) 0.15. Types `PlanInputs`, `PlannedScenario`, `Plan`, and the golden test of note 4.3 through `KernelFormulaPort`: 346,167,208; 346,000,000; 11,994,204; 13,866,132. Risk: copying the design's approximate figures; I take the exact ones from the kernel.
+- (b) 0.25. One tenure: grade to rate, EMI capacity, principal capacity, min(requested, policy cap, capacity) with the tie order POLICY_CAP, DSCR_CAPACITY, REQUESTED on exact paise, round down. Risk: the tie test after rounding instead of before.
+- (c) 0.2. Effective minimum amount `max(min_ticket, rounding_unit)` and tenure extension upward (D-ST-1, P13). Risk: a request below the smallest allowed tenure.
+- (d) 0.1. RECOMMENDED: the largest feasible amount, ties to the shortest tenure (D-ST-2).
+- (e) 0.25. Scenarios: REQUESTED, RECOMMENDED, CONSERVATIVE (D-ST-4, D-ST-5; P9, P11, P12). TENURE_LIMIT only when the requested tenure is above the longest allowed one and DSCR_CAPACITY would bind. Risk: CONSERVATIVE below the effective minimum (omitted).
+- (f) 0.15. No-structure cases and the five reason codes (D-ST-3, P8, P10). A port stub returning INCONCLUSIVE gives FORMULA_INCONCLUSIVE.
+- (g) 0.4. Hypothesis property tests P1 to P13, none dropped, plus tie-order, pricing A to E and failure-table tests.
+- (h) 0.1. Self-review, `make check`, PR listing each D-ST with its test.
+- Depends on: the formula port (merged, #185) and the contract types (`contracts/proposal.py`).
+- Open note items (3, 8, 10, 12): I take the note's plain reading and write it down in the PR.
+
+Work list, row 3 (parsers). Follows Hansika's `PARSER_GUIDE.md` (#134), in her order. GST-3B first, then financial statements, each as:
+- renderer with ground truth (CLEAN, TAMPERED, DELETED) 0.25;
+- `parse.py` on the clean variant, anchored on header labels 0.25;
+- tamper, delete and refusal tests 0.2;
+- never-raises and logs-nothing tests 0.1;
+- report model and conversion to the contract model 0.2;
+- for the second parser only, the child-process and service tests 0.15.
+
+Depends on: R-HK-08 (CODEOWNERS for `parsers/gst/`, `parsers/financials/`, `synthetic/renderers/`, `tests/ingestion/parsers/`) and Hansika's three wires (task, report import, service branch). Rule: never repair a number; a break is a finding.
+
+Work list, row 4. Payer names on A, B and C business credits, the top buyer below 50 % (0.5). Then, with Saket, `POL-CON-001` PASS on A through the real graph (0.25). Every golden value re-checked and listed. Needs Nikhil's written OK first; it moves B's concentration and the demo numbers, so it lands before the freeze.
+
+Blocked: none today.
+Needs from Nikhil:
+- (1) R-HK-08: CODEOWNERS for the parser folders before Thu 17;
+- (2) the written OK for W3-SW-03 (generator) before I start row 4;
+- (3) confirm `tests/structuring/` as the planner tests' place (`agents/structuring/` is yours in CODEOWNERS; D-W3-1 gives me the planner).
+
+Risks:
+- (1) The planner deadline is Thu 17 18:00; if (g) runs late, I open the PR with P1 to P13 done and the extra example tests listed as left.
+- (2) The parsers depend on R-HK-08 and Hansika's wires.
+- (3) W3-SW-03 moves golden values and demo numbers, so it must land before the freeze.
+
+Next: row 2 from Wed 16 morning, after re-reading the planner note; today, the T-FRA-21 review answers on #203.
+Not verified: CI on #203 (running).
+
+### Sathwik, Tue 15 Dec 2026 16:45 IST (Week 3 status block)
+Done today (all merged by Nikhil on `integration`):
+- Row 1, T-FRA-21: #203 (`1ca253a`).
+- Row 2, Structuring planner: #215 (`e674f5e`), after the planner-note docs #213 (`f0ec6c3`) and D-ST-7.
+- Row 3, GST-3B parser: #224 (`0cea961`).
+  - Contents: renderer (layout G1), parser, report model and conversion to `GstReturn` with evidence ids.
+  - Review fix: every line must be ASCII before anything on it is read, and the regexes use `[0-9]`. T-GST-28 to 35 cover full-width, Devanagari and Arabic-Indic digits, Cyrillic look-alikes, zero-width and direction marks, and `parse_date`.
+- Row 3, financial-statements parser: #229 (`8712fb2`), with the same contents and the same ASCII rule (T-FIN-32 to 40).
+  - `child/results.py` conflicted with #224, because both appended report classes. I resolved it with a plain merge of `integration` (`eedb510`): both sections kept, unchanged, each class with its own `failure_code`, `failure_detail` and validators.
+  - Hansika was asked to look at the file (#229 comment).
+- Checks:
+  - `make check` on the merge commit: "4244 passed, 4 xfailed"; ingestion module "1299 passed".
+  - CI "check" passed (7m48s).
+
+WORKING: GSTR-3B and financial-statement parsers on our synthetic layouts G1 and F1 only. They read and never repair; a break is a finding.
+STUB: none of mine.
+PLANNED:
+- Hansika's three wires for both parsers (her section 6 files: the `ingest_gst3b` and `ingest_financials` tasks, the report imports, the service branches).
+  - Until they land, no upload reaches the two parsers.
+  - The task lines are in the `report.py` docstrings.
+- Row 4 (below).
+- Row 5 (Week 4).
+
+Doing next: row 4, R-SW-10 and W3-SW-03 with Saket (due Tue 22 Dec 18:00).
+
+Blocked:
+- Row 4 is not started. Nikhil's order is that his generator batch merges first and I start from the new `integration` after it.
+- On `integration` `7e86fcf`:
+  - #222 (nic_code), #223 (B's own documents) and generator 0.6.0 are merged.
+  - The batch's name variants are not in yet: `bank.py` still sets `counterparty_raw` from the planned key, with no variant.
+  - R-HK-05 (1-based transaction ids) is not in yet.
+- Both touch the same transaction rows that W3-SW-03 changes, and R-HK-05 moves transaction ids. Starting now would break "change no existing evidence id" or conflict with them.
+- I start row 4 the day they merge.
+- The R-SW-10 half is `case_facts.py`, which is Saket's file: Saket makes that change, or gives written permission.
+
+Risk:
+- Row 4 moves scenario B's concentration result and the demo numbers, so it must land before the numbers freeze.
+- If the rest of Nikhil's batch lands after Thu 17, row 4 has about 2.5 days left against an estimate of 0.75. That is enough, but it goes into Tier 1 review late.
+
+Honest percent: row 1 100 %, row 2 100 %, row 3 100 % (merged; live use waits on Hansika's wires), row 4 0 %, row 5 0 % (Week 4).
+
+### Sathwik, Tue 15 Dec 2026 21:05 IST (Week 3 status block)
+Done since 16:45:
+- Merged by Nikhil:
+  - #254: T-ICF-01 to 10, the `INFLOW_CONCENTRATION` fact for `POL-CON-001`, tests first (R-SW-10). They are strict xfails until Saket's reading lands.
+  - #259: W2-SW-11 accuracy report design note.
+- Reviewed Nikhil's #265 (B's label expects `GST_BANK_MISMATCH`, minimum HIGH; generator 0.6.1) after it merged. The expectation follows from the plant's construction, not from the detector's output:
+  - GST 23,600,000 against A's credits 29,002,022 paise is 1860 to 1865 bp apart over seeds 1 to 20, so MEDIUM;
+  - the cycle sits on the same credits, which raises it to HIGH;
+  - the evidence ids come from the plant.
+
+IN_REVIEW (pushed, not merged):
+- #263, W2-SW-11 accuracy runner, recalculation, consistency check and report, head `e235e79`; CI `check` running.
+  - Run 2, after #265, is in a new folder, `runs/2026-12-15-dev-seeds-gen-0.6.1-label-b2/`; run 1 is unchanged.
+  - Measured on development seeds 1 to 20, synthetic only: recall 40/60 (66.7 %), precision 40/40, evidence recall 280/300, recalculation 320/320 exact, consistency 4/4.
+  - Run 1 was recall 20/40, precision 20/40.
+  - The 20 misses are HIDDEN_TEXT: the scanner wire is PLANNED, on both the seeded and the live path.
+- #260, W3-SW-02 chaos suite scope note with Nikhil's decisions (kill points K1 to K16), head `93b8b90` (merge of `integration`, README conflict resolved with both rows); CI `check` pass.
+
+WORKING: the accuracy runner, the independent recalculation and the consistency check, on synthetic development seeds only (#263, in review).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT detection (scanner wire, Hansika);
+- chaos suite code (Week 4; no code yet, by Nikhil's decision);
+- the accuracy-report README row update, after #263 merges.
+
+Doing next:
+- After #263 merges, the README row ("runner and report PLANNED") in a docs-only commit.
+- After generator 0.7.0, re-run the report into a new folder.
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits for Nikhil and Saket:
+  - Nikhil builds payer names and name variants himself in generator 0.7.0 (target Thu 17 Dec);
+  - `party_key` comes from the parser normalizer (`PARTY_KEY_V1`, #256);
+  - the `INFLOW_CONCENTRATION` reading (OK RANGE RATIO only) is Saket's `case_facts.py`.
+  - By Nikhil's decision I do not touch the generator or `case_facts.py`, and I push nothing for row 4 yet. My tests (#254) are ready.
+- `fix/sathwik-gstin-ascii-pattern` (the `gstin_masked` pattern to `[0-9]`) stays local until Hansika agrees. Hansika fixes `account_masked` herself.
+
+Risk: row 4 must land before the numbers freeze. If 0.7.0 slips past Thu 17, the T-ICF xfails and `POL-CON-001` on A through the real graph go into review late.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 25 %: tests first, merged; the rest waits on 0.7.0 and Saket's reading;
+- row 5: W2-SW-11 90 % (in review), W3-SW-02 scope 100 % (in review), chaos code 0 % (Week 4).
+
+### Sathwik, Thu 17 Dec 2026 12:15 IST (Week 3 status block; the Wed 16 Dec 21:00 block was missed, this one covers Wed and Thu morning)
+Done since Tue 21:05:
+- Merged by Nikhil on Tue 15 Dec evening:
+  - #263, W2-SW-11 accuracy runner and report, runs 1 and 2;
+  - #260, W3-SW-02 chaos suite scope note;
+  - #267, the status block.
+- Measured on `integration` `65f2065`, after Hansika's scan wiring (#269):
+  - HIDDEN_TEXT on the live upload path, seeds 1 to 20. Intake raised `HIDDEN_TEXT` MEDIUM on 20/20 hidden-text PDFs and on 0/20 clean PDFs.
+  - Method: throwaway script, not committed; synthetic renderer variant only.
+  - The seeded path that the benchmark scores still has no scan signals, so runs 1 and 2 keep their 20 misses.
+
+IN_REVIEW (pushed, not merged):
+- #281, head `77fb723`, CI `check` pass. It does two things:
+  - changes the accuracy-report row in the benchmarks README from "runner and report PLANNED" to WORKING (#263);
+  - adds the live-path HIDDEN_TEXT measurement to report section 3.1.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (the benchmark would need to run the real scanner on the rendered document);
+- chaos suite code (Week 4; no code yet, by Nikhil's decision).
+
+Closed without a PR:
+- My local `fix/sathwik-gstin-ascii-pattern` (`gstin_masked` to `[0-9]`) is not needed: Hansika's #268 made the same change. The branch stays local and unpushed.
+
+Row 4 (R-SW-10 and W3-SW-03):
+- `pytest tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed".
+- T-ICF-01 to 03 pass: Saket's reading merged (#255), and Saket removed their xfail markers.
+- Only T-ICF-10 (`POL-CON-001` on scenario A through the real graph) is still xfail. It needs payer names on A, which is Nikhil's generator 0.7.0.
+
+Doing next: when 0.7.0 merges, the same day:
+- remove the T-ICF-10 marker (assertion unchanged);
+- re-run the accuracy report into a new folder next to runs 1 and 2;
+- report `POL-CON-001` on A.
+
+Blocked:
+- Row 4 waits on generator 0.7.0 (Nikhil, target Thu 17 Dec). On `integration` the generator is 0.6.1, and I see no 0.7.0 branch or PR. By Nikhil's decision I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00 and must land before the numbers freeze. My part after 0.7.0 is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
+
+### Sathwik, Thu 17 Dec 2026 12:35 IST (Week 3 status block for Thu, posted early in place of the 21:00 block)
+Posted at 12:35, not 21:00. Anything that lands after 12:35 is in Fri's block.
+
+Done since the 12:15 block (#282): nothing new. `integration` is still `65f2065`.
+
+IN_REVIEW (pushed, not merged; CI `check` pass on both heads):
+- #281, head `77fb723`:
+  - benchmarks README: the accuracy-report row changes from PLANNED to WORKING;
+  - report section 3.1: HIDDEN_TEXT on the live path, 20/20 hidden-text PDFs and 0/20 clean PDFs, seeds 1 to 20.
+- #282, head `f810839`: Thu 12:15 status block (covers the missed Wed 21:00 block).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path;
+- chaos suite code (Week 4; no code yet, by Nikhil's decision).
+
+Doing next: when generator 0.7.0 merges, the same day:
+- remove the T-ICF-10 xfail marker (assertion unchanged);
+- re-run the accuracy report into a new folder;
+- report `POL-CON-001` on scenario A through the real graph.
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits on generator 0.7.0 (Nikhil, target Thu 17 Dec).
+  - At 12:35 the generator is 0.6.1, and no 0.7.0 branch or PR is visible.
+  - `tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed" (only T-ICF-10).
+  - By Nikhil's decision, I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00, before the numbers freeze. My part after 0.7.0 is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4).
+
+### Sathwik, Sun 20 Dec 2026 20:22 IST (Week 3 status block; the Fri 18 and Sat 19 Dec blocks were missed, this one covers Fri to Sun)
+Done since Thu 12:35: nothing new. `integration` is still `65f2065`; nothing has merged since Wed 16 Dec.
+
+IN_REVIEW (pushed, not merged; CI `check` pass on every head):
+- #281: the accuracy-report README row becomes WORKING, and report section 3.1 records HIDDEN_TEXT on the live path (20/20 hidden PDFs, 0/20 clean, seeds 1 to 20).
+- #282 and #283: the two Thu 17 Dec status blocks. This PR merges both branches (merge commits, both blocks kept in order), so merging this PR also lands them.
+- #284: `BOARD.md` status cells for W2-SW-11 (DONE, #263) and W3-SW-03 (BLOCKED on generator 0.7.0).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4).
+
+Blocked:
+- Row 4 (R-SW-10 and W3-SW-03) waits on generator 0.7.0 (Nikhil, target was Thu 17 Dec).
+  - At 20:22 IST on Sun 20 Dec, the generator on `integration` is 0.6.1, and I see no 0.7.0 branch or PR.
+  - `tests/policy/test_inflow_concentration_fact.py` on `65f2065`: "17 passed, 1 xfailed". Only T-ICF-10 is left (`POL-CON-001` on scenario A through the real graph).
+  - By Nikhil's decision, I do not touch the generator or `case_facts.py`.
+
+Risk: row 4 is due Tue 22 Dec 18:00, and my part after 0.7.0 is about half a day:
+- remove the T-ICF-10 marker (assertion unchanged);
+- re-run the accuracy report into a new folder;
+- report `POL-CON-001` on A.
+
+If 0.7.0 merges by Tue 12:00, row 4 lands on time. If it lands later, row 4 misses Tue 18:00, and I will say so in Tuesday's block the moment that is clear.
+
+Doing next (Week 4 starts Mon 21 Dec):
+- W3-SW-02 chaos suite, per `chaos_suite_design.md` (K1 to K16), from Mon. K15 is tested after Nikhil's hardening item 30 fix (abandoned job: run FAILED, case INTERRUPTED), planned for Mon 21 Dec.
+- Row 4 the same day 0.7.0 merges.
+- Hardening item 25 (metric note) once named payers exist; item 26 (POSSIBLE merge) measured on 0.7.0's variants, for Nikhil's decision.
+- Needs from Nikhil: the date for 0.7.0, and whether the conditional parsers (8.7, W2-SW-09) are in for Week 4 (review date Mon 21 Dec).
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
+- row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4, starts Mon).

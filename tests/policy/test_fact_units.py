@@ -16,8 +16,8 @@ Fact and metric units, as read by `case_facts.py` (checked in T-PAG-33):
 | PROPOSED_AMOUNT | proposal | PAISE, int |
 | PROPOSED_TENURE_MONTHS | proposal | MONTHS, int |
 | DSCR_PROFORMA | metric DSCR_PROFORMA | RATIO, Decimal |
-Not read at all: SECTOR_CODE (no source) and INFLOW_CONCENTRATION (RATIO; written since W2-SW-10,
-reading it is R-SW-10, a separate change)."""
+| INFLOW_CONCENTRATION | metric of the same code | RATIO, Decimal, RANGE, status OK (R-SW-10) |
+On scenario A it is still not a fact (the metric is not OK there until the generator names payers)."""
 
 from __future__ import annotations
 
@@ -145,7 +145,9 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
     from saakshya.store.case_reader import StoreCaseReader
 
     reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
-    facts, _ev = build_pre_structuring_facts(reader, case_id, 1, clock.now().date())
+    facts, _ev = build_pre_structuring_facts(
+        reader, case_id, 1, clock.now().date(), sector_map=_bundle().sector_map
+    )  # the map the Policy agent passes
     expected_types = {
         "BOUNCE_COUNT": int,
         "KYC_MATCH": bool,
@@ -155,22 +157,15 @@ def test_t_pag_33_every_fact_has_the_python_type_its_rule_expects_on_scenario_a(
         "BUREAU_AGE_DAYS": int,
         "RISK_GRADE_AVAILABLE": bool,
         "GST_BANK_MISMATCH_MEDIUM_PLUS": bool,
+        "UDYAM_VALID": bool,  # W3-NK-03: the Udyam record now cites its PAN and class
+        "SECTOR_CODE": str,  # W3-NK-03: the Udyam record now carries a NIC 2008 code with evidence
     }
     for fact, kind in expected_types.items():
         assert fact in facts, f"{fact} has no value on scenario A"
         assert type(facts[fact]) is kind, f"{fact} is {type(facts[fact]).__name__}"
-    # UDYAM_VALID has no value for a stated reason that is not a unit: the Credit-Risk metric is
-    # INCONCLUSIVE (MISSING_INPUT) because no Udyam record is parsed yet.
-    assert "UDYAM_VALID" not in facts
     unknown = {rule for rule, result in _stored(conn, case_id).items() if result[0] == "UNKNOWN"}
-    # Every rule still UNKNOWN on A has a known reason, none of them a unit: sector (no source),
-    # inflow concentration (not read yet, R-SW-10), Udyam (missing input), and the three PROPOSAL
-    # rules (no proposal exists until Structuring is built, Week 3).
-    assert unknown == {
-        "POL-SEC-001",
-        "POL-CON-001",
-        "POL-UDY-001",
-        "POL-AMT-001",
-        "POL-TEN-001",
-        "POL-DSCR-001",
-    }
+    # No rule is UNKNOWN on A any more: POL-CON-001 reads INFLOW_CONCENTRATION (R-SW-10) and, since
+    # generator 0.7.0 names A's buyers, the metric is OK (0.3334) and the rule PASSes. The three
+    # PROPOSAL rules (AMT, TEN, DSCR) are judged by the real Structuring proposal; the sector rule
+    # is read from the NIC code.
+    assert unknown == set()

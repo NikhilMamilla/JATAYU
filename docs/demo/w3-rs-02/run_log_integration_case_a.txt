@@ -1,0 +1,22 @@
+Evidence viewer browser run, 2026-12-21 05:14 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, DEV ONLY demo data (synthetic)
+1 officer1 opens CASE-A001 and a memo evidence chip
+  ok   login page with the synthetic banner (1765 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (1016 ms)
+  ok   case page shows evidence chips (993 ms)
+  click chip ev:A1B2C3:T:p002:r014 (first memo sentence)
+  ok   evidence panel shows the row (197 ms)
+  ok   panel is for the chip that was clicked
+  ok   panel shows document, source and run
+  ok   dev excerpt is labelled DEV ONLY
+  ok   excerpt is a plain text node
+  ok   synthetic banner on screen
+  shot EV-01-memo-chip-evidence.png
+2 a second chip (another evidence id) replaces the panel's row; Close hides it
+  click chip ev:A1B2C4:F:p001:r003 (a different chip)
+  ok   panel shows the second row (46 ms)
+  ok   the first row is gone
+  shot EV-02-second-chip-evidence.png
+  click 'Close': clicked
+  ok   panel closed (12 ms)
+RESULT: evidence viewer passed (two chips opened from the case page, panel closed)

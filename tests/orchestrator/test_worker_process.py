@@ -22,9 +22,13 @@ pytestmark = pytest.mark.unit
 
 REPO = Path(__file__).resolve().parents[2]
 
+WORKER_TIMEOUT_S = 180.0
+"""How long to wait for a worker to print its first line or to exit on its own. Importing the worker
+module takes about 7 s on an idle machine and more than 60 s on a loaded one (a 30 minute `make check`)."""
 
-def _start(env_extra: dict[str, str]) -> subprocess.Popen[str]:
-    env = {**os.environ, **env_extra}
+
+def _start(env_extra: dict[str, str], remove: tuple[str, ...] = ()) -> subprocess.Popen[str]:
+    env = {k: v for k, v in os.environ.items() if k not in remove} | env_extra
     return subprocess.Popen(
         [sys.executable, "-m", "saakshya.orchestrator.main"],
         cwd=REPO,
@@ -35,17 +39,56 @@ def _start(env_extra: dict[str, str]) -> subprocess.Popen[str]:
     )
 
 
-def _wait_for_line(proc: subprocess.Popen[str], needle: str, timeout_s: float = 20.0) -> None:
+def _wait_for_line(
+    proc: subprocess.Popen[str], needle: str, timeout_s: float = WORKER_TIMEOUT_S
+) -> None:
+    """Poll the worker's stdout until `needle` appears; return at once when it does.
+
+    The worker needs about 5 s to start on an idle machine and over 20 s when the machine is busy,
+    so the wait is 60 s, not a guess close to the usual time. It reads the raw pipe (not a buffered
+    `readline`, which can hold a line that `select` no longer reports). A worker that never starts,
+    or exits first, still fails the test, with the elapsed time and what it printed."""
     assert proc.stdout is not None
-    deadline = time.monotonic() + timeout_s
-    while time.monotonic() < deadline:
-        ready, _, _ = select.select([proc.stdout], [], [], 0.5)
-        if ready and needle in proc.stdout.readline():
-            return
-        if proc.poll() is not None:
+    fd = proc.stdout.fileno()
+    started = time.monotonic()
+    seen = b""
+    while time.monotonic() - started < timeout_s:
+        ready, _, _ = select.select([fd], [], [], 0.5)
+        if ready:
+            chunk = os.read(fd, 4096)
+            if not chunk:  # the worker closed stdout: it is gone
+                break
+            seen += chunk
+            if needle.encode() in seen:
+                return
+        elif proc.poll() is not None:
             break
+    elapsed = time.monotonic() - started
+    code = proc.poll()
     proc.kill()
-    raise AssertionError(f"worker never printed {needle!r}")
+    proc.wait()
+    assert proc.stderr is not None
+    raise AssertionError(
+        f"worker never printed {needle!r} after {elapsed:.1f} s (exit code {code}); "
+        f"stdout: {seen.decode(errors='replace')!r}; stderr: {proc.stderr.read()!r}"
+    )
+
+
+def _finish(proc: subprocess.Popen[str], timeout_s: float = WORKER_TIMEOUT_S) -> tuple[str, str]:
+    """Wait for the worker to exit and return (stdout, stderr). If it has not exited in time, kill
+    it, wait for it, and fail with the elapsed time, the exit code and what it printed."""
+    started = time.monotonic()
+    try:
+        return proc.communicate(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        elapsed = time.monotonic() - started
+        code = proc.poll()
+        proc.kill()
+        out, err = proc.communicate()
+        raise AssertionError(
+            f"worker did not exit after {elapsed:.1f} s (exit code {code}); "
+            f"stdout: {out!r}; stderr: {err!r}"
+        ) from None
 
 
 def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
@@ -55,7 +98,7 @@ def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
     empty_policy = tmp_path / "no-policy"
     empty_policy.mkdir()
     proc = _start({"SAAKSHYA_DB_PATH": str(database), "SAAKSHYA_POLICY_DIR": str(empty_policy)})
-    _, err = proc.communicate(timeout=60)
+    _, err = _finish(proc)
     assert proc.returncode == 2
     lines = err.strip().splitlines()
     assert len(lines) == 1 and lines[0].startswith("POLICY_INVALID")
@@ -63,18 +106,10 @@ def test_startup_refusal_exits_2_with_one_line_and_never_opens_the_database(
 
 
 def test_missing_database_path_is_a_startup_refusal(tmp_path: Path) -> None:
-    env = {k: v for k, v in os.environ.items() if k != "SAAKSHYA_DB_PATH"}
-    proc = subprocess.run(
-        [sys.executable, "-m", "saakshya.orchestrator.main"],
-        cwd=REPO,
-        env=env,
-        capture_output=True,
-        text=True,
-        timeout=60,
-        check=False,
-    )
+    proc = _start({}, remove=("SAAKSHYA_DB_PATH",))
+    _, err = _finish(proc)
     assert proc.returncode == 2
-    assert "SAAKSHYA_DB_PATH" in proc.stderr and len(proc.stderr.strip().splitlines()) == 1
+    assert "SAAKSHYA_DB_PATH" in err and len(err.strip().splitlines()) == 1
 
 
 def test_sigterm_on_an_idle_worker_exits_0(tmp_path: Path) -> None:

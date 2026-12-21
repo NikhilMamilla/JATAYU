@@ -24,11 +24,11 @@ from typing import Final
 import structlog
 
 from saakshya.agents.credit_risk.agent import SCORECARD_V1_HASH
-from saakshya.contracts.ports import Clock
+from saakshya.contracts.ports import Clock, IngestionPort
 from saakshya.kernel.policy import PolicyBundle
 from saakshya.kernel.policy.errors import PolicyInvalid
 from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
-from saakshya.orchestrator import policy_wiring, scorecard_wiring, sweeper, worker
+from saakshya.orchestrator import ingestion_wiring, policy_wiring, scorecard_wiring, sweeper, worker
 from saakshya.store import db
 from saakshya.store.clock import SystemClock
 
@@ -83,6 +83,18 @@ StopFlag = threading.Event
 """Set it (from a signal handler, in part 3) to ask `serve` to stop after the job in hand."""
 
 
+def _sweep_uploads(conn: sqlite3.Connection, clock: Clock) -> None:
+    """Remove the chunks of abandoned uploads (hardening item 23). A failure here is logged, never raised:
+    cleaning up uploads must not stop the jobs."""
+    try:
+        swept = ingestion_wiring.sweep_expired_uploads(lambda: conn, clock)
+    except sqlite3.Error:
+        log.exception("worker.upload_sweep_failed")
+        return
+    if swept:
+        log.info("worker.upload_sweep", sessions=len(swept))
+
+
 def serve(
     conn: sqlite3.Connection,
     clock: Clock,
@@ -96,6 +108,7 @@ def serve(
     max_attempts: int = 3,
     worker_id: str = "worker-1",
     heartbeat_database: str | None = None,
+    ingest: IngestionPort | None = None,
 ) -> int:
     """Claim and run jobs until `stop` is set (or, with `until_idle`, until the queue is empty).
     Returns how many jobs ran to completion.
@@ -116,6 +129,7 @@ def serve(
             last_sweep = now
             if touched:
                 log.info("worker.sweep", job_ids=list(touched))
+            _sweep_uploads(conn, clock)
         try:
             claimed = worker.run_one_job(
                 conn,
@@ -123,6 +137,7 @@ def serve(
                 worker_id=worker_id,
                 policy_bundle=startup.bundle,
                 heartbeat_database=heartbeat_database,
+                ingest=ingest,
             )
         except Exception:
             log.exception("worker.job_raised")
@@ -192,6 +207,7 @@ def main() -> int:
             max_attempts=5,
             worker_id=worker_id,
             heartbeat_database=database,
+            ingest=ingestion_wiring.ingest_port_from_env(conn, SystemClock(), os.environ),
         )
     finally:
         conn.close()

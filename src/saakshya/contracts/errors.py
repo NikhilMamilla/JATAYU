@@ -107,6 +107,10 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-ING-009", 422, False, "ingest.conflicting_figures"),
         _spec("E-ING-010", 422, False, "ingest.invalid_fields"),
         _spec("E-ING-011", 422, False, "ingest.unreadable_text"),
+        # E-ING-012 (contracts 1.3.0, R-HK-14): a document's account identity conflicts with one already
+        # recorded. Any detail text that goes with it is chosen from a fixed word set, never account
+        # digits or a holder name.
+        _spec("E-ING-012", 422, False, "ingest.account_conflict"),
         # E-LLM-*/E-POL-* (CCR-002 item 9, contracts 0.2.4): never raised over HTTP — nominal
         # statuses, catalogue completeness only, same as E-ING-*.
         _spec("E-LLM-001", 503, True, "llm.unreachable"),
@@ -116,6 +120,9 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-LLM-005", 500, False, "llm.over_budget"),
         _spec("E-LLM-006", 500, False, "llm.empty_output"),
         _spec("E-LLM-007", 500, False, "llm.input_too_long"),
+        # E-LLM-008 (contracts 1.2.0, R-SK-05): a prompt template or its variables are not valid. Any
+        # detail text that goes with it is chosen from a fixed word set, never prompt text or case data.
+        _spec("E-LLM-008", 500, False, "llm.prompt_invalid"),
         _spec("E-POL-001", 500, False, "policy.invalid_file"),
         _spec("E-POL-002", 500, False, "policy.duplicate_rule_id"),
         _spec("E-POL-003", 500, False, "policy.unknown_fact"),

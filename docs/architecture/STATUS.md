@@ -43,7 +43,7 @@ brought up to date; the other rows still describe the Thu 3 Dec state and were n
 - **Placeholder, by design, documented where it lives:** Intake, Policy, Structuring,
   Challenger, CAM Writer have no real `agents.<name>.agent.run` yet — the registry falls back
   to `stub_agents.generic_fallback` (`INCONCLUSIVE`, `missing=("AGENT_NOT_IMPLEMENTED",)`,
-  never a fabricated finding). No placeholder agent behaviour exists in `src/`.
+  never a fabricated finding). No placeholder agent behaviour exists in `src/`. Structuring: superseded 15 Dec 2026, see line 72.
   `AgentInput.policy_hash`/`CaseState.policy_hash` use `graph.PROVISIONAL_POLICY_HASH` (a fixed
   documented constant), not a real pinned policy bundle. `ctx.formulas`/`ctx.policy` are
   `orchestrator.ports_stub`'s "not wired yet" placeholders that raise if ever called (none of
@@ -69,7 +69,7 @@ block beyond what W1-09 itself touches (agents/cash_flow, agents/fraud, agents/c
 | Ingestion (parsers, OCR, classify, scan, validate, upload) | Hansika | not re-checked this block | see prior snapshot | Ask Hansika for her own status |
 | Finance/reconciliation kernel, Cash-Flow & Fraud agents | Sathwik | STUB | `agents/cash_flow/agent.py`, `agents/fraud/agent.py` exist as honest stubs, written against contracts v0.2.2 and last changed in PR #17; the suite is green on 1.0.0 (`make check`, 4 Dec: 2164 passed, 4 xfailed) (`IS_STUB = True`, real `run()`); exercised end-to-end through the W1-09 graph in `tests/orchestrator/` | Ask Sathwik for his own status |
 | LLM layer, policy kernel, Policy/Challenger/CAM Writer | Saket | not re-checked this block | see prior snapshot | Ask Saket for his own status |
-| Structuring agent (moved from Saket, 6 Dec 2026; built in Week 3; fallback Sathwik) | Nikhil | not re-checked this block | Saket's design note and honest stub (`IS_STUB = True`) are the starting point | Nikhil |
+| Structuring agent (moved from Saket, 6 Dec 2026; built in Week 3; fallback Sathwik) | Nikhil | WORKING (15 Dec 2026): the graph runs the real planner when a policy bundle is wired; the stub only without one | `agents/structuring/` (`planner.py`, `agent.make_run`), `orchestrator/graph.py` `_resolve`, `tests/orchestrator/test_structuring_wired.py` (T-STR-50 to 54); `agent.run` stays Saket's stub (`IS_STUB = True`) | Nikhil |
 | Cases/decisions/audit routers, auth, React UI, scoring kernel, Credit Risk agent | Rishith | STUB | `agents/credit_risk/agent.py` exists as an honest stub (`IS_STUB = True`); exercised through the W1-09 graph | Ask Rishith for his own status |
 | Benchmarks (accuracy harness) | Sathwik/shared | not re-checked this block | see prior snapshot | Ask the owning teammate |
 

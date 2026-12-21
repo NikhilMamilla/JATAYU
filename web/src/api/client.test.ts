@@ -104,4 +104,17 @@ describe("ApiClient", () => {
     const [url] = fetchImpl.mock.calls[0] as unknown as [string];
     expect(url).toBe("/api/v1/cases/..%2F..%2Fauth%2Fme");
   });
+
+  it("T-UI-47 reads one evidence row with a GET under the case, both ids encoded", async () => {
+    const fetchImpl = vi.fn(async () => json(200, {}));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await client.getEvidence("CASE-A001", "ev:A1B2C3:T:p002:r014");
+    await client.getEvidence("../x", "../../audit");
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/cases/CASE-A001/evidence/ev%3AA1B2C3%3AT%3Ap002%3Ar014");
+    expect(init.method).toBe("GET");
+    expect(init.body).toBeUndefined();
+    const [url2] = fetchImpl.mock.calls[1] as unknown as [string];
+    expect(url2).toBe("/api/v1/cases/..%2Fx/evidence/..%2F..%2Faudit");
+  });
 });

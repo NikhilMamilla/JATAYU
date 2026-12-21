@@ -41,7 +41,7 @@ _CURRENCY_OTHER = re.compile(r"(?i)(?:\busd\b|\beur\b|\bgbp\b|\baed\b|\bsgd\b|\b
 _PREFIX_INR = re.compile(r"(?i)^(?:₹|rs\.?|inr)\s*")
 _SUFFIX_MARKER = re.compile(r"(?i)\s*(dr|cr)\.?$")
 _NUMBER = re.compile(
-    r"^(?P<int>\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3}|\d+)(?:\.(?P<dec>\d{2}))?$"
+    r"^(?P<int>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.(?P<dec>[0-9]{2}))?$"
 )
 
 

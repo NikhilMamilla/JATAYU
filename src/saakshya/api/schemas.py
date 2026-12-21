@@ -128,6 +128,7 @@ ErrorCode = Literal[
     "E-ING-009",
     "E-ING-010",
     "E-ING-011",
+    "E-ING-012",
     "E-LLM-001",
     "E-LLM-002",
     "E-LLM-003",
@@ -135,6 +136,7 @@ ErrorCode = Literal[
     "E-LLM-005",
     "E-LLM-006",
     "E-LLM-007",
+    "E-LLM-008",
     "E-POL-001",
     "E-POL-002",
     "E-POL-003",
@@ -317,6 +319,26 @@ class FindingView(ApiModel):
     agent: str
     text: UntrustedText
     ev_ids: list[EvidenceId]
+
+
+class EvidenceView(ApiModel):
+    """One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the
+    physical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is
+    document text: at most the cited line, typed untrusted, rendered as plain text."""
+
+    ev_id: EvidenceId
+    case_id: str
+    doc_id: str
+    page: int = Field(ge=0, le=999)
+    row: int = Field(ge=0, le=999)
+    kind: Literal["T", "R", "F", "P", "S"] = Field(
+        description="T transaction, R table row, F field, P page, S scan signal"
+    )
+    extraction_source: str
+    confidence_pct: int | None = Field(default=None, ge=0, le=100)
+    text_excerpt: UntrustedText
+    created_run_no: int = Field(ge=1)
+    synthetic: bool
 
 
 class BlockingSummary(ApiModel):

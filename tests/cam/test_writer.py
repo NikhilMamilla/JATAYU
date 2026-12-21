@@ -8,7 +8,7 @@ from tests.cam.test_claims import runs  # noqa: F401  (module fixture)
 
 from saakshya.agents.cam_writer.claims import ClaimInputs, build_claims
 from saakshya.agents.cam_writer.planner import TEMPLATES
-from saakshya.agents.cam_writer.writer import LIMITATIONS, build_cam
+from saakshya.agents.cam_writer.writer import build_cam, limitations_for
 from saakshya.contracts.cam import compute_cam_hash
 
 pytestmark = pytest.mark.unit
@@ -28,7 +28,7 @@ def test_t_cam_140_scenario_a_first_version(runs: dict[str, ClaimInputs]) -> Non
     assert cam.total_candidate_sentences == len(build_claims(inp))
     assert cam.deleted_count == 0 and len(cam.sentences) == cam.total_candidate_sentences
     assert not cam.insufficient_evidence and not cam.fallback_used
-    assert cam.limitations == LIMITATIONS
+    assert cam.limitations == limitations_for(inp)  # A has the inflow check, so the extra line
     assert cam.cam_hash == compute_cam_hash(cam)
 
 

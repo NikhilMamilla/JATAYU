@@ -11,10 +11,11 @@ from typing import Any
 import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
+from tests.orchestrator.scripted import scripted
 from tests.store.test_decisions import _PROPOSAL_HASH, _proposal
 
 from saakshya.contracts.decision import DecisionKind, DecisionRequest
-from saakshya.contracts.enums import CaseStatus, ObjectionStatus, Role, RuleKind
+from saakshya.contracts.enums import AgentName, CaseStatus, ObjectionStatus, Role, RuleKind
 from saakshya.kernel.policy import PolicyInvalid
 from saakshya.kernel.policy.schema import PolicyStage
 from saakshya.orchestrator import graph, policy_wiring, worker
@@ -81,11 +82,11 @@ def test_scenario_a_runs_both_policy_passes_for_real_with_the_real_hash(
     pre_rules = [r for r in policy.rules if r.stage == PolicyStage.PRE_STRUCTURING]
     assert len(pre_rules) == 12
     results = StoreCaseReader(conn, case_id=case_id, run_no=1).policy_results()
-    # Pass 1 judged the 12 pre-structuring rules; pass 2 ran with no proposal (the stub
-    # Structuring writes none), so the proposal-stage rules are in the store too, unknown.
+    # Pass 1 judged the 12 pre-structuring rules; pass 2 judged the proposal-stage rules on the
+    # real Structuring proposal (step 8; before it, no proposal existed and they were UNKNOWN).
     assert sorted(r.rule_id for r in results) == sorted(r.rule_id for r in policy.rules)
     proposal_ids = {r.rule_id for r in policy.rules if r.stage == PolicyStage.PROPOSAL}
-    assert {r.outcome for r in results if r.rule_id in proposal_ids} == {"UNKNOWN"}
+    assert {r.outcome for r in results if r.rule_id in proposal_ids} == {"PASS"}
 
 
 def test_a_bundle_that_differs_from_the_pinned_hash_fails_the_run_closed(
@@ -171,12 +172,22 @@ def test_start_and_run_loads_the_real_bundle_by_default(
     "builder", [build_scenario_a, build_scenario_b, build_scenario_c], ids=["A", "B", "C"]
 )
 def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
-    conn: sqlite3.Connection, clock: FakeClock, builder: Callable[[int], Any]
+    conn: sqlite3.Connection,
+    clock: FakeClock,
+    builder: Callable[[int], Any],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Invariants only (no counts, so real agents landing later cannot break it): the run ends
     at the human gate with no agent error, one result per rule of both stages exists, and APPROVE
     is refused with E-DEC-006 exactly when some HARD result is FAIL or UNKNOWN."""
     policy = policy_wiring.load_active_bundle()
+    # The proposal below is hand-built, so Structuring is a scripted no-op (step 8): the proposal-stage
+    # rules stay UNKNOWN, as this test's invariant was written for.
+    monkeypatch.setattr(
+        graph,
+        "make_structuring_run",
+        lambda bundle, planner: scripted(AgentName.STRUCTURING, []),
+    )
     case_id = seed_case_from_bundle(conn, clock, builder(1)[0])
     state = orch_lifecycle.start_and_run(conn, clock, case_id, request_id="req-1")
     assert state.status == CaseStatus.AWAITING_APPROVAL

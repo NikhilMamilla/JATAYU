@@ -111,13 +111,22 @@ def test_t_cam_120_scenario_a_every_claim_is_grounded_and_figures_are_code_forma
             assert claim.ev_ids and all(inp.resolves(ev) for ev in claim.ev_ids)
 
 
-def test_t_cam_121_a_and_c_say_no_fraud_signals_and_state_the_check_that_could_not_run(
+def test_t_cam_121_a_and_c_state_the_three_low_possible_links_and_the_check_that_could_not_run(
     runs: dict[str, ClaimInputs],
 ) -> None:
+    # Generator 0.7.0: three LOW POSSIBLE_SAME_PARTY findings on A and on C (T-FRA-23), so the memo
+    # no longer says "no fraud signals"; each link is stated with its two credits as evidence.
     for name in ("A", "C"):
-        claims = build_claims(runs[name])
-        assert len(_by_code(claims, "CLAIM_NO_FRAUD_SIGNALS")) == 1
-        assert not _by_code(claims, "CLAIM_FRAUD_FLAG")
+        inp = runs[name]
+        claims = build_claims(inp)
+        assert not _by_code(claims, "CLAIM_NO_FRAUD_SIGNALS")
+        flags = _by_code(claims, "CLAIM_FRAUD_FLAG")
+        assert sorted(_values(c)["CODE"] for c in flags) == ["POSSIBLE_SAME_PARTY"] * 3
+        links = sorted(
+            tuple(sorted(f.ev_ids)) for f in inp.findings if f.code == "POSSIBLE_SAME_PARTY"
+        )
+        assert sorted(c.ev_ids for c in flags) == links
+        assert all(_values(c)["TXN_COUNT"] == "2" for c in flags)
         missing = {_values(c)["WHAT"] for c in _by_code(claims, "CLAIM_MISSING_EVIDENCE")}
         assert "MULTIHOP_NOT_ASSESSABLE" in missing  # a limit of the checks, stated
 
@@ -139,14 +148,25 @@ def test_t_cam_123_what_does_not_exist_is_stated_as_missing_not_invented(
     runs: dict[str, ClaimInputs],
 ) -> None:
     claims_b = build_claims(runs["B"])
-    assert not _by_code(claims_b, "CLAIM_REQUESTED_AMOUNT")  # B has no loan application
-    assert not _by_code(claims_b, "CLAIM_RISK_GRADE")  # grade is INCONCLUSIVE on B
+    # B carries a loan application (same request as A), a risk grade and, since step 8, a proposal:
+    # all are stated. What is not there is stated as missing: checked below by taking the proposal away.
+    amount_b = _by_code(claims_b, "CLAIM_REQUESTED_AMOUNT")
+    assert len(amount_b) == 1 and amount_b[0].ev_ids
+    assert _values(amount_b[0])["TENURE"] == "36"
+    grade_b = _by_code(claims_b, "CLAIM_RISK_GRADE")
+    assert len(grade_b) == 1 and grade_b[0].ev_ids
     missing_b = {_values(c)["WHAT"] for c in _by_code(claims_b, "CLAIM_MISSING_EVIDENCE")}
-    assert {"the requested amount", "the risk grade", "the proposed structure"} <= missing_b
-    for name in ("A", "B", "C"):  # no proposal exists yet (Structuring is a stub)
+    assert not {"the requested amount", "the risk grade", "the proposed structure"} & missing_b
+    for name in ("A", "B", "C"):  # the real Structuring wrote one proposal per scenario
         claims = build_claims(runs[name])
-        assert not _by_code(claims, "CLAIM_PROPOSAL")
-        assert not _by_code(claims, "CLAIM_BINDING_CONSTRAINT")
+        assert len(_by_code(claims, "CLAIM_PROPOSAL")) == 1
+    # with the proposal taken away the structure is stated as missing, never invented
+    bare = build_claims(replace(runs["B"], proposals=()))
+    assert not _by_code(bare, "CLAIM_PROPOSAL")
+    assert not _by_code(bare, "CLAIM_BINDING_CONSTRAINT")
+    assert "the proposed structure" in {
+        _values(c)["WHAT"] for c in _by_code(bare, "CLAIM_MISSING_EVIDENCE")
+    }
     for claim in claims_b:
         if claim.claim_code == "CLAIM_MISSING_EVIDENCE":
             assert claim.basis == FactBasis.MISSING and not claim.ev_ids

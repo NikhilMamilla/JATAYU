@@ -152,8 +152,10 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
         "EMI_OUTFLOW": ("OK", 0, None),  # the generator plants no loan instalments
         "DSCR_BANK_PROXY": ("INCONCLUSIVE", None, "ZERO_DENOMINATOR"),
         "DSCR": ("OK", Decimal("3.3333"), None),
-        # no credit of A names its payer (no counterparty_raw, no party_key): request R-SW-09
-        "INFLOW_CONCENTRATION": ("INCONCLUSIVE", None, "MISSING_INPUT"),
+        # generator 0.7.0: A's sales credits name five buyers. A LOWER BOUND: the label's true top
+        # share is 0.4167 (ZORVEX 50,000,536 of 119,997,070 paise), but TYPO, P LTD and CITY TAIL
+        # variants of that buyer do not merge, so the grouped top is 0.3334 (see the variant table)
+        "INFLOW_CONCENTRATION": ("OK", Decimal("0.3334"), None),
         # CCR-006: 120,000,000 + 30,000,000 + 50,000,000 and 50,000,000 + 10,000,000 (= DSCR's sides)
         "CFADS_ANNUAL": ("OK", 200_000_000, None),
         "DEBT_SERVICE_ANNUAL": ("OK", 60_000_000, None),
@@ -173,11 +175,13 @@ def test_t_cfa_02_scenario_a_golden_values(conn: sqlite3.Connection) -> None:
     assert set(dscr.input_ev_ids) == cited and len(dscr.input_ev_ids) == 4
 
 
-def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
+def test_t_cfa_02b_scenario_b_is_partial_and_dscr_comes_from_its_own_financials(
     conn: sqlite3.Connection,
 ) -> None:
+    # generator 0.6.0: B carries the applicant's financial statements (A's values), so the
+    # statement-based figures are A's; every bank-based figure below is unchanged
     out = agent.run(*scenario_context(conn, FakeClock(), "B_circular"))
-    assert (out.status, out.missing) == (AgentStatus.INCONCLUSIVE, ("FINANCIAL_STATEMENTS",))
+    assert (out.status, out.missing) == (AgentStatus.OK, ())
     assert headline(out) == {
         "TOTAL_INFLOW": ("PARTIAL", 29_002_022, None),
         "TOTAL_OUTFLOW": ("PARTIAL", 13_399_548, None),
@@ -189,12 +193,13 @@ def test_t_cfa_02b_scenario_b_is_partial_and_dscr_has_no_financials(
         "ABB": ("PARTIAL", 27_980_329, None),
         "EMI_OUTFLOW": ("PARTIAL", 0, None),
         "DSCR_BANK_PROXY": ("INCONCLUSIVE", None, "ZERO_DENOMINATOR"),
-        "DSCR": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
-        # hand: the one named payer SYN-PARTY-B_circular-C sent Rs 50,000.00 of Rs 2,90,020.22
-        # business credits = 0.172401..., rounded up to 4 dp
-        "INFLOW_CONCENTRATION": ("PARTIAL", Decimal("0.1725"), None),
-        "CFADS_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),  # CCR-006: no statements
-        "DEBT_SERVICE_ANNUAL": ("INCONCLUSIVE", None, "NO_FINANCIALS"),
+        "DSCR": ("OK", Decimal("3.3333"), None),  # was INCONCLUSIVE NO_FINANCIALS; A's value
+        # hand (generator 0.7.0): the top buyer, ZORVEX TEXTILES, sent Rs 80,023.64 of Rs 2,90,020.22
+        # credits = 8,002,364 / 29,002,022 = 0.275929..., rounded up to 4 dp; B names its buyers
+        # exactly or by spacing and case only, so nothing splits and this equals the label's share
+        "INFLOW_CONCENTRATION": ("PARTIAL", Decimal("0.2760"), None),
+        "CFADS_ANNUAL": ("OK", 200_000_000, None),  # was INCONCLUSIVE NO_FINANCIALS; A's value
+        "DEBT_SERVICE_ANNUAL": ("OK", 60_000_000, None),  # was INCONCLUSIVE NO_FINANCIALS
     }
     # 3 months x 6 + 11 RANGE + 3 FY (W2-SW-10: 26 -> 30; W2-SW-14, CFADS and debt service: 32)
     assert len(out.metrics) == 32
@@ -215,7 +220,8 @@ def test_t_cfa_02c_related_statements_and_document_text_do_not_move_numbers(
     try:
         a = agent.run(*scenario_context(a_conn, FakeClock(), "A_clean"))
         c = agent.run(*scenario_context(c_conn, FakeClock(), "C_hidden_instruction"))
-        assert headline(c) == headline(a)  # the hidden instruction changes no number
+        # the hidden instruction changes no number; C names its buyers on A's schedule exactly
+        assert headline(c) == headline(a)
     finally:
         a_conn.close()
         c_conn.close()
@@ -464,14 +470,17 @@ def test_t_cfa_15_a_failing_clock_never_makes_run_raise() -> None:
 
 def _a_with(names: dict[int, str], moves: dict[int, date]) -> agent.CaseInputs:
     """Scenario A's real statement with payer names set on some credits (by ``seq``) and some
-    rows re-dated (seq order and date order stay the same); read as the agent reads a case."""
+    rows re-dated (seq order and date order stay the same); read as the agent reads a case.
+    The generator's own buyer names (0.7.0) are cleared first, so the hand values below stay hand
+    values: a credit is named only where ``names`` says so."""
     bundle, _ = _BUILDERS["A_clean"](1)
     (stmt,) = bundle.bank_statements
     rows = tuple(
         Transaction.model_validate(
             {
                 **t.model_dump(),
-                "counterparty_raw": names.get(t.seq, t.counterparty_raw),
+                "counterparty_raw": names.get(t.seq) if t.direction == "CR" else t.counterparty_raw,
+                "party_key": None if t.direction == "CR" else t.party_key,
                 "txn_date": moves.get(t.seq, t.txn_date),
                 "value_date": moves.get(t.seq, t.value_date),
             }
@@ -511,10 +520,10 @@ def test_t_cfa_16_month_end_spike_on_a_real_statement() -> None:
 
 
 def test_t_cfa_17_inflow_concentration_feeds_pol_con_001() -> None:
-    # The board's acceptance asks POL-CON-001 PASS/FAIL on scenario A. A's credits name no
-    # payer (R-SW-09) and Saket's case_facts does not read the metric yet (R-SW-10), so the
-    # agent's real metric on A's real statement, with payer names set, goes through the real
-    # policy engine and the real rule from config/policy/lending_policy_v1.yaml.
+    # The board's acceptance asks POL-CON-001 PASS/FAIL on scenario A. The agent's real metric on
+    # A's real statement, with payer names set by hand (the generator's own are cleared, see
+    # `_a_with`), goes through the real policy engine and the real rule from
+    # config/policy/lending_policy_v1.yaml.
     text = (REPO / "config" / "policy" / "lending_policy_v1.yaml").read_text(encoding="utf-8")
     (rule,) = [r for r in load_policy_from_text(text).rules if r.rule_id == "POL-CON-001"]
 
@@ -545,7 +554,7 @@ def test_t_cfa_17_inflow_concentration_feeds_pol_con_001() -> None:
     assert high.value == Decimal("0.5834")
     assert judged(high) == "FAIL"
 
-    # A as generated: the metric is INCONCLUSIVE, the fact absent, the rule UNKNOWN (WARN)
+    # A with no payer named: the metric is INCONCLUSIVE, the fact absent, the rule UNKNOWN (WARN)
     unknown = _concentration(_a_with({}, {}))
     assert (unknown.status, unknown.value) == (MetricStatus.INCONCLUSIVE, None)
     assert judged(unknown) == "UNKNOWN"

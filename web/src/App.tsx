@@ -1,8 +1,9 @@
-import { Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { HealthFooter, SyntheticBanner } from "./components/common";
+import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
 import { LoginPage } from "./pages/LoginPage";
@@ -14,7 +15,14 @@ function Header() {
       <span className="brand">Saakshya · credit officer desk</span>
       {session && (
         <span>
-          {session.user.username} ({session.user.role}){" "}
+          <Link to="/cases">Cases</Link>
+          {session.user.role !== "analyst" && (
+            <>
+              {" · "}
+              <Link to="/audit">Audit trail</Link>
+            </>
+          )}{" "}
+          · {session.user.username} ({session.user.role}){" "}
           <button type="button" onClick={() => void logout()}>
             Sign out
           </button>
@@ -45,6 +53,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <CaseDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/audit"
+            element={
+              <ProtectedRoute>
+                <AuditPage />
               </ProtectedRoute>
             }
           />

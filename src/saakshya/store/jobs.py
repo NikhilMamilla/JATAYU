@@ -17,6 +17,12 @@ path is not needed here).
 in the same transaction as the status change (`actor_kind=SYSTEM`, no human actor). It has no
 caller-supplied `request_id` (a sweep is not an API request); it synthesises one per job from
 the job's own id so the audit row still carries a non-empty, job-identifying value.
+
+Hardening item 30: when it marks a job `ABANDONED`, and that job's run is still the case's live run
+(case `QUEUED` or `RUNNING`, run `QUEUED` or `RUNNING`), the run becomes `FAILED` and the case
+`INTERRUPTED`, in the same transaction, with a `RUN_FAILED` event after `JOB_ABANDONED`. The
+officer can start a new run from `INTERRUPTED` (`lifecycle.RUN_STARTABLE`), and the approval gate
+refuses it (E-DEC-001: only `AWAITING_APPROVAL` is approvable). A requeued job changes neither.
 """
 
 from __future__ import annotations
@@ -27,8 +33,13 @@ from dataclasses import dataclass
 from datetime import datetime
 
 from saakshya.contracts.audit import ActorKind, AuditAction
+from saakshya.contracts.enums import CaseStatus
 from saakshya.contracts.ids import CaseId, JobId
 from saakshya.store import audit_chain
+from saakshya.store.repos import cases
+
+_LIVE_CASE_STATUSES = frozenset({CaseStatus.QUEUED, CaseStatus.RUNNING})
+_LIVE_RUN_STATUSES = frozenset({"QUEUED", "RUNNING"})
 
 
 class WrongWorkerError(ValueError):
@@ -198,5 +209,42 @@ def sweep_abandoned(
             request_id=f"sweep-{job.job_id}",
             at=at,
         )
+        if action is AuditAction.JOB_ABANDONED:
+            _interrupt_live_run(conn, job, at)
         touched.append(job.job_id)
     return tuple(touched)
+
+
+def _interrupt_live_run(conn: sqlite3.Connection, job: Job, at: datetime) -> None:
+    """Hardening item 30: fail the abandoned job's run and move its case to `INTERRUPTED`, only
+    while that run is still the case's live run; a case that already moved on is left alone."""
+    case = cases.get_case(conn, job.case_id)
+    run = cases.get_run(conn, job.case_id, job.run_no)
+    if (
+        case is None
+        or run is None
+        or case.current_run_no != job.run_no
+        or case.status not in _LIVE_CASE_STATUSES
+        or run.status not in _LIVE_RUN_STATUSES
+    ):
+        return
+    cases.update_run_status(
+        conn, case_id=job.case_id, run_no=job.run_no, status="FAILED", at=at, finished=True
+    )
+    cases.update_case_status(
+        conn,
+        case_id=job.case_id,
+        status=CaseStatus.INTERRUPTED,
+        current_run_no=job.run_no,
+        at=at,
+    )
+    audit_chain.append_event(
+        conn,
+        action=AuditAction.RUN_FAILED,
+        actor_kind=ActorKind.SYSTEM,
+        case_id=job.case_id,
+        run_no=job.run_no,
+        subject_ref=job.job_id,
+        request_id=f"sweep-{job.job_id}",
+        at=at,
+    )

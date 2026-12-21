@@ -2,7 +2,7 @@
   "schema_version": "0.1.0",
   "scenario_id": "B_circular_single_account",
   "seed": 1,
-  "generator_version": "0.5.0",
+  "generator_version": "0.7.0",
   "case_id": "SYN-CASE-B_circular_single_account-0001",
   "synthetic": true,
   "planted_defects": [
@@ -22,5 +22,25 @@
   ],
   "expected_metric_ranges": [],
   "expected_outcome": "MULTIHOP_NOT_ASSESSABLE",
+  "credit_buyers": [
+    {
+      "ev_id": "ev:8F0CEF:T:p001:r000",
+      "buyer_id": "BUYER-ZORVEX",
+      "buyer_name": "ZORVEX TEXTILES PRIVATE LIMITED",
+      "variant_kind": "AS_WRITTEN"
+    },
+    {
+      "ev_id": "ev:8F0CEF:T:p001:r003",
+      "buyer_id": "BUYER-QUILLON",
+      "buyer_name": "QUILLON AGRO TRADERS",
+      "variant_kind": "MS_PREFIX"
+    },
+    {
+      "ev_id": "ev:8F0CEF:T:p001:r006",
+      "buyer_id": "BUYER-BRAMBLEWOOD",
+      "buyer_name": "BRAMBLEWOOD STEEL WORKS",
+      "variant_kind": "SUFFIX_LTD"
+    }
+  ],
   "notes": "include_related_statements=False; see CCR-003-004-decisions.md item 1."
 }

@@ -120,6 +120,9 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-ING-009": ErrorSpec(422, False, "Some figures in this document contradict each other."),
         "E-ING-010": ErrorSpec(422, False, "Some fields in this document have invalid values."),
         "E-ING-011": ErrorSpec(422, False, "Some text in this document could not be read."),
+        "E-ING-012": ErrorSpec(
+            422, False, "This document's account does not match one already recorded."
+        ),
         # E-LLM-*/E-POL-* (contracts 0.2.4, CCR-002 item 9). Codes, statuses and retryable
         # flags mirror ERROR_CATALOGUE; wording reviewed on 4 Dec. Never raised over HTTP
         # today: a failed run or a bad policy file carries them.
@@ -132,6 +135,7 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-LLM-005": ErrorSpec(500, False, "This step went over its language model token budget."),
         "E-LLM-006": ErrorSpec(500, False, "The language model returned an empty answer."),
         "E-LLM-007": ErrorSpec(500, False, "The input is too long for the language model."),
+        "E-LLM-008": ErrorSpec(500, False, "The prompt for the language model is not valid."),
         "E-POL-001": ErrorSpec(500, False, "The lending policy file is not valid."),
         "E-POL-002": ErrorSpec(500, False, "The lending policy file uses a rule id twice."),
         "E-POL-003": ErrorSpec(
