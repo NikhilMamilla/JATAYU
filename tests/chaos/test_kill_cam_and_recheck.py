@@ -13,6 +13,7 @@ decision 70, against a clean run with the same bundle."""
 from __future__ import annotations
 
 import signal
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -28,9 +29,24 @@ pytestmark = [
 
 
 @pytest.fixture(scope="module")
-def clean(tmp_path_factory: pytest.TempPathFactory) -> dict[str, harness.Snapshot]:
+def clean_db(tmp_path_factory: pytest.TempPathFactory) -> dict[str, Path]:
     tmp = tmp_path_factory.mktemp("clean")
-    return {s: harness.snapshot(harness.clean_run(tmp, s, bundle=True)) for s in harness.SCENARIOS}
+    return {s: harness.clean_run(tmp, s, bundle=True) for s in harness.SCENARIOS}
+
+
+@pytest.fixture(scope="module")
+def clean(clean_db: dict[str, Path]) -> dict[str, harness.Snapshot]:
+    return {s: harness.snapshot(db_path) for s, db_path in clean_db.items()}
+
+
+def _messages(database: Path) -> list[tuple[str, str, str, str, str]]:
+    """Every agent message row, sorted: a replay must neither add nor change one (hardening 44)."""
+    conn = sqlite3.connect(str(database))
+    try:
+        rows = conn.execute("SELECT msg_id, frm, to_agent, kind, payload_json FROM messages")
+        return sorted(tuple(r) for r in rows)
+    finally:
+        conn.close()
 
 
 def _recovers_to_the_clean_run(
@@ -41,7 +57,7 @@ def _recovers_to_the_clean_run(
     expected: harness.Snapshot,
     *,
     policy_not_yet_written: bool,
-) -> None:
+) -> Path:
     killed = harness.kill_at(tmp_path, scenario, agent, nth=nth, bundle=True)
     assert killed.returncode == -signal.SIGKILL, killed.output[-2000:]
     harness.recover(killed.database, bundle=True)
@@ -56,6 +72,7 @@ def _recovers_to_the_clean_run(
     assert after.status == expected.status and after.status not in harness.OFFICER_STATES  # A4
     assert after.job == ("SUCCEEDED", 2)  # A5
     assert not [n for n in expected.narrations if n and n in killed.output]  # A6
+    return killed.database
 
 
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
@@ -70,27 +87,17 @@ def test_k9_a_kill_when_the_cam_writer_is_asked_for_recovers_to_the_clean_run(
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (K10): a worker killed after Fraud's first pass and before the re-check recovers to "
-        "a store that lacks the re-check. Fraud sends REQUEST_RECHECK only when the flagged credit "
-        "set strictly grows over the credits it already asked about, counting its own stored OPEN "
-        "findings of this run (agents/fraud/agent.py docstring 8.6: 'a replay ... sends nothing'). "
-        "The first pass's findings are already stored when the job is replayed, so no re-check is "
-        "requested: TOTAL_INFLOW_ADJ is never written, the CHK_MISSING_MONTHS objection that "
-        "depends on it is missing (13 objections in a clean run, 12 recovered), and "
-        "GST_BANK_MISMATCH keeps its raw first-pass content. The case still reaches the gate. "
-        "Reported, not fixed: Fraud and the loop are Sathwik's and Nikhil's."
-    ),
-)
 def test_k10_a_kill_at_the_recheck_node_recovers_to_the_clean_run(
-    tmp_path: Path, clean: dict[str, harness.Snapshot]
+    tmp_path: Path, clean: dict[str, harness.Snapshot], clean_db: dict[str, Path]
 ) -> None:
-    """Cash-Flow is resolved twice on scenario B: the first pass and the re-check pass."""
-    _recovers_to_the_clean_run(
+    """Cash-Flow is resolved twice on scenario B: the first pass and the re-check pass. Hardening
+    44 (decision 77): the replayed Fraud asks for the re-check again, so the recovered store equals
+    the clean one, and its `REQUEST_RECHECK` is the same single message row."""
+    killed = _recovers_to_the_clean_run(
         tmp_path, "B", AgentName.CASH_FLOW, 2, clean["B"], policy_not_yet_written=True
     )
+    assert _messages(killed) == _messages(clean_db["B"])
+    assert sum(kind == "REQUEST_RECHECK" for _, _, _, kind, _ in _messages(killed)) == 1
 
 
 @pytest.mark.xfail(
