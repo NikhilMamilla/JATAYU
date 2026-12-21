@@ -16,3 +16,6 @@ packet cites; any other id is 404, as with the store.
 
 Not shown in the browser: the 404, error and retry states, and a hostile excerpt. These are covered by vitest
 T-UI-41..47 and by the API tests T-API-131..136 (the store-backed test seeds a real evidence row).
+
+## Run on `integration` (Mon 21 Dec 2026, 05:14 UTC)
+The same script passed on `integration` `65f2065`, DEV ONLY demo data: `run_log_integration_case_a.txt` (CASE-A001) and `run_log_integration_case_b.txt` (CASE-B001). The screenshots here are still from the earlier run.

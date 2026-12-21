@@ -577,3 +577,31 @@ Requests:
 - To Nikhil: mark GitGuardian incident 43346642 on #279 as a false positive (a test session id, `"STUB-UPL-1"`, read as a password; fixed in `ef5c8ff`, still reported only in the older commit `fb58efc`); then review #279.
 Not verified:
 - The upload screen against the real upload router; the parsers inside the real worker; the evidence and audit viewers in a browser on `integration`.
+
+### Rishith, Mon 21 Dec 2026 10:50 IST (day's status block; refreshed at 21:00 only if something changes)
+No block was posted from Fri 18 to Sun 20 Dec. No PR of mine merged since #266; `integration` is still `65f2065` (Wed 16 Dec).
+All of these are IN_REVIEW, base `integration`, with no reviews or review comments, and merge cleanly:
+| PR | Row | Head | Check | Waits for |
+|---|---|---|---|---|
+| #208 | W3-RS-07 KYC parser | `293dd02` | green | Hansika's review |
+| #209 | W3-RS-07 bureau parser | `b170ad8` | green | Hansika's review |
+| #219 | W3-RS-07 loan-application parser | `173d422` | green | Hansika's review; PR title and body still to be filled in (me) |
+| #273 | W3-RS-07 Udyam title follow-up to #210 | `1da9681` | green | Hansika's review |
+| #279 | W3-RS-03 upload screen, **STUB client** | `ef5c8ff` | `check` green; GitGuardian red (incident 43346642, false positive, old commit `fb58efc` only) | the incident marked in the dashboard; PR title and body (me); Nikhil's review |
+| #280 | status blocks, demo script | the PR's head | the GitHub check on that head | merge |
+
+Work done today:
+- Evidence and audit viewers run in a browser on `integration` `65f2065`, DEV ONLY demo data: evidence on CASE-A001 and CASE-B001 (two of the three circular-trading transaction ids), audit list and chain check as admin1, audit list without the check as officer1. All passed; logs in `docs/demo/w3-rs-02/` and `docs/demo/w3-rs-04/`. DEMO_SCRIPT rows A.3, B.2 and 5.1 now say WORKING on DEV ONLY demo data.
+- Upload screen (#279) run in a browser on its current head `ef5c8ff`, STUB client: upload, password prompt, three wrong passwords, E-UPL-009. Passed. No code changed.
+In progress:
+- Nothing being built.
+Blocked:
+- W3-RS-03 on the real upload service: nothing in the API app sets `app.state.upload_service`, so the upload routes answer 503.
+- W3-RS-01 Credit Risk on parsed documents: needs #208, #209, #219 and #273 merged and the parsers wired into the worker (R-HK-01).
+Requests:
+- To Hansika: review of #208, #209, #219 and #273; and set the API's upload service.
+- To Nikhil: mark incident 43346642 as a false positive, then review #279; decide today whether W3-RS-06 (store-backed lockout, P2) starts. I have not started it.
+Risks:
+- On the demo data, a memo sentence shows the raw text "{ABB}" ("Average bank balance over 12 months is {ABB}"; `src/saakshya/api/dev_services.py` line 685). A judge will see it on CASE-A001. Not fixed; it needs a small PR.
+Not verified:
+- The upload screen against the real upload router; the parsers inside the real worker; a real document excerpt in the evidence viewer.

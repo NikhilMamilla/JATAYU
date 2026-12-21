@@ -17,3 +17,6 @@ in `run_log.txt`: `RESULT: audit viewer passed`.
 - The audit trail of a real-store case: same screen, same endpoints; not run in the browser here.
 - Analysts: the link is not shown to them and the page says their role does not allow it; the server refuses the read
   with E-AUTH-003. Not run in the browser here.
+
+## Run on `integration` (Mon 21 Dec 2026, 05:14 UTC)
+The same script passed on `integration` `65f2065`, DEV ONLY demo data: `run_log_integration.txt`. The screenshots here are still from the earlier run.
