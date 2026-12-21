@@ -107,10 +107,13 @@ Optional: `cp .env.example .env` sets the same variables without `-e` (the `api`
 ### 7b. Run the API on the real store (SQLite) instead of the demo data
 Same two terminals; terminal 1 becomes:
 ```bash
-mkdir -p data   # git-ignored; the database file lives here
+mkdir -p data/dev-originals   # git-ignored; the database file and the uploaded files live under data/
 docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports \
-  -e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db api
+  -e SAAKSHYA_SERVICES=store -e SAAKSHYA_DB_PATH=data/dev-store.db \
+  -e SAAKSHYA_ORIGINALS_DIR=/workspace/data/dev-originals api
 ```
+- `SAAKSHYA_ORIGINALS_DIR` (an absolute path in the container) switches uploads on. Without it, or in section 7, the upload
+  screen shows "Code E-SYS-002". Uploaded files are stored, but the worker cannot read them yet. Use synthetic files only.
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
   are no demo cases; a run stays `QUEUED` because nothing starts the worker (`src/saakshya/orchestrator/worker.py` exists, but `docker/docker-compose.yml` has no worker service yet).
 - The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—", because it comes from a parsed loan application and nothing parses documents yet (checked Fri 4 Dec 2026).

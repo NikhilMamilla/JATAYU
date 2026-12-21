@@ -36,6 +36,9 @@ export interface ClientOptions {
 }
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
+/** Finalise and password: the server checks the file in a child process that may take up to 120 s
+ * (`IngestLimits.parse_timeout_s`), so the screen waits a little longer than that. */
+export const FILE_CHECK_TIMEOUT_MS = 130_000;
 
 interface RequestOptions {
   body?: unknown;
@@ -45,6 +48,8 @@ interface RequestOptions {
   headers?: Record<string, string>;
   idempotencyKey?: string;
   query?: Record<string, string | number | undefined>;
+  /** For the few calls that may take longer than the client's normal limit. */
+  timeoutMs?: number;
 }
 
 const SESSION_GONE = new Set(["E-AUTH-002", "E-AUTH-004"]);
@@ -97,7 +102,7 @@ export class ApiClient {
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    }, options.timeoutMs ?? this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
     let text: string;
     try {
@@ -171,8 +176,8 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
   }
 
-  // Uploads (Hansika's router, W3-HK-02). The upload screen calls these only through the UploadClient interface
-  // (web/src/upload/uploadClient.ts), which is the stub until the upload service is connected.
+  // Uploads (Hansika's router, W3-HK-02). The upload screen calls these through the UploadClient interface
+  // (web/src/upload/uploadClient.ts).
   createUpload(caseId: string, slot: DocType, expectedSizeBytes: number, expectedSha256: string): Promise<UploadSession> {
     return this.request("POST", "/api/v1/uploads", {
       body: { case_id: caseId, slot, expected_size_bytes: expectedSizeBytes, expected_sha256: expectedSha256 },
@@ -185,12 +190,17 @@ export class ApiClient {
   }
 
   finaliseUpload(sessionId: string): Promise<FinalisedView> {
-    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/finalise`);
+    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/finalise`, {
+      timeoutMs: FILE_CHECK_TIMEOUT_MS,
+    });
   }
 
   /** The password goes in the JSON body only: never in the URL, a header, a log or the screen state after sending. */
   submitPassword(sessionId: string, password: string): Promise<FinalisedView> {
-    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/password`, { body: { password } });
+    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/password`, {
+      body: { password },
+      timeoutMs: FILE_CHECK_TIMEOUT_MS,
+    });
   }
 
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */

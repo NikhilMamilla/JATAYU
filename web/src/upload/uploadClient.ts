@@ -1,9 +1,9 @@
 // The upload screen's client (W3-RS-03) and the steps of one upload.
 //
 // UploadClient is the part of the API the screen needs (Hansika's router, W3-HK-02). Two implementations:
-// - ApiClient (web/src/api/client.ts): the real router. In dev mode no upload service is configured yet, so it answers
-//   503 E-SYS-002; it is used only when VITE_UPLOAD_BACKEND=api.
-// - StubUploadClient below: a STUB that runs in the browser. It checks what the real service checks first (chunk and file
+// - ApiClient (web/src/api/client.ts): the real router, and what the screen uses. The API needs SAAKSHYA_DB_PATH and
+//   SAAKSHYA_ORIGINALS_DIR for it; without them it answers 503 E-SYS-002 and the screen shows that.
+// - StubUploadClient below: a STUB that runs in the browser, for tests and for VITE_UPLOAD_BACKEND=stub only. It checks what the real service checks first (chunk and file
 //   hashes, size, "%PDF-" magic, a password-protected file, at most 3 wrong passwords) and answers with the same codes,
 //   but it stores nothing, sends nothing to the server and cannot open an encrypted file. The screen says so.
 //
@@ -18,7 +18,11 @@ export interface UploadClient {
   submitPassword(sessionId: string, password: string): Promise<FinalisedView>;
 }
 
-export const UPLOAD_BACKEND: "stub" | "api" = import.meta.env.VITE_UPLOAD_BACKEND === "api" ? "api" : "stub";
+/** The API unless the build asks for the stub by name, so a wrong setting can never turn uploads into a stand-in. */
+export function uploadBackend(value: string | undefined): "stub" | "api" {
+  return value === "stub" ? "stub" : "api";
+}
+export const UPLOAD_BACKEND = uploadBackend(import.meta.env.VITE_UPLOAD_BACKEND as string | undefined);
 
 /** The most wrong passwords the service accepts for one upload (ingestion.md, D7); the 3rd is E-UPL-009. */
 export const MAX_PASSWORD_ATTEMPTS = 3;
@@ -70,7 +74,7 @@ export async function runUpload(
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// STUB (until the upload service is connected): in-browser only, nothing stored or sent.
+// STUB (tests and VITE_UPLOAD_BACKEND=stub only): in-browser, nothing stored or sent.
 
 const STATUS: Readonly<Record<string, number>> = {
   "E-UPL-001": 404,

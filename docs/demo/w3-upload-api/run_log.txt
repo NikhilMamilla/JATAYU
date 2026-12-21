@@ -1,0 +1,41 @@
+Upload screen on the real API, 2026-12-21 16:28 UTC, Chrome/159.0.8154.108 (headless), UI http://127.0.0.1:5173, API in store mode; synthetic files
+  ok   login page (657 ms)
+  click 'Sign in': clicked
+  ok   case list with the new case (1275 ms)
+  ok   case page with the upload link (196 ms)
+  ok   upload screen open (8 ms)
+  ok   no STUB note; the limit is written on the screen
+  shot UP-01-upload-screen.png
+  ok   udyam.pdf chosen for UDYAM (56 ms)
+  click 'Upload': clicked
+  ok   Udyam certificate stored by the server (4145 ms)
+  ok   the document id is the server's, and no file name is shown
+  shot UP-02-stored.png
+  click 'Upload another document': clicked
+  ok   udyam.pdf chosen for UDYAM (38 ms)
+  click 'Upload': clicked
+  ok   the same file again is reported as a duplicate (2546 ms)
+  click 'Upload another document': clicked
+  ok   large.pdf chosen for FINANCIAL_STATEMENTS (8 ms)
+  click 'Upload': clicked
+  ok   a file of more than one part stored (8448 ms)
+  click 'Upload another document': clicked
+  ok   bank.pdf chosen for BANK_STATEMENT (6 ms)
+  click 'Upload': clicked
+  ok   bank statement stored (4598 ms)
+  click 'Upload another document': clicked
+  ok   not-a-pdf.pdf chosen for KYC (36 ms)
+  click 'Upload': clicked
+  ok   a file that is not a PDF is refused in words (2849 ms)
+  shot UP-03-not-a-pdf.png
+  ok   protected.pdf chosen for KYC (26 ms)
+  click 'Upload': clicked
+  ok   password asked for the protected file (2792 ms)
+  click 'Open the file': clicked
+  ok   a wrong password is counted (2457 ms)
+  ok   the password field is empty again
+  shot UP-04-password.png
+  click 'Open the file': clicked
+  ok   the right password stores the file (2489 ms)
+  ok   the password is nowhere in the page
+RESULT: every upload step passed on the real API
