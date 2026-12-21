@@ -54,6 +54,7 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
     # RECORD_REPLACED (Fraud's re-check loop rewrites its GST_BANK_MISMATCH finding), so the
     # check is "equal to the clean run" and the baseline is pinned below. A1 counts rows too.
     assert after.replaced_events == expected.replaced_events
+    assert after.policy_replaced_events == expected.policy_replaced_events  # none written yet
     # decision 70: the same records, and the evidence ids of a replaced record are unchanged
     assert after.replaced_ev_ids == expected.replaced_ev_ids
     assert after.chain_break is None  # A3
@@ -73,7 +74,7 @@ def _clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
 @pytest.mark.xfail(
     strict=True,
     reason=(
-        "FINDING (design note A3): a recovered run writes a second CASE_STATUS_CHANGED, because "
+        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED, because "
         "lifecycle.begin_run appends the audit event on every call, also when the case is already "
         "RUNNING. Reported, not accepted: this flips to a pass when begin_run stops doing that."
     ),
