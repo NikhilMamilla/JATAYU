@@ -54,6 +54,8 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
     # RECORD_REPLACED (Fraud's re-check loop rewrites its GST_BANK_MISMATCH finding), so the
     # check is "equal to the clean run" and the baseline is pinned below. A1 counts rows too.
     assert after.replaced_events == expected.replaced_events
+    # decision 70: the same records, and the evidence ids of a replaced record are unchanged
+    assert after.replaced_ev_ids == expected.replaced_ev_ids
     assert after.chain_break is None  # A3
     assert after.status == expected.status and after.status not in harness.OFFICER_STATES  # A4
     assert after.job == ("SUCCEEDED", 2)  # A5

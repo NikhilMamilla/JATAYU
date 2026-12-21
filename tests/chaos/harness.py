@@ -91,6 +91,7 @@ class Snapshot:
     payloads: dict[str, list[str]]
     audit_actions: list[str]
     replaced_events: int
+    replaced_ev_ids: dict[str, tuple[str, ...]]  # replaced finding -> its evidence ids
     chain_break: int | None
     job: tuple[str, int]  # (status, attempt)
     narrations: frozenset[str]
@@ -159,6 +160,15 @@ def snapshot(database: Path) -> Snapshot:
             for name, rows in parts.items()
         }
         actions = [r["action"] for r in conn.execute("SELECT action FROM audit_log ORDER BY seq")]
+        refs = [
+            r["subject_ref"]
+            for r in conn.execute(
+                "SELECT subject_ref FROM audit_log WHERE action IN (?, ?) ORDER BY seq",
+                REPLACED_EVENTS,
+            )
+        ]
+        ev_by_finding = {f.finding_id: tuple(f.ev_ids) for f in reader.findings()}
+        replaced_ev_ids = {ref: ev_by_finding.get(ref.split(":", 1)[-1], ()) for ref in refs}
         job = conn.execute("SELECT status, attempt FROM jobs").fetchone()
         status = lifecycle.get_status(conn, case_id)
         assert status is not None
@@ -167,6 +177,7 @@ def snapshot(database: Path) -> Snapshot:
             payloads=payloads,
             audit_actions=actions,
             replaced_events=sum(a in REPLACED_EVENTS for a in actions),
+            replaced_ev_ids=replaced_ev_ids,
             chain_break=audit_chain.verify_chain(conn),
             job=(job["status"], job["attempt"]),
             narrations=frozenset(t.narration for t in reader.transactions()),
