@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import signal
 import sqlite3
 import subprocess
 import sys
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from synthetic.generator.bundle import CaseBundle
@@ -36,7 +37,8 @@ POLICY_REPLACED = "POLICY_RESULTS_REPLACED"
 OFFICER_STATES = frozenset({CaseStatus.APPROVED, CaseStatus.REJECTED})
 
 CHILD = """
-import contextlib, os, signal, sys
+import contextlib, os, signal, sqlite3, sys
+from datetime import datetime
 from tests.chaos.harness import build
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from saakshya.contracts.enums import AgentName
@@ -51,7 +53,8 @@ asked = {"n": 0}
 def maybe_kill():
     asked["n"] += 1
     if asked["n"] == int(kill_at):
-        os.kill(os.getpid(), signal.SIGKILL)
+        # "stop" pauses the process (SIGSTOP); the test resumes it later (K14)
+        os.kill(os.getpid(), signal.SIGSTOP if os.environ.get("CHAOS_ACTION") == "stop" else signal.SIGKILL)
 
 
 if kind == "registry":
@@ -119,14 +122,52 @@ elif kind == "gate":  # the graph reached the gate; die before the job is marked
         return real_complete(conn, job_id, **kwargs)
 
     jobs.complete = complete
+elif kind == "lock":  # hold a real write lock from a second connection at the nth write
+    target_agent = AgentName(name)
+    held = []
+
+    def lock_wrap(fn):
+        def method(self, *args, **kwargs):
+            if self._agent is target_agent:
+                asked["n"] += 1
+                if asked["n"] == int(kill_at):
+                    other = sqlite3.connect(database, isolation_level=None)
+                    other.execute("BEGIN IMMEDIATE")
+                    held.append(other)
+            try:
+                return fn(self, *args, **kwargs)
+            finally:  # the lock is held past the busy timeout of this one write, then released
+                while held:
+                    held.pop().close()
+
+        return method
+
+    for attr in dir(agent_writer.StoreAgentWriter):
+        if attr.startswith("write_"):
+            setattr(
+                agent_writer.StoreAgentWriter,
+                attr,
+                lock_wrap(getattr(agent_writer.StoreAgentWriter, attr)),
+            )
 else:
     raise SystemExit("unknown kill kind " + kind)
 bundle = policy_wiring.load_active_bundle() if with_bundle == "1" else None
 conn = db.connect_and_migrate(database)
-clock = FakeClock()
-case_id = seed_case_from_bundle(conn, clock, build(scenario))
-lifecycle.start_run(conn, clock, case_id, request_id="req-1")
-worker.run_one_job(conn, clock, worker_id="worker-killed", policy_bundle=bundle)
+now = os.environ.get("CHAOS_NOW")
+clock = FakeClock(datetime.fromisoformat(now)) if now else FakeClock()
+if os.environ.get("CHAOS_EXISTING") != "1":  # K15 runs the later attempts on the existing store
+    case_id = seed_case_from_bundle(conn, clock, build(scenario))
+    lifecycle.start_run(conn, clock, case_id, request_id="req-1")
+heartbeat = database if os.environ.get("CHAOS_HEARTBEAT") else None
+result = worker.run_one_job(
+    conn,
+    clock,
+    worker_id=os.environ.get("CHAOS_WORKER", "worker-killed"),
+    policy_bundle=bundle,
+    heartbeat_database=heartbeat,
+    heartbeat_interval_s=0.2,
+)
+print("RESULT", result)
 print("COUNT", asked["n"])
 """
 
@@ -369,3 +410,104 @@ def clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
         [*clean_actions[:k], "JOB_REQUEUED", *clean_actions[k:]] == got
         for k in range(len(clean_actions) + 1)
     )
+
+
+T0 = datetime(2026, 12, 2, 21, 0, 0, tzinfo=UTC)  # where `recover` puts the sweeper's clock
+
+
+def _child_env(**extra: str) -> dict[str, str]:
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(p for p in sys.path if p), **extra}
+
+
+def _child_args(database: Path, scenario: str, target: str, nth: int, bundle: bool) -> list[str]:
+    return [
+        sys.executable,
+        "-c",
+        CHILD,
+        str(database),
+        scenario,
+        target,
+        str(nth),
+        str(int(bundle)),
+    ]
+
+
+def sweep_at(database: Path, now: datetime, *, max_attempts: int = 5) -> None:
+    conn = db.connect_and_migrate(str(database))
+    try:
+        sweeper.run_once(conn, FakeClock(now), abandoned_after_s=60, max_attempts=max_attempts)
+    finally:
+        conn.close()
+
+
+def job_status(database: Path) -> str:
+    conn = db.connect_and_migrate(str(database))
+    try:
+        return str(conn.execute("SELECT status FROM jobs").fetchone()["status"])
+    finally:
+        conn.close()
+
+
+def kill_every_attempt(
+    tmp: Path, scenario: str, where: AgentName, *, max_attempts: int = 3
+) -> tuple[Path, int]:
+    """K15: the same SIGKILL on every attempt until the sweeper gives up. Returns the store and
+    the number of kills."""
+    killed = kill_at(tmp, scenario, where)
+    assert killed.returncode == -9, killed.output[-2000:]
+    now, kills = T0, 1
+    for _ in range(max_attempts + 1):
+        sweep_at(killed.database, now, max_attempts=max_attempts)
+        if job_status(killed.database) == "ABANDONED":
+            return killed.database, kills
+        again = subprocess.run(
+            _child_args(killed.database, scenario, f"registry:{where.value}", 1, False),
+            cwd=REPO,
+            env=_child_env(CHAOS_EXISTING="1", CHAOS_NOW=(now + timedelta(seconds=5)).isoformat()),
+            capture_output=True,
+            text=True,
+            timeout=180,
+            check=False,
+        )
+        assert again.returncode == -9, (again.stdout + again.stderr)[-2000:]
+        kills += 1
+        now += timedelta(hours=1)
+    raise AssertionError("the job was not abandoned")
+
+
+def pause_and_resume(
+    tmp: Path, scenario: str, where: AgentName, *, bundle: bool = False
+) -> tuple[Path, str]:
+    """K14: the first worker is paused (SIGSTOP) when `where` is asked for; the sweeper requeues
+    the job and a second worker finishes it; then the first worker is resumed (SIGCONT) and runs
+    to its end. Returns the store and what the resumed process printed."""
+    database = tmp / f"paused-{scenario}-{where.value}.db"
+    child = subprocess.Popen(
+        _child_args(database, scenario, f"registry:{where.value}", 1, bundle),
+        cwd=REPO,
+        env=_child_env(CHAOS_ACTION="stop", CHAOS_HEARTBEAT="1"),
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    _, status = os.waitpid(child.pid, os.WUNTRACED)
+    assert os.WIFSTOPPED(status), "the first worker did not stop where it was asked to"
+    recover(database, bundle=bundle)
+    os.kill(child.pid, signal.SIGCONT)
+    output, _ = child.communicate(timeout=180)
+    return database, output
+
+
+def start_new_run(database: Path) -> CaseStatus:
+    """A new run on a case that ended AGENT_FAILED or INTERRUPTED. Returns the case status right
+    after it starts. It does not run a worker: a seeded case has no documents for the new run (a
+    real one re-ingests its uploads), so a worker would only stop at NEEDS_DOCS."""
+    conn = db.connect_and_migrate(str(database))
+    try:
+        case_id = conn.execute("SELECT case_id FROM jobs").fetchone()["case_id"]
+        lifecycle.start_run(conn, FakeClock(T0 + timedelta(hours=2)), case_id, request_id="req-2")
+        status = lifecycle.get_status(conn, case_id)
+        assert status is not None
+        return status.status
+    finally:
+        conn.close()
