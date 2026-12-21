@@ -48,7 +48,8 @@ export function withFreshPacket(prev: State, packet: ReviewPacket): State {
 
 export function CaseDetailPage() {
   const { caseId = "" } = useParams();
-  const { client } = useAuth();
+  const { client, session } = useAuth();
+  const canUpload = session?.user.role === "officer" || session?.user.role === "admin";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [evidence, setEvidence] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
@@ -114,6 +115,11 @@ export function CaseDetailPage() {
         {detail.applicant_label ?? "—"} · requested {formatInrOrDash(detail.requested_amount_paise)} · version{" "}
         {detail.case_version}
       </p>
+      {canUpload && (
+        <p>
+          <Link to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
+        </p>
+      )}
       {lastDecision && (
         <div className="ok" role="status">
           Decision recorded: {KIND_LABELS[lastDecision.kind]} · decision {lastDecision.decision_id}

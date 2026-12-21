@@ -7,6 +7,7 @@ import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
 import { LoginPage } from "./pages/LoginPage";
+import { UploadPage } from "./pages/UploadPage";
 
 function Header() {
   const { session, logout } = useAuth();
@@ -53,6 +54,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <CaseDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:caseId/upload"
+            element={
+              <ProtectedRoute>
+                <UploadPage />
               </ProtectedRoute>
             }
           />

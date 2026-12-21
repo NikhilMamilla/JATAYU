@@ -1,7 +1,8 @@
 // Wording for the LOW_OCR_CONFIDENCE finding's params (`pages_low`, `min_confidence_pct`; contracts findings.py).
 // CCR-001 Addendum D.2 (decided Fri 4 Dec 2026): a page flagged by the date or balance check is counted in `pages_low`
 // even when its OCR confidence is high, so `min_confidence_pct` can be 70 or more. The numbers are therefore shown as
-// plain facts, never compared with a cut-off. Not used on a screen yet: the upload and evidence screens are PLANNED (Week 2).
+// plain facts, never compared with a cut-off. Not used on a screen yet: no API answer carries these params today (the
+// upload answer has no page confidence; docs/architecture/web/web_design.md section 10).
 
 export type LowOcrConfidenceParams = {
   pages_low: number;
