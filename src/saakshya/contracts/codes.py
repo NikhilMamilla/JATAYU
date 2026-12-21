@@ -160,6 +160,7 @@ OBJECTION_CODES: frozenset[str] = frozenset(
         "CHK_CONTRADICTION",
         "CHK_BINDING_NOT_REQUESTED",
         "CHK_CAM_INSUFFICIENT_EVIDENCE",
+        "CHK_SCAN_SIGNAL",
     }
 )
 """`AGENT_FAILED` is the one "structural" code the master prompt names explicitly
@@ -170,7 +171,9 @@ single evidence id to cite, and inventing ids from deleted sentences would make 
 arbitrary. Note the validator uses this whole set as the exempt set, so every code listed here
 is currently exempt from `ev_ids`, including the 11 `CHK_*` ids below. The 11 `CHK_*` ids are the Challenger's deterministic Layer-1 checklist
 (`challenger_design.md` section 2, CCR-002 item 8, owner: Saket) — copied verbatim, none
-invented; they double as objection codes and are not in the structural (no-`ev_ids`) set."""
+invented; they double as objection codes and are not in the structural (no-`ev_ids`) set.
+`CHK_SCAN_SIGNAL` (contracts 1.4.0, CCR-008): an OVERRIDABLE objection for a scanner finding at MEDIUM or above, or
+for a scan that failed or did not finish. One code only; the Challenger raises it, a model can never carry it."""
 
 _REGISTRIES: dict[CodeKind, frozenset[str]] = {
     "metric": METRIC_CODES,

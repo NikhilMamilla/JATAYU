@@ -98,10 +98,27 @@ def test_objection_codes_adds_the_11_challenger_checklist_ids() -> None:
                 "CHK_CONTRADICTION",
                 "CHK_BINDING_NOT_REQUESTED",
                 "CHK_CAM_INSUFFICIENT_EVIDENCE",
+                "CHK_SCAN_SIGNAL",  # CCR-008 (contracts 1.4.0): a scanner finding for an officer to review
             }
         )
         == OBJECTION_CODES
     )
+
+
+def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_else() -> None:
+    """CCR-008: one new objection code and no second one; no finding, metric, claim or rule code changes."""
+    assert "CHK_SCAN_SIGNAL" in OBJECTION_CODES
+    assert validate_code("objection", "CHK_SCAN_SIGNAL")
+    for kind in ("finding", "metric", "claim", "rule"):
+        assert not validate_code(kind, "CHK_SCAN_SIGNAL")  # type: ignore[arg-type]
+    assert len(OBJECTION_CODES) == 14  # 13 before CCR-008, plus exactly one
+    assert sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
+
+
+def test_contract_version_follows_ccr_008() -> None:
+    from saakshya.contracts import CONTRACT_VERSION
+
+    assert CONTRACT_VERSION == "1.4.0"
 
 
 def test_error_catalogue_round_trip() -> None:
