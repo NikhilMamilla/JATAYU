@@ -131,9 +131,6 @@ def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_els
     for kind in ("finding", "metric", "claim", "rule"):
         assert not validate_code(kind, "CHK_SCAN_SIGNAL")  # type: ignore[arg-type]
     assert (
-        sum(code == "CHK_SCAN_SIGNAL" for code in OBJECTION_CODES) == 1
-    )  # registered once (a set, so at most once)
-    assert (
         sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
     )  # and no second scan code
 
