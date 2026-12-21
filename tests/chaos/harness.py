@@ -192,11 +192,16 @@ COUNTED_TABLES = (
     "runs",
     "jobs",
 )
-# RECORD_REPLACED subject refs are "<table>:<id>"; these are the tables whose rows carry ev_ids.
-EV_ID_TABLES = {"findings": "finding_id", "metrics": "metric_id", "objections": "objection_id"}
+# RECORD_REPLACED subject refs are "<table>:<id>"; for each table whose rows carry evidence ids:
+# the id column and the payload field (a metric keeps them under `input_ev_ids`).
+EV_ID_TABLES = {
+    "findings": ("finding_id", "ev_ids"),
+    "metrics": ("metric_id", "input_ev_ids"),
+    "objections": ("objection_id", "ev_ids"),
+}
 
 
-def _replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
+def replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
     """Evidence ids of every record a RECORD_REPLACED names, read from the raw rows (SUPERSEDED
     ones included). It fails on a table or an id it cannot resolve, so it cannot pass vacuously."""
     refs = [
@@ -210,7 +215,7 @@ def _replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
         table, _, record_id = ref.partition(":")
         if table not in EV_ID_TABLES or not record_id:
             raise AssertionError(f"harness cannot read the evidence ids of {ref!r}")
-        id_column = EV_ID_TABLES[table]
+        id_column, ev_field = EV_ID_TABLES[table]
         rows = [
             r["payload_json"]
             for r in conn.execute(f"SELECT {id_column}, payload_json FROM {table}")
@@ -218,7 +223,7 @@ def _replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
         ]
         if len(rows) != 1:
             raise AssertionError(f"{ref!r} names {len(rows)} rows, expected exactly one")
-        out[ref] = tuple(json.loads(rows[0])["ev_ids"])
+        out[ref] = tuple(json.loads(rows[0])[ev_field])
     return out
 
 
@@ -334,7 +339,7 @@ def snapshot(database: Path) -> Snapshot:
         for name, query in EXTRA_PAYLOADS.items():
             payloads[name] = sorted(json.dumps(list(r)) for r in conn.execute(query))
         actions = [r["action"] for r in conn.execute("SELECT action FROM audit_log ORDER BY seq")]
-        replaced_ev_ids = _replaced_ev_ids(conn)
+        replaced = replaced_ev_ids(conn)
         job = conn.execute("SELECT status, attempt FROM jobs").fetchone()
         status = lifecycle.get_status(conn, case_id)
         assert status is not None
@@ -344,7 +349,7 @@ def snapshot(database: Path) -> Snapshot:
             audit_actions=actions,
             replaced_events=actions.count("RECORD_REPLACED"),
             policy_replaced_events=actions.count(POLICY_REPLACED),
-            replaced_ev_ids=replaced_ev_ids,
+            replaced_ev_ids=replaced,
             chain_break=audit_chain.verify_chain(conn),
             job=(job["status"], job["attempt"]),
             narrations=frozenset(t.narration for t in reader.transactions()),
@@ -394,6 +399,7 @@ def assert_recovers(
     if policy_replay:
         assert after.policy_replaced_events == expected.policy_replaced_events, "A2: policy"
     assert after.chain_break is None, "A3: the audit chain does not verify"
+    assert "RUN_FAILED" not in after.audit_actions, "a recovery must not fail the run"
     assert expected.status is CaseStatus.AWAITING_APPROVAL, expected.status
     assert after.status is CaseStatus.AWAITING_APPROVAL, f"A4: {after.status}"
     assert after.job == ("SUCCEEDED", 2), f"A5: {after.job}"

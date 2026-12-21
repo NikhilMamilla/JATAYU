@@ -12,6 +12,7 @@ lock from outside (see `harness.CHILD`)."""
 
 from __future__ import annotations
 
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -96,17 +97,21 @@ def test_k15_a_new_run_can_start_from_interrupted(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize(
-    ("agent", "nth"),
-    [(AgentName.CASH_FLOW, 3), (AgentName.CAM_WRITER, 1)],
+    ("agent", "nth", "table", "rows_before"),
+    [
+        (AgentName.CASH_FLOW, 3, "metrics", 2),
+        (AgentName.CAM_WRITER, 1, "cam_versions", 0),
+    ],
     ids=["cash_flow_3", "cam_1"],
 )
 def test_k16_a_write_lock_fails_the_run_closed_without_a_partial_row(
-    agent: AgentName, nth: int, tmp_path: Path
+    agent: AgentName, nth: int, table: str, rows_before: int, tmp_path: Path
 ) -> None:
     """The write that meets the lock fails with 'database is locked'. The agent failure is
     recorded (RUN_FAILED), the case is AGENT_FAILED and not approvable, the job ran to its end so
     the sweeper does not retry it (FINDING: a transient lock is not retried; an officer starts a
-    new run), the chain verifies, and every stored record still parses (the snapshot reads them)."""
+    new run), the chain verifies. No partial row: the table holds exactly the rows of the writes
+    before the locked one, and every payload in it is whole JSON."""
     killed = harness.kill_at(tmp_path, "A", f"lock:{agent.value}", nth=nth, bundle=True)
     assert killed.returncode == 0, killed.output[-2000:]
     after = harness.snapshot(killed.database)
@@ -117,6 +122,10 @@ def test_k16_a_write_lock_fails_the_run_closed_without_a_partial_row(
     assert after.audit_actions.count("RUN_FAILED") == 1
     assert "RUN_COMPLETED" not in after.audit_actions
     assert after.chain_break is None
+    assert after.table_counts[table] == rows_before
+    stored = _rows(killed.database, f"SELECT payload_json FROM {table}")
+    assert len(stored) == rows_before
+    assert all(isinstance(json.loads(str(p)), dict) for (p,) in stored)
     assert harness.start_new_run(killed.database) not in {
         CaseStatus.AGENT_FAILED,
         *harness.OFFICER_STATES,
