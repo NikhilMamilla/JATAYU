@@ -6,7 +6,7 @@ export DEV_GID := $(shell id -g 2>/dev/null || echo 1000)
 M ?=
 
 .DEFAULT_GOAL := help
-.PHONY: help build doctor check lint fmt typecheck arch test test-unit test-contract-snapshot test-module lockcheck shell dev gpu up down web-shell web-check
+.PHONY: help build doctor check lint fmt typecheck arch test test-unit chaos test-contract-snapshot test-module lockcheck shell dev gpu up down web-shell web-check
 
 ifeq ($(SAAKSHYA_IN_DEV_CONTAINER),1)
 # ---------------- inside the dev container: the real commands ----------------
@@ -27,6 +27,8 @@ arch:
 	lint-imports
 test-unit:
 	pytest -m "not slow and not integration and not chaos and not redteam"
+chaos:
+	pytest -m chaos tests/chaos
 test-contract-snapshot:
 	pytest -m contract_snapshot
 test:
@@ -51,7 +53,7 @@ web-shell:
 web-check:
 	$(COMPOSE) run --rm --no-deps --user root --entrypoint chown web "$$(id -u):$$(id -g)" /workspace/web/node_modules
 	$(COMPOSE) run --rm --no-deps --entrypoint sh web -c "npm ci && npm run typecheck && npm test"
-doctor check lint fmt typecheck arch test test-unit test-contract-snapshot lockcheck:
+doctor check lint fmt typecheck arch test test-unit chaos test-contract-snapshot lockcheck:
 	$(COMPOSE) run --rm dev make $@
 test-module:
 	$(COMPOSE) run --rm dev make test-module M=$(M)
