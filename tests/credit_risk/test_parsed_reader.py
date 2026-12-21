@@ -1,4 +1,4 @@
-"""T-CR-54..60: Credit Risk on parsed documents (W3-RS-01). Rishith. All data is synthetic.
+"""T-CR-54..61: Credit Risk on parsed documents (W3-RS-01). Rishith. All data is synthetic.
 
 The documents are our own synthetic PDFs: rendered from the scenario fixtures, parsed by the four merged parsers and
 converted to contract records. No real document layout is tested. The worker does not do this yet: the tests do.
@@ -257,7 +257,7 @@ def test_t_cr_60_a_record_of_another_case_is_refused(kind: str) -> None:
         _on_parsed(bundle, _seeded(bundle), replace(parsed, **foreign))
 
 
-def test_t_cr_60_every_other_read_is_the_base_readers_own() -> None:
+def test_t_cr_61_every_other_read_is_the_base_readers_own() -> None:
     class Base:
         """Answers every read with its own name, so a wrong delegation shows."""
 
