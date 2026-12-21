@@ -21,7 +21,6 @@ An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) 
 | CHK_NEAR_LIMIT | HARD rule observed within `challenger.near_limit_pct` of threshold (integer maths on paise/bp, not floats) | MEDIUM | OVERRIDABLE | policy | rule ev ids | T-CHL-09 |
 | CHK_CONTRADICTION | finding with basis CONTRADICTION | HIGH | OVERRIDABLE | fraud | finding ev ids | T-CHL-10 |
 | CHK_BINDING_NOT_REQUESTED | proposal binding constraint is not the requested amount | INFO | OVERRIDABLE | n/a | proposal id evidence | T-CHL-11 |
-| CHK_SCAN_SIGNAL (CCR-008) | an OPEN Intake finding with code HIDDEN_TEXT, TAMPER_METADATA, ACTIVE_CONTENT or INJECTION_PHRASE at MEDIUM or HIGH; or an OPEN Intake EXTRACTION_FAILED finding whose `stage` is `SCAN` (a failed or incomplete scan). LOW and INFO raise nothing; CRITICAL stays CHK_CRITICAL_FINDING. Fixed text, no document text | the finding's (MEDIUM or HIGH) | OVERRIDABLE | intake | the finding's own evidence ids (none for a scan failure) | T-CHL-90 to 112 |
 
 ## 3. Post-CAM checklist (D13, checklist only, no LLM)
 CAM coverage (every claim code needed for the recommendation present and cited); `deleted_count / total_candidate_sentences > cam.max_deleted_ratio_pct` gives `CHK_CAM_INSUFFICIENT_EVIDENCE` (HIGH, OVERRIDABLE); tripwire: any CAM number differing from the metric it cites (impossible by construction); open objections missing from the CAM.
