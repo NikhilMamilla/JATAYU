@@ -1,5 +1,5 @@
 """T-CHL-30..: entry 43. Every objection code that `challenger_design.md` section 2 says must cite
-evidence does cite it, over all 13 registered objection codes.
+evidence does cite it, over all 14 registered objection codes (13 plus CHK_SCAN_SIGNAL, CCR-008).
 
 The contract does not catch a missing citation: `Objection` exempts every code in
 `OBJECTION_CODES` from the `ev_ids` rule (see `contracts/codes.py`). This test is the guard.
@@ -42,8 +42,14 @@ from saakshya.contracts.objections import Objection
 
 pytestmark = pytest.mark.unit
 
+SCAN_CODE = "CHK_SCAN_SIGNAL"
+REGISTERED = OBJECTION_CODES | {SCAN_CODE}
+"""CCR-008 adds `CHK_SCAN_SIGNAL` to `OBJECTION_CODES` in a contract PR of its own. The union keeps
+these tests valid before and after that PR merges."""
+
 MUST_CITE = frozenset(
     {
+        "CHK_SCAN_SIGNAL",
         "CHK_POLICY_HARD",
         "CHK_CRITICAL_FINDING",
         "CHK_AGENT_INCONCLUSIVE",
@@ -90,6 +96,14 @@ def _everything(*, with_evidence: bool = True) -> ChecklistInputs:
                 ev=(EV_S,),
                 params={"signal_kind": "k", "signal_count": 1},
             ),
+            _finding(
+                "F-SCAN-1",
+                "HIDDEN_TEXT",
+                Severity.MEDIUM,
+                agent=AgentName.INTAKE,
+                ev=(EV_S,),
+                params={"signal_kind": "OFF_PAGE", "signal_count": 1},
+            ),
             _finding("F-REV-1", "REVERSAL_PATTERN", Severity.HIGH, params=_REVERSAL),
             _finding(
                 "F-CON-1",
@@ -133,19 +147,19 @@ def _evidence_gaps(objections: Sequence[Objection]) -> list[str]:
     return sorted({o.code for o in objections if o.code in MUST_CITE and not o.ev_ids})
 
 
-def test_t_chl_30_the_two_lists_cover_the_13_registered_codes_exactly() -> None:
-    assert len(OBJECTION_CODES) == 13
-    assert MUST_CITE | NO_EVIDENCE_ID == OBJECTION_CODES
+def test_t_chl_30_the_two_lists_cover_the_14_registered_codes_exactly() -> None:
+    assert len(REGISTERED) == 14
+    assert MUST_CITE | NO_EVIDENCE_ID == REGISTERED
     assert not MUST_CITE & NO_EVIDENCE_ID
     assert NOT_LAYER_1 <= NO_EVIDENCE_ID
 
 
 def test_t_chl_31_the_fixture_trips_every_layer_1_row() -> None:
     emitted = {o.code for o in run_checklist(_everything())}
-    assert emitted == OBJECTION_CODES - NOT_LAYER_1  # the 11 checklist rows
+    assert emitted == REGISTERED - NOT_LAYER_1  # the 12 checklist rows
 
 
-@pytest.mark.parametrize("code", sorted(OBJECTION_CODES))
+@pytest.mark.parametrize("code", sorted(REGISTERED))
 def test_t_chl_32_each_code_cites_evidence_exactly_where_the_design_says(code: str) -> None:
     emitted = [o for o in run_checklist(_everything()) if o.code == code]
     if code in NOT_LAYER_1:
