@@ -4,8 +4,9 @@ Two runs in a real browser: run 1 on Wed 9 Dec 2026, 09:00 UTC (`integration` `a
 UTC (`integration` `1c1989b`). Run 1 was not repeated on Thu 10 Dec, because the web app (`web/`) and the demo data
 (`dev_services.py`) have not changed since. Both used headless Chrome 158, driven over the DevTools protocol. The officer password was read from the API container at run time and appears in no file or
 screenshot (checked: no password text in either run log). The first acceptance run was on Mon 7 Dec; these screenshots replace
-it with the same file names. **The five case C screenshots are from Mon 21 Dec 2026**, after CASE-C001 got its DEV ONLY label
-(hardening item 40); the same script passed all three flows. The run log is from 9 Dec.
+it with the same file names. **The five case C screenshots are from Mon 21 Dec 2026, 17:54 UTC**, after
+CASE-C001 got its DEV ONLY label (hardening item 40) and its memo stopped saying that hidden text "was found": the text is a
+hand-written example and no detection ran on it. The same script passed all three flows. The run log is from 9 Dec.
 
 ## Run 1: the decision screen on the DEV ONLY demo cases (this folder)
 Script `spikes/rishith/browser_run_w2_rs_03.ps1`; dev stack from `docs/setup/SETUP.md` section 7 with demo data, API freshly
