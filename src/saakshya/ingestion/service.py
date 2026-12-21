@@ -71,6 +71,7 @@ FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 PASSWORD_CODE: str = ERROR_CATALOGUE["E-UPL-003"].code
 CONFLICT_CODE: str = ERROR_CATALOGUE["E-ING-009"].code
 SCAN_INCOMPLETE_CODE: str = ERROR_CATALOGUE["E-ING-005"].code
+ACCOUNT_CONFLICT_CODE: str = ERROR_CATALOGUE["E-ING-012"].code
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,8 +219,13 @@ class IngestionService:
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
         signals: list[ScanSignal] = []
-        for document in documents:
-            result = self._ingest_document(document, run_no, writer)
+        accounts: dict[
+            str, tuple[str, str]
+        ] = {}  # account hash -> (holder key, account type) of the first
+        for (
+            document
+        ) in documents:  # in document id order, so "the second" is the same one on every run
+            result = self._ingest_document(document, run_no, writer, accounts)
             profiles.append(result.profile)
             quality.extend(result.issues)
             signals.extend(result.signals)
@@ -232,7 +238,13 @@ class IngestionService:
         )
 
     # -- one document -------------------------------------------------------------------------
-    def _ingest_document(self, document: Document, run_no: int, writer: IngestionWriter) -> _Result:
+    def _ingest_document(
+        self,
+        document: Document,
+        run_no: int,
+        writer: IngestionWriter,
+        accounts: dict[str, tuple[str, str]],
+    ) -> _Result:
         if document.doc_type is not DocType.BANK_STATEMENT:
             result = _failed(
                 document, run_no, "FAILED", UNSUPPORTED_CODE
@@ -268,6 +280,12 @@ class IngestionService:
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
             return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
+        # Accounts that share case, bank, holder, type and last four digits are one account to the hash. The same
+        # hash with another holder key or account type is a conflict. The first document (by id) stays; the second is refused and nothing is written for it.
+        fingerprint = (context.account_holder_key, context.account_type)
+        known = accounts.get(context.account_no_hash)
+        if known is not None and known != fingerprint:
+            return finish(_failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE))
         statement = report.parse.statement
         conversion = to_bank_statement(
             statement,
@@ -289,6 +307,9 @@ class IngestionService:
         issues = _issues_for(document, statement, conversion)
         status: ParseStatus = "PARTIAL" if statement.issues else "PARSED"
         profile = _profile(document, run_no, status, pages=statement.page_count)
+        accounts.setdefault(
+            context.account_no_hash, fingerprint
+        )  # only a document that was read claims a hash
         writer.write_evidence(conversion.evidence)  # rows first ...
         writer.write_bank_statement(conversion.statement)
         return finish(

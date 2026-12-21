@@ -494,7 +494,10 @@ def test_iwr_22_migration_0006_applies_over_a_populated_version_5_database() -> 
         parsed_repo.insert_udyam_record(
             connection, CASE, 1, UdyamRecord.model_validate(_udyam_fields()), at=Clock().now()
         )
-    assert migrate(connection) == 6
+    latest = max(
+        number for number, _ in db._available_migrations()
+    )  # 0006 plus any later migration
+    assert migrate(connection) == latest and latest >= 6
     row = connection.execute("SELECT payload_sha256 FROM parsed_docs").fetchone()
     assert row["payload_sha256"] is None  # the old row is untouched
     tables = {
@@ -589,3 +592,20 @@ def test_iwr_29_a_scan_signal_for_a_document_of_another_case_is_refused_and_noth
     with pytest.raises(ValueError):
         writer(two_cases).write_scan_signals((good, stranger))
     assert counts(two_cases) == before
+
+
+def test_iwr_30_a_value_that_fails_a_check_raises_instead_of_being_silently_dropped(
+    ready: sqlite3.Connection,
+) -> None:
+    """`INSERT OR IGNORE` would swallow a CHECK failure; the ingestion rows use ON CONFLICT DO NOTHING."""
+    from saakshya.store.repos import ingestion_rows
+
+    bad = profile().model_copy(update={"run_no": 1})
+    object.__setattr__(
+        bad, "parse_status", "WEIRD"
+    )  # bypass the contract, as a bug elsewhere could
+    with pytest.raises(sqlite3.IntegrityError), db.transaction(ready):
+        ingestion_rows.insert_profile(ready, bad, at=Clock().now())
+    with pytest.raises(sqlite3.IntegrityError), db.transaction(ready):
+        ingestion_rows.insert_checkpoint(ready, CASE, "DOC-IWR-001", 1, "WEIRD", at=Clock().now())
+    assert counts(ready)["document_profiles"] == 0 and counts(ready)["document_checkpoints"] == 0
