@@ -258,3 +258,78 @@ def test_upl_102_every_upload_error_code_is_in_the_api_table() -> None:
     for code, spec in ERROR_CATALOGUE.items():
         if code.startswith("E-UPL-"):
             assert code in API_ERRORS and API_ERRORS[code].retryable is spec.retryable
+
+
+GOOD_SLOT = {
+    "role": "PROMOTER",
+    "account_type": "CURRENT",
+    "holder": "Ravi  Kumar",
+    "bank_ifsc": "HDFC0001234",
+}
+
+
+def test_upl_92_a_valid_bank_slot_is_kept_with_the_session() -> None:
+    rig = Rig()
+    sid = str(rig.create(PDF, bank_slot=GOOD_SLOT)["session_id"])
+    kept = rig.sessions.sessions[sid].bank_slot
+    assert kept is not None
+    assert (kept.role, kept.account_type, kept.holder_key, kept.bank_ifsc) == (
+        "PROMOTER",
+        "CURRENT",
+        "RAVI KUMAR",
+        "HDFC0001234",
+    )
+
+
+def test_upl_93_the_slot_is_optional() -> None:
+    rig = Rig()
+    sid = str(rig.create(PDF)["session_id"])
+    assert rig.sessions.sessions[sid].bank_slot is None
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        GOOD_SLOT | {"role": "OWNER"},
+        GOOD_SLOT | {"account_type": "FIXED"},
+        GOOD_SLOT | {"bank_ifsc": "hdfc0001234"},
+        GOOD_SLOT | {"bank_ifsc": "HDFC1001234"},
+        GOOD_SLOT | {"holder": ""},
+        GOOD_SLOT | {"holder": "Ravi\tKumar"},
+        GOOD_SLOT | {"holder": "Ra" + chr(0x0432) + "i"},  # a Cyrillic look-alike letter
+        GOOD_SLOT | {"holder": "x" * 101},
+        GOOD_SLOT | {"extra": "no"},
+        {k: v for k, v in GOOD_SLOT.items() if k != "holder"},
+    ],
+)
+def test_upl_94_an_invalid_bank_slot_is_a_422_and_opens_no_session(bad: dict[str, str]) -> None:
+    rig = Rig()
+    body = {
+        "case_id": CASE,
+        "slot": "BANK_STATEMENT",
+        "expected_size_bytes": len(PDF),
+        "expected_sha256": sha(PDF),
+        "bank_slot": bad,
+    }
+    resp = rig.client.post("/api/v1/uploads", json=body, headers=rig.headers)
+    assert resp.status_code == 422
+    assert resp.json()["error"]["code"] == "E-API-002"
+    assert rig.sessions.sessions == {}
+
+
+def test_upl_95_a_bank_slot_on_another_document_type_is_a_422_naming_the_field_only() -> None:
+    rig = Rig()
+    body = {
+        "case_id": CASE,
+        "slot": "GST_RETURN_1",
+        "expected_size_bytes": len(PDF),
+        "expected_sha256": sha(PDF),
+        "bank_slot": GOOD_SLOT,
+    }
+    resp = rig.client.post("/api/v1/uploads", json=body, headers=rig.headers)
+    assert resp.status_code == 422 and resp.json()["error"]["code"] == "E-API-002"
+    assert resp.json()["error"]["details"] == {"fields": "body.bank_slot"}
+    assert (
+        "Ravi" not in resp.text and "HDFC" not in resp.text
+    )  # the officer's words are never echoed
+    assert rig.sessions.sessions == {}

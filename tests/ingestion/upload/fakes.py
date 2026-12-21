@@ -125,3 +125,15 @@ def failing_runner(*_args, **_kwargs):  # type: ignore[no-untyped-def]
     from saakshya.ingestion.child.parent import ChildOutcome
 
     return ChildOutcome(result=None, error_code="E-ING-003", detail="the parser stopped abnormally")
+
+
+class RecordingSlots:
+    """A `SlotRecorder` that keeps the first slot recorded for a document, as the store does."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, object]] = []
+        self.slots: dict[str, object] = {}
+
+    def record(self, document: Document, slot: object) -> None:
+        self.calls.append((document.doc_id, slot))
+        self.slots.setdefault(document.doc_id, slot)
