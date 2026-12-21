@@ -2,7 +2,7 @@
 
 Owner: Hansika. Written for Nikhil's ruling, Thu 17 Dec 2026.
 
-**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: built in PR #270 (migration 0007), IN_REVIEW, not merged. The API field and the dropdowns are Rishith's, from Mon 21 Dec, after 0007 lands.
+**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: the slot, the INTERIM hash, migration 0007 and the `E-ING-012` account conflict rule are merged (#270) and WORKING in tests; the live path is not: the live worker has no slot source, so a bank statement still fails closed (`E-ING-010`). PLANNED, no PR yet: PR-B (the upload fields, the router change, the live slot provider and the `E-ING-012` refusal for an overlapping period, decision 61). The API field names and the dropdowns are Rishith's, from Mon 21 Dec, after PR-B.
 
 ## The gap
 
@@ -15,7 +15,7 @@ its own role; it is for fixtures and tests only and is never wired into a live p
 
 ## Option A: the officer states it at upload (recommended)
 
-The create-upload request gets two officer-chosen fields: the role (APPLICANT, RELATED_ENTITY, GUARANTOR, OTHER) and
+The create-upload request gets two officer-chosen fields: the role (APPLICANT, PROMOTER, RELATED_ENTITY, OTHER, the contract's values) and
 the account type. The holder key is the case's applicant for APPLICANT; for the other roles the officer types a party
 label (ASCII, length-limited). These travel in the API request and the upload session payload I already store, and are
 copied to one small table keyed by document (migration 0007), which a `StatementContextProvider` reads. No contract
