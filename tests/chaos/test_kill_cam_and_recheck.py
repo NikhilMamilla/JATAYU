@@ -63,15 +63,7 @@ def _recovers_to_the_clean_run(
     harness.recover(killed.database, bundle=True)
     after = harness.snapshot(killed.database)
 
-    assert after.payloads == expected.payloads  # A1
-    assert after.replaced_events == expected.replaced_events  # A2 (decision 70), RECORD_REPLACED
-    assert after.replaced_ev_ids == expected.replaced_ev_ids
-    if policy_not_yet_written:  # K10 only: after K9 Policy has written, see the xfail below
-        assert after.policy_replaced_events == expected.policy_replaced_events
-    assert after.chain_break is None  # A3
-    assert after.status == expected.status and after.status not in harness.OFFICER_STATES  # A4
-    assert after.job == ("SUCCEEDED", 2)  # A5
-    assert not [n for n in expected.narrations if n and n in killed.output]  # A6
+    harness.assert_recovers(after, expected, killed.output, policy_replay=policy_not_yet_written)
     return killed.database
 
 
@@ -79,11 +71,8 @@ def _recovers_to_the_clean_run(
 def test_k9_a_kill_when_the_cam_writer_is_asked_for_recovers_to_the_clean_run(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
 ) -> None:
-    expected = clean[scenario]
-    if expected.status.value == "NEEDS_DOCS":
-        pytest.skip(f"scenario {scenario} stops for documents before the CAM Writer")
-    _recovers_to_the_clean_run(
-        tmp_path, scenario, AgentName.CAM_WRITER, 1, expected, policy_not_yet_written=False
+    _recovers_to_the_clean_run(  # a scenario that stopped before the CAM Writer would fail here
+        tmp_path, scenario, AgentName.CAM_WRITER, 1, clean[scenario], policy_not_yet_written=False
     )
 
 
@@ -108,10 +97,11 @@ def test_k10_a_kill_at_the_recheck_node_recovers_to_the_clean_run(
         "that did not change. Nikhil fixes it Thu 24 Dec 2026; this flips to a pass then."
     ),
 )
+@pytest.mark.parametrize("scenario", harness.SCENARIOS)
 def test_k9_a_policy_replay_logs_no_replacement_for_identical_rows(
-    tmp_path: Path, clean: dict[str, harness.Snapshot]
+    scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
 ) -> None:
-    killed = harness.kill_at(tmp_path, "A", AgentName.CAM_WRITER, nth=1, bundle=True)
+    killed = harness.kill_at(tmp_path, scenario, AgentName.CAM_WRITER, nth=1, bundle=True)
     harness.recover(killed.database, bundle=True)
     after = harness.snapshot(killed.database)
-    assert after.policy_replaced_events == clean["A"].policy_replaced_events
+    assert after.policy_replaced_events == clean[scenario].policy_replaced_events
