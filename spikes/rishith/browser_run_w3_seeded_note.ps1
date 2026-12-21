@@ -1,0 +1,143 @@
+param(
+    [Parameter(Mandatory = $true)][string]$OutDir,
+    [string]$BaseUrl = "http://127.0.0.1:5173",
+    [int]$Port = 9334,
+    [string]$RepoInWsl = "~/JATAYU"
+)
+# Browser run of the seeded-documents note (decision 63) and of the evidence viewer on a case the REAL worker completed.
+# Seed first with `spikes/rishith/seed_real_worker_cases.py seed`, then serve that file with the API in store mode (SETUP
+# section 7b). Synthetic data only. The officer1 dev password is read from the API container log and is never written.
+$ErrorActionPreference = "Stop"
+Add-Type -AssemblyName System.Web.Extensions
+$json = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+$json.MaxJsonLength = [int]::MaxValue
+New-Item -ItemType Directory -Force $OutDir | Out-Null
+$log = Join-Path $OutDir "run_log.txt"
+Set-Content -Path $log -Value "" -Encoding utf8
+function Write-Log([string]$line) { Add-Content -Path $log -Value $line -Encoding utf8; Write-Output $line }
+
+$ErrorActionPreference = "Continue"
+$pw = (wsl -d Ubuntu -- bash -lc "cd $RepoInWsl && bash spikes/rishith/browser_run_dev_password.sh" | Where-Object { $_ -match '^\S{8,}$' } | Select-Object -Last 1)
+$ErrorActionPreference = "Stop"
+if (-not $pw) { throw "could not read the officer1 dev password from the API container log" }
+
+$chrome = "C:\Program Files\Google\Chrome\Application\chrome.exe"
+$profileDir = Join-Path $OutDir "chrome-profile"
+$chromeArgs = @("--headless=new", "--remote-debugging-port=$Port", "--user-data-dir=`"$profileDir`"", "--window-size=1280,900",
+    "--no-first-run", "--no-default-browser-check", "--hide-scrollbars", "about:blank")
+$proc = Start-Process $chrome -ArgumentList $chromeArgs -PassThru
+$list = $null
+for ($i = 0; $i -lt 60 -and -not $list; $i++) {
+    try { $list = Invoke-RestMethod "http://127.0.0.1:$Port/json/list" } catch { Start-Sleep -Milliseconds 250 }
+}
+$page = @($list | Where-Object { $_.type -eq "page" })[0]
+$ws = New-Object System.Net.WebSockets.ClientWebSocket
+$ct = [Threading.CancellationToken]::None
+$ws.ConnectAsync([Uri]$page.webSocketDebuggerUrl, $ct).Wait()
+$script:msgId = 0
+
+function Invoke-Cdp([string]$method, [hashtable]$params = @{}) {
+    $script:msgId++
+    $want = $script:msgId
+    $bytes = [Text.Encoding]::UTF8.GetBytes($json.Serialize(@{ id = $want; method = $method; params = $params }))
+    $ws.SendAsync((New-Object 'ArraySegment[byte]' (, $bytes)), [Net.WebSockets.WebSocketMessageType]::Text, $true, $ct).Wait()
+    $buf = New-Object byte[] 1048576
+    while ($true) {
+        $ms = New-Object IO.MemoryStream
+        do {
+            $r = $ws.ReceiveAsync((New-Object 'ArraySegment[byte]' (, $buf)), $ct).GetAwaiter().GetResult()
+            $ms.Write($buf, 0, $r.Count)
+        } while (-not $r.EndOfMessage)
+        $obj = $json.DeserializeObject([Text.Encoding]::UTF8.GetString($ms.ToArray()))
+        if ($obj.ContainsKey("id") -and $obj["id"] -eq $want) {
+            if ($obj.ContainsKey("error")) { throw "CDP $method failed: $($json.Serialize($obj['error']))" }
+            return $obj["result"]
+        }
+    }
+}
+
+function Invoke-Js([string]$expr) {
+    $r = Invoke-Cdp "Runtime.evaluate" @{ expression = $expr; returnByValue = $true; awaitPromise = $true }
+    if ($r.ContainsKey("exceptionDetails")) { throw "JS failed: $($json.Serialize($r['exceptionDetails']))" }
+    return $r["result"]["value"]
+}
+
+function Save-Shot([string]$name) {
+    $h = [int](Invoke-Js "Math.ceil(document.documentElement.scrollHeight)")
+    Invoke-Cdp "Emulation.setDeviceMetricsOverride" @{ width = 1280; height = [Math]::Max($h, 600); deviceScaleFactor = 1; mobile = $false } | Out-Null
+    Start-Sleep -Milliseconds 200
+    $r = Invoke-Cdp "Page.captureScreenshot" @{ format = "png" }
+    [IO.File]::WriteAllBytes((Join-Path $OutDir "$name.png"), [Convert]::FromBase64String($r["data"]))
+    Write-Log "  shot $name.png"
+}
+
+function Wait-Js([string]$cond, [string]$what, [int]$timeoutMs = 15000) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    while ($sw.ElapsedMilliseconds -lt $timeoutMs) {
+        if (Invoke-Js "!!($cond)") { Write-Log "  ok   $what ($($sw.ElapsedMilliseconds) ms)"; return }
+        Start-Sleep -Milliseconds 150
+    }
+    Write-Log ("  page: " + (Invoke-Js "document.body.innerText.replace(/\s+/g,' ').slice(0, 1500)"))
+    Save-Shot "FAILED-$($what -replace '[^A-Za-z0-9]+','-')"
+    throw "timeout waiting for: $what"
+}
+
+function Assert-Js([string]$cond, [string]$what) {
+    if (Invoke-Js "!!($cond)") { Write-Log "  ok   $what" } else {
+        Write-Log "  FAIL $what"
+        Write-Log ("  page: " + (Invoke-Js "document.body.innerText.replace(/\s+/g,' ').slice(0, 1500)"))
+        Save-Shot "FAILED-$($what -replace '[^A-Za-z0-9]+','-')"
+        throw "check failed: $what"
+    }
+}
+
+function Set-Field([string]$selector, [string]$text) {
+    Invoke-Js "(() => { const el = document.querySelector('$selector'); el.focus(); el.select(); return true; })()" | Out-Null
+    Invoke-Cdp "Input.insertText" @{ text = $text } | Out-Null
+}
+
+$findButton = "[...document.querySelectorAll('button')].find(b => b.textContent.trim() === LABEL)"
+function Click-Button([string]$label) {
+    $res = Invoke-Js "(() => { const b = $($findButton.Replace('LABEL', "'$label'")); if (!b) return 'missing'; if (b.disabled) return 'disabled'; b.click(); return 'clicked'; })()"
+    Write-Log "  click '$label': $res"
+    if ($res -ne "clicked") { throw "could not click '$label': $res" }
+}
+function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
+$seeded = "seeded synthetic test data, not uploaded files"
+try {
+    Invoke-Cdp "Page.enable" | Out-Null
+    Invoke-Cdp "Emulation.setDeviceMetricsOverride" @{ width = 1280; height = 900; deviceScaleFactor = 1; mobile = $false } | Out-Null
+    $ver = Invoke-RestMethod "http://127.0.0.1:$Port/json/version"
+    Write-Log "Seeded-documents note and evidence viewer, $((Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm')) UTC, $($ver.Browser) (headless), UI $BaseUrl, API in store mode; seeded synthetic test input, not uploaded"
+    Invoke-Cdp "Page.navigate" @{ url = "$BaseUrl/login" } | Out-Null
+    Wait-Js "document.querySelector('#username') && document.body.innerText.includes('SYNTHETIC')" "login page with the synthetic banner"
+    Assert-Js "!$(Text-Has $seeded)" "no note on the sign-in page"
+    Set-Field "#username" "officer1"
+    Set-Field "#password" $pw
+    Click-Button "Sign in"
+    Wait-Js "[...document.querySelectorAll('a')].some(x => x.textContent.trim() === 'CASE-RW-A')" "case list with CASE-RW-A"
+    Assert-Js "$(Text-Has $seeded)" "note on the case list"
+    Save-Shot "SD-01-case-list"
+    Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'CASE-RW-A').click(); return true; })()" | Out-Null
+    Wait-Js "document.querySelectorAll('button.evidence').length > 0" "CASE-RW-A open with evidence chips"
+    Assert-Js "$(Text-Has $seeded)" "note on the case page"
+    $ev = Invoke-Js "(() => { const b = [...document.querySelectorAll('button.evidence')].find(x => x.textContent.includes(':T:')); b.click(); return b.textContent.trim(); })()"
+    Write-Log "  click chip $ev (a bank transaction row)"
+    Wait-Js "(document.querySelector('aside.card') || {innerText: ''}).innerText.includes('Text on the document')" "evidence panel open for that chip"
+    Start-Sleep -Milliseconds 600
+    $panel = Invoke-Js "(() => { const h = [...document.querySelectorAll('h2,h3')].find(x => x.textContent.includes('$ev')); return h ? h.parentElement.innerText.replace(/\s+/g,' ').slice(0, 700) : '(no panel)'; })()"
+    Write-Log "  panel says: $panel"
+    Assert-Js "!document.body.innerText.includes('DEV ONLY demo evidence')" "the row comes from the store, not from the dev placeholder"
+    Save-Shot "SD-02-evidence-from-the-store"
+    Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'Upload documents').click(); return true; })()" | Out-Null
+    Wait-Js "document.querySelector('#upload-title')" "upload screen open"
+    Assert-Js "$(Text-Has $seeded) && $(Text-Has 'STUB: this screen uses')" "seeded note and STUB note on the upload screen"
+    Save-Shot "SD-03-upload"
+    Write-Log "RESULT: note on every screen checked, evidence row read from the store"
+}
+finally {
+    try { $ws.Dispose() } catch {}
+    try { Stop-Process -Id $proc.Id -Force } catch {}
+    Start-Sleep -Milliseconds 500
+    Remove-Item -Recurse -Force $profileDir -ErrorAction SilentlyContinue
+}
