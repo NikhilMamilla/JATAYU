@@ -119,21 +119,13 @@ def test_k12_a_kill_before_commit_leaves_nothing_behind(
 def test_k12_a_kill_before_commit_of_the_cam_writer_recovers_to_the_clean_run(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
 ) -> None:
-    """Policy has written both passes by then; its replay count is the xfail below (hardening 43)."""
+    """Policy has written both passes by then; its replay count must equal the clean run's (hardening 43)."""
     killed, after = _kill_recover_snapshot(
         tmp_path / "k", scenario, harness.txn(AgentName.CAM_WRITER), 1
     )
     harness.assert_recovers(after, clean[scenario], killed.output, policy_replay=False)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 43, decision 74): after a kill before the CAM Writer commits, Policy "
-        "has written both passes and the replay logs one POLICY_RESULTS_REPLACED per rule for rows "
-        "that did not change. Fixed Thu 24 Dec 2026; this flips to a pass then."
-    ),
-)
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
 def test_k12_a_policy_replay_logs_no_replacement_for_identical_rows(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
@@ -168,18 +160,7 @@ def test_k13_a_kill_at_the_gate_before_the_job_succeeds_recovers_to_the_clean_ru
         ("write", AgentName.FRAUD),
         ("txn", AgentName.CASH_FLOW),
         ("txn", AgentName.POLICY),
-        pytest.param(
-            "txn",
-            AgentName.CAM_WRITER,
-            marks=pytest.mark.xfail(
-                strict=True,
-                reason=(
-                    "FINDING (hardening 43, decision 74): after this kill, Policy (already written) replays and logs "
-                    "POLICY_RESULTS_REPLACED for identical rows. Flips to a pass when hardening 43 "
-                    "is fixed (Thu 24 Dec 2026)."
-                ),
-            ),
-        ),
+        ("txn", AgentName.CAM_WRITER),
     ],
     ids=lambda p: p if isinstance(p, str) else p.value,
 )
