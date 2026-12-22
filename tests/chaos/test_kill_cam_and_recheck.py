@@ -95,14 +95,6 @@ def test_k10_a_kill_at_the_recheck_node_recovers_to_the_clean_run(
     assert sum(kind == "REQUEST_RECHECK" for _, _, _, kind, _ in _messages(killed)) == 1
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 43, decision 74): after a kill at the CAM Writer, Policy has already "
-        "written both passes, and the replay logs one POLICY_RESULTS_REPLACED per rule for rows "
-        "that did not change. Nikhil fixes it Thu 24 Dec 2026; this flips to a pass then."
-    ),
-)
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
 def test_k9_a_policy_replay_logs_no_replacement_for_identical_rows(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]

@@ -19,6 +19,7 @@ from tests.ingestion.upload.fakes import in_process_runner
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import AgentName, CaseStatus, DocType
+from saakshya.ingestion.slots import BankSlot, SlotStatementContexts, holder_key_of
 from saakshya.ingestion.statement_context import StatementContextTable
 from saakshya.orchestrator import ingestion_wiring, main, worker
 from saakshya.orchestrator.ingestion_wiring import (
@@ -75,13 +76,14 @@ class Env:
         )
         return str(record.case_id)
 
-    def upload(self, case_id: str, data: bytes = PDF) -> str:
+    def upload(self, case_id: str, data: bytes = PDF, bank_slot: BankSlot | None = None) -> str:
         session = self.uploads.create_session(
             case_id=case_id,
             slot=DocType.BANK_STATEMENT,
             expected_size_bytes=len(data),
             expected_sha256=sha(data),
             actor_user_id="u-officer",
+            bank_slot=bank_slot,
         )
         for i in range(0, len(data), 1024):
             piece = data[i : i + 1024]
@@ -286,8 +288,8 @@ def test_wir_10_scenario_c_the_hidden_instruction_is_not_obeyed_and_the_rows_are
 def test_wir_11_the_live_main_never_builds_the_stop_gap_context_and_fails_closed(
     env: Env, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """`main()` is what the live worker runs. It must hand `serve` a port whose holder source is the fail-closed
-    one, never the fixtures-only table, and the table's module must not even be imported by it."""
+    """`main()` is what the live worker runs. It must hand `serve` a port whose holder source is the officer's
+    slot (`document_slots`), never the fixtures-only table, and the table's module must not even be imported by it."""
     import subprocess
     import sys
 
@@ -303,13 +305,13 @@ def test_wir_11_the_live_main_never_builds_the_stop_gap_context_and_fails_closed
     assert main.main() == 0
     port = captured["ingest"]
     assert isinstance(port, ingestion_wiring.SeededCaseSkippingPort)
-    assert isinstance(port._inner._contexts, NoStatementContexts)  # type: ignore[attr-defined]
+    assert isinstance(port._inner._contexts, SlotStatementContexts)  # type: ignore[attr-defined]
     code = (
         "import sys, saakshya.orchestrator.main;"
         "sys.exit(1 if 'saakshya.ingestion.statement_context' in sys.modules else 0)"
     )
     assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
-    # and with that port, an uploaded statement fails closed and the case stops at NEEDS_DOCS (T-WIR-04)
+    # a statement with no slot fails closed and the case stops at NEEDS_DOCS (T-WIR-15 and T-WIR-04)
 
 
 def test_wir_12_a_seeded_case_never_calls_the_inner_port(env: Env) -> None:
@@ -373,3 +375,91 @@ def test_wir_14_the_live_port_still_reports_hidden_text_when_the_statement_fails
     assert env.counts()["bank_statements"] == 0
     assert "HIDDEN_TEXT" in env.intake_codes(case_id)
     assert env.status(case_id) is CaseStatus.NEEDS_DOCS
+
+
+def slot_of(statement) -> BankSlot:  # type: ignore[no-untyped-def]
+    """What an officer would type for this synthetic statement."""
+    return BankSlot.parse(
+        role=statement.holder_role,
+        account_type=statement.account_type,
+        holder=statement.account_holder_key,
+        bank_ifsc="HDFC0001234",
+    )
+
+
+def test_wir_15_an_uploaded_statement_with_a_slot_is_ingested_by_the_live_default_port(
+    env: Env,
+) -> None:
+    """No table, no fixture: the holder, role and type come from the slot the officer stated at upload."""
+    case_id = env.fresh_case()
+    doc_id = env.upload(case_id, bank_slot=slot_of(A))
+    saved = env.conn.execute(
+        "SELECT role, account_type, holder_key, bank_ifsc FROM document_slots WHERE doc_id = ?",
+        (doc_id,),
+    ).fetchone()
+    assert tuple(saved) == (
+        A.holder_role,
+        A.account_type,
+        holder_key_of(A.account_holder_key),
+        "HDFC0001234",
+    )
+    assert env.run_job(case_id, env.port(None)) is True
+    written = StoreCaseReader(env.conn, case_id=case_id, run_no=1).bank_statements()
+    assert [(s.account_holder_key, s.holder_role, s.account_type) for s in written] == [
+        (holder_key_of(A.account_holder_key), A.holder_role, A.account_type)
+    ]  # the officer's label, upper-cased as every holder key is
+    assert "STATEMENT_CONTEXT_MISSING" not in env.intake_codes(case_id)
+
+
+def test_wir_16_a_statement_uploaded_without_a_slot_still_fails_closed_on_the_live_default_port(
+    env: Env,
+) -> None:
+    case_id = env.fresh_case()
+    env.upload(case_id)
+    assert env.run_job(case_id, env.port(None)) is True
+    assert StoreCaseReader(env.conn, case_id=case_id, run_no=1).bank_statements() == ()
+    assert env.status(case_id) is CaseStatus.NEEDS_DOCS
+
+
+def test_wir_17_scenario_b_three_slots_become_three_statements_with_their_roles(env: Env) -> None:
+    from synthetic.scenarios import build_scenario_b
+
+    statements = build_scenario_b(1)[0].bank_statements
+    case_id = env.fresh_case()
+    for statement in statements:
+        env.upload(case_id, render_bank_statement(statement).pdf, slot_of(statement))
+    assert env.run_job(case_id, env.port(None)) is True
+    written = StoreCaseReader(env.conn, case_id=case_id, run_no=1).bank_statements()
+    assert {(s.account_holder_key, s.holder_role) for s in written} == {
+        (holder_key_of(s.account_holder_key), s.holder_role) for s in statements
+    }
+    assert "DOC_MISSING" not in env.intake_codes(case_id)
+
+
+def test_wir_18_the_same_file_uploaded_again_with_another_slot_keeps_the_first_slot(
+    env: Env,
+) -> None:
+    case_id = env.fresh_case()
+    first = env.upload(case_id, bank_slot=slot_of(A))
+    other = BankSlot.parse(
+        role="OTHER", account_type="OTHER", holder="Someone Else", bank_ifsc="ICIC0000001"
+    )
+    assert env.upload(case_id, bank_slot=other) == first
+    rows = env.conn.execute("SELECT holder_key FROM document_slots").fetchall()
+    assert [r[0] for r in rows] == [holder_key_of(A.account_holder_key)]
+
+
+def test_wir_19_the_slot_survives_a_restart_of_the_upload_session_store(env: Env) -> None:
+    """The slot sits in the session's JSON (no migration): a fresh service on the same file still finds it."""
+    data = PDF
+    session = env.uploads.create_session(
+        case_id=env.fresh_case(),
+        slot=DocType.BANK_STATEMENT,
+        expected_size_bytes=len(data),
+        expected_sha256=sha(data),
+        actor_user_id="u-officer",
+        bank_slot=slot_of(A),
+    )
+    again = ingestion_wiring.StoreSessionStore(ThreadConnections(env.path), env.clock)
+    stored = again.get(session.session_id)
+    assert stored is not None and stored.bank_slot == slot_of(A)
