@@ -44,7 +44,7 @@ POLICY_REPLACED = "POLICY_RESULTS_REPLACED"
 OFFICER_STATES = frozenset({CaseStatus.APPROVED, CaseStatus.REJECTED})
 
 CHILD = """
-import contextlib, os, signal, sqlite3, sys
+import contextlib, os, signal, sqlite3, sys, threading
 from datetime import datetime
 from tests.chaos.harness import build
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
@@ -56,12 +56,29 @@ database, scenario, target, kill_at, with_bundle = sys.argv[1:6]
 kind, name = target.split(":")
 asked = {"n": 0}
 
+# A paused (SIGSTOP) process must not hold SQLite's write lock: another thread of this worker could be inside
+# its write transaction when the signal lands, and the sweeper would then meet "database is locked". Every write
+# transaction runs inside write_gate, and the signal is sent inside it too, so the process stops between writes.
+write_gate = threading.RLock()
+real_transaction = db.transaction
+
+
+@contextlib.contextmanager
+def gated_transaction(conn):
+    with write_gate:
+        with real_transaction(conn) as inner:
+            yield inner
+
+
+db.transaction = gated_transaction
+
 
 def maybe_kill():
     asked["n"] += 1
     if asked["n"] == int(kill_at):
-        # "stop" pauses the process (SIGSTOP); the test resumes it later (K14)
-        os.kill(os.getpid(), signal.SIGSTOP if os.environ.get("CHAOS_ACTION") == "stop" else signal.SIGKILL)
+        with write_gate:
+            # "stop" pauses the process (SIGSTOP); the test resumes it later (K14)
+            os.kill(os.getpid(), signal.SIGSTOP if os.environ.get("CHAOS_ACTION") == "stop" else signal.SIGKILL)
 
 
 if kind == "registry":
