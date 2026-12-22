@@ -60,10 +60,16 @@ def _recovers_to_the_clean_run(
 ) -> Path:
     killed = harness.kill_at(tmp_path, scenario, agent, nth=nth, bundle=True)
     assert killed.returncode == -signal.SIGKILL, killed.output[-2000:]
-    harness.recover(killed.database, bundle=True)
+    recovery = harness.recover(killed.database, bundle=True)
     after = harness.snapshot(killed.database)
 
-    harness.assert_recovers(after, expected, killed.output, policy_replay=policy_not_yet_written)
+    harness.assert_recovers(
+        after,
+        expected,
+        killed.output,
+        policy_replay=policy_not_yet_written,
+        recovery_output=recovery,
+    )
     return killed.database
 
 
