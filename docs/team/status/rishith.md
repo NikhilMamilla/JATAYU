@@ -411,7 +411,7 @@ Work list (subtasks of at most half a day; riskiest or most blocking first insid
 |---|---|---|---|---|---|
 | 1 G2b (W2-RS-05) | T-API-127 (A, B, C) and T-API-128 in `tests/api/test_real_worker.py`; PR by 16:00 | APPROVE refused E-DEC-001 and audited, case stays at the gate, open HARD objections stored (B: POL-FRD-001 FAIL); no-statement case stops at NEEDS_DOCS | nothing | they describe today's stubs, so they change in the Structuring PR that flips T-API-121 | 0.5 |
 | 2 Audit viewer (W3-RS-04) | Admin screen over `GET /audit` and `GET /audit/verify` | vitest: events listed, chain result shown in words, empty and error states, non-admin gets no screen; browser screenshots | nothing (both endpoints exist) | the list endpoint's paging and filters do not fit a screen; then the screen shows the latest page and says so | 1.0 |
-| 2 Evidence viewer (W3-RS-02) | (a) the API read; (b) panel behind every evidence chip; (c) empty, error and "not found" states | vitest per state; the document, page and field shown for each id, as plain text | **no evidence endpoint exists today**; Hansika's evidence router is planned from Mon 21 | blocked on the read; see Needs | 1.5 |
+| 2 Evidence viewer (W3-RS-02) | (a) the API read; (b) panel behind every evidence chip; (c) empty, error and "not found" states | vitest per state; the document, page and field shown for each id, as plain text | nothing (stale line removed Tue 22 Dec: the read is `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py`, #211; decision 81) | none left: DONE (#211) | 1.5 |
 | 3 Parsers (W3-RS-07) | Udyam first: renderer, `parse.py`, report model, conversion, tests; then KYC, bureau, loan application | each parser on its generated PDF gives the seeded facts for A, B and C, with field evidence ids; a mangled file gives a finding or a refusal, never a repaired value; look-alike characters rejected | `PARSER_GUIDE.md`; Hansika adds the three shared wires; CODEOWNERS (R-HK-08) | the generated fields and the seeded fixture disagree (names, formats); found per field and reported, never "fixed" in the parser | 3.25 |
 | 4 Upload screen (W3-RS-03) | Screen on the upload router; OCR wording function (T-UI-15); password prompt with the 3-attempt count | vitest per state; a browser upload on the dev stack | Hansika's ports merged (planned Mon 21 12:00) | ports late, so the screen ships against a stubbed client, labelled | 1.0 |
 | 4 Credit Risk on parsed docs (W3-RS-01) | Read the parsed KYC, Udyam, bureau and application data; remove the fixture reads | A, B, C grades unchanged through the real graph | the four parsers; `ctx.ingest` (R-HK-01) | parsed and seeded data differ, so a grade moves; explained value by value | 0.5 |
@@ -421,13 +421,12 @@ Progress when posted: row 1 pushed (`test/rishith-real-worker-decision`, PR text
 
 Estimate: about 8.25 days of work against about 7 working days (Tue 15 to Wed 23 Dec). Proposed cuts, in this order: W2-RS-07 (0.5, to the hardening window, as planned); then W3-RS-01 (0.5, the plan already says Week 3 to 4); then the loan-application parser if the first three run late.
 
-Top three risks:
-1. The evidence viewer has no API read until Hansika's evidence router (Mon 21 or later).
-2. Parsed facts must equal the seeded ones for A, B and C. Any generator mismatch is found per field and reported, not patched.
-3. The parser folders are still owned by Hansika in CODEOWNERS (R-HK-08 open), and the shared wires in `child/` and `service.py` are hers.
+Top risks (stale line removed Tue 22 Dec: the read is `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py`, #211; decision 81):
+1. Parsed facts must equal the seeded ones for A, B and C. Any generator mismatch is found per field and reported, not patched.
+2. The parser folders are still owned by Hansika in CODEOWNERS (R-HK-08 open), and the shared wires in `child/` and `service.py` are hers.
 
 Needs from Nikhil:
-- Evidence read. Option (a): I add a read-only `GET /cases/{id}/evidence/{ev_id}` in my own router over the existing store read; no store or contract change. Option (b): wait for Hansika's router (Mon 21 or later). **Recommendation: (a).**
+- Evidence read: ruled option (a) on Tue 15 Dec and built in #211; no evidence router is needed (decision 81).
 - REJECT and SEND_BACK on a real-worker case: the decision gate's freshness check needs a proposal for every decision kind, so with no proposal an officer cannot reject either (measured on a real-worker case A: REJECT gives 409 E-DEC-001). Keep this (Structuring will fix it), or allow REJECT without a proposal? Recommendation: keep it for Week 3 and say so in the demo; not my file (store).
 - R-HK-08 (CODEOWNERS for my parser folders) before my first parser PR.
 
@@ -715,3 +714,29 @@ IN_REVIEW: none, apart from this block.
 
 What runs, from the browser check of Mon 21 Dec 2026, 23:22 IST, on `integration` `a83d055`, on Rishith's laptop (block above): WORKING on seeded synthetic documents with the real worker: cases A and C approved, B refused with E-DEC-002, N at "Needs documents". STUB for the demo: "Run the analysis again" (it queues run 2; a retry to the end is not shown). WORKING: upload to the store. PLANNED: analysing an uploaded document, hidden-text detection.
 Open: which machine the demo runs on (Nikhil). If it is not that laptop, `spikes/rishith/demo_machine_check.ps1` runs there once and the result goes into this file.
+
+### Rishith, Tue 22 Dec 2026 22:35 IST (final-tip check, `integration` `c4f942d`)
+Merged since the last block: #361 (that block). On `integration` since then: #362 (Hansika's PR-B), #365, #366, #369.
+IN_REVIEW: this block only. Late: it was due at 17:30; the runs waited for the final tip, and no final SHA from Nikhil had reached me by 22:13 IST, so the checks ran on `c4f942d`, the tip since #369 merged. If Nikhil's final tip is a different commit, these results are for `c4f942d` only.
+
+What ran, on Rishith's laptop (the demo machine, decision 85), clean checkout of `integration` `c4f942d`, Tue 22 Dec 2026 16:44 to 16:51 UTC (22:14 to 22:21 IST), synthetic data only:
+| Check | Result |
+|---|---|
+| Two-minute script `spikes/rishith/demo_machine_check.ps1` (normal mode, not `-AnyCommit`), 155 s | PASS, all four parts |
+| Browser check, seeded note | PASS: note on every screen checked; an evidence chip read the stored row |
+| Browser check, real worker | PASS: A and C approved, B refused (E-DEC-002), N stopped at "Needs documents" |
+| Browser check, interrupted case | PASS: no Approve button; run 2 queued by the server |
+| Browser check, upload on the real API | PASS: stored, duplicate in the same case, two-part file, not-a-PDF refused, wrong password counted, right password stores |
+| Same files into two new cases (#366): `CASE-9E5791557A`, then `CASE-2579388EF9` | PASS. For the second case the upload screen shows "Uploaded: Udyam certificate · 1 page · document DOC-30FC17FF8C07" (the first case got `DOC-62B288583A10` for the same file). In the store, each of the four files is one document in each case, under a different document id |
+
+Store after the two-minute script's uploads: 4 originals, 4 documents, 0 officer-stated bank slots; audit DOCUMENT_REGISTERED ×4, DOCUMENT_REJECTED ×1, DOCUMENT_UNLOCK_FAILED ×1. The real worker refused all four uploaded documents (BANK_STATEMENT E-ING-010; FINANCIAL_STATEMENTS, KYC, UDYAM E-ING-004); the case ended at NEEDS_DOCS.
+
+| Row | State |
+|---|---|
+| W3-RS-02 evidence viewer | DONE (#211). The Tue 15 Dec plan lines in this file that said it waits for an evidence router are now removed (work list row 2, risk 1, the "Evidence read" item under Needs) |
+| W3-RS-03 upload screen | WORKING up to "stored", also for the same file in a second case (#366) |
+| W3-RS-03 slot dropdowns (role, account type, holder, IFSC) | PLANNED. Not in tonight's tip and not built today (Nikhil). The API fields are in #362: `bank_slot` with `role`, `account_type`, `holder`, `bank_ifsc`. Plan: `docs/architecture/web/slot_fields_plan.md` (#345) |
+| Analysing an uploaded document | PLANNED |
+| Hidden-text detection | PLANNED |
+
+One line for Nikhil: "Cutoff Tue 22 Dec 15:30: PR-B is merged (#362). I re-ran the two-minute script on the final integration tip c4f942d on my laptop: PASS. The slot dropdowns stay PLANNED because no new work after the cutoff."
