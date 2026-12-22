@@ -16,6 +16,7 @@ from tests.ingestion.upload.fakes import (
     MemorySessions,
     MutableClock,
     RecordingAudit,
+    doc_id_of,
     failing_runner,
     in_process_runner,
 )
@@ -110,7 +111,7 @@ def test_upl_40_a_good_pdf_is_assembled_checked_stored_and_registered() -> None:
         3,
         len(PDF),
     )
-    assert document.doc_id == f"DOC-{sha(PDF)[:12].upper()}" and done.duplicate is False
+    assert document.doc_id == doc_id_of(CASE, sha(PDF)) and done.duplicate is False
     assert (
         done.session.state == "VERIFIED"
         and rig.sessions.sessions[session_id].doc_id == document.doc_id
@@ -240,8 +241,9 @@ def test_upl_48_the_same_bytes_in_another_case_is_a_separate_document() -> None:
     _s2, other = rig.upload(PDF, case="SYN-CASE-UPL-0002")
     assert other.duplicate is False and other.document.case_id == "SYN-CASE-UPL-0002"
     assert (
-        first.document.doc_id == other.document.doc_id
-    )  # the id is the hash; the case is the scope
+        first.document.doc_id != other.document.doc_id
+    )  # the id covers the case too (hardening 46): one global primary key, one row per case
+    assert other.document.doc_id == doc_id_of("SYN-CASE-UPL-0002", sha(PDF))
     assert len(rig.directory.registered) == 2
 
 
