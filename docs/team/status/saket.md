@@ -280,3 +280,21 @@ Percent per row [ESTIMATE]: W3-SK-01 100. CCR-008 Challenger half 100. W2-SK-08 
 Blocked: nothing. Requests open: to Nikhil: reword the MISSING-finding memo sentence, or leave it and brief the demo?
 Risks: (1) Layer 2 and the wiring have never run on a real model; the replay corpus answers are scripted. (2) A and C memos still say "Evidence for MULTIHOP_NOT_ASSESSABLE was not available." in the demo. (3) CCR-008 test 10 through the real graph still waits for hardening item 32.
 Not verified: the GitHub check on #359 and on this PR's head SHA; anything on a real model. One untracked scratch file, `tests/cam/test_zz_dump.py`, is in my working tree and was never committed.
+
+
+### Saket, Tue 22 Dec 2026 status block (17:30, Week 3 closed for my area)
+Base: `origin/integration` 8081406. Merged since the 21:00 block: #359 and #360 (my status blocks), #362, #363, #364 and #365 (Nikhil's). #363 changed one assertion in my `tests/policy/test_policy_pass2.py` (only POL-AMT-001 is logged as replaced); Nikhil approved it, I did not touch it. #366 is not merged yet.
+Decisions received (Nikhil, 22 Dec), recorded as given:
+- W3-SK-02 CAM memo wording: CLOSED BY DECISION, not DONE. The A and C memos keep printing "Evidence for MULTIHOP_NOT_ASSESSABLE was not available." It predates #287. `agents/cam_writer/planner.py` is not touched and no test is added. No open request to Nikhil about the wording.
+- W3-SK-03: CUT. W3-SK-04 and W2-SK-08: done, not reopened.
+- Item 41 `CHK_DOCUMENT_UNREAD`: drafted as CCR-009 in #365 (merged); the contract change comes after gate G4 and the Challenger rule is built after it. PLANNED, nothing built by me.
+Done today:
+- Memo check (read-only): the MULTIHOP sentence predates #287. Seed 1, A and C through the real graph on `b28ac44` and `1e166d6` both print it; #287 changed nothing under `src/saakshya`.
+- One targeted run on `integration` 6a74090 (morning): `pytest tests/challenger tests/cam tests/llm tests/orchestrator` 689 passed, no xfail; ruff clean; mypy clean (259 files); lint-imports 5 kept. Nothing has been run since; I run nothing heavy from 15:30 until Nikhil says the chaos run is finished.
+- The scratch file `tests/cam/test_zz_dump.py` is gone from my working tree and was never committed.
+- #367 (docs only): presenter note in `docs/demo/DEMO_SCRIPT.md` section 7, next to memo steps 7.1 and 7.2, in Nikhil's words. Head `b08045195c82e999d723ae5f74fd8d138bdafa86`, IN_REVIEW (open, not merged; check not read). No code, test, contract or config change.
+CCR-009 read for the Challenger (read-only, nothing edited): the draft fires "one objection per `DOCUMENT_NOT_READ:<doc_id>` entry in an Intake output's `missing`". The Challenger cannot read that today: the graph gives it only agent statuses (`inputs_ref["agent_statuses"]`, `graph.py` `_inputs_ref`), and `ChecklistInputs` has no `missing` field. The smallest seam when it is built: `_inputs_ref` for the Challenger node also passes the `DOCUMENT_NOT_READ:` document ids from the Intake entry of `agent_status` (graph.py, Nikhil's file), and `make_run` parses them into `ChecklistInputs`. Alternatively the rule keys on a per-document Intake finding, which needs that finding to carry the document id. For the build, not a change to the draft.
+Row status: W3-SK-01 DONE. CCR-008 Challenger half DONE. W2-SK-08 DONE (scripted corpus; a real recording PLANNED). W3-SK-04 DONE for the off-by-default wiring (WORKING with fake clients). W3-SK-02 CLOSED BY DECISION. W3-SK-03 CUT. Item 41 PLANNED (CCR-009). A real model behind `llm_for` PLANNED.
+Blocked: nothing. Requests open: none.
+Risks: (1) Layer 2 and the wiring have never run on a real model. (2) CCR-008 test 10 through the real graph waits for hardening item 32. (3) Item 41's Challenger rule needs the graph seam above.
+Not verified: the GitHub check on #367 and on this PR's head SHA; anything on a real model; nothing re-run since the morning.
