@@ -132,3 +132,15 @@ def doc_id_of(case_id: str, digest: str) -> str:
     """The id the upload service gives a file in a case (hardening 46): the case is part of it, so the same
     bytes in two cases are two documents."""
     return "DOC-" + hashlib.sha256(f"{case_id}:{digest}".encode()).hexdigest()[:12].upper()
+
+
+class RecordingSlots:
+    """A `SlotRecorder` that keeps the first slot recorded for a document, as the store does."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, object]] = []
+        self.slots: dict[str, object] = {}
+
+    def record(self, document: Document, slot: object) -> None:
+        self.calls.append((document.doc_id, slot))
+        self.slots.setdefault(document.doc_id, slot)

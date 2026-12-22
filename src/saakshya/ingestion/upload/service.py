@@ -51,11 +51,13 @@ from saakshya.contracts.ids import CaseId
 from saakshya.contracts.ports import Clock, OriginalFileStore, UploadChunkAck, UploadSession
 from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import FileCheckReport
+from saakshya.ingestion.slots import BankSlot
 from saakshya.ingestion.upload.errors import UploadError
 from saakshya.ingestion.upload.ports import (
     AuditSink,
     DocumentDirectory,
     SessionStore,
+    SlotRecorder,
     StoredSession,
 )
 from saakshya.ingestion.upload.report import UnlockReport
@@ -101,6 +103,7 @@ class UploadService:
         chunk_bytes: int = DEFAULT_CHUNK_BYTES,
         session_ttl_h: int = DEFAULT_SESSION_TTL_H,
         new_session_id: Callable[[], str] = _new_session_id,
+        slots: SlotRecorder | None = None,
     ) -> None:
         if chunk_bytes < 1 or session_ttl_h < 1:
             raise ValueError("chunk_bytes and session_ttl_h must be positive")
@@ -114,6 +117,7 @@ class UploadService:
         self._chunk_bytes = chunk_bytes
         self._ttl = timedelta(hours=session_ttl_h)
         self._new_session_id = new_session_id
+        self._slots = slots
 
     # -- part 1: sessions ---------------------------------------------------------------------------
     def create_session(
@@ -124,8 +128,13 @@ class UploadService:
         expected_size_bytes: int,
         expected_sha256: str,
         actor_user_id: str,
+        bank_slot: BankSlot | None = None,
     ) -> UploadSession:
-        """Open an upload for one file. The size and hash are what the client says it will send."""
+        """Open an upload for one file. The size and hash are what the client says it will send. `bank_slot` is
+        what the officer states about a bank statement; it is kept with the session and saved with the document
+        once it is registered. `ValueError` if one is given for any other kind of document."""
+        if bank_slot is not None and slot is not DocType.BANK_STATEMENT:
+            raise ValueError("a bank slot belongs to a bank statement upload")
         if not _SHA256.fullmatch(expected_sha256):
             raise ValueError(
                 "expected_sha256 must be 64 lowercase hex characters"
@@ -147,7 +156,9 @@ class UploadService:
             expires_at=now + self._ttl,
             state="OPEN",
         )
-        self._sessions.save(StoredSession(session=session, actor_user_id=actor_user_id))
+        self._sessions.save(
+            StoredSession(session=session, actor_user_id=actor_user_id, bank_slot=bank_slot)
+        )
         return session
 
     def get_session(self, session_id: str) -> UploadSession:
@@ -360,6 +371,10 @@ class UploadService:
             actor_user_id,
             request_id,
         )
+        if stored.bank_slot is not None and self._slots is not None:
+            self._slots.record(
+                document, stored.bank_slot
+            )  # first slot recorded for a document wins
         done = session.model_copy(update={"state": "VERIFIED"})
         self._sessions.save(replace(stored, session=done, doc_id=document.doc_id))
         self._sessions.drop_chunks(session.session_id)

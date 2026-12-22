@@ -300,6 +300,95 @@ def test_write_policy_results_rewrite_replaces_and_audits(
     assert audit_chain.verify_chain(conn) is None
 
 
+def test_write_policy_results_identical_rewrite_writes_and_logs_nothing(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Hardening 43: rows equal to the stored ones are a replay, not a replacement."""
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    rows = (_policy_result("RULE-1", outcome="PASS"), _policy_result("RULE-2", outcome="FAIL"))
+    writer.write_policy_results(rows)
+    before = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    chain_end = conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0]
+
+    writer.write_policy_results(rows)
+
+    assert before == []
+    assert audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED) == []
+    assert conn.execute("SELECT max(seq) FROM audit_log").fetchone()[0] == chain_end
+    stored = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert stored == {"RULE-1": "PASS", "RULE-2": "FAIL"}
+
+
+def test_write_policy_results_mixed_rewrite_replaces_and_logs_only_the_changed_rule(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1"), _policy_result("RULE-2")))
+
+    writer.write_policy_results(
+        (_policy_result("RULE-1"), _policy_result("RULE-2", outcome="FAIL"))
+    )
+
+    events = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    assert [(e["subject_ref"], e["error_code"]) for e in events] == [("RULE-2", "PASS")]
+    stored = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert stored == {"RULE-1": "PASS", "RULE-2": "FAIL"}
+    assert audit_chain.verify_chain(conn) is None
+
+
+def test_write_policy_results_same_outcome_different_evidence_ids_is_replaced_and_logged(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Hardening 43: only a byte-equal row is a replay; the outcome alone is not the comparison."""
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1", (), outcome="PASS"),))
+
+    writer.write_policy_results((_policy_result("RULE-1", (_EV_ID,), outcome="PASS"),))
+
+    (stored,) = policy_results.list_policy_results(conn, _CASE_ID, 1)
+    assert stored.input_ev_ids == (_EV_ID,)
+    (event,) = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    assert (event["subject_ref"], event["error_code"]) == ("RULE-1", "PASS")
+    assert audit_chain.verify_chain(conn) is None
+
+
+def test_write_policy_results_same_outcome_different_value_is_replaced_and_logged(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _make_running(conn, clock)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    first = _policy_result("RULE-1", outcome="PASS")
+    writer.write_policy_results((first,))
+
+    writer.write_policy_results((first.model_copy(update={"value_shown": "2"}),))
+
+    (stored,) = policy_results.list_policy_results(conn, _CASE_ID, 1)
+    assert (stored.outcome, stored.value_shown) == ("PASS", "2")
+    (event,) = audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED)
+    assert (event["subject_ref"], event["error_code"]) == ("RULE-1", "PASS")
+
+
+def test_write_policy_results_differing_rewrite_is_refused_when_run_not_running(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """The replace guard still blocks a rewrite that differs, and nothing is half written."""
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
+    writer = _writer(conn, clock, agent=AgentName.POLICY)
+    writer.write_policy_results((_policy_result("RULE-1"), _policy_result("RULE-2")))
+
+    with pytest.raises(StaleRunError):
+        writer.write_policy_results(
+            (_policy_result("RULE-1"), _policy_result("RULE-2", outcome="FAIL"))
+        )
+
+    stored = {r.rule_id: r.outcome for r in policy_results.list_policy_results(conn, _CASE_ID, 1)}
+    assert stored == {"RULE-1": "PASS", "RULE-2": "PASS"}
+    assert audit_log_rows_for_action(conn, AuditAction.POLICY_RESULTS_REPLACED) == []
+
+
 def test_write_policy_results_rewrite_leaves_other_rules_untouched(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
