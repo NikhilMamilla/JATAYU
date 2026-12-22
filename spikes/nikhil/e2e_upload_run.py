@@ -18,9 +18,16 @@ import os
 import sys
 from pathlib import Path
 
-if len(sys.argv) != 3 or Path(sys.argv[1]).parts[0] != "data" or Path(sys.argv[2]).parts[0] != "data":
+if (
+    len(sys.argv) != 3
+    or Path(sys.argv[1]).parts[0] != "data"
+    or Path(sys.argv[2]).parts[0] != "data"
+):
     raise SystemExit("usage: e2e_upload_run.py data/<file>.db data/<originals-dir>")
-DB, ORIGINALS = sys.argv[1], str(Path(sys.argv[2]).resolve())  # the upload service wants an absolute directory
+DB, ORIGINALS = (
+    sys.argv[1],
+    str(Path(sys.argv[2]).resolve()),
+)  # the upload service wants an absolute directory
 for leftover in (Path(DB), Path(DB + "-wal"), Path(DB + "-shm")):
     leftover.unlink(missing_ok=True)
 Path(ORIGINALS).mkdir(parents=True, exist_ok=True)
@@ -57,7 +64,9 @@ def _capture(credentials, **kwargs):  # type: ignore[no-untyped-def]
     return _original(credentials, **kwargs)
 
 
-api_app._announce_dev_credentials = _capture  # the password of the throw-away dev officer, never printed here
+api_app._announce_dev_credentials = (
+    _capture  # the password of the throw-away dev officer, never printed here
+)
 
 clock = SystemClock()
 conn = db.connect_and_migrate(DB)
@@ -87,12 +96,27 @@ BANK_SLOT = {
     "bank_ifsc": "SYNT0000001",
 }
 FILES = [
-    ("BANK_STATEMENT", "bank statement (with its slot)", render_bank_statement(bundle.bank_statements[0]).pdf, BANK_SLOT),
+    (
+        "BANK_STATEMENT",
+        "bank statement (with its slot)",
+        render_bank_statement(bundle.bank_statements[0]).pdf,
+        BANK_SLOT,
+    ),
     ("KYC", "KYC record", render_kyc_pack(bundle.kyc_packs[0]).pdf, None),
     ("UDYAM", "Udyam certificate", render_udyam(bundle.udyam_records[0]).pdf, None),
     ("BUREAU_REPORT", "bureau report", render_bureau_report(bundle.bureau_reports[0]).pdf, None),
-    ("FINANCIAL_STATEMENTS", "financial statements", render_financial_statements(bundle.financial_statements[0]).pdf, None),
-    ("LOAN_APPLICATION", "loan application", render_loan_application(bundle.loan_applications[0]).pdf, None),
+    (
+        "FINANCIAL_STATEMENTS",
+        "financial statements",
+        render_financial_statements(bundle.financial_statements[0]).pdf,
+        None,
+    ),
+    (
+        "LOAN_APPLICATION",
+        "loan application",
+        render_loan_application(bundle.loan_applications[0]).pdf,
+        None,
+    ),
 ]
 
 print(f"case {case_id}; uploads through the real router")
@@ -107,7 +131,9 @@ for slot, label, pdf, bank_slot in FILES:
         body["bank_slot"] = bank_slot
     created = client.post("/api/v1/uploads", json=body, headers=headers)
     if created.status_code != 201:
-        print(f"  {label}: create refused {created.status_code} {created.json().get('error', {}).get('code')}")
+        print(
+            f"  {label}: create refused {created.status_code} {created.json().get('error', {}).get('code')}"
+        )
         continue
     session = created.json()
     size = session["chunk_size_bytes"]
@@ -124,15 +150,24 @@ for slot, label, pdf, bank_slot in FILES:
     print(f"  {label}: finalise {done.status_code}{' ' + code if code else ''}")
 
 print("documents stored:")
-for row in conn.execute("SELECT doc_type, page_count FROM documents WHERE case_id = ? ORDER BY doc_type", (case_id,)):
+for row in conn.execute(
+    "SELECT doc_type, page_count FROM documents WHERE case_id = ? ORDER BY doc_type", (case_id,)
+):
     print("  " + " | ".join(str(v) for v in tuple(row)))
-print("officer-stated bank slots:", conn.execute("SELECT count(*) FROM document_slots WHERE case_id = ?", (case_id,)).fetchone()[0])
+print(
+    "officer-stated bank slots:",
+    conn.execute("SELECT count(*) FROM document_slots WHERE case_id = ?", (case_id,)).fetchone()[0],
+)
 
 lifecycle.start_run(conn, clock, case_id, request_id="req-e2e-run-1")
 ingest = ingestion_wiring.ingest_port_from_env(conn, clock, {"SAAKSHYA_ORIGINALS_DIR": ORIGINALS})
-ran = main.serve(conn, clock, main.prepare(), until_idle=True, worker_id="worker-e2e-run", ingest=ingest)
+ran = main.serve(
+    conn, clock, main.prepare(), until_idle=True, worker_id="worker-e2e-run", ingest=ingest
+)
 status = lifecycle.get_status(conn, case_id)
-print(f"the real worker ran {ran} job(s); case status: {status.status.value if status else 'missing'}")
+print(
+    f"the real worker ran {ran} job(s); case status: {status.status.value if status else 'missing'}"
+)
 print("what the worker made of each document (type, status, code, classified by, confidence):")
 for row in conn.execute(
     "SELECT d.doc_type, p.parse_status, p.error_code, json_extract(p.payload_json, '$.classified_by'), "
@@ -143,12 +178,15 @@ for row in conn.execute(
     print("  " + " | ".join(str(v) for v in tuple(row)))
 print("parsed documents written (type, count):")
 for row in conn.execute(
-    "SELECT doc_type, count(*) FROM parsed_docs WHERE case_id = ? GROUP BY doc_type ORDER BY doc_type", (case_id,)
+    "SELECT doc_type, count(*) FROM parsed_docs WHERE case_id = ? GROUP BY doc_type ORDER BY doc_type",
+    (case_id,),
 ):
     print("  " + " | ".join(str(v) for v in tuple(row)))
 run_no = (status.current_run_no or 0) if status else 0
 grade = risk_assessments.get_risk_assessment(conn, case_id, run_no)
 print(f"risk assessment: {f'grade {grade.grade}, {grade.score_points}/100' if grade else 'none'}")
-open_codes = sorted(o.code for o in objections.list_objections(conn, case_id, run_no) if o.status == "OPEN")
+open_codes = sorted(
+    o.code for o in objections.list_objections(conn, case_id, run_no) if o.status == "OPEN"
+)
 print(f"open objections: {open_codes if open_codes else 'none'}")
 conn.close()
