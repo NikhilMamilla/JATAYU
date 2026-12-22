@@ -10,6 +10,17 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import {
+  ACCOUNT_TYPE_LABELS,
+  BANK_ACCOUNT_TYPES,
+  BANK_ROLES,
+  type BankSlotValues,
+  EMPTY_BANK_SLOT,
+  ROLE_LABELS,
+  slotIsComplete,
+  slotProblems,
+  toBankSlot,
+} from "../upload/bankSlot";
+import {
   MAX_PASSWORD_ATTEMPTS,
   StubUploadClient,
   UPLOAD_BACKEND,
@@ -34,11 +45,13 @@ const SLOTS = Object.keys(SLOT_LABELS) as Exclude<DocType, "UNKNOWN">[];
 export const STUB_NOTE =
   "STUB: this screen uses an in-browser stand-in for the upload service. Nothing is stored or sent to the server, and " +
   "a password-protected file cannot be opened.";
-/** What an upload does and does not do today. The worker refuses every uploaded document: a bank statement with E-ING-010
- * (nobody recorded whose account it is, R-HK-13) and every other type with E-ING-004 (no parser wired). Change this text
- * when that changes. */
+/** What an upload does today (#374, PR-B). The worker reads a Udyam certificate, a KYC record and a credit bureau report,
+ * and a bank statement when whose account it is has been stated here (R-HK-13). Every other type is stored and refused
+ * with E-ING-004 (no parser wired). Change this text when that changes. */
 export const API_NOTE =
-  "The file is checked and stored with this case. The analysis cannot read uploaded documents yet.";
+  "The file is checked and stored with this case. Udyam certificates, KYC records and credit bureau reports are read by " +
+  "the analysis. A bank statement is read when you state its account details here. Other documents are stored but not " +
+  "read yet.";
 export const ANALYST_NOTE = "Only officers and admins can upload documents. You can view this case.";
 
 export type UploadState =
@@ -87,14 +100,18 @@ export function UploadPage({ uploadClient }: { uploadClient?: UploadClient }) {
 export function UploadForm({ caseId, client }: { caseId: string; client: UploadClient }) {
   const [slot, setSlot] = useState<Exclude<DocType, "UNKNOWN">>("BANK_STATEMENT");
   const [file, setFile] = useState<File | null>(null);
+  const [bank, setBank] = useState<BankSlotValues>(EMPTY_BANK_SLOT); // held in this form only: never in a URL, storage or log
   const [state, setState] = useState<UploadState>({ kind: "idle" });
   const busy = state.kind === "busy";
+  const isBank = slot === "BANK_STATEMENT";
+  const slotMissing = isBank && !slotIsComplete(bank);
+  const slotRefused = state.kind === "error" && state.error.code === "E-API-002" && isBank;
 
   async function start() {
     if (!file) return;
     setState({ kind: "busy", step: "Checking the file…", progress: null });
     try {
-      const outcome = await runUpload(client, { caseId, slot, file }, (progress) =>
+      const outcome = await runUpload(client, { caseId, slot, file, bankSlot: isBank ? toBankSlot(bank) : undefined }, (progress) =>
         setState({ kind: "busy", step: "Sending…", progress }),
       );
       setState(
@@ -109,6 +126,7 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
 
   function reset() {
     setFile(null);
+    setBank(EMPTY_BANK_SLOT);
     setState({ kind: "idle" });
   }
 
@@ -144,6 +162,17 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
           ))}
         </select>
       </p>
+      {isBank && (
+        <BankSlotFields
+          values={bank}
+          onChange={(values) => {
+            setBank(values);
+            if (state.kind === "error") setState({ kind: "idle" });
+          }}
+          disabled={busy}
+          refused={slotRefused}
+        />
+      )}
       <p>
         <label htmlFor="file">PDF file</label>{" "}
         <input
@@ -157,7 +186,7 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
           }}
         />
       </p>
-      <button type="submit" disabled={busy || file === null}>
+      <button type="submit" disabled={busy || file === null || slotMissing}>
         Upload
       </button>
       {state.kind === "busy" && (
@@ -165,13 +194,99 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
           {state.step} {progressText(state.progress)}
         </p>
       )}
-      {state.kind === "error" && (
+      {state.kind === "error" && !slotRefused && (
         <>
           <ErrorNotice error={state.error} />
           <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
         </>
       )}
     </form>
+  );
+}
+
+/** The four things the officer states about a bank statement (R-HK-13). Nothing is chosen at the start: a wrong default
+ * would silently decide whose account a statement is. */
+export function BankSlotFields({
+  values,
+  onChange,
+  disabled,
+  refused,
+}: {
+  values: BankSlotValues;
+  onChange: (values: BankSlotValues) => void;
+  disabled: boolean;
+  refused: boolean;
+}) {
+  const problems = slotProblems(values);
+  const set = (key: keyof BankSlotValues, value: string) => onChange({ ...values, [key]: value });
+  // a field is called wrong only once something is typed in it; an empty one is explained by the disabled button
+  const invalid = (key: keyof BankSlotValues) => values[key] !== "" && problems[key] !== null;
+  const hint = (key: keyof BankSlotValues) => (invalid(key) ? problems[key] : null);
+  return (
+    <fieldset disabled={disabled}>
+      <legend>Account details</legend>
+      <p>
+        <label htmlFor="bank-role">Whose account</label>{" "}
+        <select id="bank-role" value={values.role} onChange={(e) => set("role", e.target.value)}>
+          <option value="">Choose…</option>
+          {BANK_ROLES.map((value) => (
+            <option key={value} value={value}>
+              {ROLE_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </p>
+      <p>
+        <label htmlFor="bank-account-type">Account type</label>{" "}
+        <select
+          id="bank-account-type"
+          value={values.account_type}
+          onChange={(e) => set("account_type", e.target.value)}
+        >
+          <option value="">Choose…</option>
+          {BANK_ACCOUNT_TYPES.map((value) => (
+            <option key={value} value={value}>
+              {ACCOUNT_TYPE_LABELS[value]}
+            </option>
+          ))}
+        </select>
+      </p>
+      <p>
+        <label htmlFor="bank-holder">Account holder</label>{" "}
+        <input
+          id="bank-holder"
+          type="text"
+          autoComplete="off"
+          value={values.holder}
+          aria-invalid={invalid("holder")}
+          aria-describedby="bank-holder-hint"
+          onChange={(e) => set("holder", e.target.value)}
+        />
+        <span id="bank-holder-hint" className="error">
+          {hint("holder")}
+        </span>
+      </p>
+      <p>
+        <label htmlFor="bank-ifsc">Bank IFSC</label>{" "}
+        <input
+          id="bank-ifsc"
+          type="text"
+          autoComplete="off"
+          value={values.bank_ifsc}
+          aria-invalid={invalid("bank_ifsc")}
+          aria-describedby="bank-ifsc-hint"
+          onChange={(e) => set("bank_ifsc", e.target.value.toUpperCase())}
+        />
+        <span id="bank-ifsc-hint" className="error">
+          {hint("bank_ifsc")}
+        </span>
+      </p>
+      {refused && (
+        <p className="error" role="alert">
+          The account details were not accepted. Check each field and press Upload again.
+        </p>
+      )}
+    </fieldset>
   );
 }
 

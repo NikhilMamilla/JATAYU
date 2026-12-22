@@ -5,6 +5,7 @@
 // - On E-AUTH-002/E-AUTH-004 (session gone) it calls onUnauthorized so the app signs out.
 // - Never retries anything automatically: a write is only repeated by the user, with the same idempotency key.
 import { ApiError } from "../errors";
+import type { BankSlot } from "../upload/bankSlot";
 import type {
   AuditListResponse,
   AuditVerifyResponse,
@@ -178,9 +179,21 @@ export class ApiClient {
 
   // Uploads (Hansika's router, W3-HK-02). The upload screen calls these through the UploadClient interface
   // (web/src/upload/uploadClient.ts).
-  createUpload(caseId: string, slot: DocType, expectedSizeBytes: number, expectedSha256: string): Promise<UploadSession> {
+  createUpload(
+    caseId: string,
+    slot: DocType,
+    expectedSizeBytes: number,
+    expectedSha256: string,
+    bankSlot?: BankSlot,
+  ): Promise<UploadSession> {
     return this.request("POST", "/api/v1/uploads", {
-      body: { case_id: caseId, slot, expected_size_bytes: expectedSizeBytes, expected_sha256: expectedSha256 },
+      body: {
+        case_id: caseId,
+        slot,
+        expected_size_bytes: expectedSizeBytes,
+        expected_sha256: expectedSha256,
+        ...(bankSlot === undefined ? {} : { bank_slot: bankSlot }), // not in the generated schema: the router reads it by hand
+      },
     });
   }
 

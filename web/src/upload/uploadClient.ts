@@ -10,9 +10,17 @@
 // Nothing here logs, stores or shows a password, file bytes or a file name.
 import type { DocType, DocumentView, FinalisedView, UploadChunkAck, UploadSession } from "../api/types";
 import { ApiError } from "../errors";
+import type { BankSlot } from "./bankSlot";
 
 export interface UploadClient {
-  createUpload(caseId: string, slot: DocType, expectedSizeBytes: number, expectedSha256: string): Promise<UploadSession>;
+  /** `bankSlot` is for a bank statement only: whose account, its type, its holder and bank IFSC. */
+  createUpload(
+    caseId: string,
+    slot: DocType,
+    expectedSizeBytes: number,
+    expectedSha256: string,
+    bankSlot?: BankSlot,
+  ): Promise<UploadSession>;
   putChunk(sessionId: string, index: number, bytes: ArrayBuffer, chunkSha256: string): Promise<UploadChunkAck>;
   finaliseUpload(sessionId: string): Promise<FinalisedView>;
   submitPassword(sessionId: string, password: string): Promise<FinalisedView>;
@@ -46,12 +54,16 @@ export interface UploadProgress {
  * ApiError. Nothing is retried automatically: the officer starts again. */
 export async function runUpload(
   client: UploadClient,
-  request: { caseId: string; slot: DocType; file: Blob },
+  request: { caseId: string; slot: DocType; file: Blob; bankSlot?: BankSlot },
   onProgress: (progress: UploadProgress) => void = () => {},
 ): Promise<UploadOutcome> {
   if (request.file.size === 0) throw new ApiError("E-UPL-007", 422, false, null);
   const bytes = await request.file.arrayBuffer();
-  const session = await client.createUpload(request.caseId, request.slot, bytes.byteLength, await sha256Hex(bytes));
+  const hash = await sha256Hex(bytes);
+  const session =
+    request.bankSlot === undefined
+      ? await client.createUpload(request.caseId, request.slot, bytes.byteLength, hash)
+      : await client.createUpload(request.caseId, request.slot, bytes.byteLength, hash, request.bankSlot);
   const received = new Set(session.chunks_received ?? []);
   onProgress({ sent: received.size, total: session.chunk_count });
   for (let index = 0; index < session.chunk_count; index += 1) {
