@@ -375,7 +375,7 @@ Built in Nikhil's own session, merged with check SUCCESS on the exact head, into
 
 WORKING (merged, and run): the six uploaded types above, in the synthetic layouts. End-to-end run on synthetic scenario A through the real router, store, upload service and worker: all six PARSED, case AWAITING_APPROVAL, grade INCONCLUSIVE, open objections; not an approvable case, not tuned (`docs/demo/w3-e2e-upload/run_log.txt`).
 
-PLANNED: GST-3B on upload (no interim GSTIN hash), the KYC subject slot, real accounts and application layouts (hardening 55), the scan false positives on clean uploaded documents (hardening 53), two applications in one case (hardening 54), the application of R-HK-09 (encrypted files), hardening 47.
+PLANNED: GST-3B on upload (no interim GSTIN hash), the KYC subject slot, real accounts and application layouts (hardening 55), the scan false positives on clean uploaded documents (hardening 53), two applications in one case (hardening 54), R-HK-09 (an encrypted file is unlocked but not parsed), hardening 47.
 
 Decision 90 and hardening rows 53 to 55 recorded.
 
