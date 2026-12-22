@@ -2,7 +2,7 @@
 
 Owner: Hansika. Written for Nikhil's ruling, Thu 17 Dec 2026.
 
-**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: the slot, the INTERIM hash, migration 0007 and the `E-ING-012` account conflict rule are merged (#270) and WORKING in tests; the live path is IN_REVIEW, not merged: PR-B adds the optional `bank_slot` to the create-upload request, saves it in `document_slots`, makes the live worker read it, and refuses a statement whose period overlaps one in the same slot with `E-ING-012` (decision 61). Until PR-B merges the live worker has no slot source and a bank statement fails closed (`E-ING-010`). The holder is the label the officer types, upper-cased as every holder key is; it is not looked up from the case applicant. The API field names and the dropdowns are Rishith's, from Mon 21 Dec, after PR-B.
+**Decided Tue 15 Dec 2026: Option A, INTERIM hash with four conditions.** Status: the slot, the INTERIM hash, migration 0007 and the `E-ING-012` account conflict rule are merged (#270) and WORKING in tests; the live path is WORKING and merged (PR-B, #362, Tue 22 Dec): PR-B added the optional `bank_slot` to the create-upload request, saves it in `document_slots`, makes the live worker read it, and refuses a statement whose period overlaps one in the same slot with `E-ING-012` (decision 61). A bank statement uploaded without a slot still fails closed (`E-ING-010`). The holder is the label the officer types, upper-cased as every holder key is; it is not looked up from the case applicant. The API field names (`bank_slot`: role, account_type, holder, bank_ifsc) are in the PR-B text; the dropdowns are Rishith's, PLANNED.
 
 ## The gap
 
