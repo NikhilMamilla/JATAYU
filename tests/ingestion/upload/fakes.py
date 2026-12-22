@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
@@ -125,3 +126,9 @@ def failing_runner(*_args, **_kwargs):  # type: ignore[no-untyped-def]
     from saakshya.ingestion.child.parent import ChildOutcome
 
     return ChildOutcome(result=None, error_code="E-ING-003", detail="the parser stopped abnormally")
+
+
+def doc_id_of(case_id: str, digest: str) -> str:
+    """The id the upload service gives a file in a case (hardening 46): the case is part of it, so the same
+    bytes in two cases are two documents."""
+    return "DOC-" + hashlib.sha256(f"{case_id}:{digest}".encode()).hexdigest()[:12].upper()

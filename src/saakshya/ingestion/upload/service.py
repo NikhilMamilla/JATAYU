@@ -350,7 +350,7 @@ class UploadService:
         self._originals.put_original(session.case_id, data)
         document = same or self._directory.register(
             Document(
-                doc_id=f"DOC-{digest[:12].upper()}",
+                doc_id=_doc_id(session.case_id, digest),
                 case_id=session.case_id,
                 sha256=digest,
                 doc_type=session.slot,
@@ -399,6 +399,12 @@ class UploadService:
         if stored.session.state == "EXPIRED":
             raise UploadError("E-UPL-001")
         return stored
+
+
+def _doc_id(case_id: str, digest: str) -> str:
+    """The document id covers the case (hardening 46): `documents.doc_id` is one global primary key, so an id built
+    from the file hash alone made the same file in a second case collide with the first case's row."""
+    return "DOC-" + hashlib.sha256(f"{case_id}:{digest}".encode()).hexdigest()[:12].upper()
 
 
 def _chunk_length(session: UploadSession, index: int) -> int:
