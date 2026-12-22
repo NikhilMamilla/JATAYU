@@ -365,3 +365,20 @@ Blocked on others: none.
 Tooling used: WSL git worktrees, `gh`, Docker dev image `saakshya-dev:local`. No skills were invoked. The task-observer protocol was not run and no observation records were written.
 
 Not verified: #354's check result; a `make check` on the final integration tip.
+
+### Nikhil, Wed 23 Dec 2026, night (slot dropdowns, financials, application, end-to-end run)
+Built in Nikhil's own session, merged with check SUCCESS on the exact head, into `integration`:
+- #379: bank slot dropdowns on the upload screen (T-UI-64 to T-UI-71), the stale upload note fixed (hardening 51), browser scripts updated. Web: typecheck clean, 160 tests passed. `bank_slot` is not in the generated schema, so the values are written by hand in `web/src/upload/bankSlot.ts`.
+- #380: uploaded financial statements are parsed (T-FIN-01 to T-FIN-09).
+- #381: the uploaded loan application is parsed (T-APW-01 to T-APW-09).
+- Earlier tonight: #374, #370, #377, #378 merged; `c4f942d` promoted to `main` (decision 89).
+
+WORKING (merged, and run): the six uploaded types above, in the synthetic layouts. End-to-end run on synthetic scenario A through the real router, store, upload service and worker: all six PARSED, case AWAITING_APPROVAL, grade INCONCLUSIVE, open objections; not an approvable case, not tuned (`docs/demo/w3-e2e-upload/run_log.txt`).
+
+PLANNED: GST-3B on upload (no interim GSTIN hash), the KYC subject slot, real accounts and application layouts (hardening 55), the scan false positives on clean uploaded documents (hardening 53), two applications in one case (hardening 54), the application of R-HK-09 (encrypted files), hardening 47.
+
+Decision 90 and hardening rows 53 to 55 recorded.
+
+Not verified here: the browser demo check, `checktip.sh` and the chaos suite on the final tip (see the final report).
+
+Tooling used: WSL git worktrees, `gh`, the Docker dev and web images. The task-observer protocol ran at session start; no observation records were written.

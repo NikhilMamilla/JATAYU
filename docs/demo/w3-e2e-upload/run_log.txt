@@ -1,0 +1,31 @@
+case CASE-43162CED1F; uploads through the real router
+  bank statement (with its slot): finalise 200
+  KYC record: finalise 200
+  Udyam certificate: finalise 200
+  bureau report: finalise 200
+  financial statements: finalise 200
+  loan application: finalise 200
+documents stored:
+  BANK_STATEMENT | 1
+  BUREAU_REPORT | 1
+  FINANCIAL_STATEMENTS | 1
+  KYC | 1
+  LOAN_APPLICATION | 1
+  UDYAM | 1
+officer-stated bank slots: 1
+the real worker ran 1 job(s); case status: AWAITING_APPROVAL
+what the worker made of each document (type, status, code, classified by, confidence):
+  BANK_STATEMENT | PARSED | None | RULE | 100
+  BUREAU_REPORT | PARSED | None | RULE | 85
+  FINANCIAL_STATEMENTS | PARSED | None | RULE | 85
+  KYC | PARSED | None | RULE | 85
+  LOAN_APPLICATION | PARSED | None | RULE | 85
+  UDYAM | PARSED | None | RULE | 100
+parsed documents written (type, count):
+  BUREAU_REPORT | 1
+  FINANCIAL_STATEMENTS | 1
+  KYC | 1
+  LOAN_APPLICATION | 1
+  UDYAM | 1
+risk assessment: grade INCONCLUSIVE, 92/100
+open objections: ['CHK_AGENT_INCONCLUSIVE', 'CHK_BINDING_NOT_REQUESTED', 'CHK_GST_MISSING', 'CHK_POLICY_HARD', 'CHK_POLICY_HARD', 'CHK_POLICY_HARD', 'CHK_POLICY_HARD', 'CHK_SCAN_SIGNAL', 'CHK_SCAN_SIGNAL', 'CHK_SCAN_SIGNAL', 'CHK_SCAN_SIGNAL']

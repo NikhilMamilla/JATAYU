@@ -112,17 +112,10 @@ PLANNED. This section shows how the screen treats such an objection, not that th
   form. They read only our "Label : value" field sheets with our labels, so a real layout is expected to be refused, not
   read. They are not wired into the worker: nothing in the orchestrator calls them, so no case in the demo uses them.
   Status: parsers WORKING on our synthetic layouts only (tests); in the worker, PLANNED.
-- **Upload (updated Tue 22 Dec night, after #374): WORKING up to "stored" for every type; the real worker parses an uploaded Udyam certificate, KYC record or bureau report; the rest is refused.** With the
-  API in store mode and `SAAKSHYA_ORIGINALS_DIR` set (SETUP section 7b), the upload screen sends the file to the API, which
-  checks it, stores it and registers the document. The real worker then classifies each file from its visible text. What the
-  demo machine check showed on `integration` `d1cb4b6` (run by Nikhil's Claude Code on Tue 22 Dec 2026, not by Rishith;
-  all four parts PASS): the Udyam certificate was PARSED; the bank statement failed with E-ING-010 (the officer has not
-  stated whose account it is: the slot dropdowns are PLANNED); the financial statement failed with E-ING-004 (no parser
-  wired yet, PLANNED); the password-protected KYC stayed at NEEDS_PASSWORD (an encrypted file can be unlocked but not parsed,
-  R-HK-09, a known limit); and the case stopped at "Needs documents". GST-3B and the application form are also refused
-  (E-ING-004). Browser run and store contents: `docs/demo/w3-upload-api/`.
+- **Upload (updated Wed 23 Dec, after #379, #380 and #381): WORKING for Udyam, KYC, bureau, financial statements, application and a bank statement that has its account details; GST-3B, ITR and GSTR-1 are refused.** With the API in store mode and `SAAKSHYA_ORIGINALS_DIR` set (SETUP section 7b), the upload screen sends the file to the API, which
+  checks it, stores it and registers the document; for a bank statement the officer first states whose account it is, its type, the holder and the bank IFSC. The real worker then classifies each file from its visible text and parses it. What Nikhil's Claude Code ran on Wed 23 Dec 2026 (not Rishith): synthetic scenario A, six files uploaded through the real router into a real store, then the real worker (`docs/demo/w3-e2e-upload/run_log.txt`). All six were classified by rule and PARSED, and the case reached AWAITING_APPROVAL with grade INCONCLUSIVE and open objections (policy hard rules, scan signals, `CHK_GST_MISSING`). It is not an approvable case and nothing was tuned to make it one. The browser demo check on `d1cb4b6` (Tue 22 Dec night) is an earlier check: it predates the slot dropdowns, financials and the application; its result on the final tip is in the final report.
   On the DEV ONLY demo stack (section 7 of SETUP) there is no upload service: an upload ends with "Code E-SYS-002".
-  **Say only what was checked: an uploaded Udyam certificate is parsed. Never say that an uploaded bank statement, financial statement or KYC record was analysed, and never say that an upload produced an approvable case.**
+  **Say only what was checked: six synthetic documents of scenario A were parsed from uploads. Never say that an uploaded file of a real layout was analysed (hardening 55), never say that an upload produced an approvable case, and a password-protected file is still not parsed (R-HK-09).**
   Row A.5 stays: the real agents run on seeded documents.
 - **Decisions with no loan proposal.** Ruled on Tue 15 Dec: on a case with no proposal, REJECT and SEND_BACK are refused
   like APPROVE (409 E-DEC-001), kept for Week 3. Since step 8, A, B and C have a proposal (rows 7.4 to 7.5b), so on
