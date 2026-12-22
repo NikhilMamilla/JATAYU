@@ -40,6 +40,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import date
 from typing import Any, Literal, Protocol
 
 from saakshya.contracts import ERROR_CATALOGUE
@@ -193,6 +194,19 @@ def _issues_for(
     return tuple(issues)
 
 
+@dataclass
+class _Account:
+    """What the first document of an account hash was: its holder key and account type, and the periods read."""
+
+    fingerprint: tuple[str, str]
+    periods: list[tuple[date, date]]
+
+
+def _overlap(left: tuple[date, date], right: tuple[date, date]) -> bool:
+    """Whether two inclusive periods share at least one day."""
+    return left[0] <= right[1] and right[0] <= left[1]
+
+
 class IngestionService:
     """Implements `IngestionPort`. Construct it with ports and callables; it holds no state."""
 
@@ -219,9 +233,7 @@ class IngestionService:
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
         signals: list[ScanSignal] = []
-        accounts: dict[
-            str, tuple[str, str]
-        ] = {}  # account hash -> (holder key, account type) of the first
+        accounts: dict[str, _Account] = {}  # account hash -> what the first document of it was
         for (
             document
         ) in documents:  # in document id order, so "the second" is the same one on every run
@@ -243,7 +255,7 @@ class IngestionService:
         document: Document,
         run_no: int,
         writer: IngestionWriter,
-        accounts: dict[str, tuple[str, str]],
+        accounts: dict[str, _Account],
     ) -> _Result:
         if document.doc_type is not DocType.BANK_STATEMENT:
             result = _failed(
@@ -280,13 +292,26 @@ class IngestionService:
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
             return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
-        # Accounts that share case, bank, holder, type and last four digits are one account to the hash. The same
-        # hash with another holder key or account type is a conflict. The first document (by id) stays; the second is refused and nothing is written for it.
+        # Accounts that share case, bank, holder, type and last four digits are one account to the hash (decision 61).
+        # The same hash with another holder key or account type is a conflict, and so is a second statement whose
+        # period overlaps one already read for that hash: the first document (by id) stays, the second is refused and
+        # nothing is written for it. Two periods that only follow each other (the next starts the day after) are fine.
         fingerprint = (context.account_holder_key, context.account_type)
         known = accounts.get(context.account_no_hash)
-        if known is not None and known != fingerprint:
+        if known is not None and known.fingerprint != fingerprint:
             return finish(_failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE))
         statement = report.parse.statement
+        period = (
+            (statement.period_start, statement.period_end)
+            if statement.period_start is not None and statement.period_end is not None
+            else None
+        )
+        if (
+            known is not None
+            and period is not None
+            and any(_overlap(period, p) for p in known.periods)
+        ):
+            return finish(_failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE))
         conversion = to_bank_statement(
             statement,
             StatementIdentity(
@@ -307,9 +332,9 @@ class IngestionService:
         issues = _issues_for(document, statement, conversion)
         status: ParseStatus = "PARTIAL" if statement.issues else "PARSED"
         profile = _profile(document, run_no, status, pages=statement.page_count)
-        accounts.setdefault(
-            context.account_no_hash, fingerprint
-        )  # only a document that was read claims a hash
+        claimed = accounts.setdefault(context.account_no_hash, _Account(fingerprint, []))
+        if period is not None:  # only a document that was read claims a hash and a period
+            claimed.periods.append(period)
         writer.write_evidence(conversion.evidence)  # rows first ...
         writer.write_bank_statement(conversion.statement)
         return finish(

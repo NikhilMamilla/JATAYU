@@ -26,6 +26,7 @@ from saakshya.api.errors import ApiError, error_responses
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import DocType
 from saakshya.contracts.ports import UploadChunkAck, UploadSession
+from saakshya.ingestion.slots import BankSlot
 from saakshya.ingestion.upload.errors import UploadError
 from saakshya.ingestion.upload.service import Finalised, UploadService
 
@@ -39,6 +40,18 @@ ChunkHashHeader = Annotated[str, Header(alias="X-Chunk-SHA256")]
 _ERRORS = error_responses(401, 403, 404, 409, 413, 422, 429, 503)
 
 
+class BankSlotBody(BaseModel):
+    """What the officer states about a bank statement. The values are checked by `BankSlot.parse` (the contract's
+    role and account-type values, a bank IFSC, a holder of 1 to 100 printable ASCII characters)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    role: str = Field(max_length=32)
+    account_type: str = Field(max_length=32)
+    holder: str = Field(max_length=100)
+    bank_ifsc: str = Field(max_length=11)
+
+
 class CreateUploadRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -46,6 +59,8 @@ class CreateUploadRequest(BaseModel):
     slot: DocType
     expected_size_bytes: int = Field(ge=1, strict=True)
     expected_sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    bank_slot: BankSlotBody | None = None
+    """Only for a `BANK_STATEMENT` slot: the holder's role, the account type, the holder and the bank's IFSC."""
 
 
 class PasswordRequest(BaseModel):
@@ -113,6 +128,19 @@ async def _json_body[T: BaseModel](request: Request, model: type[T]) -> T:
 )
 async def create_upload(request: Request, user: DeciderDep, service: ServiceDep) -> UploadSession:
     body = await _json_body(request, CreateUploadRequest)
+    bank_slot: BankSlot | None = None
+    if body.bank_slot is not None:
+        try:
+            if body.slot is not DocType.BANK_STATEMENT:
+                raise ValueError("a bank slot belongs to a bank statement")
+            bank_slot = BankSlot.parse(
+                role=body.bank_slot.role,
+                account_type=body.bank_slot.account_type,
+                holder=body.bank_slot.holder,
+                bank_ifsc=body.bank_slot.bank_ifsc,
+            )
+        except ValueError:
+            raise ApiError("E-API-002", {"fields": "body.bank_slot"}) from None
     session: UploadSession = await _call(
         service.create_session,
         case_id=body.case_id,
@@ -120,6 +148,7 @@ async def create_upload(request: Request, user: DeciderDep, service: ServiceDep)
         expected_size_bytes=body.expected_size_bytes,
         expected_sha256=body.expected_sha256,
         actor_user_id=user.user_id,
+        bank_slot=bank_slot,
     )
     return session
 

@@ -27,6 +27,7 @@ from saakshya.contracts.ids import CaseId
 from saakshya.contracts.ports import Clock, IngestionPort, IngestionReport, OriginalFileStore
 from saakshya.ingestion.child.parent import run_in_child
 from saakshya.ingestion.service import IngestionService, StatementContext, StatementContextProvider
+from saakshya.ingestion.slots import BankSlot, SlotStatementContexts
 from saakshya.ingestion.upload.ports import StoredSession
 from saakshya.ingestion.upload.service import (
     DEFAULT_CHUNK_BYTES,
@@ -39,7 +40,7 @@ from saakshya.store import audit_chain, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.ingestion_writer import StoreIngestionWriters
 from saakshya.store.original_files import from_environment as originals_from_environment
-from saakshya.store.repos import cases, documents, upload_sessions
+from saakshya.store.repos import cases, document_slots, documents, upload_sessions
 
 
 class ThreadConnections:
@@ -75,6 +76,7 @@ class StoreSessionStore:
             chunk_sha256=dict(row.chunk_sha256),
             doc_id=row.doc_id,
             wrong_passwords=row.wrong_passwords,
+            bank_slot=_slot_from_mapping(row.bank_slot),
         )
 
     def save(self, stored: StoredSession) -> None:
@@ -88,6 +90,7 @@ class StoreSessionStore:
                 doc_id=stored.doc_id,
                 wrong_passwords=stored.wrong_passwords,
                 at=self._clock.now(),
+                bank_slot=_slot_to_mapping(stored.bank_slot),
             )
 
     def put_chunk(self, session_id: str, index: int, data: bytes) -> None:
@@ -104,6 +107,69 @@ class StoreSessionStore:
         conn = self._connections()
         with db.transaction(conn):
             upload_sessions.drop_chunks(conn, session_id)
+
+
+def _slot_to_mapping(slot: BankSlot | None) -> dict[str, str] | None:
+    if slot is None:
+        return None
+    return {
+        "role": slot.role,
+        "account_type": slot.account_type,
+        "holder_key": slot.holder_key,
+        "bank_ifsc": slot.bank_ifsc,
+    }
+
+
+def _slot_from_mapping(data: Mapping[str, str] | None) -> BankSlot | None:
+    if data is None:
+        return None
+    return BankSlot.parse(
+        role=data["role"],
+        account_type=data["account_type"],
+        holder=data["holder_key"],
+        bank_ifsc=data["bank_ifsc"],
+    )
+
+
+class StoreSlotRecorder:
+    """`SlotRecorder` over `document_slots`. First write wins (the repo's `ON CONFLICT DO NOTHING`)."""
+
+    def __init__(self, connections: ThreadConnections, clock: Clock) -> None:
+        self._connections = connections
+        self._clock = clock
+
+    def record(self, document: Document, slot: BankSlot) -> None:
+        conn = self._connections()
+        with db.transaction(conn):
+            document_slots.insert_slot(
+                conn,
+                document_slots.SlotRow(
+                    doc_id=document.doc_id,
+                    case_id=document.case_id,
+                    role=slot.role,
+                    account_type=slot.account_type,
+                    holder_key=slot.holder_key,
+                    bank_ifsc=slot.bank_ifsc,
+                ),
+                at=self._clock.now(),
+            )
+
+
+def slot_lookup(conn: sqlite3.Connection) -> Callable[[str], BankSlot | None]:
+    """The officer's slot for a document id, read from `document_slots`, or None if none was stated."""
+
+    def lookup(doc_id: str) -> BankSlot | None:
+        row = document_slots.get_slot(conn, doc_id)
+        if row is None:
+            return None
+        return BankSlot.parse(
+            role=row.role,
+            account_type=row.account_type,
+            holder=row.holder_key,
+            bank_ifsc=row.bank_ifsc,
+        )
+
+    return lookup
 
 
 class StoreDocumentDirectory:
@@ -183,6 +249,7 @@ def build_upload_service(
         runner=runner,
         chunk_bytes=chunk_bytes,
         session_ttl_h=session_ttl_h,
+        slots=StoreSlotRecorder(connections, clock),
     )
 
 
@@ -222,10 +289,10 @@ never share a case."""
 class NoStatementContexts:
     """Says nobody knows who holds an account, so every bank statement fails closed with `E-ING-010`.
 
-    This is what the live worker uses today. WORKING as a fail-closed default, and also the reason a real bank
-    statement cannot be ingested live yet: the source of holder, role and account type is the officer's upload
-    slot (R-HK-06 a, PLANNED). `ingestion.statement_context.StatementContextTable` is for fixtures and tests
-    only and must never be wired here (the account it keys on is read from the uploaded document)."""
+    Not the live default any more: `ingest_port_from_env` reads the officer's slot from `document_slots`
+    (`SlotStatementContexts`). Kept for tests and for a caller that wants everything to fail closed.
+    `ingestion.statement_context.StatementContextTable` is for fixtures and tests only and must never be wired
+    here (the account it keys on is read from the uploaded document)."""
 
     def context_for(
         self, document: Document, account_masked: str | None = None
@@ -283,6 +350,9 @@ def ingest_port_from_env(
     except ValueError:
         return None
     service = build_ingestion_service(
-        conn, clock, originals, contexts if contexts is not None else NoStatementContexts()
+        conn,
+        clock,
+        originals,
+        contexts if contexts is not None else SlotStatementContexts(slot_lookup(conn)),
     )
     return SeededCaseSkippingPort(service, conn)

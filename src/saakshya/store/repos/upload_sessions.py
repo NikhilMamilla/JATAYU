@@ -17,6 +17,7 @@ import sqlite3
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import Any
 
 from saakshya.contracts.ports import UploadSession
 
@@ -30,6 +31,8 @@ class SessionRow:
     chunk_sha256: Mapping[int, str] = field(default_factory=dict)
     doc_id: str | None = None
     wrong_passwords: int = 0
+    bank_slot: Mapping[str, str] | None = None
+    """The officer's slot as plain strings (role, account_type, holder_key, bank_ifsc), if one was stated."""
 
 
 def save(
@@ -41,15 +44,16 @@ def save(
     doc_id: str | None,
     wrong_passwords: int,
     at: datetime,
+    bank_slot: Mapping[str, str] | None = None,
 ) -> None:
     """Insert the session, or replace its mutable parts (state, expiry, document, attempts, chunk hashes)."""
-    payload = json.dumps(
-        {
-            "session": json.loads(session.model_dump_json()),
-            "chunk_sha256": {str(i): h for i, h in sorted(chunk_sha256.items())},
-        },
-        separators=(",", ":"),
-    )
+    body: dict[str, Any] = {
+        "session": json.loads(session.model_dump_json()),
+        "chunk_sha256": {str(i): h for i, h in sorted(chunk_sha256.items())},
+    }
+    if bank_slot is not None:  # no column and no migration: it lives in the session's JSON
+        body["bank_slot"] = dict(bank_slot)
+    payload = json.dumps(body, separators=(",", ":"))
     conn.execute(
         "INSERT INTO upload_sessions "
         "(session_id, case_id, actor_user_id, state, expires_at, doc_id, wrong_passwords, "
@@ -84,6 +88,7 @@ def load(conn: sqlite3.Connection, session_id: str) -> SessionRow | None:
         chunk_sha256={int(i): h for i, h in payload["chunk_sha256"].items()},
         doc_id=row["doc_id"],
         wrong_passwords=int(row["wrong_passwords"]),
+        bank_slot=payload.get("bank_slot"),
     )
 
 
