@@ -179,8 +179,10 @@ _RULES: Final[Mapping[DocType, _Rule]] = {
         supporting=(
             _phrase("schedule"),
             _phrase("revenue from operations"),
-            _phrase("auditor", "audit status"),
-            _phrase("notes to accounts", "profit after tax"),
+            _phrase(
+                "auditor", "audit status"
+            ),  # EXTENSION: "audit status" (the note has "auditor")
+            _phrase("notes to accounts", "profit after tax"),  # EXTENSION: "profit after tax"
         ),
     ),
     DocType.KYC: _Rule(
