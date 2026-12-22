@@ -305,7 +305,15 @@ class IngestionService:
             return self._ingest_family(
                 document, run_no, writer, data, family, classification, signals, scan_issues
             )
-        if decision.uncertain or decision.doc_type is not DocType.BANK_STATEMENT:
+        # A bank statement is the one type the officer's slot may carry past a low score: when the slot is
+        # BANK_STATEMENT and the classifier's best guess is BANK_STATEMENT too, the bank parser runs at any score
+        # (a real layout can score under 80, for example spike layout L2 at 70), and its own balance checks still
+        # decide. UNKNOWN, a different best guess, or any other slot fails closed.
+        bank_by_slot = (
+            document.doc_type is DocType.BANK_STATEMENT and found.best is DocType.BANK_STATEMENT
+        )
+        bank_accepted = not decision.uncertain and decision.doc_type is DocType.BANK_STATEMENT
+        if not (bank_by_slot or bank_accepted):
             refused = _failed(document, run_no, "FAILED", UNSUPPORTED_CODE, classification)
             return self._finish(
                 writer, _Result(refused.profile, (*refused.issues, *scan_issues), signals)

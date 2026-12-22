@@ -4,6 +4,8 @@ closed with E-ING-004 and nothing is parsed or written for it except its profile
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from synthetic.renderers.bank_statement import Variant, render_bank_statement
 from synthetic.renderers.gst_return import render_gst_return
@@ -81,3 +83,78 @@ def test_clw_07_the_overlap_refusal_still_applies_to_a_classified_statement() ->
     rig = Rig([bank("DOC-A-001", statement_pdf()), bank("DOC-A-002", statement_pdf())])
     results = [(p.doc_id, p.parse_status, p.error_code) for p in rig.run().documents]
     assert results == [("DOC-A-001", "PARSED", None), ("DOC-A-002", "FAILED", "E-ING-012")]
+
+
+def _l2_pdf(tmp_path: Path, seed: int = 0) -> bytes:
+    """A statement in spike S4's layout L2 (unruled, landscape, one Dr/Cr column): it parses, but the classifier
+    scores it under 80 as a bank statement."""
+    from tests.ingestion.parsers.test_bank_profiles import BASE, LAYOUTS, S4
+
+    path = tmp_path / "l2.pdf"
+    S4.render(path, BASE[seed], LAYOUTS["L2"])
+    return path.read_bytes()
+
+
+def test_clw_08_a_bank_statement_in_layout_l2_is_ingested_although_it_scores_under_80(
+    tmp_path: Path,
+) -> None:
+    from saakshya.ingestion.classify.rules import ACCEPT_SCORE, classify_text
+    from saakshya.ingestion.scan.visible_text import visible_pages
+
+    pdf = _l2_pdf(tmp_path)
+    found = classify_text(visible_pages(pdf, max_pages=20))
+    assert found.best is DocType.BANK_STATEMENT and found.confidence_pct < ACCEPT_SCORE
+    rig = Rig([bank("DOC-L2-001", pdf)])
+    (profile,) = rig.run().documents
+    assert (profile.parse_status, profile.error_code) == ("PARSED", None)
+    assert (
+        profile.classified_by == "RULE"
+        and profile.classifier_confidence_pct == found.confidence_pct
+    )
+    assert rig.store.statements  # the rows are written, so the parser's balance checks ran
+
+
+def test_clw_09_the_low_score_rule_is_only_for_a_bank_statement_in_the_bank_slot(
+    tmp_path: Path,
+) -> None:
+    """The same L2 file in any other slot fails closed: the officer must have said it is a bank statement."""
+    rig = Rig([("DOC-L2-001", _l2_pdf(tmp_path), DocType.UDYAM)])
+    (profile,) = rig.run().documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-004")
+    assert rig.store.statements == {}
+
+
+def test_clw_10_a_bank_guess_still_has_to_pass_the_parsers_balance_checks() -> None:
+    """A page that only carries the title is guessed as a bank statement at 40, goes to the parser and is refused."""
+    rig = Rig([bank("DOC-A-TITLE", make_pdf(pages=1, text="Statement of Account"))])
+    (profile,) = rig.run().documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-004")
+    assert profile.classifier_confidence_pct == 40
+    assert rig.store.statements == {} and rig.store.evidence == {}
+
+
+def test_clw_11_another_type_as_the_best_guess_in_the_bank_slot_is_refused_at_any_score() -> None:
+    from synthetic.renderers.udyam import render_udyam
+
+    rig = Rig([bank("DOC-A-UDY", render_udyam(BUNDLE.udyam_records[0]).pdf)])
+    (profile,) = rig.run().documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-004")
+    assert rig.store.statements == {} and rig.store.parsed == {}
+
+
+@pytest.mark.parametrize("guess", [DocType.UNKNOWN, DocType.KYC, DocType.GST_RETURN_3B])
+def test_clw_12_a_statement_the_parser_could_read_is_still_refused_if_the_guess_is_not_a_bank_statement(
+    monkeypatch: pytest.MonkeyPatch, guess: DocType
+) -> None:
+    """Pins the guess condition on a file the bank parser would accept: the classifier is made to guess `guess`."""
+    from saakshya.ingestion import service as service_module
+    from saakshya.ingestion.classify.rules import Classification
+
+    def fake(_pages: object) -> Classification:
+        return Classification(guess, None, 90, 90, {}, accepted=guess is not DocType.UNKNOWN)
+
+    monkeypatch.setattr(service_module, "classify_text", fake)
+    rig = Rig([bank("DOC-A-001", statement_pdf())])
+    (profile,) = rig.run().documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-004")
+    assert rig.store.statements == {}
