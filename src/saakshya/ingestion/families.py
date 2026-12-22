@@ -1,12 +1,12 @@
 """The document families the service can parse after it has classified them (W3-HK-03 wiring): KYC record, Udyam
-certificate, bureau report and financial statements. Each family is one child task (the parser), one strict result model the parent
+certificate, bureau report, financial statements and loan application. Each family is one child task (the parser), one strict result model the parent
 re-validates, and one converter that turns the report into the contract document plus its evidence rows.
 
 What the PDF does not say is supplied here from the case and the upload, never read from the document: the KYC
 `subject` is `UNKNOWN` (no officer slot exists for KYC yet, and an unknown subject is never treated as the
 applicant's). GST-3B is NOT here: its converter needs a keyed GSTIN hash that does not exist yet (the J2 gate), so a
-GST-3B document still fails closed. The application form is PLANNED. Financial statements need nothing from the case
-but its identity: the period, the audit status and every amount are read from the document.
+GST-3B document still fails closed. Financial statements and the loan application need nothing from the case but its
+identity: every value is read from the document.
 
 Owner: Hansika
 Layer: L2 (ingestion)
@@ -24,10 +24,12 @@ from pydantic import BaseModel
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import DocType
 from saakshya.contracts.evidence import Evidence
+from saakshya.ingestion.application_evidence import ApplicationIdentity, to_loan_application
 from saakshya.ingestion.bureau_evidence import BureauIdentity, to_bureau_report
 from saakshya.ingestion.child.results import FinancialsParseReport
 from saakshya.ingestion.financials_evidence import FinancialsIdentity, to_financial_statements
 from saakshya.ingestion.kyc_evidence import KycIdentity, to_kyc_pack
+from saakshya.ingestion.parsers.application.report import ApplicationParseReport
 from saakshya.ingestion.parsers.bureau.report import BureauParseReport
 from saakshya.ingestion.parsers.kyc.report import KycParseReport
 from saakshya.ingestion.parsers.udyam.report import UdyamParseReport
@@ -108,6 +110,29 @@ def _bureau(report: BureauParseReport, document: Document, run_no: int) -> Famil
     )
 
 
+def _application(report: ApplicationParseReport, document: Document, run_no: int) -> FamilyResult:
+    if report.application is None:
+        return _failure(report.failure_code)
+    done = to_loan_application(
+        report.application,
+        ApplicationIdentity(
+            case_id=document.case_id,
+            doc_id=document.doc_id,
+            doc_sha256=document.sha256,
+            run_no=run_no,
+        ),
+    )
+    if done.application is None:
+        return _failure(done.error_code)
+    return FamilyResult(
+        done.application,
+        done.evidence,
+        None,
+        report.application.page_count,
+        bool(report.application.issues),
+    )
+
+
 def _financials(report: FinancialsParseReport, document: Document, run_no: int) -> FamilyResult:
     if report.statements is None:
         return _failure(report.failure_code)
@@ -139,6 +164,9 @@ FAMILIES: Final[dict[DocType, Family]] = {
     DocType.KYC: Family(_TASKS + "parse_kyc_pdf", KycParseReport, _kyc),
     DocType.UDYAM: Family(_TASKS + "parse_udyam_pdf", UdyamParseReport, _udyam),
     DocType.BUREAU_REPORT: Family(_TASKS + "parse_bureau_pdf", BureauParseReport, _bureau),
+    DocType.LOAN_APPLICATION: Family(
+        _TASKS + "parse_application_pdf", ApplicationParseReport, _application
+    ),
     DocType.FINANCIAL_STATEMENTS: Family(
         _TASKS + "parse_financials_pdf", FinancialsParseReport, _financials
     ),
