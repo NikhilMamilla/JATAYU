@@ -13,11 +13,16 @@ import type {
   CaseStatus,
   DecisionRequestBody,
   DecisionView,
+  DocType,
   EvidenceView,
+  FinalisedView,
   HealthResponse,
   ObjectionView,
   ReviewPacket,
+  RunStarted,
   TokenResponse,
+  UploadChunkAck,
+  UploadSession,
   UserView,
 } from "./types";
 
@@ -31,11 +36,20 @@ export interface ClientOptions {
 }
 
 export const DEFAULT_TIMEOUT_MS = 30_000;
+/** Finalise and password: the server checks the file in a child process that may take up to 120 s
+ * (`IngestLimits.parse_timeout_s`), so the screen waits a little longer than that. */
+export const FILE_CHECK_TIMEOUT_MS = 130_000;
 
 interface RequestOptions {
   body?: unknown;
+  /** Raw bytes sent as they are (an upload chunk), instead of a JSON body. */
+  rawBody?: ArrayBuffer;
+  /** Extra request headers (the chunk hash). Never the token: that is set above. */
+  headers?: Record<string, string>;
   idempotencyKey?: string;
   query?: Record<string, string | number | undefined>;
+  /** For the few calls that may take longer than the client's normal limit. */
+  timeoutMs?: number;
 }
 
 const SESSION_GONE = new Set(["E-AUTH-002", "E-AUTH-004"]);
@@ -60,15 +74,20 @@ export class ApiClient {
     this.options = options;
   }
 
-  async request<T>(method: "GET" | "POST", path: string, options: RequestOptions = {}): Promise<T> {
+  async request<T>(method: "GET" | "POST" | "PUT", path: string, options: RequestOptions = {}): Promise<T> {
     if (!path.startsWith("/api/v1/")) {
       throw new Error("ApiClient only calls same-origin /api/v1/ paths");
     }
     const requestId = (this.options.newRequestId ?? (() => crypto.randomUUID()))();
-    const headers: Record<string, string> = { Accept: "application/json", "X-Request-ID": requestId };
+    const headers: Record<string, string> = {
+      ...options.headers,
+      Accept: "application/json",
+      "X-Request-ID": requestId,
+    };
     const token = this.options.getToken();
     if (token) headers.Authorization = `Bearer ${token}`;
     if (options.body !== undefined) headers["Content-Type"] = "application/json";
+    if (options.rawBody !== undefined) headers["Content-Type"] = "application/octet-stream";
     if (options.idempotencyKey) headers["Idempotency-Key"] = options.idempotencyKey;
 
     const params = new URLSearchParams();
@@ -83,14 +102,14 @@ export class ApiClient {
     const timer = setTimeout(() => {
       timedOut = true;
       controller.abort();
-    }, this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+    }, options.timeoutMs ?? this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
     let text: string;
     try {
       response = await (this.options.fetchImpl ?? fetch)(url, {
         method,
         headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+        body: options.rawBody ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
         credentials: "same-origin",
         cache: "no-store",
         signal: controller.signal,
@@ -157,9 +176,41 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
   }
 
+  // Uploads (Hansika's router, W3-HK-02). The upload screen calls these through the UploadClient interface
+  // (web/src/upload/uploadClient.ts).
+  createUpload(caseId: string, slot: DocType, expectedSizeBytes: number, expectedSha256: string): Promise<UploadSession> {
+    return this.request("POST", "/api/v1/uploads", {
+      body: { case_id: caseId, slot, expected_size_bytes: expectedSizeBytes, expected_sha256: expectedSha256 },
+    });
+  }
+
+  putChunk(sessionId: string, index: number, bytes: ArrayBuffer, chunkSha256: string): Promise<UploadChunkAck> {
+    const path = `/api/v1/uploads/${encodeURIComponent(sessionId)}/chunks/${index}`;
+    return this.request("PUT", path, { rawBody: bytes, headers: { "X-Chunk-SHA256": chunkSha256 } });
+  }
+
+  finaliseUpload(sessionId: string): Promise<FinalisedView> {
+    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/finalise`, {
+      timeoutMs: FILE_CHECK_TIMEOUT_MS,
+    });
+  }
+
+  /** The password goes in the JSON body only: never in the URL, a header, a log or the screen state after sending. */
+  submitPassword(sessionId: string, password: string): Promise<FinalisedView> {
+    return this.request("POST", `/api/v1/uploads/${encodeURIComponent(sessionId)}/password`, {
+      body: { password },
+      timeoutMs: FILE_CHECK_TIMEOUT_MS,
+    });
+  }
+
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
   getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
+  /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */
+  startRun(caseId: string, idempotencyKey: string): Promise<RunStarted> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/runs`, { idempotencyKey });
   }
 
   answerObjection(

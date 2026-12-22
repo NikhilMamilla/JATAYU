@@ -4,7 +4,9 @@ Two runs in a real browser: run 1 on Wed 9 Dec 2026, 09:00 UTC (`integration` `a
 UTC (`integration` `1c1989b`). Run 1 was not repeated on Thu 10 Dec, because the web app (`web/`) and the demo data
 (`dev_services.py`) have not changed since. Both used headless Chrome 158, driven over the DevTools protocol. The officer password was read from the API container at run time and appears in no file or
 screenshot (checked: no password text in either run log). The first acceptance run was on Mon 7 Dec; these screenshots replace
-it with the same file names.
+it with the same file names. **The five case C screenshots are from Mon 21 Dec 2026, 17:54 UTC**, after
+CASE-C001 got its DEV ONLY label (hardening item 40) and its memo stopped saying that hidden text "was found": the text is a
+hand-written example and no detection ran on it. The same script passed all three flows. The run log is from 9 Dec.
 
 ## Run 1: the decision screen on the DEV ONLY demo cases (this folder)
 Script `spikes/rishith/browser_run_w2_rs_03.ps1`; dev stack from `docs/setup/SETUP.md` section 7 with demo data, API freshly
@@ -24,6 +26,8 @@ cases from the real pipeline. Every check is in `run_log.txt`: `RESULT: all thre
 | C | `C5-approved.png` | Approve with a reason, then decision recorded |
 
 ## Run 2: cases the REAL worker completed (`real-worker/`)
+**Out of date since Structuring was wired (step 8). The current run is `docs/demo/w3-real-worker/` (Mon 21 Dec).**
+
 Script `spikes/rishith/browser_run_w2_real_worker.ps1`. A, B and C were seeded as labelled test input into a fresh store file
 (the upload service is merged but not wired), run by `saakshya.orchestrator.main` (`prepare` then `serve`: 4 jobs; A, B and C
 AWAITING_APPROVAL, N NEEDS_DOCS), and served by the API with `SAAKSHYA_SERVICES=store`. CASE-RW-N is scenario A seeded without
@@ -43,3 +47,7 @@ its bank statement. Every check is in `real-worker/run_log.txt`: `RESULT: A, B a
   (Saket's T-LLM-HARD-08, which seeds a proposal by hand).
 - The B refusal on the demo case is not pressed through the screen, because the screen offers no Approve button for B.
 - The worker process: run 2 used the worker loop in a one-off container (`main.serve`, until idle), not the long-running process.
+
+## Case A screenshots replaced (Mon 21 Dec 2026)
+`A1-review.png` and `A2-approved.png` are from a run on commit `8ae6f7f`, after the raw `{ABB}` text was fixed: the memo now shows the
+average balance as an amount. The same script passed all three flows. The other screenshots and `run_log.txt` are from 9 Dec.

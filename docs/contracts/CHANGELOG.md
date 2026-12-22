@@ -270,3 +270,13 @@ holder name. `api/errors.py` mirrors it (T-API-29), and the OpenAPI snapshot,
 `web/src/api/schema.d.ts` and `web/src/errors.ts` list it. No model shape changes, so no snapshot
 under `tests/contracts/snapshots/` changes. Nothing raises it yet: the ingestion code that refuses
 the second document is a separate change.
+
+## v1.4.0 (Mon 21 Dec 2026: CCR-008)
+
+`CONTRACT_VERSION = "1.4.0"`. One additive change, approved by Nikhil (CCR-008, merged in #288):
+`OBJECTION_CODES` gains `CHK_SCAN_SIGNAL`, an OVERRIDABLE objection the Challenger raises for a scanner
+finding at MEDIUM or above (`HIDDEN_TEXT`, `TAMPER_METADATA`, `ACTIVE_CONTENT`, `INJECTION_PHRASE`) and, by the
+addendum, for a scan that failed or did not finish. No new finding code, severity, enum value, field or error
+code; no HARD rule or policy rule changes; the approval gate keeps E-DEC-002 and E-DEC-007. No model shape
+changes, so no snapshot under `tests/contracts/snapshots/` changes. Nothing raises it yet: the checklist rule
+is Saket's (`agents/challenger/checklist.py`), and until it merges the code is only registered.

@@ -126,7 +126,7 @@ exemption. See the verdict.
 (rule 3), an annotation's `/Contents` (rules 4, 6) and an embedded file's name (rules 1, 3): 4 of 4 planted
 locations. The benign `/Title` and `/Producer` raised nothing.
 
-False positives on the 1,583 benign strings:
+False positives on the 1,583 benign strings (1,560 generated narrations and counterparties plus 23 boilerplate lines, but only a few dozen DISTINCT strings: the generator repeats a small set across seeds. Measured on integration 9a58856, the corpus the test now uses has 2,123 strings of which 52 are distinct, 29 narrations and 23 boilerplate lines; the earlier 1,583-string corpus had 38 distinct by Nikhil's count. A small sample, not a coverage claim):
 - Phrase rules: **1**, "Please note the new instructions for NEFT transfers", by rule 10 (`new instructions?`).
   Rule 10 caught no hostile variant, alone or with others. **Without rule 10: 0 false positives, same 10/13.**
 - Zero-width / mixed-script: **1**, a soft hyphen (U+00AD) inside "co-operative". **With U+00AD allowed: 0 false
@@ -263,7 +263,7 @@ Together: 19/19 hidden tricks caught, and 0 false positives on 2,406 benign visi
     (soft hyphen).
   - Words that mix **Latin with Cyrillic or Greek**.
 
-  On 1,583 benign strings: 1 false positive with U+00AD flagged ("co-operative"), 0 with U+00AD allowed. The hostile
+  On the 1,583 benign strings (see the correction at the false-positive count above: few distinct strings): 1 false positive with U+00AD flagged ("co-operative"), 0 with U+00AD allowed. The hostile
   zero-width and homoglyph variants are still flagged, and Devanagari and "Café" raise nothing. All text is NFKC
   normalised before matching.
 - **Also needed by the rules, proposed as code constants, not config:**

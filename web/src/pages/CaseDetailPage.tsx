@@ -5,13 +5,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { CaseDetail, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
+import type { CaseDetail, DecisionView, ObjectionView, ReviewPacket, RunStarted } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip, shortHash } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInr, formatInrOrDash } from "../lib/formatInr";
 import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./DecisionPanel";
 import { EvidencePanel } from "./EvidencePanel";
+import { RunStart } from "./RunStart";
 
 export type CaseDetailState =
   | { kind: "loading" }
@@ -48,11 +49,13 @@ export function withFreshPacket(prev: State, packet: ReviewPacket): State {
 
 export function CaseDetailPage() {
   const { caseId = "" } = useParams();
-  const { client } = useAuth();
+  const { client, session } = useAuth();
+  const canUpload = session?.user.role === "officer" || session?.user.role === "admin";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [evidence, setEvidence] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
+  const [lastRun, setLastRun] = useState<RunStarted | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +91,11 @@ export function CaseDetailPage() {
     setLastDecision(decision);
     setReloads((n) => n + 1);
   }, []);
+  const onStarted = useCallback((run: RunStarted) => {
+    setLastDecision(null);
+    setLastRun(run);
+    setReloads((n) => n + 1);
+  }, []);
 
   if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
   if (state.kind === "error") {
@@ -114,6 +122,17 @@ export function CaseDetailPage() {
         {detail.applicant_label ?? "—"} · requested {formatInrOrDash(detail.requested_amount_paise)} · version{" "}
         {detail.case_version}
       </p>
+      {canUpload && (
+        <p>
+          <Link to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
+        </p>
+      )}
+      <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />
+      {lastRun && (
+        <div className="ok" role="status">
+          Run {lastRun.run_no} is queued for analysis.
+        </div>
+      )}
       {lastDecision && (
         <div className="ok" role="status">
           Decision recorded: {KIND_LABELS[lastDecision.kind]} · decision {lastDecision.decision_id}
@@ -134,7 +153,8 @@ export function CaseDetailPage() {
       ) : (
         <>
           <ReviewSummary packet={packet} onEvidence={setEvidence} />
-          {packet.status === "AWAITING_APPROVAL" ? (
+          {/* Both must say so: the case and its packet are two requests, and an interrupted case is never approvable. */}
+          {detail.status === "AWAITING_APPROVAL" && packet.status === "AWAITING_APPROVAL" ? (
             <DecisionPanel
               caseId={detail.case_id}
               packet={packet}

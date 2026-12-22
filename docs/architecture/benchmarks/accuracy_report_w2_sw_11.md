@@ -100,7 +100,7 @@ This was my reading of "actual output" in benchmark_design.md section 1. Nikhil 
 - **One pattern per scenario.** Across seeds 1 to 20 only the amounts change; the dates and narrations are the same (measured, generator 0.6.0). 20/20 on CIRCULAR_TRADING means one cycle shape with 20 sets of amounts, not 20 different cycles.
 - **Codes that are never planted.** No recall is measured for ROUND_TRIPPING, REVERSAL_PATTERN or RELATED_PARTY: no scenario plants them, so their recall is `n/a`. WINDOW_DRESSING and GST_BANK_MISMATCH are absent codes on A and C, so only their false positives are measured (none there).
 - **Not covered by this run:**
-  - payer-name variants (Nikhil's generator 0.7.0, target Thu 17 Dec): the report is re-run on it;
+  - payer-name variants (Nikhil's generator 0.7.0): merged 21 Dec, measured in run 3 (section 8);
   - real bank statements and real counterparty strings;
   - real GST, ITR or financial documents;
   - the hold-out seeds (Nikhil, Week 4);
@@ -150,4 +150,67 @@ Each B case's `GST_BANK_MISMATCH` finding cites all 8 label ids (4 GST fields an
 **What run 2 does not change.**
 - The 20 HIDDEN_TEXT misses remain. They are the missing scanner wire in section 3.1, PLANNED. Since 16 Dec the live path raises it (section 3.1, update); the seeded path that this benchmark scores does not.
 - `GST_BANK_MISMATCH` recall is measured on one planted shape: B's GST return and A's credits, with the same dates on every seed. 20/20 there is one pattern with 20 sets of amounts. Section 5 applies unchanged.
+
+## 8. Run 3: generator 0.7.0, payer names (21 Dec 2026)
+
+**What changed.** Nikhil's #287 (`1e166d6`, generator 0.7.0) names a buyer on every sales credit of A, B and C:
+- the name is in `counterparty_raw`, and `party_key` comes from `party_key_v1`;
+- the names follow fixed variant schedules, with no new random draw;
+- no amount, date, narration or evidence id moved;
+- the labels gain `credit_buyers`, the true buyer of each sales credit, which is listed as not scored.
+
+No detector, threshold or scoring rule changed. My one change is the "Not measured" line for payer names (#295).
+
+**How it was run.** On `integration` `b898360`, plus #295's line:
+
+```bash
+python -m benchmarks.accuracy.run --seeds 1-20 --out-dir /workspace/docs/architecture/benchmarks/runs/2026-12-21-dev-seeds-gen-0.7.0 --date 2026-12-21 --commit b898360
+python -m benchmarks.consistency.run --seed 1 --runs 5 --out /workspace/docs/architecture/benchmarks/runs/2026-12-21-dev-seeds-gen-0.7.0/consistency.md
+```
+
+The outputs are kept unedited in [runs/2026-12-21-dev-seeds-gen-0.7.0/](runs/2026-12-21-dev-seeds-gen-0.7.0/). Runs 1 and 2 are unchanged.
+
+**Run 2 against run 3 (MEASURED).**
+
+| Measure | Run 2 (generator 0.6.1) | Run 3 (generator 0.7.0) |
+|---|---|---|
+| Recall | 40/60 (66.7 %) | 40/60 (66.7 %) |
+| Precision | 40/40 (100.0 %) | 40/40 (100.0 %) |
+| Evidence recall | 280/300 (93.3 %) | 280/300 (93.3 %) |
+| Metrics within range | 40/40 | 40/40 |
+| Independent recalculation | 320/320 exact | 320/320 exact |
+| Consistency, 5 runs | 4/4 | 4/4 |
+| Unexpected LOW findings (A / B / B-single / C) | 20 / 0 / 60 / 20 | 80 / 0 / 60 / 80 |
+
+The 60 extra LOW findings on each of A and C are the Fraud agent's three `POSSIBLE_SAME_PARTY` risk indicators per seed (decision 66). The scorer lists a leftover LOW finding as unexpected, and does not count it as a false positive (benchmark_design.md section 2, rule 8), so precision does not move. The 20 recall misses are still C's HIDDEN_TEXT on the seeded path (section 3.1, hardening item 32).
+
+**`INFLOW_CONCENTRATION`: shipped, merged and true (decision 68, hardening item 26).**
+
+Method:
+- the real Cash-Flow `plan` was run three times per case, seeds 1 to 20 (throwaway script, not committed);
+- **shipped** is the code as it is: POSSIBLE links are never merged (`max_nodes_for_possible=0`);
+- **merged** is every POSSIBLE link that `resolve_parties` finds, folded into one node;
+- **true** uses the label's `credit_buyers` as the grouping.
+
+| Scenario | Shipped | Merged POSSIBLE | True share (label) | POSSIBLE links per seed (false) |
+|---|---|---|---|---|
+| A | 0.3333 to 0.3334 OK | 0.4167 to 0.4168 OK | 0.4167 to 0.4168 OK | 3 (1) |
+| C | 0.3333 to 0.3334 OK | 0.4167 to 0.4168 OK | 0.4167 to 0.4168 OK | 3 (1) |
+| B | 0.2759 to 0.2761 PARTIAL | the same | the same | 0 (0) |
+| B-single | 0.2759 to 0.2761 PARTIAL | the same | the same | 0 (0) |
+
+What this shows:
+- **Shipped** is below the true share on all 20 seeds of A and C. The top buyer's TYPO credit splits off, so A reads 0.3334 against a true 0.4167 on seed 1.
+- **`POL-CON-001`** is PASS on A either way (`INFLOW_CONCENTRATION` LTE 0.50, marked ASSUMPTION in the policy file), so the shipped reading changes no outcome on these seeds.
+- **Merged** equals the true share on all 20 seeds of A and C. This is not evidence that merging is safe:
+  - one of the three POSSIBLE links on every seed is a **false merge**, joining the planted look-alike pair VELDORA TEXTILES and VELDORA TEXTURES (two different buyers);
+  - it leaves the top share alone only because those two are small buyers;
+  - on a case where a look-alike joined the top buyer, merging would overstate the share and could turn a PASS into a FAIL.
+- On B, every buyer is named exactly or differs only by case and spacing, so nothing splits and the three readings are equal.
+
+Per decision 68, the shipped reading stays the default, and `INFLOW_CONCENTRATION` is reported as a lower bound ("at least", hardening item 25). The merged reading is reported here, next to it, and never used.
+
+**What run 3 does not change.**
+- The variants are same-author: one schedule per scenario, the same on every seed. 20 seeds are one pattern with 20 sets of amounts (section 5).
+- `POL-CON-001` PASS on A is seeded data only. A real upload names no payer, so the metric is INCONCLUSIVE there and the rule UNKNOWN.
 

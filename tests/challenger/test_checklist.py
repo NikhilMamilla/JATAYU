@@ -125,8 +125,10 @@ def _only(objections: tuple[Any, ...], code: str) -> list[Any]:
     return [o for o in objections if o.code == code]
 
 
-def test_the_checklist_has_the_11_design_rows() -> None:
-    assert len(CHECKLIST_CODES) == 11 and len(set(CHECKLIST_CODES)) == 11
+def test_the_checklist_has_the_12_rows() -> None:
+    assert (
+        len(CHECKLIST_CODES) == 12 and len(set(CHECKLIST_CODES)) == 12
+    )  # 11 design rows + CCR-008
 
 
 def test_t_chl_01_policy_hard_fail_and_unknown_fire_pass_and_soft_do_not() -> None:

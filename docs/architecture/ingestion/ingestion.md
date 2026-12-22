@@ -635,7 +635,7 @@ D24/D25; until then the metadata signals stay LOW (reason in STATUS).
   covered 28 %. Three tricks have no `ScanSignalKind` (C.1). Invisible text over an image (OCR layers) is signalled
   at LOW severity, not exempted: an exemption would miss invisible text over an unrelated logo. The phrase matcher is
   a weak signal (10/13 variants; leetspeak, transliteration and punctuation splitting evade it). Rule 10 is dropped
-  and the soft hyphen is allowed, giving 0 false positives on 1,583 benign strings.
+  and the soft hyphen is allowed, giving 0 false positives on 1,583 benign strings (a small sample: only 38 of them were distinct, 52 distinct of 2,123 with generator 0.7.0; see spike S3).
 - **S2, OCR (Thu 3 Dec 2026, `spikes/S2-ocr.md`):** Tesseract is exact on clean 200-300 dpi scans (240/240 tokens),
   but confidence alone is not a guard. At 70, 44 of 2,174 accepted amounts were wrong (confidence up to 96); at 90,
   8 still were and every page was flagged. `ocr_min_confidence` 70 and `ocr_dpi` 300 stay, with two mandatory checks

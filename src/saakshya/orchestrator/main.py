@@ -88,8 +88,9 @@ def _sweep_uploads(conn: sqlite3.Connection, clock: Clock) -> None:
     cleaning up uploads must not stop the jobs."""
     try:
         swept = ingestion_wiring.sweep_expired_uploads(lambda: conn, clock)
-    except sqlite3.Error:
-        log.exception("worker.upload_sweep_failed")
+    except Exception as exc:  # not only sqlite3.Error: a corrupt payload_json raises ValueError or KeyError (item 35)
+        # The type only: a message or a traceback can carry the content of the row that failed.
+        log.error("worker.upload_sweep_failed", error_type=type(exc).__name__)
         return
     if swept:
         log.info("worker.upload_sweep", sessions=len(swept))

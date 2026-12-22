@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from saakshya.contracts.codes import CLAIM_CODES, OBJECTION_CODES, RULE_CODES, validate_code
 from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorSpec
@@ -53,8 +56,8 @@ def test_claim_codes_has_exactly_the_ccr002_item_8_list() -> None:
     )
 
 
-def test_rule_codes_matches_the_14_shipped_v1_policy_ids() -> None:
-    """CCR-002 item 8: the 14 ids in config/policy/lending_policy_v1.yaml. That file does not
+def test_rule_codes_matches_the_15_shipped_v1_policy_ids() -> None:
+    """CCR-002 item 8 and CCR-007: the 15 ids in config/policy/lending_policy_v1.yaml. That file does not
     exist on this branch (Saket's own), so this asserts the set CCR-002 item 8 names instead —
     confirmed by reading the YAML on origin/feat/saket-llm-policy-cam, which matches exactly."""
     assert (
@@ -68,6 +71,7 @@ def test_rule_codes_matches_the_14_shipped_v1_policy_ids() -> None:
                 "POL-UDY-001",
                 "POL-SEC-001",
                 "POL-RSK-001",
+                "POL-FRD-001",
                 "POL-VIN-001",
                 "POL-BUR-001",
                 "POL-BUR-002",
@@ -98,10 +102,48 @@ def test_objection_codes_adds_the_11_challenger_checklist_ids() -> None:
                 "CHK_CONTRADICTION",
                 "CHK_BINDING_NOT_REQUESTED",
                 "CHK_CAM_INSUFFICIENT_EVIDENCE",
+                "CHK_SCAN_SIGNAL",  # CCR-008 (contracts 1.4.0): a scanner finding for an officer to review
             }
         )
         == OBJECTION_CODES
     )
+
+
+def test_chk_scan_signal_is_registered_once_as_an_objection_code_and_nowhere_else() -> None:
+    """CCR-008: one new objection code and no second one; no finding, metric, claim or rule code changes.
+
+    The count is not pinned: the next CCR code (`CHK_DOCUMENT_UNREAD`, decision 72) must not break this test. It
+    asserts that the code is registered once and that the 13 codes that existed before CCR-008 are all still there."""
+    before_ccr_008 = {
+        "AGENT_FAILED",
+        "CHK_POLICY_HARD",
+        "CHK_CRITICAL_FINDING",
+        "CHK_AGENT_FAILED",
+        "CHK_AGENT_INCONCLUSIVE",
+        "CHK_GST_MISSING",
+        "CHK_FALLBACK_USED",
+        "CHK_MISSING_MONTHS",
+        "CHK_STALE_BUREAU",
+        "CHK_NEAR_LIMIT",
+        "CHK_CONTRADICTION",
+        "CHK_BINDING_NOT_REQUESTED",
+        "CHK_CAM_INSUFFICIENT_EVIDENCE",
+    }
+    assert len(before_ccr_008) == 13 and before_ccr_008 <= OBJECTION_CODES
+    assert "CHK_SCAN_SIGNAL" in OBJECTION_CODES
+    assert validate_code("objection", "CHK_SCAN_SIGNAL")
+    for kind in ("finding", "metric", "claim", "rule"):
+        assert not validate_code(kind, "CHK_SCAN_SIGNAL")  # type: ignore[arg-type]
+    assert (
+        sum(code.startswith("CHK_SCAN") for code in OBJECTION_CODES) == 1
+    )  # and no second scan code
+
+
+def test_contract_version_is_at_least_1_4_0_the_release_of_ccr_008() -> None:
+    """CCR-008 is contracts 1.4.0. Not pinned to equality: the next CCR bumps the version and must not break this."""
+    from saakshya.contracts import CONTRACT_VERSION
+
+    assert tuple(int(part) for part in CONTRACT_VERSION.split(".")) >= (1, 4, 0)
 
 
 def test_error_catalogue_round_trip() -> None:
@@ -255,3 +297,16 @@ def test_cam_insufficient_evidence_needs_no_ev_ids() -> None:
         status=ObjectionStatus.OPEN,
     )
     assert objection.ev_ids == ()
+
+
+def test_ccr_007_the_fraud_rule_is_a_registered_rule_code() -> None:
+    assert validate_code("rule", "POL-FRD-001") is True
+    assert validate_code("rule", "POL-NOT-A-RULE") is False
+
+
+def test_ccr_007_the_shipped_policy_file_and_rule_codes_match_in_both_directions() -> None:
+    """A rule added to the file without a registry entry, or the reverse, fails here."""
+    path = Path(__file__).resolve().parents[2] / "config" / "policy" / "lending_policy_v1.yaml"
+    shipped = {r["id"] for r in yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]}
+    assert shipped - RULE_CODES == set(), "in the policy file, not in RULE_CODES"
+    assert RULE_CODES - shipped == set(), "in RULE_CODES, not in the policy file"

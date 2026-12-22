@@ -7,7 +7,7 @@ Allowed imports: pydantic and the standard library only.
 Starter lists below are exactly the ones given in NIKHIL_WEEK01_MASTER.md 7.2 #8/#9 (metric and
 finding codes). `RULE_CODES` stays open (no starter list is enforced on `PolicyRule.rule_id`:
 the policy file is versioned data, CCR-002 item 3) — its only use is a test that the shipped v1
-policy file's 14 ids are all in it. CCR-002 item 8 (contracts 0.2.4) gives `CLAIM_CODES` its
+policy file's 15 ids are all in it. CCR-002 item 8 (contracts 0.2.4) gives `CLAIM_CODES` its
 first starter list (17 codes, enforced on `Claim.claim_code`) and extends `OBJECTION_CODES` with
 the Challenger's 11 deterministic checklist ids (`docs/architecture/challenger/
 challenger_design.md` section 2 — copied verbatim, none invented); `AGENT_FAILED` stays the one
@@ -133,6 +133,7 @@ RULE_CODES: frozenset[str] = frozenset(
         "POL-UDY-001",
         "POL-SEC-001",
         "POL-RSK-001",
+        "POL-FRD-001",
         "POL-VIN-001",
         "POL-BUR-001",
         "POL-BUR-002",
@@ -141,7 +142,7 @@ RULE_CODES: frozenset[str] = frozenset(
         "POL-CON-001",
     }
 )
-"""CCR-002 item 8's 14 shipped v1 policy-file ids (Policy owner: Saket). NOT enforced on
+"""CCR-002 item 8's 14 shipped v1 policy-file ids plus `POL-FRD-001` (CCR-007), 15 in all (Policy owner: Saket). NOT enforced on
 `PolicyRule.rule_id` (CCR-002 item 3: the policy file is versioned data); used only by the test
 that the shipped file's ids are all registered here."""
 
@@ -160,6 +161,7 @@ OBJECTION_CODES: frozenset[str] = frozenset(
         "CHK_CONTRADICTION",
         "CHK_BINDING_NOT_REQUESTED",
         "CHK_CAM_INSUFFICIENT_EVIDENCE",
+        "CHK_SCAN_SIGNAL",
     }
 )
 """`AGENT_FAILED` is the one "structural" code the master prompt names explicitly
@@ -170,7 +172,9 @@ single evidence id to cite, and inventing ids from deleted sentences would make 
 arbitrary. Note the validator uses this whole set as the exempt set, so every code listed here
 is currently exempt from `ev_ids`, including the 11 `CHK_*` ids below. The 11 `CHK_*` ids are the Challenger's deterministic Layer-1 checklist
 (`challenger_design.md` section 2, CCR-002 item 8, owner: Saket) — copied verbatim, none
-invented; they double as objection codes and are not in the structural (no-`ev_ids`) set."""
+invented; they double as objection codes and are not in the structural (no-`ev_ids`) set.
+`CHK_SCAN_SIGNAL` (contracts 1.4.0, CCR-008): an OVERRIDABLE objection for a scanner finding at MEDIUM or above, or
+for a scan that failed or did not finish. One code only; the Challenger raises it, a model can never carry it."""
 
 _REGISTRIES: dict[CodeKind, frozenset[str]] = {
     "metric": METRIC_CODES,

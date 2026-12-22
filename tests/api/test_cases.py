@@ -8,6 +8,7 @@ import pytest
 from tests.api.helpers import Harness
 
 from saakshya.api.schemas import AuditAction
+from saakshya.contracts.money import format_inr
 
 CASES = "/api/v1/cases"
 
@@ -19,6 +20,33 @@ def h() -> Harness:
 
 def _err(resp: object) -> dict[str, object]:
     return dict(resp.json()["error"])  # type: ignore[attr-defined]
+
+
+def test_t_api_137_case_c_says_dev_only_on_screen_and_the_other_demo_cases_do_not(
+    h: Harness,
+) -> None:
+    """Hardening item 40: the hidden-text objection of CASE-C001 is hand-built demo data, not detection, and the text
+    the officer reads says so. The demo cases A and B carry no such label."""
+    headers = h.as_user("officer1")
+    label = (
+        "DEV ONLY: demo case. This hidden-text objection is hand-built and not produced by the "
+        "detection pipeline."
+    )
+    packet = h.client.get(f"{CASES}/CASE-C001/review", headers=headers).json()
+    (objection,) = packet["objections"]
+    assert objection["text"].startswith(label)
+    assert "<script>alert(1)</script>" in objection["text"]  # still shown verbatim, as plain text
+    (finding,) = packet["findings"]
+    assert finding["text"].startswith(label)
+    assert label in packet["cam"]["limitations"]
+    memo = [sentence["text"] for sentence in packet["cam"]["sentences"]]
+    assert (
+        "DEV ONLY: this demo case contains a hand-written hidden-text example; no detection ran on it."
+        in memo
+    )
+    assert not any("was found" in text for text in memo)  # the memo claims no detection either
+    for case_id in ("CASE-A001", "CASE-B001"):
+        assert "DEV ONLY" not in h.client.get(f"{CASES}/{case_id}/review", headers=headers).text
 
 
 def test_t_api_30_every_data_route_requires_a_token(h: Harness) -> None:
@@ -195,3 +223,21 @@ def test_t_api_126_the_dev_services_name_the_missing_run(h: Harness) -> None:
         "reason": "NO_REVIEW_PACKET",
         "missing": "RUN",
     }
+
+
+def test_t_api_136_demo_memos_show_values_not_raw_placeholders(h: Harness) -> None:
+    """The memo text of every demo case is what the officer reads: no `{NAME}` placeholder is left in it, and the
+    average bank balance is the same number as the case's own ABB metric."""
+    headers = h.as_user("officer1")
+    for case_id in ("CASE-A001", "CASE-B001", "CASE-C001"):
+        packet = h.client.get(f"{CASES}/{case_id}/review", headers=headers).json()
+        texts = [s["text"] for s in packet["cam"]["sentences"]] + packet["cam"]["limitations"]
+        assert texts
+        for text in texts:
+            assert "{" not in text and "}" not in text, (case_id, text)
+
+    packet = h.client.get(f"{CASES}/CASE-A001/review", headers=headers).json()
+    abb = next(m["value_text"] for m in packet["metrics"] if m["code"] == "ABB")
+    assert packet["cam"]["sentences"][0]["text"] == (
+        f"Average bank balance over 12 months is {format_inr(int(abb))} (synthetic)."
+    )

@@ -16,6 +16,7 @@ from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.documents import Document
 from saakshya.contracts.ids import CaseId
 from saakshya.contracts.ports import UploadSession
+from saakshya.ingestion.slots import BankSlot
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,6 +32,8 @@ class StoredSession:
     """Set once the `Document` is registered."""
     wrong_passwords: int = 0
     """Wrong password attempts so far for this upload's document."""
+    bank_slot: BankSlot | None = None
+    """What the officer stated about a bank statement (role, account type, holder, bank IFSC), if they did."""
 
 
 class SessionStore(Protocol):
@@ -46,6 +49,13 @@ class SessionStore(Protocol):
 
     def drop_chunks(self, session_id: str) -> None:
         """Forget the chunk bytes (after the file is assembled and stored, or the session is dead)."""
+        ...
+
+
+class SlotRecorder(Protocol):
+    def record(self, document: Document, slot: BankSlot) -> None:
+        """Keep the officer's slot for this document. The first one recorded for a document wins; a second
+        write changes nothing (the store's `document_slots`)."""
         ...
 
 

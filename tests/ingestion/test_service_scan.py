@@ -135,7 +135,9 @@ def test_ssc_08_a_scan_that_crashes_is_a_visible_issue_never_a_clean_scan() -> N
     assert profile.parse_status in ("PARSED", "PARTIAL")  # the statement itself was read
     assert report.signals == ()
     issues = [i for i in report.quality if i.code == "EXTRACTION_FAILED"]
-    assert [(i.params["stage"], i.params["error_code"]) for i in issues] == [("TEXT", "E-ING-001")]
+    # stage SCAN, not TEXT: CCR-008 keys its overridable objection on the scan stage, so a failed scan must not look
+    # like a parse failure (which is also TEXT and is not decided there)
+    assert [(i.params["stage"], i.params["error_code"]) for i in issues] == [("SCAN", "E-ING-001")]
     assert rig.store.done == {"DOC-A-001": profile.parse_status}  # still checkpointed
 
 
@@ -150,7 +152,7 @@ def test_ssc_09_an_incomplete_scan_is_a_visible_issue(monkeypatch: pytest.Monkey
     rig = Rig([bank("DOC-A-001", statement_pdf())])
     report = rig.run()
     issues = [i for i in report.quality if i.code == "EXTRACTION_FAILED"]
-    assert [(i.params["stage"], i.params["error_code"]) for i in issues] == [("TEXT", "E-ING-005")]
+    assert [(i.params["stage"], i.params["error_code"]) for i in issues] == [("SCAN", "E-ING-005")]
     assert report.signals == ()  # no signals, but not a clean scan: the issue says so
 
 
@@ -168,3 +170,48 @@ def test_ssc_11_the_scanner_builds_its_ids_with_evidence_builder_only() -> None:
 
     source = Path("src/saakshya/ingestion/scan/signals.py").read_text(encoding="utf-8")
     assert "scan_signal_ev_id" in source and "make_ev_id(" not in source
+
+
+def test_ssc_12_signals_dropped_past_the_row_limit_are_a_scan_stage_issue(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from saakshya.contracts.enums import Severity
+    from saakshya.contracts.ports import ScanSignalKind
+    from saakshya.ingestion.scan.report import ScanSignalDraft
+
+    draft = ScanSignalDraft(
+        kind=ScanSignalKind.HIDDEN_TEXT_WHITE,
+        detector_id="hidden.white",
+        severity=Severity.MEDIUM,
+        page=1,
+        bbox_cpt=None,
+        detail="text drawn in white on white",
+    )
+    monkeypatch.setattr(
+        tasks,
+        "scan_document",
+        lambda data, params: (
+            ScanReport(signals=(draft,) * 1000, incomplete=()).model_dump_json().encode()
+        ),
+    )
+    rig = Rig([bank("DOC-A-001", statement_pdf())])
+    report = rig.run()
+    assert len(report.signals) == 999  # the evidence row limit; one was dropped
+    issues = [i for i in report.quality if i.code == "EXTRACTION_FAILED"]
+    assert [(i.params["stage"], i.params["error_code"]) for i in issues] == [("SCAN", "E-ING-005")]
+
+
+def test_ssc_13_a_parse_failure_keeps_its_own_stage_and_is_never_a_scan_issue() -> None:
+    """The scan stage is only for the scan: a document that failed to parse is still TEXT (not decided by CCR-008)."""
+    rig = Rig(
+        [bank("DOC-A-001", statement_pdf())], contexts={"DOC-A-001": None}
+    )  # fails closed: E-ING-010
+    report = rig.run()
+    stages = [(i.params["stage"], i.params["error_code"]) for i in report.quality]
+    assert stages == [("TEXT", "E-ING-010")]
+
+
+def test_ssc_14_a_clean_complete_scan_raises_no_scan_stage_issue() -> None:
+    rig = Rig([bank("DOC-A-001", statement_pdf())])
+    report = rig.run()
+    assert [i for i in report.quality if i.params.get("stage") == "SCAN"] == []

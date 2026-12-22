@@ -268,7 +268,8 @@ def begin_run(
 ) -> CaseRecord:
     """The orchestrator's first act on a claimed job (W1-09): pin this run's `policy_hash`
     (D14) the first time it is called for this run, mark the run `RUNNING`, and move the case
-    to `CaseStatus.RUNNING`. Idempotent on the same `policy_hash`; raises
+    to `CaseStatus.RUNNING`, appending `CASE_STATUS_CHANGED` only when the status actually changes (a
+    requeued job finds the case already RUNNING and adds no event). Idempotent on the same `policy_hash`; raises
     `PolicyHashMismatchError` on a different one — a run is pinned to exactly one policy
     bundle hash for its whole lifetime, never silently re-pinned. Raises `StaleRunError` (no
     write) for a case that is not `QUEUED`/`RUNNING`, or for a `run_no` that is not the case's
@@ -295,18 +296,22 @@ def begin_run(
                 at=at,
                 policy_hash=policy_hash,
             )
+        was_running = case.status is CaseStatus.RUNNING
         record = cases.update_case_status(
             conn, case_id=case_id, status=CaseStatus.RUNNING, current_run_no=run_no, at=at
         )
-        audit_chain.append_event(
-            conn,
-            action=AuditAction.CASE_STATUS_CHANGED,
-            actor_kind=ActorKind.SYSTEM,
-            case_id=case_id,
-            run_no=run_no,
-            request_id=request_id,
-            at=at,
-        )
+        if (
+            not was_running
+        ):  # hardening 42: a requeued job finds the case RUNNING; no change to audit
+            audit_chain.append_event(
+                conn,
+                action=AuditAction.CASE_STATUS_CHANGED,
+                actor_kind=ActorKind.SYSTEM,
+                case_id=case_id,
+                run_no=run_no,
+                request_id=request_id,
+                at=at,
+            )
     return record
 
 

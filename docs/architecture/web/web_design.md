@@ -11,8 +11,9 @@ and it must show the officer exactly what they are approving. **The server decid
 | # | Screen | Week 1 (built) | Later |
 |---|---|---|---|
 | 1 | **Login** | username/password form, error with code, redirect back to where the user was going | - |
-| 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | upload control (Week 2, Hansika's endpoint), status filter, paging controls |
-| 2b | **Case detail** | status header + timeline, read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
+| 2 | **Case list and status** | table (case, applicant (synthetic), status chip, requested amount, updated), loading / error / empty states | status filter, paging controls |
+| 2a | **Upload** (W3-RS-03, `/cases/{id}/upload`, linked from the case page for officers and admins) | one PDF per upload into a document slot: SHA-256 of the file and of each chunk, chunks sent in order with progress, finalise; password prompt with the screen's own count of wrong passwords (3, then E-UPL-009 ends it); field cleared after each try; refusals in words with their code; an analyst sees why there is no form. **Runs on the upload API** (T-UI-60 to T-UI-63); without an upload service the API answers 503 and the screen shows it, never a stand-in. The STUB client (`web/src/upload/uploadClient.ts`) runs only with `VITE_UPLOAD_BACKEND=stub` and says STUB on screen. The screen says that the analysis cannot read uploaded documents yet | bank statement slot fields: role, account type, holder, IFSC (R-HK-13; the API has no field for them yet, `REQUESTS_TO_NIKHIL.md` #9; plan in `slot_fields_plan.md`); resumable upload (P2); the OCR wording (the upload answer carries no page confidence) |
+| 2b | **Case detail** | status header + timeline, "Run the analysis again" (enabled only from INTERRUPTED and AGENT_FAILED; INTERRUPTED has its own amber style and never shows the decision panel), read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
 | 3 | **Evidence and CAM viewer** | evidence panel opened from an evidence chip (W3-RS-02): one row from `GET /cases/{case_id}/evidence/{ev_id}` (document, page and row, kind, how it was read, confidence as a plain number, run, excerpt as plain text); loading, not-in-this-case (404), error and retry states | full CAM view; the page image around the excerpt |
 | 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
 Always visible on every screen: the **synthetic-data banner** ("SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes
@@ -66,6 +67,8 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
     read from the case's own evidence route, ruled Tue 15 Dec). Sentences deleted for insufficient evidence are shown as such, not hidden.
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
+13. Every signed-in screen says that the case documents are seeded, not uploaded (decision 63; T-UI-59), until the worker reads
+    uploaded documents. The note also says that the analysis cannot read uploaded files yet (T-UI-60).
 
 **Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
 vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.
@@ -113,4 +116,5 @@ comparison words.
 counted in `pages_low` even when its OCR confidence is 70 or higher, so `min_confidence_pct` can be 70 or more while `pages_low`
 is greater than zero. "Below threshold" next to it would then be false.
 **Status:** the function and its test are built; no screen shows these values yet. The API's finding view carries no params today,
-and the upload and evidence screens are PLANNED (Week 2). When a screen shows them, it uses this function.
+and the upload answer (`FinalisedView`: the document, `duplicate` and the session) carries no page confidence, so the upload
+screen (W3-RS-03, Tue 15 Dec) has nothing to show with it. When an API answer carries these values, the screen uses this function.

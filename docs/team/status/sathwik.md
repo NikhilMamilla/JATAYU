@@ -1003,3 +1003,285 @@ Honest percent:
 - row 3 100 %;
 - row 4 40 % (tests ready, Saket's reading merged; waits on 0.7.0);
 - row 5: W2-SW-11 100 % (merged; README row in review in #281), W3-SW-02 scope 100 % (merged), chaos code 0 % (Week 4, starts Mon).
+
+### Sathwik, Mon 21 Dec 2026 13:50 IST (Week 3 status block for Mon, posted early in place of the 21:00 block)
+Posted at 13:50, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done today:
+- Merged by Nikhil this morning:
+  - #281: the accuracy-report README row is WORKING, and the HIDDEN_TEXT live-path note is in report section 3.1;
+  - #282, #283 and #285: status blocks;
+  - #284: `BOARD.md` cells for W2-SW-11 and W3-SW-03.
+- #290 (merged, `b28ac44`): the chaos note follows decision 69 (#286). K15 now asserts the run `FAILED`, the case `INTERRUPTED`, `RUN_FAILED` after `JOB_ABANDONED`, and no approval. The note no longer says "pending".
+- Reviewed #287 (generator 0.7.0). I diagnosed its red `check`: T-SCN-62's benign corpus grew by the 540 new payer names, (12 A + 12 C + 3 B) × 20 seeds, and 1583 + 540 = 2123.
+  - I ran the two scanner text rules directly on all 14 distinct names; neither flags anything.
+  - I also confirmed Nikhil's two edits in my files and the share arithmetic (B 0.2760, A true 0.4167).
+  - Nikhil pinned the new count (`a0852ce`) and merged #287 (`1e166d6`). CI on `integration` after the merge: success.
+
+Row 4 (R-SW-10 and W3-SW-03): no longer blocked.
+- Generator 0.7.0 is on `integration`, and #287 removed the T-ICF-10 marker with its assertion unchanged.
+- Measured by Nikhil in #287, and green in CI on `integration`: `POL-CON-001` is PASS on scenario A through the real graph. `INFLOW_CONCENTRATION` on A reads 0.3334 OK, a lower bound; the label's true share is 0.4167.
+- I have not re-run this myself today: the dev container is not available on my machine (Docker Desktop is not running).
+- Left, mine, before Tue 22 Dec 18:00:
+  - the run report's limitation line ("Payer-name variants: not in the generator yet") in `benchmarks/accuracy/run.py`;
+  - the accuracy report re-run into a new folder next to runs 1 and 2;
+  - the merged-POSSIBLE reading measured next to the shipped one (decision 68, hardening item 26).
+  - The re-run and the measurement need the dev container.
+
+IN_REVIEW: none of mine open right now.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic hidden-text variant only);
+- `POL-CON-001` PASS on A (seeded data only; a real upload has no payer names, so the rule is UNKNOWN there).
+STUB: none of mine.
+PLANNED:
+- the row 4 re-run and the report line (above);
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4);
+- generator 0.8.0, seed variety (decision 67, Week 4, mine), before any hold-out run.
+
+Blocked: nothing on others. My local dev container is down, and I am fixing that first.
+
+Risk: if the dev container is not back today, the row 4 re-run slips towards the Tue 22 Dec 18:00 deadline. The work itself is about half a day.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 75 % (generator, reading and tests merged and green; report line and re-run left);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 % (K15 settled, #290), chaos code 0 % (Week 4).
+
+### Sathwik, Mon 21 Dec 2026 14:19 IST (Week 3 status block for Mon, update to the 13:50 block, posted in place of the 21:00 block)
+Posted at 14:19, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 13:50:
+- Row 4 (R-SW-10 and W3-SW-03): my remaining work is in #295 (IN_REVIEW, head `7035879`, CI `check` pass). It contains three things:
+  1. the run report's payer-name limitation line now says generator 0.7.0 is in, and that `INFLOW_CONCENTRATION` on A and C is a lower bound;
+  2. accuracy run 3, generator 0.7.0, seeds 1 to 20, in a new folder (`runs/2026-12-21-dev-seeds-gen-0.7.0/`); runs 1 and 2 are unchanged;
+  3. report section 8, the decision 68 measurement (below).
+- Run 3, measured: every score equals run 2.
+  - recall 40/60, precision 40/40, evidence recall 280/300, metrics in range 40/40;
+  - recalculation 320/320 exact, consistency 4/4;
+  - unexpected LOW findings (A / B / B-single / C) go from 20 / 0 / 60 / 20 to 80 / 0 / 60 / 80: three `POSSIBLE_SAME_PARTY` per seed on A and C, listed, not counted as false positives.
+- Decision 68, `INFLOW_CONCENTRATION` from the real Cash-Flow `plan`, seeds 1 to 20:
+  - on A and C, shipped is 0.3333 to 0.3334, below the true 0.4167 to 0.4168 on all 20 seeds;
+  - merging POSSIBLE links gives the true share, but one of its three links per seed joins two different buyers (the planted look-alike pair);
+  - so the shipped reading stays the default; `POL-CON-001` is PASS on A either way;
+  - B: all three readings are equal (0.2759 to 0.2761 PARTIAL).
+- Targeted tests on #295's branch (dev container): "132 passed" (`tests/benchmarks`, T-ICF including T-ICF-10, `tests/synthetic/test_buyer_payers.py`, `tests/cash_flow`).
+- The dev container is back: I started Docker Desktop.
+
+IN_REVIEW: #294 (this status file) and #295 (row 4 finish).
+
+WORKING:
+- the accuracy runner, recalculation and consistency check, now on generator 0.7.0 (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic variant only);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- HIDDEN_TEXT on the seeded benchmark path (hardening item 32, not mine);
+- chaos suite code (W3-SW-02, Week 4);
+- generator 0.8.0, seed variety (decision 67, Week 4, mine).
+
+Doing next:
+- After #295 merges: mark W2-SW-10 and W3-SW-03 DONE in `BOARD.md`.
+- Week 4: the chaos suite (K1 to K16; K15 is settled by decision 69), then generator 0.8.0 before any hold-out run.
+
+Blocked: nothing.
+
+Risk: none for row 4. It is due Tue 22 Dec 18:00 and is in review with a green `check`.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 95 % (all work in review in #295; DONE when merged);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % (Week 4).
+
+### Sathwik, Mon 21 Dec 2026 15:35 IST (21:00 status block for Mon, posted early)
+Posted at 15:35, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 14:19:
+- #295 (row 4: run report line, accuracy run 3 on generator 0.7.0, report section 8) merged at 14:34.
+- Reviewed #306 (chaos harness and K1 to K4) as owner of the design note: a comment, not an approval (https://github.com/NikhilMamilla/JATAYU/pull/306#issuecomment-7908518611). I checked A1 to A6 one by one:
+  - A1: evidence and risk assessments are not compared, and superseded findings are hidden by the reader;
+  - A2: no raw row count, and the replaced-event check uses the clean baseline, not zero;
+  - A3: the sequence check runs on A only;
+  - A4: `AWAITING_APPROVAL` and "no job left RUNNING" are not asserted;
+  - A5: "exactly once" is not asserted;
+  - A6: amounts and the recovery worker's logs are not searched.
+  Two rulings are asked of Nikhil: B's clean `RECORD_REPLACED` (baseline or finding), and the extra `CASE_STATUS_CHANGED` from `lifecycle.begin_run`.
+
+IN_REVIEW (mine):
+- #302: scenario dry-run re-check on generator 0.7.0 (W3-SW-03 golden re-check). Head `681a437`, `check` pass, base `integration`. 0 mismatches. It carries the `BOARD.md` cells that mark W2-SW-10 and W3-SW-03 DONE, so they count as DONE only once #302 is merged, not before.
+- #303: `INFLOW_CONCENTRATION` is a lower bound, how to read and quote it (hardening item 25, decision 68). Head `f099b61`, `check` pass, base `integration`.
+- This status file.
+
+Opened on behalf of Sathwik by Nikhil, IN_REVIEW (not my work done):
+- #306: chaos harness, kill points K1 to K4, `make chaos` (W3-SW-02 group 1). Head `b66dfa9`, `check` pass. My review is above.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- HIDDEN_TEXT on the live upload path (synthetic variant only);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- generator 0.8.0, seed variety (decision 67, Week 4, mine), before any hold-out run;
+- chaos kill points beyond K1 to K4: Nikhil's backstop is building them, and I am not starting any chaos code.
+
+Doing next:
+- After #302 merges: W2-SW-10 and W3-SW-03 are DONE on the board.
+- Review each further chaos PR against A1 to A6.
+- Week 4: generator 0.8.0.
+
+Blocked: nothing of mine. #306 waits on the two rulings above.
+
+Risk: none for row 4 (due Tue 22 Dec 18:00); its last piece, #302, is in review with a green `check`.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 %;
+- row 4 95 % (DONE when #302 merges);
+- row 5: W2-SW-11 100 %, W3-SW-02 scope 100 %, chaos code 0 % of mine (Nikhil's K1 to K4 backstop is in review).
+
+### Sathwik, Mon 21 Dec 2026 20:18 IST (21:00 status block for Mon, update to the 15:35 block)
+Posted at 20:18, not 21:00. Anything that lands later today goes in Tuesday's block.
+
+Done since 15:35:
+- W3-SW-01 test gap closed in review: #317 runs the financial-statements parser on scenarios B and B-single, which have carried statements since generator 0.6 and which no test parsed. The parser reads both correctly: every value equals the fixture, with no breaks and no issues. No xfail was needed.
+- Chaos design note follows decision 70: #318. A2 now says replacements equal the clean baseline (A 0, B 1, B-single 0, C 0), never above it, with evidence ids unchanged.
+- Hardening 44 (K10, decision 77, Nikhil's ruling A): #326.
+  - Fraud counts its own stored findings as "already asked" only once this run has a Cash-Flow `TOTAL_INFLOW_ADJ` (any status), so a replay after a kill re-sends the same re-check message.
+  - T-LOOP-01 and the third round of T-FRA-29 follow the new rule. The K10 strict xfail is off, and K10 also compares the message rows.
+  - Clean runs of A, B, B-single and C are byte-identical before and after the fix.
+  - Results: K10 passes ("5 passed, 1 xfailed in 45.98s"); focused tests "124 passed" and "179 passed".
+- Reviews as owner of the chaos design note (comments, no approvals):
+  - #306 at `08c938a`;
+  - #313 (K5 to K8);
+  - #321 (K9, K10), with my hardening 44 seam and a list of requirements for K11 to K16, which Nikhil accepted as the contract for those groups.
+- Decision 74: my reading is used. Pass 1 and pass 2 judge disjoint rules, so a clean run logs no `POLICY_RESULTS_REPLACED`.
+- I agree with both store fixes: hardening 42 (`begin_run` audits only a real status change) and hardening 43 (an identical Policy write logs nothing).
+
+IN_REVIEW (mine):
+- #302 (row 4 close; the board cells for W2-SW-10 and W3-SW-03 count only after it merges), head `681a437`, `check` pass.
+- #303 (hardening 25 and 26, `INFLOW_CONCENTRATION` quoted as "at least"), head `f099b61`, `check` pass.
+- #307 (15:35 status block), head `4d2770a`, `check` pass.
+- #317 (financial statements on B and B-single, T-FIN-41 to 43), head `e7d1c56`, `check` pass.
+- #318 (chaos note, decision 70), head `149adb2`, `check` pass.
+- #326 (hardening 44 fix, T-FRA-55 to 57), head `7636006`, `check` pass. Cap Thu 24 Dec 12:00.
+- This status file.
+
+Opened on my behalf by Nikhil (not my work done):
+- #306 (harness, K1 to K4), merged 19:14.
+- #313 (K5 to K8), merged 19:54.
+- #321 (K9, K10), merged 19:54.
+- K11 to K16: PLANNED, built by Nikhil's backstop. I am not building them; I review each PR against my list.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- recovery from a kill between Fraud's two passes: until #326 merges;
+- generator 0.8.0 (decision 67, Week 4, mine), not before this week's PRs merge;
+- the accuracy report re-run on `integration` after #306, #308, #311 and Rishith's PRs.
+
+Doing next:
+- After #302 merges: a board PR closing W2-SW-10, W3-SW-03 and R-SW-10, and adding status cells for W3-SW-01 and W3-SW-02.
+- After hardening 42 and 43: the A3 wording in the chaos note.
+- The K5 to K8 placement wording (unblocked, #313 merged): waiting for Nikhil to say on #318 or in a new PR.
+- Review the hardening 43 PR and the K11 to K16 chaos PRs.
+
+Blocked: nothing of mine.
+
+Risk: hardening 44 must merge by Thu 24 Dec 12:00. If not, it becomes a known limit, PLANNED, with the xfail put back.
+
+Honest percent:
+- row 1 100 %;
+- row 2 100 %;
+- row 3 100 % (B and B-single tests in review, #317);
+- row 4 95 % (DONE when #302 merges);
+- row 5: W2-SW-11 100 %, W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 in review (#326).
+
+### Sathwik, Mon 21 Dec 2026 21:51 IST (Week 3 close-out, after the evening merges)
+Written from `origin/integration` `9a58856`. Since the 20:18 block, Nikhil merged #302, #303, #307, #317, #318, #326 and #331 (and his #324).
+
+Week 3 items I own:
+
+| Item | State | PR |
+|---|---|---|
+| Row 1: T-FRA-21 setup (real policy bundle in `_graph_run`) | merged 15 Dec | #203 |
+| Row 2: Structuring planner (pure `plan`, P1 to P14) | merged 15 Dec | #215 (note #213) |
+| Row 3, W3-SW-01: GSTR-3B and financial-statements parsers | merged 15 Dec; B and B-single tests merged 21 Dec | #224, #229, #317 |
+| Row 4: W2-SW-10, W3-SW-03, R-SW-10 | merged 21 Dec (W2-SW-10 and W3-SW-03 DONE on the board via #302; R-SW-10 cell in #333) | #254, #295, #302 |
+| Row 5: W2-SW-11 accuracy report, runs 1 to 3 | merged | #263, #295 |
+| Row 5: W3-SW-02 chaos suite | design merged (#318); code by Nikhil's backstop: K1 to K10 merged (#306, #313, #321); K11 to K16 PLANNED (Nikhil's backstop; I review) | |
+| Hardening 25 and 26 (`INFLOW_CONCENTRATION` "at least") | merged 21 Dec | #303 |
+| Hardening 44 (K10 recovery) | merged 21 Dec, before its Thu 24 Dec cap | #326 |
+
+IN_REVIEW (mine):
+- #332: chaos note, the K5 to K8 placement on the graph factories, and the header status line.
+- #333: board status cells for W3-SW-01 and W3-SW-02; R-SW-10 closed as DONE.
+- This status file.
+
+Opened on my behalf by Nikhil: #306, #313 and #321, all merged. No K11 to K13 PR is open yet; I review each against my requirements list when it opens.
+
+WORKING:
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- recovery from a kill at the re-check node, scenario B (K10 passes since #326);
+- the accuracy runner, recalculation and consistency check on generator 0.7.0 (synthetic development seeds);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- The chaos note's A3 wording: it waits for hardening 42 (Wed 23 Dec) and 43 (Thu 24 Dec). I have not started it.
+- The accuracy report re-run on `integration` (development seeds 1 to 20): it waits for Rishith's #297. #306, #308 and #311 are merged. Not started.
+- Generator 0.8.0 (decision 67): Week 4. Not started; it does not start before this week's PRs are merged.
+
+Week 3 items not started: none of mine. The two waiting items are listed under PLANNED with their reasons.
+
+Blocked: nothing of mine.
+
+Risk: none for Week 3. Week 4 risk: generator 0.8.0 must merge before any hold-out run.
+
+Honest percent:
+- rows 1 to 4: 100 % (merged);
+- row 5: W2-SW-11 100 %; W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K10 merged, K11 to K16 PLANNED); hardening 44 100 % (merged).
+
+### Sathwik, Mon 21 Dec 2026 23:43 IST (update after the late merges)
+Written from `origin/integration` `2d597f5`. Since the 21:51 block, Nikhil merged #332, #333, #334, #343 and #348 (mine) and #344, #346 and #352 (his).
+
+Done (merged) since 21:51:
+- #343: W2-SW-07 DONE on the board. Acceptance (1) is met by T-FRA-21, which passes on `integration`.
+- #348: accuracy run 4 on `integration` `46dd886` (generator 0.7.0, development seeds 1 to 20; no hold-out seed). Recall 40/60, precision 40/40, evidence recall 280/300, metrics in range 40/40, recalculation 320/320 exact, consistency 4/4. Every score equals run 3.
+- #332, #333, #334: on `integration` byte-identical to my PR heads (checked).
+
+Reviews posted (comments, no approvals):
+- #344 (K11 to K13): the must list was met except the metric evidence field. K13 is expected behaviour, not a gap. I asked for a K11 kill at Cash-Flow's last write on B and for zero `RUN_FAILED`.
+- #346 (K14 to K16), after its merge: K14 and K15 met. K16 fails closed, which is acceptable, but the missing retry is a gap, now hardening row 45 (#352, PLANNED, a known limit, not before G4; I do not build it). The three #344 fixes were not in #346; Nikhil's follow-up PR carries them, and I review it when it opens (not open at 23:43).
+
+IN_REVIEW (mine): this status file.
+
+Opened on my behalf by Nikhil, merged: #306, #313, #321, #344, #346 (chaos K1 to K16). The follow-up PR with the #344 fixes: not open yet.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check on `integration` (generator 0.7.0, synthetic development seeds);
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- recovery from a kill at the re-check node, scenario B (K10, since #326);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- A6 in the chaos suite (amounts and the recovery worker's logs searched for document text): folded into the final whole-suite chaos PR before G4, tests first.
+- Chaos note wording: A3 after hardening 42 (Wed 23 Dec), the Policy replay wording after hardening 43 (Thu 24 Dec), and the K13 and K16 job-status lines with A3. Hardening 42 and 43 are Nikhil's; I review them.
+- Hardening 45 (retry a retryable agent error): a known limit, not scheduled before G4; not mine to build.
+- Generator 0.8.0 (decision 67): Week 4, when Nikhil selects it. Not started.
+
+Blocked: nothing of mine.
+
+Risk: none for Week 3.
+
+Honest percent:
+- rows 1 to 4: 100 % (merged);
+- row 5: W2-SW-11 100 % (run 4 merged); W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K16 merged, the #344 fix-ups and A6 PLANNED); hardening 44 100 % (merged).

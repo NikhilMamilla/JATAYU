@@ -340,3 +340,23 @@ def test_int_15_an_issue_code_the_agent_does_not_handle_is_named_never_dropped(
     assert out.status is AgentStatus.INCONCLUSIVE
     assert out.missing == ("UNHANDLED_ISSUE:PAGE_SEQUENCE",)
     assert out.findings == ()
+
+
+def test_int_16_a_scan_stage_issue_becomes_a_high_missing_finding_that_says_scan(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """CCR-008: the Challenger tells a failed scan from a parse failure by the finding's `stage` param."""
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-SCN",
+        code="EXTRACTION_FAILED",
+        params={"stage": "SCAN", "error_code": "E-ING-005"},
+    )
+    out = run(conn, clock, FakeIngest(report(quality=(issue,))))
+    (finding,) = out.findings
+    assert (finding.code, finding.basis, finding.severity.value) == (
+        "EXTRACTION_FAILED",
+        FactBasis.MISSING,
+        "HIGH",
+    )
+    assert finding.params["stage"] == "SCAN" and finding.params["error_code"] == "E-ING-005"

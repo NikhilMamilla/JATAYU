@@ -2,11 +2,12 @@ import { Link, Navigate, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
-import { HealthFooter, SyntheticBanner } from "./components/common";
+import { HealthFooter, SeededDocumentsNote, SyntheticBanner } from "./components/common";
 import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
 import { LoginPage } from "./pages/LoginPage";
+import { UploadPage } from "./pages/UploadPage";
 
 function Header() {
   const { session, logout } = useAuth();
@@ -33,11 +34,14 @@ function Header() {
 }
 
 export function App() {
+  const { session } = useAuth();
   return (
     <>
       <SyntheticBanner />
       <Header />
       <main className="main">
+        {/* Every signed-in screen shows a case or its id; the sign-in page shows none. */}
+        {session && <SeededDocumentsNote />}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
@@ -53,6 +57,14 @@ export function App() {
             element={
               <ProtectedRoute>
                 <CaseDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:caseId/upload"
+            element={
+              <ProtectedRoute>
+                <UploadPage />
               </ProtectedRoute>
             }
           />

@@ -37,7 +37,12 @@ from saakshya.agents.challenger.checklist import (
     ChecklistInputs,
     run_checklist,
 )
-from saakshya.agents.challenger.critique import STATUS_UNAVAILABLE, run_critique
+from saakshya.agents.challenger.critique import (
+    ADVISORY_CODE,
+    STATUS_OK,
+    STATUS_UNAVAILABLE,
+    run_critique,
+)
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, ObjectionStatus
 from saakshya.contracts.findings import Finding
@@ -92,6 +97,26 @@ def stale_objections(
     )
 
 
+def stale_model_objections(
+    existing: Sequence[Objection], current: Sequence[Objection]
+) -> tuple[Objection, ...]:
+    """Earlier model objections that are still OPEN but that the model did not raise again, as
+    SUPERSEDED copies (hardening item 19). Only the Challenger's own OPEN, LLM-origin, PRE_CAM
+    `LLM_ADVISORY` objections: never a CLEARED one, never a RULE objection (`stale_objections`
+    owns those), never another code."""
+    keep = {o.objection_id for o in current}
+    return tuple(
+        o.model_copy(update={"status": ObjectionStatus.SUPERSEDED})
+        for o in existing
+        if o.status is ObjectionStatus.OPEN
+        and o.origin == "LLM"
+        and o.phase == "PRE_CAM"
+        and o.raised_by is AGENT
+        and o.code == ADVISORY_CODE
+        and o.objection_id not in keep
+    )
+
+
 def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     """`AgentFn` for this agent (contracts.ports.AgentFn)."""
     del ctx  # the stub reads nothing from the context
@@ -127,9 +152,17 @@ def _model_objections(
             policy_results=policy_results,
             checklist=checklist,
         )
+        stored = {o.objection_id: o for o in ctx.case.objections()}
         for objection in outcome.objections:
+            earlier = stored.get(objection.objection_id)
+            if earlier is not None and earlier.status is not ObjectionStatus.OPEN:
+                continue  # answered or retired before: the store never re-opens it, so skip it
             ctx.out.write_objection(objection)
             written.append(objection)
+        # retire only after the model answered; a failed or empty round retires nothing
+        if outcome.status == STATUS_OK:
+            for retired in stale_model_objections(tuple(stored.values()), outcome.objections):
+                ctx.out.write_objection(retired)
     except Exception:
         return tuple(written), True
     return tuple(written), outcome.status == STATUS_UNAVAILABLE

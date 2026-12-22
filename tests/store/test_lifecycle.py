@@ -301,6 +301,35 @@ def test_begin_run_pins_policy_hash_and_sets_running(
     assert run.policy_hash == "a" * 64
 
 
+def _status_changes(conn: sqlite3.Connection, case_id: str) -> int:
+    return sum(
+        e.action == AuditAction.CASE_STATUS_CHANGED for e in lifecycle.list_audit(conn, case_id)
+    )
+
+
+def test_begin_run_audits_the_move_to_running_once(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Hardening 42: the event records a change of status, so a second call for a case that is
+    already RUNNING (a requeued job) writes nothing new, and the run row and the case row stay
+    as they were."""
+    case = lifecycle.create_case(
+        conn, clock, applicant_name="Twice Co", created_by="user-1", request_id="req-1"
+    )
+    lifecycle.start_run(conn, clock, case.case_id, request_id="req-2")
+    first = lifecycle.begin_run(
+        conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-3"
+    )
+    assert _status_changes(conn, case.case_id) == 1
+    again = lifecycle.begin_run(
+        conn, clock, case.case_id, 1, policy_hash="a" * 64, request_id="req-4"
+    )
+    assert _status_changes(conn, case.case_id) == 1
+    assert again.status == CaseStatus.RUNNING
+    assert again.current_run_no == first.current_run_no == 1
+    assert lifecycle.verify_audit_chain(conn) is None
+
+
 def test_reach_human_gate_sets_awaiting_approval_and_finishes_run(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:

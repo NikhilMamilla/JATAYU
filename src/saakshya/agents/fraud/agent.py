@@ -46,9 +46,13 @@ Re-check loop (8.6). When a GST window is OUTSIDE with ``BANK_ABOVE_GST`` and th
 applicant credits (round-trip pairs, a cycle's legs into the applicant, or reported reversals), it
 asks Cash-Flow to re-check inflow excluding them, **only when the flagged set strictly grows**
 over the credits it already asked about: the business credits Cash-Flow's ``TOTAL_INFLOW_ADJ``
-of this run left out, plus the applicant credits cited by its own OPEN ``ROUND_TRIPPING``,
+of this run left out, plus, once Cash-Flow has answered (a RANGE ``TOTAL_INFLOW_ADJ`` of this
+run in any status), the applicant credits cited by its own OPEN ``ROUND_TRIPPING``,
 ``CIRCULAR_TRADING`` and ``REVERSAL_PATTERN`` findings of this run (the message is written before
-those findings, so a replay or a later round that flags nothing new sends nothing). The
+those findings, so a replay of a completed run or a later round that flags nothing new sends
+nothing). Before an answer the own findings do not count (hardening 44): a worker killed between
+the first pass and the re-check leaves the findings stored but the request unanswered, and the
+replay must ask again. It sends the same message (deterministic id; the store keeps one). The
 orchestrator's cap of 2 re-routes still applies on top.
 
 Read-back (8.6; Nikhil's conditions, 7 Dec). Fraud uses Cash-Flow's ``TOTAL_INFLOW_ADJ`` only when
@@ -325,6 +329,18 @@ class _Applied:
     business: dict[str, int]
     """Every business credit of the applicant view, ev id to paise."""
     status: MetricStatus
+
+
+def _recheck_answered(inputs: CaseInputs, run_no: int) -> bool:
+    """Cash-Flow has answered a re-check of this run: it wrote a RANGE ``TOTAL_INFLOW_ADJ``, in any
+    status (it always writes one when it handles a re-check, INCONCLUSIVE on bad ids)."""
+    return any(
+        m.code == ADJ_CODE
+        and m.agent == AgentName.CASH_FLOW
+        and m.run_no == run_no
+        and m.period.kind == "RANGE"
+        for m in inputs.metrics
+    )
 
 
 def _applied(inputs: CaseInputs, bank: ApplicantBank, run_no: int) -> _Applied | None:
@@ -648,7 +664,12 @@ def _recheck_message(
     run_no: int,
     run_id: str,
     applied: frozenset[str] = frozenset(),
+    *,
+    answered: bool = False,
 ) -> AgentMessage | None:
+    """``answered``: this run's re-check has been answered (a Cash-Flow RANGE ``TOTAL_INFLOW_ADJ``
+    exists, any status). Only then do Fraud's own stored findings count as already asked
+    (hardening 44)."""
     if result is None or bank is None or not flagged:
         return None
     above = [
@@ -662,7 +683,7 @@ def _recheck_message(
     credits = {t.ev_id for t in bank.txns if is_credit(t)}
     asked = {
         e
-        for f in inputs.findings
+        for f in (inputs.findings if answered else ())
         if f.agent == AGENT
         and f.run_no == run_no
         and f.status == ObjectionStatus.OPEN
@@ -817,6 +838,7 @@ def plan(
                 run_no,
                 run_id,
                 applied.left_out if applied is not None else frozenset(),
+                answered=_recheck_answered(inputs, run_no),
             ),
             _integrity_message(inputs, case_id, run_no, run_id),
         )

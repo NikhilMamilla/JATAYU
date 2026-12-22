@@ -605,3 +605,113 @@ Risks:
 - On the demo data, a memo sentence shows the raw text "{ABB}" ("Average bank balance over 12 months is {ABB}"; `src/saakshya/api/dev_services.py` line 685). A judge will see it on CASE-A001. Not fixed; it needs a small PR.
 Not verified:
 - The upload screen against the real upload router; the parsers inside the real worker; a real document excerpt in the evidence viewer.
+
+### Rishith, Mon 21 Dec 2026 14:30 IST (second block today; refreshed at 21:00 if something changes)
+Merged since the morning block: #208, #209, #219, #273, #279 (upload screen, **STUB client**), #280.
+IN_REVIEW (pushed; not merged; the GitHub check runs once each PR is open):
+| Item | Branch | Head |
+|---|---|---|
+| #298: raw "{ABB}" text in the CASE-A001 demo memo | `fix/rishith-demo-memo-placeholder` | `12609e5` |
+| Web: Interrupted style, "Run the analysis again" button | `feat/rishith-interrupted-state` | `78b7a0e` |
+| #297: W3-RS-01 reader for parsed identity documents, **not used on the live path** | `feat/rishith-credit-risk-parsed-docs` | `bc4a72d` |
+| Demo re-run on generator 0.7.0, demo script, this block | `docs/rishith-demo-gen-070` | the PR's head |
+
+WORKING, run today on `integration` `b898360` (seeded synthetic documents, real worker, browser): A and C approved, with three LOW POSSIBLE_SAME_PARTY flags in the memo; B refused with E-DEC-002; N stops at "Needs documents". Evidence: `docs/demo/w3-real-worker/`.
+Blocked:
+- W3-RS-03 on the real upload client: waits for Hansika's `app.state.upload_service`. The switch exists (`VITE_UPLOAD_BACKEND=api`); STUB stays the default until the route answers 202.
+- Upload form fields (holder key, account type, bank IFSC): waits for #270 and Hansika's API field names.
+Finding for Nikhil and Hansika:
+- Known limit, ruled today: we do not demo a retry to the end. On seeded documents a second run stops at "Needs documents", because seeded records exist only for run 1. Retry with uploaded documents: UNCHECKED. The run-again button counts as STUB for the demo; it does send the real start-run request, and the server queues run 2.
+Hardening item 40, approved today:
+- CASE-C001 says on screen "DEV ONLY: demo case. This hidden-text objection is hand-built and not produced by the detection pipeline." IN_REVIEW: `fix/rishith-case-c-dev-only-label`, `997f448`. Hidden-text detection is PLANNED.
+Not started, by decision: W3-RS-06 (NO), W3-RS-05 (Week 4).
+Not verified: the parsers inside the real worker; the upload screen against the real router; a real document excerpt in the evidence viewer.
+
+### Rishith, Mon 21 Dec 2026 19:21 IST (evening block, for 21:00)
+Merged today: #208, #209, #219, #273 (W3-RS-07 parsers), #279 (W3-RS-03 upload screen, **STUB client**), #280.
+IN_REVIEW (open, base `integration`, no reviews yet):
+| PR | What | Head | `check` |
+|---|---|---|---|
+| #297 | W3-RS-01 reader for parsed identity documents, **not used on the live path** | `d5182c0` | new head tonight (test renumbered to T-CR-61); was green on `bc4a72d` |
+| #298 | raw "{ABB}" text in the CASE-A001 demo memo | `12609e5` | green |
+| #299 | Interrupted state, run-again button (**STUB for the demo**) | `78b7a0e` | green |
+| #300 | CASE-C001 says DEV ONLY (hardening 40) | `997f448` | green |
+| #301 | demo re-run on generator 0.7.0, demo script | `98233c1` | green |
+| PR to be opened | every signed-in screen says the documents are seeded (decision 63), `feat/rishith-seeded-documents-note` | `359992f` | not started |
+
+Week 3 rows:
+| Row | State |
+|---|---|
+| W3-RS-01 Credit Risk on parsed documents | IN_REVIEW (#297), reader only. Going live waits for classification (W3-HK-03) and the worker wiring |
+| W3-RS-02 evidence viewer | DONE (#211). It reads `GET /cases/{case_id}/evidence/{ev_id}` in `routers/cases.py` (ruled 15 Dec), so it does not wait for W3-HK-06. Run tonight in store mode: a chip opened the stored bank row of a real-worker case |
+| W3-RS-03 upload screen | Screen merged on the STUB client (#279). Real client OPEN: waits for `app.state.upload_service` (Hansika, Tue 22 Dec 12:00). Slot dropdowns OPEN: wait for #270 |
+| W3-RS-04 audit viewer | DONE (#206); the chain check is admin only |
+| W3-RS-05 accessibility | MOVED to Week 4 (board) |
+| W3-RS-06 store-backed lockout | CUT (decision 64). The in-memory lockout stays; a restart clears it |
+| W3-RS-07 identity parsers | DONE (#210, #208, #209, #219, #273), tested on our own synthetic layouts only; not wired into the worker |
+| W2-RS-07 ADR 0005, layering.md (moved to Week 3) | DONE (merged) |
+
+Notes:
+- #279 and #219 were merged with an empty description. #279 is the upload screen on an in-browser STUB client: it stores and sends nothing, data is synthetic, and the real upload routes answer 503. #219 is the loan-application parser with field evidence ids, synthetic layouts only.
+- #300 screenshots re-checked for passwords. I opened all five PNGs and read them: no password text and no password field. The files hold image data only (no text chunks, nothing after the end marker), and they are byte-for-byte the files of the 21 Dec run.
+PLANNED, not built: hidden-text blocking (`CHK_SCAN_SIGNAL`), unread documents (`CHK_DOCUMENT_UNREAD`, decision 72), retry of an interrupted run to the end (with uploaded documents: UNCHECKED).
+Next: after #297 to #301 merge, one browser run on the demo machine, with the date recorded here.
+
+### Rishith, Mon 21 Dec 2026 22:10 IST (night block, `integration` `9a58856`)
+Merged since the evening block: #298, #299, #300, #301, #319, #320.
+| Item | PR or branch | Head | State |
+|---|---|---|---|
+| W3-RS-01 reader for parsed identity documents, not on the live path | #297 | `d5182c0` | IN_REVIEW. `check` red on the known flaky `test_sigterm_on_an_idle_worker_exits_0` only; the re-run is Nikhil's |
+| W3-RS-03 upload screen on the real upload API, T-UI-60 to T-UI-63 | `feat/rishith-upload-real-client`, PR to be opened | `2763ac0` | pushed, `check` not started |
+| W3-RS-03 slot fields: role, account type, holder, IFSC | none | none | PLANNED, blocked: the upload API has no field for them |
+| CASE-C001 memo sentence in `dev_services.py` | none | none | not started: waits for Nikhil's confirmed OK |
+| Browser check on the demo machine | none | none | script ready, not run: waits for #297 |
+
+What runs (browser run in store mode on synthetic files, `docs/demo/w3-upload-api/` on the upload branch):
+- WORKING: upload from the screen to the API, a file in several parts, a duplicate, a refused non-PDF, a protected PDF with a wrong and then the right password. The files and documents are in the store.
+- PLANNED: analysing an uploaded document. The real worker refused all four: the bank statement with E-ING-010 (nobody can record whose account it is), the Udyam, KYC and financial files with E-ING-004 (no parser wired). The screens say so.
+- STUB: the in-browser upload client, now only for tests and `VITE_UPLOAD_BACKEND=stub`.
+
+Needed from others:
+- Hansika, with a go from Nikhil: an optional `bank_slot` in the create-upload request, kept by the session and written to `document_slots`, and the live worker reading it. No contract or config change. Full text: request 9 in `docs/architecture/api/REQUESTS_TO_NIKHIL.md` on the upload branch.
+- Nikhil: the #297 re-run, and the OK for the CASE-C001 sentence.
+Next: when #297 and the upload PR are merged, `spikes/rishith/demo_machine_check.ps1` once on the demo machine, with the date recorded here.
+
+### Rishith, Mon 21 Dec 2026 23:25 IST (after the demo-machine browser check)
+Merged since the night block: #297 (W3-RS-01 reader, not on the live path), #339, #340, #345.
+
+**Browser check, Mon 21 Dec 2026, 23:22 IST (17:52 UTC), on `integration` `a83d055`, a clean checkout on Rishith's laptop.** One run of `spikes/rishith/demo_machine_check.ps1`, Chrome 159, API in store mode, synthetic data: all four parts passed, no failure. If the demo uses another machine, run the script there once.
+| Part | Seen |
+|---|---|
+| Seeded-documents note | on the case list, the case page and the upload screen; not on the sign-in page. An evidence chip opened the stored bank row |
+| Real-worker cases | A and C: three POSSIBLE_SAME_PARTY flags, no open objection, approved. B: no Approve button, 13 open objections, a forced approve got 409 E-DEC-002. N: "Needs documents" |
+| Interrupted case | own style, no Approve button; the run-again button queued run 2 (**STUB for the demo**: a retry to the end is not shown) |
+| Upload through the API | normal PDF, 8 MB file, duplicate, refused non-PDF, protected PDF with a wrong and then the right password: 4 files and 4 documents in the store |
+
+Known limit seen in the same run: the real worker refused all four uploaded documents (bank statement E-ING-010, the others E-ING-004). Uploading is WORKING; analysing an uploaded document is PLANNED. The demo stays on seeded documents.
+
+| Item | Branch | Head | State |
+|---|---|---|---|
+| CASE-C001 memo sentence, T-API-137 extended (one line in `dev_services.py`, approved by Nikhil 21 Dec) | `fix/rishith-case-c-memo-line` | `d75a424` | pushed, PR to be opened |
+| Evidence viewer no longer waits for W3-HK-06 (dropped) | `docs/rishith-evidence-viewer-no-router` | `c7858c5` | pushed, PR to be opened |
+| W3-RS-03 slot dropdowns | none | none | PLANNED: built after Hansika's PR-B (due Wed 23 Dec 12:00); plan in `docs/architecture/web/slot_fields_plan.md` |
+
+Week 3 rows: W3-RS-01 DONE (reader only, not on the live path). W3-RS-02, 04, 07 DONE. W3-RS-03 DONE up to "stored", slot dropdowns PLANNED. W3-RS-05 MOVED to Week 4. W3-RS-06 CUT.
+
+### Rishith, Tue 22 Dec 2026 10:15 IST (`integration` `6a74090`)
+Merged (all checks green): #297, #339, #340, #345, #349, #350, #351. Decision 81 (#352): W3-HK-06 is dropped.
+IN_REVIEW: none, apart from this block.
+| Row | State |
+|---|---|
+| W3-RS-01 Credit Risk on parsed identity documents | DONE as a reader (#297). Not on the live path: nothing in the worker builds it yet |
+| W3-RS-02 evidence viewer | DONE (#211). The case page's evidence chips read `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py`; no other evidence router is needed (decision 81). The plan lines of Tue 15 Dec in this file that say it waits for Hansika's evidence router are out of date |
+| W3-RS-03 upload screen | DONE up to "stored" (#339): files go to the upload API and are stored. Analysing an uploaded document: PLANNED (the worker refuses them: bank statement E-ING-010, the others E-ING-004) |
+| W3-RS-03 slot dropdowns (role, account type, holder, IFSC) | PLANNED. Built after Hansika's PR-B merges; if it is not merged by Wed 23 Dec 12:00 they stay PLANNED. Plan: `docs/architecture/web/slot_fields_plan.md` (#345) |
+| W3-RS-04 audit viewer | DONE (#206) |
+| W3-RS-05 accessibility | MOVED to Week 4 |
+| W3-RS-06 store-backed lockout | CUT (decision 64) |
+| W3-RS-07 identity parsers | DONE, tested on our own synthetic layouts only; not wired into the worker |
+| CASE-C001 memo line (approved) | DONE (#351) |
+
+What runs, from the browser check of Mon 21 Dec 2026, 23:22 IST, on `integration` `a83d055`, on Rishith's laptop (block above): WORKING on seeded synthetic documents with the real worker: cases A and C approved, B refused with E-DEC-002, N at "Needs documents". STUB for the demo: "Run the analysis again" (it queues run 2; a retry to the end is not shown). WORKING: upload to the store. PLANNED: analysing an uploaded document, hidden-text detection.
+Open: which machine the demo runs on (Nikhil). If it is not that laptop, `spikes/rishith/demo_machine_check.ps1` runs there once and the result goes into this file.
