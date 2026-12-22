@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from saakshya.contracts.codes import CLAIM_CODES, OBJECTION_CODES, RULE_CODES, validate_code
 from saakshya.contracts.errors import ERROR_CATALOGUE, ErrorSpec
@@ -53,8 +56,8 @@ def test_claim_codes_has_exactly_the_ccr002_item_8_list() -> None:
     )
 
 
-def test_rule_codes_matches_the_14_shipped_v1_policy_ids() -> None:
-    """CCR-002 item 8: the 14 ids in config/policy/lending_policy_v1.yaml. That file does not
+def test_rule_codes_matches_the_15_shipped_v1_policy_ids() -> None:
+    """CCR-002 item 8 and CCR-007: the 15 ids in config/policy/lending_policy_v1.yaml. That file does not
     exist on this branch (Saket's own), so this asserts the set CCR-002 item 8 names instead —
     confirmed by reading the YAML on origin/feat/saket-llm-policy-cam, which matches exactly."""
     assert (
@@ -68,6 +71,7 @@ def test_rule_codes_matches_the_14_shipped_v1_policy_ids() -> None:
                 "POL-UDY-001",
                 "POL-SEC-001",
                 "POL-RSK-001",
+                "POL-FRD-001",
                 "POL-VIN-001",
                 "POL-BUR-001",
                 "POL-BUR-002",
@@ -293,3 +297,16 @@ def test_cam_insufficient_evidence_needs_no_ev_ids() -> None:
         status=ObjectionStatus.OPEN,
     )
     assert objection.ev_ids == ()
+
+
+def test_ccr_007_the_fraud_rule_is_a_registered_rule_code() -> None:
+    assert validate_code("rule", "POL-FRD-001") is True
+    assert validate_code("rule", "POL-NOT-A-RULE") is False
+
+
+def test_ccr_007_the_shipped_policy_file_and_rule_codes_match_in_both_directions() -> None:
+    """A rule added to the file without a registry entry, or the reverse, fails here."""
+    path = Path(__file__).resolve().parents[2] / "config" / "policy" / "lending_policy_v1.yaml"
+    shipped = {r["id"] for r in yaml.safe_load(path.read_text(encoding="utf-8"))["rules"]}
+    assert shipped - RULE_CODES == set(), "in the policy file, not in RULE_CODES"
+    assert RULE_CODES - shipped == set(), "in RULE_CODES, not in the policy file"

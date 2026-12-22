@@ -52,13 +52,6 @@ def test_k14_a_worker_that_lost_the_job_leaves_it_alone(
     assert _rows(database, "SELECT locked_by FROM jobs") == [("worker-recovered-0",)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED. "
-        "Fixed Wed 23 Dec 2026; this flips to a pass then."
-    ),
-)
 def test_k14_the_audit_sequence_is_the_clean_one_plus_one_requeue(
     tmp_path: Path, clean: harness.Snapshot
 ) -> None:
@@ -122,6 +115,8 @@ def test_k16_a_write_lock_fails_the_run_closed_without_a_partial_row(
     assert after.audit_actions.count("RUN_FAILED") == 1
     assert "RUN_COMPLETED" not in after.audit_actions
     assert after.chain_break is None
+    found = harness.document_text_in(killed.output, after.narrations, after.amounts)
+    assert not found, f"{len(found)} document strings in the logs"  # A6
     assert after.table_counts[table] == rows_before
     stored = _rows(killed.database, f"SELECT payload_json FROM {table}")
     assert len(stored) == rows_before

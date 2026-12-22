@@ -46,7 +46,7 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
     expected = clean[scenario]
     killed = harness.kill_at(tmp_path, scenario, KILL_POINTS[point])
     assert killed.returncode == -signal.SIGKILL, killed.output[-2000:]
-    harness.recover(killed.database)
+    recovery = harness.recover(killed.database)
     after = harness.snapshot(killed.database)
 
     assert after.payloads == expected.payloads  # A1
@@ -60,7 +60,11 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
     assert after.chain_break is None  # A3
     assert after.status == expected.status and after.status not in harness.OFFICER_STATES  # A4
     assert after.job == ("SUCCEEDED", 2)  # A5
-    assert not [n for n in expected.narrations if n and n in killed.output]  # A6
+    # A6: no narration or amount in the killed worker's output or the recovery's logs
+    found = harness.document_text_in(
+        killed.output + recovery, expected.narrations, expected.amounts
+    )
+    assert not found, f"{len(found)} document strings in the logs"
 
 
 def _clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
@@ -71,14 +75,6 @@ def _clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED, because "
-        "lifecycle.begin_run appends the audit event on every call, also when the case is already "
-        "RUNNING. Reported, not accepted: this flips to a pass when begin_run stops doing that."
-    ),
-)
 @pytest.mark.parametrize("point", sorted(KILL_POINTS))
 def test_the_audit_sequence_is_the_clean_one_plus_one_requeue(
     point: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
