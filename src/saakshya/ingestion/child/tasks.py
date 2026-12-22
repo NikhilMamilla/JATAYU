@@ -21,6 +21,7 @@ from saakshya.ingestion.child.results import (
     RowReport,
     StatementReport,
 )
+from saakshya.ingestion.parsers.application.parse import parse_application
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
 from saakshya.ingestion.parsers.bureau.parse import parse_bureau_report
 from saakshya.ingestion.parsers.financials.report import financials_parse_report
@@ -201,6 +202,12 @@ def parse_financials_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
     """`financials_parse_report` as a `FinancialsParseReport`. Not for unchecked bytes."""
     limits = IngestLimits(**params["limits"])
     return financials_parse_report(data, max_pages=limits.max_pages).model_dump_json().encode()
+
+
+def parse_application_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`parse_application` as an `ApplicationParseReport`. Not for unchecked bytes."""
+    limits = IngestLimits(**params["limits"])
+    return parse_application(data, max_pages=limits.max_pages).model_dump_json().encode()
 
 
 def parse_bureau_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
