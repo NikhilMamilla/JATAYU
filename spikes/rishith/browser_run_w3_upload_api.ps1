@@ -108,6 +108,14 @@ function Click-Button([string]$label) {
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 function Send-File([string]$slot, [string]$name) {
     Invoke-Js "(() => { const s = document.querySelector('#slot'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, '$slot'); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()" | Out-Null
+    if ($slot -eq "BANK_STATEMENT") {
+        # the officer states whose account it is (R-HK-13); synthetic values
+        foreach ($pair in @(@("#bank-role", "APPLICANT"), @("#bank-account-type", "CURRENT"))) {
+            Invoke-Js "(() => { const s = document.querySelector('$($pair[0])'); const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set; set.call(s, '$($pair[1])'); s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()" | Out-Null
+        }
+        Set-Field "#bank-holder" "Synthetic Traders"
+        Set-Field "#bank-ifsc" "SYNT0000001"
+    }
     $doc = Invoke-Cdp "DOM.getDocument"
     $node = Invoke-Cdp "DOM.querySelector" @{ nodeId = $doc["root"]["nodeId"]; selector = "#file" }
     Invoke-Cdp "DOM.setFileInputFiles" @{ nodeId = $node["nodeId"]; files = [string[]]@([IO.Path]::Combine($FilesDir, $name)) } | Out-Null
@@ -131,7 +139,7 @@ try {
     Wait-Js "[...document.querySelectorAll('a')].some(x => x.textContent.trim() === 'Upload documents')" "case page with the upload link"
     Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'Upload documents').click(); return true; })()" | Out-Null
     Wait-Js "document.querySelector('#upload-title')" "upload screen open"
-    Assert-Js "!$(Text-Has 'STUB') && $(Text-Has 'The analysis cannot read uploaded documents yet.')" "no STUB note; the limit is written on the screen"
+    Assert-Js "!$(Text-Has 'STUB') && $(Text-Has 'Other documents are stored but not read yet.')" "no STUB note; what is read and what is not is written on the screen"
     Save-Shot "UP-01-upload-screen"
 
     Send-File "UDYAM" "udyam.pdf"

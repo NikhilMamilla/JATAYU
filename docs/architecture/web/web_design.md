@@ -68,7 +68,8 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
 13. Every signed-in screen says that the case documents are seeded, not uploaded (decision 63; T-UI-59), until the worker reads
-    uploaded documents. The note also says that the analysis cannot read uploaded files yet (T-UI-60).
+    uploaded documents. The note also says which uploaded files the analysis reads, and that the bank statement needs its
+    four account fields (T-UI-60, T-UI-71).
 
 **Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
 vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.
