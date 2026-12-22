@@ -147,6 +147,8 @@ documents are seeded, not uploaded.
 | 7.6 | the decision screen on a real-worker case | objections in words, HARD with no answer box, Reject and Send back | "The same screen as on the demo case, now on the real worker's own packet." | WORKING on seeded synthetic documents (21 Dec, rows 7.1 to 7.3) |
 | 7.7 | Cases > CASE-RW-N (no applicant bank statement) | status "Needs documents"; the status history never reaches "Awaiting approval"; "No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve."; no Approve button. An APPROVE sent anyway: 409 E-DEC-001. The page does not say which document is missing | "The bank statement is missing, so the real Intake stops the case before any analysis." (Say it yourself: the page does not name the document yet.) | WORKING (10 Dec, `real-worker/RW-N-needs-docs.png`) |
 
+**Presenter note (memo steps 7.1 and 7.2).** The A and C memos print "Evidence for MULTIHOP_NOT_ASSESSABLE was not available." This is expected. It means only one account holder's statements are in the case, so money moving through other parties cannot be traced.
+
 Note (21 Dec 2026): rows 7.1 to 7.3 and 7.6 are new. The Thu 10 Dec versions (no proposal, no packet, E-DEC-001) described the
 graph before Structuring; their screenshots stay in `w2-rs-03/real-worker/` as a record. Rows 7.4 and 7.5 were measured on 15 Dec;
 the grades and points and B's 13 objections were the same on 21 Dec. Row 7.5b was not re-measured.
