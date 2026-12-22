@@ -60,6 +60,7 @@ from saakshya.ingestion.bank_evidence import BankConversion, StatementIdentity, 
 from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import BankIngestReport, ClassifyReport, StatementReport
 from saakshya.ingestion.classify.rules import classify_text, decide
+from saakshya.ingestion.families import FAMILIES, Family
 from saakshya.ingestion.scan.report import ScanReport
 from saakshya.ingestion.scan.signals import to_scan_signals
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -299,6 +300,11 @@ class IngestionService:
         found = classify_text(read.pages)
         decision = decide(found, document.doc_type)
         classification: Classification = (found.confidence_pct, "RULE")
+        family = FAMILIES.get(decision.doc_type)
+        if not decision.uncertain and family is not None:
+            return self._ingest_family(
+                document, run_no, writer, data, family, classification, signals, scan_issues
+            )
         if decision.uncertain or decision.doc_type is not DocType.BANK_STATEMENT:
             refused = _failed(document, run_no, "FAILED", UNSUPPORTED_CODE, classification)
             return self._finish(
@@ -386,6 +392,42 @@ class IngestionService:
         writer.write_bank_statement(conversion.statement)
         return finish(
             _Result(profile, issues)
+        )  # ... the profile, the scan signals, the checkpoint last
+
+    def _ingest_family(
+        self,
+        document: Document,
+        run_no: int,
+        writer: IngestionWriter,
+        data: bytes,
+        family: Family,
+        classification: Classification,
+        signals: tuple[ScanSignal, ...],
+        scan_issues: tuple[IngestionIssue, ...],
+    ) -> _Result:
+        """Parse one classified KYC, Udyam or bureau document in its own child and write what it gave."""
+
+        def finish(result: _Result) -> _Result:
+            return self._finish(
+                writer, _Result(result.profile, (*result.issues, *scan_issues), signals)
+            )
+
+        outcome = self._runner(
+            family.task, data, limits=self._limits, result_model=family.result_model
+        )
+        if outcome.result is None:
+            return finish(_failed(document, run_no, "FAILED", outcome.error_code, classification))
+        converted = family.convert(outcome.result, document, run_no)
+        if converted.parsed is None:
+            return finish(_failed(document, run_no, "FAILED", converted.error_code, classification))
+        status: ParseStatus = "PARTIAL" if converted.partial else "PARSED"
+        profile = _profile(
+            document, run_no, status, pages=converted.pages, classification=classification
+        )
+        writer.write_evidence(converted.evidence)  # rows first ...
+        writer.write_parsed(converted.parsed)  # type: ignore[arg-type]
+        return finish(
+            _Result(profile, ())
         )  # ... the profile, the scan signals, the checkpoint last
 
     def _scan(

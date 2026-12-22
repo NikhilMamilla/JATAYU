@@ -22,6 +22,9 @@ from saakshya.ingestion.child.results import (
     StatementReport,
 )
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
+from saakshya.ingestion.parsers.bureau.parse import parse_bureau_report
+from saakshya.ingestion.parsers.kyc.parse import parse_kyc
+from saakshya.ingestion.parsers.udyam.parse import parse_udyam
 from saakshya.ingestion.scan.document import scan_pdf
 from saakshya.ingestion.scan.objects import ScanError
 from saakshya.ingestion.scan.visible_text import visible_pages
@@ -179,6 +182,24 @@ def classify_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
         except ScanError:
             pages = ()
     return ClassifyReport(check=check, pages=pages).model_dump_json().encode()
+
+
+def parse_kyc_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`parse_kyc` as a `KycParseReport`. Not for unchecked bytes: the service classifies (and so checks) first."""
+    limits = IngestLimits(**params["limits"])
+    return parse_kyc(data, max_pages=limits.max_pages).model_dump_json().encode()
+
+
+def parse_udyam_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`parse_udyam` as a `UdyamParseReport`. Not for unchecked bytes."""
+    limits = IngestLimits(**params["limits"])
+    return parse_udyam(data, max_pages=limits.max_pages).model_dump_json().encode()
+
+
+def parse_bureau_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`parse_bureau_report` as a `BureauParseReport`. Not for unchecked bytes."""
+    limits = IngestLimits(**params["limits"])
+    return parse_bureau_report(data, max_pages=limits.max_pages).model_dump_json().encode()
 
 
 def scan_document(data: bytes, params: Mapping[str, Any]) -> bytes:
