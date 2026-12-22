@@ -10,17 +10,24 @@ Development seed 1 only. Never a hold-out seed."""
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
+import logging
 import os
+import re
 import signal
 import sqlite3
 import subprocess
 import sys
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+import structlog
 from synthetic.generator.bundle import CaseBundle
+from synthetic.renderers.bank_statement import inr
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
@@ -260,10 +267,68 @@ class Snapshot:
     chain_break: int | None
     job: tuple[str, int]  # (status, attempt)
     narrations: frozenset[str]
+    amounts: frozenset[str]  # A6: every printable form of each document amount (6+ chars)
     job_count: int  # rows in `jobs`: a recovery must not add one
     job_open: int  # jobs still RUNNING or QUEUED
     run_completed: int  # RUN_COMPLETED events
     table_counts: dict[str, int]  # row counts of the run's tables, compared with the clean run
+
+
+AMOUNT_MIN_CHARS = 6
+"""A6: shorter amount forms ("50.00", "5000") are left out; they would match by chance."""
+_NOT_BEFORE = r"(?<![0-9A-Za-z_.,\-])"
+_NOT_AFTER = r"(?![0-9A-Za-z_]|[.,][0-9])"
+
+
+def document_amounts(paise_values: Iterable[int]) -> frozenset[str]:
+    """A6: every form in which a log line could print a document amount: Indian grouping as the
+    statements print it (`1,23,456.78`), Western grouping, plain rupees and the raw paise."""
+    forms: set[str] = set()
+    for value in paise_values:
+        paise = abs(value)
+        rupees, rest = divmod(paise, 100)
+        for form in (inr(paise), f"{rupees:,}.{rest:02d}", f"{rupees}.{rest:02d}", str(paise)):
+            if len(form) >= AMOUNT_MIN_CHARS:
+                forms.add(form)
+    return frozenset(forms)
+
+
+def document_text_in(text: str, narrations: frozenset[str], amounts: frozenset[str]) -> list[str]:
+    """A6: the narrations and amounts that appear in `text`. An amount counts only as a whole
+    token, not inside a longer number, a hash or an id."""
+    found = [n for n in sorted(narrations) if n and n in text]
+    found += [
+        a for a in sorted(amounts) if re.search(_NOT_BEFORE + re.escape(a) + _NOT_AFTER, text)
+    ]
+    return found
+
+
+@contextlib.contextmanager
+def captured() -> Iterator[io.StringIO]:
+    """A6, "any log": what the in-process recovery (sweeper and worker) logs or prints. structlog
+    events are captured with their key-values; stdlib logging and plain prints go to the same
+    buffer."""
+    out = io.StringIO()
+    handler = logging.StreamHandler(out)
+    handler.setFormatter(logging.Formatter("%(name)s %(levelname)s %(message)s"))
+    root = logging.getLogger()
+    level = root.level
+    root.addHandler(handler)
+    root.setLevel(logging.DEBUG)
+    try:
+        with (
+            structlog.testing.capture_logs() as events,
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(out),
+        ):
+            try:
+                yield out
+            finally:
+                for event in events:
+                    out.write(json.dumps(event, default=str, sort_keys=True) + "\n")
+    finally:
+        root.removeHandler(handler)
+        root.setLevel(level)
 
 
 def kill_at(
@@ -292,17 +357,22 @@ def kill_at(
     return Killed(database, row["case_id"], child.returncode, child.stdout + child.stderr)
 
 
-def recover(database: Path, *, workers: int = 1, bundle: bool = False) -> None:
-    """The sweeper requeues the stuck job an hour later; a second worker runs it."""
+def recover(database: Path, *, workers: int = 1, bundle: bool = False) -> str:
+    """The sweeper requeues the stuck job an hour later; a second worker runs it. Returns what the
+    sweeper and the worker logged or printed (A6)."""
     clock = FakeClock(datetime(2026, 12, 2, 21, 0, 0, tzinfo=UTC))
     active = policy_wiring.load_active_bundle() if bundle else None
     conn = db.connect_and_migrate(str(database))
     try:
-        sweeper.run_once(conn, clock, abandoned_after_s=60, max_attempts=5)
-        for n in range(workers):
-            worker.run_one_job(conn, clock, worker_id=f"worker-recovered-{n}", policy_bundle=active)
+        with captured() as out:
+            sweeper.run_once(conn, clock, abandoned_after_s=60, max_attempts=5)
+            for n in range(workers):
+                worker.run_one_job(
+                    conn, clock, worker_id=f"worker-recovered-{n}", policy_bundle=active
+                )
     finally:
         conn.close()
+    return out.getvalue()
 
 
 def clean_run(tmp: Path, scenario: str, *, bundle: bool = False) -> Path:
@@ -324,6 +394,7 @@ def snapshot(database: Path) -> Snapshot:
     try:
         case_id = conn.execute("SELECT case_id FROM jobs").fetchone()["case_id"]
         reader = StoreCaseReader(conn, case_id=case_id, run_no=1)
+        txns = reader.transactions()
         parts = {
             "metrics": reader.metrics(),
             "findings": reader.findings(),
@@ -352,7 +423,11 @@ def snapshot(database: Path) -> Snapshot:
             replaced_ev_ids=replaced,
             chain_break=audit_chain.verify_chain(conn),
             job=(job["status"], job["attempt"]),
-            narrations=frozenset(t.narration for t in reader.transactions()),
+            narrations=frozenset(t.narration for t in txns),
+            amounts=document_amounts(
+                [t.amount_paise for t in txns]
+                + [t.balance_after_paise for t in txns if t.balance_after_paise is not None]
+            ),
             job_count=conn.execute("SELECT COUNT(*) FROM jobs").fetchone()[0],
             job_open=conn.execute(
                 "SELECT COUNT(*) FROM jobs WHERE status IN ('RUNNING', 'QUEUED')"
@@ -387,12 +462,19 @@ def count_calls(tmp: Path, scenario: str, where: AgentName | str, *, bundle: boo
 
 
 def assert_recovers(
-    after: Snapshot, expected: Snapshot, killed_output: str, *, policy_replay: bool = True
+    after: Snapshot,
+    expected: Snapshot,
+    killed_output: str,
+    *,
+    policy_replay: bool = True,
+    recovery_output: str = "",
 ) -> None:
     """A1 to A6 of the design note (decision 70) plus the checks that the K1 to K10 review asked
     for: an explicit final status, one job and one RUN_COMPLETED, no job left open, the same row
     counts in every table of the run, no second run. `policy_replay=False` leaves out the
-    POLICY_RESULTS_REPLACED count (hardening 43), for the kills after Policy has written."""
+    POLICY_RESULTS_REPLACED count (hardening 43), for the kills after Policy has written. A6 searches
+    the killed process's output and `recovery_output` (what `recover` returns) for every narration
+    and every document amount; the message names only how many were found, never the text."""
     assert after.payloads == expected.payloads, "A1: the stored payloads differ from the clean run"
     assert after.replaced_events == expected.replaced_events, "A2: RECORD_REPLACED differs"
     assert after.replaced_ev_ids == expected.replaced_ev_ids, "A2: a replaced record's ev_ids moved"
@@ -407,7 +489,12 @@ def assert_recovers(
     assert after.run_completed == 1, f"A5: {after.run_completed} RUN_COMPLETED"
     assert after.table_counts == expected.table_counts, "A1: row counts differ"
     assert after.table_counts["runs"] == 1, "a recovery must not start a second run"
-    assert not [n for n in expected.narrations if n and n in killed_output], "A6: document text"
+    leaked = document_text_in(
+        killed_output + recovery_output,
+        expected.narrations | after.narrations,
+        expected.amounts | after.amounts,
+    )
+    assert not leaked, f"A6: document text in the output or the logs: {len(leaked)} item(s)"
 
 
 def clean_plus_one_requeue(clean_actions: list[str], got: list[str]) -> bool:
@@ -438,12 +525,15 @@ def _child_args(database: Path, scenario: str, target: str, nth: int, bundle: bo
     ]
 
 
-def sweep_at(database: Path, now: datetime, *, max_attempts: int = 5) -> None:
+def sweep_at(database: Path, now: datetime, *, max_attempts: int = 5) -> str:
+    """One sweep at `now`. Returns what the sweeper logged or printed (A6)."""
     conn = db.connect_and_migrate(str(database))
     try:
-        sweeper.run_once(conn, FakeClock(now), abandoned_after_s=60, max_attempts=max_attempts)
+        with captured() as out:
+            sweeper.run_once(conn, FakeClock(now), abandoned_after_s=60, max_attempts=max_attempts)
     finally:
         conn.close()
+    return out.getvalue()
 
 
 def job_status(database: Path) -> str:
@@ -458,13 +548,16 @@ def kill_every_attempt(
     tmp: Path, scenario: str, where: AgentName, *, max_attempts: int = 3
 ) -> tuple[Path, int]:
     """K15: the same SIGKILL on every attempt until the sweeper gives up. Returns the store and
-    the number of kills."""
+    the number of kills. A6 holds over every killed attempt's output and every sweep's logs."""
     killed = kill_at(tmp, scenario, where)
     assert killed.returncode == -9, killed.output[-2000:]
-    now, kills = T0, 1
+    now, kills, outputs = T0, 1, [killed.output]
     for _ in range(max_attempts + 1):
-        sweep_at(killed.database, now, max_attempts=max_attempts)
+        outputs.append(sweep_at(killed.database, now, max_attempts=max_attempts))
         if job_status(killed.database) == "ABANDONED":
+            snap = snapshot(killed.database)
+            leaked = document_text_in("\n".join(outputs), snap.narrations, snap.amounts)
+            assert not leaked, f"A6: document text in the output or the logs: {len(leaked)} item(s)"
             return killed.database, kills
         again = subprocess.run(
             _child_args(killed.database, scenario, f"registry:{where.value}", 1, False),
@@ -476,6 +569,7 @@ def kill_every_attempt(
             check=False,
         )
         assert again.returncode == -9, (again.stdout + again.stderr)[-2000:]
+        outputs.append(again.stdout + again.stderr)
         kills += 1
         now += timedelta(hours=1)
     raise AssertionError("the job was not abandoned")
@@ -486,7 +580,8 @@ def pause_and_resume(
 ) -> tuple[Path, str]:
     """K14: the first worker is paused (SIGSTOP) when `where` is asked for; the sweeper requeues
     the job and a second worker finishes it; then the first worker is resumed (SIGCONT) and runs
-    to its end. Returns the store and what the resumed process printed."""
+    to its end. Returns the store and what the resumed process printed, followed by what the
+    in-process recovery logged (A6 searches both)."""
     database = tmp / f"paused-{scenario}-{where.value}.db"
     child = subprocess.Popen(
         _child_args(database, scenario, f"registry:{where.value}", 1, bundle),
@@ -498,10 +593,10 @@ def pause_and_resume(
     )
     _, status = os.waitpid(child.pid, os.WUNTRACED)
     assert os.WIFSTOPPED(status), "the first worker did not stop where it was asked to"
-    recover(database, bundle=bundle)
+    recovery = recover(database, bundle=bundle)
     os.kill(child.pid, signal.SIGCONT)
     output, _ = child.communicate(timeout=180)
-    return database, output
+    return database, output + recovery
 
 
 def start_new_run(database: Path) -> CaseStatus:

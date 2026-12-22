@@ -50,7 +50,7 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
         )
     killed = harness.kill_at(tmp_path, scenario, where, nth=nth, bundle=True)
     assert killed.returncode == -signal.SIGKILL, killed.output[-2000:]
-    harness.recover(killed.database, bundle=True)
+    recovery = harness.recover(killed.database, bundle=True)
     after = harness.snapshot(killed.database)
 
     assert after.payloads == expected.payloads  # A1
@@ -59,7 +59,11 @@ def test_a_kill_at_each_node_recovers_to_the_clean_run(
     assert after.chain_break is None  # A3
     assert after.status == expected.status and after.status not in harness.OFFICER_STATES  # A4
     assert after.job == ("SUCCEEDED", 2)  # A5
-    assert not [n for n in expected.narrations if n and n in killed.output]  # A6
+    # A6: no narration or amount in the killed worker's output or the recovery's logs
+    found = harness.document_text_in(
+        killed.output + recovery, expected.narrations, expected.amounts
+    )
+    assert not found, f"{len(found)} document strings in the logs"
 
 
 def test_the_clean_baseline_with_the_bundle(clean: dict[str, harness.Snapshot]) -> None:

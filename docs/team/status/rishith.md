@@ -697,3 +697,21 @@ Known limit seen in the same run: the real worker refused all four uploaded docu
 | W3-RS-03 slot dropdowns | none | none | PLANNED: built after Hansika's PR-B (due Wed 23 Dec 12:00); plan in `docs/architecture/web/slot_fields_plan.md` |
 
 Week 3 rows: W3-RS-01 DONE (reader only, not on the live path). W3-RS-02, 04, 07 DONE. W3-RS-03 DONE up to "stored", slot dropdowns PLANNED. W3-RS-05 MOVED to Week 4. W3-RS-06 CUT.
+
+### Rishith, Tue 22 Dec 2026 10:15 IST (`integration` `6a74090`)
+Merged (all checks green): #297, #339, #340, #345, #349, #350, #351. Decision 81 (#352): W3-HK-06 is dropped.
+IN_REVIEW: none, apart from this block.
+| Row | State |
+|---|---|
+| W3-RS-01 Credit Risk on parsed identity documents | DONE as a reader (#297). Not on the live path: nothing in the worker builds it yet |
+| W3-RS-02 evidence viewer | DONE (#211). The case page's evidence chips read `GET /api/v1/cases/{case_id}/evidence/{ev_id}` in `routers/cases.py`; no other evidence router is needed (decision 81). The plan lines of Tue 15 Dec in this file that say it waits for Hansika's evidence router are out of date |
+| W3-RS-03 upload screen | DONE up to "stored" (#339): files go to the upload API and are stored. Analysing an uploaded document: PLANNED (the worker refuses them: bank statement E-ING-010, the others E-ING-004) |
+| W3-RS-03 slot dropdowns (role, account type, holder, IFSC) | PLANNED. Built after Hansika's PR-B merges; if it is not merged by Wed 23 Dec 12:00 they stay PLANNED. Plan: `docs/architecture/web/slot_fields_plan.md` (#345) |
+| W3-RS-04 audit viewer | DONE (#206) |
+| W3-RS-05 accessibility | MOVED to Week 4 |
+| W3-RS-06 store-backed lockout | CUT (decision 64) |
+| W3-RS-07 identity parsers | DONE, tested on our own synthetic layouts only; not wired into the worker |
+| CASE-C001 memo line (approved) | DONE (#351) |
+
+What runs, from the browser check of Mon 21 Dec 2026, 23:22 IST, on `integration` `a83d055`, on Rishith's laptop (block above): WORKING on seeded synthetic documents with the real worker: cases A and C approved, B refused with E-DEC-002, N at "Needs documents". STUB for the demo: "Run the analysis again" (it queues run 2; a retry to the end is not shown). WORKING: upload to the store. PLANNED: analysing an uploaded document, hidden-text detection.
+Open: which machine the demo runs on (Nikhil). If it is not that laptop, `spikes/rishith/demo_machine_check.ps1` runs there once and the result goes into this file.

@@ -12,6 +12,7 @@ decision 70 against a clean run, plus the checks the review of K1 to K10 asked f
 
 from __future__ import annotations
 
+import dataclasses
 import signal
 import sqlite3
 import sys
@@ -21,6 +22,7 @@ import pytest
 from tests.chaos import harness
 
 from saakshya.contracts.enums import AgentName
+from saakshya.contracts.metrics import Metric
 
 pytestmark = [
     pytest.mark.chaos,
@@ -37,14 +39,38 @@ def clean(tmp_path_factory: pytest.TempPathFactory) -> dict[str, harness.Snapsho
     return {s: harness.snapshot(harness.clean_run(tmp, s, bundle=True)) for s in harness.SCENARIOS}
 
 
-def _kill_recover_snapshot(
-    tmp: Path, scenario: str, target: str, nth: int
-) -> tuple[harness.Killed, harness.Snapshot]:
+def _kill(tmp: Path, scenario: str, target: str, nth: int) -> harness.Killed:
     tmp.mkdir()
     killed = harness.kill_at(tmp, scenario, target, nth=nth, bundle=True)
     assert killed.returncode == -signal.SIGKILL, killed.output[-2000:]
-    harness.recover(killed.database, bundle=True)
-    return killed, harness.snapshot(killed.database)
+    return killed
+
+
+def _recover_snapshot(killed: harness.Killed) -> tuple[harness.Killed, harness.Snapshot]:
+    """Recover, and return `killed` with the recovery's log output appended, so A6 searches both."""
+    recovery = harness.recover(killed.database, bundle=True)
+    return dataclasses.replace(killed, output=killed.output + recovery), harness.snapshot(
+        killed.database
+    )
+
+
+def _kill_recover_snapshot(
+    tmp: Path, scenario: str, target: str, nth: int
+) -> tuple[harness.Killed, harness.Snapshot]:
+    return _recover_snapshot(_kill(tmp, scenario, target, nth))
+
+
+def _cash_flow_range_adj(database: Path) -> int:
+    """Cash-Flow RANGE `TOTAL_INFLOW_ADJ` rows: the answer to Fraud's re-check (fraud agent 8.6)."""
+    conn = sqlite3.connect(str(database))
+    try:
+        rows = conn.execute(
+            "SELECT payload_json FROM metrics WHERE code = 'TOTAL_INFLOW_ADJ'"
+        ).fetchall()
+    finally:
+        conn.close()
+    metrics = [Metric.model_validate_json(str(p)) for (p,) in rows]
+    return sum(m.agent == AgentName.CASH_FLOW and m.period.kind == "RANGE" for m in metrics)
 
 
 @pytest.mark.parametrize("scenario", harness.SCENARIOS)
@@ -66,14 +92,17 @@ def test_k11_a_kill_at_the_last_cash_flow_write_on_b_recovers_to_the_clean_run(
     tmp_path: Path, clean: dict[str, harness.Snapshot]
 ) -> None:
     """Scenario B only: Cash-Flow runs twice (first pass and Fraud's re-check). The last write of
-    the second run is the last one before Fraud's second pass, the gap Sathwik raised on #321."""
+    the second run is the last one before Fraud's second pass, the gap Sathwik raised on #321.
+
+    Pinned: before recovery the killed store already holds Cash-Flow's RANGE `TOTAL_INFLOW_ADJ`,
+    the re-check answer, so this fails if scenario B stops doing a re-check."""
     (tmp_path / "count").mkdir()
     total = harness.count_calls(
         tmp_path / "count", "B", harness.writes(AgentName.CASH_FLOW), bundle=True
     )
-    killed, after = _kill_recover_snapshot(
-        tmp_path / "k", "B", harness.writes(AgentName.CASH_FLOW), total
-    )
+    killed = _kill(tmp_path / "k", "B", harness.writes(AgentName.CASH_FLOW), total)
+    assert _cash_flow_range_adj(killed.database) == 1, "the kill is not inside the re-check"
+    killed, after = _recover_snapshot(killed)
     harness.assert_recovers(after, clean["B"], killed.output)
 
 
@@ -90,7 +119,7 @@ def test_k12_a_kill_before_commit_leaves_nothing_behind(
 def test_k12_a_kill_before_commit_of_the_cam_writer_recovers_to_the_clean_run(
     scenario: str, tmp_path: Path, clean: dict[str, harness.Snapshot]
 ) -> None:
-    """Policy has written both passes by then; its replay count is the xfail below (hardening 43)."""
+    """Policy has written both passes by then; its replay count must equal the clean run's (hardening 43)."""
     killed, after = _kill_recover_snapshot(
         tmp_path / "k", scenario, harness.txn(AgentName.CAM_WRITER), 1
     )
@@ -124,14 +153,6 @@ def test_k13_a_kill_at_the_gate_before_the_job_succeeds_recovers_to_the_clean_ru
         conn.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED, "
-        "because lifecycle.begin_run appends the audit event on every call. Fixed Wed 23 Dec 2026; "
-        "this flips to a pass then."
-    ),
-)
 @pytest.mark.parametrize(
     ("target", "agent"),
     [
