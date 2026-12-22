@@ -715,7 +715,7 @@ IN_REVIEW: none, apart from this block.
 What runs, from the browser check of Mon 21 Dec 2026, 23:22 IST, on `integration` `a83d055`, on Rishith's laptop (block above): WORKING on seeded synthetic documents with the real worker: cases A and C approved, B refused with E-DEC-002, N at "Needs documents". STUB for the demo: "Run the analysis again" (it queues run 2; a retry to the end is not shown). WORKING: upload to the store. PLANNED: analysing an uploaded document, hidden-text detection.
 Open: which machine the demo runs on (Nikhil). If it is not that laptop, `spikes/rishith/demo_machine_check.ps1` runs there once and the result goes into this file.
 
-### Rishith, Tue 22 Dec 2026 22:35 IST (final-tip check, `integration` `c4f942d`)
+### Rishith, Tue 22 Dec 2026 22:25 IST (final-tip check, `integration` `c4f942d`)
 Merged since the last block: #361 (that block). On `integration` since then: #362 (Hansika's PR-B), #365, #366, #369.
 IN_REVIEW: this block only. Late: it was due at 17:30; the runs waited for the final tip, and no final SHA from Nikhil had reached me by 22:13 IST, so the checks ran on `c4f942d`, the tip since #369 merged. If Nikhil's final tip is a different commit, these results are for `c4f942d` only.
 
