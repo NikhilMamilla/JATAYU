@@ -76,10 +76,16 @@ class Env:
         )
         return str(record.case_id)
 
-    def upload(self, case_id: str, data: bytes = PDF, bank_slot: BankSlot | None = None) -> str:
+    def upload(
+        self,
+        case_id: str,
+        data: bytes = PDF,
+        bank_slot: BankSlot | None = None,
+        doc_type: DocType = DocType.BANK_STATEMENT,
+    ) -> str:
         session = self.uploads.create_session(
             case_id=case_id,
-            slot=DocType.BANK_STATEMENT,
+            slot=doc_type,
             expected_size_bytes=len(data),
             expected_sha256=sha(data),
             actor_user_id="u-officer",
@@ -463,3 +469,41 @@ def test_wir_19_the_slot_survives_a_restart_of_the_upload_session_store(env: Env
     again = ingestion_wiring.StoreSessionStore(ThreadConnections(env.path), env.clock)
     stored = again.get(session.session_id)
     assert stored is not None and stored.bank_slot == slot_of(A)
+
+
+def test_wir_20_uploaded_kyc_udyam_and_bureau_documents_reach_what_the_agents_read(
+    env: Env,
+) -> None:
+    """Through the real upload service, store and worker: the three families are classified, parsed and written, and
+    the Credit-Risk agent's fact table sees the bureau report. The KYC pack has subject UNKNOWN (no slot names it), so
+    the applicant's KYC is still missing there: KYC_MATCH stays MISSING_SOURCE, never guessed."""
+    from synthetic.renderers.bureau_report import render_bureau_report
+    from synthetic.renderers.kyc_pack import render_kyc_pack
+    from synthetic.renderers.udyam import render_udyam
+
+    from saakshya.agents.credit_risk.facts import build_fact_table
+
+    bundle = build_scenario_a(1)[0]
+    case_id = env.fresh_case()
+    env.upload(case_id, render_kyc_pack(bundle.kyc_packs[0]).pdf, doc_type=DocType.KYC)
+    env.upload(case_id, render_udyam(bundle.udyam_records[0]).pdf, doc_type=DocType.UDYAM)
+    env.upload(
+        case_id, render_bureau_report(bundle.bureau_reports[0]).pdf, doc_type=DocType.BUREAU_REPORT
+    )
+    assert env.run_job(case_id, env.port(None)) is True
+    reader = StoreCaseReader(env.conn, case_id=case_id, run_no=1)
+    assert [p.subject for p in reader.kyc_packs()] == ["UNKNOWN"]
+    assert len(reader.udyam_records()) == 1 and len(reader.bureau_reports()) == 1
+    assert env.counts()["document_profiles"] == 3 and env.counts()["document_checkpoints"] == 3
+    table = build_fact_table(
+        run_no=1,
+        today=env.clock.now().date(),
+        metrics=(),
+        findings=(),
+        bureau_reports=reader.bureau_reports(),
+        loan_applications=reader.loan_applications(),
+        kyc_packs=reader.kyc_packs(),
+        fraud_completed=False,
+    )
+    assert table.applicant_kyc is None
+    assert "MISSING_SOURCE:KYC_MATCH" in table.missing

@@ -15,6 +15,7 @@ from tests.ingestion.upload.fakes import (
     MemorySessions,
     MutableClock,
     RecordingAudit,
+    doc_id_of,
     failing_runner,
     in_process_runner,
 )
@@ -261,7 +262,7 @@ def test_upl_70_the_unlocked_document_is_the_same_as_when_the_hash_and_the_split
     rig_a, rig_b = Rig(), Rig()
     doc_a = rig_a.try_password(rig_a.waiting(), RIGHT).document
     doc_b = rig_b.try_password(rig_b.waiting(), RIGHT).document
-    assert doc_a == doc_b and doc_a.doc_id == f"DOC-{sha(ENCRYPTED)[:12].upper()}"
+    assert doc_a == doc_b and doc_a.doc_id == doc_id_of(CASE, sha(ENCRYPTED))
 
 
 @pytest.mark.skipif(

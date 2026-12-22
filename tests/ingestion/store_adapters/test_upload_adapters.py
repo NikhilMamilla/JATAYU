@@ -69,9 +69,9 @@ class Rig:
     def count(self, table: str) -> int:
         return int(self.conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0])
 
-    def upload(self, data: bytes, *, send: bool = True) -> str:
+    def upload(self, data: bytes, *, send: bool = True, case: str = CASE) -> str:
         session = self.service.create_session(
-            case_id=CASE,
+            case_id=case,
             slot=DocType.BANK_STATEMENT,
             expected_size_bytes=len(data),
             expected_sha256=sha(data),
@@ -335,6 +335,31 @@ def test_upa_14_two_different_files_in_one_case_are_two_documents(rig: Rig) -> N
     assert first.document.doc_id != second.document.doc_id and not second.duplicate
     assert rig.count("documents") == 2
     assert rig.audit_actions() == ["DOCUMENT_REGISTERED", "DOCUMENT_REGISTERED"]
+
+
+def test_upa_16_the_same_bytes_into_two_cases_are_two_documents(rig: Rig) -> None:
+    """Hardening 46: `documents.doc_id` is one global primary key and `INSERT OR IGNORE` dropped the second case's
+    row, so its finalise raised RuntimeError. The id now covers the case."""
+    other = "SYN-CASE-UPA-0002"
+    with db.transaction(rig.conn):
+        cases.insert_case(
+            rig.conn,
+            case_id=other,
+            applicant_name="Synthetic",
+            created_by="u-officer",
+            synthetic=True,
+            at=rig.clock.now(),
+        )
+    first = rig.service.finalise(rig.upload(PDF), actor_user_id="u-officer", request_id="r1")
+    second = rig.service.finalise(
+        rig.upload(PDF, case=other), actor_user_id="u-officer", request_id="r2"
+    )
+    assert (first.document.case_id, second.document.case_id) == (CASE, other)
+    assert first.document.doc_id != second.document.doc_id and not second.duplicate
+    assert first.document.sha256 == second.document.sha256
+    assert rig.count("documents") == 2
+    assert rig.audit_actions() == ["DOCUMENT_REGISTERED", "DOCUMENT_REGISTERED"]
+    assert rig.originals.get_original(other, second.document.sha256) == PDF
 
 
 def test_upa_15_no_file_content_reaches_the_audit_log_or_the_session_rows(rig: Rig) -> None:

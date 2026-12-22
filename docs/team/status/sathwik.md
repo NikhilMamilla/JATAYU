@@ -1285,3 +1285,49 @@ Risk: none for Week 3.
 Honest percent:
 - rows 1 to 4: 100 % (merged);
 - row 5: W2-SW-11 100 % (run 4 merged); W3-SW-02 design 100 %; chaos code 0 % of mine (Nikhil's backstop: K1 to K16 merged, the #344 fix-ups and A6 PLANNED); hardening 44 100 % (merged).
+
+### Sathwik, Tue 22 Dec 2026 15:15 IST (status block for Tue)
+Written from `origin/integration` `c4f942d`. Since the Mon 23:43 block, Nikhil merged #358 (mine) and #354, #357, #363, #365 and #366 (his).
+
+Done (merged) since 23:43:
+- #358, under Nikhil's written OK [OK-4] for `tests/chaos/`:
+  - A6 now searches every document amount (four printed forms, whole tokens only) as well as every narration, in the killed process's output and in the recovery's logs, for K1 to K16.
+  - The K11 kill at Cash-Flow's last write on B asserts, before recovery, that the store holds the re-check answer (RANGE `TOTAL_INFLOW_ADJ`).
+  - `test_harness_checks.py` is marked `unit`, so `make check` runs it.
+  - Check passed on head `4b95038`. Locally: chaos suite 70 passed, 21 strict xfails, 0 failed, on that head, before hardening 42 and 43.
+- Confirmed on `integration` `8d9dd7d`: no `xfail` marker is left in `tests/chaos` after hardening 42 (#357) and 43 (#363). That covers K6 to K8, K9 (four scenarios), K12 and the K12 CAM Writer case. Checked by reading the files; not run.
+
+Reviews posted (comments, no approvals):
+- #354 (the #344 fix-ups).
+- #366 (hardening 46), after its merge: correct, no blocker. Nit: the test helper repeats the id formula.
+- #365 (decisions 82 to 87), after its merge: consistent with the code and K16. Nit: hardening row 45 still says "Not decided" although decision 82 is the ruling.
+
+IN_REVIEW (mine):
+- #371: chaos note wording (A3 after hardening 42, Policy replay after hardening 43, K13 and K16 outcomes). Check passed on head `97770e4`. It merges after main.
+- This status file.
+
+Finding (in #358, not fixed: production code): on every kill point the in-process recovery path logs nothing today. So A6 over the recovery logs passes on empty text, and guards only against log lines added later.
+
+WORKING:
+- the accuracy runner, recalculation and consistency check (generator 0.7.0, synthetic development seeds);
+- GSTR-3B and financial-statements parsers on our synthetic layouts (A, B, B-single and C);
+- recovery from a kill at the re-check node, scenario B (K10);
+- A6 in the chaos suite (narrations and amounts, killed output and recovery logs);
+- `POL-CON-001` PASS on A (seeded data only).
+STUB: none of mine.
+PLANNED:
+- Closing statement: after Nikhil reports the final chaos result, with the tip SHA he gives.
+- Hardening 45 (retry on a brief lock): a known limit (decision 82), not built before G4, not mine.
+- Generator 0.8.0 (decision 67): Week 4, not selected. Not started.
+
+Ran today: reading and git only; no tests, no local `make check`. From 15:30 I run nothing heavy until Nikhil says the chaos run is finished. The local demo containers I started this morning are stopped.
+
+Not verified by me: the chaos suite on `integration` after #357 and #363 (Nikhil's final run).
+
+Blocked: nothing of mine.
+
+Risk: none of mine for G4.
+
+Honest percent:
+- rows 1 to 4: 100 % (merged);
+- row 5: W2-SW-11 100 %; W3-SW-02 design 100 %; A6 and the K11 pin 100 % (merged, #358); chaos note wording 90 % (#371 IN_REVIEW); hardening 44 100 %.
