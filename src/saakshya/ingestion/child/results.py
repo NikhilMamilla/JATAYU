@@ -140,6 +140,24 @@ class BankParseReport(_Report):
         return self
 
 
+class ClassifyReport(_Report):
+    """One document's file and structure check, then the visible text of its first pages if the file passed.
+
+    The text is for the classifier only: the parent never stores, logs or returns it. `pages` is empty when the
+    reader could not open the pages (the classifier then finds no cue and the document fails closed)."""
+
+    check: FileCheckReport
+    pages: tuple[Annotated[str, Field(max_length=60_000)], ...] | None
+
+    @model_validator(mode="after")
+    def _pages_only_after_a_passing_check(self) -> Self:
+        if (self.pages is not None) != self.check.ok:
+            raise ValueError("the pages are present exactly when the file check passed")
+        if self.pages is not None and len(self.pages) > 3:
+            raise ValueError("at most the first three pages")
+        return self
+
+
 class BankIngestReport(_Report):
     """One document's whole child run: the file and structure check, then the parse if the file passed."""
 
