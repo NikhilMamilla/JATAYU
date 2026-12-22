@@ -58,13 +58,15 @@ from saakshya.contracts.ports import (
 )
 from saakshya.ingestion.bank_evidence import BankConversion, StatementIdentity, to_bank_statement
 from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
-from saakshya.ingestion.child.results import BankIngestReport, StatementReport
+from saakshya.ingestion.child.results import BankIngestReport, ClassifyReport, StatementReport
+from saakshya.ingestion.classify.rules import classify_text, decide
 from saakshya.ingestion.scan.report import ScanReport
 from saakshya.ingestion.scan.signals import to_scan_signals
 from saakshya.ingestion.validate.limits import IngestLimits
 
 INGEST_TASK = "saakshya.ingestion.child.tasks:ingest_bank"
 SCAN_TASK = "saakshya.ingestion.child.tasks:scan_document"
+CLASSIFY_TASK = "saakshya.ingestion.child.tasks:classify_pdf"
 
 UNSUPPORTED_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
 CRASH_CODE: str = ERROR_CATALOGUE["E-ING-003"].code
@@ -110,6 +112,13 @@ class _Result:
     signals: tuple[ScanSignal, ...] = ()
 
 
+Classification = tuple[int, Literal["RULE", "OFFICER"]]
+"""The profile's `(classifier_confidence_pct, classified_by)`."""
+UNCLASSIFIED: Classification = (0, "OFFICER")
+"""Before the classifier has read the document (it was unreadable, rejected or password protected) the officer's slot
+is the only claim about its type, and nothing has scored it."""
+
+
 def _profile(
     document: Document,
     run_no: int,
@@ -118,6 +127,7 @@ def _profile(
     error_code: str | None = None,
     encrypted: bool = False,
     pages: int = 0,
+    classification: Classification = UNCLASSIFIED,
 ) -> DocumentProfile:
     return DocumentProfile(
         doc_id=document.doc_id,
@@ -129,8 +139,8 @@ def _profile(
         revision_count=1,  # PLANNED: read from the file by the scanner (W3-HK-01)
         pages_text=pages,
         pages_ocr=0,  # PLANNED: the OCR path (W4-HK-01)
-        classifier_confidence_pct=100,  # the officer's slot named the type; no classifier yet
-        classified_by="OFFICER",
+        classifier_confidence_pct=classification[0],
+        classified_by=classification[1],
     )
 
 
@@ -150,8 +160,14 @@ def _extraction_failed(
     )
 
 
-def _failed(document: Document, run_no: int, status: ParseStatus, code: str | None) -> _Result:
-    profile = _profile(document, run_no, status, error_code=code)
+def _failed(
+    document: Document,
+    run_no: int,
+    status: ParseStatus,
+    code: str | None,
+    classification: Classification = UNCLASSIFIED,
+) -> _Result:
+    profile = _profile(document, run_no, status, error_code=code, classification=classification)
     issue = (_extraction_failed(document, code, "TEXT"),) if code is not None else ()
     return _Result(profile, issue)
 
@@ -257,15 +273,37 @@ class IngestionService:
         writer: IngestionWriter,
         accounts: dict[str, _Account],
     ) -> _Result:
-        if document.doc_type is not DocType.BANK_STATEMENT:
-            result = _failed(
-                document, run_no, "FAILED", UNSUPPORTED_CODE
-            )  # no parser yet (PLANNED)
-            return self._finish(writer, result)
         try:
             data = self._originals.get_original(document.case_id, document.sha256)
         except KeyError:
             return self._finish(writer, _failed(document, run_no, "FAILED", CRASH_CODE))
+        outcome = self._runner(
+            CLASSIFY_TASK, data, limits=self._limits, result_model=ClassifyReport
+        )
+        if outcome.result is None:
+            return self._finish(writer, _failed(document, run_no, "FAILED", outcome.error_code))
+        read: ClassifyReport = outcome.result
+        if not read.check.ok:
+            if read.check.encrypted:
+                return self._finish(
+                    writer, _failed(document, run_no, "NEEDS_PASSWORD", PASSWORD_CODE)
+                )
+            return self._finish(
+                writer, _failed(document, run_no, "REJECTED", read.check.error_code)
+            )
+        assert read.pages is not None
+        signals, scan_issues = self._scan(document, data)
+        # Classify from the visible text of the first pages (hidden text left out). A document that is not
+        # confidently the type the officer chose, or a type this service cannot read yet, fails closed: it is
+        # never parsed as anything, and Intake names it as not read.
+        found = classify_text(read.pages)
+        decision = decide(found, document.doc_type)
+        classification: Classification = (found.confidence_pct, "RULE")
+        if decision.uncertain or decision.doc_type is not DocType.BANK_STATEMENT:
+            refused = _failed(document, run_no, "FAILED", UNSUPPORTED_CODE, classification)
+            return self._finish(
+                writer, _Result(refused.profile, (*refused.issues, *scan_issues), signals)
+            )
         outcome = self._runner(
             INGEST_TASK, data, limits=self._limits, result_model=BankIngestReport
         )
@@ -273,14 +311,9 @@ class IngestionService:
             return self._finish(writer, _failed(document, run_no, "FAILED", outcome.error_code))
         report: BankIngestReport = outcome.result
         if not report.check.ok:
-            if report.check.encrypted:
-                return self._finish(
-                    writer, _failed(document, run_no, "NEEDS_PASSWORD", PASSWORD_CODE)
-                )
             return self._finish(
                 writer, _failed(document, run_no, "REJECTED", report.check.error_code)
             )
-        signals, scan_issues = self._scan(document, data)
 
         def finish(result: _Result) -> _Result:
             issues = (*result.issues, *scan_issues)
@@ -288,10 +321,12 @@ class IngestionService:
 
         assert report.parse is not None
         if report.parse.statement is None:
-            return finish(_failed(document, run_no, "FAILED", report.parse.failure_code))
+            return finish(
+                _failed(document, run_no, "FAILED", report.parse.failure_code, classification)
+            )
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:
-            return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE))
+            return finish(_failed(document, run_no, "FAILED", FIELD_INVALID_CODE, classification))
         # Accounts that share case, bank, holder, type and last four digits are one account to the hash (decision 61).
         # The same hash with another holder key or account type is a conflict, and so is a second statement whose
         # period overlaps one already read for that hash: the first document (by id) stays, the second is refused and
@@ -299,7 +334,9 @@ class IngestionService:
         fingerprint = (context.account_holder_key, context.account_type)
         known = accounts.get(context.account_no_hash)
         if known is not None and known.fingerprint != fingerprint:
-            return finish(_failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE))
+            return finish(
+                _failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE, classification)
+            )
         statement = report.parse.statement
         period = (
             (statement.period_start, statement.period_end)
@@ -311,7 +348,9 @@ class IngestionService:
             and period is not None
             and any(_overlap(period, p) for p in known.periods)
         ):
-            return finish(_failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE))
+            return finish(
+                _failed(document, run_no, "FAILED", ACCOUNT_CONFLICT_CODE, classification)
+            )
         conversion = to_bank_statement(
             statement,
             StatementIdentity(
@@ -327,11 +366,19 @@ class IngestionService:
         )
         if conversion.statement is None:
             return finish(
-                _failed(document, run_no, "FAILED", conversion.error_code or FIELD_INVALID_CODE)
+                _failed(
+                    document,
+                    run_no,
+                    "FAILED",
+                    conversion.error_code or FIELD_INVALID_CODE,
+                    classification,
+                )
             )
         issues = _issues_for(document, statement, conversion)
         status: ParseStatus = "PARTIAL" if statement.issues else "PARSED"
-        profile = _profile(document, run_no, status, pages=statement.page_count)
+        profile = _profile(
+            document, run_no, status, pages=statement.page_count, classification=classification
+        )
         claimed = accounts.setdefault(context.account_no_hash, _Account(fingerprint, []))
         if period is not None:  # only a document that was read claims a hash and a period
             claimed.periods.append(period)

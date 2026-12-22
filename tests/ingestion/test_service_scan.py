@@ -114,11 +114,11 @@ def test_ssc_07_a_file_that_failed_the_file_check_is_not_scanned() -> None:
 
     rig = Rig([bank("DOC-A-001", b"not a pdf at all")], runner=spy)
     report = rig.run()
-    assert report.signals == () and called == ["ingest_bank"]
+    assert report.signals == () and called == ["classify_pdf"]
     good = Rig([bank("DOC-A-002", statement_pdf())], runner=spy)
     called.clear()
     good.run()
-    assert called == ["ingest_bank", "scan_document"]
+    assert called == ["classify_pdf", "scan_document", "ingest_bank"]
 
 
 def test_ssc_08_a_scan_that_crashes_is_a_visible_issue_never_a_clean_scan() -> None:

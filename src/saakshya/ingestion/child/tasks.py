@@ -15,6 +15,7 @@ from saakshya.ingestion.child.results import (
     BankIngestReport,
     BankParseReport,
     BreakReport,
+    ClassifyReport,
     FileCheckReport,
     IssueReport,
     RowReport,
@@ -22,6 +23,8 @@ from saakshya.ingestion.child.results import (
 )
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
 from saakshya.ingestion.scan.document import scan_pdf
+from saakshya.ingestion.scan.objects import ScanError
+from saakshya.ingestion.scan.visible_text import visible_pages
 from saakshya.ingestion.upload.report import UnlockReport
 from saakshya.ingestion.validate.file_checks import check_pdf_bytes
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -162,6 +165,20 @@ def ingest_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
     check = FileCheckReport.model_validate_json(validate_pdf(data, params))
     parse = BankParseReport.model_validate_json(parse_bank(data, params)) if check.ok else None
     return BankIngestReport(check=check, parse=parse).model_dump_json().encode()
+
+
+def classify_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """The file and structure check, then the visible text of the first pages (hidden text left out) if the file
+    passed: the input of the classifier. A page the reader cannot open gives no pages, not a crash."""
+    limits = IngestLimits(**params["limits"])
+    check = FileCheckReport.model_validate_json(validate_pdf(data, params))
+    pages: tuple[str, ...] | None = None
+    if check.ok:
+        try:
+            pages = visible_pages(data, max_pages=limits.max_pages)
+        except ScanError:
+            pages = ()
+    return ClassifyReport(check=check, pages=pages).model_dump_json().encode()
 
 
 def scan_document(data: bytes, params: Mapping[str, Any]) -> bytes:
