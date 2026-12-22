@@ -243,3 +243,22 @@ Percent per row [ESTIMATE]: W3-SK-01 100 (merged; the re-raise fix is in the bra
 Blocked: nothing. Requests open: none.
 Risks: (1) W3-SK-04 must be merged by Wed 23 Dec 18:00 or the deck says PLANNED; it touches Nikhil's `graph.py`. (2) The two re-raise xfails stay on `integration` until the fix PR merges; if the wiring PR merges first, nothing breaks, they simply stay xfail. (3) The replay corpus has scripted answers, so it proves replay, not model quality.
 Not verified: the GitHub check on the three new head SHAs; layer 2 or the wiring on a real model; the DEMO_SCRIPT heading fix.
+
+
+### Saket, Tue 22 Dec 2026 morning amend (Week 3 close for my area; amends the Mon 21 Dec night update above where they differ)
+Base: `origin/integration` 6a74090. Merged since the night update: #335, #336, #337 and #338 (all four are ancestors of the tip). #312 and #314 are closed with their branches kept.
+WORKING on `integration`, with the evidence I ran on the tip (targeted only, no full `make check`):
+- W3-SK-04 graph wiring (#337): `llm_for` and `challenger_critique` default off, only the Challenger can be given a port, the worker passes neither, so `ctx.llm` is None in the product path. Tests T-ORC-LLM-01..09 pass, including the two default-off tests and the replay of the #329 corpus through the whole graph.
+- Re-raise fix (#336): T-CHL-121 and T-CHL-122 are no longer xfail and pass; T-CHL-128 and T-CHL-129 pass.
+- CCR-008 cleanup (#335): all 41 tests in `test_scan_signal.py` pass with no xfail marker left; the `CHK_SCAN_SIGNAL` row is in the design table.
+- Run on `integration` 6a74090: `pytest tests/challenger tests/cam tests/llm tests/orchestrator` 689 passed, no xfail; `ruff check src tests` clean; `mypy src` clean (259 files); `lint-imports` 5 kept, 0 broken. The 73 tests in `test_critique_extra.py`, `test_graph_llm_wiring.py`, `test_scan_signal.py`, `test_replay_corpus.py` and `test_memo_a_c.py` pass.
+Memo check answered (Nikhil's question: does "Evidence for MULTIHOP_NOT_ASSESSABLE was not available." predate #287?). Yes. Seed 1, scenarios A and C through the real graph, on `b28ac44` (the parent of #287's merge `1e166d6`) and on `1e166d6`: both memos print that sentence in both runs. Before #287 each memo had 14 sentences and the findings were one MEDIUM `MULTIHOP_NOT_ASSESSABLE` with no evidence ids plus one LOW `POLICY_UNKNOWN_FACT`; after it, 15 sentences, the MULTIHOP finding plus three LOW `POSSIBLE_SAME_PARTY` findings with two evidence ids each. #287 changed only the generator, labels, docs and tests, nothing under `src/saakshya`. The Fraud agent has emitted the MULTIHOP finding since 7 Dec whenever only one account holder's statements are in the case. Commands: `git checkout --detach 1e166d6^1` then `1e166d6`, and on each a throwaway test that runs `tests.cam.test_cam_agent._run_graph` for `A_clean` and `C_hidden_instruction` and prints the memo sentences and findings. Not fixed: the sentence comes from the generic `CLAIM_MISSING_EVIDENCE` template in `agents/cam_writer/planner.py`, and the fix is a wording change for findings with basis MISSING plus its test and the demo script, so it is not trivial and it is Nikhil's call.
+Still PLANNED or CUT (nothing started):
+- W3-SK-02 CAM rewording: PLANNED, not built (Nikhil's order); the deck says PLANNED.
+- W3-SK-03: CUT (decision 63).
+- Item 41 `CHK_DOCUMENT_UNREAD`: PLANNED; it needs a contract change and waits for Nikhil.
+- A real model behind `llm_for` (an engine at a composition root, and a real recording for the replay corpus): PLANNED. The corpus answers are scripted; layer 2 and the wiring have never run on a real model.
+Percent per row [ESTIMATE]: W3-SK-01 100. CCR-008 Challenger half 100. W2-SK-08 100 (scripted corpus). W3-SK-04 100 for the off-by-default wiring (WORKING with fake clients); a real model behind it 0. W3-SK-02 10. W3-SK-03 cut.
+Blocked: nothing. Requests open: (1) to Nikhil: reword the MISSING-finding memo sentence, or leave it and brief the demo? Smallest change: a wording rule in `planner.py` for findings with basis MISSING, with its test and the demo script line.
+Risks: (1) The wiring and the scan objection have not run on a real model or a real scanned upload. (2) A and C memos still say "Evidence for MULTIHOP_NOT_ASSESSABLE was not available." in the demo.
+Not verified: the GitHub check on this PR's head SHA; anything on a real model.
