@@ -132,14 +132,6 @@ def test_k13_a_kill_at_the_gate_before_the_job_succeeds_recovers_to_the_clean_ru
         conn.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED, "
-        "because lifecycle.begin_run appends the audit event on every call. Fixed Wed 23 Dec 2026; "
-        "this flips to a pass then."
-    ),
-)
 @pytest.mark.parametrize(
     ("target", "agent"),
     [
@@ -147,7 +139,18 @@ def test_k13_a_kill_at_the_gate_before_the_job_succeeds_recovers_to_the_clean_ru
         ("write", AgentName.FRAUD),
         ("txn", AgentName.CASH_FLOW),
         ("txn", AgentName.POLICY),
-        ("txn", AgentName.CAM_WRITER),
+        pytest.param(
+            "txn",
+            AgentName.CAM_WRITER,
+            marks=pytest.mark.xfail(
+                strict=True,
+                reason=(
+                    "FINDING (hardening 43, decision 74): after this kill, Policy (already written) replays and logs "
+                    "POLICY_RESULTS_REPLACED for identical rows. Flips to a pass when hardening 43 "
+                    "is fixed (Thu 24 Dec 2026)."
+                ),
+            ),
+        ),
     ],
     ids=lambda p: p if isinstance(p, str) else p.value,
 )

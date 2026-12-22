@@ -52,13 +52,6 @@ def test_k14_a_worker_that_lost_the_job_leaves_it_alone(
     assert _rows(database, "SELECT locked_by FROM jobs") == [("worker-recovered-0",)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "FINDING (hardening 42, decision 73): a recovered run writes a second CASE_STATUS_CHANGED. "
-        "Fixed Wed 23 Dec 2026; this flips to a pass then."
-    ),
-)
 def test_k14_the_audit_sequence_is_the_clean_one_plus_one_requeue(
     tmp_path: Path, clean: harness.Snapshot
 ) -> None:
