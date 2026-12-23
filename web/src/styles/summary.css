@@ -1,0 +1,48 @@
+/* Summary tab, guide v2 pages 15 and 16. Colour token names only (tokens.css), never a hex value. */
+
+/* Money circle (pages/case/MoneyCircle.tsx): boxes for the parties, red flow lines, amounts in mono. */
+.money-circle {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.money-circle__box {
+  fill: var(--page);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.money-circle__name {
+  fill: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.money-circle__label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.money-circle__flow {
+  fill: none;
+  stroke: var(--stop);
+  stroke-width: 1.5;
+}
+
+.money-circle__head {
+  fill: var(--stop);
+}
+
+.money-circle__amount,
+.money-circle__back {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.money-circle-sentence {
+  margin: 0;
+}
