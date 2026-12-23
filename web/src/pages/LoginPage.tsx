@@ -91,7 +91,6 @@ export function LoginPage() {
           </button>
         </form>
         <div aria-live="assertive">{error ? <ErrorNotice error={error} /> : null}</div>
-        <p className="muted">Dev users and their one-time passwords are printed in the API terminal at start-up.</p>
       </section>
     </div>
   );

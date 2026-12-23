@@ -116,4 +116,9 @@ describe("LoginPage (T-UI-13)", () => {
     expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
   });
+
+  it("T-UI-98 the sign-in box does not print where dev passwords are shown", () => {
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    expect(document.body.textContent).not.toMatch(/Dev users|one-time passwords/i);
+  });
 });

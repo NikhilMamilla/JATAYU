@@ -8,9 +8,14 @@
   gap: var(--space-6);
   align-items: center;
   box-sizing: border-box;
-  width: 100vw;
-  min-height: 560px;
-  margin: calc(var(--space-4) * -1) calc(50% - 50vw) calc(var(--space-6) * -1);
+  /* Fills the whole window under the synthetic-data strip (28 px), whatever the screen height. */
+  position: fixed;
+  top: 28px;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: auto;
   padding: var(--space-6) max(var(--space-3), calc((100vw - var(--content)) / 2 + var(--space-3)));
   background: var(--page);
   color: var(--text);
@@ -52,7 +57,7 @@
 .checklist li:last-child { border-bottom: 0; }
 .checklist-current { background: var(--sunk); box-shadow: inset 3px 0 0 var(--accent); }
 .checklist-name { font-weight: 500; }
-.upload-form { display: grid; gap: var(--space-3); max-width: 44rem; padding: var(--space-3) var(--space-4); }
+.upload-form { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
 .upload-form .box-title { margin: 0; }
 .upload-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
 .upload-head .field { min-width: 14rem; }
@@ -74,3 +79,19 @@
 .upload-side { display: grid; gap: var(--space-3); }
 .start-analysis { display: grid; gap: var(--space-2); padding: var(--space-3); }
 .start-analysis p { margin: 0; font-size: 13px; line-height: 22px; }
+
+/* "Choose File" looks like our buttons (page 10): square 2 px corners, a 1 px text line, the card colour. */
+.upload-form input[type="file"] { padding: var(--space-1); cursor: pointer; }
+.upload-form input[type="file"]::file-selector-button {
+  font: 500 15px/22px var(--font-sans);
+  min-height: 30px;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.upload-form input[type="file"]:hover::file-selector-button { background: var(--sunk); }
+.upload-form input[type="file"]:disabled::file-selector-button { background: var(--sunk); color: var(--muted); border-color: var(--rule); cursor: not-allowed; }
