@@ -2,6 +2,8 @@
 Owner: Rishith. Code: `web/`. The UI is what the credit officer and the judges see; it must never make an unsafe action easy,
 and it must show the officer exactly what they are approving. **The server decides; the UI never relies on its own checks.**
 
+> **Look of the app (decided Wed 23 Dec 2026).** Colours, fonts, sizes, icons, parts, screens and the light and dark themes are defined in `docs/architecture/web/Saakshya_UI_Design_Guide_v2.pdf`. The behaviour rules in this note (R1 to R12) still apply.
+
 ## 1. Screens and navigation
 ```
 /login ──(signed in)──> /cases ──(click a case)──> /cases/:caseId ──(Week 2/3)──> decision panel on the same page
