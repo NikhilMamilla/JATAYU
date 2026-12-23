@@ -63,6 +63,7 @@ export function CaseListView({ client, canCreate = false }: { client: CaseListCl
         {state.kind === "error" && <ErrorNotice error={state.error} />}
         {state.kind === "ready" && state.data.items.length === 0 && <Message tone="note">No cases yet.</Message>}
       </div>
+      {state.kind === "ready" && state.data.items.length > 0 && <CaseCounts data={state.data} />}
       {state.kind === "ready" && state.data.items.length > 0 && (
         <div className="case-table">
           <table>
@@ -92,6 +93,28 @@ export function CaseListView({ client, canCreate = false }: { client: CaseListCl
         </div>
       )}
     </section>
+  );
+}
+
+const COUNTS: [string, readonly CaseSummary["status"][]][] = [
+  ["Agents working", ["QUEUED", "RUNNING"]],
+  ["Waiting for an officer", ["AWAITING_APPROVAL"]],
+  ["Need attention", ["NEEDS_DOCS", "INTERRUPTED", "AGENT_FAILED"]],
+  ["Decided by a person", ["APPROVED", "REJECTED", "SENT_BACK"]],
+];
+
+/** Counts of the listed cases by where they stand. Only when the page lists every case, so a count is never partial. */
+export function CaseCounts({ data }: { data: CaseListResponse }) {
+  if (data.items.length !== data.total) return null;
+  return (
+    <dl className="case-counts">
+      {COUNTS.map(([label, statuses]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{data.items.filter((item) => statuses.includes(item.status)).length}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }
 

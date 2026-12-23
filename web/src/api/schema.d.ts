@@ -232,6 +232,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/workflow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Workflow
+         * @description What each agent did in the current run, in order, from the rows it stored. Readable while the run is going.
+         */
+        get: operations["get_workflow_api_v1_cases__case_id__workflow_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Engine */
+        get: operations["get_engine_api_v1_engine_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -660,6 +697,104 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** EngineBandView */
+        EngineBandView: {
+            /** From Text */
+            from_text?: string | null;
+            /** Points */
+            points: number;
+            /** To Text */
+            to_text?: string | null;
+        };
+        /** EngineCapView */
+        EngineCapView: {
+            /** Cap Code */
+            cap_code: string;
+            /** Capped At */
+            capped_at: string;
+            /** Reason */
+            reason: string;
+        };
+        /** EngineCardView */
+        EngineCardView: {
+            /** Best Grade */
+            best_grade: string;
+            /**
+             * Card Id
+             * @enum {string}
+             */
+            card_id: "standard" | "thin_file";
+            /** Factors */
+            factors: components["schemas"]["EngineFactorView"][];
+        };
+        /** EngineFactorView */
+        EngineFactorView: {
+            /** Bands */
+            bands: components["schemas"]["EngineBandView"][];
+            /** Factor Code */
+            factor_code: string;
+            /** Max Points */
+            max_points: number;
+            /** Reason */
+            reason: string;
+        };
+        /** EngineGradeView */
+        EngineGradeView: {
+            /** Grade */
+            grade: string;
+            /** Min Points */
+            min_points: number;
+        };
+        /** EngineRuleView */
+        EngineRuleView: {
+            /** Blocks When Unknown */
+            blocks_when_unknown: boolean;
+            /** Clause Ref */
+            clause_ref: string;
+            /** Reason */
+            reason: string;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Rule Kind
+             * @enum {string}
+             */
+            rule_kind: "HARD" | "SOFT";
+            /** Threshold Text */
+            threshold_text: string;
+        };
+        /**
+         * EngineView
+         * @description The policy and the scorecard the worker runs with, loaded and checked the same way.
+         */
+        EngineView: {
+            /** Caps */
+            caps: components["schemas"]["EngineCapView"][];
+            /** Cards */
+            cards: components["schemas"]["EngineCardView"][];
+            /** Grades */
+            grades: components["schemas"]["EngineGradeView"][];
+            /** Min Loan Paise */
+            min_loan_paise: number;
+            /** Min Scored Weight Pct */
+            min_scored_weight_pct: number;
+            /** Policy Id */
+            policy_id: string;
+            /** Policy Version */
+            policy_version: number;
+            /** Rate Bps By Grade */
+            rate_bps_by_grade: {
+                [key: string]: number;
+            };
+            /** Rules */
+            rules: components["schemas"]["EngineRuleView"][];
+            /** Scorecard Version */
+            scorecard_version: string;
+            /** Synthetic */
+            synthetic: boolean;
+            /** Tenures Months */
+            tenures_months: number[];
+        };
         /**
          * ErrorBody
          * @description The single error shape. `details` carries only safe, structured hints (never raw exception text).
@@ -1069,6 +1204,143 @@ export interface components {
             user_id: string;
             /** Username */
             username: string;
+        };
+        /** WorkflowCapView */
+        WorkflowCapView: {
+            /** Cap Code */
+            cap_code: string;
+            /** Capped At */
+            capped_at: string;
+        };
+        /** WorkflowDocumentView */
+        WorkflowDocumentView: {
+            /** Doc Id */
+            doc_id: string;
+            /** Doc Type */
+            doc_type: string;
+            /** Page Count */
+            page_count?: number | null;
+            /**
+             * Read Status
+             * @description How this run finished reading the file; null while it has not, and for prepared demo data
+             */
+            read_status?: string | null;
+        };
+        /** WorkflowFactorView */
+        WorkflowFactorView: {
+            /** Ev Ids */
+            ev_ids: string[];
+            /** Factor Code */
+            factor_code: string;
+            /** Max Points */
+            max_points: number;
+            /** Observed Text */
+            observed_text?: string | null;
+            /** Points */
+            points: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OK" | "MISSING";
+        };
+        /**
+         * WorkflowMessageView
+         * @description One message an agent sent to another agent in this run, as stored.
+         */
+        WorkflowMessageView: {
+            /** Code */
+            code: string;
+            /** Ev Ids */
+            ev_ids: string[];
+            /** Frm */
+            frm: string;
+            /** Kind */
+            kind: string;
+            /** Text */
+            text: string;
+            /** To */
+            to: string;
+        };
+        /** WorkflowMetricView */
+        WorkflowMetricView: {
+            /** Agent */
+            agent: string;
+            /** Code */
+            code: string;
+            /** Ev Ids */
+            ev_ids: string[];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "OK" | "PARTIAL" | "INCONCLUSIVE";
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "PAISE" | "BPS" | "RATIO" | "COUNT" | "MONTHS" | "BOOL";
+            /** Value Text */
+            value_text?: string | null;
+        };
+        /** WorkflowMonthView */
+        WorkflowMonthView: {
+            /** Inflow Paise */
+            inflow_paise: number;
+            /** Label */
+            label: string;
+            /** Outflow Paise */
+            outflow_paise: number;
+        };
+        /** WorkflowRiskView */
+        WorkflowRiskView: {
+            /** Caps */
+            caps: components["schemas"]["WorkflowCapView"][];
+            /** Factors */
+            factors: components["schemas"]["WorkflowFactorView"][];
+            /**
+             * Grade
+             * @enum {string}
+             */
+            grade: "A" | "B" | "C" | "D" | "E" | "INCONCLUSIVE";
+            /** Max Points */
+            max_points: number;
+            /** Score Points */
+            score_points: number;
+        };
+        /** WorkflowStepView */
+        WorkflowStepView: {
+            /** Agent */
+            agent: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "DONE" | "WORKING" | "WAITING" | "NOT_RUN";
+        };
+        /**
+         * WorkflowView
+         * @description What each agent did in the current run, in order. A read only: it decides nothing and computes nothing.
+         */
+        WorkflowView: {
+            /** Case Id */
+            case_id: string;
+            /** Documents */
+            documents: components["schemas"]["WorkflowDocumentView"][];
+            /** Messages */
+            messages: components["schemas"]["WorkflowMessageView"][];
+            /** Metrics */
+            metrics: components["schemas"]["WorkflowMetricView"][];
+            /** Months */
+            months: components["schemas"]["WorkflowMonthView"][];
+            risk?: components["schemas"]["WorkflowRiskView"] | null;
+            /** Run No */
+            run_no?: number | null;
+            status: components["schemas"]["CaseStatus"];
+            /** Steps */
+            steps: components["schemas"]["WorkflowStepView"][];
+            /** Synthetic */
+            synthetic: boolean;
         };
     };
     responses: never;
@@ -2077,6 +2349,138 @@ export interface operations {
             };
             /** @description Precondition Required */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_workflow_api_v1_cases__case_id__workflow_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_engine_api_v1_engine_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

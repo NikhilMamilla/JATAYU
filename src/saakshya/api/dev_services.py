@@ -61,7 +61,10 @@ from saakshya.api.schemas import (
     RunStarted,
     Severity,
     StatusChange,
+    WorkflowStepView,
+    WorkflowView,
 )
+from saakshya.api.workflow_view import STEPS
 from saakshya.contracts.ids import parse_ev_id
 from saakshya.contracts.money import format_inr
 
@@ -295,6 +298,24 @@ class DevServices:
             if case.run_no is None:
                 return ["RUN"]
             return ["LOAN_PROPOSAL", "CAM_VERSION"]
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        """DEV ONLY stand-in: no agent runs in dev mode, so every step is NOT_RUN and there is nothing to show."""
+        with self._lock:
+            case = self.cases.get(case_id)
+            if case is None:
+                return None
+            return WorkflowView(
+                case_id=case_id,
+                status=case.status,
+                run_no=case.run_no,
+                documents=[],
+                steps=[WorkflowStepView(agent=a.value, state="NOT_RUN") for a in STEPS],
+                months=[],
+                metrics=[],
+                messages=[],
+                synthetic=True,
+            )
 
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
         """DEV ONLY stand-in: no document is stored in dev mode. An id cited somewhere in this case's packet is

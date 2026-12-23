@@ -353,6 +353,140 @@ class FindingView(ApiModel):
     )
 
 
+class WorkflowDocumentView(ApiModel):
+    doc_id: str
+    doc_type: str
+    page_count: int | None = Field(default=None, ge=0)
+    read_status: str | None = Field(
+        default=None,
+        description="How this run finished reading the file; null while it has not, and for prepared demo data",
+    )
+
+
+class WorkflowStepView(ApiModel):
+    agent: str
+    state: Literal["DONE", "WORKING", "WAITING", "NOT_RUN"]
+
+
+class WorkflowMonthView(ApiModel):
+    label: str
+    inflow_paise: Paise
+    outflow_paise: Paise
+
+
+class WorkflowMetricView(ApiModel):
+    agent: str
+    code: str
+    value_text: str | None = None
+    unit: Literal["PAISE", "BPS", "RATIO", "COUNT", "MONTHS", "BOOL"]
+    status: Literal["OK", "PARTIAL", "INCONCLUSIVE"]
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowFactorView(ApiModel):
+    factor_code: str
+    observed_text: UntrustedText | None = None
+    points: int = Field(ge=0)
+    max_points: int = Field(gt=0)
+    status: Literal["OK", "MISSING"]
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowCapView(ApiModel):
+    cap_code: str
+    capped_at: str
+
+
+class WorkflowRiskView(ApiModel):
+    grade: Literal["A", "B", "C", "D", "E", "INCONCLUSIVE"]
+    score_points: int = Field(ge=0)
+    max_points: int = Field(gt=0)
+    factors: list[WorkflowFactorView]
+    caps: list[WorkflowCapView]
+
+
+class WorkflowMessageView(ApiModel):
+    """One message an agent sent to another agent in this run, as stored."""
+
+    frm: str
+    to: str
+    kind: str
+    code: str
+    text: UntrustedText
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowView(ApiModel):
+    """What each agent did in the current run, in order. A read only: it decides nothing and computes nothing."""
+
+    case_id: str
+    status: CaseStatus
+    run_no: int | None = Field(default=None, ge=1)
+    documents: list[WorkflowDocumentView]
+    steps: list[WorkflowStepView]
+    months: list[WorkflowMonthView]
+    metrics: list[WorkflowMetricView]
+    risk: WorkflowRiskView | None = None
+    messages: list[WorkflowMessageView]
+    synthetic: bool
+
+
+class EngineRuleView(ApiModel):
+    rule_id: str
+    rule_kind: Literal["HARD", "SOFT"]
+    threshold_text: str
+    blocks_when_unknown: bool
+    clause_ref: str
+    reason: str
+
+
+class EngineBandView(ApiModel):
+    from_text: str | None = None
+    to_text: str | None = None
+    points: int = Field(ge=0)
+
+
+class EngineFactorView(ApiModel):
+    factor_code: str
+    max_points: int = Field(gt=0)
+    reason: str
+    bands: list[EngineBandView]
+
+
+class EngineCardView(ApiModel):
+    card_id: Literal["standard", "thin_file"]
+    best_grade: str
+    factors: list[EngineFactorView]
+
+
+class EngineGradeView(ApiModel):
+    grade: str
+    min_points: int = Field(ge=0)
+
+
+class EngineCapView(ApiModel):
+    cap_code: str
+    capped_at: str
+    reason: str
+
+
+class EngineView(ApiModel):
+    """The policy and the scorecard the worker runs with, loaded and checked the same way."""
+
+    policy_id: str
+    policy_version: int = Field(ge=1)
+    rules: list[EngineRuleView]
+    rate_bps_by_grade: dict[str, int]
+    tenures_months: list[int]
+    min_loan_paise: Paise
+    scorecard_version: str
+    min_scored_weight_pct: int = Field(ge=0, le=100)
+    grades: list[EngineGradeView]
+    caps: list[EngineCapView]
+    cards: list[EngineCardView]
+    synthetic: bool
+
+
 class EvidenceView(ApiModel):
     """One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the
     physical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is

@@ -1,0 +1,58 @@
+/* How it works (pages/EnginePage.tsx) and "How this agent works" inside a step. Colour token names only. */
+.engine h1 { margin: 0; font: 800 28px/34px var(--font-display); }
+.engine-lead { margin: 0 0 var(--space-1); max-width: none; font: 400 18px/27px var(--font-serif); }
+.engine-panel { margin-top: var(--space-3); }
+.engine-question { margin: 0 0 var(--space-3); font: 400 21px/29px var(--font-serif); }
+.engine-officer { display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; min-height: 52px; padding: 4px var(--space-3) 6px 20px; align-content: center; }
+.engine-officer .steps-mark { position: relative; }
+
+.agent-body h3 { margin: 0 0 var(--space-1); font: 600 13px/18px var(--font-sans); color: var(--atext); }
+.agent-body p { margin: 0; }
+.agent-flow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: var(--space-3); border: 1px solid var(--rule); background: var(--page); }
+.agent-flow > section { padding: 12px var(--space-3); }
+.agent-flow > section + section { border-left: 1px solid var(--rule); }
+.agent-flow ul { margin: 0; padding-left: 18px; }
+.agent-flow li { margin: 0 0 2px; }
+.agent-checks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-5); list-style: none; margin: 0; padding: 0; }
+.agent-checks li { margin: 0; padding: 9px 0; border-top: 1px solid var(--rule); }
+.agent-check-name { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-height: 24px; font-weight: 600; }
+.agent-checks p + p { color: var(--muted); font-size: 15px; line-height: 22px; }
+.agent-today { padding: 12px 0 0; border-top: 1px solid var(--text); }
+.agent-today .chip { margin-right: 6px; }
+
+.engine-settings:not(:empty) { margin-top: var(--space-4); }
+.engine-settings > p { margin: 0 0 var(--space-3); }
+.engine-table { width: 100%; margin: 0 0 var(--space-4); border-collapse: collapse; border: 1px solid var(--rule); background: var(--card); }
+.engine-table caption { padding: 0 0 var(--space-2); text-align: left; font: 700 20px/28px var(--font-display); }
+.engine-table th, .engine-table td { padding: 9px var(--space-3); border-top: 1px solid var(--rule); text-align: left; vertical-align: top; }
+.engine-table thead th { font: 500 13px/18px var(--font-sans); color: var(--muted); white-space: nowrap; }
+.engine-table tbody th { font: 600 16px/24px var(--font-sans); text-transform: none; letter-spacing: normal; color: var(--text); border-top: 1px solid var(--rule); border-bottom: 0; background: transparent; }
+.engine-table td { font-size: 15px; line-height: 23px; }
+.engine-steps .steps-item::before { background: var(--accent); }
+.engine-steps .steps-mark { border-color: var(--text); color: var(--text); }
+.engine-table tbody th .mono { display: block; font-weight: 400; font-size: 12px; color: var(--muted); }
+.engine-mark { display: inline-flex; vertical-align: -3px; margin-right: 10px; }
+.engine-good { color: var(--pass); }
+.engine-warn { color: var(--warn); }
+.engine-bad { color: var(--stop); }
+.engine-note { max-width: 100ch; }
+.engine-bands { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; margin: 0; padding: 0; }
+.engine-bands li { margin: 0; padding: 2px 8px; border: 1px solid var(--rule); font: 400 13px/20px var(--font-sans); white-space: nowrap; }
+.engine-bands strong { margin-left: 4px; font: 600 13px/20px var(--font-mono); }
+.engine-bands .engine-best { border-color: var(--pass); background: var(--passbg); }
+.engine-grades { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin: 0 0 var(--space-3); border: 1px solid var(--text); }
+.engine-grades > div { padding: 10px var(--space-3); }
+.engine-grades > div + div { border-left: 1px solid var(--rule); }
+.engine-grades dt { font: 800 34px/38px var(--font-display); }
+.engine-grades dd { margin: 0; font-size: 14px; line-height: 20px; }
+
+.step-how { border: 1px solid var(--rule); background: var(--card); }
+.step-how > summary { padding: 5px var(--space-3); cursor: pointer; font: 600 15px/22px var(--font-sans); color: var(--atext); }
+.step-how > summary:hover { background: var(--sunk); }
+.step-how > .agent-body { padding: var(--space-1) var(--space-3) var(--space-3); }
+
+@media (max-width: 900px) {
+  .agent-flow, .agent-checks { grid-template-columns: 1fr; }
+  .agent-flow > section + section { border-left: 0; border-top: 1px solid var(--rule); }
+  .engine-panel { overflow-x: auto; }
+}

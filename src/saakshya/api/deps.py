@@ -39,6 +39,7 @@ from saakshya.api.schemas import (
     ReviewPacket,
     Role,
     RunStarted,
+    WorkflowView,
 )
 
 T = TypeVar("T")
@@ -237,6 +238,10 @@ class Services(Protocol):
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
         """One evidence row of `case_id` (W3-RS-02, ruled by Nikhil Tue 15 Dec). `None` when the id is unknown
         OR belongs to another case: an evidence id is never readable across cases. A read only."""
+        ...
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        """What each agent did in the case's current run, in order. `None` when the case is unknown. A read only."""
         ...
 
     # Writes audit themselves, in the same transaction as the change (the store does; the dev stand-in mimics it).

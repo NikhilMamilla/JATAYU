@@ -65,7 +65,9 @@ from saakshya.api.schemas import (
     RunStarted,
     Severity,
     StatusChange,
+    WorkflowView,
 )
+from saakshya.api.workflow_view import workflow_view
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -230,6 +232,11 @@ class LifecycleServices:
             created_run_no=row.created_run_no,
             synthetic=self._synthetic_cases,
         )
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        conn = self._conn()
+        record = lifecycle.get_status(conn, case_id)
+        return None if record is None else workflow_view(conn, record, self._synthetic_cases)
 
     # ------------------------------------------------------------ cases (writes; the store audits)
     def create_case(

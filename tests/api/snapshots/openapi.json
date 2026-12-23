@@ -797,6 +797,287 @@
         "title": "Document",
         "type": "object"
       },
+      "EngineBandView": {
+        "additionalProperties": false,
+        "properties": {
+          "from_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From Text"
+          },
+          "points": {
+            "minimum": 0.0,
+            "title": "Points",
+            "type": "integer"
+          },
+          "to_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To Text"
+          }
+        },
+        "required": [
+          "points"
+        ],
+        "title": "EngineBandView",
+        "type": "object"
+      },
+      "EngineCapView": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_code": {
+            "title": "Cap Code",
+            "type": "string"
+          },
+          "capped_at": {
+            "title": "Capped At",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cap_code",
+          "capped_at",
+          "reason"
+        ],
+        "title": "EngineCapView",
+        "type": "object"
+      },
+      "EngineCardView": {
+        "additionalProperties": false,
+        "properties": {
+          "best_grade": {
+            "title": "Best Grade",
+            "type": "string"
+          },
+          "card_id": {
+            "enum": [
+              "standard",
+              "thin_file"
+            ],
+            "title": "Card Id",
+            "type": "string"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/EngineFactorView"
+            },
+            "title": "Factors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "card_id",
+          "best_grade",
+          "factors"
+        ],
+        "title": "EngineCardView",
+        "type": "object"
+      },
+      "EngineFactorView": {
+        "additionalProperties": false,
+        "properties": {
+          "bands": {
+            "items": {
+              "$ref": "#/components/schemas/EngineBandView"
+            },
+            "title": "Bands",
+            "type": "array"
+          },
+          "factor_code": {
+            "title": "Factor Code",
+            "type": "string"
+          },
+          "max_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Points",
+            "type": "integer"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_code",
+          "max_points",
+          "reason",
+          "bands"
+        ],
+        "title": "EngineFactorView",
+        "type": "object"
+      },
+      "EngineGradeView": {
+        "additionalProperties": false,
+        "properties": {
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "min_points": {
+            "minimum": 0.0,
+            "title": "Min Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grade",
+          "min_points"
+        ],
+        "title": "EngineGradeView",
+        "type": "object"
+      },
+      "EngineRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "blocks_when_unknown": {
+            "title": "Blocks When Unknown",
+            "type": "boolean"
+          },
+          "clause_ref": {
+            "title": "Clause Ref",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "rule_kind": {
+            "enum": [
+              "HARD",
+              "SOFT"
+            ],
+            "title": "Rule Kind",
+            "type": "string"
+          },
+          "threshold_text": {
+            "title": "Threshold Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "rule_kind",
+          "threshold_text",
+          "blocks_when_unknown",
+          "clause_ref",
+          "reason"
+        ],
+        "title": "EngineRuleView",
+        "type": "object"
+      },
+      "EngineView": {
+        "additionalProperties": false,
+        "description": "The policy and the scorecard the worker runs with, loaded and checked the same way.",
+        "properties": {
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/EngineCapView"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "cards": {
+            "items": {
+              "$ref": "#/components/schemas/EngineCardView"
+            },
+            "title": "Cards",
+            "type": "array"
+          },
+          "grades": {
+            "items": {
+              "$ref": "#/components/schemas/EngineGradeView"
+            },
+            "title": "Grades",
+            "type": "array"
+          },
+          "min_loan_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Min Loan Paise",
+            "type": "integer"
+          },
+          "min_scored_weight_pct": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Min Scored Weight Pct",
+            "type": "integer"
+          },
+          "policy_id": {
+            "title": "Policy Id",
+            "type": "string"
+          },
+          "policy_version": {
+            "minimum": 1.0,
+            "title": "Policy Version",
+            "type": "integer"
+          },
+          "rate_bps_by_grade": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Rate Bps By Grade",
+            "type": "object"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/EngineRuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "scorecard_version": {
+            "title": "Scorecard Version",
+            "type": "string"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          },
+          "tenures_months": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Tenures Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "policy_id",
+          "policy_version",
+          "rules",
+          "rate_bps_by_grade",
+          "tenures_months",
+          "min_loan_paise",
+          "scorecard_version",
+          "min_scored_weight_pct",
+          "grades",
+          "caps",
+          "cards",
+          "synthetic"
+        ],
+        "title": "EngineView",
+        "type": "object"
+      },
       "ErrorBody": {
         "additionalProperties": false,
         "description": "The single error shape. `details` carries only safe, structured hints (never raw exception text).",
@@ -1887,6 +2168,422 @@
           "role"
         ],
         "title": "UserView",
+        "type": "object"
+      },
+      "WorkflowCapView": {
+        "additionalProperties": false,
+        "properties": {
+          "cap_code": {
+            "title": "Cap Code",
+            "type": "string"
+          },
+          "capped_at": {
+            "title": "Capped At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cap_code",
+          "capped_at"
+        ],
+        "title": "WorkflowCapView",
+        "type": "object"
+      },
+      "WorkflowDocumentView": {
+        "additionalProperties": false,
+        "properties": {
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "doc_type": {
+            "title": "Doc Type",
+            "type": "string"
+          },
+          "page_count": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Page Count"
+          },
+          "read_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How this run finished reading the file; null while it has not, and for prepared demo data",
+            "title": "Read Status"
+          }
+        },
+        "required": [
+          "doc_id",
+          "doc_type"
+        ],
+        "title": "WorkflowDocumentView",
+        "type": "object"
+      },
+      "WorkflowFactorView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "factor_code": {
+            "title": "Factor Code",
+            "type": "string"
+          },
+          "max_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Points",
+            "type": "integer"
+          },
+          "observed_text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Observed Text"
+          },
+          "points": {
+            "minimum": 0.0,
+            "title": "Points",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "MISSING"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "factor_code",
+          "points",
+          "max_points",
+          "status",
+          "ev_ids"
+        ],
+        "title": "WorkflowFactorView",
+        "type": "object"
+      },
+      "WorkflowMessageView": {
+        "additionalProperties": false,
+        "description": "One message an agent sent to another agent in this run, as stored.",
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "frm": {
+            "title": "Frm",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "to": {
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "frm",
+          "to",
+          "kind",
+          "code",
+          "text",
+          "ev_ids"
+        ],
+        "title": "WorkflowMessageView",
+        "type": "object"
+      },
+      "WorkflowMetricView": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "OK",
+              "PARTIAL",
+              "INCONCLUSIVE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "PAISE",
+              "BPS",
+              "RATIO",
+              "COUNT",
+              "MONTHS",
+              "BOOL"
+            ],
+            "title": "Unit",
+            "type": "string"
+          },
+          "value_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Text"
+          }
+        },
+        "required": [
+          "agent",
+          "code",
+          "unit",
+          "status",
+          "ev_ids"
+        ],
+        "title": "WorkflowMetricView",
+        "type": "object"
+      },
+      "WorkflowMonthView": {
+        "additionalProperties": false,
+        "properties": {
+          "inflow_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Inflow Paise",
+            "type": "integer"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "outflow_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Outflow Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label",
+          "inflow_paise",
+          "outflow_paise"
+        ],
+        "title": "WorkflowMonthView",
+        "type": "object"
+      },
+      "WorkflowRiskView": {
+        "additionalProperties": false,
+        "properties": {
+          "caps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowCapView"
+            },
+            "title": "Caps",
+            "type": "array"
+          },
+          "factors": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowFactorView"
+            },
+            "title": "Factors",
+            "type": "array"
+          },
+          "grade": {
+            "enum": [
+              "A",
+              "B",
+              "C",
+              "D",
+              "E",
+              "INCONCLUSIVE"
+            ],
+            "title": "Grade",
+            "type": "string"
+          },
+          "max_points": {
+            "exclusiveMinimum": 0.0,
+            "title": "Max Points",
+            "type": "integer"
+          },
+          "score_points": {
+            "minimum": 0.0,
+            "title": "Score Points",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grade",
+          "score_points",
+          "max_points",
+          "factors",
+          "caps"
+        ],
+        "title": "WorkflowRiskView",
+        "type": "object"
+      },
+      "WorkflowStepView": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "title": "Agent",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "DONE",
+              "WORKING",
+              "WAITING",
+              "NOT_RUN"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "agent",
+          "state"
+        ],
+        "title": "WorkflowStepView",
+        "type": "object"
+      },
+      "WorkflowView": {
+        "additionalProperties": false,
+        "description": "What each agent did in the current run, in order. A read only: it decides nothing and computes nothing.",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "documents": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowDocumentView"
+            },
+            "title": "Documents",
+            "type": "array"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowMessageView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "metrics": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowMetricView"
+            },
+            "title": "Metrics",
+            "type": "array"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowMonthView"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "risk": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WorkflowRiskView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "run_no": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Run No"
+          },
+          "status": {
+            "$ref": "#/components/schemas/CaseStatus"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WorkflowStepView"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "synthetic": {
+            "title": "Synthetic",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case_id",
+          "status",
+          "documents",
+          "steps",
+          "months",
+          "metrics",
+          "messages",
+          "synthetic"
+        ],
+        "title": "WorkflowView",
         "type": "object"
       }
     },
@@ -3332,6 +4029,171 @@
         "summary": "Start Run",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/workflow": {
+      "get": {
+        "description": "What each agent did in the current run, in order, from the rows it stored. Readable while the run is going.",
+        "operationId": "get_workflow_api_v1_cases__case_id__workflow_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkflowView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Workflow",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/engine": {
+      "get": {
+        "operationId": "get_engine_api_v1_engine_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Engine",
+        "tags": [
+          "engine"
         ]
       }
     },

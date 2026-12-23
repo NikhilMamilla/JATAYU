@@ -6,8 +6,10 @@ import { HealthFooter, SeededDocumentsNote, SyntheticBanner } from "./components
 import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
+import { EnginePage } from "./pages/EnginePage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewCasePage } from "./pages/NewCasePage";
+import { StepsPage } from "./pages/StepsPage";
 import { UploadPage } from "./pages/UploadPage";
 import { ThemeSwitch } from "./ui";
 
@@ -28,6 +30,7 @@ function Header() {
         {session && (
           <nav className="nav" aria-label="Main">
             <NavLink to="/cases">Cases</NavLink>
+            <NavLink to="/engine">How it works</NavLink>
             {session.user.role !== "analyst" && <NavLink to="/audit">Audit trail</NavLink>}
           </nav>
         )}
@@ -70,12 +73,21 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/engine" element={<ProtectedRoute><EnginePage /></ProtectedRoute>} />
           <Route path="/cases/new" element={<ProtectedRoute><NewCasePage /></ProtectedRoute>} />
           <Route
             path="/cases/:caseId"
             element={
               <ProtectedRoute>
                 <CaseDetailPage />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/cases/:caseId/steps"
+            element={
+              <ProtectedRoute>
+                <StepsPage />
               </ProtectedRoute>
             }
           />
