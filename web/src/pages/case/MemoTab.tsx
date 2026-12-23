@@ -1,44 +1,90 @@
-// Memo tab: the credit appraisal memo as today. R10: every sentence shows its evidence chips; deleted sentences are
-// shown as deleted, never hidden.
+// Memo tab (UI guide v2, page 17): the credit appraisal memo grouped by section in plain words, in a serif face, with
+// one source chip on each sentence. R10: a sentence with no source says "No evidence cited"; a deleted sentence stays
+// visible as deleted, never hidden. Each sentence keeps its exact text inside ul.list li, as plain text (R11).
+import type { CamSentenceView } from "../../api/types";
+import { SourceChip } from "../../ui";
+import { evidenceWord } from "../EvidencePanel";
 import type { CaseTabProps } from "./types";
-import { EvidenceChip } from "./parts";
+
+/** The memo writer's section keys (agents/cam_writer/claims.py) in words; "Fraud checks" as on page 17. */
+const SECTION_WORDS: Record<string, string> = {
+  applicant: "Applicant",
+  cash_flow: "Cash flow",
+  fraud: "Fraud checks",
+  credit_risk: "Credit risk",
+  policy: "Policy",
+  proposal: "Proposed loan",
+  objections: "Objections",
+  missing: "Missing information",
+};
+
+/** A section key in words; an unknown key reads as a sentence ("new_section" becomes "New section"). */
+export function sectionWords(section: string): string {
+  const known = SECTION_WORDS[section];
+  if (known) return known;
+  const spaced = section.replace(/_/g, " ").trim();
+  return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : "Other";
+}
+
+/** Sentences grouped by section, sections in the order they first appear, sentences in the server's order. */
+function bySection(sentences: readonly CamSentenceView[]): [string, CamSentenceView[]][] {
+  const groups = new Map<string, CamSentenceView[]>();
+  for (const s of sentences) {
+    const list = groups.get(s.section);
+    if (list) list.push(s);
+    else groups.set(s.section, [s]);
+  }
+  return [...groups.entries()];
+}
 
 export function MemoTab({ packet, onEvidence }: CaseTabProps) {
   const { cam } = packet;
   return (
-    <>
+    <div className="memo">
       <h2>Credit appraisal memo (summary)</h2>
-      <ul className="list">
-        {cam.sentences.map((sentence) =>
-          sentence.status === "DELETED_INSUFFICIENT_EVIDENCE" ? (
-            <li key={sentence.sentence_id} className="muted">
-              <strong>{sentence.section}:</strong> <del>{sentence.text}</del> (deleted: not enough evidence)
-            </li>
-          ) : (
-            <li key={sentence.sentence_id}>
-              <strong>{sentence.section}:</strong> {sentence.text}{" "}
-              {sentence.ev_ids.length === 0 ? (
-                <span className="tag">No evidence cited</span>
-              ) : (
-                sentence.ev_ids.map((ev) => <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />)
-              )}
-            </li>
-          ),
-        )}
-      </ul>
+      {bySection(cam.sentences).map(([section, sentences]) => (
+        <section key={section} className="memo-section" aria-label={sectionWords(section)}>
+          <h3>{sectionWords(section)}</h3>
+          <ul className="list">
+            {sentences.map((sentence) => (
+              <MemoSentence key={sentence.sentence_id} sentence={sentence} onEvidence={onEvidence} />
+            ))}
+          </ul>
+        </section>
+      ))}
       {cam.deleted_count > 0 && (
         <p className="muted">{cam.deleted_count} sentence(s) were deleted for lack of evidence.</p>
       )}
       {cam.limitations.length > 0 && (
-        <>
+        <div className="memo-limits">
           <h3>Limitations</h3>
           <ul className="list">
             {cam.limitations.map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </>
+        </div>
       )}
-    </>
+    </div>
+  );
+}
+
+function MemoSentence({ sentence, onEvidence }: { sentence: CamSentenceView; onEvidence: (evIds: string[]) => void }) {
+  if (sentence.status === "DELETED_INSUFFICIENT_EVIDENCE") {
+    return (
+      <li className="memo-deleted muted">
+        <del className="memo-text">{sentence.text}</del> <span>(deleted: not enough evidence)</span>
+      </li>
+    );
+  }
+  return (
+    <li>
+      <span className="memo-text">{sentence.text}</span>{" "}
+      {sentence.ev_ids.length === 0 ? (
+        <span className="tag">No evidence cited</span>
+      ) : (
+        <SourceChip evIds={sentence.ev_ids} noun={evidenceWord(sentence.ev_ids)} onOpen={onEvidence} />
+      )}
+    </li>
   );
 }
