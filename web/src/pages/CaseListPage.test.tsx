@@ -94,4 +94,18 @@ describe("case list", () => {
     await screen.findByText("<b>Bold</b> & Sons");
     expect(document.querySelector("b")).toBeNull();
   });
+
+  it("T-UI-92 officers and admins get a New case button that goes to the new case screen; others do not", async () => {
+    const withButton = render(
+      <MemoryRouter>
+        <CaseListView client={{ listCases: vi.fn().mockResolvedValue(list([row()])) }} canCreate />
+      </MemoryRouter>,
+    );
+    const link = await screen.findByRole("link", { name: /New case/ });
+    expect(link.getAttribute("href")).toBe("/cases/new");
+    withButton.unmount();
+    show({ listCases: vi.fn().mockResolvedValue(list([row()])) });
+    await screen.findByText("Meruva Textiles");
+    expect(screen.queryByRole("link", { name: /New case/ })).toBeNull();
+  });
 });

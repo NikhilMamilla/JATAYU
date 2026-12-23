@@ -1,0 +1,103 @@
+// New case (guide page 18): the business name only, then the case's upload page. The loan amount is not typed here: it
+// is read from the loan application once one is uploaded. A new case is a DRAFT; this screen never says it can be
+// approved. Officers and admins only (the server's rule); anyone else sees why there is no form.
+import { type FormEvent, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+
+import type { CaseDetail } from "../api/types";
+import { useAuth } from "../auth/AuthContext";
+import { ErrorNotice } from "../components/common";
+import { type ApiError, toApiError } from "../errors";
+import { useIdempotencyKey } from "../lib/idempotency";
+import { Icon } from "../ui";
+
+export const NAME_MAX = 120;
+
+/** What the screen needs from the API client (a test passes a fake). */
+export interface NewCaseClient {
+  createCase(applicantLabel: string, idempotencyKey: string): Promise<CaseDetail>;
+}
+
+export function NewCasePage() {
+  const { client, session } = useAuth();
+  const canCreate = session?.user.role === "officer" || session?.user.role === "admin";
+  return <NewCaseView client={client} canCreate={canCreate} />;
+}
+
+export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canCreate: boolean }) {
+  const navigate = useNavigate();
+  // One key per attempt: kept for a retry after a lost answer, replaced after a refusal.
+  const { key, reset } = useIdempotencyKey();
+  const [name, setName] = useState("");
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const label = name.trim();
+  const valid = label.length >= 1 && label.length <= NAME_MAX;
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!valid || inFlight.current) return; // a second click before React re-renders is ignored too
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      const created = await client.createCase(label, key);
+      reset();
+      navigate(`/cases/${encodeURIComponent(created.case_id)}/upload`);
+    } catch (err: unknown) {
+      const apiError = toApiError(err);
+      if (!apiError.retryable) reset();
+      setError(apiError);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <section aria-labelledby="new-case-title" className="new-case">
+      <p>
+        <Link to="/cases">
+          <Icon name="arrow-left" /> All cases
+        </Link>
+      </p>
+      {canCreate ? (
+        <form className="box new-case-form" onSubmit={(event) => void submit(event)} noValidate>
+          <h1 id="new-case-title" className="box-title">
+            New case
+          </h1>
+          <p className="muted">The loan amount is read from the application form, so you do not type it.</p>
+          <div className="field">
+            <label htmlFor="business-name">Business name</label>
+            <input
+              id="business-name"
+              type="text"
+              autoComplete="off"
+              maxLength={NAME_MAX}
+              value={name}
+              disabled={busy}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </div>
+          <div className="actions">
+            <button type="submit" className="btn-main" disabled={!valid || busy}>
+              Create and upload documents
+            </button>
+            <Link className="btn" to="/cases">
+              Cancel
+            </Link>
+          </div>
+          {error && <ErrorNotice error={error} />}
+        </form>
+      ) : (
+        <div className="box new-case-form">
+          <h1 id="new-case-title" className="box-title">
+            New case
+          </h1>
+          <p className="muted">Only officers and admins can create cases.</p>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
 import { LoginPage } from "./pages/LoginPage";
+import { NewCasePage } from "./pages/NewCasePage";
 import { UploadPage } from "./pages/UploadPage";
 import { ThemeSwitch } from "./ui";
 
@@ -69,6 +70,7 @@ export function App() {
               </ProtectedRoute>
             }
           />
+          <Route path="/cases/new" element={<ProtectedRoute><NewCasePage /></ProtectedRoute>} />
           <Route
             path="/cases/:caseId"
             element={
