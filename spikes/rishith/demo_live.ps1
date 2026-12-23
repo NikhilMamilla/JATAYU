@@ -11,7 +11,7 @@ param(
 # keeps running so a case uploaded during the demo is analysed. When all three are ready it prints the address, the
 # sign-in passwords (on this terminal only, never into a file) and what to type for the New case step, and copies one
 # set of clean synthetic PDFs to -FilesDir. Stop: stops only the worker, the API and the web app that start started.
-# -WorkerCommand replaces the worker command (run in the dev image from the repo root). Needs Docker Desktop and the
+# The worker is `python -m saakshya.orchestrator.main`; -WorkerCommand replaces it only for a test. Needs Docker Desktop and the
 # built images. Synthetic data only.
 $ErrorActionPreference = "Continue"
 function Invoke-Side([string]$step) { wsl.exe -d Ubuntu -- bash -lc "cd $RepoInWsl && bash spikes/rishith/demo_live.sh $step" }
@@ -48,5 +48,6 @@ Write-Output "Ready after $([int]$sw.Elapsed.TotalSeconds) s. Open $ready"
 Write-Output "Sign-in passwords (DEV ONLY, shown here only, new for every start; do not save them):"
 # Straight to the console: never through a variable, a pipeline to a file or a log.
 Invoke-Side "passwords" | Out-Host
+Write-Output "Share only the Chrome window, never the whole screen. Sign in before sharing; turn off save-password pop-ups."
 Write-Output "Stop it with: powershell -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Stop"
 exit 0
