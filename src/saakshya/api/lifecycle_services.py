@@ -36,6 +36,7 @@ from saakshya.api.deps import (
     UserRecord,
 )
 from saakshya.api.errors import ApiError
+from saakshya.api.money_circle import money_circle_view
 from saakshya.api.schemas import (
     AuditAction,
     AuditEventView,
@@ -76,7 +77,7 @@ from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import audit_log, cam_versions, proposals, users
+from saakshya.store.repos import audit_log, bank_statements, cam_versions, proposals, users
 from saakshya.store.repos import evidence as evidence_repo
 
 _PAGE: Final = 500
@@ -188,8 +189,11 @@ class LifecycleServices:
         return None if record is None else self._detail(conn, record)
 
     def get_review_packet(self, case_id: str) -> ReviewPacket | None:
-        packet = lifecycle.get_review_packet(self._conn(), case_id)
-        return None if packet is None else _packet_view(packet)
+        conn = self._conn()
+        packet = lifecycle.get_review_packet(conn, case_id)
+        if packet is None:
+            return None
+        return _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
 
     def review_packet_missing(self, case_id: str) -> list[str]:
         """The same two reads `store.lifecycle.get_review_packet` makes, so the API can name what is missing
@@ -467,7 +471,16 @@ def _metric_view(m: Metric) -> MetricView:
     )
 
 
-def _finding_view(f: Finding) -> FindingView:
+def _applicant_keys(conn: sqlite3.Connection, case_id: str, run_no: int) -> frozenset[str]:
+    """Account-holder keys the stored bank statements of this run mark as the APPLICANT's. Nothing else proves it."""
+    return frozenset(
+        s.account_holder_key
+        for s in bank_statements.list_bank_statements(conn, case_id, run_no)
+        if s.holder_role == "APPLICANT"
+    )
+
+
+def _finding_view(f: Finding, applicant_keys: frozenset[str]) -> FindingView:
     return FindingView(
         finding_id=f.finding_id,
         code=f.code,
@@ -475,6 +488,7 @@ def _finding_view(f: Finding) -> FindingView:
         agent=f.agent.value,
         text=f.summary,
         ev_ids=list(f.ev_ids),
+        money_circle=money_circle_view(f, applicant_keys),
     )
 
 
@@ -491,7 +505,7 @@ def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
     )
 
 
-def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
+def _packet_view(p: StoreReviewPacket, applicant_keys: frozenset[str]) -> ReviewPacket:
     proposal = p.proposal
     cam = p.cam_version
     blocking = _blocking_view(p.objections)
@@ -545,7 +559,7 @@ def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
         objections=[_objection_view(o) for o in p.objections],
         policy_results=[_policy_view(r) for r in p.policy_results],
         metrics=[_metric_view(m) for m in p.metrics],
-        findings=[_finding_view(f) for f in p.findings],
+        findings=[_finding_view(f, applicant_keys) for f in p.findings],
         blocking=blocking,
         synthetic=p.case.synthetic,
     )
