@@ -107,6 +107,47 @@ describe("ApiClient", () => {
     expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-0123456789abcdef");
   });
 
+  it("T-UI-58 creates a case with a POST, the applicant label as the only body field, and the idempotency key", async () => {
+    const detail = { case_id: "CASE-N001", applicant_label: "Meruva Textiles", status: "DRAFT" };
+    const fetchImpl = vi.fn(async () => json(201, detail));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await expect(client.createCase("Meruva Textiles", "key-0123456789abcdef")).resolves.toMatchObject({
+      case_id: "CASE-N001",
+    });
+    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("/api/v1/cases");
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(init.body as string)).toEqual({ applicant_label: "Meruva Textiles" });
+    expect((init.headers as Record<string, string>)["Idempotency-Key"]).toBe("key-0123456789abcdef");
+    expect((init.headers as Record<string, string>)["Content-Type"]).toBe("application/json");
+  });
+
+  it("T-UI-59 sends the label as given: no trimming, no case change, no extra field", async () => {
+    const fetchImpl = vi.fn(async () => json(201, {}));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await client.createCase("  Talari & Sons <b>  ", "key-0123456789abcdef");
+    const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
+    expect(JSON.parse(init.body as string)).toEqual({ applicant_label: "  Talari & Sons <b>  " });
+  });
+
+  it("T-UI-60 a refused case creation becomes a typed ApiError with the server's code", async () => {
+    const fetchImpl = vi.fn(async () => json(422, envelope("E-API-002")));
+    const { client, onUnauthorized } = make(fetchImpl as unknown as typeof fetch);
+    const error = await client.createCase("", "key-0123456789abcdef").catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error).toMatchObject({ code: "E-API-002", status: 422, requestId: "srv-req-123" });
+    expect(onUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it("T-UI-61 the same key sent twice is the server's replay; a conflict (E-API-003) is passed on, not retried", async () => {
+    const fetchImpl = vi.fn(async () => json(409, envelope("E-API-003")));
+    const { client } = make(fetchImpl as unknown as typeof fetch);
+    await expect(client.createCase("Meruva Textiles", "key-0123456789abcdef")).rejects.toMatchObject({
+      code: "E-API-003",
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
   it("T-UI-08 refuses absolute or foreign URLs and encodes path ids", async () => {
     const fetchImpl = vi.fn(async () => json(200, {}));
     const { client } = make(fetchImpl as unknown as typeof fetch);
