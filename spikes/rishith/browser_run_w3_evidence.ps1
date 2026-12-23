@@ -105,9 +105,27 @@ function Click-Tab([string]$label) {
     Write-Log "  tab '$label': $res"
     if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
 }
-# Clicks the chip the JS expression finds; returns its evidence id.
-function Open-Chip([string]$scope, [string]$what) {
-    $ev = Invoke-Js "(() => { const b = $scope; if (!b) return ''; b.click(); return b.textContent.trim(); })()"
+# Memo sentences show either one button.evidence per id (old screen) or one "6 sources" chip, .sourcechip, that lists
+# its ids as button.evidence (new screen). Works with both: when no matching button.evidence is visible, click each
+# visible .sourcechip in turn until one is (a chip with one id opens the viewer at once). $want is a JS test on an
+# element's textContent, for example "t => t.includes(':T:')". Returns the evidence id that was opened.
+function Open-Evidence([string]$want, [string]$what) {
+    $vis = "[...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].filter(b => b.getClientRects().length > 0 && ($want)(b.textContent.trim()))"
+    $click = "(() => { const b = $vis[0]; if (!b) return ''; b.click(); return b.textContent.trim(); })()"
+    $ev = Invoke-Js $click
+    if (-not $ev) {
+        $n = [int](Invoke-Js "[...document.querySelectorAll('.sourcechip')].filter(s => s.getClientRects().length > 0).length")
+        for ($i = 0; $i -lt $n -and -not $ev; $i++) {
+            Invoke-Js "(() => { [...document.querySelectorAll('.sourcechip')].filter(s => s.getClientRects().length > 0)[$i].click(); return true; })()" | Out-Null
+            Start-Sleep -Milliseconds 300
+            Write-Log "  click source chip $($i + 1) of $n ($what)" | Out-Host
+            $ev = Invoke-Js $click
+            if (-not $ev) {
+                # a chip with one id opens the viewer directly
+                $ev = Invoke-Js "(() => { const c = document.querySelector('aside[aria-label=""Evidence viewer""] h2 code'); const t = c ? c.textContent.trim() : ''; return t && ($want)(t) ? t : ''; })()"
+            }
+        }
+    }
     if (-not $ev) { throw "no evidence chip for: $what" }
     Write-Log "  click chip $ev ($what)" | Out-Host # a function returns all its output: keep the log line out of it
     return $ev
@@ -126,9 +144,9 @@ try {
     Click-Button "Sign in"
     Wait-Js "document.body.innerText.includes('Cases')" "officer1 signed in"
     Invoke-Cdp "Page.navigate" @{ url = "$BaseUrl/cases/$CaseId" } | Out-Null
-    Wait-Js "document.querySelectorAll('button.evidence').length > 0" "case page shows evidence chips"
+    Wait-Js "document.querySelectorAll('button.evidence, .sourcechip').length > 0" "case page shows evidence chips"
     Click-Tab "Memo"
-    $ev1 = Open-Chip "document.querySelector('#panel-memo ul.list li button.evidence')" "first memo sentence"
+    $ev1 = Open-Evidence "t => true" "first memo sentence"
     Wait-Js "$panelText.includes('Text on the document')" "evidence panel shows the row"
     Assert-Js "$panelText.includes('$ev1')" "panel is for the chip that was clicked"
     Assert-Js "$panelText.includes('Document') && $panelText.includes('Read by') && $panelText.includes('Recorded in run')" "panel shows document, source and run"
@@ -138,7 +156,7 @@ try {
     Save-Shot "EV-01-memo-chip-evidence"
 
     Write-Log "2 a second chip (another evidence id) replaces the panel's row; Close hides it"
-    $ev2 = Open-Chip "[...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].find(b => b.textContent.trim() !== '$ev1')" "a different chip"
+    $ev2 = Open-Evidence "t => t !== '$ev1'" "a different chip"
     Wait-Js "$panelText.includes('$ev2') && $panelText.includes('Text on the document')" "panel shows the second row"
     Assert-Js "!$panelText.includes('$ev1')" "the first row is gone"
     Save-Shot "EV-02-second-chip-evidence"

@@ -64,6 +64,7 @@ interface PanelProps {
 
 export function DecisionPanel({ packet, decision }: PanelProps) {
   const {
+    objections,
     hardBlocks,
     blocked,
     locked,
@@ -78,27 +79,43 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
     result,
     submit,
   } = decision;
+  // Counts of what is still open on this screen, by class; the server's objections, counted, never judged.
+  const open = objections.filter((o) => o.status === "OPEN");
+  const openHard = open.filter((o) => o.blocker_class === "HARD").length;
+  const openOverridable = open.length - openHard;
 
   return (
     <section aria-labelledby="decision-title" className="card decision-panel">
-      <h2 id="decision-title">Decision</h2>
+      <h2 id="decision-title">Your decision</h2>
 
-      <h3>This decision will carry</h3>
-      {/* R1: the four binding values, exactly as in the packet on screen */}
-      <dl className="facts" aria-label="Binding values">
-        <dt>Case version</dt>
-        <dd>{packet.case_version}</dd>
-        <dt>Run</dt>
-        <dd>{packet.run_no}</dd>
-        <dt>Proposal</dt>
-        <dd>
-          <code>{shortHash(packet.proposal_hash)}</code>
-        </dd>
-        <dt>Memo</dt>
-        <dd>
-          <code>{shortHash(packet.cam_hash)}</code>
-        </dd>
-      </dl>
+      <p className="decision-counts" aria-label="Open objections">
+        <span className={`chip chip-tone-${openHard > 0 ? "solid" : "muted"}`}>Hard {openHard}</span>{" "}
+        <span className={`chip chip-tone-${openOverridable > 0 ? "warn" : "muted"}`}>Overridable {openOverridable}</span>
+      </p>
+
+      {/* R1: the four binding values, exactly as in the packet on screen. Version and run stay in view; the two
+          hashes are folded under Technical details. */}
+      <div className="binding" role="group" aria-label="Binding values">
+        <dl className="facts">
+          <dt>Case version</dt>
+          <dd>{packet.case_version}</dd>
+          <dt>Run</dt>
+          <dd>{packet.run_no}</dd>
+        </dl>
+        <details className="tech">
+          <summary>Technical details</summary>
+          <dl className="facts">
+            <dt>Proposal</dt>
+            <dd>
+              <code>{shortHash(packet.proposal_hash)}</code>
+            </dd>
+            <dt>Memo</dt>
+            <dd>
+              <code>{shortHash(packet.cam_hash)}</code>
+            </dd>
+          </dl>
+        </details>
+      </div>
 
       {changes !== null && (
         <div className="error" role="alert">
@@ -124,7 +141,9 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
           Approve for sanction is unavailable: {packet.blocking.open_objections} open objection(s) (
           {packet.blocking.open_hard} hard, {packet.blocking.open_critical} critical). The server checks this too.
         </p>
-      ) : null}
+      ) : (
+        <p className="muted">Approving creates a draft sanction record. No money moves.</p>
+      )}
 
       <label htmlFor="decision-reason">
         Reason (required for Reject and Send back
@@ -141,11 +160,11 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
 
       <div className="actions">
         {hardBlocks.length === 0 && (
-          <SubmitOnceButton onSubmit={() => submit("APPROVE")} disabled={locked || blocked}>
+          <SubmitOnceButton className="btn-main" onSubmit={() => submit("APPROVE")} disabled={locked || blocked}>
             {KIND_LABELS.APPROVE}
           </SubmitOnceButton>
         )}
-        <SubmitOnceButton onSubmit={() => submit("REJECT")} disabled={locked || !reasonOk}>
+        <SubmitOnceButton className="btn-danger" onSubmit={() => submit("REJECT")} disabled={locked || !reasonOk}>
           {KIND_LABELS.REJECT}
         </SubmitOnceButton>
         <SubmitOnceButton onSubmit={() => submit("SEND_BACK")} disabled={locked || !reasonOk}>

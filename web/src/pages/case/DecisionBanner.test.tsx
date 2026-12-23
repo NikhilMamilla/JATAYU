@@ -1,0 +1,159 @@
+// Decision banner and the part 2 case screens (UI guide v2 pages 15 to 17).
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import type { CaseDetail, ReviewPacket } from "../../api/types";
+import { DecisionPanel } from "../DecisionPanel";
+import type { Decision } from "../useDecision";
+import { bannerWord, coverAfterLoan, DecisionBanner, type MetricView } from "./DecisionBanner";
+import { StatusHistory } from "./HistoryTab";
+
+const metric = (code: string, value_text: string | null): MetricView =>
+  ({ code, value_text, unit: "RATIO", status: value_text === null ? "INCONCLUSIVE" : "OK", ev_ids: [] }) as MetricView;
+
+const hardFail = [{ rule_id: "POL-FRD-001" }] as unknown as Decision["hardBlocks"];
+
+function packet(over: Partial<ReviewPacket> = {}): ReviewPacket {
+  return {
+    case_id: "CASE-A001",
+    case_version: 4,
+    run_no: 1,
+    status: "AWAITING_APPROVAL",
+    proposal_hash: "a".repeat(64),
+    cam_hash: "b".repeat(64),
+    proposal: { amount_paise: 200_000_000, tenure_months: 36, emi_paise: 6_547_744, risk_grade: "A" },
+    blocking: { blocked: false, open_objections: 0, open_hard: 0, open_critical: 0, reasons: [] },
+    metrics: [metric("DSCR", "3.3300"), metric("DSCR_PROFORMA", "1.4400")],
+    objections: [],
+    policy_results: [],
+    cam: { sentences: [], limitations: [], deleted_count: 0 },
+    ...over,
+  } as unknown as ReviewPacket;
+}
+
+const detail = (over: Partial<CaseDetail> = {}) =>
+  ({
+    case_id: "CASE-A001",
+    applicant_label: "SYNTHETIC A",
+    requested_amount_paise: 200_000_000,
+    status: "AWAITING_APPROVAL",
+    case_version: 4,
+    status_history: [],
+    ...over,
+  }) as unknown as CaseDetail;
+
+function decision(over: Partial<Decision> = {}): Decision {
+  return {
+    objections: [],
+    hardBlocks: [],
+    blocked: false,
+    locked: false,
+    answeredOverridable: false,
+    reason: "",
+    setReason: () => undefined,
+    reasonOk: false,
+    error: null,
+    changes: null,
+    needsReview: false,
+    confirmReviewed: () => undefined,
+    result: null,
+    submit: async () => undefined,
+    drafts: {},
+    setDraft: () => undefined,
+    answer: async () => undefined,
+    answerErrors: {},
+    ...over,
+  };
+}
+
+describe("banner word", () => {
+  it("says Blocked for a failed hard rule or a blocking objection, Can be approved only when nothing blocks", () => {
+    expect(bannerWord(true, { hardBlocks: hardFail, blocked: false }, "AWAITING_APPROVAL").word).toBe("Blocked");
+    expect(bannerWord(true, { hardBlocks: [], blocked: true }, "AWAITING_APPROVAL").word).toBe("Blocked");
+    expect(bannerWord(true, { hardBlocks: [], blocked: false }, "AWAITING_APPROVAL")).toMatchObject({
+      word: "Can be approved",
+      tone: "pass",
+    });
+  });
+
+  it("shows the case status in words when no decision is possible", () => {
+    expect(bannerWord(false, { hardBlocks: [], blocked: false }, "REJECTED").word).toBe("Rejected");
+    expect(bannerWord(false, { hardBlocks: hardFail, blocked: true }, "INTERRUPTED").word).toBe("Interrupted");
+    expect(bannerWord(false, { hardBlocks: [], blocked: false }, "APPROVED").word).toBe("Approved for sanction (draft)");
+  });
+});
+
+describe("cover after loan", () => {
+  it("is DSCR_PROFORMA only, never DSCR, and a dash when missing", () => {
+    expect(coverAfterLoan([metric("DSCR", "3.3300"), metric("DSCR_PROFORMA", "1.4400")])).toBe("1.44×");
+    expect(coverAfterLoan([metric("DSCR", "3.3300")])).toBeNull();
+    expect(coverAfterLoan([metric("DSCR_PROFORMA", null)])).toBeNull();
+    expect(coverAfterLoan([metric("DSCR_PROFORMA", "1.3215")])).toBe("1.3215×"); // never rounded
+  });
+
+  it("renders the key facts with no score; a missing cover is a dash", () => {
+    const { container, rerender } = render(
+      <DecisionBanner packet={packet()} detail={detail()} onEvidence={() => undefined} decision={decision()} canDecide />,
+    );
+    expect(container.textContent).toContain("Can be approved");
+    expect(container.textContent).toContain("1.44×");
+    expect(container.textContent).not.toContain("3.33");
+    expect(container.textContent).not.toMatch(/score/i);
+    expect(screen.queryByText("Proposed")).toBeNull();
+    rerender(
+      <DecisionBanner
+        packet={packet({ metrics: [metric("DSCR", "3.3300")] })}
+        detail={detail({ requested_amount_paise: 250_000_000 })}
+        onEvidence={() => undefined}
+        decision={decision({ hardBlocks: hardFail })}
+        canDecide
+      />,
+    );
+    expect(container.textContent).toContain("Blocked");
+    expect(within(container).getByText("Cover after loan").nextElementSibling?.textContent).toBe("—");
+    // the proposed amount differs from the amount asked for: both are shown
+    expect(container.textContent).toContain("₹25,00,000.00");
+    expect(container.textContent).toContain("₹20,00,000.00");
+    expect(screen.getByText("Proposed")).toBeTruthy();
+  });
+});
+
+describe("decision panel", () => {
+  it("is titled Your decision, counts open objections by class, and folds the hashes", () => {
+    const objections = [
+      { objection_id: "O1", blocker_class: "HARD", status: "OPEN" },
+      { objection_id: "O2", blocker_class: "OVERRIDABLE", status: "OPEN" },
+      { objection_id: "O3", blocker_class: "OVERRIDABLE", status: "CLEARED" },
+    ] as unknown as Decision["objections"];
+    const { container } = render(<DecisionPanel packet={packet()} decision={decision({ objections })} />);
+    expect(screen.getByRole("heading", { name: "Your decision" }).id).toBe("decision-title");
+    expect(screen.getByText("Hard 1")).toBeTruthy();
+    expect(screen.getByText("Overridable 1")).toBeTruthy();
+    const tech = container.querySelector("details.tech")!;
+    expect(tech.hasAttribute("open")).toBe(false);
+    expect(tech.textContent).toContain("aaaaaaaa…aaaa");
+    expect(tech.textContent).toContain("bbbbbbbb…bbbb");
+    // R1: version and run stay outside the fold
+    const visible = within(screen.getByLabelText("Binding values")).getByText("Case version").closest("dl")!;
+    expect(visible.closest("details")).toBeNull();
+    expect(visible.textContent).toContain("Run");
+  });
+});
+
+describe("history", () => {
+  it("marks the newest status", () => {
+    render(
+      <StatusHistory
+        detail={detail({
+          status_history: [
+            { status: "DRAFT", at: "2026-12-21T08:49:00Z" },
+            { status: "AWAITING_APPROVAL", at: "2026-12-21T08:50:00Z" },
+          ],
+        } as Partial<CaseDetail>)}
+      />,
+    );
+    const items = screen.getAllByRole("listitem");
+    expect(items[1]?.className).toBe("timeline-newest");
+    expect(items[0]?.className).toBe("");
+  });
+});
