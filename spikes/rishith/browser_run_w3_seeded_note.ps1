@@ -102,6 +102,12 @@ function Click-Button([string]$label) {
     Write-Log "  click '$label': $res"
     if ($res -ne "clicked") { throw "could not click '$label': $res" }
 }
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 $seeded = "seeded synthetic test data, not uploaded files"
 try {
@@ -121,7 +127,8 @@ try {
     Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'CASE-RW-A').click(); return true; })()" | Out-Null
     Wait-Js "document.querySelectorAll('button.evidence').length > 0" "CASE-RW-A open with evidence chips"
     Assert-Js "$(Text-Has $seeded)" "note on the case page"
-    $ev = Invoke-Js "(() => { const b = [...document.querySelectorAll('button.evidence')].find(x => x.textContent.includes(':T:')); b.click(); return b.textContent.trim(); })()"
+    Click-Tab "Memo"
+    $ev = Invoke-Js "(() => { const b = [...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].find(x => x.textContent.includes(':T:')); b.click(); return b.textContent.trim(); })()"
     Write-Log "  click chip $ev (a bank transaction row)"
     Wait-Js "(document.querySelector('aside.card') || {innerText: ''}).innerText.includes('Text on the document')" "evidence panel open for that chip"
     Start-Sleep -Milliseconds 600

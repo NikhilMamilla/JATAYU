@@ -105,6 +105,12 @@ function Click-Button([string]$label) {
     Write-Log "  click '$label': $res"
     if ($res -ne "clicked") { throw "could not click '$label': $res" }
 }
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 $noPacketLine = "No review packet yet: this run has no loan proposal, so there is nothing to approve."
 
@@ -184,6 +190,7 @@ try {
         Assert-Js "document.body.innerText.includes('SYNTHETIC')" "N: synthetic banner on screen"
         Assert-Js "!document.querySelector('#decision-title')" "N: no decision panel"
         Assert-Js "!$($findButton.Replace('LABEL', "'Approve for sanction'"))" "N: no Approve for sanction button"
+        if (Invoke-Js "!!document.querySelector('[role=tab]')") { Click-Tab "History" }
         Assert-Js "!document.querySelector('.timeline').innerText.includes('Awaiting approval')" "N: the status history never reaches Awaiting approval"
         Write-Log ("  page says: " + (Invoke-Js "(document.body.innerText.match(/No review packet yet[^\n]*/) || ['(no such line)'])[0]"))
         Write-Log ("  page names the missing bank statement: " + (Invoke-Js "/bank statement/i.test(document.body.innerText)"))

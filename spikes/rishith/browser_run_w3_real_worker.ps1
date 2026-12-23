@@ -105,6 +105,12 @@ function Click-Button([string]$label) {
     Write-Log "  click '$label': $res"
     if ($res -ne "clicked") { throw "could not click '$label': $res" }
 }
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 function Open-Case([string]$caseId, [string]$ready) {
     Invoke-Js "(() => { const a = [...document.querySelectorAll('a')].find(x => x.textContent.trim() === '$caseId'); a.click(); return true; })()" | Out-Null
@@ -153,6 +159,7 @@ try {
     foreach ($name in @("A", "C")) {
         Write-Log "${name}: three LOW same-party findings in the memo, no open objection, Approve works"
         Open-Case "CASE-RW-$name" "document.querySelector('#decision-title')"
+        Click-Tab "Memo"
         $n = Invoke-Js "[...document.querySelectorAll('ul.list li')].filter(li => li.innerText.includes('POSSIBLE_SAME_PARTY')).length"
         Write-Log "  memo sentences naming POSSIBLE_SAME_PARTY: $n"
         if ($n -ne 3) { throw "${name}: expected 3 POSSIBLE_SAME_PARTY sentences, got $n" }

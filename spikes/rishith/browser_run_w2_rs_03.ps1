@@ -111,6 +111,12 @@ function Force-Button([string]$label) {
     $res = Invoke-Js "(() => { const b = $($findButton.Replace('LABEL', "'$label'")); if (!b) return 'missing'; const k = Object.keys(b).find(x => x.startsWith('__reactProps')); b[k].onClick(); return b.disabled ? 'forced (button was disabled)' : 'forced (button was enabled)'; })()"
     Write-Log "  force '$label' through React props from DevTools: $res"
 }
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 function Open-Case([string]$caseId) {
     Invoke-Js "(() => { const a = [...document.querySelectorAll('a')].find(x => x.textContent.trim() === '$caseId'); a.click(); return true; })()" | Out-Null
@@ -154,6 +160,7 @@ try {
     Open-Case "CASE-B001"
     Assert-Js "!$($findButton.Replace('LABEL', "'Approve for sanction'"))" "B: no Approve for sanction button (a HARD policy rule failed)"
     Assert-Js "$(Text-Has 'Approval is not possible: hard policy rule(s) POL-FRD-001 failed')" "B: hard-rule text shown"
+    Click-Tab "Objections"
     Assert-Js "$(Text-Has 'Can only lead to reject or send back.')" "B: HARD objection says it can only lead to reject or send back"
     Save-Shot "B1-blocked"
     # The screen offers no Approve, so the server's own refusal is shown by sending the approve request from this same
@@ -190,6 +197,7 @@ try {
 
     Write-Log "C: answer, stale refusal (E-DEC-001), missing reason (E-DEC-007), success"
     Open-Case "CASE-C001"
+    Click-Tab "Objections"
     Save-Shot "C1-open-objection"
     $answerId = Invoke-Js "(() => { const t = document.querySelector('textarea[id^=answer-]'); return t ? t.id : ''; })()"
     if (-not $answerId) { throw "C: no answerable objection" }
