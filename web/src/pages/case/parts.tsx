@@ -1,5 +1,7 @@
 // Small parts shared by the case tabs. Every document-derived string is rendered as plain text by React (R11).
-import type { ObjectionView } from "../../api/types";
+import type { ObjectionView, PolicyResultView } from "../../api/types";
+import { Chip, type ChipTone, type IconName, SourceChip } from "../../ui";
+import { evidenceWord } from "../EvidencePanel";
 
 const CLASS_LABELS: Record<ObjectionView["blocker_class"], string> = {
   HARD: "Hard",
@@ -29,7 +31,23 @@ export function objectionWords(objection: ObjectionView): [string, string, strin
   ];
 }
 
-/** One objection as words, its text as plain text, its evidence chips and its answer if any. */
+export function severityWords(severity: string): string {
+  return SEVERITY_LABELS[severity] ?? severity;
+}
+
+/** The class badge (guide page 11): Hard is solid red, the one other place solid red is used besides the banner. */
+export function ClassChip({ blockerClass }: { blockerClass: ObjectionView["blocker_class"] }) {
+  return blockerClass === "HARD" ? (
+    <Chip tone="solid" icon="octagon-alert">
+      {CLASS_LABELS.HARD}
+    </Chip>
+  ) : (
+    <Chip tone="neutral">{CLASS_LABELS.OVERRIDABLE}</Chip>
+  );
+}
+
+/** One objection as a card (guide page 12): type, severity and status, the code small; its sentence as plain text;
+ * its sources; its answer if any. */
 export function ObjectionLine({
   objection,
   onEvidence,
@@ -37,24 +55,37 @@ export function ObjectionLine({
   objection: ObjectionView;
   onEvidence: (evIds: string[]) => void;
 }) {
-  const [klass, severity, status] = objectionWords(objection);
+  const [, severity, status] = objectionWords(objection);
   return (
     <>
-      <span className="tag">{klass}</span> <span className="tag">{severity}</span>{" "}
-      <span className="tag">{status}</span> {objection.text}{" "}
-      {objection.ev_ids.map((ev) => (
-        <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />
-      ))}
-      {objection.answer_text ? <p className="muted">Answer: {objection.answer_text}</p> : null}
+      <p className="objection-head">
+        <ClassChip blockerClass={objection.blocker_class} />{" "}
+        <span className="objection-meta">
+          {severity} · {status}
+        </span>{" "}
+        <code className="objection-code">{objection.code}</code>
+      </p>
+      <p className="objection-text">{objection.text}</p>
+      {objection.ev_ids.length > 0 && (
+        <SourceChip evIds={objection.ev_ids} noun={evidenceWord(objection.ev_ids)} onOpen={onEvidence} />
+      )}
+      {objection.answer_text ? <p className="muted objection-answer">Answer: {objection.answer_text}</p> : null}
     </>
   );
 }
 
-/** One evidence id; a click hands the page a list with that one id. */
-export function EvidenceChip({ ev, onOpen }: { ev: string; onOpen: (evIds: string[]) => void }) {
+const RESULT: Record<PolicyResultView["outcome"], [string, ChipTone, IconName]> = {
+  PASS: ["Passed", "pass", "check"],
+  FAIL: ["Failed", "stop", "x"],
+  UNKNOWN: ["Not checked", "warn", "circle-help"],
+};
+
+/** A policy result as a chip with an icon and a word (guide page 11). */
+export function ResultChip({ outcome }: { outcome: PolicyResultView["outcome"] }) {
+  const [word, tone, icon] = RESULT[outcome];
   return (
-    <button type="button" className="evidence" onClick={() => onOpen([ev])} aria-label={`Open evidence ${ev}`}>
-      {ev}
-    </button>
+    <Chip tone={tone} icon={icon}>
+      {word}
+    </Chip>
   );
 }

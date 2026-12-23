@@ -1,4 +1,4 @@
-// T-UI-36..40, 150..152: the audit trail screen (W3-RS-04; look from UI guide v2 page 18). The client is a fake: these tests prove what the screen shows and
+// T-UI-36..40, 150..152, 155: the audit trail screen (W3-RS-04; look from UI guide v2 page 18). The client is a fake: these tests prove what the screen shows and
 // asks for; the chain itself is written and verified by the server (tests/api, tests/store).
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { AuditEventView, AuditListResponse, AuditVerifyResponse } from "../api/types";
 import { ApiError } from "../errors";
-import { ACTION_LABELS, type AuditClient, AuditView, PAGE_SIZE, pageLabel, verifyMessage } from "./AuditPage";
+import { ACTION_LABELS, type AuditClient, AuditView, PAGE_SIZE, pageLabel, verifyMessage, whenText } from "./AuditPage";
 
 function event(seq: number, over: Partial<AuditEventView> = {}): AuditEventView {
   return {
@@ -163,5 +163,23 @@ describe("audit trail look (UI guide v2 page 18)", () => {
     expect(hash?.getAttribute("title")).toBe(`${"2".repeat(60)}abcd`);
     const dashes = Array.from(rows[1]?.querySelectorAll("td .muted") ?? []).map((el) => el.textContent);
     expect(dashes).toEqual(["—", "—"]);
+  });
+});
+
+describe("audit trail dates (UI guide v2 page 18)", () => {
+  it("T-UI-155: a date reads as '23 Dec 2026, 12:35 pm'; an unreadable one is shown as sent", () => {
+    expect(whenText("2026-12-23T07:05:00Z", "Asia/Kolkata")).toBe("23 Dec 2026, 12:35 pm");
+    expect(whenText("2026-12-23T07:05:00Z", "UTC")).toBe("23 Dec 2026, 7:05 am");
+    expect(whenText("2026-09-01T18:30:00Z", "Asia/Kolkata")).toBe("2 Sep 2026, 12:00 am");
+    expect(whenText("2026-01-05T06:30:00Z", "Asia/Kolkata")).toBe("5 Jan 2026, 12:00 pm");
+    expect(whenText("not a date")).toBe("not a date");
+  });
+
+  it("T-UI-155: each row shows its time in those words, in the browser's time zone", async () => {
+    const { container } = show(fakeClient());
+    await screen.findByText("Decision refused");
+    const when = container.querySelector("tbody tr td.audit-when")?.textContent ?? "";
+    expect(when).toBe(whenText("2026-12-15T05:00:00Z"));
+    expect(when).toMatch(/^\d{1,2} [A-Z][a-z]{2} 2026, \d{1,2}:\d{2} (am|pm)$/);
   });
 });
