@@ -46,6 +46,11 @@
   margin: 0;
 }
 
+/* A line under the proposed loan, such as "The risk grade could not be concluded." */
+.summary-note {
+  margin: var(--space-3) 0 0;
+}
+
 /* Summary tab (pages/case/SummaryTab.tsx): one key box, the rules box, "Worth a look". */
 .summary {
   display: grid;

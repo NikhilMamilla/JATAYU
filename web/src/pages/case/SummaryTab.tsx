@@ -37,7 +37,7 @@ const BINDING_WORDS: Record<string, string> = {
 
 function loanTitle(binding: string | undefined): string {
   if (binding === "REQUESTED") return "The full amount fits inside policy";
-  if (binding === "NONE_FEASIBLE") return "No loan fits inside policy";
+  if (binding === "NONE_FEASIBLE") return "No loan is proposed";
   if (binding !== undefined && binding in BINDING_WORDS) return "The loan is limited by a rule, not the request";
   return "The proposed loan";
 }
@@ -72,10 +72,12 @@ function CircularBox({ finding, onEvidence }: { finding: Finding; onEvidence: (e
 
 function LoanBox({ proposal }: { proposal: Partial<ReviewPacket["proposal"]> }) {
   const binding = proposal.binding_constraint;
+  // With no loan proposed the server still sends zeros; "₹0" and "0% a year" would read as a loan, so they are dashes.
+  const none = binding === "NONE_FEASIBLE";
   const facts: [string, string][] = [
-    ["Amount", proposal.amount_paise === undefined ? "—" : rupeesText(proposal.amount_paise)],
-    ["Tenure", proposal.tenure_months === undefined ? "—" : `${proposal.tenure_months} months`],
-    ["Rate", rateText(proposal.rate_bp)],
+    ["Amount", none || proposal.amount_paise === undefined ? "—" : rupeesText(proposal.amount_paise)],
+    ["Tenure", none || proposal.tenure_months === undefined ? "—" : `${proposal.tenure_months} months`],
+    ["Rate", none ? "—" : rateText(proposal.rate_bp)],
     ["Limited by", binding === undefined ? "—" : (BINDING_WORDS[binding] ?? binding)],
   ];
   return (
@@ -88,6 +90,7 @@ function LoanBox({ proposal }: { proposal: Partial<ReviewPacket["proposal"]> }) 
           </div>
         ))}
       </dl>
+      {proposal.risk_grade === "INCONCLUSIVE" && <p className="summary-note">The risk grade could not be concluded.</p>}
     </KeyBox>
   );
 }

@@ -34,7 +34,7 @@ export function RulesTab({ packet, onEvidence }: CaseTabProps) {
         <p>None.</p>
       ) : (
         <>
-          <p className="tab-count">
+          <p className="rules-count">
             {passed} of {results.length} passed
           </p>
           <div className="tab-table">
@@ -66,6 +66,11 @@ export function RulesTab({ packet, onEvidence }: CaseTabProps) {
   );
 }
 
+/** Numbers and money keep the mono face and align right; words ("Not arms, crypto, …", "Yes") use the normal face. */
+function cellClass(text: string, column: "rule-value" | "rule-limit"): string {
+  return /^[₹\d—-]/.test(text) ? `num ${column}` : `rule-text ${column}`;
+}
+
 function RuleRow({ rule, onEvidence }: { rule: PolicyResultView; onEvidence: (evIds: string[]) => void }) {
   const words = ruleWords(rule.rule_id);
   const { value, limit } = ruleValue(rule);
@@ -76,8 +81,8 @@ function RuleRow({ rule, onEvidence }: { rule: PolicyResultView; onEvidence: (ev
         {words !== rule.rule_id && <code className="rule-id">{rule.rule_id}</code>}
       </td>
       <td className="rule-kind">{rule.rule_kind}</td>
-      <td className="num rule-value">{value}</td>
-      <td className="num rule-limit">{limit}</td>
+      <td className={cellClass(value, "rule-value")}>{value}</td>
+      <td className={cellClass(limit, "rule-limit")}>{limit}</td>
       <td className="rule-result">
         <ResultChip outcome={rule.outcome} />
       </td>
