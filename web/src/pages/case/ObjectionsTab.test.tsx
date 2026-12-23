@@ -1,4 +1,4 @@
-// T-UI-167..171: the Objections tab (UI guide v2, pages 12, 17, 19): hard first; the same code grouped ("3 of
+// T-UI-167..171, 173: the Objections tab (UI guide v2, pages 12, 17, 19): hard first; the same code grouped ("3 of
 // these") and opening to the single ones; every objection keeps its own answer, never a bulk answer; a hard one has
 // no answer box. The decision object is a stand-in with the fields the tab reads from useDecision.
 import { render, screen, within } from "@testing-library/react";
@@ -127,5 +127,17 @@ describe("ObjectionsTab", () => {
       "CHK_POLICY_HARD",
       "CHK_NEAR_LIMIT",
     ]);
+  });
+});
+
+describe("ObjectionsTab polish", () => {
+  it("T-UI-173: the Overridable badge is amber with its triangle icon, as in the decision panel; Hard stays solid", () => {
+    const { container } = show([HARD, NEAR]);
+    const [hard, near] = cards(container);
+    const badge = near?.querySelector(".objection-head .chip") as HTMLElement;
+    expect(badge.textContent).toBe("Overridable");
+    expect(badge.classList.contains("chip-tone-warn")).toBe(true);
+    expect(badge.querySelector("svg.icon")).not.toBeNull();
+    expect(hard?.querySelector(".objection-head .chip")?.classList.contains("chip-tone-solid")).toBe(true);
   });
 });

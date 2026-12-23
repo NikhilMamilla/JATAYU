@@ -1,4 +1,4 @@
-// T-UI-130..139, 153..154: the Summary tab (UI guide v2, pages 15 and 16): exactly one key box (circular trading with the money
+// T-UI-130..139, 153..154, 175..176: the Summary tab (UI guide v2, pages 15 and 16): exactly one key box (circular trading with the money
 // circle, or the proposed loan), up to 3 policy rules with failed and not checked first, then "Worth a look".
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -154,7 +154,6 @@ describe("SummaryTab", () => {
   it.each([
     ["POLICY_CAP", 1150, "The loan is limited by a rule, not the request", "the policy limit", "11.5% a year"],
     ["DSCR_CAPACITY", 1075, "The loan is limited by a rule, not the request", "cover after the loan", "10.75% a year"],
-    ["NONE_FEASIBLE", 1100, "No loan fits inside policy", "no loan fits", "11% a year"],
   ])("T-UI-133: %s: title, limited by and rate in words", (binding, rate_bp, title, limitedBy, rate) => {
     const p = packet();
     const { container } = summary({ ...p, proposal: { ...p.proposal, binding_constraint: binding, rate_bp } } as ReviewPacket);
@@ -228,6 +227,35 @@ describe("SummaryTab", () => {
     summary(packet({ findings: [policyLow] }));
     expect(screen.queryByRole("heading", { name: "Worth a look" })).toBeNull();
     expect(screen.queryByText(/A soft rule failed/)).toBeNull();
+  });
+
+  it("T-UI-175: no loan proposed (NONE_FEASIBLE): the title says so and amount, tenure and rate are dashes", () => {
+    const p = packet();
+    const proposal = { ...p.proposal, binding_constraint: "NONE_FEASIBLE", amount_paise: 0, tenure_months: 0, rate_bp: 0 };
+    const { container } = summary({ ...p, proposal } as ReviewPacket);
+    const key = container.querySelector(".keybox") as HTMLElement;
+    expect(within(key).getByRole("heading", { name: "No loan is proposed" })).toBeTruthy();
+    const facts = Array.from(key.querySelectorAll(".summary-loan div")).map((d) => [
+      d.querySelector("dt")?.textContent,
+      d.querySelector("dd")?.textContent,
+    ]);
+    expect(facts).toEqual([
+      ["Amount", "—"],
+      ["Tenure", "—"],
+      ["Rate", "—"],
+      ["Limited by", "no loan fits"],
+    ]);
+    expect(key.textContent).not.toMatch(/₹0|0% a year|No loan fits inside policy/);
+  });
+
+  it("T-UI-176: an INCONCLUSIVE risk grade adds one line; a concluded grade adds nothing", () => {
+    const p = packet();
+    const none = { ...p.proposal, binding_constraint: "NONE_FEASIBLE", amount_paise: 0, risk_grade: "INCONCLUSIVE" };
+    const { unmount } = summary({ ...p, proposal: none } as ReviewPacket);
+    expect(screen.getByText("The risk grade could not be concluded.")).toBeTruthy();
+    unmount();
+    summary(p);
+    expect(screen.queryByText("The risk grade could not be concluded.")).toBeNull();
   });
 
   it("T-UI-137: never a risk score or the cover before the loan (DSCR 3.33)", () => {
