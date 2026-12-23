@@ -100,20 +100,21 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
   const lastPage = data ? Math.max(1, Math.ceil(data.total / data.page_size)) : 1;
 
   return (
-    <section aria-labelledby="audit-title">
+    <section className="audit" aria-labelledby="audit-title">
       <h1 id="audit-title">Audit trail{caseId ? ` for ${caseId}` : ""}</h1>
-      <p className="muted">
+      <p className="muted audit-intro">
         Every sign-in, analysis run, answer and decision, newest first. Each event's hash covers the event before it,
         so a change to any past event breaks the chain.
       </p>
 
+      {/* The chain check comes first (guide v2 page 18): one line, the result beside its button. Admins only. */}
       {isAdmin && (
-        <div className="card" aria-labelledby="verify-title">
+        <div className="card audit-check" aria-labelledby="verify-title">
           <h2 id="verify-title">Chain check</h2>
           <button type="button" onClick={runVerify} disabled={verify.kind === "running"}>
             {verify.kind === "running" ? "Checking…" : "Verify the hash chain"}
           </button>
-          <div aria-live="polite">
+          <div className="audit-check-result" aria-live="polite">
             {verify.kind === "done" && (
               <div className={verify.result.ok ? "ok" : "error"} role={verify.result.ok ? "status" : "alert"}>
                 {verifyMessage(verify.result)}
@@ -132,26 +133,31 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
 
       {data && data.items.length > 0 && (
         <>
-          <table>
-            <caption className="muted">{pageLabel(data.page, data.page_size, data.items.length, data.total)}</caption>
-            <thead>
-              <tr>
-                <th scope="col">#</th>
-                <th scope="col">When</th>
-                <th scope="col">What</th>
-                <th scope="col">Who</th>
-                <th scope="col">Case</th>
-                <th scope="col">Code</th>
-                <th scope="col">Hash</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((event) => (
-                <AuditRow key={event.seq} event={event} />
-              ))}
-            </tbody>
-          </table>
-          <p>
+          {/* Below 1000 px the table scrolls sideways in its own box (guide v2 page 13). */}
+          <div className="audit-table">
+            <table>
+              <caption className="muted">{pageLabel(data.page, data.page_size, data.items.length, data.total)}</caption>
+              <thead>
+                <tr>
+                  <th scope="col" className="num">
+                    #
+                  </th>
+                  <th scope="col">What</th>
+                  <th scope="col">Case</th>
+                  <th scope="col">Hash</th>
+                  <th scope="col">When</th>
+                  <th scope="col">Who</th>
+                  <th scope="col">Code</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((event) => (
+                  <AuditRow key={event.seq} event={event} />
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="audit-pager">
             <button type="button" onClick={() => setPage((p) => p - 1)} disabled={page <= 1}>
               Newer
             </button>{" "}
@@ -165,24 +171,29 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
   );
 }
 
-/** One event. `subject_ref` and the ids are stored text: shown as plain text, never as HTML. */
+const DASH = <span className="muted">—</span>;
+
+/** One event, in the guide's column order (#, what, case, hash, when), then who and code. `subject_ref` and the ids
+ * are stored text: shown as plain text, never as HTML. */
 export function AuditRow({ event }: { event: AuditEventView }) {
   return (
     <tr>
       <td className="num">{event.seq}</td>
-      <td>{new Date(event.at).toLocaleString("en-IN")}</td>
-      <td>
+      <td className="audit-what">
         {ACTION_LABELS[event.action] ?? event.action}
         {event.subject_ref ? <span className="muted"> · {event.subject_ref}</span> : null}
       </td>
-      <td>{event.actor_user_id ?? "system"}</td>
-      <td>
-        {event.case_id ? <Link to={`/cases/${encodeURIComponent(event.case_id)}`}>{event.case_id}</Link> : "—"}
+      <td className="audit-case">
+        {event.case_id ? <Link to={`/cases/${encodeURIComponent(event.case_id)}`}>{event.case_id}</Link> : DASH}
       </td>
-      <td>{event.error_code ?? "—"}</td>
       <td>
-        <code title={event.event_hash}>{shortHash(event.event_hash)}</code>
+        <code className="audit-hash" title={event.event_hash}>
+          {shortHash(event.event_hash)}
+        </code>
       </td>
+      <td className="audit-when">{new Date(event.at).toLocaleString("en-IN")}</td>
+      <td className="audit-who">{event.actor_user_id ?? "system"}</td>
+      <td className="audit-code">{event.error_code ?? DASH}</td>
     </tr>
   );
 }
