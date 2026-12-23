@@ -25,6 +25,8 @@ import type {
   UploadChunkAck,
   UploadSession,
   UserView,
+  EngineView,
+  WorkflowView,
 } from "./types";
 
 export interface ClientOptions {
@@ -175,6 +177,16 @@ export class ApiClient {
 
   getReview(caseId: string): Promise<ReviewPacket> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
+  }
+
+  /** The rules, the score and the rates the worker decides with. No case data. */
+  getEngine(): Promise<EngineView> {
+    return this.request("GET", "/api/v1/engine");
+  }
+
+  /** What each agent did in the current run, in order. Readable while the run is going. */
+  getWorkflow(caseId: string): Promise<WorkflowView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/workflow`);
   }
 
   // Uploads (Hansika's router, W3-HK-02). The upload screen calls these through the UploadClient interface

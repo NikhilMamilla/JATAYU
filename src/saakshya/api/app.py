@@ -27,7 +27,7 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, TokenService
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.errors import error_response, register_exception_handlers
-from saakshya.api.routers import audit, cases, decisions, health
+from saakshya.api.routers import audit, cases, decisions, engine, health
 from saakshya.api.routers import auth as auth_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
 
@@ -239,7 +239,7 @@ def create_app(
 
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware, settings=settings)
-    for router_module in (health, auth_router, cases, decisions, audit):
+    for router_module in (health, auth_router, cases, decisions, audit, engine):
         app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
 

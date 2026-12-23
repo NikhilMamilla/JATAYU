@@ -11,7 +11,7 @@ import type { CaseDetail, CaseStatus, DecisionView, ReviewPacket, RunStarted } f
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { panelId, tabId, Tabs } from "../ui";
+import { Icon, panelId, tabId, Tabs } from "../ui";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
@@ -208,6 +208,15 @@ export function CaseDetailPage() {
           Decision recorded: {KIND_LABELS[lastDecision.kind]} · decision {lastDecision.decision_id}
           {lastDecision.kind === "APPROVE" ? " · Sanction (draft)" : ""}
         </div>
+      )}
+
+      {detail.current_run_no !== null && detail.current_run_no !== undefined && (
+        <p className="steps-link">
+          <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}/steps`}>
+            {LIVE_STATUSES.has(detail.status) ? "Watch the agents work" : "See what each agent did, step by step"}{" "}
+            <Icon name="chevron-right" />
+          </Link>
+        </p>
       )}
 
       {packet === null ? (

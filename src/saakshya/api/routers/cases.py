@@ -27,6 +27,7 @@ from saakshya.api.schemas import (
     EvidenceView,
     ReviewPacket,
     RunStarted,
+    WorkflowView,
 )
 
 router = APIRouter(prefix="/api/v1/cases", tags=["cases"])
@@ -87,6 +88,15 @@ def get_review_packet(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesD
     if missing:
         details["missing"] = ",".join(missing)
     raise ApiError("E-API-008", details)
+
+
+@router.get("/{case_id}/workflow", response_model=WorkflowView, responses=_ERRORS)
+def get_workflow(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> WorkflowView:
+    """What each agent did in the current run, in order, from the rows it stored. Readable while the run is going."""
+    view = services.get_workflow(case_id)
+    if view is None:
+        raise ApiError("E-API-005")
+    return view
 
 
 EvidenceIdPath = Annotated[str, Path(pattern=r"^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$")]

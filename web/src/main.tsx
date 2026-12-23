@@ -11,6 +11,8 @@ import "./styles.css";
 import "./styles/case-tabs.css";
 import "./styles/summary.css";
 import "./styles/pages.css";
+import "./styles/steps.css";
+import "./styles/engine.css";
 import { readTheme, showTheme } from "./ui";
 
 showTheme(readTheme());
