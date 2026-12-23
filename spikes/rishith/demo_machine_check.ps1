@@ -5,7 +5,7 @@ param(
 )
 # The browser check on the demo machine, one command, about two minutes. Run it from Windows PowerShell:
 #   powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_machine_check.ps1 -OutDir C:\demo-check
-# It refuses to run unless the checkout is the `integration` tip (-AnyCommit is only for testing this script). It seeds a
+# It refuses to run unless the checkout has the same files as the `integration` tip (-AnyCommit is only for testing this script). It seeds a
 # new database, starts the API and the UI, runs the four browser scripts, reads the store, and stops what it started.
 # Needs Docker Desktop, the built images and Chrome. Synthetic data only. summary.txt holds the date, the commit and the
 # result of each part; no password is written anywhere.
@@ -24,8 +24,8 @@ try {
     $started = @(Invoke-Side "start")
     $values = @{}
     foreach ($line in $started) { if ($line -match '^(COMMIT|TIP|CASE|FILES)=(.+)$') { $values[$Matches[1]] = $Matches[2].Trim() } }
-    if (-not $values["CASE"]) { Write-Line "FAIL start: $($started | Select-Object -Last 1)"; $failed = 1; return }
-    $where = $(if ($AnyCommit) { "-AnyCommit: a test of this script only, NOT the demo check" } else { "the integration tip, no changed files" })
+    if (-not $values["CASE"]) { Write-Line "FAIL start: $($started | Select-Object -Last 1)"; $failed = 1; exit 1 }
+    $where = $(if ($AnyCommit) { "-AnyCommit: a test of this script only, NOT the demo check" } else { "same files as the integration tip, no changed files" })
     Write-Line "commit $($values['COMMIT']) ($where)"
     $parts = @(
         @{ name = "seeded-note"; script = "browser_run_w3_seeded_note.ps1"; extra = @() },
