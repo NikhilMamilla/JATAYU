@@ -6,7 +6,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInrOrDash } from "../lib/formatInr";
-import { Message } from "../ui";
+import { Icon, Message } from "../ui";
 
 type State = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: CaseListResponse };
 
@@ -29,11 +29,12 @@ export function formatWhen(iso: string, timeZone?: string): string {
 }
 
 export function CaseListPage() {
-  const { client } = useAuth();
-  return <CaseListView client={client} />;
+  const { client, session } = useAuth();
+  const canCreate = session?.user.role === "officer" || session?.user.role === "admin";
+  return <CaseListView client={client} canCreate={canCreate} />;
 }
 
-export function CaseListView({ client }: { client: CaseListClient }) {
+export function CaseListView({ client, canCreate = false }: { client: CaseListClient; canCreate?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
@@ -51,6 +52,11 @@ export function CaseListView({ client }: { client: CaseListClient }) {
     <section aria-labelledby="cases-title">
       <div className="page-head">
         <h1 id="cases-title">Cases</h1>
+        {canCreate && (
+          <Link className="btn btn-main" to="/cases/new">
+            <Icon name="plus" /> New case
+          </Link>
+        )}
       </div>
       <div aria-live="polite">
         {state.kind === "loading" && <p>Loading cases…</p>}

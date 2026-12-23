@@ -49,3 +49,11 @@ describe("seeded documents note (T-UI-59)", () => {
     expect(screen.getByText(/SYNTHETIC DATA, DECISION SUPPORT ONLY/)).toBeTruthy();
   });
 });
+
+describe("new case route (T-UI-93)", () => {
+  it("opens the New case screen at /cases/new, not a case called new", () => {
+    auth.session = { token: crypto.randomUUID(), user: { username: "u1", role: "officer" } };
+    open("/cases/new");
+    expect(screen.getByRole("heading", { name: "New case" })).toBeTruthy();
+  });
+});
