@@ -221,6 +221,8 @@ describe("bank slot fields", () => {
     expect(where).not.toContain(GOOD.holder);
     expect(where).not.toContain(GOOD.bank_ifsc);
     await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    // the next type is chosen for the officer (not the bank statement just uploaded): choose it again to see the fields
+    await userEvent.selectOptions(screen.getByLabelText("Document"), "BANK_STATEMENT");
     expect(role().value).toBe("");
     expect(accountType().value).toBe("");
     expect(holder().value).toBe("");

@@ -2,7 +2,7 @@
 // password-protected. The file goes to the upload API through the session's ApiClient. The STUB client
 // (web/src/upload/uploadClient.ts) runs only with VITE_UPLOAD_BACKEND=stub, and the screen then says STUB. Officers and admins only (the router's rule); an analyst sees
 // why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
-import { useMemo, useRef, useState } from "react";
+import { type ReactNode, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
 import type { DocType, FinalisedView, RunStarted } from "../api/types";
@@ -43,6 +43,20 @@ export const SLOT_LABELS: Readonly<Record<Exclude<DocType, "UNKNOWN">, string>> 
   LOAN_APPLICATION: "Loan application",
 };
 const SLOTS = Object.keys(SLOT_LABELS) as Exclude<DocType, "UNKNOWN">[];
+
+/** The next document type, after `current` in list order and wrapping round, that has not been uploaded in this visit.
+ * If every type is uploaded the current one stays. The officer can still choose any type by hand. */
+export function nextSlot(
+  current: Exclude<DocType, "UNKNOWN">,
+  uploaded: ReadonlySet<DocType>,
+): Exclude<DocType, "UNKNOWN"> {
+  const start = SLOTS.indexOf(current);
+  for (let step = 1; step <= SLOTS.length; step += 1) {
+    const candidate = SLOTS[(start + step) % SLOTS.length] as Exclude<DocType, "UNKNOWN">;
+    if (!uploaded.has(candidate)) return candidate;
+  }
+  return current;
+}
 
 export const STUB_NOTE =
   "STUB: this screen uses an in-browser stand-in for the upload service. Nothing is stored or sent to the server, and " +
@@ -139,12 +153,17 @@ export function UploadForm({ caseId, client, runClient }: { caseId: string; clie
   function reset() {
     setFile(null);
     setBank(EMPTY_BANK_SLOT);
+    setSlot((current) => nextSlot(current, uploaded)); // the officer does not pick the next type each time
     setState({ kind: "idle" });
   }
 
   const why = slotMissing ? "Fill in the account details first." : file === null ? "Choose a PDF file first." : null;
   let content;
-  if (state.kind === "done") content = <UploadDone view={state.view} onAnother={reset} />;
+  // One Start analysis button on the page, always where the officer is looking: in the Uploaded box beside Upload another
+  // document right after an upload, and at the top of the form column once the form is open again.
+  const analysis = (extra?: ReactNode) =>
+    uploaded.size > 0 && runClient ? <StartAnalysis caseId={caseId} client={runClient} extra={extra} /> : null;
+  if (state.kind === "done") content = <UploadDone view={state.view} onAnother={reset} analysis={analysis} />;
   else if (state.kind === "password") {
     content = (
       <PasswordPrompt
@@ -231,16 +250,18 @@ export function UploadForm({ caseId, client, runClient }: { caseId: string; clie
     <div className="upload-layout">
       <div className="upload-side">
         <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} />
-        {uploaded.size > 0 && runClient && <StartAnalysis caseId={caseId} client={runClient} />}
       </div>
-      <div className="upload-main">{content}</div>
+      <div className="upload-main">
+        {state.kind !== "done" && analysis()}
+        {content}
+      </div>
     </div>
   );
 }
 
 /** Start analysis: shown only once a document was uploaded in this visit. It queues the run (the server refuses a state
  * that cannot start, E-API-008) and goes to the case page. It only starts the reading: a person makes every decision. */
-export function StartAnalysis({ caseId, client }: { caseId: string; client: RunClient }) {
+export function StartAnalysis({ caseId, client, extra }: { caseId: string; client: RunClient; extra?: ReactNode }) {
   const navigate = useNavigate();
   const { key, reset } = useIdempotencyKey();
   const [busy, setBusy] = useState(false);
@@ -267,11 +288,14 @@ export function StartAnalysis({ caseId, client }: { caseId: string; client: RunC
   }
 
   return (
-    <div className="box start-analysis">
+    <div className="start-analysis">
+      <div className="actions">
+        <button type="button" className="btn-main" disabled={busy} onClick={() => void start()}>
+          Start analysis
+        </button>
+        {extra}
+      </div>
       <p className="muted">Starting the analysis reads the documents uploaded for this case. A person makes every decision.</p>
-      <button type="button" className="btn-main" disabled={busy} onClick={() => void start()}>
-        Start analysis
-      </button>
       {error && <ErrorNotice error={error} />}
     </div>
   );
@@ -469,9 +493,23 @@ export function PasswordPrompt({
   );
 }
 
-export function UploadDone({ view, onAnother }: { view: FinalisedView; onAnother: () => void }) {
+export function UploadDone({
+  view,
+  onAnother,
+  analysis,
+}: {
+  view: FinalisedView;
+  onAnother: () => void;
+  analysis: (extra?: ReactNode) => ReactNode;
+}) {
   const { document } = view;
   const slot = document.doc_type === "UNKNOWN" ? "Document" : SLOT_LABELS[document.doc_type];
+  const another = (
+    <button type="button" onClick={onAnother}>
+      Upload another document
+    </button>
+  );
+  const withAnalysis = analysis(another);
   return (
     <div className="ok" role="status">
       <p>
@@ -479,9 +517,7 @@ export function UploadDone({ view, onAnother }: { view: FinalisedView; onAnother
         <code>{document.doc_id}</code>
       </p>
       {view.duplicate && <p>This file was already uploaded to this case; the existing document is kept.</p>}
-      <button type="button" onClick={onAnother}>
-        Upload another document
-      </button>
+      {withAnalysis ?? another}
     </div>
   );
 }

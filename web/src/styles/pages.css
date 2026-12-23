@@ -72,13 +72,18 @@
 }
 
 /* New case (page 18) and Start analysis. */
-.new-case-form { max-width: 32rem; display: grid; gap: var(--space-3); margin-top: var(--space-2); }
+.new-case { display: flex; flex-direction: column; min-height: calc(100vh - 260px); }
+/* The form sits in the middle of the page (guide page 18); the way back stays top left. */
+.new-case-form { width: 100%; max-width: 32rem; display: grid; gap: var(--space-3); margin: auto; }
 .new-case-form .box-title { margin: 0; font: 700 22px/26px var(--font-display); }
 .new-case-form input { width: 100%; }
 .page-head .btn { text-decoration: none; }
 .upload-side { display: grid; gap: var(--space-3); }
-.start-analysis { display: grid; gap: var(--space-2); padding: var(--space-3); }
+.start-analysis { display: grid; gap: var(--space-2); }
 .start-analysis p { margin: 0; font-size: 13px; line-height: 22px; }
+.upload-main > .start-analysis { margin-bottom: var(--space-3); }
+.ok .start-analysis { margin-top: var(--space-2); }
+.start-analysis .actions { align-items: center; }
 
 /* "Choose File" looks like our buttons (page 10): square 2 px corners, a 1 px text line, the card colour. */
 .upload-form input[type="file"] { padding: var(--space-1); cursor: pointer; }

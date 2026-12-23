@@ -198,3 +198,106 @@ describe("start analysis", () => {
     expect(box.textContent).not.toMatch(/approv/i);
   });
 });
+
+describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
+  const run = () => ({
+    startRun: vi.fn().mockResolvedValue({ case_id: "CASE-A001", run_no: 1, status: "QUEUED", case_version: 2 }),
+  });
+  async function upload(client: UploadClient, runClient: ReturnType<typeof run>, docType = "KYC") {
+    await userEvent.selectOptions(screen.getByLabelText("Document"), docType);
+    await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await screen.findByRole("status");
+    void client;
+    void runClient;
+  }
+  function open(client: UploadClient, runClient: ReturnType<typeof run>) {
+    render(
+      <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
+        <Routes>
+          <Route path="/cases/:caseId/upload" element={<UploadPage uploadClient={client} runClient={runClient as never} />} />
+          <Route path="/cases/:caseId" element={<p>case page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+  }
+  const starts = () => screen.queryAllByRole("button", { name: "Start analysis" });
+
+  it("T-UI-99 right after an upload the one Start analysis button sits in the Uploaded box beside Upload another document", async () => {
+    const r = run();
+    open(fakeClient(view("KYC")), r);
+    await upload(fakeClient(view("KYC")), r);
+    expect(starts()).toHaveLength(1);
+    const box = screen.getByRole("status");
+    expect(box.contains(starts()[0] as HTMLElement)).toBe(true);
+    const another = screen.getByRole("button", { name: "Upload another document" });
+    expect(another.parentElement).toBe((starts()[0] as HTMLElement).parentElement);
+  });
+
+  it("T-UI-100 with the upload form open again there is still exactly one Start analysis button, above the form", async () => {
+    const r = run();
+    open(fakeClient(view("KYC")), r);
+    await upload(fakeClient(view("KYC")), r);
+    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    expect(starts()).toHaveLength(1);
+    expect(screen.queryByRole("status")).toBeNull();
+    const main = document.querySelector(".upload-main") as HTMLElement;
+    expect(main.contains(starts()[0] as HTMLElement)).toBe(true);
+    expect(document.querySelector(".upload-side")?.contains(starts()[0] as HTMLElement)).toBe(false);
+    await userEvent.click(starts()[0] as HTMLElement);
+    expect(await screen.findByText("case page")).toBeTruthy();
+  });
+
+  it("T-UI-101 before any upload there is no Start analysis button at all", () => {
+    open(new StubUploadClient(), run());
+    expect(starts()).toHaveLength(0);
+  });
+
+  it("T-UI-102 Upload another document picks the next document type that is not uploaded yet", async () => {
+    const r = run();
+    open(fakeClient(view("KYC")), r);
+    await upload(fakeClient(view("KYC")), r, "KYC");
+    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("UDYAM");
+  });
+
+  it("T-UI-103 the next type skips what is uploaded and wraps round to the start of the list", async () => {
+    const r = run();
+    open(fakeClient(view("LOAN_APPLICATION")), r);
+    await upload(fakeClient(view("LOAN_APPLICATION")), r, "LOAN_APPLICATION");
+    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("BANK_STATEMENT");
+  });
+
+  it("T-UI-104 the officer can still choose any type by hand afterwards", async () => {
+    const r = run();
+    open(fakeClient(view("KYC")), r);
+    await upload(fakeClient(view("KYC")), r, "KYC");
+    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    await userEvent.selectOptions(screen.getByLabelText("Document"), "GST_RETURN_3B");
+    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("GST_RETURN_3B");
+  });
+
+  it("T-UI-106 a type that was already uploaded is skipped, whichever order the officer worked in", async () => {
+    let slot = "";
+    const client: UploadClient = {
+      createUpload: vi.fn().mockImplementation(async (_case: string, chosen: string) => {
+        slot = chosen;
+        return { session_id: "UPL-1", chunk_count: 1, chunk_size_bytes: 5242880 };
+      }),
+      putChunk: vi.fn().mockResolvedValue({ session_id: "UPL-1", index: 0, accepted: true, error_code: null }),
+      finaliseUpload: vi.fn().mockImplementation(async () => view(slot as never)),
+      submitPassword: vi.fn(),
+    };
+    open(client, run());
+    for (const chosen of ["UDYAM", "KYC"]) {
+      await userEvent.selectOptions(screen.getByLabelText("Document"), chosen);
+      await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
+      await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+      await screen.findByRole("status");
+      await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    }
+    // after KYC the list order says Udyam next, but Udyam is uploaded: the next free type is the bureau report
+    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("BUREAU_REPORT");
+  });
+});
