@@ -16,7 +16,6 @@ import { DecisionBanner } from "./case/DecisionBanner";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
 import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
-import { EvidenceChip } from "./case/parts";
 import { RulesTab } from "./case/RulesTab";
 import { SummaryTab } from "./case/SummaryTab";
 import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
@@ -63,7 +62,6 @@ export function CaseDetailPage() {
   const canUpload = session?.user.role === "officer" || session?.user.role === "admin";
   const [state, setState] = useState<State>({ kind: "loading" });
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
-  const [evidence, setEvidence] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
   const [lastRun, setLastRun] = useState<RunStarted | null>(null);
@@ -108,11 +106,8 @@ export function CaseDetailPage() {
     setLastRun(run);
     setReloads((n) => n + 1);
   }, []);
-  /** One id opens the viewer at once; several are listed and opened one at a time. */
-  const onEvidence = useCallback((ids: string[]) => {
-    setEvidenceIds(ids);
-    setEvidence(ids.length === 1 ? (ids[0] ?? null) : null);
-  }, []);
+  /** A chip hands over its evidence ids; the viewer lists them all and shows the chosen one (guide v2 page 18). */
+  const onEvidence = useCallback((ids: string[]) => setEvidenceIds(ids), []);
 
   const ready = state.kind === "ready" ? state : null;
   // Both must say so: the case and its packet are two requests, and an interrupted case is never approvable.
@@ -225,18 +220,14 @@ export function CaseDetailPage() {
         </>
       )}
 
-      {evidenceIds.length > 1 && (
-        <div className="evidence-list" role="group" aria-label="Evidence to open">
-          <p>
-            {evidenceIds.length} sources. Open one at a time:{" "}
-            {evidenceIds.map((ev) => (
-              <EvidenceChip key={ev} ev={ev} onOpen={() => setEvidence(ev)} />
-            ))}
-          </p>
-        </div>
-      )}
-      {evidence && (
-        <EvidencePanel client={client} caseId={detail.case_id} evId={evidence} onClose={() => setEvidence(null)} />
+      {evidenceIds.length > 0 && (
+        <EvidencePanel
+          key={evidenceIds.join(" ")}
+          client={client}
+          caseId={detail.case_id}
+          evIds={evidenceIds}
+          onClose={() => setEvidenceIds([])}
+        />
       )}
     </section>
   );

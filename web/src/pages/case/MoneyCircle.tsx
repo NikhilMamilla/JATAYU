@@ -22,6 +22,11 @@ export interface MoneyCircleProps extends MoneyCircleData {
   sentence: string;
 }
 
+/** Money as pages 15 and 16 show it: Indian grouping, and ".00" left off when there are no paise. */
+export function rupeesText(paise: number | string): string {
+  return formatInr(paise).replace(/\.00$/, "");
+}
+
 export const MIN_PARTIES = 2;
 export const MAX_PARTIES = 5;
 
@@ -83,7 +88,7 @@ export function MoneyCircle({ parties, amount_paise, elapsed_days, sentence }: M
   if (boxes === null) return <p className="money-circle-sentence">{sentence}</p>;
 
   const head = `money-circle-head-${rawId.replace(/[^A-Za-z0-9_-]/g, "")}`;
-  const amount = formatInr(amount_paise);
+  const amount = rupeesText(amount_paise);
   const n = boxes.length;
   const boxW = boxWidth(n);
   const gap = (VIEW_W - n * boxW) / (n - 1);

@@ -2,11 +2,15 @@
 // evidence chip. The server decides what belongs to the case: an unknown id and another case's id are the same 404.
 // The excerpt is document text (untrusted): React renders it as a text node, never as HTML. Confidence is shown as a
 // plain number, never compared with a cut-off (CCR-001 Addendum D.2).
-import { useEffect, useState } from "react";
+// UI guide v2, page 18: it opens over the page from the right with every id it was given; the chosen one (the first,
+// until the officer picks another) is read and shown below the list. Escape and Close both close it, and the focus goes
+// back to the chip that opened it. It stays the only aside.card on the page.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import type { EvidenceView } from "../api/types";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { Icon } from "../ui";
 
 export interface EvidenceClient {
   getEvidence(caseId: string, evId: string): Promise<EvidenceView>;
@@ -56,19 +60,57 @@ export function confidenceText(pct: number | null | undefined): string {
   return pct === null || pct === undefined ? "Not recorded" : `${pct}%`;
 }
 
+/** "transaction" when every id is a transaction row (ev:<hash>:T:...), otherwise "source". */
+export function evidenceWord(evIds: readonly string[]): string {
+  return evIds.length > 0 && evIds.every((ev) => ev.split(":")[2] === "T") ? "transaction" : "source";
+}
+
+/** "6 transactions", "1 source": the panel's heading. */
+export function evidenceNoun(evIds: readonly string[]): string {
+  return `${evIds.length} ${evidenceWord(evIds)}${evIds.length === 1 ? "" : "s"}`;
+}
+
 export function EvidencePanel({
   client,
   caseId,
-  evId,
+  evIds,
   onClose,
 }: {
   client: EvidenceClient;
   caseId: string;
-  evId: string;
+  evIds: readonly string[];
   onClose: () => void;
 }) {
+  const listKey = evIds.join("\n");
+  const [pick, setPick] = useState<{ list: string; ev: string } | null>(null);
+  // A new list starts again at its first id; a pick only counts for the list it was made in.
+  const evId = pick !== null && pick.list === listKey && evIds.includes(pick.ev) ? pick.ev : (evIds[0] ?? "");
   const [state, setState] = useState<EvidenceState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const panelRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const openerRef = useRef<HTMLElement | null>(null);
+
+  useLayoutEffect(() => {
+    // Before the focus moves in: whatever had it outside the panel is the chip that opened it.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && !panelRef.current?.contains(active)) openerRef.current = active;
+    headingRef.current?.focus();
+  }, []);
+
+  const close = useCallback(() => {
+    const opener = openerRef.current;
+    onClose();
+    if (opener?.isConnected) opener.focus();
+  }, [onClose]);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") close();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [close]);
 
   useEffect(() => {
     let active = true; // a late answer for an earlier chip never replaces the current one
@@ -83,14 +125,32 @@ export function EvidencePanel({
   }, [client, caseId, evId, attempt]);
 
   return (
-    <aside className="card" aria-label="Evidence viewer">
-      <h2>
-        Evidence <code>{evId}</code>
-      </h2>
+    <aside className="card evidence-panel" aria-label="Evidence viewer" ref={panelRef}>
+      <div className="evidence-head">
+        <h2 ref={headingRef} tabIndex={-1}>
+          {evidenceNoun(evIds)}
+        </h2>
+        <button type="button" className="evidence-close" onClick={close}>
+          <Icon name="x" />
+          Close
+        </button>
+      </div>
+      <ul className="evidence-ids">
+        {evIds.map((ev) => (
+          <li key={ev}>
+            <button
+              type="button"
+              className="evidence"
+              aria-label={`Open evidence ${ev}`}
+              aria-pressed={ev === evId}
+              onClick={() => setPick({ list: listKey, ev })}
+            >
+              {ev}
+            </button>
+          </li>
+        ))}
+      </ul>
       <EvidenceBody state={state} onRetry={() => setAttempt((n) => n + 1)} />
-      <button type="button" onClick={onClose}>
-        Close
-      </button>
     </aside>
   );
 }

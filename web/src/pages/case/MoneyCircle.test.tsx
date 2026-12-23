@@ -3,7 +3,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MoneyCircle, type MoneyCircleParty, circleBoxes, daysText } from "./MoneyCircle";
+import { MoneyCircle, type MoneyCircleParty, circleBoxes, daysText, rupeesText } from "./MoneyCircle";
 
 const SENTENCE = "The check CIRCULAR_TRADING raised a flag covering 6 transactions, listed in the evidence.";
 
@@ -28,9 +28,9 @@ describe("MoneyCircle", () => {
 
   it("T-UI-91: the amount on each step and the way back with the days in all", () => {
     const { container } = draw(parties(["account A", "account B", "account C"]));
-    expect(boxTexts(container, "money-circle__amount")).toEqual(["₹50,000.00", "₹50,000.00"]);
+    expect(boxTexts(container, "money-circle__amount")).toEqual(["₹50,000", "₹50,000"]);
     expect(boxTexts(container, "money-circle__back")).toEqual([
-      "₹50,000.00 back to the applicant, 40 days in all",
+      "₹50,000 back to the applicant, 40 days in all",
     ]);
     expect(container.querySelectorAll(".money-circle__flow")).toHaveLength(3); // two steps and the way back
   });
@@ -41,7 +41,7 @@ describe("MoneyCircle", () => {
       screen.getByRole("img", {
         name:
           "Money went from the applicant (account A) to Party B (account B), then to Party C (account C), " +
-          "and came back to the applicant: ₹50,000.00 at each step, 40 days in all.",
+          "and came back to the applicant: ₹50,000 at each step, 40 days in all.",
       }),
     ).toBeTruthy();
   });
@@ -111,5 +111,7 @@ describe("MoneyCircle", () => {
     const { container } = draw(parties(["a", "b"]), "123456789", 1);
     expect(boxTexts(container, "money-circle__back")).toEqual(["₹12,34,567.89 back to the applicant, 1 day in all"]);
     expect(circleBoxes(parties(["a", "b", "c", "d", "e", "f"]))).toBeNull();
+    expect(rupeesText(200_000_000)).toBe("₹20,00,000"); // whole rupees as on pages 15 and 16
+    expect(rupeesText("200000050")).toBe("₹20,00,000.50"); // paise are never hidden
   });
 });
