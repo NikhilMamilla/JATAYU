@@ -192,6 +192,17 @@ describe("decision panel", () => {
     expect(visible.closest("details")).toBeNull();
     expect(visible.textContent).toContain("Run");
   });
+
+  it("keeps version and run on one line above the buttons and puts Technical details below them", () => {
+    const { container } = render(<DecisionPanel packet={packet()} decision={decision()} />);
+    const line = within(screen.getByLabelText("Binding values")).getByText("Case version").closest("dl")!;
+    expect(line.classList.contains("binding-line")).toBe(true);
+    const actions = container.querySelector(".decision-panel .actions")!;
+    const tech = container.querySelector(".decision-panel details.tech")!;
+    // DOCUMENT_POSITION_FOLLOWING: the line comes before the buttons, the fold after them.
+    expect(line.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(actions.compareDocumentPosition(tech) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("history", () => {
