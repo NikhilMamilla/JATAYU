@@ -71,7 +71,7 @@ describe("upload checklist", () => {
       const status = rowFor(name).querySelector(".checklist-status")?.textContent ?? "";
       expect(status).toContain(name === "Bank statement" ? "Needs account details" : "Not uploaded");
     }
-    expect(document.querySelector(".upload-layout > .checklist")).toBeTruthy();
+    expect(document.querySelector(".upload-layout > .upload-side > .checklist")).toBeTruthy();
     expect(document.querySelector(".upload-layout > .upload-main #slot")).toBeTruthy();
   });
 
@@ -144,5 +144,57 @@ describe("upload checklist", () => {
     expect(document.getElementById("upload-title")).toBeTruthy();
     expect(document.getElementById("slot")).toBeTruthy();
     expect(document.getElementById("file")).toBeTruthy();
+  });
+});
+
+describe("start analysis", () => {
+  async function uploadOne(client: UploadClient, runClient: { startRun: ReturnType<typeof vi.fn> }) {
+    render(
+      <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
+        <Routes>
+          <Route
+            path="/cases/:caseId/upload"
+            element={<UploadPage uploadClient={client} runClient={runClient as never} />}
+          />
+          <Route path="/cases/:caseId" element={<p>case page</p>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
+    await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await screen.findByRole("status");
+  }
+
+  it("T-UI-94 there is no Start analysis button until a document was uploaded in this visit", () => {
+    renderPage(new StubUploadClient());
+    expect(screen.queryByRole("button", { name: "Start analysis" })).toBeNull();
+  });
+
+  it("T-UI-95 after an upload the button queues a run with one key and goes to the case page", async () => {
+    const startRun = vi.fn().mockResolvedValue({ case_id: "CASE-A001", run_no: 1, status: "QUEUED", case_version: 2 });
+    await uploadOne(fakeClient(view("KYC")), { startRun });
+    await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
+    expect(await screen.findByText("case page")).toBeTruthy();
+    expect(startRun).toHaveBeenCalledTimes(1);
+    const [caseId, key] = startRun.mock.calls[0] as [string, string];
+    expect(caseId).toBe("CASE-A001");
+    expect(key.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it("T-UI-96 a refused run stays on the page and shows the message with its code", async () => {
+    const { ApiError } = await import("../errors");
+    const startRun = vi.fn().mockRejectedValue(new ApiError("E-API-008", 409, false, null, {}));
+    await uploadOne(fakeClient(view("KYC")), { startRun });
+    await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("E-API-008");
+    expect(screen.queryByText("case page")).toBeNull();
+  });
+
+  it("T-UI-97 the words around it never say the case can be approved", async () => {
+    await uploadOne(fakeClient(view("KYC")), { startRun: vi.fn() });
+    const box = screen.getByRole("button", { name: "Start analysis" }).closest(".start-analysis") as HTMLElement;
+    expect(box.textContent).not.toMatch(/approv/i);
   });
 });

@@ -36,7 +36,6 @@
   fill: var(--stop);
 }
 
-.money-circle__amount,
 .money-circle__back {
   fill: var(--text);
   font-family: var(--font-mono);
@@ -261,6 +260,10 @@
 
 .audit-table tbody tr:hover {
   background: var(--sunk);
+}
+
+.audit-hash {
+  white-space: nowrap; /* the short hash stays on one line */
 }
 
 .audit-table .num,

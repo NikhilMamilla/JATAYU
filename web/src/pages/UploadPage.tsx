@@ -2,13 +2,14 @@
 // password-protected. The file goes to the upload API through the session's ApiClient. The STUB client
 // (web/src/upload/uploadClient.ts) runs only with VITE_UPLOAD_BACKEND=stub, and the screen then says STUB. Officers and admins only (the router's rule); an analyst sees
 // why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
-import { useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useMemo, useRef, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 
-import type { DocType, FinalisedView } from "../api/types";
+import type { DocType, FinalisedView, RunStarted } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { useIdempotencyKey } from "../lib/idempotency";
 import { Chip } from "../ui";
 import {
   ACCOUNT_TYPE_LABELS,
@@ -75,7 +76,12 @@ export function progressText(progress: UploadProgress | null): string {
 
 const STUB_CLIENT = new StubUploadClient(); // one per page load, so a password prompt survives a re-render
 
-export function UploadPage({ uploadClient }: { uploadClient?: UploadClient }) {
+/** What Start analysis needs from the API client (a test passes a fake). */
+export interface RunClient {
+  startRun(caseId: string, idempotencyKey: string): Promise<RunStarted>;
+}
+
+export function UploadPage({ uploadClient, runClient }: { uploadClient?: UploadClient; runClient?: RunClient }) {
   const { caseId = "" } = useParams();
   const { client, session } = useAuth();
   const target = useMemo<UploadClient>(
@@ -94,12 +100,12 @@ export function UploadPage({ uploadClient }: { uploadClient?: UploadClient }) {
       <div className={isStub ? "stub" : "muted"} role="note">
         {isStub ? STUB_NOTE : API_NOTE}
       </div>
-      {canUpload ? <UploadForm caseId={caseId} client={target} /> : <p className="muted">{ANALYST_NOTE}</p>}
+      {canUpload ? <UploadForm caseId={caseId} client={target} runClient={runClient ?? client} /> : <p className="muted">{ANALYST_NOTE}</p>}
     </section>
   );
 }
 
-export function UploadForm({ caseId, client }: { caseId: string; client: UploadClient }) {
+export function UploadForm({ caseId, client, runClient }: { caseId: string; client: UploadClient; runClient?: RunClient }) {
   const [slot, setSlot] = useState<Exclude<DocType, "UNKNOWN">>("BANK_STATEMENT");
   const [file, setFile] = useState<File | null>(null);
   const [bank, setBank] = useState<BankSlotValues>(EMPTY_BANK_SLOT); // held in this form only: never in a URL, storage or log
@@ -197,7 +203,11 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
           />
         </div>
         <div className="upload-actions">
-          <button type="submit" className="btn-main" disabled={busy || file === null || slotMissing}>
+          <button
+            type="submit"
+            className={uploaded.size > 0 ? undefined : "btn-main"}
+            disabled={busy || file === null || slotMissing}
+          >
             Upload
           </button>
           {why && !busy && <span className="field-help">{why}</span>}
@@ -219,8 +229,50 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
 
   return (
     <div className="upload-layout">
-      <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} />
+      <div className="upload-side">
+        <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} />
+        {uploaded.size > 0 && runClient && <StartAnalysis caseId={caseId} client={runClient} />}
+      </div>
       <div className="upload-main">{content}</div>
+    </div>
+  );
+}
+
+/** Start analysis: shown only once a document was uploaded in this visit. It queues the run (the server refuses a state
+ * that cannot start, E-API-008) and goes to the case page. It only starts the reading: a person makes every decision. */
+export function StartAnalysis({ caseId, client }: { caseId: string; client: RunClient }) {
+  const navigate = useNavigate();
+  const { key, reset } = useIdempotencyKey();
+  const [busy, setBusy] = useState(false);
+  const inFlight = useRef(false);
+  const [error, setError] = useState<ApiError | null>(null);
+
+  async function start() {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await client.startRun(caseId, key);
+      reset();
+      navigate(`/cases/${encodeURIComponent(caseId)}`);
+    } catch (err: unknown) {
+      const apiError = toApiError(err);
+      if (!apiError.retryable) reset();
+      setError(apiError);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="box start-analysis">
+      <p className="muted">Starting the analysis reads the documents uploaded for this case. A person makes every decision.</p>
+      <button type="button" className="btn-main" disabled={busy} onClick={() => void start()}>
+        Start analysis
+      </button>
+      {error && <ErrorNotice error={error} />}
     </div>
   );
 }

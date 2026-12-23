@@ -149,7 +149,7 @@ describe("decision screen", () => {
     expect(hashes.getByText("bbbbbbbb…bbbb")).toBeTruthy();
   });
 
-  it("R2 (T-UI-21): every objection shows class, severity and status as words", () => {
+  it("R2 (T-UI-21): every objection shows class, severity and status as words", async () => {
     renderPanel(
       packet({
         objections: [
@@ -159,13 +159,16 @@ describe("decision screen", () => {
         ],
       }),
     );
+    // hard first; O1 and O3 share class and code, so they are one card that opens to both (guide v2 page 17)
+    await userEvent.setup().click(screen.getByRole("button", { name: "See all 2" }));
     const items = screen.getAllByRole("listitem");
-    expect(items[0]?.textContent).toContain("Overridable");
-    expect(items[0]?.textContent).toContain("Medium severity");
-    expect(items[0]?.textContent).toContain("Open");
-    expect(items[1]?.textContent).toContain("Hard");
-    expect(items[1]?.textContent).toContain("Critical severity");
-    expect(items[2]?.textContent).toContain("Answered");
+    expect(items[0]?.textContent).toContain("Hard");
+    expect(items[0]?.textContent).toContain("Critical severity");
+    expect(items[1]?.textContent).toContain("2 of these");
+    expect(items[2]?.textContent).toContain("Overridable");
+    expect(items[2]?.textContent).toContain("Medium severity");
+    expect(items[2]?.textContent).toContain("Open");
+    expect(items[3]?.textContent).toContain("Answered");
   });
 
   it("R3 (T-UI-22): an open overridable objection needs at least 10 characters; a hard one has no answer box", async () => {
@@ -348,7 +351,7 @@ describe("decision screen", () => {
       },
     });
     const { container } = render(<MemoTab packet={p} detail={detail} onEvidence={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Open evidence ev:A1B2C3:T:p001:r004" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "1 transaction" })).toBeTruthy(); // one source chip per sentence
     expect(container.querySelector("del")?.textContent).toBe("Circular trading was ruled out.");
     expect(screen.getByText(/deleted: not enough evidence/)).toBeTruthy();
     expect(screen.getByText("1 sentence(s) were deleted for lack of evidence.")).toBeTruthy();
