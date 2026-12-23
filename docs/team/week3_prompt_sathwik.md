@@ -1,6 +1,6 @@
 # WEEK 3 PERSONAL PROMPT (v2): SATHWIK (Structuring planner, T-FRA-21, GST-3B and financial-statement parsers)
 
-Paste `docs/team/MASTER_PROMPT.md` first, then this whole file, then say: "I am Sathwik."
+Paste `MASTER_PROMPT.md` (not in this repository) first, then this whole file, then say: "I am Sathwik."
 Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8 carries the Week 3 plan; until then `docs/team/week3_plan.md` wins. This version replaces the first Week 3 prompt.
 
 ## State of the repo (read this first)
@@ -15,7 +15,7 @@ Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8
 You wrote the EMI and max-principal kernels. This week you turn them into the pure function that decides a loan structure, the Structuring planner, and you fix one test setup that is due tomorrow. After that, two parsers. Numbers come only from `kernel/`, never from your own arithmetic.
 
 ## Read before you start
-- `docs/team/MASTER_PROMPT.md`, `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
+- `MASTER_PROMPT.md` (not in this repository), `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
 - `docs/architecture/structuring/planner_interface.md` (Nikhil's interface note, with properties P1 to P14) and the Structuring design document in the same folder (run `ls docs/architecture/structuring/` to find it; it is called `structuring_design.md`). The note is authoritative; if anything in this file disagrees with the note, the note wins.
 - `tests/fraud/test_fraud_findings.py` (T-FRA-21 and `_graph_run`) and the G2b replacement test `test_t_fra_21_replacement_scenario_b_case_ends_blocked`.
 - `src/saakshya/kernel/` (the formulas you will call), `src/saakshya/contracts/` (`LoanProposal`, `ProposalScenario`, the binding-constraint enum), `src/saakshya/agents/structuring/`.

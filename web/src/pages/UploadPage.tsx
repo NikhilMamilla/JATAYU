@@ -45,13 +45,14 @@ const SLOTS = Object.keys(SLOT_LABELS) as Exclude<DocType, "UNKNOWN">[];
 export const STUB_NOTE =
   "STUB: this screen uses an in-browser stand-in for the upload service. Nothing is stored or sent to the server, and " +
   "a password-protected file cannot be opened.";
-/** What an upload does today (#374, PR-B). The worker reads a Udyam certificate, a KYC record and a credit bureau report,
- * and a bank statement when whose account it is has been stated here (R-HK-13). Every other type is stored and refused
- * with E-ING-004 (no parser wired). Change this text when that changes. */
+/** What an upload does today (#374, #380, #381, PR-B). The worker reads a Udyam certificate, a KYC record, a credit bureau
+ * report, a financial statement and a loan application, and a bank statement when whose account it is has been stated
+ * here (R-HK-13). Every other type is stored and refused with E-ING-004 (no parser wired). Change this text when that
+ * changes. */
 export const API_NOTE =
-  "The file is checked and stored with this case. Udyam certificates, KYC records and credit bureau reports are read by " +
-  "the analysis. A bank statement is read when you state its account details here. Other documents are stored but not " +
-  "read yet.";
+  "The file is checked and stored with this case. Udyam certificates, KYC records, credit bureau reports, financial " +
+  "statements and loan applications are read by the analysis. A bank statement is read when you state its account " +
+  "details here. Other documents are stored but not read yet.";
 export const ANALYST_NOTE = "Only officers and admins can upload documents. You can view this case.";
 
 export type UploadState =

@@ -1,6 +1,6 @@
 # WEEK 2 PERSONAL PROMPT: RISHITH (API and officer UI, Credit-Risk agent, docs, weekly deck)
 
-Paste `docs/team/MASTER_PROMPT.md` (v1.2) first, then this file, then say: "I am Rishith."
+Paste `MASTER_PROMPT.md` (not in this repository) (v1.2) first, then this file, then say: "I am Rishith."
 Where this file and `docs/team/BOARD.md` disagree, the board wins. Your rows and acceptance tests are in board section 6.5; the cuts are in section 8.
 
 ## Your job this week

@@ -1,6 +1,6 @@
 # WEEK 3 PERSONAL PROMPT (v2): HANSIKA (ingestion ports, Intake through `ctx.ingest`)
 
-Paste `docs/team/MASTER_PROMPT.md` first, then this whole file, then say: "I am Hansika."
+Paste `MASTER_PROMPT.md` (not in this repository) first, then this whole file, then say: "I am Hansika."
 Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8 carries the Week 3 plan; until then `docs/team/week3_plan.md` wins. This version replaces the first Week 3 prompt.
 
 ## State of the repo (read this first)
@@ -15,7 +15,7 @@ Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8
 Make the first step of the live demo real: a PDF uploaded through the router reaches the real Intake agent through `ctx.ingest`, with store-backed ports. Today the router answers 503 because three ports have no implementation. Your scanner (#152) and upload service (#154) are already merged, so your list is shorter than the board's 6.25 days.
 
 ## Read before you start
-- `docs/team/MASTER_PROMPT.md`, `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
+- `MASTER_PROMPT.md` (not in this repository), `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
 - The ingestion port definitions (`IngestionWriter` with 6 methods, `OriginalFileStore`, `StatementContextProvider`) and the upload router (the 503 path), under `src/saakshya/ingestion/` and `src/saakshya/api/`.
 - The store repositories you will reuse (evidence, bank statement, parsed document) and `0001_init.sql` under `src/saakshya/store/`.
 - `src/saakshya/orchestrator/graph.py` (where `ctx` is built) and the Intake agent.

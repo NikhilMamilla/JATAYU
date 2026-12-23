@@ -1,6 +1,6 @@
 # WEEK 2 PERSONAL PROMPT: SATHWIK (finance and recon kernels, Cash-Flow and Fraud agents)
 
-Paste `docs/team/MASTER_PROMPT.md` (v1.2) first, then this file, then say: "I am Sathwik."
+Paste `MASTER_PROMPT.md` (not in this repository) (v1.2) first, then this file, then say: "I am Sathwik."
 Where this file and `docs/team/BOARD.md` disagree, the board wins. Your rows and acceptance tests are in board section 6.2; the cuts are in section 8.
 
 ## Your job this week

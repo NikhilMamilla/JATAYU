@@ -1,6 +1,6 @@
 # WEEK 3 PERSONAL PROMPT (v2): NIKHIL (architecture lead, integration)
 
-Paste `docs/team/MASTER_PROMPT.md` first, then this whole file, then say: "I am Nikhil."
+Paste `MASTER_PROMPT.md` (not in this repository) first, then this whole file, then say: "I am Nikhil."
 Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8 carries the Week 3 plan; until then `docs/team/week3_plan.md` wins. This version replaces the first Week 3 prompt.
 
 ## State of the repo (read this first)
@@ -15,7 +15,7 @@ Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8
 Structuring is the missing link: until it lands no real case can be approved. You also unblock three teammates (planner note, generator batch, Tier 1 reviews). Your building list is deliberately short: about 5.25 days against about 5.5 to 6. Do not add to it.
 
 ## Read before you start
-- `docs/team/MASTER_PROMPT.md`, `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8, DECISIONS_LOG entries 49 to 53.
+- `MASTER_PROMPT.md` (not in this repository), `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8, DECISIONS_LOG entries 49 to 53.
 - `docs/architecture/structuring/planner_interface.md`, the Structuring design document, the contracts for `LoanProposal` and `ProposalScenario`, `src/saakshya/agents/structuring/`.
 - `src/saakshya/store/decisions.py` (the approval gate, now with the E-DEC-006 non-sanctionable and zero-amount refusal).
 - The generator under `synthetic/` and its golden values.
