@@ -35,14 +35,17 @@ export function severityWords(severity: string): string {
   return SEVERITY_LABELS[severity] ?? severity;
 }
 
-/** The class badge (guide page 11): Hard is solid red, the one other place solid red is used besides the banner. */
+/** The class badge (guide page 11): Hard is solid red, the one other place solid red is used besides the banner;
+ * Overridable is amber with its triangle, as in the decision panel. */
 export function ClassChip({ blockerClass }: { blockerClass: ObjectionView["blocker_class"] }) {
   return blockerClass === "HARD" ? (
     <Chip tone="solid" icon="octagon-alert">
       {CLASS_LABELS.HARD}
     </Chip>
   ) : (
-    <Chip tone="neutral">{CLASS_LABELS.OVERRIDABLE}</Chip>
+    <Chip tone="warn" icon="triangle-alert">
+      {CLASS_LABELS.OVERRIDABLE}
+    </Chip>
   );
 }
 

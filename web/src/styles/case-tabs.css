@@ -2,7 +2,7 @@
    hex value. The tables, cards and words follow the guide; nothing here changes what a tab says. */
 
 /* Rules tab: "12 of 15 passed", then the table; numbers align right; the rule id small beside its words. */
-.tab-count {
+.rules-count {
   margin: 0 0 var(--space-3);
   font: 700 18px/24px var(--font-display);
 }
@@ -40,8 +40,16 @@
   white-space: nowrap;
 }
 
+/* Words in the value and limit columns read in the normal face; the limit column is wide enough for the sector
+   list to take two lines at most. */
+.rules-table td.rule-text {
+  font: 400 14px/20px var(--font-sans);
+  text-align: right;
+}
+
 .rule-limit {
-  max-width: 14rem;
+  min-width: 11rem;
+  max-width: 18rem;
 }
 
 /* The words and the id each stay on one line; the id moves under the words only when the row is narrow. */
