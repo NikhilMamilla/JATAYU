@@ -42,3 +42,26 @@
 .case-table .when { color: var(--muted); font-family: var(--font-sans); white-space: nowrap; }
 .case-table .chip { font-weight: 500; }
 .table-foot { margin: var(--space-2) 0 0; font-size: 13px; }
+
+/* Upload (page 18): the checklist on the left, one form on the right. The checklist only says what this screen
+   knows; it never says read or verified. */
+.upload-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-top: var(--space-3); }
+.upload-main { min-width: 0; }
+.checklist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); background: var(--card); }
+.checklist li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 10px var(--space-3); border-bottom: 1px solid var(--rule); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist-current { background: var(--sunk); box-shadow: inset 3px 0 0 var(--accent); }
+.checklist-name { font-weight: 500; }
+.upload-form { display: grid; gap: var(--space-3); max-width: 44rem; padding: var(--space-3) var(--space-4); }
+.upload-form .box-title { margin: 0; }
+.upload-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.upload-head .field { min-width: 14rem; }
+.upload-form select, .upload-form input[type="text"], .upload-form input[type="password"], .upload-form input[type="file"] { width: 100%; }
+.bank-fields { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.bank-fields legend { grid-column: 1 / -1; padding: 0; font: 600 15px/22px var(--font-sans); margin-bottom: var(--space-1); }
+.bank-fields .bank-refused { grid-column: 1 / -1; }
+.bank-fields .error:empty { display: none; }
+.upload-actions { display: flex; align-items: center; gap: var(--space-3); }
+@media (max-width: 999px) {
+  .upload-layout { grid-template-columns: minmax(0, 1fr); }
+}
