@@ -1048,6 +1048,17 @@
             "title": "Finding Id",
             "type": "string"
           },
+          "money_circle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MoneyCircleView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Only for CIRCULAR_TRADING, and null when its params are missing or malformed"
+          },
           "severity": {
             "$ref": "#/components/schemas/Severity"
           },
@@ -1240,6 +1251,76 @@
           "ev_ids"
         ],
         "title": "MetricView",
+        "type": "object"
+      },
+      "MoneyCirclePartyView": {
+        "additionalProperties": false,
+        "description": "One party on the circle. `label` is the party key read from documents: untrusted text, shown as plain text.",
+        "properties": {
+          "is_applicant": {
+            "description": "True only when the stored bank statements prove this party is the APPLICANT account holder",
+            "title": "Is Applicant",
+            "type": "boolean"
+          },
+          "label": {
+            "maxLength": 2000,
+            "title": "Label",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "label",
+          "is_applicant"
+        ],
+        "title": "MoneyCirclePartyView",
+        "type": "object"
+      },
+      "MoneyCircleView": {
+        "additionalProperties": false,
+        "description": "What the screen draws for a CIRCULAR_TRADING finding, built only from the finding's own params. The parties\nare in cycle order; when the applicant is one of them the list starts with it (the order is rotated, not\nchanged).",
+        "properties": {
+          "amount_paise": {
+            "description": "The money that went round the cycle in all trips together: the first hop's amount summed over every trip (`cycle_total_paise`). It is not the amount of one leg.",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "elapsed_days": {
+            "description": "First hop to last hop of the chosen trip",
+            "minimum": 0.0,
+            "title": "Elapsed Days",
+            "type": "integer"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/MoneyCirclePartyView"
+            },
+            "minItems": 2,
+            "title": "Parties",
+            "type": "array"
+          },
+          "trips": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when that sentence does not say it",
+            "title": "Trips"
+          }
+        },
+        "required": [
+          "parties",
+          "amount_paise",
+          "elapsed_days"
+        ],
+        "title": "MoneyCircleView",
         "type": "object"
       },
       "ObjectionStatus": {

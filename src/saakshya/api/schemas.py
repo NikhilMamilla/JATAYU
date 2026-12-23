@@ -312,6 +312,34 @@ class MetricView(ApiModel):
     ev_ids: list[EvidenceId]
 
 
+class MoneyCirclePartyView(ApiModel):
+    """One party on the circle. `label` is the party key read from documents: untrusted text, shown as plain text."""
+
+    label: UntrustedText
+    is_applicant: bool = Field(
+        description="True only when the stored bank statements prove this party is the APPLICANT account holder"
+    )
+
+
+class MoneyCircleView(ApiModel):
+    """What the screen draws for a CIRCULAR_TRADING finding, built only from the finding's own params. The parties
+    are in cycle order; when the applicant is one of them the list starts with it (the order is rotated, not
+    changed)."""
+
+    parties: list[MoneyCirclePartyView] = Field(min_length=2)
+    amount_paise: Paise = Field(
+        description="The money that went round the cycle in all trips together: the first hop's amount summed over "
+        "every trip (`cycle_total_paise`). It is not the amount of one leg."
+    )
+    elapsed_days: int = Field(ge=0, description="First hop to last hop of the chosen trip")
+    trips: int | None = Field(
+        default=None,
+        ge=1,
+        description="Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when "
+        "that sentence does not say it",
+    )
+
+
 class FindingView(ApiModel):
     finding_id: str
     code: str
@@ -319,6 +347,10 @@ class FindingView(ApiModel):
     agent: str
     text: UntrustedText
     ev_ids: list[EvidenceId]
+    money_circle: MoneyCircleView | None = Field(
+        default=None,
+        description="Only for CIRCULAR_TRADING, and null when its params are missing or malformed",
+    )
 
 
 class EvidenceView(ApiModel):
