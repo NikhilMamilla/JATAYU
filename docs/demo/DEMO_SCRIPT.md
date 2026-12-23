@@ -1,4 +1,4 @@
-# Saakshya demo script (Week 1 final of Fri 4 Dec 2026; last updated Mon 21 Dec 2026)
+# Saakshya demo script (Week 1 final of Fri 4 Dec 2026; last updated Wed 23 Dec 2026)
 Owner: Rishith. Audience: judges and mentors. **Rule: never claim a step works unless the "status today" column says WORKING,
 and say "synthetic data, decision support only" at the start.** Today's data comes from the API's DEV ONLY in-memory services,
 not from the real pipeline: say so whenever a screen is shown.
@@ -169,3 +169,44 @@ the grades and points and B's 13 objections were the same on 21 Dec. Row 7.5b wa
 - **A's PASS is seeded data only (DEV ONLY, R-HK-12).** The payer names exist only in `counterparty_raw` on the seeded synthetic cases. The rendered PDFs print the narration only, not the buyer name. A real upload gives no payer name, so `INFLOW_CONCENTRATION` is INCONCLUSIVE `MISSING_INPUT` and POL-CON-001 is UNKNOWN (WARN). Never say a real bank statement can pass the concentration rule today.
 - **The A and C memo no longer says "No fraud signals were raised by the checks that ran."** With the names in place the Fraud agent reports three LOW `POSSIBLE_SAME_PARTY` findings on A and on C, each citing its two credits: two are spellings of one buyer that the matcher does not merge (QUILLON truncated; ZORVEX reordered against a typo), and one is the planted look-alike pair of two different buyers (VELDORA TEXTILES and VELDORA TEXTURES), reported and never merged. The memo states each as "The check POSSIBLE_SAME_PARTY raised a flag covering 2 transactions". They are LOW, raise no objection, and A and C stay approvable on seeded data. Say: "near-spelling names are shown to the officer, not merged and not hidden".
 - **Status:** payer names in the generator WORKING on seeded data (tests); `party_key_v1` WORKING as a function, not wired into the parser; concentration from a real upload PLANNED.
+
+## 8. Live demo with one command (Wed 23 Dec 2026)
+`spikes/rishith/demo_live.ps1` starts everything the live demo needs and stops only what it started. It needs Docker Desktop
+and the built images (`saakshya-dev:local`, the API and web images from SETUP section 7). Synthetic data only.
+
+**Start** (from Windows PowerShell, in the repo folder; `-RepoInWsl` is the checkout's path inside WSL, default `~/JATAYU`):
+
+    powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1
+
+1. It makes a new database under `data/` and seeds the five cases CASE-RW-A, B, C, N and I. The real worker runs once on them.
+2. It starts the API in store mode, the web app and the real worker. The worker keeps running, so a case uploaded during
+   the demo is analysed.
+3. When all three are ready, it prints the address (http://127.0.0.1:5173) and the three sign-in passwords. The passwords
+   are printed **on the terminal only**, never into a file, and change with every start. Do not save them.
+4. It copies six clean synthetic PDFs (scenario A: bank statement, KYC, Udyam, bureau report, financial statements, loan
+   application) to `Documents\Saakshya demo files` (change it with `-FilesDir`). It prints what to type for the New case
+   step and the bank statement's account details: Whose account **Applicant**, Account type **Current**, Account holder
+   **Synthetic Traders**, Bank IFSC **SYNT0000001**.
+
+**Stop:** `powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1 -Stop` stops the worker (it finishes the job
+in hand first), the API and the web app. The database stays under `data/` (git-ignored).
+
+**The worker command** is `python -m saakshya.orchestrator.main` in the dev image. `-WorkerCommand "<command>"` replaces it.
+This is a placeholder until Nikhil sends the tested command (PLANNED).
+
+**What was run on Wed 23 Dec 2026** (`feat/rishith-demo-ready`, headless Chrome at 1366 x 768): start took 10 s. Signed in
+as officer1. CASE-RW-B was Blocked with no Approve button. A memo evidence chip opened the evidence panel. CASE-RW-A was
+approved: "Sanction (draft)", and Approve was in view without scrolling. A new case was created with the six PDFs uploaded
+on the upload screen. admin1's chain check said "Chain intact: 36 events checked". The stop option left no container
+running. All WORKING.
+
+**The new case, honestly:**
+- There is no screen yet to create a case or to start its first run. Hansika's New case page is not merged. On 23 Dec the
+  case was created and its run started through the API. Status of the New case step: PLANNED.
+- The worker took **20.8 s** from run start to "Awaiting approval". All six uploads were parsed.
+- The case ended **Blocked**, grade INCONCLUSIVE, proposal Rs 0, with 5 hard and 6 other open objections. The hard ones
+  were 4 CHK_POLICY_HARD (the hard rules POL-DSCR-001, POL-KYC-001, POL-RSK-001 and POL-UDY-001 did not pass) and
+  CHK_AGENT_INCONCLUSIVE. The others were CHK_GST_MISSING (no GST return in the set), CHK_BINDING_NOT_REQUESTED and
+  4 CHK_SCAN_SIGNAL.
+- Never say the uploaded clean set can be approved today. Say: "The documents were read and analysed in about 20
+  seconds. The analysis could not conclude, so the officer cannot approve."
