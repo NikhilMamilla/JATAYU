@@ -1,0 +1,75 @@
+/* Colour tokens, UI guide v2 page 20. Components use these names only, never a hex value. */
+:root,
+[data-theme="light"] {
+  color-scheme: light;
+  --page: #f3efe6;
+  --card: #fbf9f4;
+  --sunk: #eae5d9;
+  --field: #ffffff;
+  --text: #151515;
+  --muted: #625d54;
+  --rule: #c9c3b6;
+  --edge: #8c877c;
+  --accent: #e8572a;
+  --atext: #b33c14;
+  --ev: #0b6464;
+  --evbg: #e1eeeb;
+  --pass: #1b6b3a;
+  --passbg: #e3efe4;
+  --warn: #7f5200;
+  --warnbg: #f8eccb;
+  --stop: #a3182b;
+  --stopbg: #f8e3e1;
+  --solid: #a3182b;
+  --onsolid: #f3efe6;
+  --btn: #151515;
+  --onbtn: #f3efe6;
+  --model: #5b3fb5;
+  --modelbg: #e9e4f7;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #151515;
+  --card: #1f1e1b;
+  --sunk: #2a2825;
+  --field: #151515;
+  --text: #f3efe6;
+  --muted: #a9a398;
+  --rule: #3a3733;
+  --edge: #858075;
+  --accent: #e8572a;
+  --atext: #f08a63;
+  --ev: #6fc7c0;
+  --evbg: #14302f;
+  --pass: #7cc794;
+  --passbg: #17301f;
+  --warn: #e5b45a;
+  --warnbg: #352811;
+  --stop: #ff9188;
+  --stopbg: #3d191b;
+  --solid: #c2283d;
+  --onsolid: #f3efe6;
+  --btn: #f3efe6;
+  --onbtn: #151515;
+  --model: #b3a1f5;
+  --modelbg: #261f40;
+}
+
+/* Type, space and lines from pages 6 to 8. */
+:root {
+  --font-sans: "IBM Plex Sans", system-ui, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-serif: "Source Serif 4", Georgia, serif;
+  --font-display: "Bricolage Grotesque", "IBM Plex Sans", system-ui, sans-serif;
+  --font-mark: "Tiro Devanagari Sanskrit", serif;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 16px;
+  --space-4: 24px;
+  --space-5: 32px;
+  --space-6: 40px;
+  --radius: 2px;
+  --content: 1240px;
+  --header: 64px;
+}
