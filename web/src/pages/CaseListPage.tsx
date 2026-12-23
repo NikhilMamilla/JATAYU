@@ -6,11 +6,34 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInrOrDash } from "../lib/formatInr";
+import { Message } from "../ui";
 
 type State = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: CaseListResponse };
 
+/** What the screen needs from the API client (a test passes a fake). */
+export interface CaseListClient {
+  listCases(): Promise<CaseListResponse>;
+}
+
+/** "21 Dec 2026, 2:19 pm" (guide page 7): the day, the month in words, a 12-hour clock. */
+export function formatWhen(iso: string, timeZone?: string): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone,
+  });
+}
+
 export function CaseListPage() {
   const { client } = useAuth();
+  return <CaseListView client={client} />;
+}
+
+export function CaseListView({ client }: { client: CaseListClient }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
@@ -26,53 +49,62 @@ export function CaseListPage() {
 
   return (
     <section aria-labelledby="cases-title">
-      <h1 id="cases-title">Cases</h1>
+      <div className="page-head">
+        <h1 id="cases-title">Cases</h1>
+      </div>
       <div aria-live="polite">
         {state.kind === "loading" && <p>Loading cases…</p>}
         {state.kind === "error" && <ErrorNotice error={state.error} />}
-        {state.kind === "ready" && state.data.items.length === 0 && <p>No cases yet.</p>}
+        {state.kind === "ready" && state.data.items.length === 0 && <Message tone="note">No cases yet.</Message>}
       </div>
       {state.kind === "ready" && state.data.items.length > 0 && (
-        <table>
-          <caption className="muted">
+        <div className="case-table">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Business</th>
+                <th scope="col">Case</th>
+                <th scope="col" className="num">
+                  Asked for
+                </th>
+                <th scope="col">Status</th>
+                <th scope="col" className="num">
+                  Updated
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {state.data.items.map((item) => (
+                <CaseRow key={item.case_id} item={item} />
+              ))}
+            </tbody>
+          </table>
+          <p className="table-foot muted">
             {state.data.total} case{state.data.total === 1 ? "" : "s"}
             {state.data.synthetic ? " · synthetic data" : ""}
-          </caption>
-          <thead>
-            <tr>
-              <th scope="col">Case</th>
-              <th scope="col">Applicant (synthetic)</th>
-              <th scope="col">Status</th>
-              <th scope="col" className="num">
-                Requested
-              </th>
-              <th scope="col">Updated</th>
-            </tr>
-          </thead>
-          <tbody>
-            {state.data.items.map((item) => (
-              <CaseRow key={item.case_id} item={item} />
-            ))}
-          </tbody>
-        </table>
+          </p>
+        </div>
       )}
     </section>
   );
 }
 
-/** One case row. The applicant name is untrusted text (CaseRecord.applicant_name): rendered as plain text only. */
+/** One case row. The business name is untrusted text (CaseRecord.applicant_name): rendered as plain text only. The
+ * case id is a link whose whole text is the id (the browser checks find it that way). */
 export function CaseRow({ item }: { item: CaseSummary }) {
   return (
     <tr>
+      <td className="business">{item.applicant_label ?? "—"}</td>
       <td>
-        <Link to={`/cases/${encodeURIComponent(item.case_id)}`}>{item.case_id}</Link>
+        <Link className="mono" to={`/cases/${encodeURIComponent(item.case_id)}`}>
+          {item.case_id}
+        </Link>
       </td>
-      <td>{item.applicant_label ?? "—"}</td>
+      <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
       <td>
         <StatusChip status={item.status} />
       </td>
-      <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
-      <td>{new Date(item.updated_at).toLocaleString("en-IN")}</td>
+      <td className="num when">{formatWhen(item.updated_at)}</td>
     </tr>
   );
 }
