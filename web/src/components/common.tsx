@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { CaseStatus } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError, friendlyMessage } from "../errors";
+import { Icon, type IconName } from "../ui";
 
 export function SyntheticBanner() {
   return (
@@ -21,7 +22,7 @@ export const SEEDED_DOCUMENTS_NOTE =
  * when the worker reads documents that were uploaded through the screen. */
 export function SeededDocumentsNote() {
   return (
-    <div className="stub" role="note">
+    <div className="slimnote" role="note">
       {SEEDED_DOCUMENTS_NOTE}
     </div>
   );
@@ -41,9 +42,29 @@ const STATUS_LABELS: Record<CaseStatus, string> = {
   REJECTED: "Rejected",
 };
 
-/** Status shown as words; the colour is extra, never the only signal. */
+/** Icons from UI guide v2 page 11. The tone comes from the .chip-<status> rule in styles.css. */
+const STATUS_ICONS: Record<CaseStatus, IconName> = {
+  DRAFT: "circle",
+  UPLOADED: "file-text",
+  QUEUED: "clock",
+  RUNNING: "loader-circle",
+  INTERRUPTED: "triangle-alert",
+  NEEDS_DOCS: "triangle-alert",
+  AGENT_FAILED: "x",
+  AWAITING_APPROVAL: "circle",
+  SENT_BACK: "undo-2",
+  APPROVED: "check",
+  REJECTED: "x",
+};
+
+/** Status shown as words; the icon and colour are extra, never the only signal. */
 export function StatusChip({ status }: { status: CaseStatus }) {
-  return <span className={`chip chip-${status.toLowerCase()}`}>{STATUS_LABELS[status]}</span>;
+  return (
+    <span className={`chip chip-${status.toLowerCase()}`}>
+      <Icon name={STATUS_ICONS[status]} size={14} />
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 export function ErrorNotice({ error }: { error: ApiError }) {

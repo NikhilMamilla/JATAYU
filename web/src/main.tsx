@@ -4,7 +4,16 @@ import { BrowserRouter } from "react-router-dom";
 
 import { App } from "./App";
 import { AuthProvider } from "./auth/AuthContext";
+import "./styles/tokens.css";
+import "./styles/fonts.css";
 import "./styles.css";
+// One file per owner, each person writes only in their own: case-tabs Saket, summary Sathwik, pages Hansika.
+import "./styles/case-tabs.css";
+import "./styles/summary.css";
+import "./styles/pages.css";
+import { readTheme, showTheme } from "./ui";
+
+showTheme(readTheme());
 
 const root = document.getElementById("root");
 if (!root) throw new Error("#root element missing in index.html");

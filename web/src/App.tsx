@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
@@ -8,27 +8,42 @@ import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
 import { LoginPage } from "./pages/LoginPage";
 import { UploadPage } from "./pages/UploadPage";
+import { ThemeSwitch } from "./ui";
 
+/** Header (UI guide v2 page 13): logo, nav, theme switch, user, sign out. */
 function Header() {
   const { session, logout } = useAuth();
   return (
     <header className="header">
-      <span className="brand">Saakshya · credit officer desk</span>
-      {session && (
-        <span>
-          <Link to="/cases">Cases</Link>
-          {session.user.role !== "analyst" && (
+      <div className="header-inner">
+        <Link to="/cases" className="brand" aria-label="Saakshya, credit officer desk">
+          <span className="brand-name">
+            Saakshya<span className="brand-dot">.</span>
+          </span>
+          <span className="brand-mark" lang="sa">
+            साक्ष्य
+          </span>
+        </Link>
+        {session && (
+          <nav className="nav" aria-label="Main">
+            <NavLink to="/cases">Cases</NavLink>
+            {session.user.role !== "analyst" && <NavLink to="/audit">Audit trail</NavLink>}
+          </nav>
+        )}
+        <div className="header-end">
+          <ThemeSwitch />
+          {session && (
             <>
-              {" · "}
-              <Link to="/audit">Audit trail</Link>
+              <span className="user">
+                {session.user.username} ({session.user.role})
+              </span>
+              <button type="button" className="linklike" onClick={() => void logout()}>
+                Sign out
+              </button>
             </>
-          )}{" "}
-          · {session.user.username} ({session.user.role}){" "}
-          <button type="button" onClick={() => void logout()}>
-            Sign out
-          </button>
-        </span>
-      )}
+          )}
+        </div>
+      </div>
     </header>
   );
 }
@@ -39,9 +54,9 @@ export function App() {
     <>
       <SyntheticBanner />
       <Header />
+      {/* Every signed-in screen shows a case or its id; the sign-in page shows none. One slim line under the header. */}
+      {session && <SeededDocumentsNote />}
       <main className="main">
-        {/* Every signed-in screen shows a case or its id; the sign-in page shows none. */}
-        {session && <SeededDocumentsNote />}
         <Routes>
           <Route path="/login" element={<LoginPage />} />
           <Route
