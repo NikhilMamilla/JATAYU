@@ -49,18 +49,20 @@ For K1 to K14, after recovery (sweeper, then a second worker):
 | Id | Assertion |
 |---|---|
 | A1 | The store equals a clean, uninterrupted run of the same case. Metrics, findings, policy results, objections, the proposal and the claims are compared by id and by payload, not only by id. |
-| A2 | No duplicate rows. The number of `RECORD_REPLACED` and of `POLICY_RESULTS_REPLACED` events after the replay equals that scenario's clean-run baseline and never exceeds it: A 0, B 1, B-single 0, C 0 (decision 70; B's one is Fraud's re-check loop rewriting its `GST_BANK_MISMATCH` finding on the second pass). A replaced record keeps the same evidence ids as in the clean run. A kill never adds a replacement. |
-| A3 | `verify_chain` returns `None` (the audit chain is intact). The sequence of audit actions equals the clean run's plus one `JOB_REQUEUED` per requeue. That is my expectation; any other difference (for example a second `RUN_STARTED` or `CASE_STATUS_CHANGED`) is reported as a finding, not written into the test as accepted. |
+| A2 | No duplicate rows. The number of `RECORD_REPLACED` and of `POLICY_RESULTS_REPLACED` events after the replay equals that scenario's clean-run baseline and never exceeds it: A 0, B 1, B-single 0, C 0 (decision 70; B's one is Fraud's re-check loop rewriting its `GST_BANK_MISMATCH` finding on the second pass). A replaced record keeps the same evidence ids as in the clean run. A kill never adds a replacement. Policy replay (hardening 43, #363): Pass 1 and pass 2 judge disjoint rules, so a clean run logs none. A replace is logged only when the same rule of the same run is written again with a row that differs in outcome, value or evidence ids. An identical rewrite logs nothing. (#363 compares the whole stored row, so a difference in any other field of the row, such as the threshold, reason code, clause or stage, is logged too.) Tested after the kills at K6 to K8 (scenario A), K9 and the K12 CAM Writer kill (all four scenarios). |
+| A3 | `verify_chain` returns `None` (the audit chain is intact). The sequence of audit actions equals the clean run's plus one `JOB_REQUEUED` per requeue. That is my expectation; any other difference (for example a second `RUN_STARTED` or `CASE_STATUS_CHANGED`) is reported as a finding, not written into the test as accepted. Since hardening 42 (#357), `begin_run` audits `CASE_STATUS_CHANGED` only when the status changes: a requeued job finds the case already `RUNNING`, so a recovered run has no second `CASE_STATUS_CHANGED`, and the sequence is the clean one plus exactly one `JOB_REQUEUED`. The full sequence is asserted after K1 to K4, K11 (Cash-Flow and Fraud writes), K12 (Cash-Flow, Policy and CAM Writer transactions) and K14 on scenario A, and after K13 on all four scenarios. |
 | A4 | The case ends at `AWAITING_APPROVAL` (the gate). It never reaches an officer decision state by itself, and never while a job is still `RUNNING`. |
 | A5 | The job ends `SUCCEEDED` exactly once, with `attempt` = kills + 1. No job is completed by a worker that lost ownership (K14: the first worker returns `False` and leaves the job alone). |
 | A6 | Nothing from the documents (narration, amounts) appears on the killed process's stderr or in any log. |
+
+For K13 (after the gate, before the job is marked `SUCCEEDED`): the run is already complete, so the second worker does not run the graph again. A `SUCCEEDED` job after K13 carries `last_error_code` `SUPERSEDED`. The audit sequence is the clean one plus one `JOB_REQUEUED`.
 
 For K15 (every attempt killed): after `max_attempts`, the job is `ABANDONED` with one `JOB_ABANDONED` event, the chain verifies, and the case is not approvable. It also asserts the case status, which Nikhil set in decision 69 (#286):
 - the run is `FAILED` and the case is `INTERRUPTED`;
 - `RUN_FAILED` comes after `JOB_ABANDONED`;
 - the case is not approvable (E-DEC-001), and a new run can start from `INTERRUPTED`.
 
-For K16 (lock): the write fails as a store error reported by the agent, not raised past it. The job is retried by the sweeper or fails closed. There must be no partial row.
+For K16 (lock): the write fails as a store error reported by the agent, not raised past it. A lock fails the run closed: `RUN_FAILED` is written, the case is `AGENT_FAILED` and not approvable, and the job ends `SUCCEEDED` on its first attempt, so the sweeper does not pick it up again. There is no retry (hardening row 45, PLANNED), and an officer starts a new run. There must be no partial row: the table holds exactly the rows of the writes before the locked one.
 
 ## 4. Matrix and cost (PROPOSED)
 

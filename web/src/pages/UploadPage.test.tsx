@@ -37,6 +37,13 @@ function renderPage(uploadClient?: UploadClient) {
 }
 
 async function chooseAndUpload(file: File) {
+  if (screen.queryByLabelText("Whose account")) {
+    // the default document is a bank statement, which needs the officer's four values (R-HK-13)
+    await userEvent.selectOptions(screen.getByLabelText("Whose account"), "APPLICANT");
+    await userEvent.selectOptions(screen.getByLabelText("Account type"), "CURRENT");
+    await userEvent.type(screen.getByLabelText("Account holder"), "Acme Traders");
+    await userEvent.type(screen.getByLabelText("Bank IFSC"), "HDFC0001234");
+  }
   await userEvent.upload(screen.getByLabelText("PDF file"), file);
   await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 }

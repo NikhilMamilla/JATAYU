@@ -111,13 +111,13 @@ describe("T-UI-60: which client the screen uses", () => {
     expect(screen.getByRole("note").textContent).toBe(API_NOTE);
     expect(screen.queryByText(STUB_NOTE)).toBeNull();
     expect(API_NOTE).toMatch(/stored/);
-    expect(API_NOTE).toMatch(/analysis cannot read uploaded (documents|files) yet/);
+    expect(API_NOTE).toMatch(/Other documents are stored but not read yet/);
   });
 
   it("the seeded note no longer says that the upload service is not connected", () => {
     expect(SEEDED_DOCUMENTS_NOTE).toMatch(/seeded synthetic test data, not uploaded files/);
     expect(SEEDED_DOCUMENTS_NOTE).not.toMatch(/not connected/);
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/analysis cannot read uploaded (documents|files) yet/);
+    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/What the analysis reads from uploaded files is stated on the upload screen/);
   });
 });
 

@@ -7,6 +7,7 @@ import hashlib
 import pytest
 from synthetic.renderers import bank_statement as bs
 from synthetic.renderers.bank_statement import Variant, render_bank_statement
+from synthetic.renderers.gst_return import render_gst_return
 from synthetic.scenarios.circular import build_scenario_b
 from synthetic.scenarios.clean import build_scenario_a
 from tests.ingestion.conftest import make_pdf, synthetic_key
@@ -100,7 +101,7 @@ def test_svc_01_a_statement_is_parsed_written_and_checkpointed_last() -> None:
     assert (profile.parse_status, profile.error_code, profile.classified_by) == (
         "PARSED",
         None,
-        "OFFICER",
+        "RULE",  # classified from the visible text, not taken from the officer's slot
     )
     assert report.quality == () and report.signals == ()
     assert rig.store.calls == [
@@ -162,13 +163,17 @@ def test_svc_03_a_worker_killed_between_the_rows_and_the_checkpoint_recovers_wit
 
 
 def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
-    gst = ("DOC-B-GST", b"%PDF-1.4 anything", DocType.GST_RETURN_3B)
+    gst_pdf = render_gst_return(build_scenario_a(1)[0].gst_returns[0]).pdf
+    gst = ("DOC-B-GST", gst_pdf, DocType.GST_RETURN_3B)
     rig = Rig([bank("DOC-C-BAD", b"this is not a pdf"), gst, bank("DOC-A-001", statement_pdf())])
     report = rig.run()
     status = {p.doc_id: (p.parse_status, p.error_code) for p in report.documents}
     assert status == {
         "DOC-A-001": ("PARSED", None),
-        "DOC-B-GST": ("FAILED", "E-ING-004"),  # no GST parser yet: said plainly, never invented
+        "DOC-B-GST": (
+            "FAILED",
+            "E-ING-004",
+        ),  # classified as GST-3B, but no GST parser is wired yet: said plainly, never invented
         "DOC-C-BAD": ("REJECTED", "E-UPL-002"),
     }
     assert [p.doc_id for p in report.documents] == sorted(status)  # deterministic order
