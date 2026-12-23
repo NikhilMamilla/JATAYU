@@ -1,4 +1,4 @@
-// T-UI-160..162: the Rules tab (UI guide v2, pages 12, 17, 19): every rule, failed first, then not checked, then
+// T-UI-160..162, 172, 174: the Rules tab (UI guide v2, pages 12, 17, 19): every rule, failed first, then not checked, then
 // passed; plain words with the rule id small beside them, type, value and limit in words, a result chip, sources.
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -75,5 +75,27 @@ describe("RulesTab", () => {
     unmount();
     show([]);
     expect(screen.getByText("None.")).toBeTruthy();
+  });
+});
+
+describe("RulesTab polish", () => {
+  it("T-UI-172: the 'N of M passed' line has its own class, never the tab number's .tab-count", () => {
+    const { container } = show(RULES);
+    expect(container.querySelector(".tab-count")).toBeNull();
+    expect(container.querySelector("p.rules-count")?.textContent).toBe("2 of 5 passed");
+  });
+
+  it("T-UI-174: words in the value and limit columns use the normal font, numbers keep mono", () => {
+    const sector = rule("POL-SEC-001", "PASS", "HARD", "TRADING", "NOT_IN [ARMS, CRYPTO, GAMBLING, SPECULATIVE_TRADING]");
+    const { container } = show([sector, rule("POL-TEN-001", "PASS", "HARD", "36", "LTE 60")]);
+    const [sec, ten] = rows(container);
+    const limitOf = (tr?: HTMLTableRowElement) => tr?.querySelector("td.rule-limit") as HTMLElement;
+    const valueOf = (tr?: HTMLTableRowElement) => tr?.querySelector("td.rule-value") as HTMLElement;
+    expect(limitOf(sec).textContent).toBe("Not arms, crypto, gambling or speculative trading");
+    expect(limitOf(sec).classList.contains("rule-text")).toBe(true);
+    expect(limitOf(sec).classList.contains("num")).toBe(false);
+    expect(valueOf(sec).classList.contains("rule-text")).toBe(true);
+    expect(limitOf(ten).classList.contains("num")).toBe(true);
+    expect(valueOf(ten).classList.contains("num")).toBe(true);
   });
 });
