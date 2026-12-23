@@ -1,9 +1,10 @@
-// T-UI-90..100: the money circle (UI guide v2, page 15). Props match FindingView.money_circle, plus the finding's
-// sentence, which is shown instead of the drawing when the circle cannot be drawn.
+// T-UI-90..101: the money circle (UI guide v2, page 15). Props match FindingView.money_circle (MoneyCircleView), plus
+// the finding's sentence, which is shown instead of the drawing when the circle cannot be drawn. amount_paise is the
+// money that went round in all trips together, not one leg's amount; elapsed_days is one trip, first hop to last.
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { MoneyCircle, type MoneyCircleParty, circleBoxes, daysText, rupeesText } from "./MoneyCircle";
+import { MoneyCircle, type MoneyCircleParty, backText, circleBoxes, daysText, rupeesText } from "./MoneyCircle";
 
 const SENTENCE = "The check CIRCULAR_TRADING raised a flag covering 6 transactions, listed in the evidence.";
 
@@ -11,8 +12,10 @@ function parties(labels: string[], applicantAt = 0): MoneyCircleParty[] {
   return labels.map((label, i) => ({ label, is_applicant: i === applicantAt }));
 }
 
-function draw(list: MoneyCircleParty[], amount_paise: number | string = 5_000_000, elapsed_days = 40) {
-  return render(<MoneyCircle parties={list} amount_paise={amount_paise} elapsed_days={elapsed_days} sentence={SENTENCE} />);
+function draw(list: MoneyCircleParty[], amount_paise: number | string = 5_000_000, elapsed_days = 40, trips: number | null = 1) {
+  return render(
+    <MoneyCircle parties={list} amount_paise={amount_paise} elapsed_days={elapsed_days} trips={trips} sentence={SENTENCE} />,
+  );
 }
 
 function boxTexts(container: HTMLElement, cls: string): string[] {
@@ -26,11 +29,11 @@ describe("MoneyCircle", () => {
     expect(boxTexts(container, "money-circle__label")).toEqual(["account A", "account B", "account C"]);
   });
 
-  it("T-UI-91: the amount on each step and the way back with the days in all", () => {
+  it("T-UI-91: the total is said once, on the way back, never as the amount of one step", () => {
     const { container } = draw(parties(["account A", "account B", "account C"]));
-    expect(boxTexts(container, "money-circle__amount")).toEqual(["₹50,000", "₹50,000"]);
+    expect(container.querySelectorAll(".money-circle__amount")).toHaveLength(0);
     expect(boxTexts(container, "money-circle__back")).toEqual([
-      "₹50,000 back to the applicant, 40 days in all",
+      "₹50,000 went round once and came back to the applicant in 40 days",
     ]);
     expect(container.querySelectorAll(".money-circle__flow")).toHaveLength(3); // two steps and the way back
   });
@@ -41,7 +44,7 @@ describe("MoneyCircle", () => {
       screen.getByRole("img", {
         name:
           "Money went from the applicant (account A) to Party B (account B), then to Party C (account C), " +
-          "and came back to the applicant: ₹50,000 at each step, 40 days in all.",
+          "and came back to the applicant. ₹50,000 went round once and came back to the applicant in 40 days.",
       }),
     ).toBeTruthy();
   });
@@ -58,7 +61,7 @@ describe("MoneyCircle", () => {
     const names = boxTexts(container, "money-circle__name");
     expect(names).toEqual(["The applicant", ...["Party B", "Party C", "Party D", "Party E"].slice(0, n - 1)]);
     expect(container.querySelectorAll(".money-circle__box")).toHaveLength(n);
-    expect(container.querySelectorAll(".money-circle__amount")).toHaveLength(n - 1);
+    expect(container.querySelectorAll(".money-circle__flow")).toHaveLength(n);
     expect(screen.queryByText(SENTENCE)).toBeNull();
   });
 
@@ -96,20 +99,27 @@ describe("MoneyCircle", () => {
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain(`Party B (${long})`);
   });
 
-  it("T-UI-100: an amount too wide for the gap between boxes sits above the boxes, never over them", () => {
-    const top = (c: HTMLElement, sel: string) => Number(c.querySelector(sel)?.getAttribute("y"));
-    const wide = draw(parties(["a", "b", "c", "d", "e"]), 123_456_789);
-    expect(top(wide.container, ".money-circle__amount")).toBeLessThan(top(wide.container, ".money-circle__box"));
-    wide.unmount();
-    const narrow = draw(parties(["a", "b", "c"]), 5_000_000);
-    expect(top(narrow.container, ".money-circle__amount")).toBeGreaterThan(top(narrow.container, ".money-circle__box"));
+  it("T-UI-100: several trips: the total is for all of them, and the days are for one trip", () => {
+    const { container } = draw(parties(["a", "b", "c"]), 15_000_000, 40, 3);
+    expect(boxTexts(container, "money-circle__back")).toEqual(["₹1,50,000 went round in 3 trips; one trip took 40 days"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("₹1,50,000 went round in 3 trips; one trip took 40 days.");
+  });
+
+  it("T-UI-101: trips not known: the total is still called the total, never one step's amount", () => {
+    expect(backText("₹50,000", 40, null)).toBe("₹50,000 went round in all; one trip took 40 days");
+    expect(backText("₹50,000", 40, undefined)).toBe("₹50,000 went round in all; one trip took 40 days");
+    expect(backText("₹50,000", 1, 1)).toBe("₹50,000 went round once and came back to the applicant in 1 day");
+    const { container } = draw(parties(["a", "b", "c", "d", "e"]), 123_456_789, 40, null);
+    expect(boxTexts(container, "money-circle__back")).toEqual(["₹12,34,567.89 went round in all; one trip took 40 days"]);
   });
 
   it("T-UI-99: one day reads as a day; amounts may come as integer-paise strings", () => {
     expect(daysText(1)).toBe("1 day");
     expect(daysText(40)).toBe("40 days");
     const { container } = draw(parties(["a", "b"]), "123456789", 1);
-    expect(boxTexts(container, "money-circle__back")).toEqual(["₹12,34,567.89 back to the applicant, 1 day in all"]);
+    expect(boxTexts(container, "money-circle__back")).toEqual([
+      "₹12,34,567.89 went round once and came back to the applicant in 1 day",
+    ]);
     expect(circleBoxes(parties(["a", "b", "c", "d", "e", "f"]))).toBeNull();
     expect(rupeesText(200_000_000)).toBe("₹20,00,000"); // whole rupees as on pages 15 and 16
     expect(rupeesText("200000050")).toBe("₹20,00,000.50"); // paise are never hidden

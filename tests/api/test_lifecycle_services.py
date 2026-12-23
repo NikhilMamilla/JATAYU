@@ -35,17 +35,29 @@ from saakshya.contracts.enums import (
     BlockerClass,
     CaseStatus,
     DocType,
+    FactBasis,
     ObjectionStatus,
     Severity,
 )
+from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.objections import Objection
+from saakshya.contracts.parsed import BankStatement
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
+from saakshya.contracts.transactions import Transaction
 from saakshya.store import db, lifecycle
 from saakshya.store.decisions import RoleNotAllowedError
-from saakshya.store.repos import audit_log, cam_versions, cases, policy_results, proposals
+from saakshya.store.repos import (
+    audit_log,
+    bank_statements,
+    cam_versions,
+    cases,
+    findings,
+    policy_results,
+    proposals,
+)
 from saakshya.store.repos import objections as objections_repo
 
 pytestmark = pytest.mark.unit
@@ -436,6 +448,97 @@ def test_t_api_93_review_packet_comes_from_the_store(h: StoreHarness) -> None:
         "open_critical": 1,
         "reasons": ["CIRCULAR_TRADING"],
     }
+
+
+def _store_cycle(h: StoreHarness, case_id: str, *, applicant_holder: str | None) -> None:
+    """A CIRCULAR_TRADING finding of the current run, plus one bank statement whose holder role is APPLICANT."""
+    record = cases.get_case(h.conn, case_id)
+    assert record is not None and record.current_run_no is not None
+    run_no = record.current_run_no
+    at = h.clock.now()
+    with db.transaction(h.conn):
+        if applicant_holder is not None:
+            account = "e" * 64
+            bank_statements.insert_bank_statement(
+                h.conn,
+                case_id,
+                run_no,
+                BankStatement(
+                    statement_id="STMT-ABC123-01",
+                    doc_ev_id=make_ev_id(_SHA, "P", 1, 0),
+                    account_holder_key=applicant_holder,
+                    account_no_hash=account,
+                    holder_role="APPLICANT",
+                    account_type="CURRENT",
+                    period_start="2026-04-01",
+                    period_end="2026-04-30",
+                    transactions=(
+                        Transaction(
+                            ev_id=_EV,
+                            statement_id="STMT-ABC123-01",
+                            account_holder_key=applicant_holder,
+                            account_no_hash=account,
+                            seq=1,
+                            txn_date="2026-04-05",
+                            direction="CR",
+                            amount_paise=50_00,
+                            narration="SYNTHETIC deposit",
+                        ),
+                    ),
+                ),
+                at=at,
+            )
+        findings.insert_finding(
+            h.conn,
+            case_id,
+            Finding(
+                finding_id=f"FINDING-{case_id}-MC",
+                code="CIRCULAR_TRADING",
+                severity=Severity.CRITICAL,
+                basis=FactBasis.RISK_INDICATOR,
+                agent=AgentName.FRAUD,
+                run_no=run_no,
+                summary="Money went round 3 parties and back within 40 days (2 trip(s)).",
+                params={
+                    "cycle_len": 3,
+                    "cycle_party_keys": "MERUVA TEXTILES>TALARI TRADERS>SONVARA FOODS",
+                    "cycle_total_paise": 300_000_00,
+                    "amount_spread_bp": 120,
+                    "elapsed_days": 40,
+                    "match_level": "EXACT",
+                },
+                ev_ids=(_EV,),
+            ),
+            at=at,
+        )
+
+
+@pytest.mark.parametrize(
+    ("holder", "expected"),
+    [
+        (
+            "TALARI TRADERS",
+            [("TALARI TRADERS", True), ("SONVARA FOODS", False), ("MERUVA TEXTILES", False)],
+        ),
+        (None, [("MERUVA TEXTILES", False), ("TALARI TRADERS", False), ("SONVARA FOODS", False)]),
+        (
+            "NOT IN THE CYCLE",
+            [("MERUVA TEXTILES", False), ("TALARI TRADERS", False), ("SONVARA FOODS", False)],
+        ),
+    ],
+)
+def test_t_api_114_money_circle_comes_from_the_store_and_the_applicant_is_proved(
+    h: StoreHarness, holder: str | None, expected: list[tuple[str, bool]]
+) -> None:
+    case_id = h.create_case()
+    h.start_run(case_id)
+    _simulate_worker(h, case_id)
+    _store_cycle(h, case_id, applicant_holder=holder)
+    packet = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1")).json()
+    (finding,) = [f for f in packet["findings"] if f["code"] == "CIRCULAR_TRADING"]
+    circle = finding["money_circle"]
+    assert [(p["label"], p["is_applicant"]) for p in circle["parties"]] == expected
+    assert (circle["amount_paise"], circle["elapsed_days"], circle["trips"]) == (300_000_00, 40, 2)
 
 
 # ---------------------------------------------------------------- decisions through finalize_decision

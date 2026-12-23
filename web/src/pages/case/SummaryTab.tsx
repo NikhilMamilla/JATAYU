@@ -6,11 +6,11 @@ import type { FindingView, PolicyResultView, ReviewPacket } from "../../api/type
 import { ruleWords } from "../../lib/words";
 import { Box, Chip, type ChipTone, type IconName, KeyBox, SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
-import { MoneyCircle, type MoneyCircleData, rupeesText } from "./MoneyCircle";
+import { MoneyCircle, rupeesText } from "./MoneyCircle";
 import type { CaseTabProps } from "./types";
 
-/** FindingView.money_circle is being added to the API; until the schema has it, it is read as optional here. */
-type Finding = FindingView & { money_circle?: MoneyCircleData | null };
+/** A finding as the API sends it; a CIRCULAR_TRADING one may carry money_circle (MoneyCircleView). */
+type Finding = FindingView;
 
 const SEVERITY_ORDER = ["CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"];
 

@@ -739,6 +739,8 @@ export interface components {
             ev_ids: string[];
             /** Finding Id */
             finding_id: string;
+            /** @description Only for CIRCULAR_TRADING, and null when its params are missing or malformed */
+            money_circle?: components["schemas"]["MoneyCircleView"] | null;
             severity: components["schemas"]["Severity"];
             /** Text */
             text: string;
@@ -806,6 +808,44 @@ export interface components {
              * @description integer or Decimal as a string; null when INCONCLUSIVE
              */
             value_text: string | null;
+        };
+        /**
+         * MoneyCirclePartyView
+         * @description One party on the circle. `label` is the party key read from documents: untrusted text, shown as plain text.
+         */
+        MoneyCirclePartyView: {
+            /**
+             * Is Applicant
+             * @description True only when the stored bank statements prove this party is the APPLICANT account holder
+             */
+            is_applicant: boolean;
+            /** Label */
+            label: string;
+        };
+        /**
+         * MoneyCircleView
+         * @description What the screen draws for a CIRCULAR_TRADING finding, built only from the finding's own params. The parties
+         *     are in cycle order; when the applicant is one of them the list starts with it (the order is rotated, not
+         *     changed).
+         */
+        MoneyCircleView: {
+            /**
+             * Amount Paise
+             * @description The money that went round the cycle in all trips together: the first hop's amount summed over every trip (`cycle_total_paise`). It is not the amount of one leg.
+             */
+            amount_paise: number;
+            /**
+             * Elapsed Days
+             * @description First hop to last hop of the chosen trip
+             */
+            elapsed_days: number;
+            /** Parties */
+            parties: components["schemas"]["MoneyCirclePartyView"][];
+            /**
+             * Trips
+             * @description Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when that sentence does not say it
+             */
+            trips?: number | null;
         };
         /**
          * ObjectionStatus

@@ -25,7 +25,7 @@ const detail = {
   status_history: [{ status: "AWAITING_APPROVAL", at: "2026-12-21T05:00:00Z" }],
 } as unknown as CaseDetail;
 
-type Circle = { parties: { label: string; is_applicant: boolean }[]; amount_paise: number; elapsed_days: number };
+type Circle = NonNullable<FindingView["money_circle"]>;
 
 function finding(over: Partial<FindingView> & { money_circle?: Circle | null } = {}): FindingView {
   return {
@@ -47,6 +47,7 @@ const CIRCLE: Circle = {
   ],
   amount_paise: 5_000_000,
   elapsed_days: 40,
+  trips: 1,
 };
 
 function rule(rule_id: string, outcome: PolicyResultView["outcome"], rule_kind: "HARD" | "SOFT" = "HARD"): PolicyResultView {
@@ -117,6 +118,7 @@ describe("SummaryTab", () => {
     expect(within(key).getByText("Circular trading · Critical")).toBeTruthy();
     expect(within(key).getByRole("heading", { name: "Money went round 3 parties and came back" })).toBeTruthy();
     expect(within(key).getByRole("img", { name: /^Money went from the applicant \(account A\)/ })).toBeTruthy();
+    expect(within(key).getByText("₹50,000 went round once and came back to the applicant in 40 days")).toBeTruthy();
     await userEvent.click(within(key).getByRole("button", { name: "6 transactions" }));
     expect(onEvidence).toHaveBeenCalledWith(CYCLE_EVS);
   });

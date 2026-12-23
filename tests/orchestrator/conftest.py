@@ -51,6 +51,7 @@ def seed_case_from_bundle(
     *,
     case_id: CaseId | None = None,
     run_no: int = 1,
+    applicant_name: str | None = None,
 ) -> CaseId:
     """Load a synthetic `CaseBundle`'s documents/evidence/bank-statements/parsed-docs into the
     real store, under `case_id` (default: the bundle's own). This is test-only ingestion
@@ -64,14 +65,17 @@ def seed_case_from_bundle(
     literally same `doc_id` would collide via `INSERT OR IGNORE` — not a realistic scenario
     (real uploads mint a fresh `doc_id` per upload event even for identical file content), and
     out of scope to fix in the store here. `sha256` (so `ev_id`) is left untouched, which is
-    what "the same file" actually means."""
+    what "the same file" actually means.
+
+    `applicant_name` is the name shown on the case (the demo seed gives each case a business name); the default is
+    `Synthetic <scenario id>` as before. It changes the case record only, nothing the agents read."""
     target_case_id: CaseId = case_id or bundle.case_id
     remap_doc_ids = case_id is not None and case_id != bundle.case_id
     with db.transaction(conn):
         cases.insert_case(
             conn,
             case_id=target_case_id,
-            applicant_name=f"Synthetic {bundle.scenario_id}",
+            applicant_name=applicant_name or f"Synthetic {bundle.scenario_id}",
             created_by="synthetic",
             synthetic=True,
             at=clock.now(),
