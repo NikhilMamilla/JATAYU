@@ -5,7 +5,14 @@ import { describe, expect, it } from "vitest";
 import type { CaseDetail, ReviewPacket } from "../../api/types";
 import { DecisionPanel } from "../DecisionPanel";
 import type { Decision } from "../useDecision";
-import { bannerWord, coverAfterLoan, DecisionBanner, type MetricView } from "./DecisionBanner";
+import {
+  bannerWord,
+  coverAfterLoan,
+  DecisionBanner,
+  type MetricView,
+  openObjectionWords,
+  twoDecimalsDown,
+} from "./DecisionBanner";
 import { StatusHistory } from "./HistoryTab";
 
 const metric = (code: string, value_text: string | null): MetricView =>
@@ -88,7 +95,7 @@ describe("cover after loan", () => {
     expect(coverAfterLoan([metric("DSCR", "3.3300"), metric("DSCR_PROFORMA", "1.4400")])).toBe("1.44×");
     expect(coverAfterLoan([metric("DSCR", "3.3300")])).toBeNull();
     expect(coverAfterLoan([metric("DSCR_PROFORMA", null)])).toBeNull();
-    expect(coverAfterLoan([metric("DSCR_PROFORMA", "1.3215")])).toBe("1.3215×"); // never rounded
+    expect(coverAfterLoan([metric("DSCR_PROFORMA", "1.3188")])).toBe("1.31×"); // 2 decimals, rounded down
   });
 
   it("renders the key facts with no score; a missing cover is a dash", () => {
@@ -155,5 +162,53 @@ describe("history", () => {
     const items = screen.getAllByRole("listitem");
     expect(items[1]?.className).toBe("timeline-newest");
     expect(items[0]?.className).toBe("");
+  });
+});
+
+describe("banner polish", () => {
+  it("cuts the cover to 2 decimals, rounded down, never up", () => {
+    expect(twoDecimalsDown("1.3188")).toBe("1.31");
+    expect(twoDecimalsDown("1.3199")).toBe("1.31");
+    expect(twoDecimalsDown("1.4")).toBe("1.40");
+    expect(twoDecimalsDown("2")).toBe("2.00");
+    expect(twoDecimalsDown("-1.3112")).toBe("-1.32");
+    expect(twoDecimalsDown("-0.50")).toBe("-0.50");
+    expect(twoDecimalsDown("n/a")).toBe("n/a");
+  });
+
+  it("writes the cover limit in words", () => {
+    const rules = [{ rule_id: "POL-DSCR-001", rule_kind: "HARD", outcome: "PASS", observed_text: "1.3188", threshold_text: "GTE 1.25", ev_ids: [] }];
+    const { container } = render(
+      <DecisionBanner
+        packet={packet({ policy_results: rules } as unknown as Partial<ReviewPacket>)}
+        detail={detail()}
+        onEvidence={() => undefined}
+        decision={decision()}
+        canDecide
+      />,
+    );
+    expect(container.textContent).toContain("1.25 or more");
+    expect(container.textContent).not.toContain("GTE");
+  });
+
+  it("says which objections are open in words, not codes", () => {
+    const o = (blocker_class: string, status = "OPEN") => ({ blocker_class, status }) as unknown as Decision["objections"][number];
+    expect(openObjectionWords([o("HARD"), ...Array.from({ length: 12 }, () => o("OVERRIDABLE"))])).toBe(
+      "1 hard and 12 other objections are open",
+    );
+    expect(openObjectionWords([o("HARD")])).toBe("1 hard objection is open");
+    expect(openObjectionWords([o("OVERRIDABLE"), o("OVERRIDABLE", "CLEARED")])).toBe("1 objection is open");
+    expect(openObjectionWords([o("OVERRIDABLE", "CLEARED")])).toBeNull();
+    const { container } = render(
+      <DecisionBanner
+        packet={packet({ blocking: { blocked: true, open_objections: 2, open_hard: 1, open_critical: 1, reasons: ["CHK_POLICY_HARD", "CHK_MISSING_MONTHS"] } })}
+        detail={detail()}
+        onEvidence={() => undefined}
+        decision={decision({ blocked: true, objections: [o("HARD"), o("OVERRIDABLE")] })}
+        canDecide
+      />,
+    );
+    expect(container.textContent).toContain("1 hard and 1 other objections are open");
+    expect(container.textContent).not.toContain("CHK_");
   });
 });

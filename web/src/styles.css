@@ -139,20 +139,27 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .case-meta { color: var(--muted); }
 
 /* Decision banner (page 15): answer first. Solid red only for Blocked; a green tint, not solid, for Can be approved. */
-.decision-banner { display: grid; grid-template-columns: minmax(260px, 1fr) auto; gap: var(--space-4); align-items: start; padding: var(--space-4); border: 1px solid var(--rule); background: var(--card); margin: var(--space-4) 0 0; }
+.decision-banner { display: grid; grid-template-columns: minmax(260px, 1fr) auto; align-items: stretch; border: 1px solid var(--rule); background: var(--card); margin: var(--space-3) 0 0; }
 .decision-banner .label { margin: 0; }
+/* Only the answer on the left carries the tone; the facts sit on the card colour, with thin lines between them. */
+.banner-answer { padding: var(--space-3) var(--space-4); }
 .banner-word { font: 800 34px/37px var(--font-display); margin: var(--space-1) 0; }
 .banner-line { margin: 0; }
-.banner-detail { margin: var(--space-2) 0 0; font-size: 13px; }
-.decision-banner-solid { background: var(--solid); border-color: var(--solid); color: var(--onsolid); }
-.decision-banner-solid .label { color: var(--onsolid); }
-.decision-banner-pass { background: var(--passbg); border-color: var(--pass); }
+.banner-detail { margin: var(--space-1) 0 0; font-size: 13px; }
+.decision-banner-solid { border-color: var(--solid); }
+.decision-banner-solid .banner-answer { background: var(--solid); color: var(--onsolid); }
+.decision-banner-solid .banner-answer .label { color: var(--onsolid); }
+.decision-banner-pass { border-color: var(--pass); }
+.decision-banner-pass .banner-answer { background: var(--passbg); }
 .decision-banner-pass .banner-word { color: var(--pass); }
-.decision-banner-warn { background: var(--warnbg); border-color: var(--warn); }
+.decision-banner-warn { border-color: var(--warn); }
+.decision-banner-warn .banner-answer { background: var(--warnbg); }
 .decision-banner-warn .banner-word { color: var(--warn); }
-.decision-banner-stop { background: var(--stopbg); border-color: var(--stop); }
+.decision-banner-stop { border-color: var(--stop); }
+.decision-banner-stop .banner-answer { background: var(--stopbg); }
 .decision-banner-stop .banner-word { color: var(--stop); }
-.banner-facts { display: flex; flex-wrap: wrap; gap: var(--space-5); margin: 0; }
+.banner-facts { display: flex; margin: 0; }
+.banner-facts > div { padding: var(--space-3) var(--space-4); border-left: 1px solid var(--rule); }
 .banner-facts dd { margin: 0; }
 .banner-grade { font: 800 34px/37px var(--font-display); }
 .banner-money { font: 500 23px/37px var(--font-mono); font-variant-numeric: tabular-nums; }
@@ -161,6 +168,9 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 /* Decision panel (page 15): stays in view while scrolling; moves under the banner below 1000 px. */
 .decision-panel { position: sticky; top: var(--space-3); }
 .decision-panel h2 { margin-top: 0; }
+/* Buttons full width, one below the other. */
+.decision-panel .actions { flex-direction: column; }
+.decision-panel .actions button { width: 100%; }
 .decision-counts { display: flex; gap: var(--space-2); margin: 0 0 var(--space-3); }
 .binding .facts { margin: 0 0 var(--space-2); }
 .tech { border-top: 1px solid var(--rule); padding-top: var(--space-2); margin-bottom: var(--space-3); }
@@ -179,4 +189,6 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
   .case-layout { grid-template-columns: minmax(0, 1fr); }
   .decision-panel { order: -1; position: static; }
   .decision-banner { grid-template-columns: minmax(0, 1fr); }
+  .banner-facts { flex-wrap: wrap; border-top: 1px solid var(--rule); }
+  .banner-facts > div:first-child { border-left: 0; }
 }

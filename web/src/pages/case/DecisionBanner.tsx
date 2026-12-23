@@ -3,6 +3,7 @@
 import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
 import { formatInr, formatInrOrDash } from "../../lib/formatInr";
+import { ruleValue } from "../../lib/words";
 import type { Decision } from "../useDecision";
 import type { CaseTabProps } from "./types";
 
@@ -56,20 +57,44 @@ export function bannerWord(
   return { word: STATUS_LABELS[status], line: statusLine(status), tone: STATUS_TONES[status] ?? "neutral" };
 }
 
+/**
+ * A decimal string cut to 2 decimals, rounded DOWN, never up: "1.3188" -> "1.31", "1.4" -> "1.40",
+ * "-1.3112" -> "-1.32". Done on the digits, no floating point. Anything else comes back unchanged.
+ */
+export function twoDecimalsDown(text: string): string {
+  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(text.trim());
+  if (!m) return text;
+  const negative = m[1] === "-";
+  const frac = (m[3] ?? "").padEnd(2, "0");
+  let cents = BigInt(m[2] ?? "0") * 100n + BigInt(frac.slice(0, 2));
+  if (negative && /[1-9]/.test(frac.slice(2))) cents += 1n; // down means away from zero for a negative value
+  const sign = negative && cents > 0n ? "-" : "";
+  return `${sign}${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`;
+}
+
 /** Cover after the loan is the metric DSCR_PROFORMA (it includes the new EMI), never DSCR. Missing: null. */
 export function coverAfterLoan(metrics: readonly MetricView[]): string | null {
   const metric = metrics.find((m) => m.code === "DSCR_PROFORMA");
   if (!metric || metric.value_text === null) return null;
-  // Trailing zeros only ("1.4400" -> "1.44"); the value itself is never rounded.
-  const text = metric.value_text.includes(".")
-    ? metric.value_text.replace(/0+$/, "").replace(/\.$/, "")
-    : metric.value_text;
-  return `${text}×`;
+  return `${twoDecimalsDown(metric.value_text)}×`;
 }
 
-/** The limit of the HARD cover rule as the server wrote it, if the packet has that rule. */
+/** The limit of the HARD cover rule in words ("1.25 or more"), if the packet has that rule. */
 export function coverLimit(packet: ReviewPacket): string | null {
-  return packet.policy_results.find((r) => r.rule_id === "POL-DSCR-001")?.threshold_text ?? null;
+  const rule = packet.policy_results.find((r) => r.rule_id === "POL-DSCR-001");
+  return rule ? ruleValue(rule).limit : null;
+}
+
+/** Open objections in words: "1 hard and 12 other objections are open". Counted from the server's objections. */
+export function openObjectionWords(objections: Decision["objections"]): string | null {
+  const open = objections.filter((o) => o.status === "OPEN");
+  const hard = open.filter((o) => o.blocker_class === "HARD").length;
+  const other = open.length - hard;
+  if (open.length === 0) return null;
+  const verb = open.length === 1 ? "is" : "are";
+  if (hard > 0 && other > 0) return `${hard} hard and ${other} other objections ${verb} open`;
+  if (hard > 0) return `${hard} hard objection${hard === 1 ? "" : "s"} ${verb} open`;
+  return `${other} objection${other === 1 ? "" : "s"} ${verb} open`;
 }
 
 function sameAmount(detail: CaseDetail, packet: ReviewPacket): boolean {
@@ -84,7 +109,8 @@ export function DecisionBanner({
   canDecide,
 }: CaseTabProps & { decision: Decision; canDecide: boolean }) {
   const { word, line, tone } = bannerWord(canDecide, decision, detail.status);
-  const { proposal, blocking } = packet;
+  const { proposal } = packet;
+  const openWords = canDecide && decision.blocked ? openObjectionWords(decision.objections) : null;
   const cover = coverAfterLoan(packet.metrics ?? []);
   const limit = coverLimit(packet);
   const same = sameAmount(detail, packet);
@@ -94,12 +120,7 @@ export function DecisionBanner({
         <p className="label">Decision</p>
         <p className="banner-word">{word}</p>
         <p className="banner-line">{line}</p>
-        {canDecide && decision.blocked && blocking.blocked && (
-          <p className="banner-detail">
-            Blocked: {blocking.open_objections} open objection(s) ({blocking.reasons.join(", ")}); {blocking.open_hard}{" "}
-            hard, {blocking.open_critical} critical.
-          </p>
-        )}
+        {openWords && <p className="banner-detail">{openWords}</p>}
       </div>
       <dl className="banner-facts">
         <div>
@@ -125,7 +146,7 @@ export function DecisionBanner({
         <div>
           <dt className="label">Cover after loan</dt>
           <dd className="banner-money">{cover ?? "—"}</dd>
-          {cover !== null && limit !== null && <dd className="banner-sub">limit {limit}</dd>}
+          {cover !== null && limit !== null && <dd className="banner-sub">{limit}</dd>}
         </div>
       </dl>
     </div>
