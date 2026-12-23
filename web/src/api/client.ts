@@ -221,6 +221,14 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
   }
 
+  /**
+   * Creates a draft case (201). The applicant label is sent exactly as given, as the only body field: the server
+   * checks 1 to 120 characters. The requested amount is not part of creation (it comes from the loan application).
+   */
+  createCase(applicantLabel: string, idempotencyKey: string): Promise<CaseDetail> {
+    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel }, idempotencyKey });
+  }
+
   /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */
   startRun(caseId: string, idempotencyKey: string): Promise<RunStarted> {
     return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/runs`, { idempotencyKey });

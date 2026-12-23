@@ -108,6 +108,31 @@ function Click-Tab([string]$label) {
     Write-Log "  tab '$label': $res"
     if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
 }
+# Memo sentences show either one button.evidence per id (old screen) or one "6 sources" chip, .sourcechip, that lists
+# its ids as button.evidence (new screen). Works with both: when no matching button.evidence is visible, click each
+# visible .sourcechip in turn until one is (a chip with one id opens the viewer at once). $want is a JS test on an
+# element's textContent, for example "t => t.includes(':T:')". Returns the evidence id that was opened.
+function Open-Evidence([string]$want, [string]$what) {
+    $vis = "[...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].filter(b => b.getClientRects().length > 0 && ($want)(b.textContent.trim()))"
+    $click = "(() => { const b = $vis[0]; if (!b) return ''; b.click(); return b.textContent.trim(); })()"
+    $ev = Invoke-Js $click
+    if (-not $ev) {
+        $n = [int](Invoke-Js "[...document.querySelectorAll('.sourcechip')].filter(s => s.getClientRects().length > 0).length")
+        for ($i = 0; $i -lt $n -and -not $ev; $i++) {
+            Invoke-Js "(() => { [...document.querySelectorAll('.sourcechip')].filter(s => s.getClientRects().length > 0)[$i].click(); return true; })()" | Out-Null
+            Start-Sleep -Milliseconds 300
+            Write-Log "  click source chip $($i + 1) of $n ($what)" | Out-Host
+            $ev = Invoke-Js $click
+            if (-not $ev) {
+                # a chip with one id opens the viewer directly
+                $ev = Invoke-Js "(() => { const c = document.querySelector('aside[aria-label=""Evidence viewer""] h2 code'); const t = c ? c.textContent.trim() : ''; return t && ($want)(t) ? t : ''; })()"
+            }
+        }
+    }
+    if (-not $ev) { throw "no evidence chip for: $what" }
+    Write-Log "  click chip $ev ($what)" | Out-Host # a function returns all its output: keep the log line out of it
+    return $ev
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 $seeded = "seeded synthetic test data, not uploaded files"
 try {
@@ -125,11 +150,10 @@ try {
     Assert-Js "$(Text-Has $seeded)" "note on the case list"
     Save-Shot "SD-01-case-list"
     Invoke-Js "(() => { [...document.querySelectorAll('a')].find(x => x.textContent.trim() === 'CASE-RW-A').click(); return true; })()" | Out-Null
-    Wait-Js "document.querySelectorAll('button.evidence').length > 0" "CASE-RW-A open with evidence chips"
+    Wait-Js "document.querySelectorAll('button.evidence, .sourcechip').length > 0" "CASE-RW-A open with evidence chips"
     Assert-Js "$(Text-Has $seeded)" "note on the case page"
     Click-Tab "Memo"
-    $ev = Invoke-Js "(() => { const b = [...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].find(x => x.textContent.includes(':T:')); b.click(); return b.textContent.trim(); })()"
-    Write-Log "  click chip $ev (a bank transaction row)"
+    $ev = Open-Evidence "t => t.includes(':T:')" "a bank transaction row"
     Wait-Js "(document.querySelector('aside.card') || {innerText: ''}).innerText.includes('Text on the document')" "evidence panel open for that chip"
     Start-Sleep -Milliseconds 600
     $panel = Invoke-Js "(() => { const h = [...document.querySelectorAll('h2,h3')].find(x => x.textContent.includes('$ev')); return h ? h.parentElement.innerText.replace(/\s+/g,' ').slice(0, 700) : '(no panel)'; })()"

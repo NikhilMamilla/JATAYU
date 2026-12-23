@@ -1,4 +1,4 @@
-import { Link, Navigate, NavLink, Route, Routes } from "react-router-dom";
+import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
@@ -50,10 +50,12 @@ function Header() {
 
 export function App() {
   const { session } = useAuth();
+  // Sign in has no top bar (guide v2 page 14); the synthetic strip stays on every screen.
+  const onSignIn = useLocation().pathname === "/login";
   return (
     <>
       <SyntheticBanner />
-      <Header />
+      {!onSignIn && <Header />}
       {/* Every signed-in screen shows a case or its id; the sign-in page shows none. One slim line under the header. */}
       {session && <SeededDocumentsNote />}
       <main className="main">

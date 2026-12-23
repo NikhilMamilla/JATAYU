@@ -10,9 +10,8 @@ import type { CaseDetail, DecisionView, ReviewPacket, RunStarted } from "../api/
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { formatInrOrDash } from "../lib/formatInr";
 import { panelId, tabId, Tabs } from "../ui";
-import { DecisionBanner } from "./case/DecisionBanner";
+import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
 import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
@@ -143,19 +142,20 @@ export function CaseDetailPage() {
       <p>
         <Link to="/cases">← All cases</Link>
       </p>
-      <h1 id="case-title">
-        {detail.case_id} <StatusChip status={detail.status} />
+      {/* Page title (guide v2 page 15): the case id small above the business name; both inside #case-title. */}
+      <h1 id="case-title" className="case-title">
+        <span className="case-id">{detail.case_id}</span> <span className="case-name">{detail.applicant_label ?? "—"}</span>{" "}
+        <StatusChip status={detail.status} />
       </h1>
-      <p>
-        {detail.applicant_label ?? "—"} · requested {formatInrOrDash(detail.requested_amount_paise)} · version{" "}
-        {detail.case_version}
-      </p>
-      {canUpload && (
-        <p>
-          <Link to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
-        </p>
-      )}
-      <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />
+      <div className="case-actions">
+        <p className="case-meta">Case version {detail.case_version}</p>
+        {canUpload && (
+          <p>
+            <Link to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
+          </p>
+        )}
+        <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />
+      </div>
       {lastRun && (
         <div className="ok" role="status">
           Run {lastRun.run_no} is queued for analysis.
@@ -170,12 +170,22 @@ export function CaseDetailPage() {
 
       {packet === null ? (
         <>
-          <StatusHistory detail={detail} />
-          <p className="muted">{noPacketMessage(missing)}</p>
+          <NoPacketBanner detail={detail} message={noPacketMessage(missing)} />
+          <div className="case-layout case-layout-single">
+            <div className="case-main">
+              <StatusHistory detail={detail} />
+            </div>
+          </div>
         </>
       ) : (
         <>
-          <DecisionBanner packet={packet} detail={detail} onEvidence={onEvidence} />
+          <DecisionBanner
+            packet={packet}
+            detail={detail}
+            onEvidence={onEvidence}
+            decision={decision}
+            canDecide={canDecide}
+          />
           <div className="case-layout">
             <div className="case-main">
               <Tabs
@@ -212,7 +222,7 @@ export function CaseDetailPage() {
             {canDecide ? (
               <DecisionPanel packet={packet} decision={decision} />
             ) : (
-              <div className="decision-panel">
+              <div className="decision-panel decision-panel-none">
                 <p className="muted">No decision can be made in this state.</p>
               </div>
             )}

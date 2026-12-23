@@ -116,3 +116,19 @@ describe("case tabs", () => {
     expect(screen.getByRole("button", { name: "Open evidence ev:A:T:p001:r001" })).toBeTruthy();
   });
 });
+
+describe("decision banner on the page", () => {
+  it("follows an answer: Blocked becomes Can be approved once the only blocking objection is answered", async () => {
+    const answered = { ...packet.objections[0], status: "CLEARED", answer_text: "Checked: not evidence at all." };
+    (api as unknown as Record<string, unknown>).answerObjection = vi.fn(async () => answered);
+    await openCase();
+    expect(document.querySelector(".decision-banner .banner-word")?.textContent).toBe("Blocked");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: "Objections 1" }));
+    await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: not evidence at all.");
+    await user.click(screen.getByRole("button", { name: "Answer objection" }));
+    expect(await screen.findByText("Answer: Checked: not evidence at all.")).toBeTruthy();
+    expect(document.querySelector(".decision-banner .banner-word")?.textContent).toBe("Can be approved");
+    expect(screen.getByRole("tab", { name: "Objections 0" })).toBeTruthy();
+  });
+});

@@ -9,6 +9,7 @@ import type { DocType, FinalisedView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { Chip } from "../ui";
 import {
   ACCOUNT_TYPE_LABELS,
   BANK_ACCOUNT_TYPES,
@@ -103,10 +104,17 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
   const [file, setFile] = useState<File | null>(null);
   const [bank, setBank] = useState<BankSlotValues>(EMPTY_BANK_SLOT); // held in this form only: never in a URL, storage or log
   const [state, setState] = useState<UploadState>({ kind: "idle" });
+  // what this visit uploaded: the only thing the checklist knows (nothing is read back from the server)
+  const [uploaded, setUploaded] = useState<ReadonlySet<DocType>>(new Set());
   const busy = state.kind === "busy";
   const isBank = slot === "BANK_STATEMENT";
   const slotMissing = isBank && !slotIsComplete(bank);
   const slotRefused = state.kind === "error" && state.error.code === "E-API-002" && isBank;
+
+  function finish(view: FinalisedView) {
+    setUploaded((before) => new Set(before).add(view.document.doc_type));
+    setState({ kind: "done", view });
+  }
 
   async function start() {
     if (!file) return;
@@ -115,11 +123,8 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
       const outcome = await runUpload(client, { caseId, slot, file, bankSlot: isBank ? toBankSlot(bank) : undefined }, (progress) =>
         setState({ kind: "busy", step: "Sending…", progress }),
       );
-      setState(
-        outcome.kind === "done"
-          ? { kind: "done", view: outcome.view }
-          : { kind: "password", sessionId: outcome.sessionId, wrong: 0 },
-      );
+      if (outcome.kind === "done") finish(outcome.view);
+      else setState({ kind: "password", sessionId: outcome.sessionId, wrong: 0 });
     } catch (err: unknown) {
       setState({ kind: "error", error: toApiError(err) });
     }
@@ -131,77 +136,131 @@ export function UploadForm({ caseId, client }: { caseId: string; client: UploadC
     setState({ kind: "idle" });
   }
 
-  if (state.kind === "done") return <UploadDone view={state.view} onAnother={reset} />;
-  if (state.kind === "password") {
-    return (
+  const why = slotMissing ? "Fill in the account details first." : file === null ? "Choose a PDF file first." : null;
+  let content;
+  if (state.kind === "done") content = <UploadDone view={state.view} onAnother={reset} />;
+  else if (state.kind === "password") {
+    content = (
       <PasswordPrompt
         client={client}
         sessionId={state.sessionId}
         wrong={state.wrong}
         onWrong={(wrong) => setState({ kind: "password", sessionId: state.sessionId, wrong })}
-        onDone={(view) => setState({ kind: "done", view })}
+        onDone={finish}
         onError={(error) => setState({ kind: "error", error })}
       />
+    );
+  } else {
+    content = (
+      <form
+        className="box upload-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void start();
+        }}
+      >
+        <div className="upload-head">
+          <h2 className="box-title">{SLOT_LABELS[slot]}</h2>
+          <div className="field">
+            <label htmlFor="slot">Document</label>
+            <select id="slot" value={slot} disabled={busy} onChange={(e) => setSlot(e.target.value as typeof slot)}>
+              {SLOTS.map((value) => (
+                <option key={value} value={value}>
+                  {SLOT_LABELS[value]}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+        {isBank && (
+          <BankSlotFields
+            values={bank}
+            onChange={(values) => {
+              setBank(values);
+              if (state.kind === "error") setState({ kind: "idle" });
+            }}
+            disabled={busy}
+            refused={slotRefused}
+          />
+        )}
+        <div className="field">
+          <label htmlFor="file">PDF file</label>
+          <input
+            id="file"
+            type="file"
+            accept=".pdf,application/pdf"
+            disabled={busy}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              if (state.kind === "error") setState({ kind: "idle" });
+            }}
+          />
+        </div>
+        <div className="upload-actions">
+          <button type="submit" className="btn-main" disabled={busy || file === null || slotMissing}>
+            Upload
+          </button>
+          {why && !busy && <span className="field-help">{why}</span>}
+        </div>
+        {state.kind === "busy" && (
+          <p aria-live="polite">
+            {state.step} {progressText(state.progress)}
+          </p>
+        )}
+        {state.kind === "error" && !slotRefused && (
+          <>
+            <ErrorNotice error={state.error} />
+            <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
+          </>
+        )}
+      </form>
     );
   }
 
   return (
-    <form
-      className="card"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void start();
-      }}
-    >
-      <p>
-        <label htmlFor="slot">Document</label>{" "}
-        <select id="slot" value={slot} disabled={busy} onChange={(e) => setSlot(e.target.value as typeof slot)}>
-          {SLOTS.map((value) => (
-            <option key={value} value={value}>
-              {SLOT_LABELS[value]}
-            </option>
-          ))}
-        </select>
-      </p>
-      {isBank && (
-        <BankSlotFields
-          values={bank}
-          onChange={(values) => {
-            setBank(values);
-            if (state.kind === "error") setState({ kind: "idle" });
-          }}
-          disabled={busy}
-          refused={slotRefused}
-        />
-      )}
-      <p>
-        <label htmlFor="file">PDF file</label>{" "}
-        <input
-          id="file"
-          type="file"
-          accept=".pdf,application/pdf"
-          disabled={busy}
-          onChange={(e) => {
-            setFile(e.target.files?.[0] ?? null);
-            if (state.kind === "error") setState({ kind: "idle" });
-          }}
-        />
-      </p>
-      <button type="submit" disabled={busy || file === null || slotMissing}>
-        Upload
-      </button>
-      {state.kind === "busy" && (
-        <p aria-live="polite">
-          {state.step} {progressText(state.progress)}
-        </p>
-      )}
-      {state.kind === "error" && !slotRefused && (
-        <>
-          <ErrorNotice error={state.error} />
-          <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
-        </>
-      )}
-    </form>
+    <div className="upload-layout">
+      <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} />
+      <div className="upload-main">{content}</div>
+    </div>
+  );
+}
+
+/** The document checklist (guide page 18). It shows only what this screen knows: the files uploaded in this visit, and
+ * whether a bank statement still needs its account details. It never says a document was read or verified. */
+export function Checklist({
+  uploaded,
+  current,
+  bankNeedsDetails,
+}: {
+  uploaded: ReadonlySet<DocType>;
+  current: Exclude<DocType, "UNKNOWN">;
+  bankNeedsDetails: boolean;
+}) {
+  return (
+    <ul className="checklist" aria-label="Documents for this case">
+      {SLOTS.map((value) => {
+        const done = uploaded.has(value);
+        const needs = !done && value === "BANK_STATEMENT" && bankNeedsDetails;
+        return (
+          <li key={value} className={value === current ? "checklist-current" : undefined}>
+            <span className="checklist-name">{SLOT_LABELS[value]}</span>
+            <span className="checklist-status">
+              {done ? (
+                <Chip tone="pass" icon="check">
+                  Uploaded
+                </Chip>
+              ) : needs ? (
+                <Chip tone="warn" icon="triangle-alert">
+                  Needs account details
+                </Chip>
+              ) : (
+                <Chip icon="circle">Not uploaded</Chip>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -224,10 +283,10 @@ export function BankSlotFields({
   const invalid = (key: keyof BankSlotValues) => values[key] !== "" && problems[key] !== null;
   const hint = (key: keyof BankSlotValues) => (invalid(key) ? problems[key] : null);
   return (
-    <fieldset disabled={disabled}>
+    <fieldset className="bank-fields" disabled={disabled}>
       <legend>Account details</legend>
-      <p>
-        <label htmlFor="bank-role">Whose account</label>{" "}
+      <div className="field">
+        <label htmlFor="bank-role">Whose account</label>
         <select id="bank-role" value={values.role} onChange={(e) => set("role", e.target.value)}>
           <option value="">Choose…</option>
           {BANK_ROLES.map((value) => (
@@ -236,9 +295,9 @@ export function BankSlotFields({
             </option>
           ))}
         </select>
-      </p>
-      <p>
-        <label htmlFor="bank-account-type">Account type</label>{" "}
+      </div>
+      <div className="field">
+        <label htmlFor="bank-account-type">Account type</label>
         <select
           id="bank-account-type"
           value={values.account_type}
@@ -251,9 +310,9 @@ export function BankSlotFields({
             </option>
           ))}
         </select>
-      </p>
-      <p>
-        <label htmlFor="bank-holder">Account holder</label>{" "}
+      </div>
+      <div className={invalid("holder") ? "field field-invalid" : "field"}>
+        <label htmlFor="bank-holder">Account holder</label>
         <input
           id="bank-holder"
           type="text"
@@ -266,9 +325,9 @@ export function BankSlotFields({
         <span id="bank-holder-hint" className="error">
           {hint("holder")}
         </span>
-      </p>
-      <p>
-        <label htmlFor="bank-ifsc">Bank IFSC</label>{" "}
+      </div>
+      <div className={invalid("bank_ifsc") ? "field field-invalid" : "field"}>
+        <label htmlFor="bank-ifsc">Bank IFSC</label>
         <input
           id="bank-ifsc"
           type="text"
@@ -281,9 +340,9 @@ export function BankSlotFields({
         <span id="bank-ifsc-hint" className="error">
           {hint("bank_ifsc")}
         </span>
-      </p>
+      </div>
       {refused && (
-        <p className="error" role="alert">
+        <p className="error bank-refused" role="alert">
           The account details were not accepted. Check each field and press Upload again.
         </p>
       )}
@@ -326,21 +385,21 @@ export function PasswordPrompt({
 
   return (
     <form
-      className="card"
+      className="box upload-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (value !== "" && !sending) void submit();
       }}
     >
-      <h2>This PDF is password-protected</h2>
+      <h2 className="box-title">This PDF is password-protected</h2>
       <p>Enter the password the borrower gave for this file. It is used once to open the file and is not stored.</p>
       {wrong > 0 && (
         <p className="error" role="alert">
           The password was not accepted.
         </p>
       )}
-      <p>
-        <label htmlFor="pdf-password">Password</label>{" "}
+      <div className="field">
+        <label htmlFor="pdf-password">Password</label>
         <input
           id="pdf-password"
           type="password"
@@ -349,9 +408,9 @@ export function PasswordPrompt({
           disabled={sending}
           onChange={(e) => setValue(e.target.value)}
         />
-      </p>
+      </div>
       <p className="muted">{attemptsText(wrong)}</p>
-      <button type="submit" disabled={sending || value === ""}>
+      <button type="submit" className="btn-main" disabled={sending || value === ""}>
         Open the file
       </button>
     </form>
