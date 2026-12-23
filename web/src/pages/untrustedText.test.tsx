@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 
 import type { CaseSummary, ObjectionView } from "../api/types";
-import { ObjectionItem } from "./CaseDetailPage";
+import { ObjectionItem } from "./case/ObjectionsTab";
 import { CaseRow } from "./CaseListPage";
 
 const hostile: ObjectionView = {

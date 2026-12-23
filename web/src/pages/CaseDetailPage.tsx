@@ -1,18 +1,28 @@
-// Case header, the review packet and the decision screen (W2-RS-03; rules in docs/architecture/web/web_design.md
-// section 5). The decision panel appears only while the case awaits approval; the server decides everything.
-// An evidence chip opens the evidence viewer (W3-RS-02, EvidencePanel.tsx).
+// Case page (UI guide v2 page 15): title, decision banner, five tabs, and the decision panel on the right (W2-RS-03;
+// rules in docs/architecture/web/web_design.md section 5). The decision panel appears only while the case awaits
+// approval; the server decides everything. All five tab panels stay mounted and the closed ones are hidden, so a
+// half-typed answer is never lost. An evidence chip opens the evidence viewer (W3-RS-02, EvidencePanel.tsx).
 // Every document-derived string is rendered as plain text by React; nothing is rendered as HTML.
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { CaseDetail, DecisionView, ObjectionView, ReviewPacket, RunStarted } from "../api/types";
+import type { CaseDetail, DecisionView, ReviewPacket, RunStarted } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { ErrorNotice, StatusChip, shortHash } from "../components/common";
+import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { formatInr, formatInrOrDash } from "../lib/formatInr";
-import { DecisionPanel, EvidenceChip, KIND_LABELS, ObjectionLine } from "./DecisionPanel";
+import { formatInrOrDash } from "../lib/formatInr";
+import { panelId, tabId, Tabs } from "../ui";
+import { DecisionBanner } from "./case/DecisionBanner";
+import { HistoryTab, StatusHistory } from "./case/HistoryTab";
+import { MemoTab } from "./case/MemoTab";
+import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
+import { EvidenceChip } from "./case/parts";
+import { RulesTab } from "./case/RulesTab";
+import { SummaryTab } from "./case/SummaryTab";
+import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
 import { EvidencePanel } from "./EvidencePanel";
 import { RunStart } from "./RunStart";
+import { useDecision } from "./useDecision";
 
 export type CaseDetailState =
   | { kind: "loading" }
@@ -52,10 +62,12 @@ export function CaseDetailPage() {
   const { client, session } = useAuth();
   const canUpload = session?.user.role === "officer" || session?.user.role === "admin";
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
   const [evidence, setEvidence] = useState<string | null>(null);
   const [reloads, setReloads] = useState(0);
   const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
   const [lastRun, setLastRun] = useState<RunStarted | null>(null);
+  const [tab, setTab] = useState<CaseTab>("summary");
 
   useEffect(() => {
     let active = true;
@@ -96,6 +108,27 @@ export function CaseDetailPage() {
     setLastRun(run);
     setReloads((n) => n + 1);
   }, []);
+  /** One id opens the viewer at once; several are listed and opened one at a time. */
+  const onEvidence = useCallback((ids: string[]) => {
+    setEvidenceIds(ids);
+    setEvidence(ids.length === 1 ? (ids[0] ?? null) : null);
+  }, []);
+
+  const ready = state.kind === "ready" ? state : null;
+  // Both must say so: the case and its packet are two requests, and an interrupted case is never approvable.
+  const canDecide =
+    ready !== null &&
+    ready.packet !== null &&
+    ready.detail.status === "AWAITING_APPROVAL" &&
+    ready.packet.status === "AWAITING_APPROVAL";
+  const decision = useDecision({
+    caseId: ready?.detail.case_id ?? caseId,
+    packet: canDecide ? (ready?.packet ?? null) : null,
+    client,
+    onPacket,
+    onDecided,
+    resetKey: `${caseId}#${reloads}`,
+  });
 
   if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
   if (state.kind === "error") {
@@ -111,7 +144,7 @@ export function CaseDetailPage() {
 
   const { detail, packet, missing = [] } = state;
   return (
-    <section aria-labelledby="case-title">
+    <section aria-labelledby="case-title" className="case-page">
       <p>
         <Link to="/cases">← All cases</Link>
       </p>
@@ -139,40 +172,69 @@ export function CaseDetailPage() {
           {lastDecision.kind === "APPROVE" ? " · Sanction (draft)" : ""}
         </div>
       )}
-      <h2>Status history</h2>
-      <ol className="timeline">
-        {detail.status_history.map((change) => (
-          <li key={`${change.status}-${change.at}`}>
-            <StatusChip status={change.status} /> {new Date(change.at).toLocaleString("en-IN")}
-          </li>
-        ))}
-      </ol>
 
       {packet === null ? (
-        <p className="muted">{noPacketMessage(missing)}</p>
+        <>
+          <StatusHistory detail={detail} />
+          <p className="muted">{noPacketMessage(missing)}</p>
+        </>
       ) : (
         <>
-          <ReviewSummary packet={packet} onEvidence={setEvidence} />
-          {/* Both must say so: the case and its packet are two requests, and an interrupted case is never approvable. */}
-          {detail.status === "AWAITING_APPROVAL" && packet.status === "AWAITING_APPROVAL" ? (
-            <DecisionPanel
-              caseId={detail.case_id}
-              packet={packet}
-              client={client}
-              onPacket={onPacket}
-              onDecided={onDecided}
-              onEvidence={setEvidence}
-            />
-          ) : (
-            <>
-              <h2>Objections</h2>
-              <ObjectionList objections={packet.objections} onEvidence={setEvidence} />
-              <p className="muted">No decision can be made in this state.</p>
-            </>
-          )}
+          <DecisionBanner packet={packet} detail={detail} onEvidence={onEvidence} />
+          <div className="case-layout">
+            <div className="case-main">
+              <Tabs
+                label="Case sections"
+                tabs={CASE_TABS.map((t) =>
+                  t.id === "objections"
+                    ? { ...t, count: openCount(canDecide ? decision.objections : packet.objections) }
+                    : t,
+                )}
+                active={tab}
+                onChange={(id) => setTab(id as CaseTab)}
+              />
+              <CasePanel id="summary" active={tab}>
+                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+              </CasePanel>
+              <CasePanel id="rules" active={tab}>
+                <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
+              </CasePanel>
+              <CasePanel id="memo" active={tab}>
+                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} />
+              </CasePanel>
+              <CasePanel id="objections" active={tab}>
+                <ObjectionsTab
+                  packet={packet}
+                  detail={detail}
+                  onEvidence={onEvidence}
+                  decision={canDecide ? decision : null}
+                />
+              </CasePanel>
+              <CasePanel id="history" active={tab}>
+                <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+              </CasePanel>
+            </div>
+            {canDecide ? (
+              <DecisionPanel packet={packet} decision={decision} />
+            ) : (
+              <div className="decision-panel">
+                <p className="muted">No decision can be made in this state.</p>
+              </div>
+            )}
+          </div>
         </>
       )}
 
+      {evidenceIds.length > 1 && (
+        <div className="evidence-list" role="group" aria-label="Evidence to open">
+          <p>
+            {evidenceIds.length} sources. Open one at a time:{" "}
+            {evidenceIds.map((ev) => (
+              <EvidenceChip key={ev} ev={ev} onOpen={() => setEvidence(ev)} />
+            ))}
+          </p>
+        </div>
+      )}
       {evidence && (
         <EvidencePanel client={client} caseId={detail.case_id} evId={evidence} onClose={() => setEvidence(null)} />
       )}
@@ -180,89 +242,21 @@ export function CaseDetailPage() {
   );
 }
 
-export function ReviewSummary({ packet, onEvidence }: { packet: ReviewPacket; onEvidence: (ev: string) => void }) {
-  const { proposal, blocking, cam } = packet;
+type CaseTab = "summary" | "rules" | "memo" | "objections" | "history";
+
+const CASE_TABS: { id: CaseTab; label: string }[] = [
+  { id: "summary", label: "Summary" },
+  { id: "rules", label: "Rules" },
+  { id: "memo", label: "Memo" },
+  { id: "objections", label: "Objections" },
+  { id: "history", label: "History" },
+];
+
+/** Every panel stays mounted; a closed one only gets the hidden attribute. */
+function CasePanel({ id, active, children }: { id: CaseTab; active: CaseTab; children: ReactNode }) {
   return (
-    <>
-      <h2>Review packet</h2>
-      <dl className="facts">
-        <dt>Case version / run</dt>
-        <dd>
-          {packet.case_version} / {packet.run_no}
-        </dd>
-        <dt>Proposal hash</dt>
-        <dd>
-          <code>{shortHash(packet.proposal_hash)}</code>
-        </dd>
-        <dt>CAM hash</dt>
-        <dd>
-          <code>{shortHash(packet.cam_hash)}</code>
-        </dd>
-        <dt>Proposed amount</dt>
-        <dd>
-          {formatInr(proposal.amount_paise)} over {proposal.tenure_months} months, EMI {formatInr(proposal.emi_paise)},
-          grade {proposal.risk_grade}
-        </dd>
-      </dl>
-
-      <div className={blocking.blocked ? "error" : "ok"} role="status">
-        {blocking.blocked
-          ? `Blocked: ${blocking.open_objections} open objection(s) (${blocking.reasons.join(", ")}); ${blocking.open_hard} hard, ${blocking.open_critical} critical.`
-          : "No open blocking objections."}
-      </div>
-
-      <h2>Credit appraisal memo (summary)</h2>
-      {/* R10: every sentence shows its evidence chips; deleted sentences are shown as deleted, never hidden. */}
-      <ul className="list">
-        {cam.sentences.map((sentence) =>
-          sentence.status === "DELETED_INSUFFICIENT_EVIDENCE" ? (
-            <li key={sentence.sentence_id} className="muted">
-              <strong>{sentence.section}:</strong> <del>{sentence.text}</del> (deleted: not enough evidence)
-            </li>
-          ) : (
-            <li key={sentence.sentence_id}>
-              <strong>{sentence.section}:</strong> {sentence.text}{" "}
-              {sentence.ev_ids.length === 0 ? (
-                <span className="tag">No evidence cited</span>
-              ) : (
-                sentence.ev_ids.map((ev) => <EvidenceChip key={ev} ev={ev} onOpen={onEvidence} />)
-              )}
-            </li>
-          ),
-        )}
-      </ul>
-      {cam.deleted_count > 0 && (
-        <p className="muted">{cam.deleted_count} sentence(s) were deleted for lack of evidence.</p>
-      )}
-      {cam.limitations.length > 0 && (
-        <>
-          <h3>Limitations</h3>
-          <ul className="list">
-            {cam.limitations.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        </>
-      )}
-    </>
-  );
-}
-
-function ObjectionList({ objections, onEvidence }: { objections: ObjectionView[]; onEvidence: (ev: string) => void }) {
-  if (objections.length === 0) return <p>None.</p>;
-  return (
-    <ul className="list">
-      {objections.map((objection) => (
-        <ObjectionItem key={objection.objection_id} objection={objection} onEvidence={onEvidence} />
-      ))}
-    </ul>
-  );
-}
-
-export function ObjectionItem({ objection, onEvidence }: { objection: ObjectionView; onEvidence: (ev: string) => void }) {
-  return (
-    <li>
-      <ObjectionLine objection={objection} onEvidence={onEvidence} />
-    </li>
+    <div role="tabpanel" id={panelId(id)} aria-labelledby={tabId(id)} hidden={id !== active} className="tabpanel">
+      {children}
+    </div>
   );
 }

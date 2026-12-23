@@ -99,6 +99,12 @@ function Click-Button([string]$label) {
 }
 $panel = "document.querySelector('aside[aria-label=""Evidence viewer""]')"
 $panelText = "($panel ? $panel.innerText : '')"
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 # Clicks the chip the JS expression finds; returns its evidence id.
 function Open-Chip([string]$scope, [string]$what) {
     $ev = Invoke-Js "(() => { const b = $scope; if (!b) return ''; b.click(); return b.textContent.trim(); })()"
@@ -121,7 +127,8 @@ try {
     Wait-Js "document.body.innerText.includes('Cases')" "officer1 signed in"
     Invoke-Cdp "Page.navigate" @{ url = "$BaseUrl/cases/$CaseId" } | Out-Null
     Wait-Js "document.querySelectorAll('button.evidence').length > 0" "case page shows evidence chips"
-    $ev1 = Open-Chip "document.querySelector('ul.list li button.evidence')" "first memo sentence"
+    Click-Tab "Memo"
+    $ev1 = Open-Chip "document.querySelector('#panel-memo ul.list li button.evidence')" "first memo sentence"
     Wait-Js "$panelText.includes('Text on the document')" "evidence panel shows the row"
     Assert-Js "$panelText.includes('$ev1')" "panel is for the chip that was clicked"
     Assert-Js "$panelText.includes('Document') && $panelText.includes('Read by') && $panelText.includes('Recorded in run')" "panel shows document, source and run"
@@ -131,7 +138,7 @@ try {
     Save-Shot "EV-01-memo-chip-evidence"
 
     Write-Log "2 a second chip (another evidence id) replaces the panel's row; Close hides it"
-    $ev2 = Open-Chip "[...document.querySelectorAll('button.evidence')].find(b => b.textContent.trim() !== '$ev1')" "a different chip"
+    $ev2 = Open-Chip "[...document.querySelectorAll('#panel-memo button.evidence'), ...document.querySelectorAll('button.evidence')].find(b => b.textContent.trim() !== '$ev1')" "a different chip"
     Wait-Js "$panelText.includes('$ev2') && $panelText.includes('Text on the document')" "panel shows the second row"
     Assert-Js "!$panelText.includes('$ev1')" "the first row is gone"
     Save-Shot "EV-02-second-chip-evidence"
