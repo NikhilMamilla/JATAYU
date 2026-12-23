@@ -262,6 +262,10 @@
   background: var(--sunk);
 }
 
+.audit-hash {
+  white-space: nowrap; /* the short hash stays on one line */
+}
+
 .audit-table .num,
 .audit-hash,
 .audit-when,

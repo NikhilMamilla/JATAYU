@@ -60,6 +60,27 @@ export function pageLabel(page: number, pageSize: number, shown: number, total: 
   return `Events ${first} to ${first + shown - 1} of ${total}`;
 }
 
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "23 Dec 2026, 12:35 pm" (guide v2 page 18), in the browser's time zone unless one is given. Built from numeric
+ * parts and fixed month names, so it never depends on a locale's spelling; an unreadable date is shown as sent. */
+export function whenText(at: string, timeZone?: string): string {
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return at;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  }).formatToParts(date);
+  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((p) => p.type === type)?.value ?? "";
+  const month = MONTHS[Number(part("month")) - 1] ?? part("month");
+  return `${part("day")} ${month} ${part("year")}, ${part("hour")}:${part("minute")} ${part("dayPeriod").toLowerCase()}`;
+}
+
 type ListState = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: AuditListResponse };
 type VerifyState =
   | { kind: "idle" }
@@ -191,7 +212,7 @@ export function AuditRow({ event }: { event: AuditEventView }) {
           {shortHash(event.event_hash)}
         </code>
       </td>
-      <td className="audit-when">{new Date(event.at).toLocaleString("en-IN")}</td>
+      <td className="audit-when">{whenText(event.at)}</td>
       <td className="audit-who">{event.actor_user_id ?? "system"}</td>
       <td className="audit-code">{event.error_code ?? DASH}</td>
     </tr>
