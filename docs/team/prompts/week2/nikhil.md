@@ -1,6 +1,6 @@
 # WEEK 2 PERSONAL PROMPT: NIKHIL (architecture lead, integration)
 
-Paste `docs/team/MASTER_PROMPT.md` (v1.2) first, then this file, then say: "I am Nikhil."
+Paste `MASTER_PROMPT.md` (not in this repository) (v1.2) first, then this file, then say: "I am Nikhil."
 Where this file and `docs/team/BOARD.md` disagree, the board wins. Board section 8 explains every cut below.
 
 ## Your job this week

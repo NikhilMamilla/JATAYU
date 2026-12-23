@@ -1,6 +1,6 @@
 # WEEK 3 PERSONAL PROMPT (v2): RISHITH (API test for G2b, evidence and audit viewers, parsers, upload screen)
 
-Paste `docs/team/MASTER_PROMPT.md` first, then this whole file, then say: "I am Rishith."
+Paste `MASTER_PROMPT.md` (not in this repository) first, then this whole file, then say: "I am Rishith."
 Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8 carries the Week 3 plan; until then `docs/team/week3_plan.md` wins. This version replaces the first Week 3 prompt.
 
 ## State of the repo (read this first)
@@ -15,7 +15,7 @@ Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8
 Tomorrow's gate needs one real-worker API test from you. After that, give the officer screens that show what the system found (evidence viewer, audit viewer), and build the four parsers behind the facts you own (identity, bureau, application). The viewers come first because they depend on nobody; the upload screen waits for Hansika's ports.
 
 ## Read before you start
-- `docs/team/MASTER_PROMPT.md`, `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
+- `MASTER_PROMPT.md` (not in this repository), `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8.
 - `tests/api/test_real_worker.py` (your file: T-API-121 A, B, C and T-API-122 are strict xfails that Nikhil's Structuring PR will flip) and the G2b section of `docs/team/BOARD.md`.
 - The evidence and audit endpoints in `src/saakshya/api/`, and the web app in `web/`.
 - Hansika's parser guide (PR #134) before the parsers; the identity and scorecard code you wrote in Weeks 1 and 2.

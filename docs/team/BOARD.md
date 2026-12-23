@@ -1,11 +1,11 @@
 # SAAKSHYA WEEK 2 BOARD (Mon 7 Dec to Fri 11 Dec 2026)
 
-Owner: Nikhil. Single source of truth for who does what this week. Read with `docs/team/MASTER_PROMPT.md` (v1.1).
+Owner: Nikhil. Single source of truth for who does what this week. Read with `MASTER_PROMPT.md` (not in this repository) (v1.1).
 Status of this file: COMPLETE DRAFT. All sections written; Nikhil confirms by Mon 7 Dec 12:00.
 Last updated: Sun 6 Dec 2026, 21:40 IST (all sections written; section 8 decided; BOARD ready for Nikhil's read).
 
 ## 1. HOW TO USE THIS BOARD
-- Your Claude Code reads your rows, does the next open task, and updates the Status column in its own PR (and in your status file `docs/team/status/<name>.md`; section 9 links to it).
+- You read your rows, do the next open task, and update the Status column in your own PR (and in your status file `docs/team/status/<name>.md`; section 9 links to it).
 - Never edit another person's rows. To change someone else's task, add a row to the Requests table (section 7).
 - A task is DONE only when the "Done when" test passes and the real output is pasted in your status block (MASTER_PROMPT section 7).
 - Times are IST. Defaults below can be changed by Nikhil in this header.
@@ -52,7 +52,7 @@ Capacity check (honest): P0 rows total about 6.25 days, P1 rows about 5.5, P2 ab
 
 | ID | Task | Pri | Days | Depends on | Fallback | Done when (acceptance test) | Due | Status |
 |---|---|---|---|---|---|---|---|---|
-| W2-NK-01 | Team setup: commit `docs/team/MASTER_PROMPT.md` and this board; PR for `CODEOWNERS` (Structuring to Nikhil) plus a `DECISIONS_LOG.md` entry; ask Saket for the Structuring handover note; hand two P2 items to teammates (ADR 0004, ADR 0005, `layering.md` go to Rishith) | P0 | 0.25 | none | none | Files merged on `integration`; CODEOWNERS shows Nikhil for `agents/structuring/` and `tests/structuring/`; handover note received by Mon 12:00 | Mon 7 Dec | DONE for the files: #77 and #78 merged; D-R1 entry in #79 (open). CODEOWNERS parser lines wait for Tue 15 Dec. Saket's handover note received (PR #83) and checked; the open items are in DECISIONS_LOG 47. |
+| W2-NK-01 | Team setup: commit `MASTER_PROMPT.md` (not in this repository) and this board; PR for `CODEOWNERS` (Structuring to Nikhil) plus a `DECISIONS_LOG.md` entry; ask Saket for the Structuring handover note; hand two P2 items to teammates (ADR 0004, ADR 0005, `layering.md` go to Rishith) | P0 | 0.25 | none | none | Files merged on `integration`; CODEOWNERS shows Nikhil for `agents/structuring/` and `tests/structuring/`; handover note received by Mon 12:00 | Mon 7 Dec | DONE for the files: #77 and #78 merged; D-R1 entry in #79 (open). CODEOWNERS parser lines wait for Tue 15 Dec. Saket's handover note received (PR #83) and checked; the open items are in DECISIONS_LOG 47. |
 | W2-NK-02 | Objection `SUPERSEDED` step in the store; `StoreCaseReader.findings()` hides SUPERSEDED findings; a stale OPEN RULE objection from an earlier round no longer blocks approval | P0 | 1.0 | none | none | Tests: (a) a round-1 OPEN RULE objection marked SUPERSEDED in round 2 does not block APPROVE; (b) `findings()` returns no SUPERSEDED rows and a test pins that; (c) a withdrawn finding is replaced by a SUPERSEDED row with one audit event; (d) a CLEARED objection is never overwritten; `make check` green | Tue 8 Dec | DONE (#80 merged Mon 7 Dec 2026) |
 | W2-NK-03 | Policy bundle wiring at worker start: load `config/policy/*.yaml` once, refuse to start on an invalid bundle, put the real hash in place of `PROVISIONAL_POLICY_HASH`, set `ctx.policy`, register Saket's `make_run(bundle)`; `AgentInput.policy_hash` must equal the bundle hash or the agent fails with `POLICY_HASH_MISMATCH` (closes failure mode 5; Saket's requests 6 and 7) | P0 | 1.0 | Saket's loader and `make_run` (exist) | none | Tests: a bad policy file stops the worker with the policy error code; a bundle hash mismatch yields a FAILED Policy result and `AGENT_FAILED`; scenario A runs Policy pass 1 for real and writes 11 PRE results; `failure_modes.md` row 5 now has a test | Tue 8 Dec | DONE (#81 merged Mon 7 Dec 2026: bundle loaded at worker start, real hash, Policy registered through `graph._resolve`) |
 | W2-NK-03b | `load_scorecard()` at worker start, next to `load_active_bundle()`: refuse to start if the scorecard hash differs from `SCORECARD_V1_HASH`; Rishith registers his Credit Risk `make_run_from_text` using it (decision D-8: each owner registers their own agent) | P0 | 0.25 | W2-NK-03 | none | A worker whose scorecard hash differs from `SCORECARD_V1_HASH` refuses to start; the Credit Risk agent runs with the loaded scorecard on scenario A | Wed 9 Dec | DONE (#101 merged Mon 7 Dec 2026: `scorecard_wiring.load_scorecard`, pinned hash) |
@@ -96,7 +96,7 @@ Rules for this section: numbers only from `kernel/`; every Fraud finding cites t
 | W2-SW-14 | `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` (CCR-006, contracts 1.1.0, #145): `DSCR`'s two sides as FY PAISE metrics from the same statement, written by Cash-Flow next to `DSCR`, for Structuring's `DSCR_EMI_CAPACITY` (added by Nikhil, Mon 7 Dec night) | P0 | 0.25 | #145 merged (CCR-006) | Structuring computes CFADS from `DSCR`'s inputs itself | Exactly the final CCR-006 text: `DEBT_SERVICE_ANNUAL` = 0 is a true value; missing current maturities makes only `DEBT_SERVICE_ANNUAL` INCONCLUSIVE `MISSING_INPUT`; evidence per code; INCONCLUSIVE `OVERFLOW` above the paise cap; one FY row each (A9); golden and property tests on A, B and C (B: both INCONCLUSIVE `NO_FINANCIALS`); CFADS / DS = `DSCR` on A (200,000,000 / 60,000,000 = 3.3333) | Wed 9 Dec 12:00 | DONE (#147, merged Wed 9 Dec) |
 | W3-SW-03 | **Payer names in the generator for A, B and C** (R-SW-09; **written exception to "do not edit the generator", for this row only**, Nikhil, 7 Dec 2026): `counterparty_raw` (and the `party_key` the Intake rules would set) on the business credits of scenarios A, B and C: a few buyers, the top one under 50 % of A's business credits so A still passes `POL-CON-001`. The risk to manage: **narration drives credit classification**, so changing a narration can move a credit between business and excluded, and with it `TOTAL_INFLOW`, `AVG_MONTHLY_TURNOVER`, `CASH_DEPOSIT_SHARE`, the GST reconciliation and the Fraud findings | P1 | 0.5 | W2-SW-10 merged (it is, #116); W2-SW-12 merged; not before the Wed 16 Dec Week 3 planning | none (A stays without names and T-CFA-17 keeps proving PASS and FAIL with names set) | Backward-compatible batch: new fields only, no existing narration or evidence id moves; **every golden value is re-checked** (tests/synthetic, scenario labels, the 76-value dry run, T-CFA values, the Fraud and recon goldens, the Policy and Challenger scenario tests) and any change is written down and explained value by value; hold-out seeds 1000 to 1019 never generated; labels never edited; `INFLOW_CONCENTRATION` on A is a real number below 0.50, so `POL-CON-001` is PASS on A through the real graph (needs R-SW-10, Saket, to read the metric); Tier 1 review by Nikhil | Week 3 (after Wed 16 Dec) | DONE (21 Dec). The payer names were built by Nikhil in generator 0.7.0 (#287; his instruction, 15 Dec; decision 58). My half: tests first, T-ICF-01 to 10 (#254); the T-ICF-10 marker was removed in #287, and the test is green on `integration`. Accuracy run 3 on 0.7.0 (#295): every score equal to run 2. The 76-value dry run was re-checked on 0.7.0 with 0 mismatches (`scenario_dryrun.md`, rerun of 21 Dec). Saket's half: the reading, #255 |
 
-**Notes for Sathwik's Claude Code**
+**Notes for Sathwik**
 - Scenario B has no GST or ITR documents until Nikhil's W2-NK-10; do not weaken the reconciliation to cope, use the hand-built fixture.
 - The 3 to 4 hostile-text cases from his GPU spike S5 are Saket's concern for the LLM; the Fraud agent uses no LLM.
 - Realistic name variants and narrations are being added to the generator by Nikhil; until then, F3 and F4 results stay labelled "same-author, synthetic".
@@ -130,7 +130,7 @@ What Week 2 deliberately does not need: the rest of the team builds against Nikh
 | W4-HK-01 | OCR path (Tesseract, 300 dpi, line removal, deskew, 30 s per page, mandatory balance and date checks, `LOW_OCR_CONFIDENCE`) | P1 | 1.5 | Week 4 | demo uses text PDFs; OCR is robustness, but "nothing left out" so it stays |
 | W4-HK-02 | Extra layouts (a second and third bank layout, a second GST layout) and the revised-return flag (needs a CCR) | P2 | 0.5 each | Week 4, only if time | the claim stays "synthetic layouts only" until then |
 
-**Notes for Hansika's Claude Code**
+**Notes for Hansika**
 - Never claim support for real bank formats; the claim is "synthetic layouts we render ourselves".
 - Real account numbers stay forbidden (J2 gate): no hashing or storing of anything that looks real until the HMAC scheme exists.
 - No document content, names, amounts, file names or passwords in any log line; every parser library logger goes on `SILENCED_LOGGERS`.
@@ -165,7 +165,7 @@ Key design facts to keep in mind (from his guide): LLM text never decides a numb
 | W3-SK-02 | CAM Writer LLM rewording of a section's claims, placeholders kept, verifier on every sentence, template fallback | P1 | 0.75 | Week 3 | polish only; the template CAM is the safe path **PLANNED, not built (Tue 22 Dec):** only the scope note exists (#275); the deck says PLANNED. |
 | W3-SK-03 | Support Nikhil's Structuring agent (review, answer questions on the policy parameters); model benchmark with Sathwik's GPU numbers | P1 | 1.0 | Week 3 | final model pair is chosen from the benchmark, not now **CUT (decision 63).** |
 
-**Notes for Saket's Claude Code**
+**Notes for Saket**
 - Do not edit `contracts/`, the store, the orchestrator or `kernel/` outside your own modules; need a change? write a CCR or a request to Nikhil.
 - The LLM never computes, changes or outputs a number, and never writes to the store. Every model text passes your own checks first.
 - Policy numbers stay SYNTHETIC and labelled; never present them as a real bank's policy.
@@ -201,7 +201,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 | W3-RS-05 | Accessibility check with a real tool (contrast and keyboard path, screen-reader pass on the decision screen) and a browser check on the demo machine | P2 | 0.5 | Week 4 | last browser check was 3 Dec **MOVED to Week 4 (Tue 22 Dec).** |
 | W3-RS-06 | Store-backed login lockout (survives restart) and a general rate limiter (`E-API-004` is reserved) | P2 | 0.75 | Week 4, only if time | a restart currently clears lockouts; demo risk is covered by the written recovery step **CUT (decision 64).** |
 
-**Notes for Rishith's Claude Code**
+**Notes for Rishith**
 - Never write a loan decision in the API or the UI: the store decides; the API maps its refusals to `E-DEC-00x` and the UI shows the server's error.
 - No `float` in scoring or in any money path; all money goes through `formatInr` from integer paise.
 - Document text always renders as plain text; no raw HTML anywhere. The synthetic banner stays on every screen.
@@ -244,7 +244,7 @@ Starting point (Week 1, verified in his guide): API real on both the DEV ONLY se
 | R-NK-03 | Nikhil | owners | Fix stale lines in Week-1 docs: `llm/WEEK1_REPORT` (Mon 8 Dec), `finance/STATUS` row 42, `finance/WEEK1_REPORT` line 6, `ingestion/WEEK1_REPORT` line 5 (0.2.6), `slides/outline_week1.md` line 31 | Fri 11 Dec | DONE (Nikhil, Thu 10 Dec). `llm/WEEK1_REPORT` fixed in #170; `finance/STATUS` row 42, `finance/WEEK1_REPORT` line 6 and `ingestion/WEEK1_REPORT` line 5 read correctly on integration. `slides/outline_week1.md` is left as it is: it is the Week-1 record, and line 31 (the contracts-freeze sentence) is correct as written; Rishith's question is answered. |
 | R-NK-04 | Nikhil | Saket, Sathwik | Confirm or correct CCR-006 (`docs/ccr/CCR-006_cfads_metric_codes.md`): add `CFADS_ANNUAL` and `DEBT_SERVICE_ANNUAL` as Cash-Flow FY PAISE metrics (Sathwik's answer to R-SK-02 item 4). Saket and Sathwik confirmed the final text on #111 (Mon 7 Dec). ACCEPTED by Nikhil Wed 9 Dec 2026, as written: contracts 1.1.0 (PR #145), tag `contracts-v1.1`, then Sathwik's writer (#147, W2-SW-14) | Wed 9 Dec 12:00 | DONE |
 
-### 7.1 Answers to requests (decided by Claude on Nikhil's delegation, Sun 6 Dec 2026; Nikhil may overrule in `DECISIONS_LOG`)
+### 7.1 Answers to requests (decided on Nikhil's delegation, Sun 6 Dec 2026; Nikhil may overrule in `DECISIONS_LOG`)
 **R-SW-01 (Sathwik to Nikhil), decision D-R1: all three accepted, with the rules below written down so no one has to guess.**
 
 **(1) `PERIOD_GAP` versus `MISSING_FILING`: split accepted, one fact gets one finding.**
@@ -304,7 +304,7 @@ All three stay inside the W2-SW-12 exception.
 5. Requested tenure below 12: round up to 12 and record `TENURE_LIMIT`. Otherwise the nearest allowed tenure at or below the request.
 6. CONSERVATIVE scenario: accepted, with a property test (never larger than RECOMMENDED, DSCR never lower).
 
-**Answers of Mon 7 Dec 2026 (written by Claude in Nikhil's absence, on his standing delegation; Nikhil may overrule in `DECISIONS_LOG` entry 48).** Where an answer is marked PROPOSED it is a recommendation only: nothing was applied.
+**Answers of Mon 7 Dec 2026 (written in Nikhil's absence, on his standing delegation; Nikhil may overrule in `DECISIONS_LOG` entry 48).** Where an answer is marked PROPOSED it is a recommendation only: nothing was applied.
 
 **R-HK-01 (Hansika to Nikhil): ANSWERED, accepted.** `ctx.ingest` (`AgentContext.ingest`, already an optional `IngestionPort`) is wired to the real `IngestionService` in the same step that registers the real Intake agent (W2-NK-06). The real Intake agent may finish Mon 14 Dec, as section 6.3 already says; Hansika tells Nikhil by Wed 9 Dec 18:00 if it will. Until the wiring lands, her tests use in-memory ports and no real worker runs ingestion. The wiring is Nikhil's, one line plus a test, not a contract change.
 
@@ -319,7 +319,7 @@ All three stay inside the W2-SW-12 exception.
 **R-RS-04 (Rishith to Nikhil): AGREED (Nikhil, Tue 8 Dec 2026), with the conditions written in this paragraph: the API says why; the worker does not hold the case.** Recommendation: the API says why. A case in `AWAITING_APPROVAL` with no `LoanProposal` or no `CamVersion` answers the review request with a named reason (not a bare 409 `E-API-008`), the UI shows that reason, and Approve is never offered for such a case. The worker keeps moving the case to `AWAITING_APPROVAL`: holding it earlier would hide a real state from the officer and the audit trail, and the approval checks (E-DEC-001, E-DEC-006) already refuse the decision. T-API-121 and T-API-122 stay strict xfails until Structuring and the CAM Writer are real. DONE: built in #159 (merged Tue 8 Dec 2026).
 
 ## 8. CAPACITY, CUTS AND HANDOFFS
-Written by Claude on Nikhil's delegation on Sun 6 Dec 2026 ("you take care of everything"). Every decision below is recorded as a decision (D-8.x) so Nikhil can overrule any of them in `DECISIONS_LOG`. Nothing is dropped silently: each item is moved (with a new ID and a date), reassigned, or put on the conditional list in 8.7 with a decision date.
+Written on Nikhil's delegation on Sun 6 Dec 2026 ("you take care of everything"). Every decision below is recorded as a decision (D-8.x) so Nikhil can overrule any of them in `DECISIONS_LOG`. Nothing is dropped silently: each item is moved (with a new ID and a date), reassigned, or put on the conditional list in 8.7 with a decision date.
 
 ### 8.1 The numbers (working days; a day is about 6 focused hours)
 Capacity for each person is 5 days in Week 2 plus 2 "tail" days (Mon 14 and Tue 15 Dec, see 8.3), minus meetings and rework. Nikhil also loses about 1.5 days a week to reviews and merging, so his building time is about 3.5 days a week.
@@ -417,7 +417,7 @@ T-FRA-21 does not flip by itself, because its `_graph_run` passes no policy bund
 | **New:** W3-RS-07 | KYC, Udyam, bureau and loan-application parsers with minimal PDF renderers, on Hansika's parser guide. 2.5 days, Wed 16 to Wed 23 Dec. Reassigned from Hansika (W3-HK-05). Settles R-HK-02. |
 | W3-RS-02, 03, 04 | Evidence viewer, upload screen, audit viewer stay. W3-RS-05, 06 stay P2. |
 
-### 8.5 Order of work in Week 2 (what each Claude Code does first, and where the cut line is)
+### 8.5 Order of work in Week 2 (what each person does first, and where the cut line is)
 | Person | Mon 7 | Tue 8 | Wed 9 | Thu 10 | Fri 11 | Tail Mon 14 and Tue 15 |
 |---|---|---|---|---|---|---|
 | Nikhil | 01, 11 (minimum), board confirmed 12:00 | 02 (SUPERSEDED), 03 start | 03 (bundle, real hash), sync 18:00 | 05 gate with scripted agents | review, freeze, promote | 05 loop, 06 A/B/C test, review SK-10 |
@@ -425,7 +425,7 @@ T-FRA-21 does not flip by itself, because its `_graph_run` passes no policy bund
 | Hansika | 01, start 02 | 02, 03 | 04 | 05 | 05 finish, status block | 06 (evidence builder, Intake), parser guide |
 | Saket | 01 (note by 12:00), start 02 | 02 (pass 2, after the bundle lands Tue) | 03, 04 (Challenger, entry-43 test) | 05 (CAM Writer) | 05 finish | 06 (proof), 10 (NK-04), 09 |
 | Rishith | 01, answer R-HK-02 | 02 | 02 finish, 08 (decisions) | 03 (decision screen) | 03 finish, 06 (deck) | 05 (real-worker API test) |
-Cut line inside the week, applied automatically by each Claude Code at the Wednesday 18:00 check: anything that is not P0 and not in the table above goes to the next week; if a P0 row is more than half a day late, say so in the status block and in the Wednesday sync, and Nikhil decides what moves.
+Cut line inside the week, applied automatically by each owner at the Wednesday 18:00 check: anything that is not P0 and not in the table above goes to the next week; if a P0 row is more than half a day late, say so in the status block and in the Wednesday sync, and Nikhil decides what moves.
 
 ### 8.6 Wednesday 18:00 checkpoint (what Nikhil checks, and what happens if it fails)
 | Check | Pass line | If it fails |

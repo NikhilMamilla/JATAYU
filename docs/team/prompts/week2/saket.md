@@ -1,6 +1,6 @@
 # WEEK 2 PERSONAL PROMPT: SAKET (LLM layer, Policy agent, Challenger, CAM Writer)
 
-Paste `docs/team/MASTER_PROMPT.md` (v1.2) first, then this file, then say: "I am Saket."
+Paste `MASTER_PROMPT.md` (not in this repository) (v1.2) first, then this file, then say: "I am Saket."
 Where this file and `docs/team/BOARD.md` disagree, the board wins. Your rows and acceptance tests are in board section 6.4; the cuts are in section 8.
 
 ## Your job this week

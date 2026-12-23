@@ -1,6 +1,6 @@
 # WEEK 3 PERSONAL PROMPT (v2): SAKET (policy sector map, LLM port, Challenger layer 2, CAM rewording)
 
-Paste `docs/team/MASTER_PROMPT.md` first, then this whole file, then say: "I am Saket."
+Paste `MASTER_PROMPT.md` (not in this repository) first, then this whole file, then say: "I am Saket."
 Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8 carries the Week 3 plan; until then `docs/team/week3_plan.md` wins. This version replaces the first Week 3 prompt.
 
 ## State of the repo (read this first)
@@ -15,7 +15,7 @@ Where this file and `docs/team/BOARD.md` disagree, the board wins once section 8
 First remove one of the three things that keep scenarios A and C from being approvable: POL-SEC-001 is UNKNOWN because `SECTOR_CODE` is never present, and a HARD rule with an unknown fact blocks. Then the LLM layer, which is advisory only: the demo never depends on a model.
 
 ## Read before you start
-- `docs/team/MASTER_PROMPT.md`, `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8 and DECISIONS_LOG entry D-W3-6 (the `sector_map` decision).
+- `MASTER_PROMPT.md` (not in this repository), `docs/team/week3_plan.md`, `docs/team/BOARD.md` section 8 and DECISIONS_LOG entry D-W3-6 (the `sector_map` decision).
 - `config/policy/lending_policy_v1.yaml` (POL-SEC-001: HARD, fact `SECTOR_CODE`, operator NOT_IN, `[ARMS, CRYPTO, GAMBLING, SPECULATIVE_TRADING]`, `on_unknown: FAIL`).
 - `src/saakshya/kernel/policy/schema.py`, `validate.py`, the hash code, and `case_facts.py` (yours; it says `SECTOR_CODE` is never present).
 - `tests/kernel/policy/` including `test_shipped_policy.py` and `test_hash.py`.
