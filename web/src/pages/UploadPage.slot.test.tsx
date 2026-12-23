@@ -229,7 +229,7 @@ describe("bank slot fields", () => {
 
   it("T-UI-71: the note on the screen matches what the worker does after PR-B and the wiring", () => {
     expect(API_NOTE).not.toContain("cannot read uploaded documents");
-    for (const word of ["Udyam", "KYC", "bureau", "bank statement", "account"]) {
+    for (const word of ["Udyam", "KYC", "bureau", "financial statements", "loan applications", "bank statement", "account"]) {
       expect(API_NOTE.toLowerCase()).toContain(word.toLowerCase());
     }
     renderPage({ createUpload: vi.fn(), putChunk: vi.fn(), finaliseUpload: vi.fn(), submitPassword: vi.fn() });
