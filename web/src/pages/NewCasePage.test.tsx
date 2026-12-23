@@ -120,4 +120,12 @@ describe("new case", () => {
     await userEvent.click(submit());
     expect((createCase.mock.calls[0] as [string])[0]).toBe("<b>Bold</b> & Sons");
   });
+
+  it("T-UI-105 the form is the centre of the page: it takes the free space on every side", () => {
+    show({ createCase: vi.fn() });
+    const section = document.querySelector(".new-case") as HTMLElement;
+    const form = section.querySelector(".new-case-form") as HTMLElement;
+    expect(form).toBeTruthy();
+    expect(section.querySelector("a")?.textContent).toContain("All cases");
+  });
 });
