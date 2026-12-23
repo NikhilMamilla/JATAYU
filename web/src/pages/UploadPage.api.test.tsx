@@ -117,7 +117,11 @@ describe("T-UI-60: which client the screen uses", () => {
   it("the seeded note no longer says that the upload service is not connected", () => {
     expect(SEEDED_DOCUMENTS_NOTE).toMatch(/seeded synthetic test data, not uploaded files/);
     expect(SEEDED_DOCUMENTS_NOTE).not.toMatch(/not connected/);
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/What the analysis reads from uploaded files is stated on the upload screen/);
+    // Since the live demo (Wed 23 Dec) a new case is read from its uploaded files, so the note says so.
+    expect(SEEDED_DOCUMENTS_NOTE).toBe(
+      "Demo path: the prepared cases use seeded synthetic test data, not uploaded files. " +
+        "A new case is read from the files you upload; the upload screen says which ones are read.",
+    );
   });
 });
 

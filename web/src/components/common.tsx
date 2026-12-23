@@ -15,11 +15,11 @@ export function SyntheticBanner() {
 }
 
 export const SEEDED_DOCUMENTS_NOTE =
-  "Demo path: the documents behind these cases are seeded synthetic test data, not uploaded files. What the " +
-  "analysis reads from uploaded files is stated on the upload screen.";
+  "Demo path: the prepared cases use seeded synthetic test data, not uploaded files. " +
+  "A new case is read from the files you upload; the upload screen says which ones are read.";
 
-/** Decision 63 (21 Dec): the demo runs on seeded documents and every screen that shows a case says so. Remove it only
- * when the worker reads documents that were uploaded through the screen. */
+/** Decision 63 (21 Dec): every screen that shows a case says the prepared cases run on seeded documents. Since the
+ * live demo (23 Dec) a new case is read from its uploaded files, and the note says that too. */
 export function SeededDocumentsNote() {
   return (
     <div className="slimnote" role="note">
