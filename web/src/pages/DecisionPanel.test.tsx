@@ -4,10 +4,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { DecisionRequestBody, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
+import type { CaseDetail, DecisionRequestBody, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
 import { ApiError } from "../errors";
-import { ReviewSummary } from "./CaseDetailPage";
+import { MemoTab } from "./case/MemoTab";
+import { ObjectionsTab } from "./case/ObjectionsTab";
 import { changedBindings, type DecisionClient, DecisionPanel, bindingOf, hardPolicyBlocks } from "./DecisionPanel";
+import { useDecision } from "./useDecision";
 
 const H = (c: string) => c.repeat(64);
 
@@ -106,19 +108,29 @@ function fakeClient(over: Partial<Record<keyof DecisionClient, unknown>> = {}) {
   };
 }
 
+const detail = { case_id: "CASE-A001", status: "AWAITING_APPROVAL", status_history: [] } as unknown as CaseDetail;
+
+/** The decision screen as CaseDetailPage wires it: useDecision called once, its object given to the Objections tab
+ * and to the decision panel. */
+function DecisionScreen(props: {
+  packet: ReviewPacket;
+  client: DecisionClient;
+  onPacket: (packet: ReviewPacket) => void;
+  onDecided: (decision: DecisionView) => void;
+}) {
+  const decision = useDecision({ caseId: props.packet.case_id, resetKey: "load-1", ...props });
+  return (
+    <>
+      <ObjectionsTab packet={props.packet} detail={detail} onEvidence={() => undefined} decision={decision} />
+      <DecisionPanel packet={props.packet} decision={decision} />
+    </>
+  );
+}
+
 function renderPanel(p: ReviewPacket, client = fakeClient()) {
   const onPacket = vi.fn();
   const onDecided = vi.fn();
-  const view = render(
-    <DecisionPanel
-      caseId={p.case_id}
-      packet={p}
-      client={client}
-      onPacket={onPacket}
-      onDecided={onDecided}
-      onEvidence={() => undefined}
-    />,
-  );
+  const view = render(<DecisionScreen packet={p} client={client} onPacket={onPacket} onDecided={onDecided} />);
   return { client, onPacket, onDecided, ...view };
 }
 
@@ -260,16 +272,7 @@ describe("decision screen", () => {
     await user.click(button("Approve for sanction"));
     expect(onPacket).toHaveBeenCalledWith(fresh);
     expect(submitDecision).toHaveBeenCalledTimes(1); // never resubmitted automatically
-    rerender(
-      <DecisionPanel
-        caseId="CASE-A001"
-        packet={fresh}
-        client={client}
-        onPacket={onPacket}
-        onDecided={() => undefined}
-        onEvidence={() => undefined}
-      />,
-    );
+    rerender(<DecisionScreen packet={fresh} client={client} onPacket={onPacket} onDecided={() => undefined} />);
     expect(screen.getByText(/Changed: case version 3 to 4/)).toBeTruthy();
     expect(button("Approve for sanction").disabled).toBe(true);
     await user.click(button("I have reviewed version 4"));
@@ -342,7 +345,7 @@ describe("decision screen", () => {
         ],
       },
     });
-    const { container } = render(<ReviewSummary packet={p} onEvidence={() => undefined} />);
+    const { container } = render(<MemoTab packet={p} detail={detail} onEvidence={() => undefined} />);
     expect(screen.getByRole("button", { name: "Open evidence ev:A1B2C3:T:p001:r004" })).toBeTruthy();
     expect(container.querySelector("del")?.textContent).toBe("Circular trading was ruled out.");
     expect(screen.getByText(/deleted: not enough evidence/)).toBeTruthy();
