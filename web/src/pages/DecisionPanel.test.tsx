@@ -143,8 +143,10 @@ describe("decision screen", () => {
     const values = within(screen.getByLabelText("Binding values"));
     expect(values.getByText("3")).toBeTruthy();
     expect(values.getByText("1")).toBeTruthy();
-    expect(values.getByText("aaaaaaaa…aaaa")).toBeTruthy();
-    expect(values.getByText("bbbbbbbb…bbbb")).toBeTruthy();
+    // The two hashes sit in the Technical details fold below the buttons (demo-ready layout).
+    const hashes = within(screen.getByLabelText("Binding hashes"));
+    expect(hashes.getByText("aaaaaaaa…aaaa")).toBeTruthy();
+    expect(hashes.getByText("bbbbbbbb…bbbb")).toBeTruthy();
   });
 
   it("R2 (T-UI-21): every objection shows class, severity and status as words", () => {
