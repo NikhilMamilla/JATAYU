@@ -157,16 +157,54 @@ function RulesBox({ results }: { results: PolicyResultView[] }) {
   );
 }
 
+/** Plain words for a group of findings with the same code, where the finding's own sentence would repeat or carries
+ * a score the officer does not need. Other codes keep their own sentence, one line each. */
+const GROUP_WORDS: Record<string, (n: number) => string> = {
+  POSSIBLE_SAME_PARTY: (n) =>
+    n === 1 ? "Two counterparty names may be one party; not merged." : `${n} pairs of counterparty names may be one party; not merged.`,
+};
+
+interface LookLine {
+  key: string;
+  text: string;
+  severity: string;
+  evIds: string[];
+}
+
+/** One line per finding, except codes with plain group words: those become one line with all their sources. */
+export function lookLines(findings: readonly Finding[]): LookLine[] {
+  const lines: LookLine[] = [];
+  const grouped = new Map<string, LookLine & { count: number }>();
+  for (const f of findings) {
+    const words = GROUP_WORDS[f.code];
+    if (!words) {
+      lines.push({ key: f.finding_id, text: f.text, severity: f.severity, evIds: f.ev_ids });
+      continue;
+    }
+    const line = grouped.get(f.code);
+    if (line) {
+      line.count += 1;
+      line.evIds = [...new Set([...line.evIds, ...f.ev_ids])];
+      line.text = words(line.count);
+    } else {
+      const fresh = { key: f.code, text: words(1), severity: f.severity, evIds: [...f.ev_ids], count: 1 };
+      grouped.set(f.code, fresh);
+      lines.push(fresh);
+    }
+  }
+  return lines;
+}
+
 function WorthALook({ findings, onEvidence }: { findings: Finding[]; onEvidence: (evIds: string[]) => void }) {
   return (
     <Box title="Worth a look">
       <ul className="summary-look">
-        {findings.map((f) => (
-          <li key={f.finding_id}>
+        {lookLines(findings).map((line) => (
+          <li key={line.key}>
             <span>
-              {f.text} {SEVERITY_WORDS[f.severity] ?? f.severity} severity.
+              {line.text} {SEVERITY_WORDS[line.severity] ?? line.severity} severity.
             </span>
-            <SourceChip evIds={f.ev_ids} noun={evidenceWord(f.ev_ids)} onOpen={onEvidence} />
+            <SourceChip evIds={line.evIds} noun={evidenceWord(line.evIds)} onOpen={onEvidence} />
           </li>
         ))}
       </ul>
@@ -177,7 +215,8 @@ function WorthALook({ findings, onEvidence }: { findings: Finding[]; onEvidence:
 export function SummaryTab({ packet, onEvidence }: CaseTabProps) {
   const findings: Finding[] = packet.findings ?? [];
   const circular = findings.filter((f) => f.code === "CIRCULAR_TRADING").sort(bySeverity)[0];
-  const low = findings.filter((f) => f.severity === "LOW");
+  // Low findings, except the policy agent's: those are already in the rules.
+  const low = findings.filter((f) => f.severity === "LOW" && f.agent !== "policy");
   return (
     <div className="summary">
       {circular ? (

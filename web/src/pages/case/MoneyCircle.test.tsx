@@ -1,4 +1,4 @@
-// T-UI-90..101: the money circle (UI guide v2, page 15). Props match FindingView.money_circle (MoneyCircleView), plus
+// T-UI-90..103: the money circle (UI guide v2, page 15). Props match FindingView.money_circle (MoneyCircleView), plus
 // the finding's sentence, which is shown instead of the drawing when the circle cannot be drawn. amount_paise is the
 // money that went round in all trips together, not one leg's amount; elapsed_days is one trip, first hop to last.
 import { render, screen } from "@testing-library/react";
@@ -68,7 +68,6 @@ describe("MoneyCircle", () => {
   it.each([
     ["more than 5 parties", parties(["a1", "a2", "a3", "a4", "a5", "a6"])],
     ["fewer than 2 parties", parties(["a1"])],
-    ["no applicant", [{ label: "x", is_applicant: false }, { label: "y", is_applicant: false }]],
     ["two applicants", [{ label: "x", is_applicant: true }, { label: "y", is_applicant: true }]],
   ])("T-UI-95: %s: the finding's sentence is shown instead of the drawing", (_case, list) => {
     const { container } = draw(list);
@@ -93,7 +92,8 @@ describe("MoneyCircle", () => {
     const long = "SYN-PARTY-B_circular-B-0001-LONG-NAME";
     const { container } = draw(parties(["account A", long, "account C"]));
     const shown = boxTexts(container, "money-circle__label")[1] ?? "";
-    expect(shown.endsWith("…")).toBe(true);
+    expect(shown).toContain("…");
+    expect(shown.endsWith("NAME")).toBe(true);
     expect(shown.length).toBeLessThan(long.length);
     expect(boxTexts(container, "money-circle__title")).toContain(`Party B: ${long}`);
     expect(screen.getByRole("img").getAttribute("aria-label")).toContain(`Party B (${long})`);
@@ -101,16 +101,46 @@ describe("MoneyCircle", () => {
 
   it("T-UI-100: several trips: the total is for all of them, and the days are for one trip", () => {
     const { container } = draw(parties(["a", "b", "c"]), 15_000_000, 40, 3);
-    expect(boxTexts(container, "money-circle__back")).toEqual(["₹1,50,000 went round in 3 trips; one trip took 40 days"]);
-    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("₹1,50,000 went round in 3 trips; one trip took 40 days.");
+    expect(boxTexts(container, "money-circle__back")).toEqual(["₹1,50,000 in all trips (3 trips); one trip took 40 days"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toContain("₹1,50,000 in all trips (3 trips); one trip took 40 days.");
   });
 
   it("T-UI-101: trips not known: the total is still called the total, never one step's amount", () => {
-    expect(backText("₹50,000", 40, null)).toBe("₹50,000 went round in all; one trip took 40 days");
-    expect(backText("₹50,000", 40, undefined)).toBe("₹50,000 went round in all; one trip took 40 days");
+    expect(backText("₹50,000", 40, null)).toBe("₹50,000 in all trips; one trip took 40 days");
+    expect(backText("₹50,000", 40, undefined)).toBe("₹50,000 in all trips; one trip took 40 days");
     expect(backText("₹50,000", 1, 1)).toBe("₹50,000 went round once and came back to the applicant in 1 day");
     const { container } = draw(parties(["a", "b", "c", "d", "e"]), 123_456_789, 40, null);
-    expect(boxTexts(container, "money-circle__back")).toEqual(["₹12,34,567.89 went round in all; one trip took 40 days"]);
+    expect(boxTexts(container, "money-circle__back")).toEqual(["₹12,34,567.89 in all trips; one trip took 40 days"]);
+  });
+
+  it("T-UI-102: long labels that start alike are shortened in the middle, so the end that tells them apart shows", () => {
+    const labels = ["SYN-PARTY-A_circular-A", "SYN-PARTY-B_circular-B", "SYN-PARTY-C_circular-C"];
+    const { container } = draw(parties(labels));
+    const shown = boxTexts(container, "money-circle__label");
+    expect(new Set(shown).size).toBe(3);
+    shown.forEach((text, i) => {
+      expect(text.startsWith("SYN-")).toBe(true);
+      expect(text).toContain("…");
+      expect(text.endsWith(`circular-${"ABC"[i]}`)).toBe(true);
+    });
+    expect(boxTexts(container, "money-circle__title")).toContain("Party B: SYN-PARTY-B_circular-B");
+  });
+
+  it("T-UI-103: no party marked as the applicant: still drawn, as Party A, B and C in the order sent", () => {
+    const list = [
+      { label: "x", is_applicant: false },
+      { label: "y", is_applicant: false },
+      { label: "z", is_applicant: false },
+    ];
+    const { container } = draw(list);
+    expect(boxTexts(container, "money-circle__name")).toEqual(["Party A", "Party B", "Party C"]);
+    expect(boxTexts(container, "money-circle__label")).toEqual(["x", "y", "z"]);
+    expect(boxTexts(container, "money-circle__back")).toEqual(["₹50,000 went round once and came back to Party A in 40 days"]);
+    expect(screen.getByRole("img").getAttribute("aria-label")).toBe(
+      "Money went from Party A (x) to Party B (y), then to Party C (z), and came back to Party A. " +
+        "₹50,000 went round once and came back to Party A in 40 days.",
+    );
+    expect(screen.queryByText(SENTENCE)).toBeNull();
   });
 
   it("T-UI-99: one day reads as a day; amounts may come as integer-paise strings", () => {

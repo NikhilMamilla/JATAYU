@@ -1,6 +1,6 @@
-// T-UI-130..139: the Summary tab (UI guide v2, pages 15 and 16): exactly one key box (circular trading with the money
+// T-UI-130..139, 153..154: the Summary tab (UI guide v2, pages 15 and 16): exactly one key box (circular trading with the money
 // circle, or the proposed loan), up to 3 policy rules with failed and not checked first, then "Worth a look".
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
@@ -96,6 +96,8 @@ function packet(over: Partial<ReviewPacket> = {}): ReviewPacket {
     ...over,
   } as unknown as ReviewPacket;
 }
+
+const cleanupOne = cleanup;
 
 function summary(p: ReviewPacket, onEvidence = vi.fn()) {
   const view = render(<SummaryTab packet={p} detail={detail} onEvidence={onEvidence} />);
@@ -198,6 +200,34 @@ describe("SummaryTab", () => {
     unmount();
     summary(packet());
     expect(screen.queryByRole("heading", { name: "Worth a look" })).toBeNull();
+  });
+
+  it("T-UI-153: several 'may be one party' findings make one plain sentence, without the score, with all sources", () => {
+    const same = (n: number) =>
+      finding({
+        finding_id: `S${n}`,
+        code: "POSSIBLE_SAME_PARTY",
+        severity: "LOW",
+        text: `Two counterparty names may be one party (score 91${n}0 bp); not merged.`,
+        ev_ids: [`ev:2DE144:T:p002:r00${n}`, `ev:2DE144:T:p003:r00${n}`],
+      });
+    summary(packet({ findings: [same(1), same(2), same(3)] }));
+    const box = screen.getByRole("heading", { name: "Worth a look" }).closest(".box") as HTMLElement;
+    const items = within(box).getAllByRole("listitem");
+    expect(items).toHaveLength(1);
+    expect(items[0]?.textContent).toContain("3 pairs of counterparty names may be one party; not merged. Low severity.");
+    expect(box.textContent).not.toMatch(/score|bp\b/);
+    expect(within(box).getByRole("button", { name: "6 transactions" })).toBeTruthy();
+    cleanupOne();
+    summary(packet({ findings: [same(1)] }));
+    expect(screen.getByText("Two counterparty names may be one party; not merged. Low severity.")).toBeTruthy();
+  });
+
+  it("T-UI-154: findings from the policy agent are left out of Worth a look: the rules already show them", () => {
+    const policyLow = finding({ finding_id: "P1", agent: "policy", code: "POLICY_SOFT_FAIL", severity: "LOW", text: "A soft rule failed." });
+    summary(packet({ findings: [policyLow] }));
+    expect(screen.queryByRole("heading", { name: "Worth a look" })).toBeNull();
+    expect(screen.queryByText(/A soft rule failed/)).toBeNull();
   });
 
   it("T-UI-137: never a risk score or the cover before the loan (DSCR 3.33)", () => {

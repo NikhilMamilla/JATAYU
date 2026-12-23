@@ -3,7 +3,8 @@
 // (MoneyCircleView). amount_paise is the money that went round in all trips together, not the amount of one leg, so it
 // is said once, on the way back, and never written on a single step; elapsed_days is one trip, first hop to last.
 // `sentence` is the finding's own text, shown instead of the drawing when it cannot be drawn (fewer than 2 or more
-// than 5 parties, or not exactly one applicant). Colours and fonts come from token names in styles/summary.css,
+// than 5 parties, or more than one party marked as the applicant). With no party marked as the applicant the circle
+// is still drawn, as Party A, B, C in the order sent. Colours and fonts come from token names in styles/summary.css,
 // never from a colour here. Party labels come from documents and stay plain text (React text nodes).
 import { useId } from "react";
 
@@ -38,39 +39,51 @@ export interface CircleBox {
   label: string;
 }
 
-/** The boxes in drawing order, starting at the applicant; null when the circle cannot be drawn. */
+const APPLICANT = "The applicant";
+const letter = (i: number) => `Party ${String.fromCharCode(65 + i)}`;
+
+/** The boxes in drawing order, starting at the applicant when one is marked; null when the circle cannot be drawn. */
 export function circleBoxes(parties: MoneyCircleParty[]): CircleBox[] | null {
   if (parties.length < MIN_PARTIES || parties.length > MAX_PARTIES) return null;
-  if (parties.filter((p) => p.is_applicant).length !== 1) return null;
+  const applicants = parties.filter((p) => p.is_applicant).length;
+  if (applicants > 1) return null;
+  if (applicants === 0) return parties.map((p, i) => ({ name: letter(i), label: p.label }));
   const start = parties.findIndex((p) => p.is_applicant);
   const ordered = [...parties.slice(start), ...parties.slice(0, start)];
-  return ordered.map((p, i) => ({ name: i === 0 ? "The applicant" : `Party ${String.fromCharCode(65 + i)}`, label: p.label }));
+  return ordered.map((p, i) => ({ name: i === 0 ? APPLICANT : letter(i), label: p.label }));
+}
+
+
+/** Where the money comes back to: "the applicant", or "Party A" when no party is marked as the applicant. */
+function homeOf(boxes: CircleBox[]): string {
+  const first = boxes[0];
+  return first === undefined || first.name === APPLICANT ? "the applicant" : first.name;
 }
 
 export function daysText(days: number): string {
   return days === 1 ? "1 day" : `${days} days`;
 }
 
-function named(box: CircleBox, first: boolean): string {
-  const name = first ? "the applicant" : box.name;
+function named(box: CircleBox): string {
+  const name = box.name === APPLICANT ? "the applicant" : box.name;
   return box.label ? `${name} (${box.label})` : name;
 }
 
-/** The way back in words: the total for all trips, and the days of one trip. */
-export function backText(amount: string, days: number, trips: number | null | undefined): string {
-  if (trips === 1) return `${amount} went round once and came back to the applicant in ${daysText(days)}`;
+/** The way back in words: the total for all trips (never one step's amount), and the days of one trip. */
+export function backText(amount: string, days: number, trips: number | null | undefined, home = "the applicant"): string {
+  if (trips === 1) return `${amount} went round once and came back to ${home} in ${daysText(days)}`;
   if (trips !== null && trips !== undefined && trips > 1) {
-    return `${amount} went round in ${trips} trips; one trip took ${daysText(days)}`;
+    return `${amount} in all trips (${trips} trips); one trip took ${daysText(days)}`;
   }
-  return `${amount} went round in all; one trip took ${daysText(days)}`;
+  return `${amount} in all trips; one trip took ${daysText(days)}`;
 }
 
 /** The text alternative: the whole circle in order, then the way back. */
 export function circleDescription(boxes: CircleBox[], back: string): string {
   const [first, ...rest] = boxes;
   if (first === undefined) return "";
-  const steps = rest.map((b) => named(b, false)).join(", then to ");
-  return `Money went from ${named(first, true)} to ${steps}, and came back to the applicant. ${back}.`;
+  const steps = rest.map((b) => named(b)).join(", then to ");
+  return `Money went from ${named(first)} to ${steps}, and came back to ${homeOf(boxes)}. ${back}.`;
 }
 
 // Geometry in viewBox units. The drawing scales to the width of its box.
@@ -85,9 +98,13 @@ function boxWidth(n: number): number {
   return n <= 2 ? 160 : n === 3 ? 140 : n === 4 ? 120 : 100;
 }
 
+/** Shortened in the middle: labels often share a start ("SYN-PARTY-…") and differ at the end, so the end stays. */
 function shorten(label: string, boxWidth: number): string {
   const fits = Math.floor((boxWidth - 12) / MONO_CHAR);
-  return label.length <= fits ? label : `${label.slice(0, Math.max(1, fits - 1))}…`;
+  if (label.length <= fits) return label;
+  const head = Math.max(1, Math.floor((fits - 1) * 0.3));
+  const tail = Math.max(1, fits - 1 - head);
+  return `${label.slice(0, head)}…${label.slice(label.length - tail)}`;
 }
 
 export function MoneyCircle({ parties, amount_paise, elapsed_days, trips, sentence }: MoneyCircleProps) {
@@ -96,7 +113,7 @@ export function MoneyCircle({ parties, amount_paise, elapsed_days, trips, senten
   if (boxes === null) return <p className="money-circle-sentence">{sentence}</p>;
 
   const head = `money-circle-head-${rawId.replace(/[^A-Za-z0-9_-]/g, "")}`;
-  const back = backText(rupeesText(amount_paise), elapsed_days, trips);
+  const back = backText(rupeesText(amount_paise), elapsed_days, trips, homeOf(boxes));
   const n = boxes.length;
   const boxW = boxWidth(n);
   const gap = (VIEW_W - n * boxW) / (n - 1);
