@@ -209,3 +209,14 @@ in hand first), the API and the web app. The database stays under `data/` (git-i
 POL-UDY-001 do not pass, and there is no GST return in the set. They wait for the GST-3B reader and the KYC person match,
 both PLANNED.
 
+**What was run on Wed 23 Dec 2026** (`feat/rishith-live-refresh`: integration `82d7fcd` with #399 and this branch),
+headless Chrome at 1366 x 768. Every step was done on the screen, with no API call by the script. The run was done once in
+the light theme and once in the dark theme, each with a new case. Screenshots and run logs: `docs/demo/ui-live-refresh/`.
+- `demo_live.ps1` was ready after 11 s.
+- New case, six uploads, Start analysis: the page went from "Queued for analysis" to "Analysing" after 3.2 s and to
+  "Awaiting approval" after **24.4 s** in both themes. It updated on its own: no reload by hand, no "Loading case…", and
+  the page was not rebuilt.
+- The new case showed Blocked, Not graded, Proposed and EMI —, with 5 hard and 6 other objections.
+- Also run on screen: CASE-RW-B blocked, with a memo evidence chip opened; CASE-RW-A (light) and CASE-RW-C (dark) approved
+  ("Sanction (draft)", Approve at 702 to 742 px); admin1's chain check said "Chain intact".
+- The demo check passed all four parts in 70 s. `-Stop` left no container running.
