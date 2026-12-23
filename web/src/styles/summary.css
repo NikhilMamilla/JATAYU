@@ -36,7 +36,6 @@
   fill: var(--stop);
 }
 
-.money-circle__amount,
 .money-circle__back {
   fill: var(--text);
   font-family: var(--font-mono);
