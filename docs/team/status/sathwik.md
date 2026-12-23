@@ -1355,11 +1355,11 @@ Week 4: generator 0.8.0 (decision 67), when Nikhil selects it. Not started. No h
 UI day, Wed 23 Dec (on `integration`, not in main `b846c1e`), Saket's UI work taken over with Nikhil's written OK:
 - Merged: #391 (Summary tab and evidence panel, at `bc5c83b`), #394 (audit trail restyle, at `b031f65`), #397 (Rules, Memo and Objections tabs, Summary fixes, audit dates, at `f629df9`). #397 also carries the money-circle fix `32a1298` (the all-trips total said once), pushed after #391 merged.
 - Closed: #395 (words.ts came into integration with #391; the branch is kept).
-- PLANNED: the tabs polish PR (Objections tab number, amber Overridable badge, Rules limit column, Summary with no loan), from integration after #399 is merged.
+- IN_REVIEW: #401, the tabs polish (Objections tab number, amber Overridable badge, Rules limit column, Summary with no loan), from integration `82d7fcd`, head `b8338fb`. Found, not changed: on a `NONE_FEASIBLE` case the decision banner (`DecisionBanner.tsx`, Rishith's file) still shows Proposed ₹0.00 and EMI ₹0.00.
 
 What I ran:
 - Tue 22 Dec, from 15:30 until the chaos run was finished: nothing (no pytest, no make chaos).
-- Wed 23 Dec: only the web tests and typecheck in the web container, and the dev demo app (synthetic data) for screenshots. No pytest, no make chaos.
+- Wed 23 Dec: only the web tests and typecheck in the web container, and the dev app (synthetic data) for screenshots: demo mode, and store mode with the seeded real-worker cases plus one case uploaded (six synthetic PDFs) and run by the real worker. No pytest, no make chaos.
 - I did not touch `test_sigterm_on_an_idle_worker_exits_0`.
 
 Not verified by me: the chaos suite on `b846c1e` (not re-run, as Nikhil reports).
