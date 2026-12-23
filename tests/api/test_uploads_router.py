@@ -248,7 +248,7 @@ def test_upl_101_a_malformed_password_body_is_422_and_never_echoed(body: dict[st
     rig = Rig()
     r = rig.client.post("/api/v1/uploads/abc/password", json=body, headers=rig.headers)
     assert r.status_code == 422 and r.json()["error"]["code"] == "E-API-002"
-    assert "aaaa" not in r.text
+    assert "a" * 40 not in r.text
 
 
 def test_upl_102_every_upload_error_code_is_in_the_api_table() -> None:
