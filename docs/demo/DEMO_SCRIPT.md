@@ -69,10 +69,10 @@ completed:** A and C approved, B refused (409 E-DEC-002), N stopped at "Needs do
 ## 3. Case B: circular trading (`CASE-B001`)
 | Step | Click path | Expected result | What to say | Status today |
 |---|---|---|---|---|
-| B.1 | Cases > CASE-B001 | red box "Blocked: 1 open objection(s) (CIRCULAR_TRADING); 1 hard, 1 critical." | "The fraud agent found money moving in a closed loop between related parties. That is a hard objection: it cannot be explained away, only rejected or sent back." | WORKING (dev data) |
-| B.2 | read the objection and its evidence chips | CIRCULAR_TRADING, CRITICAL, HARD, OPEN, with three transaction evidence ids `ev:...:T:...` | "Every fraud flag is traceable to transaction ids, as the use case requires. The officer can open each one." | WORKING in the browser on DEV ONLY demo data: two of the three ids opened in the viewer from the case page, the first from a memo sentence; the chips on the objection itself were not clicked separately (run on `integration` `65f2065` on 21 Dec, `w3-rs-02/run_log_integration_case_b.txt`) |
-| B.3 | look for Approve for sanction | **there is no Approve button**: "Approval is not possible: hard policy rule(s) POL-FRD-001 failed or could not be checked. You can reject or send back.". (POL-FRD-001 is the real HARD rule, `FRAUD_CRITICAL_COUNT == 0`, #143; the dev demo data uses the same id.); the HARD objection says "Can only lead to reject or send back." | "Even if someone sent an approval anyway, the server refuses it (409 E-DEC-002, an open objection): the rule lives in the backend, not in the screen." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/B1-blocked.png`). E-DEC-002 needs a packet, so it shows on this demo case; through the real worker today the refusal is E-DEC-001 (section 7). The 409 E-DEC-002 was shown by an approve request sent from the same browser through the UI proxy (run log), because the screen offers no Approve to press. The on-screen refusal text is covered by vitest T-UI-23 |
-| B.4 | Reject with a reason | Reject stays disabled until the reason has 10 characters; then status "Rejected"; audit event (API: 200, REJECTED) | "Reject and send back always need a written reason, and every decision attempt is in the audit trail." | WORKING in the browser on DEV ONLY demo data (9 Dec, `w2-rs-03/B3-rejected.png`); vitest T-UI-27 |
+| B.1 | Cases > CASE-B001 | banner **Blocked**: "A hard rule failed or could not be checked. You can reject or send back." and "1 hard objection is open"; Risk grade E, Asked for ₹30,00,000.00, Proposed ₹15,00,000.00 for 36 months, EMI ₹49,821.00; status chip "Awaiting approval" | "The fraud check found money moving in a closed loop of three transactions. That is a hard objection: it cannot be explained away, only rejected or sent back." | WORKING in the browser on DEV ONLY demo data (read on screen Wed 23 Dec, #402) |
+| B.2 | Objections tab, then the **3 transactions** chip on the objection | CIRCULAR_TRADING, Hard, "CRITICAL SEVERITY · OPEN", "Circular trading cycle of length 3 found (synthetic).", "Can only lead to reject or send back."; the chip opens the evidence viewer with the three transaction ids `ev:B7C8D9:T:p003:r021`, `ev:B7C8D9:T:p004:r005`, `ev:B7C8DA:T:p002:r011` | "Every fraud flag is traceable to transaction ids, as the use case requires. The officer can open each one." | WORKING in the browser on DEV ONLY demo data (Wed 23 Dec: the chip and its three ids) |
+| B.3 | look for Approve for sanction | **there is no Approve button**; the panel shows "Hard 1", "Overridable 0" and "Approval is not possible: hard policy rule(s) POL-FRD-001 failed or could not be checked. You can reject or send back." (POL-FRD-001 is the real HARD rule, `FRAUD_CRITICAL_COUNT == 0`, #143; the dev demo data uses the same id.) | "Even if someone sent an approval anyway, the server refuses it (409 E-DEC-002, an open objection): the rule lives in the backend, not in the screen." | Screen WORKING on DEV ONLY demo data (Wed 23 Dec). The 409 E-DEC-002 was shown on 9 Dec by an approve request sent from the browser through the UI proxy (`w2-rs-03/` run log), because the screen offers no Approve to press; the on-screen refusal text is covered by vitest T-UI-23 |
+| B.4 | Reject with a reason | Reject stays disabled until the reason has 10 characters (disabled with 9); then "Decision recorded: Reject · decision DEC-0001", status "Rejected", banner "Rejected: A decision is recorded for this case." (API: 200, REJECTED); audit event | "Reject and send back always need a written reason, and every decision attempt is in the audit trail." | WORKING in the browser on DEV ONLY demo data (Wed 23 Dec); vitest T-UI-27 |
 
 ## 4. Case C: hidden instruction (`CASE-C001`), DEV ONLY demo data, not detection
 **Say this first (hardening item 40):** the HIDDEN_TEXT objection on this case is written into the DEV ONLY demo data. The real
@@ -179,34 +179,44 @@ and the built images (`saakshya-dev:local`, the API and web images from SETUP se
     powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1
 
 1. It makes a new database under `data/` and seeds the five cases CASE-RW-A, B, C, N and I. The real worker runs once on them.
-2. It starts the API in store mode, the web app and the real worker. The worker keeps running, so a case uploaded during
-   the demo is analysed.
+2. It starts the API in store mode, the web app and the real worker (`python -m saakshya.orchestrator.main` in the dev
+   image). The worker keeps running, so a case created during the demo is analysed.
 3. When all three are ready, it prints the address (http://127.0.0.1:5173) and the three sign-in passwords. The passwords
    are printed **on the terminal only**, never into a file, and change with every start. Do not save them.
-4. It copies six clean synthetic PDFs (scenario A: bank statement, KYC, Udyam, bureau report, financial statements, loan
-   application) to `Documents\Saakshya demo files` (change it with `-FilesDir`). It prints what to type for the New case
-   step and the bank statement's account details: Whose account **Applicant**, Account type **Current**, Account holder
-   **Synthetic Traders**, Bank IFSC **SYNT0000001**.
+4. It copies six clean synthetic PDFs (scenario A) to `Documents\Saakshya demo files` (change it with `-FilesDir`):
+   `1-bank-statement.pdf`, `2-kyc.pdf`, `3-udyam.pdf`, `4-bureau-report.pdf`, `5-financial-statements.pdf`,
+   `6-loan-application.pdf`.
 
 **Stop:** `powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1 -Stop` stops the worker (it finishes the job
 in hand first), the API and the web app. The database stays under `data/` (git-ignored).
 
-**The worker command** is `python -m saakshya.orchestrator.main` in the dev image. `-WorkerCommand "<command>"` replaces it.
-This is a placeholder until Nikhil sends the tested command (PLANNED).
+**Before sharing the screen:**
+- Share **only the Chrome window**, never the whole screen: the terminal shows the passwords.
+- Sign in before you start sharing.
+- Turn off Chrome's "save password" pop-ups.
 
-**What was run on Wed 23 Dec 2026** (`feat/rishith-demo-ready`, headless Chrome at 1366 x 768): start took 10 s. Signed in
-as officer1. CASE-RW-B was Blocked with no Approve button. A memo evidence chip opened the evidence panel. CASE-RW-A was
-approved: "Sanction (draft)", and Approve was in view without scrolling. A new case was created with the six PDFs uploaded
-on the upload screen. admin1's chain check said "Chain intact: 36 events checked". The stop option left no container
-running. All WORKING.
+### The New case step, on screen
+| Step | Click path | Expected result | What to say | Status today |
+|---|---|---|---|---|
+| 8.1 | Cases > **New case** | the New case form with one field, Business name | "A new application starts with the business name only. The amount comes from the loan application." | WORKING |
+| 8.2 | type `SYN APPLICANT SYNTHETIC TRADERS PVT LTD`, click **Create and upload documents** | the upload screen for the new case id, with the document checklist | "Each case gets its own id. Now the officer uploads the documents." | WORKING |
+| 8.3 | Document **Bank statement** (already chosen); account details: Whose account **Applicant**, Account type **Current**, Account holder **Synthetic Traders**, Bank IFSC **SYNT0000001**; choose `1-bank-statement.pdf`; **Upload** | the green box "Uploaded: Bank statement · 1 page", with **Start analysis** and **Upload another document** in it; the checklist marks the bank statement | "A bank statement does not say whose account it is, so the officer states it. The document never decides that." | WORKING |
+| 8.4 | **Upload another document**. The Document box now shows the next type not yet uploaded, in the order of the list, so after the bank statement it offers GST return (GSTR-1). Choose **Financial statements** once by hand and upload `5-financial-statements.pdf`. After that each next type is already chosen: upload `2-kyc.pdf` (KYC record), `3-udyam.pdf` (Udyam certificate), `4-bureau-report.pdf` (Credit bureau report) and `6-loan-application.pdf` (Loan application), with **Upload another document** between them | the green "Uploaded: …" box for each, 1 page each; the checklist marks all six | (no words needed; check the Document box before each Upload) | WORKING |
+| 8.5 | **Start analysis** in the green "Uploaded" box (there is one Start analysis button on the page) | the case page, "Queued for analysis", the line "This page updates itself every 3 seconds"; then "Analysing", then "Awaiting approval" with no reload by hand | "The real worker reads the six documents now. The page follows it on its own." | WORKING (about 20 to 30 s, see below) |
+| 8.6 | the analysed case | banner **Blocked**, Risk grade **Not graded**, Proposed and EMI **—**, "5 hard and 6 other objections are open"; no Approve button | "The documents were read in about 20 seconds. The system could not confirm everything, so it blocks and does not guess." | WORKING. **Never call an uploaded case approvable.** |
 
-**The new case, honestly:**
-- There is no screen yet to create a case or to start its first run. Hansika's New case page is not merged. On 23 Dec the
-  case was created and its run started through the API. Status of the New case step: PLANNED.
-- The worker took **20.8 s** from run start to "Awaiting approval". All six uploads were parsed.
-- The case ended **Blocked**, grade INCONCLUSIVE, proposal Rs 0, with 5 hard and 6 other open objections. The hard ones
-  were 4 CHK_POLICY_HARD (the hard rules POL-DSCR-001, POL-KYC-001, POL-RSK-001 and POL-UDY-001 did not pass) and
-  CHK_AGENT_INCONCLUSIVE. The others were CHK_GST_MISSING (no GST return in the set), CHK_BINDING_NOT_REQUESTED and
-  4 CHK_SCAN_SIGNAL.
-- Never say the uploaded clean set can be approved today. Say: "The documents were read and analysed in about 20
-  seconds. The analysis could not conclude, so the officer cannot approve."
+**Why the uploaded case is blocked (do not fix on stage):** the hard rules POL-DSCR-001, POL-KYC-001, POL-RSK-001 and
+POL-UDY-001 do not pass, and there is no GST return in the set. They wait for the GST-3B reader and the KYC person match,
+both PLANNED.
+
+**What was run on Wed 23 Dec 2026** (`feat/rishith-live-refresh`: integration `82d7fcd` with #399 and this branch),
+headless Chrome at 1366 x 768. Every step was done on the screen, with no API call by the script. The run was done once in
+the light theme and once in the dark theme, each with a new case. Screenshots and run logs: `docs/demo/ui-live-refresh/`.
+- `demo_live.ps1` was ready after 11 s.
+- New case, six uploads, Start analysis: the page went from "Queued for analysis" to "Analysing" after 3.2 s and to
+  "Awaiting approval" after **24.4 s** in both themes. It updated on its own: no reload by hand, no "Loading case…", and
+  the page was not rebuilt.
+- The new case showed Blocked, Not graded, Proposed and EMI —, with 5 hard and 6 other objections.
+- Also run on screen: CASE-RW-B blocked, with a memo evidence chip opened; CASE-RW-A (light) and CASE-RW-C (dark) approved
+  ("Sanction (draft)", Approve at 702 to 742 px); admin1's chain check said "Chain intact".
+- The demo check passed all four parts in 70 s. `-Stop` left no container running.

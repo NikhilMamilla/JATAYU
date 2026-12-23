@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { CaseDetail, ReviewPacket } from "../../api/types";
+import styles from "../../styles.css?raw";
 import { DecisionPanel } from "../DecisionPanel";
 import type { Decision } from "../useDecision";
 import {
@@ -122,6 +123,52 @@ describe("cover after loan", () => {
     expect(container.textContent).toContain("₹25,00,000.00");
     expect(container.textContent).toContain("₹20,00,000.00");
     expect(screen.getByText("Proposed")).toBeTruthy();
+  });
+});
+
+describe("banner when the analysis could not conclude", () => {
+  const blockedNone = () =>
+    packet({
+      proposal: {
+        amount_paise: 0,
+        tenure_months: 36,
+        emi_paise: 0,
+        risk_grade: "INCONCLUSIVE",
+        binding_constraint: "NONE_FEASIBLE",
+      } as unknown as ReviewPacket["proposal"],
+      metrics: [],
+    });
+
+  it("says Not graded in normal text size instead of INCONCLUSIVE", () => {
+    const { container } = render(
+      <DecisionBanner packet={blockedNone()} detail={detail()} onEvidence={() => undefined} decision={decision({ hardBlocks: hardFail })} canDecide />,
+    );
+    const grade = within(container).getByText("Risk grade").nextElementSibling!;
+    expect(grade.textContent).toBe("Not graded");
+    expect(grade.classList.contains("banner-grade-none")).toBe(true);
+    expect(container.textContent).not.toContain("INCONCLUSIVE");
+    const rule = styles.split("\n").find((line) => line.startsWith(".banner-grade-none")) ?? "";
+    expect(rule).toContain("15px"); // body text size, not the 34px grade letter
+  });
+
+  it("shows a dash for Proposed and EMI when no loan fits, never Rs 0.00", () => {
+    const { container } = render(
+      <DecisionBanner packet={blockedNone()} detail={detail()} onEvidence={() => undefined} decision={decision({ hardBlocks: hardFail })} canDecide />,
+    );
+    expect(within(container).getByText("Proposed").nextElementSibling?.textContent).toBe("—");
+    expect(within(container).getByText("EMI").nextElementSibling?.textContent).toBe("—");
+    expect(container.textContent).not.toContain("₹0.00");
+    expect(container.textContent).not.toContain("36 months"); // no tenure for a loan that does not exist
+    expect(container.textContent).toContain("₹20,00,000.00"); // the amount asked for stays
+    expect(container.textContent).toContain("Blocked");
+  });
+
+  it("keeps a real grade and real amounts as they are", () => {
+    const { container } = render(
+      <DecisionBanner packet={packet()} detail={detail()} onEvidence={() => undefined} decision={decision()} canDecide />,
+    );
+    expect(within(container).getByText("Risk grade").nextElementSibling?.textContent).toBe("A");
+    expect(within(container).getByText("EMI").nextElementSibling?.textContent).toBe("₹65,477.44");
   });
 });
 

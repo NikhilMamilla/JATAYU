@@ -35,23 +35,10 @@ FILES = (
 for name, pdf in FILES:
     (out / name).write_bytes(pdf)
 
-
-def rupees(paise: int) -> str:
-    """Indian grouping, whole rupees: 2000000 rupees -> 20,00,000."""
-    digits = str(paise // 100)
-    head, tail = digits[:-3], digits[-3:]
-    groups = []
-    while len(head) > 2:
-        groups.insert(0, head[-2:])
-        head = head[:-2]
-    return ",".join(([head] if head else []) + groups + [tail])
-
-
 application = bundle.loan_applications[0]
 print(f"{len(FILES)} PDF files written (scenario A, the clean case, synthetic)")
-print("New case: business name   " + (application.applicant_name or "any synthetic name"))
-print(f"          amount asked    Rs {rupees(application.requested_amount_paise)}")
-print(f"          tenure          {application.tenure_months} months")
+print("New case: Business name   " + (application.applicant_name or "any synthetic name"))
+print("Upload: the six files in their slots, then Start analysis")
 print("Bank statement, account details:")
 print("          Whose account   Applicant")
 print("          Account type    Current")

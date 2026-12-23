@@ -114,6 +114,9 @@ export function DecisionBanner({
   const cover = coverAfterLoan(packet.metrics ?? []);
   const limit = coverLimit(packet);
   const same = sameAmount(detail, packet);
+  // No loan fits inside policy: there is no proposed amount and no EMI, so a dash, never "₹0.00".
+  const noLoan = proposal.binding_constraint === "NONE_FEASIBLE";
+  const graded = proposal.risk_grade !== "INCONCLUSIVE";
   return (
     <div className={`decision-banner decision-banner-${tone}`}>
       <div className="banner-answer">
@@ -125,7 +128,11 @@ export function DecisionBanner({
       <dl className="banner-facts">
         <div>
           <dt className="label">Risk grade</dt>
-          <dd className="banner-grade">{proposal.risk_grade}</dd>
+          {graded ? (
+            <dd className="banner-grade">{proposal.risk_grade}</dd>
+          ) : (
+            <dd className="banner-grade-none">Not graded</dd>
+          )}
         </div>
         <div>
           <dt className="label">Asked for</dt>
@@ -135,13 +142,13 @@ export function DecisionBanner({
         {!same && (
           <div>
             <dt className="label">Proposed</dt>
-            <dd className="banner-money">{formatInr(proposal.amount_paise)}</dd>
-            <dd className="banner-sub">{proposal.tenure_months} months</dd>
+            <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.amount_paise)}</dd>
+            {!noLoan && <dd className="banner-sub">{proposal.tenure_months} months</dd>}
           </div>
         )}
         <div>
           <dt className="label">EMI</dt>
-          <dd className="banner-money">{formatInr(proposal.emi_paise)}</dd>
+          <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.emi_paise)}</dd>
         </div>
         <div>
           <dt className="label">Cover after loan</dt>

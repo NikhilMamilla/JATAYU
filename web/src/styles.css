@@ -166,6 +166,7 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .banner-facts > div { padding: var(--space-3) var(--space-4); border-left: 1px solid var(--rule); }
 .banner-facts dd { margin: 0; }
 .banner-grade { font: 800 34px/37px var(--font-display); }
+.banner-grade-none { font: 500 15px/22px var(--font-sans); padding-top: var(--space-1); }
 .banner-money { font: 500 23px/37px var(--font-mono); font-variant-numeric: tabular-nums; }
 .banner-sub { font-size: 13px; opacity: 0.85; }
 

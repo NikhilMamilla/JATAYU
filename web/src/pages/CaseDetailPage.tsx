@@ -6,7 +6,8 @@
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 
-import type { CaseDetail, DecisionView, ReviewPacket, RunStarted } from "../api/types";
+import type { ApiClient } from "../api/client";
+import type { CaseDetail, CaseStatus, DecisionView, ReviewPacket, RunStarted } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
@@ -55,6 +56,27 @@ export function withFreshPacket(prev: State, packet: ReviewPacket): State {
   return { ...prev, packet, detail: { ...prev.detail, case_version: packet.case_version } };
 }
 
+/** While the worker has the case, the page reloads it quietly every POLL_MS (Wed 23 Dec, live demo). */
+export const POLL_MS = 3000;
+export const LIVE_STATUSES: ReadonlySet<CaseStatus> = new Set<CaseStatus>(["QUEUED", "RUNNING"]);
+
+type ReadyState = Extract<State, { kind: "ready" }>;
+
+/** One load of the case and its packet. No packet yet is not an error: the server says what is missing. */
+export async function loadCase(client: Pick<ApiClient, "getCase" | "getReview">, caseId: string): Promise<ReadyState> {
+  const [detail, review] = await Promise.all([
+    client.getCase(caseId),
+    client.getReview(caseId).catch((err: unknown) => {
+      const error = toApiError(err);
+      if (error.code === "E-API-008") return missingParts(error);
+      throw error;
+    }),
+  ]);
+  return Array.isArray(review)
+    ? { kind: "ready", detail, packet: null, missing: review }
+    : { kind: "ready", detail, packet: review };
+}
+
 export function CaseDetailPage() {
   const { caseId = "" } = useParams();
   const { client, session } = useAuth();
@@ -65,27 +87,14 @@ export function CaseDetailPage() {
   const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
   const [lastRun, setLastRun] = useState<RunStarted | null>(null);
   const [tab, setTab] = useState<CaseTab>("summary");
+  const [refreshError, setRefreshError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let active = true;
     setState({ kind: "loading" });
-    Promise.all([
-      client.getCase(caseId),
-      client.getReview(caseId).catch((err: unknown) => {
-        const error = toApiError(err);
-        if (error.code === "E-API-008") return missingParts(error); // no packet yet: the server says what is missing
-        throw error;
-      }),
-    ])
-      .then(
-        ([detail, review]) =>
-          active &&
-          setState(
-            Array.isArray(review)
-              ? { kind: "ready", detail, packet: null, missing: review }
-              : { kind: "ready", detail, packet: review },
-          ),
-      )
+    setRefreshError(null);
+    loadCase(client, caseId)
+      .then((next) => active && setState(next))
       .catch((err: unknown) => active && setState({ kind: "error", error: toApiError(err) }));
     return () => {
       active = false;
@@ -124,6 +133,28 @@ export function CaseDetailPage() {
     resetKey: `${caseId}#${reloads}`,
   });
 
+  // Quiet refresh while the worker has the case: the page stays as it is (no "Loading case…", no jump) and only the
+  // new answer replaces the old one. It stops when the status changes, when the page is left, or on an error, and it
+  // never runs while a decision is possible, so text the officer typed is never lost.
+  const live = ready !== null && !canDecide && refreshError === null && LIVE_STATUSES.has(ready.detail.status);
+  useEffect(() => {
+    if (!live) return;
+    let active = true;
+    const timer = window.setTimeout(() => {
+      loadCase(client, caseId)
+        .then((next) => {
+          if (!active) return;
+          if (!LIVE_STATUSES.has(next.detail.status)) setLastRun(null); // the queued run has finished
+          setState(next);
+        })
+        .catch((err: unknown) => active && setRefreshError(toApiError(err)));
+    }, POLL_MS);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [live, client, caseId, state]);
+
   if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
   if (state.kind === "error") {
     return (
@@ -156,6 +187,17 @@ export function CaseDetailPage() {
         )}
         <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />
       </div>
+      {live && (
+        <p className="muted case-live" role="status">
+          The analysis has not finished yet. This page updates itself every {POLL_MS / 1000} seconds.
+        </p>
+      )}
+      {refreshError && (
+        <div className="case-live">
+          <p className="muted">The page stopped updating itself. Reload the page to see the latest state.</p>
+          <ErrorNotice error={refreshError} />
+        </div>
+      )}
       {lastRun && (
         <div className="ok" role="status">
           Run {lastRun.run_no} is queued for analysis.
