@@ -1,0 +1,32 @@
+/* Screens: sign in, case list, upload (UI guide v2, pages 10, 13, 14, 18). Colour tokens only, no hex value. */
+
+/* Sign in (page 14): the cover is always dark, the form card follows the saved theme. The cover runs the full width
+   of the window even though <main> is 1240 wide. */
+.login-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: var(--space-6);
+  align-items: center;
+  box-sizing: border-box;
+  width: 100vw;
+  min-height: 560px;
+  margin: calc(var(--space-4) * -1) calc(50% - 50vw) calc(var(--space-6) * -1);
+  padding: var(--space-6) max(var(--space-3), calc((100vw - var(--content)) / 2 + var(--space-3)));
+  background: var(--page);
+  color: var(--text);
+}
+.login-brand { min-width: 0; }
+.login-name { font: 800 96px/96px var(--font-display); margin: 0; color: var(--text); letter-spacing: -0.02em; }
+.login-name .brand-dot { color: var(--accent); }
+.login-mark { font: 400 44px/52px var(--font-mark); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.login-line { font: 400 17px/27px var(--font-sans); color: var(--muted); margin: 0; max-width: 28rem; }
+.login-card { max-width: none; margin: 0; background: var(--card); color: var(--text); border-color: var(--rule); }
+.login-card h2 { margin-top: 0; }
+.password-row { position: relative; display: grid; }
+.password-row input { padding-right: 44px; }
+.password-eye { position: absolute; right: 0; top: 0; min-height: 40px; width: 40px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+.password-eye:hover { background: transparent; color: var(--text); }
+@media (max-width: 999px) {
+  .login-cover { grid-template-columns: minmax(0, 1fr); }
+  .login-name { font-size: 64px; line-height: 64px; }
+}
