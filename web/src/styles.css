@@ -127,7 +127,11 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .case-main > .tabs { margin-top: 0; }
 
 /* Page title: case id small above the business name, both inside #case-title. */
-.case-title { margin: var(--space-2) 0 var(--space-1); }
+/* Case page: a smaller gap between the Demo path note and the title, so the decision buttons fit at 1366 x 768. */
+.main:has(.case-page) { padding-top: var(--space-2); }
+.case-page > p:first-child { margin: 0; }
+.case-page .case-layout { margin-top: var(--space-3); }
+.case-title { margin: var(--space-1) 0; }
 .case-title .case-id { display: block; font: 500 13px/22px var(--font-mono); color: var(--muted); }
 .case-title .case-name { margin-right: var(--space-2); }
 .case-title .chip { vertical-align: middle; }
@@ -166,14 +170,19 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .banner-sub { font-size: 13px; opacity: 0.85; }
 
 /* Decision panel (page 15): stays in view while scrolling; moves under the banner below 1000 px. */
-.decision-panel { position: sticky; top: var(--space-3); }
+.decision-panel { position: sticky; top: var(--space-3); padding-top: var(--space-3); }
 .decision-panel h2 { margin-top: 0; }
 /* Buttons full width, one below the other. */
 .decision-panel .actions { flex-direction: column; }
 .decision-panel .actions button { width: 100%; }
-.decision-counts { display: flex; gap: var(--space-2); margin: 0 0 var(--space-3); }
+.decision-counts { display: flex; gap: var(--space-2); margin: 0 0 var(--space-2); }
+.decision-panel textarea { min-height: 64px; }
 .binding .facts { margin: 0 0 var(--space-2); }
-.tech { border-top: 1px solid var(--rule); padding-top: var(--space-2); margin-bottom: var(--space-3); }
+/* R1: case version and run on one line, always in view above the buttons. */
+.binding-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
+.binding-line dd { margin-right: var(--space-3); }
+/* The two hashes fold under Technical details, below the buttons. */
+.tech { border-top: 1px solid var(--rule); padding-top: var(--space-2); margin: var(--space-3) 0 0; }
 .tech summary { cursor: pointer; font-weight: 500; color: var(--muted); }
 .tech[open] summary { margin-bottom: var(--space-2); }
 .decision-panel-none { border: 1px solid var(--rule); padding: var(--space-4); background: var(--card); }

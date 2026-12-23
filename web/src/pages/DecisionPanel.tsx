@@ -93,28 +93,15 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
         <span className={`chip chip-tone-${openOverridable > 0 ? "warn" : "muted"}`}>Overridable {openOverridable}</span>
       </p>
 
-      {/* R1: the four binding values, exactly as in the packet on screen. Version and run stay in view; the two
-          hashes are folded under Technical details. */}
+      {/* R1: the four binding values, exactly as in the packet on screen. Version and run stay in view on one line,
+          above the buttons; the two hashes are folded under Technical details, below the buttons. */}
       <div className="binding" role="group" aria-label="Binding values">
-        <dl className="facts">
+        <dl className="facts binding-line">
           <dt>Case version</dt>
           <dd>{packet.case_version}</dd>
           <dt>Run</dt>
           <dd>{packet.run_no}</dd>
         </dl>
-        <details className="tech">
-          <summary>Technical details</summary>
-          <dl className="facts">
-            <dt>Proposal</dt>
-            <dd>
-              <code>{shortHash(packet.proposal_hash)}</code>
-            </dd>
-            <dt>Memo</dt>
-            <dd>
-              <code>{shortHash(packet.cam_hash)}</code>
-            </dd>
-          </dl>
-        </details>
       </div>
 
       {changes !== null && (
@@ -171,6 +158,20 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
           {KIND_LABELS.SEND_BACK}
         </SubmitOnceButton>
       </div>
+
+      <details className="tech" aria-label="Binding hashes">
+        <summary>Technical details</summary>
+        <dl className="facts">
+          <dt>Proposal</dt>
+          <dd>
+            <code>{shortHash(packet.proposal_hash)}</code>
+          </dd>
+          <dt>Memo</dt>
+          <dd>
+            <code>{shortHash(packet.cam_hash)}</code>
+          </dd>
+        </dl>
+      </details>
 
       {error && (
         <>
