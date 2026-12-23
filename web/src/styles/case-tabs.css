@@ -1,7 +1,7 @@
 /* Rules, Memo and Objections tabs (UI guide v2, pages 12, 17 and 19). Colour token names only (tokens.css), never a
    hex value. The tables, cards and words follow the guide; nothing here changes what a tab says. */
 
-/* Rules tab: "12 of 15 passed", then the table; numbers align right; the rule id small beside its words. */
+/* Rules tab: "12 of 15 passed", then the table; numbers align right; the rule id small under its words. */
 .rules-count {
   margin: 0 0 var(--space-3);
   font: 700 18px/24px var(--font-display);
@@ -52,14 +52,15 @@
   max-width: 18rem;
 }
 
-/* The words and the id each stay on one line; the id moves under the words only when the row is narrow. */
+/* The words and the id each stay on one line, the id under the words, so the limit and sources columns fit at
+   1366 px. */
 .rule-words,
 .rule-id {
+  display: block;
   white-space: nowrap;
 }
 
 .rule-words {
-  margin-right: var(--space-2);
   font-weight: 500;
 }
 
