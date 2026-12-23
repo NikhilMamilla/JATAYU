@@ -1,0 +1,209 @@
+/* Summary tab, guide v2 pages 15 and 16. Colour token names only (tokens.css), never a hex value. */
+
+/* Money circle (pages/case/MoneyCircle.tsx): boxes for the parties, red flow lines, amounts in mono. */
+.money-circle {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.money-circle__box {
+  fill: var(--page);
+  stroke: var(--text);
+  stroke-width: 1;
+}
+
+.money-circle__name {
+  fill: var(--text);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.money-circle__label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.money-circle__flow {
+  fill: none;
+  stroke: var(--stop);
+  stroke-width: 1.5;
+}
+
+.money-circle__head {
+  fill: var(--stop);
+}
+
+.money-circle__amount,
+.money-circle__back {
+  fill: var(--text);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.money-circle-sentence {
+  margin: 0;
+}
+
+/* Summary tab (pages/case/SummaryTab.tsx): one key box, the rules box, "Worth a look". */
+.summary {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.summary .keybox-title,
+.summary .box-title {
+  margin-bottom: var(--space-3);
+}
+
+.summary-sources {
+  margin: var(--space-3) 0 0;
+}
+
+.summary-loan {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.summary-loan dt {
+  font: 500 12px/17px var(--font-mono);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.summary-loan dd {
+  margin: var(--space-1) 0 0;
+  font: 500 15px/22px var(--font-mono);
+  color: var(--text);
+}
+
+.summary-rules {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+/* The header row is there for screen readers; page 15 shows the three rows without it. */
+.summary-rules thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.summary-rules td {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--rule);
+  font: 400 15px/22px var(--font-sans);
+  color: var(--text);
+}
+
+.summary-rules td.summary-kind {
+  width: 80px;
+  font: 500 12px/17px var(--font-mono);
+  color: var(--muted);
+}
+
+.summary-rules td.summary-result {
+  width: 140px;
+  text-align: right;
+}
+
+.summary-look {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.summary-look li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  font: 400 15px/22px var(--font-sans);
+  color: var(--text);
+}
+
+.summary-look li + li {
+  margin-top: var(--space-2);
+}
+
+/* Evidence panel (pages/EvidencePanel.tsx, page 18): over the page from the right, the ids, then the chosen one. */
+.evidence-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 10;
+  box-sizing: border-box;
+  width: 440px;
+  max-width: 100%;
+  overflow-y: auto;
+  border: 0;
+  border-left: 1px solid var(--text);
+}
+
+.evidence-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.evidence-head h2 {
+  margin: 0;
+  font: 700 22px/26px var(--font-display);
+  color: var(--text);
+}
+
+.evidence-head h2:focus {
+  outline: none;
+}
+
+.evidence-ids {
+  list-style: none;
+  margin: 0 0 var(--space-4);
+  padding: 0;
+  border-bottom: 1px solid var(--text);
+}
+
+.evidence-ids .evidence {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  background: transparent;
+  color: var(--ev);
+  text-align: left;
+}
+
+.evidence-ids .evidence:hover {
+  background: var(--sunk);
+}
+
+.evidence-ids .evidence[aria-pressed="true"] {
+  background: var(--evbg);
+}
+
+.evidence-panel .excerpt {
+  color: var(--ev);
+  background: var(--evbg);
+  border-color: var(--ev);
+}
+
+@media (max-width: 999px) {
+  .summary-loan {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
