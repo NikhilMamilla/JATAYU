@@ -1,4 +1,4 @@
-// "Run the analysis again" on the case page: enabled only from INTERRUPTED (the worker stopped and the sweeper gave the
+// "Run the analysis again" on the case page: shown only from INTERRUPTED (the worker stopped and the sweeper gave the
 // job up, hardening item 30) and AGENT_FAILED. It calls POST /cases/{id}/runs, which queues a job; the worker runs it.
 // The server checks the state again and refuses with E-API-008. Starting a run never approves anything.
 import { useCallback, useState } from "react";
@@ -17,8 +17,7 @@ export function canRunAgain(status: CaseStatus): boolean {
 
 function explain(status: CaseStatus): string {
   if (status === "INTERRUPTED") return "The last analysis stopped before it finished. Nothing was decided. You can run it again.";
-  if (status === "AGENT_FAILED") return "The last analysis failed. You can run it again.";
-  return "Only an interrupted or failed analysis can be run again.";
+  return "The last analysis failed. You can run it again.";
 }
 
 interface RunStartProps {
@@ -47,10 +46,12 @@ export function RunStart({ caseId, status, client, onStarted }: RunStartProps) {
     }
   }, [caseId, client, key, onStarted, reset]);
 
+  // Shown only when the case can be run again; otherwise it would take space above the decision banner.
+  if (!canRunAgain(status)) return null;
   return (
     <div className={status === "INTERRUPTED" ? "warn" : undefined}>
       <p className={status === "INTERRUPTED" ? undefined : "muted"}>{explain(status)}</p>
-      <SubmitOnceButton onSubmit={start} disabled={!canRunAgain(status)}>
+      <SubmitOnceButton onSubmit={start}>
         Run the analysis again
       </SubmitOnceButton>
       {error && <ErrorNotice error={error} />}

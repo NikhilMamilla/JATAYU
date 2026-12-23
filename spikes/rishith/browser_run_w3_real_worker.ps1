@@ -150,7 +150,7 @@ try {
         Save-Shot "RW-I-interrupted"
         Click-Button "Run the analysis again"
         Wait-Js "$(Text-Has 'Run 2 is queued for analysis.') && document.querySelector('#case-title').innerText.includes('Queued for analysis')" "I: run 2 queued by the server"
-        Assert-Js "$($findButton.Replace('LABEL', "'Run the analysis again'")).disabled" "I: the button is disabled while the run is queued"
+        Assert-Js "!$($findButton.Replace('LABEL', "'Run the analysis again'"))" "I: the button is gone while the run is queued (shown only when a run can start again)"
         Save-Shot "RW-I-run-again"
         Write-Log "RESULT: interrupted case passed (own style, no Approve, run 2 queued through the API)"
         return
@@ -178,7 +178,7 @@ try {
     Open-Case "CASE-RW-B" "document.querySelector('#decision-title')"
     Assert-Js $noApprove "B: no Approve for sanction button"
     Assert-Js "$(Text-Has 'POL-FRD-001')" "B: the failed hard rule POL-FRD-001 is named"
-    Write-Log ("  page says: " + (Invoke-Js "(document.body.innerText.match(/Blocked: [^\n]*/) || ['(no such line)'])[0]"))
+    Write-Log ("  banner says: " + (Invoke-Js "(document.querySelector('.banner-detail') || {textContent: '(no such line)'}).textContent"))
     Save-Shot "RW-B-blocked"
     $probe = @"
 (async () => {
