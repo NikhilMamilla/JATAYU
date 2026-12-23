@@ -28,7 +28,7 @@ export function SeededDocumentsNote() {
   );
 }
 
-const STATUS_LABELS: Record<CaseStatus, string> = {
+export const STATUS_LABELS: Record<CaseStatus, string> = {
   DRAFT: "Draft",
   UPLOADED: "Documents uploaded",
   QUEUED: "Queued for analysis",
