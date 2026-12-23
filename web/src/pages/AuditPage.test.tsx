@@ -1,4 +1,4 @@
-// T-UI-36..40: the audit trail screen (W3-RS-04). The client is a fake: these tests prove what the screen shows and
+// T-UI-36..40, 150..152: the audit trail screen (W3-RS-04; look from UI guide v2 page 18). The client is a fake: these tests prove what the screen shows and
 // asks for; the chain itself is written and verified by the server (tests/api, tests/store).
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -125,5 +125,43 @@ describe("wording helpers", () => {
     expect(verifyMessage({ ok: false, events_checked: 3, first_broken_seq: null })).toContain("an unknown event");
     expect(pageLabel(2, 50, 50, 230)).toBe("Events 51 to 100 of 230");
     expect(pageLabel(1, 50, 0, 0)).toBe("");
+  });
+});
+
+describe("audit trail look (UI guide v2 page 18)", () => {
+  it("T-UI-150: the chain check comes first, above the list, and only for an admin", async () => {
+    const { container } = show(fakeClient(), true);
+    await screen.findByText("Decision refused");
+    const check = container.querySelector(".audit-check");
+    const table = container.querySelector("table");
+    expect(check && table).toBeTruthy();
+    expect(check?.compareDocumentPosition(table as Node) ?? 0).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(within(check as HTMLElement).getByRole("heading", { name: "Chain check" })).toBeTruthy();
+    expect(within(check as HTMLElement).getByRole("button", { name: "Verify the hash chain" })).toBeTruthy();
+  });
+
+  it("T-UI-150: an officer sees the list without the chain check", async () => {
+    const { container } = show(fakeClient());
+    await screen.findByText("Decision refused");
+    expect(container.querySelector(".audit-check")).toBeNull();
+    expect(document.querySelector("#audit-title")?.textContent).toBe("Audit trail");
+  });
+
+  it("T-UI-151: columns in the guide's order, then who and code; the table scrolls sideways in its own box", async () => {
+    const { container } = show(fakeClient());
+    await screen.findByText("Decision refused");
+    const heads = Array.from(container.querySelectorAll("thead th")).map((th) => th.textContent);
+    expect(heads).toEqual(["#", "What", "Case", "Hash", "When", "Who", "Code"]);
+    expect(container.querySelector(".audit-table > table")).toBeTruthy();
+  });
+
+  it("T-UI-152: the hash is mono with the full hash on hover; a missing case or code is a muted dash", async () => {
+    const { container } = show(fakeClient());
+    await screen.findByText("Signed in");
+    const rows = container.querySelectorAll("tbody tr");
+    const hash = rows[0]?.querySelector("code.audit-hash");
+    expect(hash?.getAttribute("title")).toBe(`${"2".repeat(60)}abcd`);
+    const dashes = Array.from(rows[1]?.querySelectorAll("td .muted") ?? []).map((el) => el.textContent);
+    expect(dashes).toEqual(["—", "—"]);
   });
 });

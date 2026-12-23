@@ -207,3 +207,94 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* Audit trail (pages/AuditPage.tsx), guide v2 page 18: the chain check comes first, on one line with its button,
+   then the hash-chained list. Restyle only: the words, roles and the admin-only check are unchanged. */
+.audit-intro {
+  max-width: 72ch;
+}
+
+.audit-check {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "title result action";
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-4) 0 var(--space-5);
+  padding: var(--space-3) var(--space-4);
+}
+
+.audit-check h2 {
+  grid-area: title;
+  margin: 0;
+  font: 500 12px/17px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.audit-check > button {
+  grid-area: action;
+}
+
+.audit-check-result {
+  grid-area: result;
+  min-width: 0;
+}
+
+.audit-check-result .ok,
+.audit-check-result .error {
+  margin: 0;
+}
+
+.audit-table {
+  overflow-x: auto;
+}
+
+.audit-table table {
+  min-width: 860px;
+}
+
+.audit-table tbody tr {
+  transition: background-color 120ms;
+}
+
+.audit-table tbody tr:hover {
+  background: var(--sunk);
+}
+
+.audit-table .num,
+.audit-hash,
+.audit-when,
+.audit-who {
+  color: var(--muted);
+}
+
+.audit-case a,
+.audit-when,
+.audit-who,
+.audit-code {
+  font: 500 13px/22px var(--font-mono);
+  white-space: nowrap;
+}
+
+.audit-pager {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .audit-table tbody tr {
+    transition: none;
+  }
+}
+
+@media (max-width: 999px) {
+  .audit-check {
+    grid-template-columns: 1fr auto;
+    grid-template-areas:
+      "title action"
+      "result result";
+  }
+}
