@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
@@ -100,6 +101,10 @@ METRICS = {
         "The largest single payer gives {} of the money.",
         "largest payer customer concentration depend buyer",
     ),
+    "DEBT_SERVICE_ANNUAL": (
+        "The business already pays {} a year for its existing loans.",
+        "existing loan debt already running emi",
+    ),
     "EMI_OUTFLOW": (
         "Loan instalments already paid from the bank come to {}.",
         "existing loans emi running",
@@ -148,9 +153,20 @@ def _value(unit: str, text: str, code: str = "") -> str:
     return text
 
 
+def _month(m: Mapping[str, Any]) -> str:
+    return f"{date.fromisoformat(m['label'] + '-01'):%B %Y} ({money(m['inflow_paise'])})"
+
+
 def build(
-    case: Mapping[str, Any], work: Mapping[str, Any], review: Mapping[str, Any]
+    case: Mapping[str, Any],
+    work: Mapping[str, Any],
+    review: Mapping[str, Any],
+    *,
+    papers: Mapping[str, str] | None = None,
+    declared: Sequence[tuple[int, str]] = (),
 ) -> tuple[Card, ...]:
+    """`papers`: the start of a file's hash (as in its evidence ids) and its kind. `declared`: the sales of each GST
+    return in paise, without the tax, and where they are printed."""
     out: list[Card] = []
 
     def add(topic: str, text: str, ev: Sequence[str] = (), keys: str = "") -> None:
@@ -178,6 +194,26 @@ def build(
             "documents",
             "There is no grade and no loan amount yet, because the agents stopped: a mandatory document is missing.",
             keys="why no grade stopped status agents result",
+        )
+    if asked := case.get("requested_amount_paise"):
+        add(
+            "loan",
+            f"{name} asked for {money(asked)}.",
+            keys="asked requested applied wanted loan amount",
+        )
+    if declared:
+        add(
+            "figures",
+            f"The GST return declares sales of {money(sum(p for p, _ in declared))}, without the tax.",
+            [e for _, e in declared],
+            "gst declared sales turnover told reported return",
+        )
+    if flows := [m for m in work.get("months", []) if m["inflow_paise"]]:
+        most, least = (f(flows, key=lambda m: m["inflow_paise"]) for f in (max, min))
+        add(
+            "figures",
+            f"The most money came in in {_month(most)}, and the least in {_month(least)}.",
+            keys="month highest lowest best worst sales income",
         )
     proposal, blocking = review.get("proposal"), review.get("blocking") or {}
     status = case.get("status", "")
@@ -313,6 +349,9 @@ def build(
             continue
         circle = f.get("money_circle")
         text = plain(f["text"])
+        kinds = {DOCS.get((papers or {}).get(e.split(":")[1], "")) for e in f["ev_ids"]} - {None}
+        if len(kinds) == 1 and f["agent"] == "intake":
+            text += f" It is in the {kinds.pop()}."
         if circle:
             path = " to ".join(q["label"].title() for q in circle["parties"])
             text = f"{money(circle['amount_paise'])} went in a circle: {path}, and back to {circle['parties'][0]['label'].title()} in {circle['elapsed_days']} days. It is the applicant's own money going round, not a sale."

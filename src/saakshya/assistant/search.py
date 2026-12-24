@@ -5,7 +5,8 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
+from difflib import get_close_matches
 
 from saakshya.assistant.cards import Card
 
@@ -146,6 +147,21 @@ STOP = frozenset(
         "new",
         "year",
         "loan",
+        "ok",
+        "okay",
+        "needed",
+        "take",
+        "taken",
+        "kya",
+        "hai",
+        "ka",
+        "ki",
+        "ke",
+        "ko",
+        "kitna",
+        "kitne",
+        "kitni",
+        "kaun",
     ]
 )
 SAME = {
@@ -178,10 +194,61 @@ SAME = {
     "old": "years",
     "rating": "grade",
     "marks": "points",
+    "max": "maximum",
+    "min": "minimum",
+    "kyu": "why",
+    "kyun": "why",
+    "manga": "asked",
+    "compulsory": "mandatory",
+    "required": "mandatory",
+    "customer": "payer",
+    "buyer": "payer",
+    "client": "payer",
 }
 
 
 INTENT = (
+    (
+        re.compile(
+            r"\b(already|existing|current|running|other|old)\b.*\b(emis?|loans?|debts?|instal?lments?|borrow\w*)\b"
+            r"|\b(loans?|emis?|debts?)\b.*\balready\b",
+            re.I,
+        ),
+        "figures",
+        "existing loan debt already",
+    ),
+    (
+        re.compile(
+            r"\b(asked|asks?|asking|requested|appl(?:y|ied)|wants?|wanted|manga)\b.*\b(for|loans?|amount|money|much)\b"
+            r"|\b(loans?|amount|money|much|kitna)\b.*\b(asked|requested|appl(?:y|ied)|wanted|manga)\b",
+            re.I,
+        ),
+        "loan",
+        "asked",
+    ),
+    (
+        re.compile(
+            r"\b(month)\b.*\b(low\w*|high\w*|best|worst|good|bad|weak\w*|most|least|big\w*|small\w*)\b|\b(low\w*|high\w*|best|worst|weakest|biggest|smallest)\b.*\bmonth\b",
+            re.I,
+        ),
+        "figures",
+        "month highest lowest",
+    ),
+    (
+        re.compile(
+            r"\b(edited|tampered?|altered|modified|forged|changed|add(?:s|ing)? up)\b", re.I
+        ),
+        "fraud",
+        "changed balance",
+    ),
+    (
+        re.compile(
+            r"\b(good (?:for|to)|worth|eligible|eligibility|suitable|fit for|trustworthy|safe)\b",
+            re.I,
+        ),
+        "decision",
+        "status decision",
+    ),
     # a way of asking -> the topic it is about, with extra words that stand for it
     (
         re.compile(
@@ -332,6 +399,18 @@ def words(text: str) -> list[str]:
             if len(w) > 6 and w.endswith(end):
                 w = w[: -len(end)]
         out.append(SAME.get(w, w))
+    if "maximum" in out and re.search(r"\bloans?\b", text, re.I):
+        out.append("amount")  # "loan" alone says nothing here, the largest loan does
+    return out
+
+
+def _spelled(asked: set[str], known: Collection[str]) -> set[str]:
+    """A long word that no fact holds, but one that is nearly the same does: a typing mistake."""
+    long = [k for k in known if len(k) > 4]
+    out = set()
+    for w in asked:
+        near = get_close_matches(w, long, 1, 0.84) if len(w) > 4 and w not in known else []
+        out.add(near[0] if near else w)
     return out
 
 
@@ -345,6 +424,7 @@ def rank(
     if not asked or not cards:
         return []
     texts = [words(c.text) + words(c.keys) + words(c.topic) * 2 for c in cards]
+    asked = _spelled(asked, {w for t in texts for w in t})
     average = sum(map(len, texts)) / len(texts)
     df = Counter(w for t in texts for w in set(t))
     scored = []

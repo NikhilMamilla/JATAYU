@@ -15,7 +15,9 @@ from typing import Any
 from saakshya.assistant.cards import money
 from saakshya.contracts.formulas import DscrReq, EmiAmortReq
 from saakshya.contracts.parsed import BankStatement
+from saakshya.contracts.transactions import Transaction
 from saakshya.kernel.finance import registry
+from saakshya.kernel.finance.bounces import bounce_events
 
 MONTHS = {
     m: i
@@ -166,20 +168,45 @@ def payments(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
         if largest
         else f"{len(found)} payment{'s' if len(found) > 1 else ''} {where}"
     )
-    table = tuple(
-        {
-            "date": t.txn_date.isoformat(),
-            "party": (t.counterparty_raw or "").title(),
-            "text": t.narration,
-            "way": "in" if t.direction == "CR" else "out",
-            "paise": t.amount_paise,
-            "ev_id": t.ev_id,
-        }
-        for t in found[:50]
-    )
+    table = tuple(_row(t) for t in found[:50])
     return ToolAnswer(
         "payments", f"{head}: {' and '.join(parts)}.", tuple(t.ev_id for t in found[:50]), table
     )
+
+
+def returned(question: str, statements: Sequence[BankStatement]) -> ToolAnswer | None:
+    """The dates of the returned cheques and mandates, as the Cash flow agent counts them."""
+    if not re.search(r"\b(when|dates?|which (?:day|month)s?)\b", question, re.I) or not re.search(
+        r"\b(bounc\w*|return(?:ed|s)?|dishonou?red)\b", question, re.I
+    ):
+        return None
+    rows = {t.ev_id: t for s in statements if s.holder_role == "APPLICANT" for t in s.transactions}
+    events = bounce_events(rows.values())
+    if not events:
+        return ToolAnswer(
+            "returned", "No cheque or mandate was returned in the bank statement.", ()
+        )
+    days = ", ".join(f"{e.event_date.day} {e.event_date:%B %Y}" for e in events[:12])
+    ev_ids = tuple(i for e in events for i in e.ev_ids)
+    table = tuple(_row(rows[i]) for i in ev_ids[:50])
+    one = len(events) == 1
+    return ToolAnswer(
+        "returned",
+        f"{len(events)} cheque{' or mandate was' if one else 's or mandates were'} returned in the whole statement: {days}.",
+        ev_ids[:50],
+        table,
+    )
+
+
+def _row(t: Transaction) -> Mapping[str, Any]:
+    return {
+        "date": t.txn_date.isoformat(),
+        "party": (t.counterparty_raw or "").title(),
+        "text": t.narration,
+        "way": "in" if t.direction == "CR" else "out",
+        "paise": t.amount_paise,
+        "ev_id": t.ev_id,
+    }
 
 
 def top_parties(question: str, statements: Sequence[BankStatement]) -> ToolAnswer | None:

@@ -14,7 +14,7 @@ import json
 import os
 import re
 import sys
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -82,7 +82,9 @@ def build(folder: Path) -> StoreHarness:
     uploads = ingestion_wiring.upload_service_from_env(env, h.clock)
     assert uploads is not None
     ids = {}
+    h.clock.advance(-timedelta(minutes=5 * len(OFFICE)))  # the companies came one after the other
     for kind, (name, amount) in OFFICE.items():
+        h.clock.advance(timedelta(minutes=5))
         ids[kind] = case_id = h.create_case(name)
         for f in _files(kind, name, amount):
             bank = (

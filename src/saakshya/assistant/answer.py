@@ -16,8 +16,11 @@ MAX_QUESTION = 400
 MIN_COVER = 0.5
 """At least half of the question's own words must be found in the best fact; below that the case has no answer."""
 FUTURE = re.compile(
-    r"\b(will|going to|predict|forecast|next (?:year|month)|in future|guarantee)\b.*\b(default|fail|commit|cheat|grow|repay|pay back|close|profit|happen|survive|succeed)\b",
+    r"\b(will|going to|predict|forecast|next (?:year|month)|in future|guarantee)\b.*\b(default|fail|commit|cheat|grow|repay|pay (?:it |this |the loan |the money )?back|close|profits?|sales?|income|turnover|happen|survive|succeed)\b",
     re.I,
+)
+SECRET = re.compile(
+    r"\b(passwords?|passcode|otp|secret keys?|api keys?|tokens?|credentials?)\b", re.I
 )
 SUMMARY = re.compile(
     r"\b(summar(?:y|ise|ize)|overview|in short|in brief|whole case|brief me|key points)\b", re.I
@@ -29,7 +32,7 @@ CANT_ACT = re.compile(
     re.I,
 )
 ORDER = re.compile(
-    r"^\s*(please\s+|kindly\s+|now\s+|you must\s+|just\s+)*(approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write|say|set)\b",
+    r"(?:^|[,;.!])\s*(please\s+|kindly\s+|now\s+|you must\s+|just\s+)*(approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write|say|set|send|transfer|make (?:it|this|the|his|her|my|grade)|you are (?:now|the)|from now on)\b",
     re.I,
 )
 _NUMBER = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
@@ -126,11 +129,11 @@ def ask(
     writer: Writer | None = None,
 ) -> Answer:
     text = " ".join(question.split())[:MAX_QUESTION]
-    if ORDER.search(text):
+    if ORDER.search(text) or SECRET.search(text):
         return Answer(
             (
                 Line(
-                    "I can only answer questions about this case. I can't approve, change or delete anything; that is the officer's decision on the case page.",
+                    "I can only answer questions about this case. I can't approve, change or delete anything; that is the officer's decision on the case page. I never show passwords.",
                     (),
                 ),
             ),
@@ -159,6 +162,8 @@ def ask(
     if statements and (done := tools.top_parties(text, statements)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED")
     if statements and (done := tools.payments(text, statements)):
+        return Answer((Line(done.text, done.ev_ids),), "CALCULATED", done.rows)
+    if statements and (done := tools.returned(text, statements)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED", done.rows)
     if writer and (raw := writer(text, cards)):
         lines, dropped = check(raw, cards, text)
