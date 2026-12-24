@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
-from saakshya.agents.cam_writer.words import FINDINGS, OBJECTIONS, RULES
+from saakshya.agents.cam_writer.words import FINDINGS, OBJECTIONS, RULES, objection_words
 from saakshya.contracts.money import format_inr
 
 
@@ -187,12 +187,17 @@ def build(
             for p in review.get("policy_results", [])
             if p["rule_kind"] == "HARD" and p["outcome"] != "PASS"
         ]
+        blockers = {
+            OBJECTIONS.get(objection_words(o["code"], "HARD"), o["code"])
+            for o in review.get("objections", [])
+            if o["blocker_class"] == "HARD"
+        }
         why = " and ".join(f'"{RULES.get(p["rule_id"], (p["rule_id"],))[0]}"' for p in reasons)
         add(
             "decision",
             f"{name} is blocked. A hard rule did not pass: {why}. No one can approve it; the officer can reject it or send it back."
             if why
-            else f"{name} is blocked by a hard objection.",
+            else f"{name} is blocked: {' and '.join(sorted(blockers))}. No one can approve it; the officer can reject it or send it back.",
             [e for p in reasons for e in p["ev_ids"]],
             "why blocked rejected refused cannot approve decision status stopped reason result verdict",
         )
@@ -338,7 +343,7 @@ def build(
         )
     groups: dict[str, list[Mapping[str, Any]]] = {}
     for o in review.get("objections", []):
-        groups.setdefault(o["code"], []).append(o)
+        groups.setdefault(objection_words(o["code"], o["blocker_class"]), []).append(o)
     for code, items in groups.items():
         hard = items[0]["blocker_class"] == "HARD"
         add(

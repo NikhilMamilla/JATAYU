@@ -3,7 +3,7 @@
 import type { CaseSummary, ReviewPacket } from "../api/types";
 import type { ChipTone, IconName } from "../ui";
 import { rupeesText } from "../pages/case/MoneyCircle";
-import { ruleWords } from "./words";
+import { checkWords, ruleWords } from "./words";
 
 export interface Outcome {
   word: string;
@@ -48,6 +48,7 @@ export function packetOutcome(packet: ReviewPacket): Outcome {
   const rules = packet.policy_results;
   const stopped = rules.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
   if (packet.blocking.blocked) {
+    const hard = packet.objections.find((o) => o.blocker_class === "HARD" && o.status === "OPEN");
     const circle = packet.findings.find((f) => f.code === "CIRCULAR_TRADING");
     const amount = circle?.money_circle?.amount_paise;
     const why = circle
@@ -58,7 +59,9 @@ export function packetOutcome(packet: ReviewPacket): Outcome {
         ? "Facts are missing, so there is no grade."
         : stopped[0] !== undefined
           ? `A hard rule did not pass: ${ruleWords(stopped[0].rule_id)}.`
-          : "An objection has to be dealt with first.";
+          : hard !== undefined
+            ? `${checkWords(hard.code, hard.blocker_class)}.`
+            : "An objection has to be dealt with first.";
     return { word: "Blocked", why, tone: "solid", icon: "octagon-alert" };
   }
   const passed = rules.filter((r) => r.outcome === "PASS").length;

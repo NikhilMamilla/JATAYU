@@ -577,3 +577,68 @@ def test_t_chl_23_a_writer_failure_gives_failed_not_a_raise(conn: sqlite3.Connec
     assert (
         out.status is AgentStatus.FAILED and out.errors[0].code == challenger_agent.ERROR_INTERNAL
     )
+
+
+# ---------------------------------------------- a changed row in the applicant's bank statement
+
+
+def _break(kind: str = "ROW", ev: str = EV_T, fid: str = "F-BRK") -> Finding:
+    return _finding(
+        fid,
+        "BALANCE_BREAK",
+        Severity.HIGH,
+        FactBasis.CONTRADICTION,
+        AgentName.INTAKE,
+        params={"break_kind": kind, "stated_paise": 5, "computed_paise": 4, "diff_paise": 1},
+        ev=(ev,),
+    )
+
+
+def _not_read(stage: str, page: int) -> Finding:
+    return _finding(
+        f"F-NR-{stage}-{page}",
+        "EXTRACTION_FAILED",
+        Severity.LOW if stage == "OPENING" else Severity.HIGH,
+        FactBasis.MISSING,
+        AgentName.INTAKE,
+        params={"stage": stage, "error_code": "E-ING-008", "no_txn_reason": "EXTRACTION_FAILED"},
+        ev=(f"ev:AAAAAA:P:p{page:03d}:r000",),
+    )
+
+
+def _blocker(*findings: Finding, rows: frozenset[str] = frozenset({EV_T})) -> BlockerClass:
+    found = run_checklist(_inputs(findings=findings, applicant_rows=rows))
+    (only,) = _only(found, "CHK_CONTRADICTION")
+    assert only.severity is Severity.HIGH
+    return only.blocker_class
+
+
+def test_t_chl_30_a_changed_row_of_the_applicants_statement_is_hard() -> None:
+    assert _blocker(_break()) is BlockerClass.HARD
+
+
+@pytest.mark.parametrize("kind", ["OPENING", "CLOSING", "TOTAL_DEBITS", "TOTAL_CREDITS"])
+def test_t_chl_31_a_break_that_names_no_row_can_still_be_answered(kind: str) -> None:
+    assert _blocker(_break(kind)) is BlockerClass.OVERRIDABLE
+
+
+def test_t_chl_32_a_row_of_another_companys_statement_can_still_be_answered() -> None:
+    assert _blocker(_break(), rows=frozenset({EV_T2})) is BlockerClass.OVERRIDABLE
+
+
+def test_t_chl_33_a_break_next_to_a_row_that_could_not_be_read_does_not_block() -> None:
+    """The balance breaks on the row AFTER one that was hard to read: same page, or the top of the next."""
+    next_page = "ev:AAAAAA:T:p002:r001"
+    rows = frozenset({EV_T, next_page})
+    assert _blocker(_break(), _not_read("TABLE", 1), rows=rows) is BlockerClass.OVERRIDABLE
+    after = _blocker(_break(ev=next_page), _not_read("TABLE", 1), rows=rows)
+    assert after is BlockerClass.OVERRIDABLE
+    # the control: a row that was hard to read on a later page explains nothing here
+    assert _blocker(_break(), _not_read("TABLE", 2), rows=rows) is BlockerClass.HARD
+
+
+def test_t_chl_34_a_missing_opening_balance_raises_nothing_and_excuses_nothing() -> None:
+    alone = run_checklist(_inputs(findings=(_not_read("OPENING", 1),), applicant_rows={EV_T}))
+    assert all(o.blocker_class is not BlockerClass.HARD for o in alone)
+    assert _only(alone, "CHK_CONTRADICTION") == []
+    assert _blocker(_break(), _not_read("OPENING", 1)) is BlockerClass.HARD

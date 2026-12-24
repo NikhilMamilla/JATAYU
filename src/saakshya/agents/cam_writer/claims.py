@@ -21,6 +21,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from saakshya.agents.cam_writer.words import objection_words
 from saakshya.contracts.cam import Claim, PlaceholderKind, PlaceholderSpec
 from saakshya.contracts.enums import (
     AgentName,
@@ -399,7 +400,8 @@ def _objection_claims(inp: ClaimInputs) -> list[Claim]:
     groups: dict[tuple[str, str], list[Objection]] = {}
     for o in sorted(inp.objections, key=lambda x: x.objection_id):
         if o.status == ObjectionStatus.OPEN:
-            groups.setdefault(("CLAIM_OBJECTION_OPEN", o.code), []).append(o)
+            key = objection_words(o.code, o.blocker_class.value)
+            groups.setdefault(("CLAIM_OBJECTION_OPEN", key), []).append(o)
         elif o.status == ObjectionStatus.CLEARED and o.answer_text:
             groups.setdefault(("CLAIM_OBJECTION_ANSWERED", o.code), []).append(o)
     claims: list[Claim] = []

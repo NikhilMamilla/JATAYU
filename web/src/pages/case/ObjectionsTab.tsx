@@ -118,7 +118,7 @@ function Group({
         </span>{" "}
         <code className="objection-code">{first.code}</code>
       </p>
-      <p className="objection-text">{checkWords(first.code)}</p>
+      <p className="objection-text">{checkWords(first.code, first.blocker_class)}</p>
       <p className="objection-actions">
         {evIds.length > 0 && <SourceChip evIds={evIds} noun={evidenceWord(evIds)} onOpen={onEvidence} />}
         <button type="button" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>

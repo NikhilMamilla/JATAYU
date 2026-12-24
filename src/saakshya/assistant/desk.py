@@ -238,7 +238,7 @@ def _about(row: CaseRow) -> str:
     if row.grade:
         parts.append(f"grade {row.grade}")
     state = {
-        "AWAITING_APPROVAL": "blocked by a hard rule"
+        "AWAITING_APPROVAL": "blocked"
         if row.blocked
         else "an objection needs an answer first"
         if row.to_answer
@@ -286,7 +286,7 @@ def about_cases(text: str, rows: Sequence[CaseRow]) -> tuple[DeskLine, ...] | No
         return _listed(f"{_count(len(found), 'case')} rejected:", found, "No case is rejected yet.")
     if re.search(r"\b(blocked|stopped|can(?:not|'t) be approved)\b", low):
         found = [r for r in waiting if r.blocked]
-        return _listed(f"{_count(len(found), 'case')} blocked by a hard rule:", found, "No waiting case is blocked.")  # fmt: skip
+        return _listed(f"{_count(len(found), 'case')} blocked:", found, "No waiting case is blocked.")  # fmt: skip
     if re.search(r"\b(missing|need(?:s|ing)?) (?:a |the |any |more )?(documents?|papers?|files?|statements?)\b", low):  # fmt: skip
         found = [r for r in rows if r.status in ("NEEDS_DOCS", "DRAFT", "UPLOADED")]
         return _listed(f"{_count(len(found), 'case')} still without all documents:", found, "No case waits for documents.")  # fmt: skip

@@ -130,7 +130,13 @@ function structuring({ packet }: Input): Brief {
     found: none
       ? "No loan can be worked out from these facts, so it proposes nothing."
       : packet.blocking.blocked
-        ? "By the cash alone, this loan could be repaid. It is still blocked: a hard rule did not pass."
+        ? `By the cash alone, this loan could be repaid. It is still blocked: ${
+            packet.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS")
+              ? "a hard rule did not pass"
+              : packet.blocking.open_hard > 0
+                ? "nobody can answer the Challenger's objection away"
+                : "an objection needs an answer first"
+          }.`
         : p.binding_constraint === "REQUESTED"
           ? "The full amount fits what the business can repay."
           : "The business can repay less than it asked for, so the loan was made smaller.",
