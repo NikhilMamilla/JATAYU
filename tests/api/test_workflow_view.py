@@ -67,7 +67,13 @@ def _read(h: StoreHarness, case_id: str, user: str = "officer1") -> dict[str, An
 def test_the_fraud_case_shows_the_question_fraud_asked_and_the_new_total(h: StoreHarness) -> None:
     body = _read(h, _complete_with_the_real_worker(h, build_scenario_b, "B"))
     assert [s["state"] for s in body["steps"]] == ["DONE"] * 8
-    question, answer = body["messages"]
+    question, answer, stress, stressed = body["messages"]
+    assert (stress["frm"], stress["to"], stress["code"]) == (
+        "challenger",
+        "structuring",
+        "STRESS_COVER",
+    )
+    assert (stressed["frm"], stressed["to"]) == ("structuring", "challenger")
     assert (question["frm"], question["to"], question["code"]) == (
         "fraud",
         "cash_flow",
@@ -118,3 +124,14 @@ def test_an_unknown_case_is_404_and_reading_changes_nothing(h: StoreHarness) -> 
     headers = h.headers("officer1")  # the sign-in itself is audited
     assert h.client.get(f"{CASES}/{case_id}/workflow", headers=headers).status_code == 200
     assert h.conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before + 1
+
+
+def test_the_log_shows_the_question_before_its_answer(h: StoreHarness) -> None:
+    case_id = _complete_with_the_real_worker(h, build_scenario_b, "B")
+    resp = h.client.get(f"{CASES}/{case_id}/activity", headers=h.headers("officer1"))
+    assert resp.status_code == 200, resp.text
+    said = [(x["agent"], x["to"]) for x in resp.json()["lines"] if x["kind"] == "MESSAGE"]
+    assert said == [
+        ("fraud", "cash_flow"), ("cash_flow", "fraud"),
+        ("challenger", "structuring"), ("structuring", "challenger"),
+    ]  # fmt: skip
