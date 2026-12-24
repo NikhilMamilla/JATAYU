@@ -42,7 +42,7 @@ Detectors (all in ``kernel.recon``, pure):
   reversed, at least 500 bp of credits, at least half at a month end (MEDIUM; HIGH from 1500 bp).
   Its credits join the re-check set (8.6).
 
-Re-check loop (8.6). When a GST window is OUTSIDE with ``BANK_ABOVE_GST`` and the run flagged
+Re-check loop (8.6; decision 96 dropped the condition on the GST window). When the run flagged
 applicant credits (round-trip pairs, a cycle's legs into the applicant, or reported reversals), it
 asks Cash-Flow to re-check inflow excluding them, **only when the flagged set strictly grows**
 over the credits it already asked about: the business credits Cash-Flow's ``TOTAL_INFLOW_ADJ``
@@ -100,6 +100,7 @@ from saakshya.contracts.enums import (
 from saakshya.contracts.findings import Finding, FindingParamValue
 from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric
+from saakshya.contracts.money import format_inr
 from saakshya.contracts.parsed import BankStatement, GstReturn, KycPack
 from saakshya.contracts.period import Period
 from saakshya.contracts.ports import CaseReader
@@ -128,6 +129,7 @@ from saakshya.kernel.recon.gst_bank import (
     ReconStatus,
     reconcile_gst_bank,
 )
+from saakshya.kernel.recon.one_account import Pair, find_pairs
 from saakshya.kernel.recon.related_party import RelatedParty, find_related_parties
 from saakshya.kernel.recon.reversals import ReversalResult, find_reversal_pattern
 from saakshya.kernel.recon.round_trip import RoundTripResult, find_round_trips
@@ -513,7 +515,19 @@ def _rooted(cycle: CircularCycle) -> str:
     return ">".join(keys[start:] + keys[:start])
 
 
-def _cycle_findings(b: _Builder, result: CycleSearchResult) -> list[str]:
+def _pair_text(pair: Pair) -> str:
+    """Dates and amounts only: the names are one click away, in the rows."""
+    back = " in all" if len(pair.back) > 1 else ""
+    return (
+        f" {format_inr(pair.out.amount_paise)} went out on {pair.out.txn_date:%d %b %Y} and "
+        f"{format_inr(pair.back_paise)}{back} came from somebody else by {pair.back[-1].txn_date:%d %b %Y}."
+        " This may be a coincidence. Ask for the bank statements of both."
+    )
+
+
+def _cycle_findings(
+    b: _Builder, result: CycleSearchResult, bank: ApplicantBank | None
+) -> list[str]:
     missing: list[str] = []
     for cycle in result.cycles:
         params = circular_trading_params(cycle)
@@ -523,7 +537,8 @@ def _cycle_findings(b: _Builder, result: CycleSearchResult) -> list[str]:
             cycle_severity(cycle),
             FactBasis.RISK_INDICATOR,
             f"Money went round {len(cycle.party_keys)} parties and back within "
-            f"{cycle.elapsed_days} days ({cycle.repeats} trip(s)).",
+            f"{cycle.elapsed_days} days ({cycle.repeats} trip(s))."
+            + (" Each party kept a part of it." if cycle.shrinks else ""),
             dict(params),
             cycle.ev_ids(FINDING_EV_IDS_CAP),
         )
@@ -541,14 +556,20 @@ def _cycle_findings(b: _Builder, result: CycleSearchResult) -> list[str]:
     multihop = multihop_params(result)
     if multihop is not None:
         missing.append(MISSING_MULTIHOP)
+        pairs = (
+            find_pairs(bank.txns, frozenset(s.account_holder_key for s in bank.statements))
+            if bank is not None
+            else ()
+        )
         b.add(
             "MULTIHOP_NOT_ASSESSABLE",
             "*",
             Severity.MEDIUM,
             FactBasis.MISSING,
             "Only one account holder's statements are in the case: money moving through "
-            "other parties cannot be traced.",
+            "other parties cannot be traced." + "".join(_pair_text(pair) for pair in pairs),
             {**multihop, "no_txn_reason": "SINGLE_ACCOUNT"},
+            [e for pair in pairs for e in pair.ev_ids],
         )
     return missing
 
@@ -649,9 +670,7 @@ def _flagged_credits(
     flagged = set(trips.recheck_credit_ev_ids if trips is not None else ())
     flagged.update(reversals.reversed_credit_ev_ids if reversals is not None else ())
     for cycle in cycles.cycles if cycles is not None else ():
-        flagged.update(
-            t.credit_ev_id for chain in cycle.chains for t in chain if t.credit_ev_id in credits
-        )
+        flagged.update(e for chain in cycle.chains for t in chain for e in t.ev_ids if e in credits)
     return frozenset(flagged & credits)
 
 
@@ -678,8 +697,6 @@ def _recheck_message(
         if w.comparison.status is ReconStatus.OUTSIDE
         and w.comparison.direction is Direction.BANK_ABOVE_GST
     ]
-    if not above:
-        return None
     credits = {t.ev_id for t in bank.txns if is_credit(t)}
     asked = {
         e
@@ -702,7 +719,12 @@ def _recheck_message(
         kind=MessageKind.REQUEST_RECHECK,
         severity=Severity.HIGH,
         code=RECHECK_CODE,
-        text=f"Re-check inflow excluding {len(ids)} flagged credits (bank above GST).",
+        text=f"Count the money in again without {len(ids)} {'payment' if len(ids) == 1 else 'payments'}. "
+        + (
+            "With that money the bank shows more sales than the GST return."
+            if above
+            else "That money came back from the applicant's own payments."
+        ),
         ev_ids=ids[:MESSAGE_EV_IDS_CAP],
     )
 
@@ -774,7 +796,7 @@ def plan(
 
     if inputs.statements:
         cycles = search_cycles(inputs.statements, cfg.cycle_limits)
-        missing.extend(_cycle_findings(builder, cycles))
+        missing.extend(_cycle_findings(builder, cycles, bank))
     if bank is not None:
         recon = reconcile_gst_bank(
             bank.months,

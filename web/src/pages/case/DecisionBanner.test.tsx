@@ -118,7 +118,7 @@ describe("cover after loan", () => {
       />,
     );
     expect(container.textContent).toContain("Blocked");
-    expect(within(container).getByText("Cover after loan").nextElementSibling?.textContent).toBe("—");
+    expect(within(container).getByText("Cover after this loan").nextElementSibling?.textContent).toBe("—");
     // the proposed amount differs from the amount asked for: both are shown
     expect(container.textContent).toContain("₹25,00,000.00");
     expect(container.textContent).toContain("₹20,00,000.00");
@@ -181,8 +181,8 @@ describe("decision panel", () => {
     ] as unknown as Decision["objections"];
     const { container } = render(<DecisionPanel packet={packet()} decision={decision({ objections })} />);
     expect(screen.getByRole("heading", { name: "Your decision" }).id).toBe("decision-title");
-    expect(screen.getByText("Hard 1")).toBeTruthy();
-    expect(screen.getByText("Overridable 1")).toBeTruthy();
+    expect(screen.getByText("1 blocks the loan")).toBeTruthy();
+    expect(screen.getByText("1 needs an answer")).toBeTruthy();
     const tech = container.querySelector("details.tech")!;
     expect(tech.hasAttribute("open")).toBe(false);
     expect(tech.textContent).toContain("aaaaaaaa…aaaa");

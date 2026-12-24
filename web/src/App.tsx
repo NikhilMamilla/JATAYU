@@ -2,11 +2,16 @@ import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-route
 
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
-import { HealthFooter, SeededDocumentsNote, SyntheticBanner } from "./components/common";
+import { Helper } from "./components/Helper";
+import { HealthFooter, SeededDocumentsNote } from "./components/common";
 import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
+import { ComparePage } from "./pages/ComparePage";
+import { DeskPage } from "./pages/DeskPage";
 import { EnginePage } from "./pages/EnginePage";
+import { FoolUsPage } from "./pages/FoolUsPage";
+import { LogPage } from "./pages/LogPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewCasePage } from "./pages/NewCasePage";
 import { StepsPage } from "./pages/StepsPage";
@@ -29,7 +34,9 @@ function Header() {
         </Link>
         {session && (
           <nav className="nav" aria-label="Main">
+            <NavLink to="/desk">Desk</NavLink>
             <NavLink to="/cases">Cases</NavLink>
+            {session.user.role !== "analyst" && <NavLink to="/try">Try to fool us</NavLink>}
             <NavLink to="/engine">How it works</NavLink>
             {session.user.role !== "analyst" && <NavLink to="/audit">Audit trail</NavLink>}
           </nav>
@@ -53,12 +60,11 @@ function Header() {
 }
 
 export function App() {
-  const { session } = useAuth();
-  // Sign in has no top bar (guide v2 page 14); the synthetic strip stays on every screen.
+  const { session, client } = useAuth();
+  // Sign in has no top bar (guide v2 page 14).
   const onSignIn = useLocation().pathname === "/login";
   return (
     <>
-      <SyntheticBanner />
       {!onSignIn && <Header />}
       {/* Every signed-in screen shows a case or its id; the sign-in page shows none. One slim line under the header. */}
       {session && <SeededDocumentsNote />}
@@ -74,6 +80,10 @@ export function App() {
             }
           />
           <Route path="/engine" element={<ProtectedRoute><EnginePage /></ProtectedRoute>} />
+          <Route path="/cases/:caseId/log" element={<ProtectedRoute><LogPage /></ProtectedRoute>} />
+          <Route path="/compare/:left/:right" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
+          <Route path="/desk" element={<ProtectedRoute><DeskPage /></ProtectedRoute>} />
+          <Route path="/try" element={<ProtectedRoute><FoolUsPage /></ProtectedRoute>} />
           <Route path="/cases/new" element={<ProtectedRoute><NewCasePage /></ProtectedRoute>} />
           <Route
             path="/cases/:caseId"
@@ -111,6 +121,7 @@ export function App() {
         </Routes>
       </main>
       <HealthFooter />
+      {session && !onSignIn && <Helper client={client} />}
     </>
   );
 }

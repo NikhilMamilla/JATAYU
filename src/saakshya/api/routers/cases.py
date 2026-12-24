@@ -8,9 +8,10 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Path, Query, status
+from fastapi import APIRouter, Path, Query, Response, status
 
-from saakshya.api.auth import AnyRoleDep
+from saakshya.api.activity_view import ActivityView
+from saakshya.api.auth import AnyRoleDep, DeciderDep
 from saakshya.api.deps import (
     IdempotencyKeyDep,
     IdempotencyStoreDep,
@@ -20,11 +21,13 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.schemas import (
+    AnswerView,
     CaseDetail,
     CaseListResponse,
     CaseStatus,
     CreateCaseRequest,
     EvidenceView,
+    QuestionBody,
     ReviewPacket,
     RunStarted,
     WorkflowView,
@@ -99,6 +102,26 @@ def get_workflow(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -
     return view
 
 
+@router.get("/{case_id}/activity", response_model=ActivityView, responses=_ERRORS)
+def get_activity(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> ActivityView:
+    """Who wrote what in the current run, and when. Readable while the run is going."""
+    view = services.get_activity(case_id)
+    if view is None:
+        raise ApiError("E-API-005")
+    return view
+
+
+@router.post("/{case_id}/questions", response_model=AnswerView, responses=_ERRORS)
+def ask_case(
+    case_id: CaseIdPath, body: QuestionBody, user: AnyRoleDep, services: ServicesDep
+) -> AnswerView:
+    """Answer one question from what this case holds. A read: it changes nothing and can't decide anything."""
+    answer = services.ask_case(case_id, body.question)
+    if answer is None:
+        raise ApiError("E-API-005")
+    return answer
+
+
 EvidenceIdPath = Annotated[str, Path(pattern=r"^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$")]
 """ASCII digits only (`[0-9]`, not `\\d`): a look-alike digit is a validation error, not a lookup."""
 
@@ -114,6 +137,47 @@ def get_evidence(
     if evidence is None:
         raise ApiError("E-API-005")
     return evidence
+
+
+DocumentIdPath = Annotated[str, Path(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")]
+
+
+@router.get(
+    "/{case_id}/documents/{doc_id}/pages/{page}",
+    response_class=Response,
+    responses={
+        **_ERRORS,
+        200: {"description": "The page as a picture", "content": {"image/png": {}}},
+    },
+)
+def get_document_page(
+    case_id: CaseIdPath,
+    doc_id: DocumentIdPath,
+    page: Annotated[int, Path(ge=1, le=999)],
+    user: AnyRoleDep,
+    services: ServicesDep,
+    ev_id: Annotated[
+        str | None, Query(pattern=r"^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$")
+    ] = None,
+) -> Response:
+    """A picture of one page of one of this case's documents, for the View button. The file itself is never sent.
+    With `ev_id`, the bank row it cites is marked when it can be found on the page."""
+    found = services.get_document_page(case_id, doc_id, page, ev_id)
+    if found is None:
+        raise ApiError("E-API-005")
+    picture, marked = found
+    headers = {"X-Row-Marked": "1" if marked else "0"}
+    return Response(content=picture, media_type="image/png", headers=headers)
+
+
+@router.delete("/{case_id}", status_code=status.HTTP_204_NO_CONTENT, responses=_ERRORS)
+def remove_case(
+    case_id: CaseIdPath, user: DeciderDep, services: ServicesDep, request_id: RequestIdDep
+) -> Response:
+    """Officers and admins: take a case off the list while nothing was decided on it. The rows and the audit trail
+    stay. Repeating it is safe: the case is then unknown (404)."""
+    services.remove_case(user, case_id, request_id)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)

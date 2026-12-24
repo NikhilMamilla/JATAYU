@@ -53,7 +53,7 @@ completed:** A and C approved, B refused (409 E-DEC-002), N stopped at "Needs do
 ## 1. Opening (all cases)
 | Step | Click path | Expected result | What to say (two sentences) | Status today |
 |---|---|---|---|---|
-| 1.1 | open http://127.0.0.1:5173 | yellow banner "SYNTHETIC DATA, DECISION SUPPORT ONLY"; sign-in page | "Saakshya is decision support for MSME loan officers: it never approves anything by itself. Everything you see runs on synthetic data." | WORKING (page served, 4 Dec) |
+| 1.1 | open http://127.0.0.1:5173 | sign-in page | "Saakshya is decision support for MSME loan officers: it never approves anything by itself. Everything you see runs on synthetic data." | WORKING (page served, 4 Dec) |
 | 1.2 | sign in as `officer1` with the printed password | case list with 3 cases (A001, B001, C001), status "Awaiting approval", all synthetic | "Login is a real signed session with bcrypt-hashed passwords and roles; analysts can view but cannot decide. The cases come from the API, not from the browser." | WORKING (dev users) |
 | 1.3 | show a wrong password once | red notice "The username or password is not correct." with code E-AUTH-001 (API: 401 E-AUTH-001) | "Every error has a stable code and a request id for support. Unknown users and wrong passwords look identical so nobody can probe for usernames." | WORKING |
 
@@ -178,14 +178,15 @@ and the built images (`saakshya-dev:local`, the API and web images from SETUP se
 
     powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1
 
-1. It makes a new database under `data/` and seeds the five cases CASE-RW-A, B, C, N and I. The real worker runs once on them.
+1. It makes a new database under `data/` and seeds three cases: Meruva Textiles (can be approved), Talari Traders (fraud) and Palmora Agro (no bank statement). All three are PDF files sent through the real upload service. The real worker reads them.
 2. It starts the API in store mode, the web app and the real worker (`python -m saakshya.orchestrator.main` in the dev
    image). The worker keeps running, so a case created during the demo is analysed.
 3. When all three are ready, it prints the address (http://127.0.0.1:5173) and the three sign-in passwords. The passwords
    are printed **on the terminal only**, never into a file, and change with every start. Do not save them.
-4. It copies six clean synthetic PDFs (scenario A) to `Documents\Saakshya demo files` (change it with `-FilesDir`):
-   `1-bank-statement.pdf`, `2-kyc.pdf`, `3-udyam.pdf`, `4-bureau-report.pdf`, `5-financial-statements.pdf`,
-   `6-loan-application.pdf`.
+4. It copies eight clean synthetic PDFs to `Documents\Saakshya demo files 2` (change it with `-FilesDir`):
+   `1-bank-statement.pdf`, `2-financial-statements.pdf`, `3-kyc.pdf`, `4-udyam.pdf`, `5-loan-application.pdf`,
+   `6-gst-return.pdf`, `7-bureau-report.pdf` for the new case, in the order the upload page asks for them, and
+   `8-palmora-bank-statement.pdf` for Palmora Agro.
 
 **Stop:** `powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1 -Stop` stops the worker (it finishes the job
 in hand first), the API and the web app. The database stays under `data/` (git-ignored).
@@ -199,15 +200,20 @@ in hand first), the API and the web app. The database stays under `data/` (git-i
 | Step | Click path | Expected result | What to say | Status today |
 |---|---|---|---|---|
 | 8.1 | Cases > **New case** | the New case form with one field, Business name | "A new application starts with the business name only. The amount comes from the loan application." | WORKING |
-| 8.2 | type `SYN APPLICANT SYNTHETIC TRADERS PVT LTD`, click **Create and upload documents** | the upload screen for the new case id, with the document checklist | "Each case gets its own id. Now the officer uploads the documents." | WORKING |
-| 8.3 | Document **Bank statement** (already chosen); account details: Whose account **Applicant**, Account type **Current**, Account holder **Synthetic Traders**, Bank IFSC **SYNT0000001**; choose `1-bank-statement.pdf`; **Upload** | the green box "Uploaded: Bank statement · 1 page", with **Start analysis** and **Upload another document** in it; the checklist marks the bank statement | "A bank statement does not say whose account it is, so the officer states it. The document never decides that." | WORKING |
-| 8.4 | **Upload another document**. The Document box now shows the next type not yet uploaded, in the order of the list, so after the bank statement it offers GST return (GSTR-1). Choose **Financial statements** once by hand and upload `5-financial-statements.pdf`. After that each next type is already chosen: upload `2-kyc.pdf` (KYC record), `3-udyam.pdf` (Udyam certificate), `4-bureau-report.pdf` (Credit bureau report) and `6-loan-application.pdf` (Loan application), with **Upload another document** between them | the green "Uploaded: …" box for each, 1 page each; the checklist marks all six | (no words needed; check the Document box before each Upload) | WORKING |
-| 8.5 | **Start analysis** in the green "Uploaded" box (there is one Start analysis button on the page) | the case page, "Queued for analysis", the line "This page updates itself every 3 seconds"; then "Analysing", then "Awaiting approval" with no reload by hand | "The real worker reads the six documents now. The page follows it on its own." | WORKING (about 20 to 30 s, see below) |
-| 8.6 | the analysed case | banner **Blocked**, Risk grade **Not graded**, Proposed and EMI **—**, "5 hard and 6 other objections are open"; no Approve button | "The documents were read in about 20 seconds. The system could not confirm everything, so it blocks and does not guess." | WORKING. **Never call an uploaded case approvable.** |
+| 8.2 | type `Vemora Prints`, click **Create and upload documents** | the upload screen for the new case id, with the document checklist | "Each case gets its own id. Now the officer uploads the documents." | WORKING |
+| 8.3 | Document **Bank statement** (already chosen); account details: Whose account **Applicant**, Account type **Current**, Account holder **Vemora Prints**, Bank IFSC **SYNT0000001**; choose `1-bank-statement.pdf`; **Upload** | the green box "Uploaded: Bank statement, 1 page", with **Start analysis** and **Upload another document** in it; the checklist marks the bank statement | "A bank statement does not say whose account it is, so the officer states it. The document never decides that." | WORKING |
+| 8.4 | **Upload another document**, then files 2 to 6: the Document box already shows the right one each time. For file 7 choose **Credit bureau report** by hand | the green "Uploaded" box for each; the list counts Mandatory 6 of 6 and Optional 1 of 3 | "The list says what is mandatory and what is still missing." | WORKING |
+| 8.5 | **Start analysis** in the green "Uploaded" box (there is one Start analysis button on the page) | the case page, "Queued for analysis", the line "This page updates itself every 3 seconds"; then "Analysing", then "Waiting for an officer" with no reload by hand | "The real worker reads the seven documents now. The page follows it on its own." | WORKING (about 20 to 30 s, see below) |
+| 8.6 | the analysed case | grade A, every rule passed, **Ready for your decision**; Approve is offered | "Seven files were read just now. Nothing blocks the case, so the officer decides." | WORKING (decision 95) |
 
-**Why the uploaded case is blocked (do not fix on stage):** the hard rules POL-DSCR-001, POL-KYC-001, POL-RSK-001 and
-POL-UDY-001 do not pass, and there is no GST return in the set. They wait for the GST-3B reader and the KYC person match,
-both PLANNED.
+### Palmora Agro: add the missing document, on screen
+Open **Palmora Agro** (Needs documents) > **Add the missing documents** > account details as above with Account holder
+**Palmora Agro** > `8-palmora-bank-statement.pdf` > **Upload** > **Start analysis** > **Watch the agents work**. All eight
+agents run. It ends with grade A and can be approved.
+
+### Rules for the three demo cases
+- **Delete case** is offered only while nothing was decided and nothing runs. The audit trail keeps the record.
+- An approval is asked twice and is final. To show it again, restart the demo: a new database has three fresh cases.
 
 **What was run on Wed 23 Dec 2026** (`feat/rishith-live-refresh`: integration `82d7fcd` with #399 and this branch),
 headless Chrome at 1366 x 768. Every step was done on the screen, with no API call by the script. The run was done once in

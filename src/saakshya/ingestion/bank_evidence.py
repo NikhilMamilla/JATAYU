@@ -43,6 +43,7 @@ from saakshya.contracts.parsed import AccountType, BankStatement, HolderRole
 from saakshya.contracts.transactions import Transaction
 from saakshya.ingestion.child.results import StatementReport
 from saakshya.ingestion.evidence_builder import page_ev_id, transaction_ev_id
+from saakshya.ingestion.normalize.counterparty import counterparty_of, identity_key, known_holder
 
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 
@@ -91,8 +92,10 @@ def normalise_narration(narration: str) -> str:
     return " ".join(narration.upper().split())
 
 
-def to_bank_statement(report: StatementReport, identity: StatementIdentity) -> BankConversion:
-    """Convert `report`. Returns a refusal, never raises."""
+def to_bank_statement(
+    report: StatementReport, identity: StatementIdentity, holders: frozenset[str] = frozenset()
+) -> BankConversion:
+    """Convert `report`. `holders`: the keys of every account holder in the case. Returns a refusal, never raises."""
     if report.period_start is None or report.period_end is None:
         return _refused(DETAIL_NO_PERIOD)
     if any(row.page > report.page_count for row in report.rows):
@@ -133,6 +136,7 @@ def to_bank_statement(report: StatementReport, identity: StatementIdentity) -> B
                     created_run_no=identity.run_no,
                 )
             )
+            party = counterparty_of(row.narration)
             transactions.append(
                 Transaction(
                     ev_id=ev_id,
@@ -148,6 +152,10 @@ def to_bank_statement(report: StatementReport, identity: StatementIdentity) -> B
                     narration=row.narration,
                     narration_norm=normalise_narration(row.narration),
                     instrument_ref=row.ref,
+                    counterparty_raw=party,
+                    party_key=(known_holder(identity_key(party), holders) or None)
+                    if party
+                    else None,
                 )
             )
         statement = BankStatement(
@@ -156,6 +164,8 @@ def to_bank_statement(report: StatementReport, identity: StatementIdentity) -> B
             account_holder_key=identity.account_holder_key,
             account_no_hash=identity.account_no_hash,
             account_no_masked=report.account_masked,
+            holder_name=report.holder_name,
+            field_ev_ids={"holder_name": page_ids[0]} if report.holder_name else {},
             layout_profile_id=report.profile_id,
             holder_role=identity.holder_role,
             account_type=identity.account_type,

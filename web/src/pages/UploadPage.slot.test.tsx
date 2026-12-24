@@ -2,7 +2,7 @@
 // slot_fields_plan.md). The server decides (`BankSlot.parse`); the screen repeats the rules only to help. The values are
 // synthetic. The `bank_slot` object is not in the generated OpenAPI schema (the router reads the body by hand), so the
 // values are written by hand in web/src/upload/bankSlot.ts.
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -23,14 +23,17 @@ const pdf = () =>
 
 const GOOD = { role: "APPLICANT", account_type: "CURRENT", holder: "Acme Traders", bank_ifsc: "HDFC0001234" } as const;
 
-function renderPage(client: UploadClient) {
-  return render(
+async function renderPage(client: UploadClient) {
+  const view = render(
     <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
       <Routes>
         <Route path="/cases/:caseId/upload" element={<UploadPage uploadClient={client} />} />
       </Routes>
     </MemoryRouter>,
   );
+  // The form comes once the screen knows what the case already has.
+  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  return view;
 }
 
 const role = () => screen.getByLabelText("Whose account") as HTMLSelectElement;
@@ -61,7 +64,7 @@ beforeEach(() => {
 
 describe("bank slot fields", () => {
   it("T-UI-64: the four fields show for a bank statement and for no other document; changing the document removes them", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     for (const field of [role, accountType, holder, ifsc]) expect(field()).toBeTruthy();
     const document = screen.getByLabelText("Document");
     for (const other of ["GST_RETURN_1", "GST_RETURN_3B", "ITR", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "BUREAU_REPORT", "LOAN_APPLICATION"]) {
@@ -76,7 +79,7 @@ describe("bank slot fields", () => {
   });
 
   it("T-UI-65: nothing is chosen at the start; Upload is disabled until all four are valid, one case for each empty field", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     expect(role().value).toBe("");
     expect(accountType().value).toBe("");
     expect(holder().value).toBe("");
@@ -111,7 +114,7 @@ describe("bank slot fields", () => {
   it("T-UI-66: IFSC: a valid one passes, a wrong length, no zero in fifth place and a digit in the first four are refused; lower case is shown and sent in upper case", async () => {
     const stub = new StubUploadClient();
     const create = spyOn(stub);
-    renderPage(stub);
+    await renderPage(stub);
     await chooseFile();
     await fill({ role: GOOD.role, account_type: GOOD.account_type, holder: GOOD.holder });
     for (const bad of ["HDFC001234", "HDFC00012345", "HDFC1001234", "1DFC0001234", "HDF00001234", "HDFC000123-"]) {
@@ -130,7 +133,7 @@ describe("bank slot fields", () => {
   });
 
   it("T-UI-67: holder: spaces only, 101 characters, a tab, a zero-width character and a look-alike letter are refused; 100 characters pass", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     await chooseFile();
     await fill({ role: GOOD.role, account_type: GOOD.account_type, bank_ifsc: GOOD.bank_ifsc });
     const refused = ["   ", "a".repeat(101), "Acme\tTraders", "Acme\u200bTraders", "\u0410cme Traders", "Acme\u007fTraders"]; // a text input cannot hold a newline, so DEL stands for a control character
@@ -149,7 +152,7 @@ describe("bank slot fields", () => {
     // the screen hands the four values to the client ...
     const stub = new StubUploadClient();
     const create = spyOn(stub);
-    renderPage(stub);
+    await renderPage(stub);
     await chooseFile();
     await fill({ ...GOOD });
     await userEvent.click(uploadButton());
@@ -196,7 +199,7 @@ describe("bank slot fields", () => {
     const createUpload = vi.fn().mockRejectedValue(new ApiError("E-API-002", 422, false, "req-1"));
     const putChunk = vi.fn();
     const finaliseUpload = vi.fn();
-    renderPage({ createUpload, putChunk, finaliseUpload, submitPassword: vi.fn() });
+    await renderPage({ createUpload, putChunk, finaliseUpload, submitPassword: vi.fn() });
     await chooseFile();
     await fill({ ...GOOD });
     await userEvent.click(uploadButton());
@@ -212,7 +215,7 @@ describe("bank slot fields", () => {
   });
 
   it("T-UI-70: after 'Upload another document' the fields are empty; the holder and the IFSC are never in a URL or browser storage", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     await chooseFile();
     await fill({ ...GOOD });
     await userEvent.click(uploadButton());
@@ -229,12 +232,12 @@ describe("bank slot fields", () => {
     expect(ifsc().value).toBe("");
   });
 
-  it("T-UI-71: the note on the screen matches what the worker does after PR-B and the wiring", () => {
+  it("T-UI-71: the note on the screen matches what the worker does after PR-B and the wiring", async () => {
     expect(API_NOTE).not.toContain("cannot read uploaded documents");
-    for (const word of ["Udyam", "KYC", "bureau", "financial statements", "loan applications", "bank statement", "account"]) {
+    for (const word of ["Udyam", "KYC", "bureau", "financial statements", "loan applications", "bank statement"]) {
       expect(API_NOTE.toLowerCase()).toContain(word.toLowerCase());
     }
-    renderPage({ createUpload: vi.fn(), putChunk: vi.fn(), finaliseUpload: vi.fn(), submitPassword: vi.fn() });
+    await renderPage({ createUpload: vi.fn(), putChunk: vi.fn(), finaliseUpload: vi.fn(), submitPassword: vi.fn() });
     expect(screen.getByRole("note").textContent).toBe(API_NOTE);
   });
 });

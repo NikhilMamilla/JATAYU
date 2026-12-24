@@ -76,6 +76,22 @@ describe("StepsView", () => {
     expect(within(rail).getAllByRole("button")[8]?.textContent).toContain("The officer");
   });
 
+  it("opens every step with what was looked at, what was found and what comes next", async () => {
+    show();
+    for (const button of within(screen.getByRole("list", { name: "Steps" })).getAllByRole("button")) {
+      await userEvent.click(button);
+      const terms = [...document.querySelectorAll(".step-brief dt")].map((t) => t.textContent);
+      expect(terms).toEqual(["Looked at", "Found", "Next"]);
+      for (const text of document.querySelectorAll(".step-brief dd")) expect(text.textContent?.length).toBeGreaterThan(5);
+    }
+  });
+
+  it("gives the loan step no green tick when the case is blocked", () => {
+    const p = { ...packet, proposal: { ...packet.proposal, binding_constraint: "REQUESTED" }, blocking: { ...packet.blocking, blocked: true } } as ReviewPacket;
+    const step = buildSteps(workflow(), p, detail).find((s) => s.id === "structuring");
+    expect(step).toMatchObject({ result: "Fits the cash, but blocked", tone: "warn" });
+  });
+
   it("moves with Next and with the arrow keys", async () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: /^Next: Cash flow/ }));

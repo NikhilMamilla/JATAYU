@@ -13,23 +13,23 @@ Applicant and request; Documents reviewed (counts, missing); Cash-flow; Integrit
 A claim is built only if all its evidence resolves; otherwise `CLAIM_MISSING_EVIDENCE` (basis MISSING) is emitted. Template text has no numerals; all figures are `{{PLACEHOLDERS}}` filled by code with Nikhil's formatters.
 | claim_code | params / placeholders | evidence | from | template (plain English) |
 |---|---|---|---|---|
-| CLAIM_REQUESTED_AMOUNT | AMOUNT (PAISE), TENURE (COUNT) | application fields | Intake | The applicant requested {{AMOUNT}} over {{TENURE}} months. |
+| CLAIM_REQUESTED_AMOUNT | AMOUNT (PAISE), TENURE (COUNT) | application fields | Intake | The business asked for {{AMOUNT}} over {{TENURE}} months. |
 | CLAIM_ABB | ABB (PAISE) | metric ABB ev ids | Cash-Flow | The average bank balance is {{ABB}}. |
-| CLAIM_INFLOW_TREND | AVG_TURNOVER (PAISE) | metric ev ids | Cash-Flow | Average monthly turnover is {{AVG_TURNOVER}}. |
-| CLAIM_CASH_SHARE | CASH_SHARE (RATIO) | metric ev ids | Cash-Flow | The cash share of deposits is {{CASH_SHARE}}. |
-| CLAIM_BOUNCES | BOUNCES (COUNT) | txn ev ids | Cash-Flow | Returned instruments in the review window: {{BOUNCES}}. |
-| CLAIM_DSCR | DSCR (RATIO) | metric ev ids | Cash-Flow | The debt service coverage ratio is {{DSCR}}. |
-| CLAIM_GST_BANK_RECON | RATIO (RATIO) | metric ev ids | Fraud | Bank inflow relative to GST turnover is {{RATIO}}. |
-| CLAIM_FRAUD_FLAG (one per finding) | CODE (TEXT), TXN_COUNT (COUNT) | the finding's txn ev ids | Fraud | The check {{CODE}} raised a flag covering {{TXN_COUNT}} transactions, listed in the evidence. |
+| CLAIM_INFLOW_TREND | AVG_TURNOVER (PAISE) | metric ev ids | Cash-Flow | On average, {{AVG_TURNOVER}} comes in each month. |
+| CLAIM_CASH_SHARE | CASH_SHARE (RATIO) | metric ev ids | Cash-Flow | The share of deposits made in cash is {{CASH_SHARE}}. |
+| CLAIM_BOUNCES | BOUNCES (COUNT) | txn ev ids | Cash-Flow | Returned cheques and mandates in the review period: {{BOUNCES}}. |
+| CLAIM_DSCR | DSCR (RATIO) | metric ev ids | Cash-Flow | Before this loan, the cash covers the debt {{DSCR}} times. |
+| CLAIM_GST_BANK_RECON | RATIO (RATIO) | metric ev ids | Fraud | Money received in the bank is {{RATIO}} times the sales in the GST return. |
+| CLAIM_FRAUD_FLAG (one per finding) | CODE (TEXT), TXN_COUNT (COUNT) | the finding's txn ev ids | Fraud | The fraud checks found {{CODE}}. It rests on {{TXN_COUNT}} rows, which can be opened here. |
 | CLAIM_NO_FRAUD_SIGNALS | none | check-ran evidence; **only when the checks ran** | Fraud | No fraud signals were raised by the checks that ran. |
 | CLAIM_RISK_GRADE | GRADE (TEXT) | risk assessment ev ids | Credit Risk | The risk grade is {{GRADE}}. |
 | CLAIM_POLICY_PASS_SUMMARY | PASS_COUNT (COUNT), TOTAL (COUNT) | rule input ev ids | Policy | {{PASS_COUNT}} of {{TOTAL}} policy rules passed. |
-| CLAIM_POLICY_FAIL (one per failed rule) | RULE (TEXT), OBSERVED (TEXT), LIMIT (TEXT) | rule input ev ids | Policy | Rule {{RULE}} failed: observed {{OBSERVED}} against {{LIMIT}}. |
-| CLAIM_PROPOSAL | AMOUNT, TENURE, EMI | proposal evidence | Structuring | **We recommend** that the officer consider {{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}}. (only allow-listed decision-word claim) |
-| CLAIM_BINDING_CONSTRAINT | CONSTRAINT (TEXT) | proposal evidence | Structuring | The amount is limited by {{CONSTRAINT}}. |
-| CLAIM_OBJECTION_OPEN | CODE (TEXT) | objection ev ids | Challenger | Open objection {{CODE}} awaits the officer. |
-| CLAIM_OBJECTION_ANSWERED | CODE (TEXT) | objection ev ids | Challenger | Objection {{CODE}} was answered in writing by the officer. |
-| CLAIM_MISSING_EVIDENCE | WHAT (TEXT) | none (basis MISSING) | any | Evidence for {{WHAT}} was not available. |
+| CLAIM_POLICY_FAIL (one per failed rule) | RULE (TEXT), OBSERVED (TEXT), LIMIT (TEXT) | rule input ev ids | Policy | The rule "{{RULE}}" did not pass: found {{OBSERVED}}, needed {{LIMIT}}. |
+| CLAIM_PROPOSAL | AMOUNT, TENURE, EMI | proposal evidence | Structuring | **We recommend** that the officer consider {{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}}. (only allow-listed decision-word claim). While a HARD objection is open: {{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}} would fit the cash, but a hard rule did not pass, so this loan is blocked. It is not a recommendation. |
+| CLAIM_BINDING_CONSTRAINT | CONSTRAINT (TEXT) | proposal evidence | Structuring | What limits the loan: {{CONSTRAINT}}. |
+| CLAIM_OBJECTION_OPEN | CODE (TEXT) | objection ev ids | Challenger | Still open for the officer: {{CODE}}. |
+| CLAIM_OBJECTION_ANSWERED | CODE (TEXT) | objection ev ids | Challenger | Answered in writing by the officer: {{CODE}}. |
+| CLAIM_MISSING_EVIDENCE | WHAT (TEXT) | none (basis MISSING) | any | Not available: {{WHAT}}. |
 
 ## 4. Placeholders
 Syntax `{{NAME}}`, `NAME` matches `^[A-Z][A-Z0-9_]{0,39}$`. Values are formatted by code (`format_inr`, ratio, date helpers); the LLM never formats. `render()` is single-pass, refuses values containing braces, and is idempotent.

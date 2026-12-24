@@ -68,8 +68,10 @@ from typing import Final, Literal
 from pydantic import ValidationError
 
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus
+from saakshya.contracts.enums import AgentName, AgentStatus, MessageKind, MetricStatus, Severity
+from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric, MetricUnit
+from saakshya.contracts.money import format_inr
 from saakshya.contracts.parsed import BankStatement, FinancialStatements
 from saakshya.contracts.period import Period
 from saakshya.contracts.ports import CaseReader
@@ -104,6 +106,7 @@ AGENT: Final = AgentName.CASH_FLOW
 FORMULA_VERSION: Final = 1
 MISSING_STATEMENT: Final = "BANK_STATEMENT"
 MISSING_FINANCIALS: Final = "FINANCIAL_STATEMENTS"
+ANSWER_CODE: Final = "RECHECK_ANSWER"
 ERROR_FINANCE_INPUT: Final = "FINANCE_INPUT"
 ERROR_CONTRACT: Final = "METRIC_CONTRACT"
 ERROR_WRITE: Final = "STORE_WRITE"
@@ -466,6 +469,8 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     metrics: tuple[Metric, ...] = ()
     missing: tuple[str, ...] = ()
     errors: tuple[AgentError, ...] = ()
+    messages: tuple[AgentMessage, ...] = ()
+    recheck = read_recheck(inp.inputs_ref)
     try:
         started = ctx.clock.now()  # inside the try: a failing clock must not make run raise
         inputs = read_inputs(ctx.case)
@@ -475,7 +480,7 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         errors = (_error(ERROR_INTERNAL, exc, retryable=True),)
         return _output(ctx, inp, started, AgentStatus.FAILED, (), (), errors)
     try:
-        built = plan(inputs, inp.case_id, inp.run_no, recheck=read_recheck(inp.inputs_ref))
+        built = plan(inputs, inp.case_id, inp.run_no, recheck=recheck)
     except FinanceInputError as exc:
         errors = (_error(ERROR_FINANCE_INPUT, exc, retryable=False),)
     except ValidationError as exc:
@@ -486,12 +491,47 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         try:
             for metric in built.metrics:
                 ctx.out.write_metric(metric)
+            answer = recheck_answer(built.metrics, recheck, inp)
+            if answer is not None:
+                ctx.out.write_message(answer)
+                messages = (answer,)
         except Exception as exc:  # a replay rewrites the same ids, so a retry is safe
             errors = (_error(ERROR_WRITE, exc, retryable=True),)
         else:
             status, metrics, missing = built.status, built.metrics, built.missing
             errors = built.errors
-    return _output(ctx, inp, started, status, metrics, missing, errors)
+    return _output(ctx, inp, started, status, metrics, missing, errors, messages)
+
+
+def recheck_answer(
+    metrics: Sequence[Metric], recheck: Recheck | None, inp: AgentInput
+) -> AgentMessage | None:
+    """The answer to Fraud's re-check: what came in with and without the credits it named. None on a first pass,
+    and when the figure could not be worked out (the error says that). Its id is fixed, so a replay adds nothing."""
+    if recheck is None:
+        return None
+    found = {
+        m.code: m.value
+        for m in metrics
+        if m.period.kind == "RANGE"
+        and m.code in ("TOTAL_INFLOW", "TOTAL_INFLOW_ADJ")
+        and m.status is not MetricStatus.INCONCLUSIVE
+    }
+    with_it, without = found.get("TOTAL_INFLOW"), found.get("TOTAL_INFLOW_ADJ")
+    if not isinstance(with_it, int) or not isinstance(without, int):
+        return None
+    digest = hashlib.sha256(f"{inp.run_id}|{ANSWER_CODE}|{recheck.message_id}".encode()).hexdigest()
+    return AgentMessage(
+        msg_id=f"MSG-{digest[:40]}",
+        run_id=inp.run_id,
+        frm=AGENT,
+        to=AgentName.FRAUD,
+        kind=MessageKind.ANSWER,
+        severity=Severity.INFO,
+        code=ANSWER_CODE,
+        text=f"Counted again. Without that money {format_inr(without)} came in, not {format_inr(with_it)}.",
+        ev_ids=tuple(sorted(set(recheck.ev_ids))),
+    )
 
 
 def _output(
@@ -502,6 +542,7 @@ def _output(
     metrics: tuple[Metric, ...],
     missing: tuple[str, ...],
     errors: tuple[AgentError, ...],
+    messages: tuple[AgentMessage, ...] = (),
 ) -> AgentOutput:
     elapsed = 0
     if started is not None:
@@ -517,5 +558,6 @@ def _output(
         metrics=metrics,
         missing=missing,
         errors=errors,
+        messages=messages,
         duration_ms=max(0, elapsed),
     )

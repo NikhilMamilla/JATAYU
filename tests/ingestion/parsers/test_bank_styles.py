@@ -1,7 +1,7 @@
 """The generic bank reader on the column styles Indian banks commonly print (decision 93). Synthetic data only.
 
-Two promises: a statement in one of these styles is read row for row as printed, and a wrong one is refused, never
-half read. No real bank's file was used, so this says nothing about any one bank's own PDF.
+Three promises: a statement in one of these styles is read row for row as printed; one with a single changed number
+is read with that row named; and any other wrong one is refused, never half read. No real bank's file was used, so this says nothing about any one bank's own PDF.
 """
 
 from __future__ import annotations
@@ -50,24 +50,53 @@ def test_every_row_is_read_as_printed(style: Style, count: int) -> None:
 
 
 @each_style
-def test_one_changed_amount_refuses_the_whole_statement(style: Style) -> None:
+def test_one_changed_amount_names_the_row(style: Style) -> None:
     def change(number: int, cells: dict[str, str]) -> None:
         if number == 20:
             for role in ("debit", "credit", "amount"):
                 if cells[role] not in ("", "0.00"):
                     cells[role] = "77,777.00"
 
-    result = parse_bank_statement(render(style, transactions(), change=change))
-    assert result.statement is None and result.failure is not None
+    got = parse_bank_statement(render(style, transactions(), change=change)).statement
+    assert got is not None and [b.kind for b in got.balance.breaks] == ["ROW"]
+    changed = got.rows[got.balance.breaks[0].index or 0]
+    assert changed.amount_paise == 77_777_00
+
+    few = parse_bank_statement(render(style, transactions(24), change=change))
+    assert (
+        few.statement is None and few.failure is not None
+    )  # too few rows to be sure it was read right
 
 
 @each_style
-def test_one_changed_balance_refuses_the_whole_statement(style: Style) -> None:
+def test_one_changed_balance_names_its_place(style: Style) -> None:
     def change(number: int, cells: dict[str, str]) -> None:
         if number == 20:
             cells["balance"] = "9,99,999.00" + style.balance_suffix
 
+    got = parse_bank_statement(render(style, transactions(), change=change)).statement
+    assert got is not None and len(got.balance.breaks) in (1, 2)
+
+
+@each_style
+def test_changes_in_two_places_refuse_the_whole_statement(style: Style) -> None:
+    def change(number: int, cells: dict[str, str]) -> None:
+        if number in (12, 25):
+            for role in ("debit", "credit", "amount"):
+                if cells[role] not in ("", "0.00"):
+                    cells[role] = "77,777.00"
+
     assert parse_bank_statement(render(style, transactions(), change=change)).statement is None
+
+
+@pytest.mark.parametrize(
+    "label", ["Account Name", "Name of the Account Holder", "A/C Name", "CUSTOMER NAME"]
+)
+def test_the_printed_holder_is_read(label: str) -> None:
+    style = BY_NAME["short-years"]
+    named = dataclasses.replace(style, before=(f"{label} : KAVYA  AGENCIES", *style.before))
+    assert _read(named, transactions()).holder_name == "KAVYA AGENCIES"
+    assert _read(style, transactions()).holder_name is None
 
 
 @each_style
@@ -83,7 +112,7 @@ def test_an_unreadable_date_refuses_the_whole_statement(style: Style) -> None:
 def test_with_no_opening_balance_the_statement_says_so(style: Style) -> None:
     got = _read(style, transactions())
     said = [(i.code, i.kind) for i in got.issues]
-    assert said == ([] if got.opening_paise is not None else [("E-ING-010", "BALANCE")])
+    assert said == ([] if got.opening_paise is not None else [("E-ING-010", "OPENING")])
     assert (got.opening_paise is not None) == (style.name in ("dates-in-words", "branch-column"))
 
 

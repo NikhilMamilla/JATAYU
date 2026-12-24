@@ -71,6 +71,20 @@
       "title": "Depreciation Paise",
       "type": "integer"
     },
+    "entity_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Entity Name"
+    },
     "field_ev_ids": {
       "additionalProperties": {
         "pattern": "^ev:(?P<doc_short>[0-9A-F]{6}):(?P<kind>[TRFPS]):p(?P<page>\\d{3}):r(?P<row>\\d{3})$",

@@ -1,32 +1,43 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { CaseListResponse, CaseSummary } from "../api/types";
+import type { CaseListResponse, CaseSummary, ReviewPacket } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatInrOrDash } from "../lib/formatInr";
-import { Icon, Message } from "../ui";
+import { formatWhen } from "../lib/when";
+import { NO_LOAN, type Outcome, packetOutcome, statusOutcome } from "../lib/outcome";
+import { Chip, Icon, Message } from "../ui";
 
 type State = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: CaseListResponse };
 
 /** What the screen needs from the API client (a test passes a fake). */
 export interface CaseListClient {
   listCases(): Promise<CaseListResponse>;
+  /** For the plain answer beside a case that waits for an officer. Without it the row shows the status only. */
+  getReview?(caseId: string): Promise<ReviewPacket>;
 }
 
-/** "21 Dec 2026, 2:19 pm" (guide page 7): the day, the month in words, a 12-hour clock. */
-export function formatWhen(iso: string, timeZone?: string): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-    timeZone,
-  });
+/** The answer for every case that waits for an officer. A case whose answer cannot be read keeps its status. */
+export async function loadOutcomes(client: CaseListClient, items: CaseSummary[]): Promise<Record<string, Outcome>> {
+  const found: Record<string, Outcome> = {};
+  await Promise.all(
+    items
+      .filter((item) => item.status === "AWAITING_APPROVAL")
+      .map(async ({ case_id }) => {
+        try {
+          const packet = await client.getReview?.(case_id);
+          if (packet) found[case_id] = packetOutcome(packet);
+        } catch (err: unknown) {
+          if (toApiError(err).code === "E-API-008") found[case_id] = NO_LOAN; // the run left no loan to review
+        }
+      }),
+  );
+  return found;
 }
+
+export { formatWhen };
 
 export function CaseListPage() {
   const { client, session } = useAuth();
@@ -36,12 +47,18 @@ export function CaseListPage() {
 
 export function CaseListView({ client, canCreate = false }: { client: CaseListClient; canCreate?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
 
   useEffect(() => {
     let active = true;
     client
       .listCases()
-      .then((data) => active && setState({ kind: "ready", data }))
+      .then(async (data) => {
+        if (!active) return;
+        setState({ kind: "ready", data });
+        const found = await loadOutcomes(client, data.items);
+        if (active) setOutcomes(found);
+      })
       .catch((err: unknown) => active && setState({ kind: "error", error: toApiError(err) }));
     return () => {
       active = false;
@@ -82,7 +99,7 @@ export function CaseListView({ client, canCreate = false }: { client: CaseListCl
             </thead>
             <tbody>
               {state.data.items.map((item) => (
-                <CaseRow key={item.case_id} item={item} />
+                <CaseRow key={item.case_id} item={item} outcome={outcomes[item.case_id] ?? statusOutcome(item.status)} />
               ))}
             </tbody>
           </table>
@@ -120,10 +137,16 @@ export function CaseCounts({ data }: { data: CaseListResponse }) {
 
 /** One case row. The business name is untrusted text (CaseRecord.applicant_name): rendered as plain text only. The
  * case id is a link whose whole text is the id (the browser checks find it that way). */
-export function CaseRow({ item }: { item: CaseSummary }) {
+export function CaseRow({ item, outcome = null }: { item: CaseSummary; outcome?: Outcome | null }) {
   return (
     <tr>
-      <td className="business">{item.applicant_label ?? "—"}</td>
+      <td className="business">
+        {item.applicant_label ? (
+          <Link to={`/cases/${encodeURIComponent(item.case_id)}`}>{item.applicant_label}</Link>
+        ) : (
+          "—"
+        )}
+      </td>
       <td>
         <Link className="mono" to={`/cases/${encodeURIComponent(item.case_id)}`}>
           {item.case_id}
@@ -131,7 +154,14 @@ export function CaseRow({ item }: { item: CaseSummary }) {
       </td>
       <td className="num">{formatInrOrDash(item.requested_amount_paise)}</td>
       <td>
-        <StatusChip status={item.status} />
+        {outcome ? (
+          <Chip tone={outcome.tone} icon={outcome.icon}>
+            {outcome.word}
+          </Chip>
+        ) : (
+          <StatusChip status={item.status} />
+        )}
+        {outcome && <p className="case-why">{outcome.why}</p>}
       </td>
       <td className="num when">{formatWhen(item.updated_at)}</td>
     </tr>

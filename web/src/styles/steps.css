@@ -10,7 +10,6 @@
 
 .steps-head { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-3); }
 .steps-head h1 { margin: 0; font: 800 28px/34px var(--font-display); }
-.steps-back { margin: 0 0 0 auto; }
 
 .steps { display: grid; grid-template-columns: 290px minmax(0, 1fr); border: 1px solid var(--text); background: var(--card); }
 
@@ -34,27 +33,29 @@
 .steps-working .steps-mark { border-color: var(--accent); color: var(--atext); }
 .steps-not_run { opacity: 0.6; }
 
-/* The chosen step. */
-.step { display: flex; flex-direction: column; min-height: 500px; padding: 20px var(--space-5) var(--space-3); }
+.step-rules, .step-lines, .step-factors { list-style: none; margin: 0; padding: 0; }
+
+/* The chosen step. The Back and Next row stays in view at the bottom of the window, however long the step is. */
+.step-top { display: flex; align-items: baseline; justify-content: space-between; }
+.step { display: flex; flex-direction: column; min-height: 500px; padding: 14px var(--space-5) 0; }
 .step-count { margin: 0; font: 500 12px/17px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; color: var(--atext); }
-.step h2 { margin: 2px 0 0; font: 800 32px/36px var(--font-display); }
-.step-job { margin: 0 0 var(--space-3); color: var(--muted); }
-.step-body { flex: 1; display: flex; flex-direction: column; gap: var(--space-3); }
+.step h2 { margin: 0; font: 800 32px/36px var(--font-display); }
+/* Looked at, Found, Next: every step opens with these three. What was found is the big one. */
+.step-brief { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) minmax(0, 1fr); margin: 8px 0 14px; border: 1px solid var(--rule); background: var(--page); }
+.step-brief > div { padding: 10px var(--space-3) 12px; }
+.step-brief > div + div { border-left: 1px solid var(--rule); }
+.step-brief dt { font: 600 13px/18px var(--font-sans); color: var(--atext); }
+.step-brief dd { margin: 2px 0 0; font: 400 15px/21px var(--font-sans); }
+.step-brief-found { background: var(--card); }
+.step-brief-found dd { font: 400 18px/25px var(--font-serif); }
+.step-foot { margin: 0; font-size: 13px; line-height: 19px; }
+.step-body[hidden] { display: none; }
+.step-body:not([hidden]) { flex: 1; display: flex; flex-direction: column; gap: var(--space-3); }
 .step-body > .sourcechip { align-self: flex-start; }
 .step-lead { margin: 0; max-width: 86ch; font: 400 19px/27px var(--font-serif); }
-.step-nav { display: flex; justify-content: flex-end; gap: var(--space-2); margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+.step-nav { display: flex; justify-content: flex-end; gap: var(--space-2); position: sticky; bottom: 0; z-index: 2; margin: 12px calc(-1 * var(--space-5)) 0; padding: 10px var(--space-5) 12px; border-top: 1px solid var(--rule); background: var(--card); }
 .step-nav button + button { margin-left: 0; }
 
-.step-docs, .step-rules, .step-lines, .step-factors { list-style: none; margin: 0; padding: 0; }
-.step-docs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-.step-doc { display: flex; justify-content: space-between; gap: var(--space-2); margin: 0; padding: 12px var(--space-3); border: 1px solid var(--rule); border-left: 4px solid var(--edge); }
-.step-doc-name { font-weight: 500; }
-.step-doc-state { font: 500 13px/22px var(--font-mono); color: var(--muted); }
-.step-doc-ok { border-left-color: var(--pass); }
-.step-doc-ok .step-doc-state { color: var(--pass); }
-.step-doc-warn { border-left-color: var(--warn); }
-.step-doc-warn .step-doc-state { color: var(--warn); }
-.step-doc-wait { border-style: dashed; }
 
 .step-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
 .step-fact dt { color: var(--muted); font: 400 13px/18px var(--font-sans); }
@@ -137,5 +138,7 @@
   .steps { grid-template-columns: 1fr; }
   .steps-rail { border-right: 0; border-bottom: 1px solid var(--text); }
   .case-counts, .step-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .step-talk, .step-risk, .step-docs, .step-rules { grid-template-columns: 1fr; }
+  .step-brief { grid-template-columns: 1fr; }
+  .step-brief > div + div { border-left: 0; border-top: 1px solid var(--rule); }
+  .step-talk, .step-risk, .step-rules { grid-template-columns: 1fr; }
 }

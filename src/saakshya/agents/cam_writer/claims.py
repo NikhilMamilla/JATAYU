@@ -355,6 +355,9 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
     if not inp.proposals:
         return [_missing(inp, "the proposed structure")]
     proposal = inp.proposals[-1]
+    no_loan = (
+        str(proposal.binding_constraint) == "NONE_FEASIBLE"
+    )  # its amounts are zeros, not a loan
     ev_ids: tuple[str, ...] | None = None
     for app in inp.applications:
         ev_ids = _grounded(inp, list(app.field_ev_ids.values()))
@@ -362,7 +365,7 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             break
     if ev_ids is None:
         return [_missing(inp, "the proposed structure")]
-    return [
+    sized = [
         _claim(
             inp,
             "CLAIM_PROPOSAL",
@@ -375,6 +378,8 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             ev_ids=ev_ids,
             basis=FactBasis.CALCULATED,
         ),
+    ]
+    limit = [
         _claim(
             inp,
             "CLAIM_BINDING_CONSTRAINT",
@@ -384,6 +389,7 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             basis=FactBasis.CALCULATED,
         ),
     ]
+    return limit if no_loan else sized + limit
 
 
 def _objection_claims(inp: ClaimInputs) -> list[Claim]:

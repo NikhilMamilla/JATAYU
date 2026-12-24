@@ -44,6 +44,7 @@ from typing import Final
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, Severity
 from saakshya.contracts.findings import Finding, FindingParamValue
+from saakshya.contracts.money import format_inr
 from saakshya.contracts.ports import IngestionIssue, IngestionReport, ScanSignal, ScanSignalKind
 
 IS_STUB: Final = False
@@ -63,6 +64,9 @@ EV_IDS_CAP: Final = 60
 ERROR_INGESTION: Final = "INTAKE_INGESTION_FAILED"
 ERROR_WRITE: Final = "INTAKE_WRITE_FAILED"
 
+OPENING_SUMMARY: Final = (
+    "The statement prints no opening balance, so its first row could not be checked against it."
+)
 SUMMARY: Final[dict[str, str]] = {
     "BALANCE_BREAK": "The printed running balance does not add up on this statement.",
     "EXTRACTION_FAILED": "Part of a document could not be extracted and was not used.",
@@ -103,6 +107,18 @@ def finding_id(case_id: str, run_no: int, code: str, key: str) -> str:
     return "FND-" + digest[:40]
 
 
+def _summary(code: str, params: dict[str, FindingParamValue]) -> str:
+    if params.get("stage") == "OPENING":
+        return OPENING_SUMMARY
+    stated, computed = params.get("stated_paise"), params.get("computed_paise")
+    if params.get("break_kind") == "ROW" and isinstance(stated, int) and isinstance(computed, int):
+        return (
+            f"At the marked row the statement prints a balance of {format_inr(stated)}, but its own "
+            f"amounts give {format_inr(computed)}. A number was changed or misprinted."
+        )
+    return SUMMARY[code]
+
+
 def _finding(
     inp: AgentInput,
     code: str,
@@ -119,7 +135,7 @@ def _finding(
         basis=basis,
         agent=AGENT,
         run_no=inp.run_no,
-        summary=SUMMARY[code],
+        summary=_summary(code, params),
         params=params,
         ev_ids=tuple(dict.fromkeys(ev_ids))[:EV_IDS_CAP],
     )
@@ -152,7 +168,7 @@ def _issue_findings(
                     inp,
                     "EXTRACTION_FAILED",
                     key,
-                    Severity.HIGH,
+                    Severity.LOW if issue.params["stage"] == "OPENING" else Severity.HIGH,
                     FactBasis.MISSING,
                     {
                         "stage": issue.params["stage"],

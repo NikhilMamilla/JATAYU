@@ -18,6 +18,8 @@ import {
   RiskPanel,
   StructuringPanel,
 } from "./panels";
+import { briefOf } from "./brief";
+import { type CodeClient, CodePanel } from "./CodePanel";
 import { buildSteps, resultHidden, type Step } from "./story";
 
 const PANELS: Record<string, (props: PanelProps) => React.JSX.Element> = {
@@ -54,10 +56,11 @@ function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
 
-export function StepsView({ workflow, packet, detail, onEvidence, keys = false }: PanelProps & { keys?: boolean }) {
+export function StepsView({ workflow, packet, detail, onEvidence, client, code, keys = false }: PanelProps & { keys?: boolean; code?: CodeClient }) {
   const steps = buildSteps(workflow, packet, detail);
   const working = steps.findIndex((s) => s.state === "WORKING" && s.id !== "officer");
   const [picked, setPicked] = useState<number | null>(null);
+  const [showCode, setShowCode] = useState(false);
   const last = steps.length - 1;
   const at = Math.min(picked ?? Math.max(working, 0), last);
   const step = steps[at];
@@ -78,6 +81,7 @@ export function StepsView({ workflow, packet, detail, onEvidence, keys = false }
   const open = step.state === "DONE" || step.id === "officer" || (step.id === "intake" && step.state !== "NOT_RUN");
   const next = steps[at + 1];
   const hidden = step.state === "DONE" && resultHidden(step.id, packet);
+  const brief = open && !hidden ? briefOf(step.id, { workflow, packet, detail }) : null;
   const info = AGENT_INFO.find((a) => a.id === step.id);
   return (
     <div className="steps">
@@ -95,16 +99,40 @@ export function StepsView({ workflow, packet, detail, onEvidence, keys = false }
         ))}
       </ol>
       <section className="step" key={step.id} aria-labelledby="step-title">
-        <p className="step-count">
-          Step {at + 1} of {steps.length}
-        </p>
-        <h2 id="step-title">{step.name}</h2>
-        <p className="step-job">{step.job}</p>
-        <div className="step-body">
+        <div className="step-top">
+          <h2 id="step-title">{step.name}</h2>
+          <p className="step-count">
+            Step {at + 1} of {steps.length}
+          </p>
+        </div>
+        {code && (
+          <div className="step-view" role="group" aria-label="What to show">
+            <button type="button" aria-pressed={!showCode} onClick={() => setShowCode(false)}>Result</button>
+            <button type="button" aria-pressed={showCode} onClick={() => setShowCode(true)}>Idea and code</button>
+          </div>
+        )}
+        {code && showCode && <CodePanel key={step.id} client={code} agent={step.id} workflow={workflow} packet={packet} />}
+        {!showCode && brief && (
+          <dl className="step-brief">
+            <div>
+              <dt>Looked at</dt>
+              <dd>{brief.looked}</dd>
+            </div>
+            <div className="step-brief-found">
+              <dt>Found</dt>
+              <dd>{brief.found}</dd>
+            </div>
+            <div>
+              <dt>Next</dt>
+              <dd>{brief.next}</dd>
+            </div>
+          </dl>
+        )}
+        <div className="step-body" hidden={showCode}>
           {hidden ? (
             <p className="step-lead">{detail.status === "AWAITING_APPROVAL" ? NO_PACKET : WAIT}</p>
           ) : open && Panel ? (
-            <Panel workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} />
+            <Panel workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} />
           ) : (
             <p className="step-lead">{NOT_YET[step.state]}</p>
           )}

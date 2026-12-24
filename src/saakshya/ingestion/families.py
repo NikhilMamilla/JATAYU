@@ -17,6 +17,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from hashlib import sha256
 from typing import Any, Final
 
 from pydantic import BaseModel
@@ -26,8 +27,9 @@ from saakshya.contracts.enums import DocType
 from saakshya.contracts.evidence import Evidence
 from saakshya.ingestion.application_evidence import ApplicationIdentity, to_loan_application
 from saakshya.ingestion.bureau_evidence import BureauIdentity, to_bureau_report
-from saakshya.ingestion.child.results import FinancialsParseReport
+from saakshya.ingestion.child.results import FinancialsParseReport, GstParseReport
 from saakshya.ingestion.financials_evidence import FinancialsIdentity, to_financial_statements
+from saakshya.ingestion.gst_evidence import GstIdentity, to_gst_return
 from saakshya.ingestion.kyc_evidence import KycIdentity, to_kyc_pack
 from saakshya.ingestion.parsers.application.report import ApplicationParseReport
 from saakshya.ingestion.parsers.bureau.report import BureauParseReport
@@ -62,7 +64,9 @@ def _kyc(report: KycParseReport, document: Document, run_no: int) -> FamilyResul
             doc_id=document.doc_id,
             doc_sha256=document.sha256,
             run_no=run_no,
-            subject="UNKNOWN",
+            # the officer put it in the slot "KYC of the business", so it is claimed to be the applicant's;
+            # Credit Risk still compares its name and PAN with the application and the Udyam certificate
+            subject="APPLICANT" if document.doc_type is DocType.KYC else "UNKNOWN",
         ),
     )
     if done.pack is None:
@@ -152,6 +156,28 @@ def _financials(report: FinancialsParseReport, document: Document, run_no: int) 
     return FamilyResult(done.statements, done.evidence, None, report.statements.page_count, partial)
 
 
+def _gst3b(report: GstParseReport, document: Document, run_no: int) -> FamilyResult:
+    if report.gst_return is None:
+        return _failure(report.failure_code)
+    masked = report.gst_return.gstin_masked or "NOT PRINTED"
+    done = to_gst_return(
+        report.gst_return,
+        GstIdentity(
+            case_id=document.case_id,
+            doc_id=document.doc_id,
+            doc_sha256=document.sha256,
+            run_no=run_no,
+            # an identity inside this case only, from the masked number (as for bank accounts, decision 61):
+            # the full GSTIN never leaves the reader, so it is neither hashed nor stored
+            gstin_hash=sha256(f"gstin-v1|{document.case_id}|{masked}".encode()).hexdigest(),
+        ),
+    )
+    if done.gst_return is None:
+        return _failure(done.error_code)
+    partial = bool(report.gst_return.issues or report.gst_return.breaks)
+    return FamilyResult(done.gst_return, done.evidence, None, report.gst_return.page_count, partial)
+
+
 @dataclass(frozen=True, slots=True)
 class Family:
     task: str
@@ -167,6 +193,7 @@ FAMILIES: Final[dict[DocType, Family]] = {
     DocType.LOAN_APPLICATION: Family(
         _TASKS + "parse_application_pdf", ApplicationParseReport, _application
     ),
+    DocType.GST_RETURN_3B: Family(_TASKS + "parse_gst3b_pdf", GstParseReport, _gst3b),
     DocType.FINANCIAL_STATEMENTS: Family(
         _TASKS + "parse_financials_pdf", FinancialsParseReport, _financials
     ),

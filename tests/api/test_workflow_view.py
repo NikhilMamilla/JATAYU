@@ -67,16 +67,28 @@ def _read(h: StoreHarness, case_id: str, user: str = "officer1") -> dict[str, An
 def test_the_fraud_case_shows_the_question_fraud_asked_and_the_new_total(h: StoreHarness) -> None:
     body = _read(h, _complete_with_the_real_worker(h, build_scenario_b, "B"))
     assert [s["state"] for s in body["steps"]] == ["DONE"] * 8
-    (question,) = body["messages"]
+    question, answer = body["messages"]
     assert (question["frm"], question["to"], question["code"]) == (
         "fraud",
         "cash_flow",
         "RECHECK_INFLOW_EXCLUDING",
     )
+    assert (answer["frm"], answer["to"], answer["kind"]) == ("cash_flow", "fraud", "ANSWER")
+    assert answer["ev_ids"] == question["ev_ids"]
     values = {m["code"]: m["value_text"] for m in body["metrics"]}
     assert int(values["TOTAL_INFLOW"]) - int(values["TOTAL_INFLOW_ADJ"]) == 50_000_00
     assert body["risk"]["grade"] == "E"
     assert [c["cap_code"] for c in body["risk"]["caps"]] == ["CAP_CRITICAL_FRAUD", "CAP_HIGH_FRAUD"]
+
+
+def test_each_bank_statement_says_whose_account_it_is(h: StoreHarness) -> None:
+    body = _read(h, _complete_with_the_real_worker(h, build_scenario_b, "B"))
+    held = [(d["doc_type"], d["holder_role"]) for d in body["documents"]]
+    assert held.count(("BANK_STATEMENT", "APPLICANT")) == 1
+    assert held.count(("BANK_STATEMENT", "RELATED_ENTITY")) == 2
+    assert all(role is None for kind, role in held if kind != "BANK_STATEMENT")
+    labels = {d["holder_label"] for d in body["documents"] if d["holder_label"]}
+    assert len(labels) == 3
 
 
 def test_the_months_are_the_ones_cash_flow_stored(h: StoreHarness) -> None:

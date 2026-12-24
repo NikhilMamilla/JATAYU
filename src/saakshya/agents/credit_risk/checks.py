@@ -29,16 +29,33 @@ Evidence first. A comparison is used only when both values are present AND both 
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal
 
 from saakshya.agents.credit_risk.identity import check_gstin, check_pan, check_udyam, compare_names
 from saakshya.contracts.enums import FactBasis, Severity
-from saakshya.contracts.parsed import BureauReport, KycPack, LoanApplication, UdyamRecord
+from saakshya.contracts.parsed import (
+    BankStatement,
+    BureauReport,
+    FinancialStatements,
+    GstReturn,
+    KycPack,
+    LoanApplication,
+    UdyamRecord,
+)
 
 UDYAM_CHECK_ORDER: Final[tuple[str, ...]] = ("FORMAT", "NAME", "PAN", "ENTERPRISE_CLASS")
 
-FieldsWithEvidence = KycPack | LoanApplication | BureauReport | UdyamRecord
+FieldsWithEvidence = (
+    KycPack
+    | LoanApplication
+    | BureauReport
+    | UdyamRecord
+    | GstReturn
+    | FinancialStatements
+    | BankStatement
+)
 
 
 @dataclass(frozen=True)
@@ -147,6 +164,16 @@ def _compare(
         _mismatch(acc, "PAN", doc_pair, pair)
 
 
+_OTHER_COMPANY: Final = (
+    "carries another name than the KYC record. It may belong to another company."
+)
+_MISMATCH_TEXT: Final[dict[tuple[str, str], str]] = {
+    ("NAME", "GST RETURN"): f"The GST return {_OTHER_COMPANY}",
+    ("NAME", "FINANCIAL STATEMENTS"): f"The financial statements page {_OTHER_COMPANY}",
+    ("NAME", "BANK STATEMENT"): f"The bank statement {_OTHER_COMPANY}",
+}
+
+
 def _mismatch(acc: _Acc, what: str, doc_pair: str, pair: tuple[str, str]) -> None:
     acc.mismatch = True
     acc.issues.append(
@@ -154,7 +181,10 @@ def _mismatch(acc: _Acc, what: str, doc_pair: str, pair: tuple[str, str]) -> Non
             code="KYC_IDENTITY_MISMATCH",
             severity=Severity.CRITICAL,
             basis=FactBasis.CONTRADICTION,
-            summary=f"{what.replace('_', ' ')} differs between {doc_pair.replace('/', ' and ')}.",
+            summary=_MISMATCH_TEXT.get(
+                (what, doc_pair.partition("/")[2]),
+                f"{what.replace('_', ' ')} differs between {doc_pair.replace('/', ' and ')}.",
+            ),
             params={"field": what, "doc_pair": doc_pair},
             ev_ids=tuple(sorted(pair)),
             key=f"MISMATCH|{what}|{doc_pair}",
@@ -187,6 +217,9 @@ def kyc_match(
     applicant_kyc: KycPack | None,
     application: LoanApplication | None,
     bureau: BureauReport | None,
+    gst_returns: Sequence[GstReturn] = (),
+    accounts: Sequence[FinancialStatements] = (),
+    statements: Sequence[BankStatement] = (),
 ) -> FlagResult:
     """`KYC_MATCH` from the applicant's KYC pack, the one loan application and the applicant's COMMERCIAL
     bureau report (any of them may be None; the fact table already chose exactly one or None)."""
@@ -236,6 +269,42 @@ def kyc_match(
             other_label="BUREAU",
             other_value=bureau.pan,
             other_field="pan",
+            required=False,
+        )
+    # Every paper must be of the same business: another company's GST return or accounts would lend it their sales.
+    for gst in gst_returns:
+        _compare(
+            acc,
+            what="NAME",
+            kyc=kyc,
+            other=gst,
+            other_label="GST RETURN",
+            other_value=gst.legal_name,
+            other_field="legal_name",
+            required=False,
+        )
+    for statement in accounts:
+        _compare(
+            acc,
+            what="NAME",
+            kyc=kyc,
+            other=statement,
+            other_label="FINANCIAL STATEMENTS",
+            other_value=statement.entity_name,
+            other_field="entity_name",
+            required=False,
+        )
+    for bank in statements:
+        if bank.holder_role != "APPLICANT":
+            continue
+        _compare(
+            acc,
+            what="NAME",
+            kyc=kyc,
+            other=bank,
+            other_label="BANK STATEMENT",
+            other_value=bank.holder_name,
+            other_field="holder_name",
             required=False,
         )
     return _flag(acc)

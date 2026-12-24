@@ -73,7 +73,7 @@ beforeEach(() => {
 });
 
 describe("case tabs", () => {
-  it("shows five tabs, Objections with the open count, the case id in the title and the panel beside them", async () => {
+  it("shows seven tabs, Objections with the open count, the case id in the title and the panel beside them", async () => {
     await openCase();
     expect(document.querySelector("#case-title")?.textContent).toContain("CASE-C001");
     expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual([
@@ -81,12 +81,13 @@ describe("case tabs", () => {
       "Rules",
       "Memo",
       "Objections 1",
-      "History",
+      "Documents",
+      "Tools", "History",
     ]);
     expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
     // every panel is mounted; only the open one is visible
     const panels = document.querySelectorAll('[role="tabpanel"]');
-    expect(panels).toHaveLength(5);
+    expect(panels).toHaveLength(7);
     expect([...panels].filter((p) => !p.hasAttribute("hidden")).map((p) => p.id)).toEqual(["panel-summary"]);
     expect(document.querySelector("section #decision-title")).not.toBeNull();
     expect(document.querySelectorAll("aside.card")).toHaveLength(0);

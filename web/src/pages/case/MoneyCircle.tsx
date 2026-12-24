@@ -9,6 +9,7 @@
 import { useId } from "react";
 
 import { formatInr } from "../../lib/formatInr";
+import { titleName } from "../../lib/names";
 
 export interface MoneyCircleParty {
   label: string;
@@ -66,7 +67,7 @@ export function daysText(days: number): string {
 
 function named(box: CircleBox): string {
   const name = box.name === APPLICANT ? "the applicant" : box.name;
-  return box.label ? `${name} (${box.label})` : name;
+  return box.label ? `${name} (${titleName(box.label)})` : name;
 }
 
 /** The way back in words: the total for all trips (never one step's amount), and the days of one trip. */
@@ -95,7 +96,7 @@ const MONO_CHAR = 7.3; // width of one 12 px Plex Mono character, for shortening
 
 /** Box width for 2 to 5 parties: narrower boxes when there are more of them. */
 function boxWidth(n: number): number {
-  return n <= 2 ? 160 : n === 3 ? 140 : n === 4 ? 120 : 100;
+  return n <= 2 ? 160 : n === 3 ? 160 : n === 4 ? 120 : 100;
 }
 
 /** Shortened in the middle: labels often share a start ("SYN-PARTY-…") and differ at the end, so the end stays. */
@@ -105,6 +106,14 @@ function shorten(label: string, boxWidth: number): string {
   const head = Math.max(1, Math.floor((fits - 1) * 0.3));
   const tail = Math.max(1, fits - 1 - head);
   return `${label.slice(0, head)}…${label.slice(label.length - tail)}`;
+}
+
+/** The two lines of a box: the name first when the label is a name, otherwise "Party B" first and the id under it. */
+function boxWords(box: CircleBox, boxW: number): [string, string] {
+  const name = titleName(box.label);
+  return name !== box.label
+    ? [shorten(name, boxW), box.name === APPLICANT ? "the applicant" : box.name]
+    : [box.name, shorten(box.label, boxW)];
 }
 
 export function MoneyCircle({ parties, amount_paise, elapsed_days, trips, sentence }: MoneyCircleProps) {
@@ -137,18 +146,21 @@ export function MoneyCircle({ parties, amount_paise, elapsed_days, trips, senten
           <path className="money-circle__head" d="M0,0 L8,4 L0,8 z" />
         </marker>
       </defs>
-      {boxes.map((box, i) => (
-        <g key={i}>
-          <title className="money-circle__title">{box.label ? `${box.name}: ${box.label}` : box.name}</title>
-          <rect className="money-circle__box" x={left(i) + 0.5} y={top + 0.5} width={boxW - 1} height={BOX_H - 1} />
-          <text className="money-circle__name" x={left(i) + boxW / 2} y={top + 22} textAnchor="middle">
-            {box.name}
-          </text>
-          <text className="money-circle__label" x={left(i) + boxW / 2} y={top + 40} textAnchor="middle">
-            {shorten(box.label, boxW)}
-          </text>
-        </g>
-      ))}
+      {boxes.map((box, i) => {
+        const [title, under] = boxWords(box, boxW);
+        return (
+          <g key={i}>
+            <title className="money-circle__title">{box.label ? `${box.name}: ${box.label}` : box.name}</title>
+            <rect className="money-circle__box" x={left(i) + 0.5} y={top + 0.5} width={boxW - 1} height={BOX_H - 1} />
+            <text className="money-circle__name" x={left(i) + boxW / 2} y={top + 22} textAnchor="middle">
+              {title}
+            </text>
+            <text className="money-circle__label" x={left(i) + boxW / 2} y={top + 40} textAnchor="middle">
+              {under}
+            </text>
+          </g>
+        );
+      })}
       {boxes.slice(1).map((_, i) => (
         <line
           key={`step-${i}`}

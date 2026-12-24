@@ -55,7 +55,7 @@ describe("RulesTab", () => {
     expect(first.querySelector("code.rule-id")?.textContent).toBe("POL-FRD-001");
     const cells = Array.from(first.querySelectorAll("td")).map((td) => td.textContent);
     const { value, limit } = ruleValue(RULES[4] as PolicyResultView);
-    expect(cells.slice(1, 5)).toEqual(["HARD", value, limit, "Failed"]);
+    expect(cells.slice(1, 5)).toEqual(["Hard", value, limit, "Failed"]);
     const results = rows(container).map((tr) => tr.querySelector("td.rule-result")?.textContent);
     expect(results).toEqual(["Failed", "Failed", "Not checked", "Passed", "Passed"]);
     expect(rows(container)[3]?.querySelector("td.num")?.textContent).toBe(ruleValue(RULES[0] as PolicyResultView).value);

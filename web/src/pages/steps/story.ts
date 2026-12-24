@@ -8,22 +8,20 @@ export type Tone = "good" | "bad" | "warn" | "plain";
 export interface Step {
   id: string;
   name: string;
-  /** What this agent is there for, in one plain line. */
-  job: string;
   state: WorkflowStep["state"];
   result: string;
   tone: Tone;
 }
 
-const AGENTS: Record<string, [string, string]> = {
-  intake: ["Intake", "Opens every file in a safe place, checks it and reads it."],
-  cash_flow: ["Cash flow", "Adds up the money that came in and went out."],
-  fraud: ["Fraud", "Looks for money that is not what it seems."],
-  credit_risk: ["Credit risk", "Scores the business and gives it a grade."],
-  policy: ["Policy", "Checks the bank's rules. The rules are code, so no agent can bend them."],
-  structuring: ["Structuring", "Works out a loan the business can repay."],
-  challenger: ["Challenger", "Argues against the loan. Its only job is to find reasons to say no."],
-  cam_writer: ["Memo", "Writes the credit memo, with a source for each figure."],
+export const NAMES: Record<string, string> = {
+  intake: "Intake",
+  cash_flow: "Cash flow",
+  fraud: "Fraud",
+  credit_risk: "Credit risk",
+  policy: "Policy",
+  structuring: "Structuring",
+  challenger: "Challenger",
+  cam_writer: "Memo",
 };
 
 /** One figure of one agent, as stored; undefined when the agent did not write it or could not conclude it. */
@@ -104,6 +102,8 @@ function doneResult(id: string, w: WorkflowView, packet: ReviewPacket | null): [
     case "structuring": {
       const p = packet?.proposal;
       if (!p || p.binding_constraint === "NONE_FEASIBLE") return ["No loan proposed", "warn"];
+      // A loan that fits the cash is not a good sign when a hard rule already blocks the case: no green tick.
+      if (packet.blocking.blocked) return ["Fits the cash, but blocked", "warn"];
       return [`${rupeesText(p.amount_paise)} proposed`, "good"];
     }
     case "challenger": {
@@ -123,7 +123,6 @@ function officerStep(detail: CaseDetail, packet: ReviewPacket | null): Step {
   const base = {
     id: "officer",
     name: "The officer",
-    job: "A person makes the decision. The system cannot approve a loan by itself.",
   };
   const decided: Record<string, [string, Tone]> = {
     APPROVED: ["Approved by a person", "good"],
@@ -145,10 +144,10 @@ function officerStep(detail: CaseDetail, packet: ReviewPacket | null): Step {
 
 export function buildSteps(workflow: WorkflowView, packet: ReviewPacket | null, detail: CaseDetail): Step[] {
   const steps = workflow.steps.map((s): Step => {
-    const [name, job] = AGENTS[s.agent] ?? [s.agent, ""];
+    const name = NAMES[s.agent] ?? s.agent;
     if (s.state === "DONE") {
       const [result, tone] = doneResult(s.agent, workflow, packet);
-      return { id: s.agent, name, job, state: s.state, result, tone };
+      return { id: s.agent, name, state: s.state, result, tone };
     }
     const waiting =
       s.state === "NOT_RUN"
@@ -158,7 +157,7 @@ export function buildSteps(workflow: WorkflowView, packet: ReviewPacket | null, 
             ? `${workflow.documents.filter((d) => d.read_status).length} of ${workflow.documents.length} files done`
             : "Working…"
           : "Waiting";
-    return { id: s.agent, name, job, state: s.state, result: waiting, tone: "plain" };
+    return { id: s.agent, name, state: s.state, result: waiting, tone: "plain" };
   });
   return [...steps, officerStep(detail, packet)];
 }

@@ -132,6 +132,20 @@
       "default": null,
       "title": "Igst Paise"
     },
+    "legal_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Legal Name"
+    },
     "nil_exempt_paise": {
       "anyOf": [
         {

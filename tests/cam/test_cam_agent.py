@@ -153,4 +153,6 @@ def test_t_cam_154_changed_facts_write_the_next_version(conn: sqlite3.Connection
     versions = reader.cam_versions()
     assert [v.version_no for v in versions] == [1, 2]
     assert versions[1].cam_hash != first.cam_hash
-    assert any("was answered in writing" in s.rendered_text for s in versions[1].sentences)
+    assert any(
+        "Answered in writing by the officer" in s.rendered_text for s in versions[1].sentences
+    )

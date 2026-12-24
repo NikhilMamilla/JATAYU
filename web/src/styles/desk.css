@@ -1,0 +1,34 @@
+/* The desk (pages/DeskPage.tsx). Colour token names only, never a hex value. */
+.desk-top { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin: 0 0 var(--space-4); border: 1px solid var(--text); background: var(--card); }
+.desk-top > div { padding: var(--space-3) var(--space-4) 18px; }
+.desk-top > div + div { border-left: 1px solid var(--rule); }
+.desk-top dt { font: 500 14px/20px var(--font-sans); color: var(--muted); }
+.desk-top dd { margin: 4px 0 0; font: 800 40px/44px var(--font-display); }
+.desk-stop dd { color: var(--stop); }
+.desk-grid { display: grid; grid-template-columns: minmax(0, 8fr) minmax(0, 5fr); gap: var(--space-4); align-items: start; }
+.desk .box { margin: 0; }
+.desk-side { display: flex; flex-direction: column; gap: var(--space-4); }
+.level > .desk-side > :last-child { flex: 1; }
+.desk-wait ul { list-style: none; margin: 0; padding: 0; }
+.desk-wait li { margin: 0; border-top: 1px solid var(--rule); }
+.desk-wait a { display: grid; grid-template-columns: minmax(0, 1fr) 90px 112px 18px; column-gap: var(--space-3); align-items: center; padding: 12px 0; color: var(--text); text-decoration: none; }
+.desk-wait a:hover { background: var(--sunk); }
+.desk-name { font: 600 18px/24px var(--font-sans); }
+.desk-why { grid-column: 1; color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.desk-amount, .desk-wait .chip, .desk-wait .icon { grid-row: 1 / span 2; }
+.desk-amount { grid-column: 2; text-align: right; font: 500 15px/20px var(--font-mono); white-space: nowrap; }
+.desk-wait .chip { grid-column: 3; justify-self: start; }
+.desk-wait a > .icon { grid-column: 4; }
+.desk-bars { list-style: none; margin: 0; padding: 0; }
+.desk-bars li { display: grid; grid-template-columns: minmax(0, 1fr) 30%; column-gap: var(--space-3); align-items: center; margin: 0; padding: 6px 0; font: 400 15px/20px var(--font-sans); position: relative; padding-right: 28px; }
+.desk-bars strong { position: absolute; right: 0; font: 600 15px/20px var(--font-mono); }
+.desk-bars progress { width: 100%; height: 10px; appearance: none; border: 0; background: var(--sunk); }
+.desk-bars progress::-webkit-progress-bar { background: var(--sunk); }
+.desk-bars progress::-webkit-progress-value { background: var(--stop); }
+.desk-bars progress::-moz-progress-bar { background: var(--stop); }
+.desk-foot { margin: var(--space-2) 0 0; font-size: 14px; }
+.desk-score { margin: 0 0 4px; font: 400 16px/26px var(--font-sans); }
+.desk-score strong { font: 800 26px/30px var(--font-display); }
+.desk-tricks { list-style: none; margin: var(--space-2) 0; padding: 0; }
+.desk-tricks li { display: flex; justify-content: space-between; margin: 0; padding: 5px 0; border-top: 1px solid var(--rule); font: 400 14px/20px var(--font-sans); }
+@media (max-width: 1000px) { .desk-grid, .desk-top { grid-template-columns: 1fr; } .desk-top > div + div { border-left: 0; border-top: 1px solid var(--rule); } }

@@ -35,7 +35,7 @@ export function sizeText(info: AgentInfo): string {
 }
 
 export const FRAUD_CHECKS: Check[] = [
-  { code: "CIRCULAR_TRADING", name: "Money in a circle", how: "Follows payments from party to party and looks for money that comes back. One proven circle caps the grade at E." },
+  { code: "CIRCULAR_TRADING", name: "Money in a circle", how: "Follows payments from party to party and looks for money that comes back, also in up to 8 pieces. One proven circle caps the grade at E. If each company kept a part of the money, the cap is D and a person looks at it." },
   { code: "ROUND_TRIPPING", name: "Money out and back", how: "Pairs money sent to a party with a similar amount coming back from the same party within 30 days." },
   { code: "GST_BANK_MISMATCH", name: "Bank against GST", how: "Compares sales in the bank with sales in the GST return, for each period. A gap above 10% is reported." },
   { code: "MISSING_FILING", name: "GST return not filed", how: "Looks for periods with no filed return." },
@@ -197,30 +197,33 @@ export interface Outcome {
 export const OUTCOMES: Outcome[] = [
   { when: "Everything adds up", then: "The officer may approve. The system never approves by itself.", tone: "good", example: "Meruva Textiles" },
   { when: "Critical fraud is found", then: "Grade E and a failed hard rule. There is no Approve button.", tone: "bad", example: "Talari Traders" },
-  { when: "The bank statement is missing", then: "Intake stops the case and asks for it.", tone: "warn", example: "Palmora Agro" },
-  { when: "A fact for a hard rule is missing", then: "The rule counts as failed, so the case is blocked.", tone: "bad", example: "A case you upload today" },
+  { when: "The bank statement is missing", then: "Intake stops the case and says what is missing.", tone: "warn", example: "Palmora Agro" },
+  { when: "A fact for a hard rule is missing", then: "The rule counts as failed, so the case is blocked.", tone: "bad", example: "A case without a GST return" },
   { when: "A file cannot be read", then: "It is named, and nothing is guessed from it.", tone: "warn" },
   { when: "Hidden text is in a file", then: "The Challenger objects, and the officer sees where it is.", tone: "warn" },
   { when: "The loan is too big", then: "A smaller one is proposed, with the reason.", tone: "warn" },
   { when: "No loan fits", then: "Nothing is proposed, and nothing can be approved.", tone: "bad" },
-  { when: "The computer stops in the middle", then: "The work is picked up again. After the last try it is marked Interrupted, never approved.", tone: "warn", example: "Arkotti Tools" },
+  { when: "The computer stops in the middle", then: "The work is picked up again. After the last try it is marked Interrupted, never approved.", tone: "warn" },
   { when: "The case changed while the officer was reading", then: "The approval is refused, and the officer sees the new version.", tone: "bad" },
   { when: "Someone sends an approval by hand", then: "The server applies the same rules and refuses it.", tone: "bad" },
   { when: "Someone edits the audit trail", then: "The chain check shows that an entry was changed.", tone: "bad" },
 ];
 
-export interface Readable {
-  file: string;
-  state: Readiness;
-  now: string;
-  next: string;
-}
-
-/** How far each document is from real files. Kept honest on purpose: this is what we tell the mentor. */
-export const DOCUMENTS: Readable[] = [
-  { file: "Bank statement (PDF with text)", state: "partly", now: "Our layout and six styles Indian banks commonly print. Accepted only if every row adds up.", next: "Try real statements, with the names covered" },
-  { file: "Loan application, KYC, Udyam, bureau, financial statements", state: "partly", now: "Read on upload, in our own layout", next: "Match the KYC person; real layouts" },
-  { file: "GST return (GSTR-3B)", state: "next", now: "The reader is written, but not joined to the upload", next: "Decide how to protect the GSTIN, then join it" },
-  { file: "Income tax return, GSTR-1", state: "next", now: "Stored, not read", next: "After GSTR-3B" },
-  { file: "Scans and photos", state: "next", now: "Not read", next: "Text recognition, with a person checking weak spots" },
+/** The words a first-time reader asks about. */
+export const WORDS: [string, string][] = [
+  ["Hard rule", "If it does not pass, nobody can approve the loan. Ten of our 15 rules are hard."],
+  ["Soft rule", "If it does not pass, the officer must look at it and answer. Five rules are soft."],
+  ["Not checked", "A fact was missing, so the rule could not be decided. A hard rule that cannot be checked counts as failed."],
+  ["Objection", "A reason to say no, written by the Challenger. Some block the loan. The others need a written answer from the officer."],
+  ["Cover", "The free cash of a year, divided by the loan instalments of a year. 1.25 means that for each ₹100 to be paid, ₹125 is there. Bankers call it DSCR."],
+  ["Grade", "A to E, from the points of the score. A is the best. A critical fraud finding makes it E, whatever the points."],
+  ["EMI", "The amount paid back every month."],
+  ["Source", "The exact row, field or page a figure comes from. One click opens it."],
+  ["Money circle", "Money that leaves the business, passes through other parties and comes back. It makes sales look bigger than they are."],
+  ["KYC", "Know Your Customer: the papers that show who the business and its owner are."],
+  ["Udyam", "The government register of small businesses in India."],
+  ["GSTR-3B", "The monthly GST return. It shows the sales the business told the tax office."],
+  ["Bureau report", "The record of how somebody repaid earlier loans."],
+  ["Sanction (draft)", "What an approval creates: a record that a loan was agreed. It moves no money."],
+  ["Audit trail", "Every action, in order. Each line is tied to the one before it, so a change to an old line shows."],
 ];

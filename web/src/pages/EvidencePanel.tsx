@@ -9,11 +9,13 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 
 import type { EvidenceView } from "../api/types";
 import { ErrorNotice } from "../components/common";
+import { type PageClient, PageViewer, type Viewed } from "../components/PageViewer";
 import { type ApiError, toApiError } from "../errors";
 import { Icon } from "../ui";
 
 export interface EvidenceClient {
   getEvidence(caseId: string, evId: string): Promise<EvidenceView>;
+  getDocumentPage?: PageClient["getDocumentPage"];
 }
 
 export type EvidenceState =
@@ -87,6 +89,8 @@ export function EvidencePanel({
   const evId = pick !== null && pick.list === listKey && evIds.includes(pick.ev) ? pick.ev : (evIds[0] ?? "");
   const [state, setState] = useState<EvidenceState>({ kind: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [viewed, setViewed] = useState<Viewed | null>(null);
+  const closeViewer = useCallback(() => setViewed(null), []);
   const panelRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -150,7 +154,27 @@ export function EvidencePanel({
           </li>
         ))}
       </ul>
+      {state.kind === "ready" && client.getDocumentPage && (
+        <p className="evidence-view">
+          <button
+            type="button"
+            onClick={() =>
+              setViewed({
+                docId: state.evidence.doc_id,
+                title: "The page it comes from",
+                page: Math.max(1, state.evidence.page),
+                evId: state.evidence.ev_id,
+              })
+            }
+          >
+            <Icon name="eye" /> View the page
+          </button>
+        </p>
+      )}
       <EvidenceBody state={state} onRetry={() => setAttempt((n) => n + 1)} />
+      {viewed && client.getDocumentPage && (
+        <PageViewer client={client as PageClient} caseId={caseId} doc={viewed} onClose={closeViewer} />
+      )}
     </aside>
   );
 }

@@ -21,11 +21,11 @@ function open(path: string) {
 }
 
 describe("top bar", () => {
-  it("is not on the sign-in page, but the synthetic strip is", () => {
+  it("is not on the sign-in page, and neither is a strip above it", () => {
     auth.session = null;
     const { container } = open("/login");
     expect(container.querySelector("header")).toBeNull();
-    expect(screen.getByText(/SYNTHETIC DATA, DECISION SUPPORT ONLY/)).toBeTruthy();
+    expect(screen.queryByText(/SYNTHETIC DATA/)).toBeNull();
   });
 
   it("is on the signed-in screens", () => {

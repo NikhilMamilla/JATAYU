@@ -2,8 +2,9 @@
 // only; nothing here is computed or scored. It reads the useDecision object, so it follows an answer on this screen.
 import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
+import { decidedText } from "../../lib/decision";
 import { formatInr, formatInrOrDash } from "../../lib/formatInr";
-import { ruleValue } from "../../lib/words";
+import { ruleValue, ruleWords } from "../../lib/words";
 import type { Decision } from "../useDecision";
 import type { CaseTabProps } from "./types";
 
@@ -17,6 +18,8 @@ export interface BannerWord {
   line: string;
   tone: BannerTone;
 }
+
+const DECIDED: ReadonlySet<CaseStatus> = new Set<CaseStatus>(["APPROVED", "REJECTED", "SENT_BACK"]);
 
 const STATUS_TONES: Partial<Record<CaseStatus, BannerTone>> = {
   INTERRUPTED: "warn",
@@ -47,7 +50,7 @@ export function bannerWord(
   if (canDecide && decision.hardBlocks.length > 0)
     return {
       word: "Blocked",
-      line: "A hard rule failed or could not be checked. You can reject or send back.",
+      line: `${decision.hardBlocks.length === 1 ? "A hard rule" : `${decision.hardBlocks.length} hard rules`} did not pass: ${decision.hardBlocks.map((r) => ruleWords(r.rule_id)).join(", ")}.`,
       tone: "solid",
     };
   if (canDecide && decision.blocked)
@@ -108,7 +111,9 @@ export function DecisionBanner({
   decision,
   canDecide,
 }: CaseTabProps & { decision: Decision; canDecide: boolean }) {
-  const { word, line, tone } = bannerWord(canDecide, decision, detail.status);
+  const banner = bannerWord(canDecide, decision, detail.status);
+  const { word, tone } = banner;
+  const line = !canDecide && detail.last_decision && DECIDED.has(detail.status) ? decidedText(detail.last_decision) : banner.line;
   const { proposal } = packet;
   const openWords = canDecide && decision.blocked ? openObjectionWords(decision.objections) : null;
   const cover = coverAfterLoan(packet.metrics ?? []);
@@ -151,9 +156,9 @@ export function DecisionBanner({
           <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.emi_paise)}</dd>
         </div>
         <div>
-          <dt className="label">Cover after loan</dt>
+          <dt className="label">Cover after this loan</dt>
           <dd className="banner-money">{cover ?? "—"}</dd>
-          {cover !== null && limit !== null && <dd className="banner-sub">{limit}</dd>}
+          {cover !== null && limit !== null && <dd className="banner-sub">needs {limit}</dd>}
         </div>
       </dl>
     </div>
@@ -162,11 +167,13 @@ export function DecisionBanner({
 
 /** The banner when there is no review packet: the case status in words and what the server says is missing. */
 export function NoPacketBanner({ detail, message }: { detail: CaseDetail; message: string }) {
+  // It waits for an officer, but the agents left no loan: nothing can be approved, so the word is not "Awaiting approval".
+  const noLoan = detail.status === "AWAITING_APPROVAL";
   return (
-    <div className={`decision-banner decision-banner-${STATUS_TONES[detail.status] ?? "neutral"}`}>
+    <div className={`decision-banner decision-banner-${noLoan ? "solid" : (STATUS_TONES[detail.status] ?? "neutral")}`}>
       <div className="banner-answer">
         <p className="label">Decision</p>
-        <p className="banner-word">{STATUS_LABELS[detail.status]}</p>
+        <p className="banner-word">{noLoan ? "Blocked" : STATUS_LABELS[detail.status]}</p>
         <p className="banner-line">{message}</p>
       </div>
       <dl className="banner-facts">

@@ -153,7 +153,7 @@ describe("Interrupted state", () => {
     "T-UI-58: an interrupted case shows no Approve button even if the packet says %s",
     async (packetStatus) => {
       await openCase("INTERRUPTED", packet(packetStatus));
-      expect(screen.getByText("No decision can be made in this state.")).toBeTruthy();
+      expect(screen.getByText("A decision is possible once the agents have finished.")).toBeTruthy();
       expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
     },
   );

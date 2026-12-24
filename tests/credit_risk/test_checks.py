@@ -6,7 +6,15 @@ import pytest
 
 from saakshya.agents.credit_risk.checks import kyc_match, udyam_valid
 from saakshya.contracts.ids import make_ev_id
-from saakshya.contracts.parsed import BureauReport, KycPack, LoanApplication, UdyamRecord
+from saakshya.contracts.parsed import (
+    BankStatement,
+    BureauReport,
+    FinancialStatements,
+    GstReturn,
+    KycPack,
+    LoanApplication,
+    UdyamRecord,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -167,3 +175,61 @@ def test_t_crk_12_udyam_without_a_kyc_anchor_cannot_pass() -> None:
     result = udyam_valid(records=(_udyam(),), applicant_kyc=None)
     assert result.value is None
     assert set(result.missing) == {"UNCHECKED:UDYAM_VALID:NAME", "UNCHECKED:UDYAM_VALID:PAN"}
+
+
+def _gst(name: str | None) -> GstReturn:
+    return GstReturn.model_construct(legal_name=name, field_ev_ids={"legal_name": _ev("d", 1)})
+
+
+def _accounts(name: str | None) -> FinancialStatements:
+    return FinancialStatements.model_construct(
+        entity_name=name, field_ev_ids={"entity_name": _ev("e", 1)}
+    )
+
+
+def _bank(name: str | None, role: str = "APPLICANT") -> BankStatement:
+    return BankStatement.model_construct(
+        holder_name=name, holder_role=role, field_ev_ids={"holder_name": _ev("f", 1)}
+    )
+
+
+def test_every_paper_of_the_same_business_is_a_match() -> None:
+    got = kyc_match(
+        applicant_kyc=_kyc(),
+        application=_app(),
+        bureau=None,
+        gst_returns=(_gst("Shree Ganesh Traders Private Limited"),),
+        accounts=(_accounts(_NAME),),
+        statements=(
+            _bank("M/S SHREE GANESH TRADERS PVT LTD"),
+            _bank("KAVYA AGENCIES", "RELATED_ENTITY"),
+        ),
+    )
+    assert got.value == 1 and got.issues == ()
+
+
+@pytest.mark.parametrize(
+    ("papers", "label"),
+    [
+        ({"gst_returns": (_gst("SUNDAR EXPORTS"),)}, "KYC/GST RETURN"),
+        ({"accounts": (_accounts("SUNDAR EXPORTS"),)}, "KYC/FINANCIAL STATEMENTS"),
+        ({"statements": (_bank("SUNDAR EXPORTS"),)}, "KYC/BANK STATEMENT"),
+    ],
+)
+def test_a_paper_of_another_company_is_a_critical_mismatch(
+    papers: dict[str, object], label: str
+) -> None:
+    got = kyc_match(applicant_kyc=_kyc(), application=_app(), bureau=None, **papers)  # type: ignore[arg-type]
+    assert got.value == 0 and [i.params["doc_pair"] for i in got.issues] == [label]
+
+
+def test_a_paper_that_prints_no_name_decides_nothing() -> None:
+    got = kyc_match(
+        applicant_kyc=_kyc(),
+        application=_app(),
+        bureau=None,
+        gst_returns=(_gst(None),),
+        accounts=(_accounts(None),),
+        statements=(_bank(None),),
+    )
+    assert got.value == 1 and got.issues == ()

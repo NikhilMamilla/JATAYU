@@ -30,7 +30,7 @@ describe("new case", () => {
     show({ createCase: vi.fn() });
     expect(screen.getByRole("heading", { name: "New case" })).toBeTruthy();
     expect(screen.getAllByRole("textbox")).toHaveLength(1);
-    expect(screen.getByText("The loan amount is read from the application form, so you do not type it.")).toBeTruthy();
+    expect(screen.getByText(/The amount is read from the loan application\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: /All cases/ }).getAttribute("href")).toBe("/cases");
   });
 

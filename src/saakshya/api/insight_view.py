@@ -1,0 +1,172 @@
+"""What the officer's helpers answer with. Built only from stored results and the loaded policy; nothing is saved."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any, Literal
+
+from pydantic import Field
+
+from saakshya.api.engine_view import engine_view
+from saakshya.api.links_view import LinkView
+from saakshya.api.schemas import ApiModel, CaseSummary, Paise, ReviewPacket, UntrustedText
+from saakshya.assistant.brief import Brief
+from saakshya.assistant.desk import CaseRow
+from saakshya.assistant.tools import plan
+from saakshya.store.chain_trial import ChainTrial
+
+
+class HelperBody(ApiModel):
+    question: str = Field(min_length=2, max_length=400)
+    case_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,64}$")
+
+
+class HelperLineView(ApiModel):
+    text: UntrustedText
+    link: str | None = None
+
+
+class HelperView(ApiModel):
+    how: Literal["CASES", "POLICY", "HELP", "CASE", "MODEL", "NOT_FOUND", "REFUSED"]
+    lines: list[HelperLineView]
+    case_id: str | None = None
+    dropped: int = 0
+
+
+class AskOwnerView(ApiModel):
+    question: str
+    why: UntrustedText
+    ev_ids: list[str]
+
+
+class BriefView(ApiModel):
+    asks: list[AskOwnerView]
+    papers: list[str]
+    letter: str = Field(
+        description="A draft. It is never sent, and it never says that a check found something"
+    )
+    links: list[LinkView]
+
+
+class PlanView(ApiModel):
+    amount_paise: Paise
+    months: int
+    rate_bps: int
+    emi_paise: Paise
+    cover_text: str
+    cover_needed: str
+    fits_cover: bool
+    fits_cap: bool
+    offered_tenure: bool
+    largest_paise: Paise = Field(
+        description="The largest loan for these months, in whole Rs 10,000"
+    )
+    blocked: bool = Field(description="A hard rule stopped the case, whatever the amount is")
+    tenures_months: list[int]
+    cap_paise: Paise
+    ev_ids: list[str]
+
+
+class ChainTrialView(ApiModel):
+    events: int
+    changed_seq: int
+    action: str
+    before: str | None
+    after: str
+    found_at: int | None
+    found_at_with_new_code: int | None
+
+
+class IdentifiedView(ApiModel):
+    doc_type: str
+    sure: bool
+    points: int = Field(ge=0, le=100)
+    next_best: str | None = None
+    next_points: int = Field(default=0, ge=0, le=100)
+    pages: int | None = None
+    name: UntrustedText | None = None
+    period: list[str] | None = None
+    ifsc: str | None = None
+    warnings: list[str]
+    error_code: str | None = None
+
+
+def policy_numbers() -> dict[str, Any]:
+    """The figures the what-if sums need, from the policy the worker runs with."""
+    engine = engine_view()
+    text = {r.rule_id: r.threshold_text.split()[-1] for r in engine.rules}
+    return {
+        "rate_by_grade": engine.rate_bps_by_grade,
+        "tenures": engine.tenures_months,
+        "floor_text": text.get("POL-DSCR-001", "1.25"),
+        "cap_paise": int(text.get("POL-AMT-001", "500000000")),
+    }
+
+
+def plan_view(packet: ReviewPacket, amount_paise: int, months: int) -> PlanView | None:
+    numbers = policy_numbers()
+    done = plan(packet.model_dump(mode="json"), amount_paise, months, **numbers)
+    if done is None:
+        return None
+    return PlanView(
+        amount_paise=amount_paise,
+        months=months,
+        rate_bps=done.rate_bps,
+        emi_paise=done.emi_paise,
+        cover_text=done.cover_text,
+        cover_needed=numbers["floor_text"],
+        fits_cover=done.fits_cover,
+        fits_cap=done.fits_cap,
+        offered_tenure=done.offered_tenure,
+        largest_paise=done.largest_paise,
+        blocked=any(r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results),
+        tenures_months=list(numbers["tenures"]),
+        cap_paise=numbers["cap_paise"],
+        ev_ids=list(done.ev_ids),
+    )
+
+
+def case_row(case: CaseSummary, packet: ReviewPacket | None) -> CaseRow:
+    if packet is None:
+        return CaseRow(case.case_id, case.applicant_label or case.case_id, case.status.value, case.requested_amount_paise)  # fmt: skip
+    return CaseRow(
+        case_id=case.case_id,
+        name=case.applicant_label or case.case_id,
+        status=case.status.value,
+        amount_paise=case.requested_amount_paise,
+        blocked=any(r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results),
+        grade=str(packet.proposal.risk_grade),
+        points=None,
+        findings=tuple(
+            f.code
+            for f in packet.findings
+            if f.severity in ("MEDIUM", "HIGH", "CRITICAL") and f.agent != "policy"
+        ),
+        serious=any(
+            f.severity in ("HIGH", "CRITICAL") and f.agent != "policy" for f in packet.findings
+        ),
+        to_answer=packet.blocking.blocked,
+    )
+
+
+def brief_view(brief: Brief, links: Sequence[LinkView]) -> BriefView:
+    return BriefView(
+        asks=[
+            AskOwnerView(question=a.question, why=a.why, ev_ids=list(a.ev_ids)) for a in brief.asks
+        ],
+        papers=list(brief.papers),
+        letter=brief.letter,
+        links=list(links),
+    )
+
+
+def trial_view(done: ChainTrial) -> ChainTrialView:
+    return ChainTrialView(
+        events=done.events,
+        changed_seq=done.changed_seq,
+        action=done.action,
+        before=done.before,
+        after=done.after,
+        found_at=done.found_at,
+        found_at_with_new_code=done.found_at_with_new_code,
+    )

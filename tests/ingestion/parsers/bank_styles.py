@@ -74,7 +74,11 @@ class Style:
 
 
 def render(
-    style: Style, rows: list[Txn], *, change: Callable[[int, dict[str, str]], None] | None = None
+    style: Style,
+    rows: list[Txn],
+    *,
+    change: Callable[[int, dict[str, str]], None] | None = None,
+    opening: int = OPENING,
 ) -> bytes:
     """Draw `rows`. `change(row number, cells)` may alter what is printed, to test a tampered file."""
     buffer = io.BytesIO()
@@ -107,9 +111,9 @@ def render(
             if role == "narration":
                 put(x, "OPENING BALANCE")
             elif role == "balance":
-                put(x, inr(OPENING) + style.balance_suffix, True)
+                put(x, inr(opening) + style.balance_suffix, True)
         y -= 11
-    balance = OPENING
+    balance = opening
     lines: list[tuple[Txn, int]] = []
     for row in rows:
         balance += row.paise

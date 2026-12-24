@@ -8,9 +8,9 @@
   gap: var(--space-6);
   align-items: center;
   box-sizing: border-box;
-  /* Fills the whole window under the synthetic-data strip (28 px), whatever the screen height. */
+  /* Fills the whole window, whatever the screen height. */
   position: fixed;
-  top: 28px;
+  top: 0;
   right: 0;
   bottom: 0;
   left: 0;
@@ -51,6 +51,9 @@
 /* Upload (page 18): the checklist on the left, one form on the right. The checklist only says what this screen
    knows; it never says read or verified. */
 .upload-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-top: var(--space-3); }
+.upload-side { display: flex; flex-direction: column; }
+.level > .upload-side > .checklist, .level > .upload-main > :last-child { flex: 1; }
+.upload-main { display: flex; flex-direction: column; }
 .upload-main { min-width: 0; }
 .checklist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); background: var(--card); }
 .checklist li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 10px var(--space-3); border-bottom: 1px solid var(--rule); }

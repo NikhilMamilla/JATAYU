@@ -39,6 +39,7 @@ from saakshya.kernel.recon.cycles import (
     search_cycles,
     truncation_params,
 )
+from saakshya.kernel.recon.one_account import find_pairs
 
 pytestmark = pytest.mark.unit
 
@@ -579,3 +580,57 @@ def test_every_ops_budget_gives_the_full_answer_or_a_truncated_one() -> None:
         assert result == full or result.budget_kind == BudgetKind.OPS
         kinds.add(result.budget_kind)
     assert kinds == {BudgetKind.OPS, None}
+
+
+# ---------------------------------------------------------------------------- decision 97
+
+
+def _ring(
+    cut_pct: int, *, pieces: int = 1, gap: int = 8, holders: Sequence[str] = "ABC"
+) -> tuple[BankStatement, ...]:
+    """3 lakh A -> B -> C -> A. Each company keeps ``cut_pct`` percent; the last hop comes in ``pieces``."""
+    moves, day, sent = [], 30, 30_000_000
+    for payer, payee in (("A", "B"), ("B", "C"), ("C", "A")):
+        count = pieces if payee == "A" else 1
+        moves += [Move(payer, payee, sent // count, day + i) for i in range(count)]
+        sent, day = sent * (100 - cut_pct) // 100, day + gap
+    return case(moves, holders=holders)
+
+
+@pytest.mark.parametrize("pieces", [1, 5, 8])
+@pytest.mark.parametrize("cut_pct", [8, 15, 20])
+def test_a_circle_where_each_company_keeps_a_part_is_found_as_high(
+    cut_pct: int, pieces: int
+) -> None:
+    (cycle,) = search_cycles(_ring(cut_pct, pieces=pieces)).cycles
+    assert cycle.shrinks and cycle.party_keys[0] == "A" and cycle_severity(cycle) is Severity.HIGH
+    assert len(cycle.chains[0][-1].parts) == (0 if pieces == 1 else pieces)
+
+
+def test_a_shrinking_circle_has_limits() -> None:
+    assert search_cycles(_ring(25)).cycles == ()  # more than a fifth is kept at a hop
+    assert search_cycles(_ring(15, gap=16)).cycles == ()  # paid on after more than 15 days
+    grows = case([Move("A", "B", LEG, 0), Move("B", "C", LEG * 5 // 4, 5), Move("C", "A", LEG, 9)])
+    assert search_cycles(grows).cycles == ()  # money that grows on the way is not one trip
+
+
+@pytest.mark.parametrize("pieces", [4, 5, 8])
+def test_money_that_comes_back_in_many_pieces_stays_critical(pieces: int) -> None:
+    (cycle,) = search_cycles(_ring(0, pieces=pieces)).cycles
+    assert not cycle.shrinks and cycle_severity(cycle) is Severity.CRITICAL
+    assert len(cycle.chains[0][-1].ev_ids) >= pieces
+
+
+def test_nine_equal_pieces_are_found_through_eight_of_them_as_high() -> None:
+    (cycle,) = search_cycles(_ring(0, pieces=9)).cycles
+    assert cycle.shrinks and len(cycle.chains[0][-1].parts) == 8
+
+
+def test_with_one_account_the_two_payments_are_named_but_a_usual_partner_is_not() -> None:
+    (only,) = _ring(8, pieces=5, holders="A")
+    (pair,) = find_pairs(only.transactions, frozenset({"A"}))
+    assert pair.out.party_key == "B" and {t.party_key for t in pair.back} == {"C"}
+    assert len(pair.back) == 5
+    often = [Move("A", "B", LEG, d) for d in (0, 60, 120, 180)] + [Move("C", "A", LEG, 10)]
+    (usual,) = case(often, holders="A")
+    assert find_pairs(usual.transactions, frozenset({"A"})) == ()

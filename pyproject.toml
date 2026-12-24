@@ -74,6 +74,7 @@ select = ["E", "F", "I", "B", "UP", "SIM", "C4", "RUF", "S", "T20"]
 ignore = ["S101", "E501"]  # assert is normal in tests; ruff format owns line length
 
 [tool.ruff.lint.per-file-ignores]
+"benchmarks/assistant/run.py" = ["T20"]
 "scripts/*" = ["T20", "S603", "S607"]
 "spikes/**" = ["T20", "S", "E501", "B", "SIM", "RUF"]
 "tests/**" = ["S", "T20"]

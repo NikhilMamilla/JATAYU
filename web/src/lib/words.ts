@@ -51,6 +51,44 @@ export function checkWords(code: string): string {
   return CHECK_WORDS[code] ?? (code || UNNAMED);
 }
 
+const FIGURE_WORDS: Record<string, string> = {
+  ABB: "the average bank balance",
+  AVG_MONTHLY_TURNOVER: "the money in per month",
+  BOUNCE_COUNT: "the number of cheque bounces",
+  CASH_DEPOSIT_SHARE: "the share of cash deposits",
+  EMI_OUTFLOW: "the loan instalments already paid",
+  INFLOW_CONCENTRATION: "the share of the largest payer",
+  NET_INFLOW: "money in minus money out",
+  TOTAL_INFLOW: "the total money in",
+  TOTAL_INFLOW_ADJ: "the money in after the re-count",
+  TOTAL_OUTFLOW: "the total money out",
+  DSCR: "the cover before this loan",
+  DSCR_PROFORMA: "the cover after this loan",
+  BANK_TO_GST_RATIO: "the bank against the GST return",
+};
+
+const FINDING_WORDS: Record<string, string> = {
+  CIRCULAR_TRADING: "money went in a circle",
+  ROUND_TRIPPING: "money went out and came back",
+  GST_BANK_MISMATCH: "the bank and the GST return do not match",
+  KYC_IDENTITY_MISMATCH: "the identity papers do not match",
+};
+
+/** One objection's own sentence with its codes in words. A sentence it does not know comes back unchanged. */
+export function objectionSentence(text: string): string {
+  let m = /^HARD policy rule (POL-[A-Z]+-\d+)(?: \([^)]*\))? did not pass\.$/.exec(text);
+  if (m) return `The hard rule “${ruleWords(m[1] ?? "")}” did not pass.`;
+  m = /^HARD rule (POL-[A-Z]+-\d+) passed close to its limit\.$/.exec(text);
+  if (m) return `The hard rule “${ruleWords(m[1] ?? "")}” passed, but only just. Is there enough room?`;
+  m = /^An open CRITICAL finding ([A-Z_]+) needs an officer's attention\.$/.exec(text);
+  if (m) return `A critical finding is open: ${FINDING_WORDS[m[1] ?? ""] ?? m[1]}.`;
+  m = /^Metric ([A-Z_]+) was computed on part of the period only\.$/.exec(text);
+  if (m) return `Only part of the year is known for ${FIGURE_WORDS[m[1] ?? ""] ?? m[1]}.`;
+  m = /^Mandatory metric ([A-Z_]+) could not be concluded\.$/.exec(text);
+  if (m) return `A needed figure is not known: ${FIGURE_WORDS[m[1] ?? ""] ?? m[1]}.`;
+  return text;
+}
+
 // How each rule's fact is measured (config/policy/lending_policy_v1.yaml). `yes`: a yes-or-no fact whose rule words
 // are the good case ("GST matches the bank"), so IS_FALSE on a mismatch fact reads as "Yes" when there is none.
 type Unit = "paise" | "months" | "days" | "number" | "share" | "yes" | "code";
@@ -202,4 +240,13 @@ export function ruleValue(result: Pick<PolicyResultView, "rule_id" | "observed_t
       : (valueWords(observed, unit, threshold) ?? result.observed_text);
   const limit = (threshold && limitWords(threshold, unit)) ?? (result.threshold_text || UNNAMED);
   return { value, limit };
+}
+
+const MONTHS_OF: Record<string, string> = { "1": "April to June", "2": "July to September", "3": "October to December", "4": "January to March" };
+
+/** A finding's sentence with basis points as percent and a quarter as its months. Any other sentence is unchanged. */
+export function findingSentence(text: string): string {
+  return text
+    .replace(/(\d+) bp apart, tolerance (\d+) bp \((BANK_ABOVE_GST|BANK_BELOW_GST)\)/, (_, gap: string, limit: string, way: string) => `${Number(gap) / 100}% apart, and only ${Number(limit) / 100}% is allowed. The bank shows ${way === "BANK_ABOVE_GST" ? "more" : "less"} than the GST return`)
+    .replace(/\bFY(\d{4})-(\d{2})-Q([1-4])\b/, (_, year: string, _next: string, q: string) => `${MONTHS_OF[q]} ${q === "4" ? Number(year) + 1 : year}`);
 }

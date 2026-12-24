@@ -4,14 +4,16 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import type { EngineCard, EngineView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { BackLink } from "../components/BackLink";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { ruleValue, ruleWords } from "../lib/words";
 import { Chip, Icon, panelId, tabId, Tabs } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
 import { rateText } from "./case/SummaryTab";
-import { AgentBody, ReadyChip } from "./engine/AgentBody";
-import { AGENT_INFO, DOCUMENTS, OUTCOMES, sizeText } from "./engine/agents";
+import { AgentBody } from "./engine/AgentBody";
+import { AGENT_INFO, OUTCOMES, sizeText, WORDS } from "./engine/agents";
 import { bandWords, CAPS, factorWords } from "./engine/scoreWords";
 
 const TONE = { good: ["pass", "check"], warn: ["warn", "triangle-alert"], bad: ["stop", "x"] } as const;
@@ -191,44 +193,66 @@ function Outcomes() {
   );
 }
 
-function RealFiles() {
+function Documents() {
   return (
     <>
-      <table className="engine-table">
-        <caption>What we can read today, and what comes next</caption>
+      <p className="engine-lead">
+        {REQUIRED_KINDS.length} documents are mandatory and {OPTIONAL_KINDS.length} are optional. We found this out by testing: we
+        took one document at a time out of a good case and ran the agents again.
+      </p>
+      <table className="engine-table engine-docs">
+        <caption>Every document, and why we ask for it</caption>
         <thead>
           <tr>
             <th scope="col">Document</th>
-            <th scope="col">State</th>
-            <th scope="col">Today</th>
-            <th scope="col">Next</th>
+            <th scope="col">Needed?</th>
+            <th scope="col">What it tells us</th>
+            <th scope="col">Without it</th>
+            <th scope="col">From an upload today</th>
           </tr>
         </thead>
         <tbody>
-          {DOCUMENTS.map((d) => (
-            <tr key={d.file}>
-              <th scope="row">{d.file}</th>
-              <td>
-                <ReadyChip state={d.state} />
-              </td>
-              <td>{d.now}</td>
-              <td>{d.next}</td>
+          {[...REQUIRED_KINDS, ...OPTIONAL_KINDS].map((d) => (
+            <tr key={d.type}>
+              <th scope="row">{d.name}</th>
+              <td>{d.required ? <Chip>Mandatory</Chip> : <Chip tone="muted">Optional</Chip>}</td>
+              <td>{d.tells}</td>
+              <td>{d.without}</td>
+              <td>{d.uploads}</td>
             </tr>
           ))}
         </tbody>
       </table>
       <p className="engine-note">
         Only Intake deals with layouts. The agents after it work on rows and figures, so a new layout changes one reader and
-        nothing else. All the data here is made up by us, and the limits, points and rates are our own, not a bank's.
+        nothing else. We drew every file here ourselves; no real bank's file has been tried yet, and scans and photos are not
+        read. The limits, points and rates are our own, not a bank's.
       </p>
     </>
   );
 }
 
+function Words() {
+  return (
+    <table className="engine-table">
+      <caption>Words you will meet</caption>
+      <tbody>
+        {WORDS.map(([word, meaning]) => (
+          <tr key={word}>
+            <th scope="row">{word}</th>
+            <td>{meaning}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 const TABS = [
   { id: "agents", label: "The eight agents" },
+  { id: "documents", label: "The documents", count: REQUIRED_KINDS.length + OPTIONAL_KINDS.length },
   { id: "outcomes", label: "Every way a case can go", count: OUTCOMES.length },
-  { id: "files", label: "Real files" },
+  { id: "words", label: "Words" },
 ];
 
 export function EnginePage() {
@@ -249,9 +273,10 @@ export function EnginePage() {
 
   if (error !== null) return <ErrorNotice error={error} />;
   if (engine === null) return <p aria-live="polite">Loading…</p>;
-  const panels: Record<string, ReactNode> = { agents: <Agents engine={engine} />, outcomes: <Outcomes />, files: <RealFiles /> };
+  const panels: Record<string, ReactNode> = { agents: <Agents engine={engine} />, documents: <Documents />, outcomes: <Outcomes />, words: <Words /> };
   return (
     <section aria-labelledby="engine-title" className="engine">
+      <BackLink />
       <h1 id="engine-title">How it works</h1>
       <p className="engine-lead">
         Eight agents work in order, and each figure keeps its source. What cannot be checked is reported, never guessed.

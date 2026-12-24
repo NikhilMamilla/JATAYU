@@ -1,11 +1,12 @@
 // Small parts shared by the case tabs. Every document-derived string is rendered as plain text by React (R11).
 import type { ObjectionView, PolicyResultView } from "../../api/types";
 import { Chip, type ChipTone, type IconName, SourceChip } from "../../ui";
+import { objectionSentence } from "../../lib/words";
 import { evidenceWord } from "../EvidencePanel";
 
 const CLASS_LABELS: Record<ObjectionView["blocker_class"], string> = {
-  HARD: "Hard",
-  OVERRIDABLE: "Overridable",
+  HARD: "Blocks the loan",
+  OVERRIDABLE: "Needs an answer",
 };
 
 const SEVERITY_LABELS: Record<string, string> = {
@@ -68,7 +69,7 @@ export function ObjectionLine({
         </span>{" "}
         <code className="objection-code">{objection.code}</code>
       </p>
-      <p className="objection-text">{objection.text}</p>
+      <p className="objection-text">{objectionSentence(objection.text)}</p>
       {objection.ev_ids.length > 0 && (
         <SourceChip evIds={objection.ev_ids} noun={evidenceWord(objection.ev_ids)} onOpen={onEvidence} />
       )}

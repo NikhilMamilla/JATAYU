@@ -159,6 +159,7 @@ def render_financial_statements(
         "period_start": _d(fs.period.start),
         "period_end": _d(fs.period.end),
         "months": str(fs.months_in_period),
+        **({"entity": fs.entity_name} if fs.entity_name else {}),
     }
     if fs.audited is not None:
         header["audit"] = "AUDITED" if fs.audited else "UNAUDITED"
@@ -177,6 +178,7 @@ def render_financial_statements(
 
 def _header_lines(header: dict[str, str]) -> list[str]:
     lines = [
+        *([f"Name of the Entity : {header['entity']}"] if "entity" in header else []),
         f"Financial Period : {header['period_start']} to {header['period_end']}",
         f"Months in Period : {header['months']}",
     ]

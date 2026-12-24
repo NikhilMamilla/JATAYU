@@ -59,6 +59,7 @@ class BankStatement(BaseModel):
     account_holder_key: str = Field(min_length=1)
     account_no_hash: str = Field(pattern=_SHA256_HEX)
     account_no_masked: str | None = Field(default=None, pattern=_ACCOUNT_NO_MASKED)
+    holder_name: UntrustedText | None = None
     bank_name: UntrustedText | None = None
     layout_profile_id: str | None = None
     holder_role: HolderRole
@@ -133,6 +134,7 @@ class GstReturn(BaseModel):
 
     schema_version: str = "0.1.0"
     form: Literal["GSTR1", "GSTR3B"]
+    legal_name: UntrustedText | None = None
     gstin_hash: str = Field(pattern=_SHA256_HEX)
     period: Period
     filing_frequency: Literal["MONTHLY", "QUARTERLY"]
@@ -172,6 +174,7 @@ class FinancialStatements(BaseModel):
     schema_version: str = "0.1.0"
     period: Period
     months_in_period: int = Field(ge=1, le=12)
+    entity_name: UntrustedText | None = None
     audited: bool | None
     revenue_from_operations_paise: Paise
     profit_after_tax_paise: int = Field(strict=True)

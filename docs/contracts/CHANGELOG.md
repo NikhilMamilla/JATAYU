@@ -280,3 +280,10 @@ addendum, for a scan that failed or did not finish. No new finding code, severit
 code; no HARD rule or policy rule changes; the approval gate keeps E-DEC-002 and E-DEC-007. No model shape
 changes, so no snapshot under `tests/contracts/snapshots/` changes. Nothing raises it yet: the checklist rule
 is Saket's (`agents/challenger/checklist.py`), and until it merges the code is only registered.
+
+## v1.5.0 (Thu 24 Dec 2026: CCR-010)
+
+`CONTRACT_VERSION = "1.5.0"`. One additive change (CCR-010): `GstReturn.legal_name`,
+`FinancialStatements.entity_name` and `BankStatement.holder_name`, each `UntrustedText | None = None`: the name
+the paper prints. No enum, code, error or default changes; stored records stay valid. The three model snapshots
+under `tests/contracts/snapshots/` are updated.

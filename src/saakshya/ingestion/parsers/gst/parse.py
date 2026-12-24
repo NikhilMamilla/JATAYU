@@ -94,6 +94,7 @@ TAXABLE_COLUMN_FIELDS = tuple(taxable for taxable, _ in _ROWS.values())
 _TOTAL_KEY = "total"
 
 _GSTIN = re.compile(r"^GSTIN : (\S+)$")
+_LEGAL_NAME = re.compile(r"^Legal Name : ([\x20-\x7e]{2,120})$")
 _MASKED_GSTIN = re.compile(r"^X{11}[0-9]{4}$")
 _PERIOD = re.compile(r"^Return Period : (\S+) to (\S+)$")
 _FREQUENCY = re.compile(r"^Filing Frequency : (\S+)$")
@@ -132,6 +133,7 @@ class ParsedGstReturn:
     page_count: int
     gstin_masked: str | None
     """Only a masked GSTIN (eleven `X` and four digits) is kept; anything else is not stored."""
+    legal_name: str | None
     period_start: date | None
     period_end: date | None
     filing_frequency: Literal["MONTHLY", "QUARTERLY"] | None
@@ -256,6 +258,7 @@ class _Reader:
     saw_header: bool = False
     currency_ok: bool = True
     gstin: str | None = None
+    legal_name: str | None = None
     period: tuple[date, date] | None = None
     frequency: Literal["MONTHLY", "QUARTERLY"] | None = None
     status: Literal["FILED", "NOT_FILED", "UNKNOWN"] = "UNKNOWN"
@@ -280,6 +283,9 @@ class _Reader:
             self.saw_mark = True
         elif gstin := _GSTIN.match(text):
             self.gstin = gstin.group(1) if _MASKED_GSTIN.match(gstin.group(1)) else None
+        elif name := _LEGAL_NAME.match(text):
+            self.legal_name = name.group(1).strip()
+            self.place("legal_name", page, line, x0)
         elif period := _PERIOD.match(text):
             start = parse_date(period.group(1), DATE_FORMAT)
             end = parse_date(period.group(2), DATE_FORMAT)
@@ -449,6 +455,7 @@ def parse_gst3b(data: bytes, *, max_pages: int = 20) -> GstParseResult:
             profile_id=PROFILE_ID,
             page_count=reader.pages,
             gstin_masked=reader.gstin,
+            legal_name=reader.legal_name,
             period_start=reader.period[0] if reader.period else None,
             period_end=reader.period[1] if reader.period else None,
             filing_frequency=reader.frequency,

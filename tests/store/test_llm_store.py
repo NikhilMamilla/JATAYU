@@ -6,8 +6,9 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from tests.store.conftest import FakeClock
+from tests.store.conftest import FakeClock, insert_case_as_plain_sql
 
+from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.enums import AgentName
 from saakshya.contracts.llm import CachedResponse, LLMCallRecord, LLMStatus
 from saakshya.store import db, lifecycle
@@ -67,20 +68,30 @@ def test_t_sto_llm_01_0005_applies_on_top_of_an_existing_version_4_database(tmp_
         conn.executescript(sql_path.read_text(encoding="utf-8"))
         conn.execute("INSERT INTO schema_version VALUES (?, datetime('now'))", (number,))
     clock = FakeClock()
-    case_id = _run(conn, clock)
+    case_id = "CASE-OLD"
+    insert_case_as_plain_sql(conn, case_id)
+    lifecycle.audit_auth_event(
+        conn,
+        clock,
+        action=AuditAction.AUTH_LOGIN_SUCCEEDED,
+        actor_kind=ActorKind.USER,
+        actor_user_id="user-1",
+        subject_ref=None,
+        request_id="req-1",
+    )
     before = conn.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0]
     assert before > 0
     conn.close()
 
     reopened = connect(path)
-    assert migrate(reopened) == 7
+    assert migrate(reopened) == 8
     assert reopened.execute("SELECT COUNT(*) FROM audit_log").fetchone()[0] == before  # untouched
     assert reopened.execute("SELECT case_id FROM cases").fetchone()["case_id"] == case_id
     tables = {
         r["name"] for r in reopened.execute("SELECT name FROM sqlite_master WHERE type='table'")
     }
     assert {"llm_cache", "llm_calls"} <= tables
-    assert migrate(reopened) == 7  # idempotent
+    assert migrate(reopened) == 8  # idempotent
     reopened.close()
 
 

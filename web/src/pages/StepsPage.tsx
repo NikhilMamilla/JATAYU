@@ -6,9 +6,11 @@ import { Link, useParams } from "react-router-dom";
 import type { ApiClient } from "../api/client";
 import type { WorkflowView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { ErrorNotice, StatusChip } from "../components/common";
+import { BackLink } from "../components/BackLink";
+import { CaseError, ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { LIVE_STATUSES, loadCase } from "./CaseDetailPage";
+import { AskCase, starters } from "./AskPanel";
 import { EvidencePanel } from "./EvidencePanel";
 import { StepsView } from "./steps/StepsView";
 
@@ -52,15 +54,13 @@ export function StepsPage() {
   }, [client, caseId, loaded, live, error]);
 
   const back = (
-    <p className="steps-back">
-      <Link to={`/cases/${encodeURIComponent(caseId)}`}>← Back to the case</Link>
-    </p>
+    <BackLink to={`/cases/${encodeURIComponent(caseId)}`}>{loaded?.detail.applicant_label ?? "The case"}</BackLink>
   );
   if (error !== null && loaded === null) {
     return (
       <section>
-        {back}
-        <ErrorNotice error={error} />
+        <BackLink />
+        <CaseError error={error} />
       </section>
     );
   }
@@ -68,15 +68,17 @@ export function StepsPage() {
   const { detail, packet, workflow } = loaded;
   return (
     <section aria-labelledby="steps-title" className="steps-page">
+      {back}
       <div className="steps-head">
         <h1 id="steps-title">
           {detail.applicant_label ?? detail.case_id}, {live ? "the agents at work" : "step by step"}
         </h1>
         <StatusChip status={detail.status} />
-        {back}
+        <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>
+        <AskCase caseId={detail.case_id} client={client} questions={starters(packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
       </div>
       {error !== null && <ErrorNotice error={error} />}
-      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} keys={evidenceIds.length === 0} />
+      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} code={client} keys={evidenceIds.length === 0} />
       {evidenceIds.length > 0 && (
         <EvidencePanel
           key={evidenceIds.join(" ")}

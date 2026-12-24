@@ -181,22 +181,23 @@ def test_bnk_56_the_corpus_row_counts_and_why_they_differ_from_the_s4_run(
 
 
 @pytest.mark.parametrize("variant", ["tampered", "deleted"])
-def test_bnk_57_an_unprofiled_layout_with_one_wrong_amount_or_missing_row_is_refused(
+def test_bnk_57_an_unprofiled_layout_with_one_wrong_amount_or_missing_row_is_never_silent(
     tmp_path: Path, variant: str
 ) -> None:
+    """A short statement is refused; a long one is read with the one place that does not add up named."""
     change = getattr(S4, variant)
-    refused = total = 0
+    named = total = 0
     for k, statement in enumerate(s for s in BASE if len(s.rows) > 12):
         path = tmp_path / f"{variant}_{k}.pdf"
         S4.render(path, change(statement), S4.L3)
         total += 1
         result = parse_bank_statement(path.read_bytes(), GENERIC)
-        refused += (
-            result.statement is None
-            and result.failure is not None
-            and result.failure.code == "E-ING-004"
-        )
-    assert total > 0 and refused == total  # never accepted, never silent
+        if result.statement is None:
+            assert result.failure is not None and result.failure.code == "E-ING-004"
+        else:
+            assert len(result.statement.rows) >= 30 and result.statement.balance.breaks
+            named += 1
+    assert total > 0 and named > 0
 
 
 def test_bnk_58_an_unprofiled_layout_with_an_unsettled_date_order_is_refused_as_e_ing_008(
