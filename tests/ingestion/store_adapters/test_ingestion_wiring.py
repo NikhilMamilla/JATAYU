@@ -475,8 +475,8 @@ def test_wir_20_uploaded_kyc_udyam_and_bureau_documents_reach_what_the_agents_re
     env: Env,
 ) -> None:
     """Through the real upload service, store and worker: the three families are classified, parsed and written, and
-    the Credit-Risk agent's fact table sees the bureau report. The KYC pack has subject UNKNOWN (no slot names it), so
-    the applicant's KYC is still missing there: KYC_MATCH stays MISSING_SOURCE, never guessed."""
+    the Credit-Risk agent's fact table sees the bureau report. The KYC pack is the applicant's, because
+    the officer put it in that slot; with no loan application there is still nothing to compare it with."""
     from synthetic.renderers.bureau_report import render_bureau_report
     from synthetic.renderers.kyc_pack import render_kyc_pack
     from synthetic.renderers.udyam import render_udyam
@@ -492,7 +492,7 @@ def test_wir_20_uploaded_kyc_udyam_and_bureau_documents_reach_what_the_agents_re
     )
     assert env.run_job(case_id, env.port(None)) is True
     reader = StoreCaseReader(env.conn, case_id=case_id, run_no=1)
-    assert [p.subject for p in reader.kyc_packs()] == ["UNKNOWN"]
+    assert [p.subject for p in reader.kyc_packs()] == ["APPLICANT"]
     assert len(reader.udyam_records()) == 1 and len(reader.bureau_reports()) == 1
     assert env.counts()["document_profiles"] == 3 and env.counts()["document_checkpoints"] == 3
     table = build_fact_table(
@@ -505,5 +505,4 @@ def test_wir_20_uploaded_kyc_udyam_and_bureau_documents_reach_what_the_agents_re
         kyc_packs=reader.kyc_packs(),
         fraud_completed=False,
     )
-    assert table.applicant_kyc is None
-    assert "MISSING_SOURCE:KYC_MATCH" in table.missing
+    assert table.applicant_kyc is not None

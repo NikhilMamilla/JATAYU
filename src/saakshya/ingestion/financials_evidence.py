@@ -131,6 +131,7 @@ def to_financial_statements(
             period=period,
             months_in_period=report.months_in_period,
             audited=report.audited,
+            entity_name=report.entity_name,
             revenue_from_operations_paise=revenue,
             profit_after_tax_paise=profit,
             depreciation_paise=depreciation,

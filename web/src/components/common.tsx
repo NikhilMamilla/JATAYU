@@ -4,22 +4,13 @@ import { useEffect, useState } from "react";
 import type { CaseStatus } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError, friendlyMessage } from "../errors";
-import { Icon, type IconName } from "../ui";
-
-export function SyntheticBanner() {
-  return (
-    <div className="banner" role="note">
-      SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes every decision.
-    </div>
-  );
-}
+import { Icon, type IconName, Message } from "../ui";
 
 export const SEEDED_DOCUMENTS_NOTE =
-  "Demo path: the prepared cases use seeded synthetic test data, not uploaded files. " +
-  "A new case is read from the files you upload; the upload screen says which ones are read.";
+  "The demo businesses and their documents are made up by us. Every case is read from its PDF files, and a person makes every decision.";
 
-/** Decision 63 (21 Dec): every screen that shows a case says the prepared cases run on seeded documents. Since the
- * live demo (23 Dec) a new case is read from its uploaded files, and the note says that too. */
+/** Decision 63 (21 Dec), changed by decision 95: the demo cases go through the real upload now, so nothing is loaded as
+ * data. The note still says that the businesses are made up. */
 export function SeededDocumentsNote() {
   return (
     <div className="slimnote" role="note">
@@ -36,7 +27,7 @@ export const STATUS_LABELS: Record<CaseStatus, string> = {
   INTERRUPTED: "Interrupted",
   NEEDS_DOCS: "Needs documents",
   AGENT_FAILED: "Analysis failed",
-  AWAITING_APPROVAL: "Awaiting approval",
+  AWAITING_APPROVAL: "Waiting for an officer",
   SENT_BACK: "Sent back",
   APPROVED: "Approved for sanction (draft)",
   REJECTED: "Rejected",
@@ -79,6 +70,13 @@ export function ErrorNotice({ error }: { error: ApiError }) {
   );
 }
 
+export const NO_CASE = "This case does not exist, or it was deleted.";
+
+/** A case that could not be read: an unknown or deleted one is said in plain words, anything else keeps its code. */
+export function CaseError({ error }: { error: ApiError }) {
+  return error.code === "E-API-005" ? <Message tone="note">{NO_CASE}</Message> : <ErrorNotice error={error} />;
+}
+
 /** Footer line proving the UI reaches the API through the dev proxy. */
 export function HealthFooter() {
   const { client } = useAuth();
@@ -94,10 +92,14 @@ export function HealthFooter() {
     };
   }, [client]);
   const text =
-    state === "checking" ? "checking…" : state === "ok" ? "reachable" : `unreachable (${state})`;
+    state === "checking"
+      ? "Connecting to the server…"
+      : state === "ok"
+        ? "Connected to the server"
+        : `The server does not answer (${state})`;
   return (
     <footer className="footer" aria-live="polite">
-      API: {text}
+      {text}
     </footer>
   );
 }

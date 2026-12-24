@@ -170,10 +170,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
     status = {p.doc_id: (p.parse_status, p.error_code) for p in report.documents}
     assert status == {
         "DOC-A-001": ("PARSED", None),
-        "DOC-B-GST": (
-            "FAILED",
-            "E-ING-004",
-        ),  # classified as GST-3B, but no GST parser is wired yet: said plainly, never invented
+        "DOC-B-GST": ("PARSED", None),
         "DOC-C-BAD": ("REJECTED", "E-UPL-002"),
     }
     assert [p.doc_id for p in report.documents] == sorted(status)  # deterministic order
@@ -183,7 +180,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
         for i in report.quality
         if i.code == "EXTRACTION_FAILED"
     }
-    assert codes == {("DOC-B-GST", "E-ING-004", "TEXT"), ("DOC-C-BAD", "E-UPL-002", "TEXT")}
+    assert codes == {("DOC-C-BAD", "E-UPL-002", "TEXT")}
 
 
 def test_svc_05_an_encrypted_statement_needs_a_password_and_nothing_is_guessed() -> None:

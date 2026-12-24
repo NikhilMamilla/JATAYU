@@ -87,7 +87,7 @@ afterEach(() => {
 });
 
 describe("quiet refresh while the analysis runs", () => {
-  it("starts on a queued case, keeps the page on screen, and follows Queued, Analysing, Awaiting approval", async () => {
+  it("starts on a queued case, keeps the page on screen, and follows Queued, Analysing, Waiting for an officer", async () => {
     await openCase("QUEUED");
     expect(api.getCase).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/updates itself every 3 seconds/)).toBeTruthy();
@@ -105,7 +105,7 @@ describe("quiet refresh while the analysis runs", () => {
     show("AWAITING_APPROVAL");
     await wait(POLL_MS);
     expect(api.getCase).toHaveBeenCalledTimes(3);
-    expect(screen.getAllByText("Awaiting approval").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Waiting for an officer").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Your decision" })).toBeTruthy();
     expect(screen.queryByText(/updates itself/)).toBeNull();
 
@@ -165,7 +165,7 @@ describe("quiet refresh while the analysis runs", () => {
 
   it("never refreshes while a decision is possible, so typed text stays", async () => {
     await openCase("AWAITING_APPROVAL");
-    const reason = screen.getByLabelText(/Reason/) as HTMLTextAreaElement;
+    const reason = screen.getByLabelText(/^Your reason/) as HTMLTextAreaElement;
     act(() => {
       reason.focus();
     });
@@ -176,6 +176,6 @@ describe("quiet refresh while the analysis runs", () => {
     });
     await wait(POLL_MS * 5);
     expect(api.getCase).toHaveBeenCalledTimes(1);
-    expect((screen.getByLabelText(/Reason/) as HTMLTextAreaElement).value).toBe("Typed by the officer, not sent yet.");
+    expect((screen.getByLabelText(/^Your reason/) as HTMLTextAreaElement).value).toBe("Typed by the officer, not sent yet.");
   });
 });

@@ -24,7 +24,15 @@ from saakshya.contracts.enums import AgentName, FactBasis, MetricStatus, Severit
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.metrics import Metric
-from saakshya.contracts.parsed import BureauReport, KycPack, LoanApplication, UdyamRecord
+from saakshya.contracts.parsed import (
+    BankStatement,
+    BureauReport,
+    FinancialStatements,
+    GstReturn,
+    KycPack,
+    LoanApplication,
+    UdyamRecord,
+)
 from saakshya.contracts.period import Period
 from saakshya.contracts.risk import RiskAssessment
 
@@ -62,6 +70,16 @@ class FakeReader:
 
     def loan_applications(self) -> tuple[LoanApplication, ...]:
         return self.applications
+
+    # Read only for the printed name (the same business on every paper); empty here: these tests are about the rest.
+    def gst_returns(self) -> tuple[GstReturn, ...]:
+        return ()
+
+    def financial_statements(self) -> tuple[FinancialStatements, ...]:
+        return ()
+
+    def bank_statements(self) -> tuple[BankStatement, ...]:
+        return ()
 
     def metrics(self) -> tuple[Metric, ...]:
         return self.metric_list

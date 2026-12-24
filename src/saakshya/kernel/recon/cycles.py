@@ -27,7 +27,8 @@ earliest unused transfer on or after the previous hop's date (V3 holds by constr
 chain is kept when the hop amounts are within ``amount_tolerance_bp`` of the largest (V1, V5:
 ``amount_spread_bp``) and the last hop is at most ``window_days`` after the first (V2). A cycle
 must also pass through the applicant, a promoter or a declared related entity (V4). Every kept
-chain uses its transfers once, so ``repeats`` counts disjoint trips round the same cycle.
+chain uses its transfers once, so ``repeats`` counts disjoint trips round the same cycle. A cycle
+with no such chain gets one more look: ``_shrinking`` (each party keeps a part; decision 97).
 
 Budgets (8.4 "Budgets"), counted in operations so a replay on any machine gives the same answer.
 The search spends one operation per edge examined, up to ``max_ops``. Validation has a budget
@@ -75,6 +76,17 @@ DEFAULT_MAX_EDGES: Final = 50_000
 DEFAULT_WINDOW_DAYS: Final = 90
 DEFAULT_AMOUNT_TOLERANCE_BP: Final = 1000
 LEG_LINK_DAYS: Final = 3
+SPLIT_DAYS: Final = 3
+MAX_PIECES: Final = 3
+MANY_DAYS: Final = 10
+MANY_PIECES: Final = 8
+"""A hop may be paid in two or three pieces within ``SPLIT_DAYS``, or in four to eight within ``MANY_DAYS``."""
+CUT_BP: Final = 2000
+CUT_DAYS: Final = 15
+"""A shrinking circle: each party may keep up to ``CUT_BP`` (20 %) and must pay on within ``CUT_DAYS``."""
+CLOSE_TOLERANCE_BP: Final = 300
+"""A hop that is not simply the next payment on the edge (a later one, or one paid in pieces) must match this closely
+(3 %). Partners who also trade normally would otherwise look like a circle by chance."""
 STOP_POLL_OPS: Final = 1024
 EV_IDS_CAP: Final = 60
 MATCH_LEVEL: Final = "EXACT"
@@ -128,10 +140,15 @@ class Transfer:
     txn_date: date
     debit_ev_id: str | None
     credit_ev_id: str | None
+    parts: tuple[Transfer, ...] = ()
+    """Set when one hop was paid in pieces (``SPLIT_DAYS``, ``MANY_DAYS``): the pieces. The amount is their sum and the
+    date is the last piece's."""
 
     @property
     def ev_ids(self) -> tuple[str, ...]:
         """The debit leg first, then the credit leg, whichever are in the case."""
+        if self.parts:
+            return tuple(e for part in self.parts for e in part.ev_ids)
         return tuple(e for e in (self.debit_ev_id, self.credit_ev_id) if e is not None)
 
     @property
@@ -180,6 +197,8 @@ class CircularCycle:
     """(max hop - min hop) / max hop of the chosen chain, half-even."""
     elapsed_days: int
     """Last hop date - first hop date of the chosen chain."""
+    shrinks: bool = False
+    """Found only because each party kept a part (``_shrinking``): weaker evidence than a circle of equal amounts."""
 
     @property
     def repeats(self) -> int:
@@ -460,12 +479,76 @@ def _within_tolerance(amounts: Sequence[int], tolerance_bp: int) -> bool:
     return (largest - min(amounts)) * BPS_PER_UNIT <= tolerance_bp * largest
 
 
+def _first_day(item: Transfer) -> date:
+    return item.parts[0].txn_date if item.parts else item.txn_date
+
+
+def _options(hop: tuple[Transfer, ...]) -> tuple[Transfer, ...]:
+    """The payments of one edge, plus every run of them that can be one payment in pieces (``MANY_PIECES``)."""
+    out = list(hop)
+    for i, start in enumerate(hop):
+        for size in range(2, MANY_PIECES + 1):
+            run = hop[i : i + size]
+            days = (run[-1].txn_date - start.txn_date).days
+            if len(run) < size or days > MANY_DAYS:
+                break
+            if size <= MAX_PIECES and days > SPLIT_DAYS:
+                continue
+            out.append(
+                Transfer(
+                    payer=start.payer,
+                    payee=start.payee,
+                    amount_paise=sum(t.amount_paise for t in run),
+                    txn_date=run[-1].txn_date,
+                    debit_ev_id=start.debit_ev_id,
+                    credit_ev_id=start.credit_ev_id,
+                    parts=run,
+                )
+            )
+    out.sort(key=lambda t: (_first_day(t), len(t.parts), t.sort_key))
+    return tuple(out)
+
+
 def _starts(
     hops: Sequence[tuple[Transfer, ...]],
 ) -> Iterator[tuple[date, int, tuple[date, str, str], Transfer]]:
     """Every (rotation, starting transfer) in date order, then rotation, then transfer key."""
     keyed = [[(t.txn_date, r, t.sort_key, t) for t in hop] for r, hop in enumerate(hops)]
     return heapq.merge(*keyed, key=lambda item: item[:3])
+
+
+def _shrinking(
+    cycle: Cycle, graph: TransferGraph, options: Sequence[tuple[Transfer, ...]], meter: _Meter
+) -> tuple[int, tuple[Transfer, ...]] | BudgetKind | None:
+    """One trip where the applicant pays, each party keeps a part and passes the rest on quickly, and it comes back.
+
+    Three parties or more: with two it is a round trip, which has its own check. The amounts never grow, each hop
+    keeps at least ``1 - CUT_BP`` of the one before, and follows it within ``CUT_DAYS``."""
+    k = len(cycle)
+    if k <= MIN_LEN:
+        return None
+    applicants = graph.applicant_keys
+    dates = [[_first_day(t) for t in hop] for hop in options]
+    for rotation in (i for i in range(k) if cycle[i] in applicants):
+        trips: list[tuple[Transfer, ...]] = [(t,) for t in reversed(options[rotation])]
+        while trips:
+            trip = trips.pop()
+            if len(trip) == k:
+                return rotation, trip
+            last = trip[-1]
+            hop_no = (rotation + len(trip)) % k
+            following: list[tuple[Transfer, ...]] = []
+            for item in options[hop_no][bisect.bisect_left(dates[hop_no], last.txn_date) :]:
+                if not meter.step():
+                    return meter.kind if meter.kind is not None else BudgetKind.OPS
+                if (_first_day(item) - last.txn_date).days > CUT_DAYS:
+                    break
+                kept_bp = (last.amount_paise - item.amount_paise) * BPS_PER_UNIT
+                if 0 <= kept_bp <= CUT_BP * last.amount_paise:
+                    following.append((*trip, item))
+            # the closest amount is tried first, so a hop paid in pieces is cited whole
+            trips.extend(sorted(following, key=lambda t: t[-1].amount_paise))
+    return None
 
 
 def _validate(
@@ -476,39 +559,52 @@ def _validate(
         return None
     k = len(cycle)
     hops = [graph.edges[(cycle[i], cycle[(i + 1) % k])] for i in range(k)]
-    hop_dates = [[t.txn_date for t in hop] for hop in hops]
-    used: set[Transfer] = set()
+    options = [_options(hop) for hop in hops]
+    option_dates = [[_first_day(t) for t in hop] for hop in options]
+    used: set[str] = set()
     chains: list[tuple[int, tuple[Transfer, ...]]] = []
-    for _, rotation, _, first in _starts(hops):
+    for _, rotation, _, first in _starts(options):
         if not meter.step():
             return meter.kind if meter.kind is not None else BudgetKind.OPS
-        if first in used:
+        if not used.isdisjoint(first.ev_ids):
             continue
         chain = [first]
+        exact = not first.parts
         for j in range(1, k):
             hop_no = (rotation + j) % k
-            hop = hops[hop_no]
-            position = bisect.bisect_left(hop_dates[hop_no], chain[-1].txn_date)
+            hop = options[hop_no]
+            position = bisect.bisect_left(option_dates[hop_no], chain[-1].txn_date)
             chosen: Transfer | None = None
+            next_one = True  # the next free payment on this edge may differ more than a later one
             while position < len(hop):
                 if not meter.step():
                     return meter.kind if meter.kind is not None else BudgetKind.OPS
-                if hop[position] not in used:
-                    chosen = hop[position]
-                    break
+                item = hop[position]
                 position += 1
+                if (item.txn_date - first.txn_date).days > limits.window_days and not item.parts:
+                    break  # V2 cannot hold: every later transfer on this hop is later still
+                if not used.isdisjoint(item.ev_ids):
+                    continue
+                amounts = [t.amount_paise for t in chain] + [item.amount_paise]
+                plain = exact and next_one and not item.parts
+                close = min(limits.amount_tolerance_bp, CLOSE_TOLERANCE_BP)
+                if _within_tolerance(amounts, limits.amount_tolerance_bp if plain else close):
+                    chosen, exact = item, plain
+                    break
+                next_one = next_one and bool(item.parts)
             if chosen is None or (chosen.txn_date - first.txn_date).days > limits.window_days:
-                break  # V2 cannot hold: every later transfer on this hop is later still
+                break
             chain.append(chosen)
         if len(chain) < k:
             continue
-        dates_in_order = all(chain[i].txn_date <= chain[i + 1].txn_date for i in range(k - 1))  # V3
-        amounts = [t.amount_paise for t in chain]
-        if dates_in_order and _within_tolerance(amounts, limits.amount_tolerance_bp):  # V1, V5
-            chains.append((rotation, tuple(chain)))
-            used.update(chain)
-    if not chains:
-        return None
+        chains.append((rotation, tuple(chain)))
+        used.update(e for t in chain for e in t.ev_ids)
+    shrinks = not chains
+    if shrinks:
+        trip = _shrinking(cycle, graph, options, meter)
+        if trip is None or isinstance(trip, BudgetKind):
+            return trip
+        chains.append(trip)
     rotation, chosen_chain = chains[0]
     order = tuple(cycle[(rotation + i) % k] for i in range(k))
     return CircularCycle(
@@ -517,6 +613,7 @@ def _validate(
         edge_transfers=tuple(hops[(rotation + i) % k] for i in range(k)),
         amount_spread_bp=spread_bp([t.amount_paise for t in chosen_chain]),
         elapsed_days=(chosen_chain[-1].txn_date - chosen_chain[0].txn_date).days,
+        shrinks=shrinks,
     )
 
 
@@ -565,10 +662,10 @@ def cycle_severity(cycle: CircularCycle, match_level: str = MATCH_LEVEL) -> Seve
     over EXACT party keys is CRITICAL whatever its size or repeats (the grade caps at E). A
     cycle that needs a POSSIBLE party match is capped at MEDIUM (decision A4). The amount bands
     of 8.4 apply only there and to other fraud signals, so they cannot raise a cycle above MEDIUM.
-    Only EXACT keys meet in this module's graph, so it always gives CRITICAL today."""
-    del cycle  # the severity does not depend on the cycle's amount, length or repeats
+    Only EXACT keys meet in this module's graph. A shrinking circle is HIGH (decision 97): the amounts differ, so a
+    person has to look at it."""
     if match_level == MATCH_LEVEL:
-        return Severity.CRITICAL
+        return Severity.HIGH if cycle.shrinks else Severity.CRITICAL
     if match_level == POSSIBLE:
         return Severity.MEDIUM
     raise FinanceInputError(f"unknown match level {match_level!r}")

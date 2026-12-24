@@ -1,0 +1,41 @@
+{
+ "measured_on": "24 December 2026",
+ "note": "Every business and every paper was made up by us, with random amounts, names, bank layouts and choices, and went through the real upload and all eight agents. It shows that these tricks are caught. It says nothing about other frauds or about real banks' files. In 20 of the 25 circles each company kept a part, and 8 came back in five or more payments. We know that we miss a circle where a company keeps more than 20%, one where we have only the applicant's bank statement, and a statement where every balance was corrected too.",
+ "tricks": [
+  {
+   "trick": "circle",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "bounce",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "sales",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "swap",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "edit",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "hide",
+   "tried": 25,
+   "right": 25
+  },
+  {
+   "trick": "none",
+   "tried": 25,
+   "right": 25
+  }
+ ]
+}

@@ -167,9 +167,9 @@ describe("SummaryTab", () => {
     const { container } = summary(packet({ findings: [finding({ money_circle: CIRCLE })], policy_results: BLOCKED_RULES }));
     expect(screen.getByRole("heading", { name: "Policy rules: 12 of 15 passed" })).toBeTruthy();
     expect(ruleRows(container)).toEqual([
-      ["Critical fraud flags", "HARD", "Failed"],
-      ["GST matches the bank", "SOFT", "Failed"],
-      ["Largest single payer", "SOFT", "Not checked"],
+      ["Critical fraud flags", "Hard", "Failed"],
+      ["GST matches the bank", "Soft", "Failed"],
+      ["Largest single payer", "Soft", "Not checked"],
     ]);
   });
 
@@ -177,9 +177,9 @@ describe("SummaryTab", () => {
     const { container } = summary(packet());
     expect(screen.getByRole("heading", { name: "Policy rules: 15 of 15 passed" })).toBeTruthy();
     expect(ruleRows(container)).toEqual([
-      ["Cover after the loan", "HARD", "Passed"],
-      ["Critical fraud flags", "HARD", "Passed"],
-      ["Cheque bounces", "HARD", "Passed"],
+      ["Cover after the loan", "Hard", "Passed"],
+      ["Critical fraud flags", "Hard", "Passed"],
+      ["Cheque bounces", "Hard", "Passed"],
     ]);
   });
 

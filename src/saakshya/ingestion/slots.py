@@ -34,6 +34,7 @@ from typing import Final, get_args
 
 from saakshya.contracts.documents import Document
 from saakshya.contracts.parsed import AccountType, HolderRole
+from saakshya.ingestion.normalize.counterparty import identity_key
 from saakshya.ingestion.service import StatementContext
 
 INTERIM_ACCOUNT_HASH: Final = True
@@ -109,7 +110,8 @@ class SlotStatementContexts:
         if slot is None or not account_masked:
             return None
         return StatementContext(
-            account_holder_key=slot.holder_key,
+            account_holder_key=identity_key(slot.holder_key)
+            or slot.holder_key,  # as in a narration
             account_no_hash=interim_account_hash(
                 document.case_id, slot.bank_ifsc, slot.holder_key, account_masked
             ),

@@ -129,6 +129,7 @@ def to_gst_return(report: GstReturnReport, identity: GstIdentity) -> GstConversi
         gst_return = GstReturn(
             form="GSTR3B",
             gstin_hash=identity.gstin_hash,
+            legal_name=report.legal_name,
             period=period,
             filing_frequency=report.filing_frequency,
             filing_status=report.filing_status,

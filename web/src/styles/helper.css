@@ -1,0 +1,36 @@
+/* The helper at the bottom right (components/Helper.tsx). Colour token names only, never a hex value. */
+.main { padding-bottom: 88px; } /* the last line of a page never lies under the button */
+.helper-open { position: fixed; right: 8px; bottom: 20px; z-index: 15; gap: 0; min-height: 48px; padding: 0 11px; border: 1px solid var(--text); border-radius: 24px; background: var(--btn); color: var(--onbtn); font: 600 16px/22px var(--font-sans); white-space: nowrap; }
+/* Round and in the side margin, so it covers nothing; the words come out under the mouse, on the desk and on a wide screen. */
+.helper-open span { max-width: 0; overflow: hidden; }
+.helper-open:hover span, .helper-open:focus-visible span, .helper-named span { max-width: 140px; margin: 0 6px 0 8px; }
+.case-links { margin: var(--space-3) 0 0; padding: 12px var(--space-3); border: 1px solid var(--warn); background: var(--warnbg); }
+.case-links .tools-links { margin: 4px 0 0; }
+@media (min-width: 1660px) { .helper-open { right: 20px; } .helper-open span { max-width: 140px; margin: 0 6px 0 8px; } }
+.helper-open:where(:not(:disabled)):hover { background: var(--muted); }
+.helper { position: fixed; right: 20px; bottom: 20px; z-index: 25; display: flex; flex-direction: column; width: min(560px, calc(100vw - 24px)); height: 75vh; border: 1px solid var(--text); background: var(--card); }
+.helper-head { display: flex; align-items: center; gap: var(--space-3); padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--rule); }
+.helper-head h2 { margin: 0 auto 0 0; font: 800 20px/26px var(--font-display); white-space: nowrap; }
+.helper-head label { display: flex; align-items: center; gap: 6px; margin: 0; font: 400 13px/18px var(--font-sans); }
+.helper-head input { width: 16px; min-height: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.helper-head button { min-height: 32px; padding: 4px 8px; }
+.helper-talk { flex: 1; overflow-y: auto; padding: 18px 20px; }
+.helper-talk p { margin: 0 0 8px; font: 400 16px/24px var(--font-sans); }
+.helper-start button { display: block; width: 100%; margin: 0 0 8px; text-align: left; justify-content: start; }
+.helper-turn + .helper-turn { margin-top: 18px; }
+.helper-talk .helper-q { width: fit-content; max-width: 85%; margin-left: auto; padding: 7px 11px; background: var(--btn); color: var(--onbtn); font-weight: 500; }
+.helper-a { padding: 14px 16px 10px; border: 1px solid var(--rule); background: var(--page); overflow-wrap: anywhere; }
+.helper-policy, .helper-help { border-color: var(--ev); }
+.helper-model { border-color: var(--model); }
+.helper-refused, .helper-not_found { border-style: dashed; }
+.helper-talk .helper-by { margin: 0; color: var(--muted); font: 400 12px/17px var(--font-sans); }
+.helper-voice { padding: 12px 13px; border: 1px solid var(--accent); }
+.helper-hear { display: flex; align-items: center; gap: 10px; }
+.helper-hear span { width: 12px; height: 12px; border-radius: 50%; background: var(--stop); }
+.helper-form { display: flex; gap: 8px; padding: 14px 16px; border-top: 1px solid var(--rule); }
+.helper-form input { flex: 1; min-width: 0; margin: 0; }
+.helper-form button { padding: 6px 12px; }
+.helper-mic-on { border-color: var(--stop); color: var(--stop); }
+@media (prefers-reduced-motion: no-preference) { .helper-hear span { animation: helper-pulse 1s ease-in-out infinite; } }
+@keyframes helper-pulse { 50% { opacity: 0.25; } }
+.main:has(.ask) ~ .helper-open { display: none; } /* one chat at a time */

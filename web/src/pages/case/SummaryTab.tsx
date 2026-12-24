@@ -3,7 +3,7 @@
 // shows what the server sends and computes nothing: no risk score, no monthly chart, and never the cover before the
 // loan (the cover in the banner is DSCR_PROFORMA). Finding text is rendered as plain text.
 import type { FindingView, PolicyResultView, ReviewPacket } from "../../api/types";
-import { ruleWords } from "../../lib/words";
+import { findingSentence, ruleWords } from "../../lib/words";
 import { Box, Chip, type ChipTone, type IconName, KeyBox, SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { MoneyCircle, rupeesText } from "./MoneyCircle";
@@ -144,7 +144,7 @@ function RulesBox({ results }: { results: PolicyResultView[] }) {
               return (
                 <tr key={r.rule_id}>
                   <td>{ruleWords(r.rule_id)}</td>
-                  <td className="summary-kind">{r.rule_kind}</td>
+                  <td className="summary-kind">{r.rule_kind === "HARD" ? "Hard" : "Soft"}</td>
                   <td className="summary-result">
                     <Chip tone={tone} icon={icon}>
                       {word}
@@ -181,7 +181,7 @@ export function lookLines(findings: readonly Finding[]): LookLine[] {
   for (const f of findings) {
     const words = GROUP_WORDS[f.code];
     if (!words) {
-      lines.push({ key: f.finding_id, text: f.text, severity: f.severity, evIds: f.ev_ids });
+      lines.push({ key: f.finding_id, text: findingSentence(f.text), severity: f.severity, evIds: f.ev_ids });
       continue;
     }
     const line = grouped.get(f.code);

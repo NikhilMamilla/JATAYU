@@ -9,6 +9,7 @@ functions (via `Services`), and the approval invariant lives in the store, not i
 from __future__ import annotations
 
 import importlib
+import importlib.util
 import os
 import re
 import secrets
@@ -26,8 +27,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, TokenService
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
+from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
-from saakshya.api.routers import audit, cases, decisions, engine, health
+from saakshya.api.routers import audit, cases, decisions, engine, health, insight
 from saakshya.api.routers import auth as auth_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
 
@@ -205,7 +207,9 @@ def create_app(
 
         if settings.database_path is None:  # pragma: no cover - ApiSettings refuses this
             raise ValueError("SAAKSHYA_SERVICES=store needs SAAKSHYA_DB_PATH")
-        store_services = LifecycleServices(settings.database_path, clock)
+        store_services = LifecycleServices(
+            settings.database_path, clock, files=DocumentFiles.from_env(os.environ)
+        )
         if settings.is_dev:
             created = seed_dev_users(store_services, hasher)
             if created:
@@ -239,9 +243,13 @@ def create_app(
 
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware, settings=settings)
-    for router_module in (health, auth_router, cases, decisions, audit, engine):
+    for router_module in (health, auth_router, cases, decisions, audit, engine, insight):
         app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
+    if settings.env == "dev" and importlib.util.find_spec("synthetic") is not None:
+        from saakshya.api.routers import lab  # the "Try to fool us" page: never in production
+
+        app.include_router(lab.router)
 
     log.info(
         "api_created",

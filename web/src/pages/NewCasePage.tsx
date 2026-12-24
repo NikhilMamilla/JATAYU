@@ -6,10 +6,11 @@ import { Link, useNavigate } from "react-router-dom";
 
 import type { CaseDetail } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
+import { BackLink } from "../components/BackLink";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
-import { Icon } from "../ui";
 
 export const NAME_MAX = 120;
 
@@ -57,17 +58,16 @@ export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canC
 
   return (
     <section aria-labelledby="new-case-title" className="new-case">
-      <p>
-        <Link to="/cases">
-          <Icon name="arrow-left" /> All cases
-        </Link>
-      </p>
+      <BackLink />
       {canCreate ? (
         <form className="box new-case-form" onSubmit={(event) => void submit(event)} noValidate>
           <h1 id="new-case-title" className="box-title">
             New case
           </h1>
-          <p className="muted">The loan amount is read from the application form, so you do not type it.</p>
+          <p className="muted">
+            Only the name is needed. The amount is read from the loan application. Next you add the documents:{" "}
+            {REQUIRED_KINDS.length} are mandatory, {OPTIONAL_KINDS.length} are optional.
+          </p>
           <div className="field">
             <label htmlFor="business-name">Business name</label>
             <input

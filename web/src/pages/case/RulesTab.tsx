@@ -6,6 +6,7 @@ import { ruleValue, ruleWords } from "../../lib/words";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { ResultChip } from "./parts";
+import { RuleNotes } from "./RuleNotes";
 import type { CaseTabProps } from "./types";
 
 const OUTCOME_ORDER: PolicyResultView["outcome"][] = ["FAIL", "UNKNOWN", "PASS"];
@@ -37,6 +38,7 @@ export function RulesTab({ packet, onEvidence }: CaseTabProps) {
           <p className="rules-count">
             {passed} of {results.length} passed
           </p>
+          <RuleNotes unknown={results.some((r) => r.outcome === "UNKNOWN")} />
           <div className="tab-table">
             <table className="rules-table">
               <thead>
@@ -80,7 +82,7 @@ function RuleRow({ rule, onEvidence }: { rule: PolicyResultView; onEvidence: (ev
         <span className="rule-words">{words}</span>
         {words !== rule.rule_id && <code className="rule-id">{rule.rule_id}</code>}
       </td>
-      <td className="rule-kind">{rule.rule_kind}</td>
+      <td className="rule-kind">{rule.rule_kind === "HARD" ? "Hard" : "Soft"}</td>
       <td className={cellClass(value, "rule-value")}>{value}</td>
       <td className={cellClass(limit, "rule-limit")}>{limit}</td>
       <td className="rule-result">

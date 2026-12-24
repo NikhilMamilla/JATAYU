@@ -17,6 +17,7 @@ import pytest
 from synthetic.renderers.bank_statement import render_bank_statement
 from synthetic.scenarios import build_scenario_a
 from tests.ingestion.fakes import in_process_runner
+from tests.store.conftest import insert_case_as_plain_sql
 
 from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import DocType, ExtractionSource, Severity
@@ -489,7 +490,7 @@ def test_iwr_22_migration_0006_applies_over_a_populated_version_5_database() -> 
         if number <= 5:
             connection.executescript(path.read_text(encoding="utf-8"))
             connection.execute("INSERT INTO schema_version VALUES (?, datetime('now'))", (number,))
-    add_case(connection)
+    insert_case_as_plain_sql(connection, CASE)
     with db.transaction(connection):
         parsed_repo.insert_udyam_record(
             connection, CASE, 1, UdyamRecord.model_validate(_udyam_fields()), at=Clock().now()

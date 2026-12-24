@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The WSL side of demo_live.ps1, the live demo: start | passwords | stop. Synthetic data only.
-#   start:     seeds a NEW database file with the five cases (spikes/rishith/seed_real_worker_cases.py, which runs the
+#   start:     seeds a NEW database file with three cases (spikes/rishith/seed_live_demo.py, which runs the
 #              real worker once on them), writes one set of clean synthetic PDFs for the New case step, then starts the
 #              API in store mode, the web app and the REAL worker, which keeps running so a newly uploaded case is
 #              analysed. Waits until all three are ready. Prints no password.
@@ -32,17 +32,27 @@ start)
     stamp=$(date -u +%Y%m%d-%H%M%S)
     db="data/demo-live-$stamp.db"
     originals="data/demo-live-$stamp-originals"
+    samples="data/demo-live-$stamp-samples"
     files="data/demo-live-$stamp-files"
-    mkdir -p "$originals"
+    mkdir -p "$originals" "$samples"
     chmod 700 "$originals"
-    echo "seeding the five cases (the real worker runs once on them, about a minute)"
-    $python spikes/rishith/seed_real_worker_cases.py seed "$db" < /dev/null | sed 's/^/  /'
+    echo "seeding the three cases (the real worker runs once on them, about a minute)"
+    ${python/ saakshya-dev:local/ -e SAAKSHYA_ORIGINALS_DIR=/workspace/$originals -e SAAKSHYA_SAMPLES_DIR=/workspace/$samples saakshya-dev:local} \
+        spikes/rishith/seed_live_demo.py "$db" < /dev/null | sed 's/^/  /'
     $python spikes/rishith/demo_live_files.py "$files" < /dev/null > "$files.txt"
     # The state file is written before anything starts, so stop can always find what was started.
     printf 'db=%s\noriginals=%s\nfiles=%s\napi=\nworker=\nweb=0\n' "$db" "$originals" "$files" > "$state"
     api=$($compose --profile app run -d --rm --use-aliases --service-ports -e SAAKSHYA_SERVICES=store \
-        -e SAAKSHYA_DB_PATH="$db" -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" api < /dev/null 2> /dev/null | tail -1)
+        -e SAAKSHYA_DB_PATH="$db" -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" \
+        -e SAAKSHYA_SAMPLES_DIR="/workspace/$samples" -e SAAKSHYA_ASSISTANT_MODEL="${SAAKSHYA_ASSISTANT_MODEL:-}" \
+        -e SAAKSHYA_OLLAMA_URL="${SAAKSHYA_OLLAMA_URL:-http://ollama:11434}" \
+        api < /dev/null 2> /dev/null | tail -1)
     sed -i "s/^api=.*/api=$api/" "$state"
+    # The question box may use the local model: the API joins the closed network of the Ollama container, if it runs.
+    if [ -n "${SAAKSHYA_ASSISTANT_MODEL:-}" ]; then
+        closed=$(docker network ls --format '{{.Name}}' | grep 'llm_internal$' | head -1 || true)
+        [ -z "$closed" ] || docker network connect "$closed" "$api"
+    fi
     worker=$(docker run -d --name "saakshya-demo-worker-$stamp" -e PYTHONPATH=.:src -e SAAKSHYA_DB_PATH="$db" \
         -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" -e SAAKSHYA_WORKER_ID="worker-demo-live" \
         -v "$repo:/workspace" -w /workspace -u "$(id -u):$(id -g)" saakshya-dev:local $worker_cmd < /dev/null)

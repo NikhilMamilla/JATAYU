@@ -64,7 +64,10 @@ def insert_case(
 
 
 def get_case(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
-    row = conn.execute("SELECT * FROM cases WHERE case_id = ?", (case_id,)).fetchone()
+    """None for an unknown case and for a removed one (migration 0008)."""
+    row = conn.execute(
+        "SELECT * FROM cases WHERE case_id = ? AND removed_at IS NULL", (case_id,)
+    ).fetchone()
     if row is None:
         return None
     return _row_to_record(row)
@@ -80,9 +83,20 @@ def list_cases(
     conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
 ) -> tuple[CaseRecord, ...]:
     rows = conn.execute(
-        "SELECT * FROM cases ORDER BY created_at DESC LIMIT ? OFFSET ?", (limit, offset)
+        "SELECT * FROM cases WHERE removed_at IS NULL ORDER BY created_at DESC LIMIT ? OFFSET ?",
+        (limit, offset),
     ).fetchall()
     return tuple(_row_to_record(row) for row in rows)
+
+
+def mark_removed(
+    conn: sqlite3.Connection, case_id: CaseId, *, removed_by: str, at: datetime
+) -> None:
+    """Take a case off every read. The row stays. Must run inside the caller's transaction."""
+    conn.execute(
+        "UPDATE cases SET removed_at = ?, removed_by = ? WHERE case_id = ? AND removed_at IS NULL",
+        (at.isoformat(), removed_by, case_id),
+    )
 
 
 def update_case_status(

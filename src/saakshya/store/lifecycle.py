@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from typing import Final
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
 from saakshya.contracts.case import CaseRecord
@@ -45,6 +46,7 @@ from saakshya.store.repos import (
     proposals,
     users,
 )
+from saakshya.store.repos import decisions as decisions_repo
 from saakshya.store.repos.risk_assessments import get_risk_assessment
 
 
@@ -468,6 +470,49 @@ def fail_run(
             at=at,
         )
     return record
+
+
+REMOVED_REF: Final = "REMOVED"
+"""`subject_ref` of the audit event a removal writes (the contract's action list has no action of its own for it)."""
+
+
+class CaseNotRemovableError(ValueError):
+    """The case has a decision, or is being analysed right now."""
+
+
+def remove_case(
+    conn: sqlite3.Connection,
+    clock: Clock,
+    case_id: CaseId,
+    *,
+    removed_by: str,
+    request_id: str,
+) -> None:
+    """Take a case off the list. Nothing is deleted: rows, files and audit events stay, and the removal is itself an
+    audit event (`CASE_STATUS_CHANGED`, subject `REMOVED`) in the same transaction.
+
+    Refused (`CaseNotRemovableError`) once anything was decided on it, because a decision is a record, and while it is
+    queued or running. `LookupError` for an unknown or already removed case."""
+    at = clock.now()
+    with db.transaction(conn):
+        case = cases.get_case(conn, case_id)
+        if case is None:
+            raise LookupError(case_id)
+        if case.status in (CaseStatus.QUEUED, CaseStatus.RUNNING) or decisions_repo.has_any(
+            conn, case_id
+        ):
+            raise CaseNotRemovableError(case.status.value)
+        cases.mark_removed(conn, case_id, removed_by=removed_by, at=at)
+        audit_chain.append_event(
+            conn,
+            action=AuditAction.CASE_STATUS_CHANGED,
+            actor_kind=ActorKind.USER,
+            actor_user_id=removed_by,
+            case_id=case_id,
+            subject_ref=REMOVED_REF,
+            request_id=request_id,
+            at=at,
+        )
 
 
 def get_status(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:

@@ -178,6 +178,10 @@ def test_t_cfa_21_through_the_real_store_replay_and_a_larger_set(conn: sqlite3.C
     assert [m.value for m in stored()] == [WITHOUT_0_2] and replaced_events(conn) == 0
     assert run_with(_refs("MSG-1", ids[:2])) is AgentStatus.OK  # replay: nothing new
     assert replaced_events(conn) == 0
+    # the answer to Fraud is one stored message: a replay adds none, a first pass sends none
+    (answer,) = messages.list_messages(conn, inp.case_id, 1)
+    assert (answer.frm, answer.to, answer.kind) == (ME, AgentName.FRAUD, MessageKind.ANSWER)
+    assert answer.ev_ids == tuple(sorted(ids[:2]))
     # a second re-route with a strictly larger set: the same id, the new value (store: REPLACE)
     assert run_with(_refs("MSG-2", ids)) is AgentStatus.OK
     assert [m.value for m in stored()] == [WITHOUT_0_2_4] and replaced_events(conn) == 1

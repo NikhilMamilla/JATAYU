@@ -4,15 +4,17 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
-import type { AuditAction, AuditEventView, AuditListResponse, AuditVerifyResponse } from "../api/types";
+import type { AuditAction, AuditEventView, AuditListResponse, AuditVerifyResponse, ChainTrialView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { ErrorNotice, shortHash } from "../components/common";
+import { BackLink } from "../components/BackLink";
+import { ErrorNotice, shortHash, STATUS_LABELS } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 
 /** What the screen needs from the API client (a fake in the tests). */
 export interface AuditClient {
   listAudit(filter: { page?: number; pageSize?: number; caseId?: string }): Promise<AuditListResponse>;
   verifyAudit(): Promise<AuditVerifyResponse>;
+  tryAudit?(seq?: number): Promise<ChainTrialView>;
 }
 
 export const PAGE_SIZE = 50;
@@ -43,6 +45,30 @@ export const ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   POLICY_RESULTS_REPLACED: "Policy results replaced",
   RECORD_REPLACED: "Record replaced",
 };
+
+const DECISIONS: Record<NonNullable<AuditEventView["decision"]>, string> = {
+  APPROVE: "Approved by a person",
+  REJECT: "Rejected by a person",
+  SEND_BACK: "Sent back by a person",
+};
+
+/** What happened. A decision says which one; a case taken off the list says so. */
+export function eventWords(event: AuditEventView): string {
+  if (event.decision) return DECISIONS[event.decision];
+  if (event.action === "CASE_STATUS_CHANGED" && event.subject_ref === REMOVED) return "Case deleted from the list";
+  return ACTION_LABELS[event.action] ?? event.action;
+}
+
+const REMOVED = "REMOVED";
+/** Written by our own set-up script for the demo cases, which has no user account. */
+const SETUP = new Set(["demo-setup", "synthetic"]);
+
+/** Who did it: the username. An event of the system itself has nobody. */
+export function whoWords(event: AuditEventView): string {
+  if (event.actor_name) return event.actor_name;
+  if (!event.actor_user_id) return "the system";
+  return SETUP.has(event.actor_user_id) ? "demo set-up" : event.actor_user_id;
+}
 
 /** The chain check in words. A broken chain names the first event that does not match. */
 export function verifyMessage(result: AuditVerifyResponse): string {
@@ -122,10 +148,11 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
 
   return (
     <section className="audit" aria-labelledby="audit-title">
+      <BackLink to={caseId ? `/cases/${encodeURIComponent(caseId)}` : "/cases"}>{caseId ?? "All cases"}</BackLink>
       <h1 id="audit-title">Audit trail{caseId ? ` for ${caseId}` : ""}</h1>
       <p className="muted audit-intro">
-        Every sign-in, analysis run, answer and decision, newest first. Each event's hash covers the event before it,
-        so a change to any past event breaks the chain.
+        Every sign-in, analysis, answer and decision, newest first. Each line carries a code made from the line before it, so
+        if anyone changes an old line, the chain breaks{isAdmin ? " and the check below shows where" : ""}.
       </p>
 
       {/* The chain check comes first (guide v2 page 18): one line, the result beside its button. Admins only. */}
@@ -145,6 +172,8 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
           </div>
         </div>
       )}
+
+      {client.tryAudit && !caseId && <ChainTrial client={{ tryAudit: (seq) => client.tryAudit!(seq) }} />}
 
       <div aria-live="polite">
         {list.kind === "loading" && <p>Loading the audit trail…</p>}
@@ -192,6 +221,42 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
   );
 }
 
+/** Somebody tries to change an old line. It happens in a copy in the server's memory; the real log is only read. */
+export function ChainTrial({ client }: { client: { tryAudit(seq?: number): Promise<ChainTrialView> } }) {
+  const [seq, setSeq] = useState("");
+  const [trial, setTrial] = useState<ChainTrialView | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  const go = () => {
+    setError(null);
+    client.tryAudit(seq === "" ? undefined : Number(seq)).then(setTrial, (e: unknown) => { setTrial(null); setError(toApiError(e)); });
+  };
+  return (
+    <div className="card audit-trial" aria-labelledby="trial-title">
+      <h2 id="trial-title">Try to change the history</h2>
+      <form onSubmit={(e) => { e.preventDefault(); go(); }}>
+        <label>Line to change <input type="number" min={1} value={seq} placeholder="any" onChange={(e) => setSeq(e.target.value)} /></label> <button type="submit">Change it in a copy</button>
+      </form>
+      {error && <ErrorNotice error={error} />}
+      {trial && (
+        <div role="status">
+          <ol>
+            <li>We copied all {trial.events} lines and changed line #{trial.changed_seq} ({(ACTION_LABELS as Record<string, string>)[trial.action] ?? trial.action}), so that somebody else seems to have done it.</li>
+            <li><strong>{trial.found_at === null ? "The check did not find it." : `The check found it at line #${trial.found_at}.`}</strong></li>
+            <li>Then a clever cheat gives that line a fresh code. <strong>{trial.found_at_with_new_code === null || trial.found_at_with_new_code === undefined ? "This was not found, because it is the last line and nothing follows it yet." : `The check found it at line #${trial.found_at_with_new_code}, because the next line still holds the old code.`}</strong></li>
+          </ol>
+          <p className="muted">The real audit trail was only read. Somebody who can rewrite every line after it, on the server itself, would need to be caught another way: by keeping the last code outside this computer.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A long hash inside a reference is cut in the middle; the whole text is in the tooltip. */
+export function shortRef(text: string): string {
+  if (text in STATUS_LABELS) return STATUS_LABELS[text as keyof typeof STATUS_LABELS].toLowerCase();
+  return text.replace(/[0-9a-f]{24,}/g, (hash) => shortHash(hash));
+}
+
 const DASH = <span className="muted">—</span>;
 
 /** One event, in the guide's column order (#, what, case, hash, when), then who and code. `subject_ref` and the ids
@@ -201,8 +266,8 @@ export function AuditRow({ event }: { event: AuditEventView }) {
     <tr>
       <td className="num">{event.seq}</td>
       <td className="audit-what">
-        {ACTION_LABELS[event.action] ?? event.action}
-        {event.subject_ref ? <span className="muted"> · {event.subject_ref}</span> : null}
+        {eventWords(event)}
+        {event.subject_ref && event.subject_ref !== REMOVED ? <span className="muted" title={event.subject_ref}> · {shortRef(event.subject_ref)}</span> : null}
       </td>
       <td className="audit-case">
         {event.case_id ? <Link to={`/cases/${encodeURIComponent(event.case_id)}`}>{event.case_id}</Link> : DASH}
@@ -213,8 +278,8 @@ export function AuditRow({ event }: { event: AuditEventView }) {
         </code>
       </td>
       <td className="audit-when">{whenText(event.at)}</td>
-      <td className="audit-who">{event.actor_user_id ?? "system"}</td>
-      <td className="audit-code">{event.error_code ?? DASH}</td>
+      <td className="audit-who">{whoWords(event)}</td>
+      <td className="audit-code" title={event.error_code ?? undefined}>{event.error_code ? shortRef(event.error_code) : DASH}</td>
     </tr>
   );
 }

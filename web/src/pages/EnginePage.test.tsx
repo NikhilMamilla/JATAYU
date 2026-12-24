@@ -4,9 +4,12 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { EngineView } from "../api/types";
-import { AGENT_INFO, DOCUMENTS } from "./engine/agents";
+import { AGENT_INFO } from "./engine/agents";
 import { bandWords } from "./engine/scoreWords";
 import { EnginePage } from "./EnginePage";
+import { MemoryRouter } from "react-router-dom";
+
+const open = () => render(<MemoryRouter><EnginePage /></MemoryRouter>);
 
 const engine: EngineView = {
   policy_id: "P",
@@ -34,7 +37,7 @@ afterEach(cleanup);
 
 describe("EnginePage", () => {
   it("shows the server's rules in plain words, as plain text", async () => {
-    render(<EnginePage />);
+    open();
     await userEvent.click(await screen.findByRole("button", { name: /Policy/ }));
     expect(screen.getByText("₹70,00,000 or less")).toBeTruthy();
     expect(screen.getByText("40% or less")).toBeTruthy();
@@ -42,7 +45,7 @@ describe("EnginePage", () => {
   });
 
   it("shows the server's score bands, grades and caps", async () => {
-    render(<EnginePage />);
+    open();
     await userEvent.click(await screen.findByRole("button", { name: /Credit risk/ }));
     expect(screen.getByText(/under ₹1,00,000/)).toBeTruthy();
     expect(screen.getByText("22% a year")).toBeTruthy();
@@ -50,12 +53,14 @@ describe("EnginePage", () => {
   });
 
   it("says that no real bank's file was tried, and names what is not read", async () => {
-    render(<EnginePage />);
-    expect(await screen.findByText(/no real bank's file has been tried yet/)).toBeTruthy();
-    await userEvent.click(screen.getByRole("tab", { name: "Real files" }));
-    const table = within(screen.getByRole("tabpanel")).getByRole("table");
-    expect(within(table).getAllByRole("row")).toHaveLength(DOCUMENTS.length + 1);
-    expect(DOCUMENTS.some((d) => d.state === "ready")).toBe(false);
+    open();
+    await userEvent.click(await screen.findByRole("tab", { name: /The documents/ }));
+    const panel = within(screen.getByRole("tabpanel"));
+    expect(panel.getByText(/no real bank's file has been tried yet/)).toBeTruthy();
+    expect(within(panel.getByRole("table")).getAllByRole("row")).toHaveLength(10);
+    expect(panel.getAllByText("Mandatory")).toHaveLength(6);
+    expect(panel.getAllByText("Optional")).toHaveLength(3);
+    expect(panel.getAllByText(/not read yet/)).toHaveLength(2);
   });
 
   it("explains all eight agents", () => {

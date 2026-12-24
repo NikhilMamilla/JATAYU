@@ -4,41 +4,28 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
 import type { CaseDetail, FindingView, ObjectionView, ReviewPacket, WorkflowMonth, WorkflowView } from "../../api/types";
-import { checkWords, ruleWords } from "../../lib/words";
+import { DocumentList } from "../../components/DocumentList";
+import type { PageClient } from "../../components/PageViewer";
+import { Why } from "../../components/Why";
+import { decidedText } from "../../lib/decision";
+import { checkWords, findingSentence, ruleWords } from "../../lib/words";
+import { RuleNotes } from "../case/RuleNotes";
 import { Chip, type IconName, SourceChip } from "../../ui";
 import { MoneyCircle, rupeesText } from "../case/MoneyCircle";
 import { rateText } from "../case/SummaryTab";
-import { circleNotChecked } from "../engine/results";
-import { CAPS, factorWords } from "../engine/scoreWords";
+import { factorWords } from "../engine/scoreWords";
 import { evidenceWord } from "../EvidencePanel";
-import { figure, figureSources, isPrepared, plural, ratioText } from "./story";
+import { officerTitle } from "./brief";
+import { figure, figureSources, ratioText } from "./story";
 
 export interface PanelProps {
   workflow: WorkflowView;
   packet: ReviewPacket | null;
   detail: CaseDetail;
   onEvidence: (evIds: string[]) => void;
+  /** For the View buttons. Without it the documents are only listed. */
+  client?: Partial<PageClient>;
 }
-
-const DOC_WORDS: Record<string, string> = {
-  BANK_STATEMENT: "Bank statement",
-  GST_RETURN_1: "GST return (GSTR-1)",
-  GST_RETURN_3B: "GST return (GSTR-3B)",
-  ITR: "Income tax return",
-  FINANCIAL_STATEMENTS: "Financial statements",
-  KYC: "KYC record",
-  UDYAM: "Udyam certificate",
-  BUREAU_REPORT: "Credit bureau report",
-  LOAN_APPLICATION: "Loan application",
-};
-
-const READ_WORDS: Record<string, [string, "ok" | "warn"]> = {
-  PARSED: ["Read", "ok"],
-  PARTIAL: ["Partly read", "warn"],
-  FAILED: ["Could not be read", "warn"],
-  NEEDS_PASSWORD: ["Needs a password", "warn"],
-  REJECTED: ["Refused", "warn"],
-};
 
 function Fact({ label, value, note }: { label: string; value: string; note?: string }) {
   return (
@@ -54,39 +41,8 @@ function Sources({ evIds, onEvidence }: { evIds: string[]; onEvidence: PanelProp
   return evIds.length > 0 ? <SourceChip evIds={evIds} noun={evidenceWord(evIds)} onOpen={onEvidence} /> : null;
 }
 
-export function IntakePanel({ workflow, detail }: PanelProps) {
-  const prepared = isPrepared(workflow);
-  const live = workflow.steps[0]?.state === "WORKING" || workflow.steps[0]?.state === "WAITING";
-  return (
-    <>
-      <p className="step-lead">
-        {workflow.status === "NEEDS_DOCS"
-          ? "A bank statement of the business is needed. The case stopped here, so no other agent ran."
-          : prepared
-            ? `${plural(workflow.documents.length, "document")} for ${detail.applicant_label ?? "this case"}. This is a prepared demo case, so its documents were loaded as data.`
-            : live
-              ? "Each file is opened in its own locked-down process and searched for hidden text."
-              : `The files of ${detail.applicant_label ?? "this case"} were opened, searched for hidden text and read.`}
-      </p>
-      <ul className="step-docs">
-        {workflow.documents.map((d) => {
-          const [words, tone] = READ_WORDS[d.read_status ?? ""] ?? [prepared ? "Loaded" : live ? "Waiting" : "Not read", prepared ? "ok" : "wait"];
-          return (
-            <li key={d.doc_id} className={`step-doc step-doc-${tone}`}>
-              <span className="step-doc-name">{DOC_WORDS[d.doc_type] ?? d.doc_type}</span>
-              <span className="step-doc-state">{words}</span>
-            </li>
-          );
-        })}
-      </ul>
-      {workflow.documents.some((d) => d.read_status === "PARTIAL") && (
-        <p>
-          Partly read: something in the file could not be checked, for example a statement that prints no opening balance. It
-          was reported, not guessed.
-        </p>
-      )}
-    </>
-  );
+export function IntakePanel({ workflow, detail, client }: PanelProps) {
+  return <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />;
 }
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -144,11 +100,6 @@ export function CashFlowPanel({ workflow, onEvidence }: PanelProps) {
   const total = figure(workflow, "TOTAL_INFLOW");
   return (
     <>
-      <p className="step-lead">
-        {average === undefined
-          ? "The bank statement did not give a full monthly picture."
-          : `About ${rupeesText(average)} came in each month.`}
-      </p>
       {workflow.months.length > 0 && (
         <MonthBars months={workflow.months}>
           <Sources evIds={figureSources(workflow, "TOTAL_INFLOW")} onEvidence={onEvidence} />
@@ -158,7 +109,7 @@ export function CashFlowPanel({ workflow, onEvidence }: PanelProps) {
         <Fact label="Total money in" value={total === undefined ? "—" : rupeesText(total)} />
         <Fact label="Months covered" value={covered ?? "—"} />
         <Fact label="Cheque bounces" value={bounces ?? "—"} />
-        <Fact label="Cover before the loan" value={ratioText(figure(workflow, "DSCR"))} />
+        <Fact label="Cover before this loan" value={ratioText(figure(workflow, "DSCR"))} />
       </dl>
     </>
   );
@@ -213,17 +164,6 @@ export function FraudPanel({ workflow, packet, onEvidence }: PanelProps) {
   }
   return (
     <>
-      <p className="step-lead">
-        {circular
-          ? "Money went out through other parties and came back. Sales look bigger than they are."
-          : found.some((f) => f.severity === "CRITICAL" || f.severity === "HIGH")
-            ? "Something here needs a closer look."
-            : `It ${circleNotChecked(packet) ? "checked the payments with each party" : "followed the money between parties"}${
-                figure(workflow, "BANK_TO_GST_RATIO") === undefined
-                  ? " and nothing serious came up. There was no GST return to compare with the bank."
-                  : " and compared the bank with GST. Nothing serious came up."
-              }`}
-      </p>
       {circular?.money_circle && (
         <div className="step-circle">
           <MoneyCircle {...circular.money_circle} sentence={circular.text} />
@@ -236,7 +176,7 @@ export function FraudPanel({ workflow, packet, onEvidence }: PanelProps) {
           {[...lines].map(([code, line]) => (
             <li key={code}>
               <span>
-                {line.text}
+                {findingSentence(line.text)}
                 {line.count > 1 ? ` (${line.count} times)` : ""}
               </span>
               <Sources evIds={line.evIds} onEvidence={onEvidence} />
@@ -250,9 +190,9 @@ export function FraudPanel({ workflow, packet, onEvidence }: PanelProps) {
 
 export function RiskPanel({ workflow }: PanelProps) {
   const risk = workflow.risk;
-  if (!risk) return <p className="step-lead">This agent left no grade.</p>;
+  if (!risk) return <p>This agent left no grade.</p>;
   const graded = risk.grade !== "INCONCLUSIVE";
-  const cap = risk.caps.find((c) => c.capped_at === risk.grade);
+  const missing = risk.factors.filter((f) => f.status === "MISSING").map((f) => factorWords(f.factor_code).toLowerCase());
   return (
     <div className="step-risk">
       <div className={graded ? "step-grade" : "step-grade step-grade-none"}>
@@ -260,13 +200,6 @@ export function RiskPanel({ workflow }: PanelProps) {
         <p>{graded ? `${risk.score_points} of ${risk.max_points} points` : "Not graded"}</p>
       </div>
       <div>
-        <p className="step-lead">
-          {!graded
-            ? "A fact it needs is missing, so it gives no grade instead of a guess."
-            : cap
-              ? `The points look good, but ${CAPS[cap.cap_code] ?? "a finding"} caps the grade at ${cap.capped_at}, whatever the points.`
-              : "The grade comes only from these points."}
-        </p>
         <ul className="step-factors">
           {risk.factors.map((f) => (
             <li key={f.factor_code}>
@@ -276,6 +209,12 @@ export function RiskPanel({ workflow }: PanelProps) {
             </li>
           ))}
         </ul>
+        {!graded && missing.length > 0 && (
+          <Why question="Why is there no grade?">
+            Nothing is known about: {missing.join(", ")}. A grade given anyway would be a guess, so there is none, and without a
+            grade the loan cannot be approved.
+          </Why>
+        )}
       </div>
     </div>
   );
@@ -294,18 +233,8 @@ export function PolicyPanel({ packet }: PanelProps) {
       Number(a.rule_kind === "SOFT") - Number(b.rule_kind === "SOFT") ||
       a.rule_id.localeCompare(b.rule_id),
   );
-  const stopped = rules.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
   return (
     <>
-      <p className="step-lead">
-        {rules.length === 0
-          ? "No rule results are stored for this run."
-          : stopped.length > 0
-            ? `${stopped.length === 1 ? "One hard rule" : `${stopped.length} hard rules`} did not pass. That alone blocks the loan, whatever the other agents say.`
-            : rules.every((r) => r.outcome === "PASS")
-              ? "Every rule passed."
-              : "No hard rule failed. The others need the officer's attention."}
-      </p>
       <ul className="step-rules">
         {rules.map((r) => {
           const [words, icon, tone] = OUTCOME[r.outcome] ?? ["—", "minus", "plain"];
@@ -322,6 +251,7 @@ export function PolicyPanel({ packet }: PanelProps) {
           );
         })}
       </ul>
+      {rules.length > 0 && <RuleNotes unknown={rules.some((r) => r.outcome === "UNKNOWN")} />}
     </>
   );
 }
@@ -344,18 +274,14 @@ export function StructuringPanel({ workflow, packet }: PanelProps) {
   const p = packet?.proposal;
   if (!p || p.binding_constraint === "NONE_FEASIBLE") {
     return (
-      <p className="step-lead">
-        It could not find a loan it can support with the facts it has, so it proposes nothing instead of guessing.
-      </p>
+      <Why question="Why is there no loan?">
+        A loan is worked out from the grade, the free cash and the loans the business already pays. When one of them is
+        missing, or nothing fits, it proposes nothing.
+      </Why>
     );
   }
   return (
     <>
-      <p className="step-lead">
-        {p.binding_constraint === "REQUESTED"
-          ? "The full amount fits what the business can repay. It is only a proposal: the rules and the officer still decide."
-          : "The business can repay less than it asked for, so the loan was made smaller."}
-      </p>
       <dl className="step-facts step-facts-big">
         <Fact label="Amount" value={rupeesText(p.amount_paise)} />
         <Fact label="Paid back in" value={`${p.tenure_months} months`} />
@@ -363,10 +289,10 @@ export function StructuringPanel({ workflow, packet }: PanelProps) {
         <Fact label="Each month" value={rupeesText(p.emi_paise)} />
       </dl>
       <div className="step-cover">
-        <h3>How many times the cash covers the debt</h3>
+        <h3>Cover: how many times the free cash of a year can pay the loan instalments of a year</h3>
         <CoverBar label="Before this loan" value={figure(workflow, "DSCR")} />
         <CoverBar label="After this loan" value={figure(workflow, "DSCR_PROFORMA")} />
-        <p className="muted">The line is our floor, 1.25 times. Below it, the loan is refused.</p>
+        <p className="muted">The orange line is the lowest allowed, 1.25 times. Below it, the loan is refused.</p>
       </div>
     </>
   );
@@ -386,19 +312,12 @@ export function ChallengerPanel({ packet, onEvidence }: PanelProps) {
   const hard = list.some((g) => g.o.blocker_class === "HARD");
   return (
     <>
-      <p className="step-lead">
-        {list.length === 0
-          ? "It went through the whole case looking for a reason to refuse it, and found none."
-          : hard
-            ? "It found a reason that nobody can explain away. The rest need a written answer from the officer."
-            : "It found points the officer has to answer in writing before approving."}
-      </p>
       <ul className="step-lines">
         {list.map((g) => (
           <li key={`${g.o.blocker_class}:${g.o.code}`}>
             <span>
               <Chip tone={g.o.blocker_class === "HARD" ? "solid" : "warn"} icon={g.o.blocker_class === "HARD" ? "octagon-alert" : "triangle-alert"}>
-                {g.o.blocker_class === "HARD" ? "Hard" : "Needs an answer"}
+                {g.o.blocker_class === "HARD" ? "Blocks the loan" : "Needs an answer"}
               </Chip>{" "}
               {checkWords(g.o.code)}
               {g.count > 1 ? ` (${g.count} times)` : ""}
@@ -419,11 +338,6 @@ export function MemoPanel({ packet, onEvidence }: PanelProps) {
   const sourced = sentences.filter((s) => s.ev_ids.length > 0).length;
   return (
     <>
-      <p className="step-lead">
-        {sentences.length === 0
-          ? "No memo is stored for this run."
-          : `${sourced} of ${sentences.length} sentences can be opened back to their source. Here is one from each part.`}
-      </p>
       <div className="step-memo">
         {shown.map((s) => (
           <p key={s.sentence_id}>
@@ -436,28 +350,15 @@ export function MemoPanel({ packet, onEvidence }: PanelProps) {
 }
 
 export function OfficerPanel({ packet, detail }: PanelProps) {
-  const blocked = packet?.blocking.blocked ?? false;
-  const words: Record<string, [string, string]> = {
-    APPROVED: ["Approved", "An officer approved this. It is saved as a draft sanction record, and no money moves."],
-    REJECTED: ["Rejected", "An officer rejected this and wrote down the reason."],
-    SENT_BACK: ["Sent back", "An officer sent this back and wrote down the reason."],
-  };
-  const decided = words[detail.status];
+  const title = officerTitle(detail, packet);
   const ready = detail.status === "AWAITING_APPROVAL" && packet !== null;
-  const [title, text] =
-    decided ??
-    (!ready
-      ? detail.status === "AWAITING_APPROVAL"
-        ? ["Nothing to approve", "This case has no loan proposal, so nobody can approve it."]
-        : ["Not reached", "The case has not come to the officer yet."]
-      : blocked
-        ? ["Blocked", "There is no Approve button on this case. The officer can reject it or send it back, and the server refuses an approval even if someone sends one by hand."]
-        : ["Your decision", "Nothing blocks this case. The agents have done their part; now a person reads it and decides."]);
-  const tone = detail.status === "APPROVED" || (ready && !blocked) ? "good" : ready || decided ? "bad" : "plain";
+  const blocked = packet?.blocking.blocked ?? false;
+  const good = detail.status === "APPROVED" || (ready && !blocked);
+  const bad = detail.status === "REJECTED" || detail.status === "SENT_BACK" || detail.status === "AWAITING_APPROVAL";
   return (
-    <div className={`step-final step-final-${tone}`}>
+    <div className={`step-final step-final-${good ? "good" : bad ? "bad" : "plain"}`}>
       <p className="step-final-title">{title}</p>
-      <p>{text}</p>
+      {detail.last_decision && detail.status !== "AWAITING_APPROVAL" && <p>{decidedText(detail.last_decision)}</p>}
       <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}`}>
         {ready ? "Open the case and decide" : "Open the case"}
       </Link>

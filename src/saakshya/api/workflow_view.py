@@ -10,6 +10,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Final, Literal
 
+from saakshya.api.document_files import DocumentFiles
 from saakshya.api.schemas import (
     CaseStatus,
     WorkflowCapView,
@@ -23,11 +24,14 @@ from saakshya.api.schemas import (
     WorkflowView,
 )
 from saakshya.contracts.case import CaseRecord
+from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import AgentName
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.risk import RiskAssessment
 from saakshya.store.repos import (
+    bank_statements,
     cam_versions,
+    document_slots,
     documents,
     findings,
     ingestion_rows,
@@ -137,7 +141,27 @@ def _risk(r: RiskAssessment | None) -> WorkflowRiskView | None:
     )
 
 
-def workflow_view(conn: sqlite3.Connection, record: CaseRecord, synthetic: bool) -> WorkflowView:
+def _document(
+    conn: sqlite3.Connection, d: Document, files: DocumentFiles | None
+) -> WorkflowDocumentView:
+    """A document as it was registered. Whose account a bank statement is comes from what was stated at upload."""
+    slot = document_slots.get_slot(conn, d.doc_id)
+    return WorkflowDocumentView(
+        doc_id=d.doc_id,
+        doc_type=d.doc_type.value,
+        page_count=d.page_count,
+        holder_role=None if slot is None else slot.role,
+        holder_label=None if slot is None else slot.holder_key,
+        file=None if files is None else files.kind(d),
+    )
+
+
+def workflow_view(
+    conn: sqlite3.Connection,
+    record: CaseRecord,
+    synthetic: bool,
+    files: DocumentFiles | None = None,
+) -> WorkflowView:
     case_id = record.case_id
     run_no = record.current_run_no
     status = CaseStatus(record.status)
@@ -147,7 +171,7 @@ def workflow_view(conn: sqlite3.Connection, record: CaseRecord, synthetic: bool)
             case_id=case_id,
             status=status,
             run_no=None,
-            documents=[_document(d.doc_id, d.doc_type.value, d.page_count, None) for d in docs],
+            documents=[_document(conn, d, files) for d in docs],
             steps=step_states(status, frozenset()),
             months=[],
             metrics=[],
@@ -170,13 +194,31 @@ def workflow_view(conn: sqlite3.Connection, record: CaseRecord, synthetic: bool)
     if cam_versions.latest_cam_version(conn, case_id, run_no) is not None:
         wrote.add(AgentName.CAM_WRITER)
     read = ingestion_rows.checkpoints(conn, case_id, run_no)
+    # A statement's page id starts with the first six characters of its file's hash (`ev:<sha6>:P:...`).
+    accounts = {
+        s.doc_ev_id.split(":")[1]: s
+        for s in bank_statements.list_bank_statements(conn, case_id, run_no)
+    }
+    case_docs: list[WorkflowDocumentView] = []
+    for d in docs:
+        account = accounts.get(d.sha256[:6].upper()) or accounts.get(d.sha256[:6])
+        view = _document(conn, d, files)
+        case_docs.append(
+            view.model_copy(
+                update={
+                    "read_status": read.get(d.doc_id),
+                    "holder_role": view.holder_role if account is None else account.holder_role,
+                    "holder_label": view.holder_label
+                    if account is None
+                    else account.account_holder_key,
+                }
+            )
+        )
     return WorkflowView(
         case_id=case_id,
         status=status,
         run_no=run_no,
-        documents=[
-            _document(d.doc_id, d.doc_type.value, d.page_count, read.get(d.doc_id)) for d in docs
-        ],
+        documents=case_docs,
         steps=step_states(status, frozenset(wrote)),
         months=months_of(rows),
         metrics=[_metric(m) for m in rows if m.period.kind != "MONTH"],
@@ -193,12 +235,4 @@ def workflow_view(conn: sqlite3.Connection, record: CaseRecord, synthetic: bool)
             for m in messages.list_messages(conn, case_id, run_no)
         ],
         synthetic=synthetic,
-    )
-
-
-def _document(
-    doc_id: str, doc_type: str, page_count: int | None, read_status: str | None
-) -> WorkflowDocumentView:
-    return WorkflowDocumentView(
-        doc_id=doc_id, doc_type=doc_type, page_count=page_count, read_status=read_status
     )

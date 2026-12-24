@@ -1,0 +1,11 @@
+/* "Behind the screen" (pages/LogPage.tsx). Colour token names only, never a hex value. */
+.log h1 { margin: 0; font: 800 36px/42px var(--font-display); }
+.log-lead { margin: 6px 0 var(--space-4); font: 400 19px/28px var(--font-serif); }
+.log-lines { list-style: none; margin: 0; padding: 6px var(--space-4) 10px; border: 1px solid var(--text); background: var(--card); }
+.log-lines li { display: grid; grid-template-columns: 84px 130px minmax(0, 1fr); gap: var(--space-3); margin: 0; padding: 7px 0; font: 400 15px/22px var(--font-sans); }
+.log-first:not(:first-child) { border-top: 1px solid var(--rule); }
+.log-time { color: var(--muted); text-align: right; font: 400 13px/22px var(--font-mono); }
+.log-agent { font-weight: 600; }
+.log-message .log-text { padding: 8px 12px; border: 2px solid var(--accent); background: var(--page); }
+.log-finding .log-text { color: var(--warn); }
+.log-objection .log-text { color: var(--stop); }

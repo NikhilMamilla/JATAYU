@@ -144,7 +144,7 @@
   top: 0;
   right: 0;
   bottom: 0;
-  z-index: 10;
+  z-index: 30;
   box-sizing: border-box;
   width: 440px;
   max-width: 100%;
@@ -215,7 +215,7 @@
 /* Audit trail (pages/AuditPage.tsx), guide v2 page 18: the chain check comes first, on one line with its button,
    then the hash-chained list. Restyle only: the words, roles and the admin-only check are unchanged. */
 .audit-intro {
-  max-width: 72ch;
+  max-width: 100ch;
 }
 
 .audit-check {

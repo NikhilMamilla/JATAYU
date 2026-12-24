@@ -14,7 +14,6 @@ code, .mono { font: 500 13px/22px var(--font-mono); }
 }
 
 /* Frame (page 13) */
-.banner { background: var(--text); color: var(--page); font: 500 12px/17px var(--font-mono); text-align: center; padding: 5px var(--space-3) 6px; letter-spacing: 0.02em; }
 .header { border-bottom: 1px solid var(--text); background: var(--page); }
 .header-inner { max-width: var(--content); margin: 0 auto; padding: 0 var(--space-3); min-height: var(--header); display: flex; align-items: center; gap: var(--space-4); }
 .brand { display: inline-flex; align-items: baseline; gap: var(--space-2); text-decoration: none; color: var(--text); }
@@ -46,11 +45,11 @@ code, .mono { font: 500 13px/22px var(--font-mono); }
 
 /* Buttons and fields (page 10) */
 button, .btn { font: 500 15px/22px var(--font-sans); min-height: 40px; padding: 0 var(--space-3); border: 1px solid var(--text); border-radius: var(--radius); background: var(--card); color: var(--text); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); }
-button:hover, .btn:hover { background: var(--sunk); }
+button:where(:not(:disabled)):hover, .btn:hover { background: var(--sunk); }
 .btn-main { background: var(--btn); color: var(--onbtn); border-color: var(--btn); }
-.btn-main:hover { background: var(--muted); border-color: var(--muted); }
+.btn-main:where(:not(:disabled)):hover { background: var(--muted); border-color: var(--muted); color: var(--onbtn); }
 .btn-danger { color: var(--stop); border-color: var(--stop); }
-.btn-danger:hover { background: var(--stopbg); }
+.btn-danger:where(:not(:disabled)):hover { background: var(--stopbg); }
 button:disabled, .btn:disabled { background: var(--sunk); color: var(--muted); border-color: var(--rule); cursor: not-allowed; }
 button + button, .btn + .btn { margin-left: var(--space-2); }
 .tab + .tab, .theme-switch button + button, .actions > button + button { margin-left: 0; }
@@ -122,8 +121,12 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 /* Case page (page 15): tabs on the left, the decision panel on the right; below 1000 px the panel moves under the
    banner. Part 2 styles the banner and the panel themselves. */
 .case-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-5); align-items: start; margin-top: var(--space-4); }
+.level { align-items: stretch !important; } /* lib/useLevel.ts: only when both sides almost end on one line */
 .case-layout-single { grid-template-columns: minmax(0, 1fr); }
-.case-main { min-width: 0; }
+.case-main { min-width: 0; display: flex; flex-direction: column; }
+.case-main > .tabpanel:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
+.tabpanel > .summary, .tabpanel > .tools { flex: 1; display: flex; flex-direction: column; }
+.level .tabpanel > .summary > :last-child, .level .tabpanel > .tools > :last-child { flex: 1; }
 .case-main > .tabs { margin-top: 0; }
 
 /* Page title: case id small above the business name, both inside #case-title. */
@@ -170,8 +173,8 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .banner-money { font: 500 23px/37px var(--font-mono); font-variant-numeric: tabular-nums; }
 .banner-sub { font-size: 13px; opacity: 0.85; }
 
-/* Decision panel (page 15): stays in view while scrolling; moves under the banner below 1000 px. */
-.decision-panel { position: sticky; top: var(--space-3); padding-top: var(--space-3); }
+/* Decision panel (page 15): at the top of the right side; moves under the banner below 1000 px. */
+.decision-panel { padding-top: var(--space-3); }
 .decision-panel h2 { margin-top: 0; }
 /* Buttons full width, one below the other. */
 .decision-panel .actions { flex-direction: column; }
@@ -197,7 +200,7 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 
 @media (max-width: 999px) {
   .case-layout { grid-template-columns: minmax(0, 1fr); }
-  .decision-panel { order: -1; position: static; }
+  .decision-panel { order: -1; }
   .decision-banner { grid-template-columns: minmax(0, 1fr); }
   .banner-facts { flex-wrap: wrap; border-top: 1px solid var(--rule); }
   .banner-facts > div:first-child { border-left: 0; }

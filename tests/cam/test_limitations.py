@@ -36,8 +36,8 @@ def _without_both(inp: ClaimInputs) -> ClaimInputs:
 
 def test_t_cam_150_the_line_says_lower_bound_and_what_happens_without_payer_names() -> None:
     text = INFLOW_LIMITATION.lower()
-    assert "lower bound" in text and "payer" in text
-    assert "inconclusive" in text and "unknown" in text and "policy rule" in text
+    assert "too low" in text and "payer" in text
+    assert "no payer names" in text and "stays unknown" in text
 
 
 def test_t_cam_151_the_line_has_no_digit_and_is_plain_ascii() -> None:

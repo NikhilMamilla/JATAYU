@@ -81,6 +81,11 @@ LINE_TOLERANCE = 3 * CPT  # words whose tops differ by less than 3 pt are on one
 EDGE_TOLERANCE = 5 * CPT  # how far a word may sit from its column's anchor
 CHAIN_GAP = 4 * CPT  # words closer than this to a right-aligned cell belong to it (`1,234.56 Cr`)
 
+_HOLDER = re.compile(
+    r"^(?:account name|name of (?:the )?account holder|account holder(?:'s)?(?: name)?|a/c name|customer name)"
+    r"\s*[:\-]\s*([A-Za-z][A-Za-z0-9 .,&'()/-]{1,98})$",
+    re.IGNORECASE,
+)
 _ACCOUNT = re.compile(r"^Account No : (\S+) Currency : (\S+)$")
 _PERIOD = re.compile(r"^Statement Period : (\S+) to (\S+)$")
 _PRINTED_DATE = r"[0-9]{1,2}(?:[/.-][0-9]{1,2}[/.-][0-9]{2,4}|[ -][A-Za-z]{3},?[ -][0-9]{2,4})"
@@ -98,6 +103,8 @@ _ANY_CURRENCY = re.compile(r"\bcurrency\s*[:-]?\s*([A-Z]{3})\b", re.IGNORECASE)
 MIN_ACCOUNT_DIGITS = 8
 MIN_CHAINED_ROWS = 5
 """With no opening balance printed, at least this many rows must follow the first and all add up."""
+MIN_ROWS_TO_BLAME_ONE = 30
+"""From this many rows on, one place that does not add up is blamed on the paper, not on the reading."""
 MAX_LABEL_WORDS = 5
 _SUMMARY_LINE = re.compile(r"^(.+?) : (\S+)$")
 _DIRECTION_BY_MARKER: dict[str, Literal["CR", "DR"]] = {"dr": "DR", "cr": "CR"}
@@ -109,7 +116,9 @@ DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
 DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
 
 
-IssueKind = Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"]
+IssueKind = Literal[
+    "AMOUNT", "DATE", "BALANCE", "OPENING", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +153,8 @@ class ParsedBankStatement:
     page_count: int
     """Physical pages read."""
     account_masked: str | None
+    holder_name: str | None
+    """The account holder as the bank prints it, when a line above the table says so."""
     period_start: date | None
     period_end: date | None
     opening_paise: int | None
@@ -352,9 +363,9 @@ def _marker(cells: dict[str, str], profile: BankLayoutProfile) -> str | None:
 
 def _masked(number: str) -> str | None:
     """`XXXXXXXX4321`: an account number is cut to its last four digits here and never leaves the reader whole."""
-    if number.isdigit() and len(number) < MIN_ACCOUNT_DIGITS:
+    if number.isascii() and number.isdigit() and len(number) < MIN_ACCOUNT_DIGITS:
         return None
-    if not number[-4:].isdigit():
+    if not (number[-4:].isascii() and number[-4:].isdigit()):
         return None
     return "X" * max(len(number) - 4, 4) + number[-4:]
 
@@ -376,6 +387,7 @@ class _Builder:
         self.ignored = 0
         self.info_rows = 0
         self.account: str | None = None
+        self.holder: str | None = None
         self.accounts_differ = False
         self.period: tuple[date, date] | None = None
         self.currency_ok = True
@@ -410,6 +422,10 @@ class _Builder:
         """An account number, a currency, an opening balance or a period in a bank's own words, above the table.
         One line may hold more than one of them."""
         used = False
+        holder = _HOLDER.match(text.strip())
+        if holder and self.holder is None:
+            self.holder = " ".join(holder.group(1).split())
+            used = True
         number = _ANY_ACCOUNT.search(text)
         if number and (masked := _masked(number.group(1))) is not None:
             used = True
@@ -637,10 +653,12 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
     report = _check(builder.opening, rows, totals)
     if profile.is_generic and not _adds_up(report, builder.opening):
         turned = _check(builder.opening, rows[::-1], totals)
-        if _adds_up(turned, builder.opening):
+        if _adds_up(turned, builder.opening) or (
+            _one_place_wrong(turned) and not _one_place_wrong(report)
+        ):
             rows, report = rows[::-1], turned
     if profile.is_generic and rows and builder.opening is None:
-        builder.issue(FIELD_INVALID_CODE, "BALANCE", rows[0].page, 1)
+        builder.issue(FIELD_INVALID_CODE, "OPENING", rows[0].page, 1)
     period = builder.period
     if period is None and profile.is_generic and rows:
         days = [r.txn_date for r in rows]
@@ -649,6 +667,7 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         profile_id=profile.profile_id,
         page_count=scan.pages,
         account_masked=None if builder.accounts_differ else builder.account,
+        holder_name=builder.holder,
         period_start=period[0] if period else None,
         period_end=period[1] if period else None,
         opening_paise=builder.opening,
@@ -659,8 +678,10 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         info_rows=builder.info_rows,
         ignored_lines=builder.ignored,
     )
-    unread = [i for i in statement.issues if i.kind != "BALANCE" or builder.opening is not None]
-    if profile.is_generic and not (rows and not unread and _adds_up(report, builder.opening)):
+    unread = [i for i in statement.issues if i.kind != "OPENING"]
+    if profile.is_generic and not (
+        rows and not unread and (_adds_up(report, builder.opening) or _one_place_wrong(report))
+    ):
         return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NOT_ALL_BALANCE)
     return BankParseResult(statement, None)
 
@@ -680,6 +701,16 @@ def _adds_up(report: BalanceReport, opening: int | None) -> bool:
         return report.clean
     rest = report.row_status[1:]
     return not report.breaks and len(rest) >= MIN_CHAINED_ROWS and all(s == "OK" for s in rest)
+
+
+def _one_place_wrong(report: BalanceReport) -> bool:
+    """A long statement where every row adds up but one place: the columns were read right, so the odd row is a fact
+    about the paper (somebody changed a number), not a failure to read it. One changed amount breaks one row; one
+    changed balance breaks its own row and the next. It is accepted WITH its breaks, and Intake reports each of them."""
+    wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
+    if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or not wrong or wrong[-1] - wrong[0] > 1:
+        return False
+    return all(b.kind == "ROW" for b in report.breaks)
 
 
 def parse_bank_statement(

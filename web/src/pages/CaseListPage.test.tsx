@@ -49,7 +49,7 @@ describe("case list", () => {
     expect(cells[0]?.textContent).toBe("Meruva Textiles");
     expect(cells[2]?.textContent).toBe("₹20,00,000.00");
     expect(cells[2]?.className).toContain("num");
-    expect(cells[3]?.textContent).toContain("Awaiting approval");
+    expect(cells[3]?.textContent).toContain("Waiting for an officer");
   });
 
   it("T-UI-68 a missing business name and a missing amount show a dash, never a made-up value", async () => {

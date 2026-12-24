@@ -71,11 +71,11 @@ def test_clw_05_a_refused_document_still_gets_its_scan_signals() -> None:
     assert report.signals and rig.store.signals
 
 
-def test_clw_06_a_type_with_no_parser_yet_fails_closed_after_it_is_classified() -> None:
+def test_clw_06_a_gst_return_is_classified_and_read() -> None:
     gst = render_gst_return(BUNDLE.gst_returns[0]).pdf
     rig = Rig([("DOC-A-GST", gst, DocType.GST_RETURN_3B)])
     (profile,) = rig.run().documents
-    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-004")
+    assert (profile.parse_status, profile.error_code) == ("PARSED", None)
     assert profile.classified_by == "RULE" and profile.classifier_confidence_pct >= 80
 
 

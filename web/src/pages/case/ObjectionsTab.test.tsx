@@ -66,7 +66,7 @@ describe("ObjectionsTab", () => {
   it("T-UI-167: hard first, whatever order the server sent; the words first and the code small", () => {
     const { container } = show([NEAR, ...MONTHS, HARD]);
     const first = cards(container)[0] as HTMLElement;
-    expect(first.textContent).toContain("Hard");
+    expect(first.textContent).toContain("Blocks the loan");
     expect(first.textContent).toContain("Critical severity");
     expect(first.querySelector("code.objection-code")?.textContent).toBe("CHK_POLICY_HARD");
     expect(first.querySelector(".objection-text")?.textContent).toBe("A hard policy rule did not pass: critical fraud flags.");
@@ -109,7 +109,7 @@ describe("ObjectionsTab", () => {
     const hard = cards(container)[0] as HTMLElement;
     expect(hard.querySelector("textarea")).toBeNull();
     expect(within(hard).getByText("Can only lead to reject or send back.")).toBeTruthy();
-    expect(hard.querySelector(".chip-tone-solid")?.textContent).toBe("Hard");
+    expect(hard.querySelector(".chip-tone-solid")?.textContent).toBe("Blocks the loan");
     expect(container.querySelector("#answer-N1")).not.toBeNull();
   });
 
@@ -135,7 +135,7 @@ describe("ObjectionsTab polish", () => {
     const { container } = show([HARD, NEAR]);
     const [hard, near] = cards(container);
     const badge = near?.querySelector(".objection-head .chip") as HTMLElement;
-    expect(badge.textContent).toBe("Overridable");
+    expect(badge.textContent).toBe("Needs an answer");
     expect(badge.classList.contains("chip-tone-warn")).toBe(true);
     expect(badge.querySelector("svg.icon")).not.toBeNull();
     expect(hard?.querySelector(".objection-head .chip")?.classList.contains("chip-tone-solid")).toBe(true);

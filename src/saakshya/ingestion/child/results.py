@@ -69,7 +69,9 @@ class IssueReport(_Report):
     """A value or line the parser did not use. Never carries document content."""
 
     code: str
-    kind: Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"]
+    kind: Literal[
+        "AMOUNT", "DATE", "BALANCE", "OPENING", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"
+    ]
     page: Annotated[int, Field(ge=1, le=999)]
     line: Annotated[int, Field(ge=1)]
 
@@ -107,6 +109,7 @@ class StatementReport(_Report):
     profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
     page_count: Annotated[int, Field(ge=1, le=999)]
     account_masked: Annotated[str, Field(pattern=r"^X{4,}[0-9]{4}$")] | None
+    holder_name: Annotated[str, Field(pattern=r"^[\x20-\x7e]{2,99}$")] | None = None
     period_start: date | None
     period_end: date | None
     opening_paise: Paise | None
@@ -174,6 +177,7 @@ class BankIngestReport(_Report):
 # ------------------------------------------------------------- GSTR-3B (Sathwik, W3-SW-01)
 
 GstField = Literal[
+    "legal_name",
     "period",
     "filing_frequency",
     "filing_status",
@@ -216,6 +220,7 @@ class GstReturnReport(_Report):
     profile_id: Annotated[str, Field(pattern=r"^[A-Z0-9][A-Z0-9-]{1,63}$")]
     page_count: Annotated[int, Field(ge=1, le=999)]
     gstin_masked: Annotated[str, Field(pattern=r"^X{11}[0-9]{4}$")] | None
+    legal_name: Annotated[str, Field(pattern=r"^[\x20-\x7e]{2,120}$")] | None = None
     period_start: date | None
     period_end: date | None
     filing_frequency: Literal["MONTHLY", "QUARTERLY"] | None
@@ -288,6 +293,7 @@ class GstIngestReport(_Report):
 # ------------------------------------------------- financial statements (Sathwik, W3-SW-01)
 
 FinancialsField = Literal[
+    "entity_name",
     "period",
     "months_in_period",
     "audited",
@@ -330,6 +336,7 @@ class FinancialsReport(_Report):
     period_end: date | None
     months_in_period: Annotated[int, Field(ge=1, le=12)] | None
     audited: bool | None
+    entity_name: Annotated[str, Field(pattern=r"^[\x20-\x7e]{2,120}$")] | None = None
     revenue_from_operations_paise: _Amount | None
     operating_expenses_paise: _Amount | None
     depreciation_paise: _Amount | None
@@ -386,3 +393,11 @@ class FinancialsIngestReport(_Report):
         if (self.parse is not None) != self.check.ok:
             raise ValueError("the parse is present exactly when the file check passed")
         return self
+
+
+class PageImageReport(_Report):
+    """One drawn page (`ingestion/page_image.py`). `png_base64` is None when the document has no such page."""
+
+    pages: Annotated[int, Field(ge=1)]
+    png_base64: Annotated[str, Field(max_length=20_000_000, pattern=r"^[A-Za-z0-9+/]+=*$")] | None
+    marked: bool

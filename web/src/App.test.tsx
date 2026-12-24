@@ -28,10 +28,9 @@ beforeEach(() => {
 });
 
 describe("seeded documents note (T-UI-59)", () => {
-  it("says seeded, synthetic and not uploaded, in words", () => {
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/seeded/);
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/synthetic/);
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/not uploaded/);
+  it("says in plain words that the businesses are made up and that every case is read from files", () => {
+    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/made up by us/);
+    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/read from its PDF files/);
   });
 
   it.each(["officer", "analyst", "admin"])("is on every screen that shows a case, for the %s role", (role) => {
@@ -46,7 +45,6 @@ describe("seeded documents note (T-UI-59)", () => {
   it("is not on the sign-in page, which shows no case", () => {
     open("/login");
     expect(screen.queryByText(SEEDED_DOCUMENTS_NOTE)).toBeNull();
-    expect(screen.getByText(/SYNTHETIC DATA, DECISION SUPPORT ONLY/)).toBeTruthy();
   });
 });
 

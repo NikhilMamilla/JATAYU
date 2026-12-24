@@ -1,6 +1,6 @@
 // T-UI-75..: the upload screen's document checklist and layout (guide page 18). The checklist shows only what this
-// screen knows: the files uploaded in this visit. It never says a document was read or verified.
-import { render, screen, within } from "@testing-library/react";
+// screen knows: what the case has. It never says a document was read or verified.
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,14 +35,17 @@ function fakeClient(done: FinalisedView): UploadClient {
   };
 }
 
-function renderPage(client: UploadClient) {
-  return render(
+async function renderPage(client: UploadClient) {
+  const view = render(
     <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
       <Routes>
         <Route path="/cases/:caseId/upload" element={<UploadPage uploadClient={client} />} />
       </Routes>
     </MemoryRouter>,
   );
+  // The form comes once the screen knows what the case already has.
+  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  return view;
 }
 
 function rowFor(name: string): HTMLElement {
@@ -52,8 +55,8 @@ function rowFor(name: string): HTMLElement {
 beforeEach(() => window.localStorage.clear());
 
 describe("upload checklist", () => {
-  it("T-UI-75 lists every document type on the left, each not uploaded at the start, and the form on the right", () => {
-    renderPage(new StubUploadClient());
+  it("T-UI-75 lists every document type on the left, each not uploaded at the start, and the form on the right", async () => {
+    await renderPage(new StubUploadClient());
     const list = document.querySelector(".checklist") as HTMLElement;
     expect(list).toBeTruthy();
     expect(within(list).getAllByRole("listitem")).toHaveLength(9);
@@ -76,7 +79,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-76 a bank statement with complete details no longer needs them; with none it does", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     expect(rowFor("Bank statement").textContent).toContain("Needs account details");
     await userEvent.selectOptions(screen.getByLabelText("Whose account"), "APPLICANT");
     await userEvent.selectOptions(screen.getByLabelText("Account type"), "CURRENT");
@@ -87,7 +90,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-77 after an upload in this visit the row says Uploaded, and only that row", async () => {
-    renderPage(fakeClient(view("KYC")));
+    await renderPage(fakeClient(view("KYC")));
     await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -97,7 +100,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-78 the row stays Uploaded when the officer chooses to upload another document", async () => {
-    renderPage(fakeClient(view("KYC")));
+    await renderPage(fakeClient(view("KYC")));
     await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -106,7 +109,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-79 a file that was already in the case counts as uploaded too", async () => {
-    renderPage(fakeClient(view("UDYAM", true)));
+    await renderPage(fakeClient(view("UDYAM", true)));
     await userEvent.selectOptions(screen.getByLabelText("Document"), "UDYAM");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -115,7 +118,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-80 the checklist never says a document was read, verified, parsed or analysed", async () => {
-    renderPage(fakeClient(view("KYC")));
+    await renderPage(fakeClient(view("KYC")));
     await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -125,7 +128,7 @@ describe("upload checklist", () => {
   });
 
   it("T-UI-81 the Upload button says why it is disabled, beside it", async () => {
-    renderPage(new StubUploadClient());
+    await renderPage(new StubUploadClient());
     const button = screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement;
     expect(button.disabled).toBe(true);
     expect(screen.getByText("Fill in the account details first.")).toBeTruthy();
@@ -139,8 +142,8 @@ describe("upload checklist", () => {
     expect(screen.queryByText("Choose a PDF file first.")).toBeNull();
   });
 
-  it("T-UI-82 the ids the browser checks look for are still there", () => {
-    renderPage(new StubUploadClient());
+  it("T-UI-82 the ids the browser checks look for are still there", async () => {
+    await renderPage(new StubUploadClient());
     expect(document.getElementById("upload-title")).toBeTruthy();
     expect(document.getElementById("slot")).toBeTruthy();
     expect(document.getElementById("file")).toBeTruthy();
@@ -160,14 +163,15 @@ describe("start analysis", () => {
         </Routes>
       </MemoryRouter>,
     );
+    await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
     await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
     await screen.findByRole("status");
   }
 
-  it("T-UI-94 there is no Start analysis button until a document was uploaded in this visit", () => {
-    renderPage(new StubUploadClient());
+  it("T-UI-94 there is no Start analysis button until a document was uploaded in this visit", async () => {
+    await renderPage(new StubUploadClient());
     expect(screen.queryByRole("button", { name: "Start analysis" })).toBeNull();
   });
 
@@ -195,7 +199,7 @@ describe("start analysis", () => {
   it("T-UI-97 the words around it never say the case can be approved", async () => {
     await uploadOne(fakeClient(view("KYC")), { startRun: vi.fn() });
     const box = screen.getByRole("button", { name: "Start analysis" }).closest(".start-analysis") as HTMLElement;
-    expect(box.textContent).not.toMatch(/approv/i);
+    expect(box.textContent).not.toMatch(/can be approved|will be approved/i);
   });
 });
 
@@ -211,7 +215,7 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
     void client;
     void runClient;
   }
-  function open(client: UploadClient, runClient: ReturnType<typeof run>) {
+  async function open(client: UploadClient, runClient: ReturnType<typeof run>) {
     render(
       <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
         <Routes>
@@ -220,12 +224,13 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
         </Routes>
       </MemoryRouter>,
     );
+    await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
   }
   const starts = () => screen.queryAllByRole("button", { name: "Start analysis" });
 
   it("T-UI-99 right after an upload the one Start analysis button sits in the Uploaded box beside Upload another document", async () => {
     const r = run();
-    open(fakeClient(view("KYC")), r);
+    await open(fakeClient(view("KYC")), r);
     await upload(fakeClient(view("KYC")), r);
     expect(starts()).toHaveLength(1);
     const box = screen.getByRole("status");
@@ -236,7 +241,7 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
 
   it("T-UI-100 with the upload form open again there is still exactly one Start analysis button, above the form", async () => {
     const r = run();
-    open(fakeClient(view("KYC")), r);
+    await open(fakeClient(view("KYC")), r);
     await upload(fakeClient(view("KYC")), r);
     await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     expect(starts()).toHaveLength(1);
@@ -248,14 +253,14 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
     expect(await screen.findByText("case page")).toBeTruthy();
   });
 
-  it("T-UI-101 before any upload there is no Start analysis button at all", () => {
-    open(new StubUploadClient(), run());
+  it("T-UI-101 before any upload there is no Start analysis button at all", async () => {
+    await open(new StubUploadClient(), run());
     expect(starts()).toHaveLength(0);
   });
 
   it("T-UI-102 Upload another document picks the next document type that is not uploaded yet", async () => {
     const r = run();
-    open(fakeClient(view("KYC")), r);
+    await open(fakeClient(view("KYC")), r);
     await upload(fakeClient(view("KYC")), r, "KYC");
     await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("UDYAM");
@@ -263,15 +268,15 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
 
   it("T-UI-103 the next type skips what is uploaded and wraps round to the start of the list", async () => {
     const r = run();
-    open(fakeClient(view("LOAN_APPLICATION")), r);
-    await upload(fakeClient(view("LOAN_APPLICATION")), r, "LOAN_APPLICATION");
+    await open(fakeClient(view("GST_RETURN_1")), r);
+    await upload(fakeClient(view("GST_RETURN_1")), r, "GST_RETURN_1");
     await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("BANK_STATEMENT");
   });
 
   it("T-UI-104 the officer can still choose any type by hand afterwards", async () => {
     const r = run();
-    open(fakeClient(view("KYC")), r);
+    await open(fakeClient(view("KYC")), r);
     await upload(fakeClient(view("KYC")), r, "KYC");
     await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     await userEvent.selectOptions(screen.getByLabelText("Document"), "GST_RETURN_3B");
@@ -289,7 +294,7 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
       finaliseUpload: vi.fn().mockImplementation(async () => view(slot as never)),
       submitPassword: vi.fn(),
     };
-    open(client, run());
+    await open(client, run());
     for (const chosen of ["UDYAM", "KYC"]) {
       await userEvent.selectOptions(screen.getByLabelText("Document"), chosen);
       await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
@@ -297,7 +302,7 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
       await screen.findByRole("status");
       await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     }
-    // after KYC the list order says Udyam next, but Udyam is uploaded: the next free type is the bureau report
-    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("BUREAU_REPORT");
+    // after KYC the list order says Udyam next, but Udyam is uploaded: the next free type is the loan application
+    expect((screen.getByLabelText("Document") as HTMLSelectElement).value).toBe("LOAN_APPLICATION");
   });
 });

@@ -13,6 +13,13 @@ import "./styles/summary.css";
 import "./styles/pages.css";
 import "./styles/steps.css";
 import "./styles/engine.css";
+import "./styles/clear.css";
+import "./styles/ask.css";
+import "./styles/fool.css";
+import "./styles/desk.css";
+import "./styles/log.css";
+import "./styles/helper.css";
+import "./styles/tools.css";
 import { readTheme, showTheme } from "./ui";
 
 showTheme(readTheme());

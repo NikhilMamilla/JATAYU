@@ -1,13 +1,13 @@
 param(
     [string]$RepoInWsl = "~/JATAYU",
-    [string]$FilesDir = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Saakshya demo files"),
+    [string]$FilesDir = (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Saakshya demo files 2"),
     [string]$WorkerCommand = "",
     [switch]$Stop
 )
 # The live demo, one command. Run it from Windows PowerShell:
 #   powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1            (start)
 #   powershell -ExecutionPolicy Bypass -File spikes\rishith\demo_live.ps1 -Stop      (stop)
-# Start: a new database with the five seeded cases, then the API (store mode), the web app and the REAL worker, which
+# Start: a new database with three seeded cases (approvable, fraud, missing statement), then the API (store mode), the web app and the REAL worker, which
 # keeps running so a case uploaded during the demo is analysed. When all three are ready it prints the address, the
 # sign-in passwords (on this terminal only, never into a file) and what to type for the New case step, and copies one
 # set of clean synthetic PDFs to -FilesDir. Stop: stops only the worker, the API and the web app that start started.

@@ -1,0 +1,135 @@
+// Officer tools: the what-if sliders, what to ask the owner, a draft letter, companies shared with other cases, and a way
+// to put two cases side by side. Reads only. Nothing here changes the case, and the letter is never sent.
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+
+import type { ApiClient } from "../../api/client";
+import type { BriefView, CaseSummary, PlanView, ReviewPacket } from "../../api/types";
+import { ErrorNotice } from "../../components/common";
+import { type ApiError, toApiError } from "../../errors";
+import { SourceChip } from "../../ui";
+import { evidenceWord } from "../EvidencePanel";
+import { rupeesText } from "./MoneyCircle";
+import { rateText } from "./SummaryTab";
+
+export type ToolsClient = Pick<ApiClient, "getBrief" | "getPlan" | "listCases">;
+const LAKH = 1_00_000_00;
+
+export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string; packet: ReviewPacket; client: Pick<ApiClient, "getPlan">; onEvidence: (ids: string[]) => void }) {
+  const start = packet.proposal.amount_paise > 0 ? packet.proposal.amount_paise : 20 * LAKH;
+  const [amount, setAmount] = useState(Math.max(1, Math.round((start / LAKH) * 2) / 2));
+  const [months, setMonths] = useState(packet.proposal.tenure_months || 36);
+  const [plan, setPlan] = useState<PlanView | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      client.getPlan(caseId, Math.round(amount * LAKH), months).then(
+        (p) => { if (active) { setPlan(p); setError(null); } },
+        (e: unknown) => active && setError(toApiError(e)),
+      );
+    }, 150); // while the slider moves, only its last place is asked for
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [client, caseId, amount, months]);
+  const cap = (plan?.cap_paise ?? 50 * LAKH) / LAKH;
+  const fits = plan !== null && plan.fits_cover && plan.fits_cap;
+  return (
+    <section className="box tools-plan" aria-labelledby="plan-title">
+      <h2 id="plan-title" className="box-title">What if the loan was different?</h2>
+      {error?.code === "E-API-008" ? <p className="muted">The yearly cash of this business is not known, so there is nothing to work with.</p> : (
+        <>
+          <div className="tools-sliders">
+            <label>Amount: <output>₹{amount} lakh</output><input type="range" min={1} max={Math.round(cap * 1.2)} step={0.5} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
+            <label>Time: <output>{months} months</output><input type="range" min={12} max={60} step={12} value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
+          </div>
+          {error && <ErrorNotice error={error} />}
+          {plan && (
+            <div aria-live="polite">
+              <dl className="tools-figures">
+                <div><dt>EMI each month</dt><dd>{rupeesText(plan.emi_paise)}</dd></div>
+                <div><dt>Cash covers the debt</dt><dd className={plan.fits_cover ? "tools-ok" : "tools-no"}>{plan.cover_text} times</dd></div>
+                <div><dt>Largest loan that fits</dt><dd>{rupeesText(Math.min(plan.largest_paise, plan.cap_paise))}</dd></div>
+              </dl>
+              <meter className={plan.fits_cover ? "tools-meter-ok" : "tools-meter-no"} min={0} max={Number(plan.cover_needed) * 2} value={Math.min(Number(plan.cover_text), Number(plan.cover_needed) * 2)} aria-label="Cover against the limit" />
+              <p className="muted tools-limit">The limit is {plan.cover_needed}, the middle of the bar. Rate {rateText(plan.rate_bps)} for this grade.</p>
+              <p className={fits ? "tools-ok" : "tools-no"}>
+                <strong>{fits ? "This would fit the two limits." : !plan.fits_cap ? `Above the policy limit of ${rupeesText(plan.cap_paise)}.` : "The cash is not enough for this loan."}</strong>
+                {plan.blocked && " The case stays blocked whatever the amount is, because a hard rule did not pass."}
+              </p>
+              <p className="muted">This is a sum on the side. The proposal of the case does not change. {plan.ev_ids.length > 0 && <SourceChip evIds={plan.ev_ids} noun={evidenceWord(plan.ev_ids)} onOpen={onEvidence} />}</p>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function LinkNote({ links }: { links: BriefView["links"] }) {
+  const navigate = useNavigate();
+  const once = links.filter((l, i) => links.findIndex((x) => x.party === l.party && x.other_name === l.other_name) === i); // the same business tried twice is said once
+  return (
+    <ul className="tools-links">
+      {once.map((l) => (
+        <li key={`${l.other_case_id}-${l.party}`}>
+          <strong>{l.party}</strong> is in the money circle of <button type="button" className="linklike" onClick={() => navigate(`/cases/${encodeURIComponent(l.other_case_id)}`)}>{l.other_name}</button>
+          {l.also_circle_here ? ", and in the circle of this case too." : `. This business has ${l.payments} ${l.payments === 1 ? "payment" : "payments"} with it, ${rupeesText(l.paise)} in all.`}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Letter({ letter }: { letter: string }) {
+  const [text, setText] = useState(letter);
+  const [copied, setCopied] = useState(false);
+  return (
+    <section className="box" aria-labelledby="letter-title">
+      <h2 id="letter-title" className="box-title">Letter to the customer, a draft</h2>
+      <p className="muted">It asks for papers only. It never says that a check found something, because that would warn a cheat. Read it, change it, and send it yourself.</p>
+      <label className="sr-only" htmlFor="letter-text">The letter</label>
+      <textarea id="letter-text" rows={Math.min(20, text.split("\n").length + 2)} value={text} onChange={(e) => { setText(e.target.value); setCopied(false); }} />
+      <p><button type="button" onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false))}>Copy the letter</button> <span role="status" className="muted">{copied ? "Copied" : ""}</span></p>
+    </section>
+  );
+}
+
+export function ToolsTab({ caseId, packet, client, onEvidence, brief }: { caseId: string; packet: ReviewPacket | null; client: ToolsClient; onEvidence: (ids: string[]) => void; brief: BriefView | null }) {
+  const [others, setOthers] = useState<CaseSummary[]>([]);
+  const navigate = useNavigate();
+  useEffect(() => {
+    let active = true;
+    client.listCases().then((r) => active && setOthers(r.items.filter((c) => c.case_id !== caseId)), () => undefined);
+    return () => { active = false; };
+  }, [client, caseId]);
+  return (
+    <div className="tools">
+      {packet && <WhatIf caseId={caseId} packet={packet} client={client} onEvidence={onEvidence} />}
+      {brief === null ? <p className="muted">The questions could not be read. Reload the page.</p> : (
+        <>
+          {brief.links.length > 0 && <section className="box"><h2 className="box-title">Also seen in another case</h2><LinkNote links={brief.links} /><p className="muted">A shared company is a reason to look. It proves nothing, and it changes no grade.</p></section>}
+          {brief.asks.length > 0 && (
+            <section className="box" aria-labelledby="asks-title">
+              <h2 id="asks-title" className="box-title">What to ask the owner</h2>
+              <ol className="tools-asks">
+                {brief.asks.map((a) => <li key={a.question}><strong>{a.question}</strong><span className="muted">{a.why} {a.ev_ids.length > 0 && <SourceChip evIds={a.ev_ids} noun={evidenceWord(a.ev_ids)} onOpen={onEvidence} />}</span></li>)}
+              </ol>
+            </section>
+          )}
+          {brief.letter && <Letter key={brief.letter} letter={brief.letter} />}
+        </>
+      )}
+      {packet && others.length > 0 && (
+        <section className="box">
+          <h2 className="box-title">Put another case beside it</h2>
+          <label>Compare with
+            <select defaultValue="" onChange={(e) => e.target.value && navigate(`/compare/${encodeURIComponent(caseId)}/${encodeURIComponent(e.target.value)}`)}>
+              <option value="" disabled>Choose a case</option>
+              {others.map((c) => <option key={c.case_id} value={c.case_id}>{c.applicant_label ?? c.case_id}</option>)}
+            </select>
+          </label>
+        </section>
+      )}
+    </div>
+  );
+}

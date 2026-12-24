@@ -40,6 +40,20 @@ def get_by_idempotency_key(conn: sqlite3.Connection, idempotency_key: str) -> De
     return Decision.model_validate_json(row["payload_json"]) if row is not None else None
 
 
+def has_any(conn: sqlite3.Connection, case_id: str) -> bool:
+    """Was anything ever decided on this case, in any run?"""
+    row = conn.execute("SELECT 1 FROM decisions WHERE case_id = ? LIMIT 1", (case_id,)).fetchone()
+    return row is not None
+
+
+def latest_for_case(conn: sqlite3.Connection, case_id: str) -> Decision | None:
+    row = conn.execute(
+        "SELECT payload_json FROM decisions WHERE case_id = ? ORDER BY run_no DESC LIMIT 1",
+        (case_id,),
+    ).fetchone()
+    return None if row is None else Decision.model_validate_json(row["payload_json"])
+
+
 def get_for_run(conn: sqlite3.Connection, case_id: str, run_no: int) -> Decision | None:
     """The decision already recorded for this `(case_id, run_no)`, if any — at most one ever
     exists (migration `0004_one_decision_per_run.sql`'s `UNIQUE` index backs this). Used by

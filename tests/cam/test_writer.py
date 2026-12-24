@@ -71,9 +71,7 @@ def test_t_cam_143_insufficient_evidence_triggers_only_above_the_ratio(
     over = build_cam(inp, (), templates=_tamper(*codes[: allowed + 1])).version
     assert over.deleted_count == allowed + 1 and over.insufficient_evidence
     assert over.total_candidate_sentences == total + 1  # the incompleteness sentence is counted
-    assert "Evidence for a complete verified memo was not available." in {
-        s.rendered_text for s in over.sentences
-    }
+    assert "Not available: a complete verified memo." in {s.rendered_text for s in over.sentences}
     assert len(over.sentences) == over.total_candidate_sentences - over.deleted_count
 
 

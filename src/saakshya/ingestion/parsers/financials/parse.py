@@ -96,6 +96,7 @@ _ROWS = {**_PL_ROWS, **_BORROWING_ROWS}
 _EXPENSES = (OPEX, "depreciation_paise", "finance_cost_paise")
 
 _PERIOD = re.compile(r"^Financial Period : (\S+) to (\S+)$")
+_ENTITY = re.compile(r"^Name of the Entity : ([\x20-\x7e]{2,120})$")
 _MONTHS = re.compile(r"^Months in Period : (\S+)$")
 _MONTHS_VALUE = re.compile(r"^[0-9]{1,2}$")
 _AUDIT = re.compile(r"^Audit Status : (.+)$")
@@ -133,6 +134,7 @@ class ParsedFinancialStatements:
     months_in_period: int | None
     audited: bool | None
     """None unless the document states AUDITED or UNAUDITED: never a default."""
+    entity_name: str | None
     amounts: dict[str, AmountRead]
     """Field (a contract field or `operating_expenses_paise`) -> the value printed in its cell (absent:
     empty, refused or conflicting)."""
@@ -235,6 +237,7 @@ class _Reader:
     period: tuple[date, date] | None = None
     months: int | None = None
     audited: bool | None = None
+    entity_name: str | None = None
     amounts: dict[str, AmountRead] = field(default_factory=dict)
     conflicts: set[str] = field(default_factory=set)
     issues: list[ParseIssue] = field(default_factory=list)
@@ -253,6 +256,9 @@ class _Reader:
         """Read a header, section or footer line; False if it is none of them."""
         if FORM_MARK in text:
             self.saw_mark = True
+        elif entity := _ENTITY.match(text):
+            self.entity_name = entity.group(1).strip()
+            self.place("entity_name", page, line, x0)
         elif period := _PERIOD.match(text):
             start = parse_date(period.group(1), DATE_FORMAT)
             end = parse_date(period.group(2), DATE_FORMAT)
@@ -396,6 +402,7 @@ def parse_financial_statements(data: bytes, *, max_pages: int = 20) -> Financial
             period_end=reader.period[1] if reader.period else None,
             months_in_period=reader.months,
             audited=reader.audited,
+            entity_name=reader.entity_name,
             amounts=amounts,
             breaks=reader.breaks(),
             issues=tuple(reader.issues),

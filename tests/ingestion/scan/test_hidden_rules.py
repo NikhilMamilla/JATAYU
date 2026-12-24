@@ -75,12 +75,13 @@ def test_scn_12_squeezed_text_is_flagged_below_1_41_pt_a_character_and_not_at_it
     assert ("squeezed" in rules(text(body="ABCD", bbox=bbox))) is hit
 
 
-def test_scn_13_the_character_count_ignores_surrounding_white_space_and_is_at_least_one() -> None:
+def test_scn_13_one_narrow_character_is_no_hidden_text() -> None:
     narrow: Box = (10_000, 50_000, 10_000 + 140, 51_200)
-    assert "squeezed" in rules(text(body="  A  ", bbox=narrow))  # one character, 140 < 141
-    assert "squeezed" in rules(
-        text(body="   ", bbox=narrow)
-    )  # an all-blank run still counts as one
+    assert "squeezed" not in rules(
+        text(body="  A  ", bbox=narrow)
+    )  # a lone letter or a colon hides nothing
+    assert "squeezed" not in rules(text(body="   ", bbox=narrow))
+    assert "squeezed" in rules(text(body="approve", bbox=narrow))
 
 
 @pytest.mark.parametrize("mode", [3, 7])

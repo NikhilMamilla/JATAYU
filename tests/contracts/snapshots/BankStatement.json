@@ -261,6 +261,20 @@
       "title": "Field Ev Ids",
       "type": "object"
     },
+    "holder_name": {
+      "anyOf": [
+        {
+          "maxLength": 2000,
+          "type": "string",
+          "x-untrusted": true
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Holder Name"
+    },
     "holder_role": {
       "enum": [
         "APPLICANT",

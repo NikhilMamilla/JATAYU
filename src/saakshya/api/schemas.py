@@ -219,10 +219,22 @@ class StatusChange(ApiModel):
     at: datetime
 
 
+class CaseDecisionView(ApiModel):
+    """The last decision on a case, as the case page shows it: what, who, when and the reason that was written."""
+
+    kind: DecisionKind
+    reason_text: UntrustedText
+    decided_by_name: str | None = Field(description="the username; null when the user is unknown")
+    decided_by_role: Role
+    decided_at: datetime
+    run_no: int = Field(ge=1)
+
+
 class CaseDetail(CaseSummary):
     created_at: datetime
     created_by: str | None = None
     status_history: list[StatusChange]
+    last_decision: CaseDecisionView | None = None
 
 
 class CreateCaseRequest(ApiModel):
@@ -360,6 +372,16 @@ class WorkflowDocumentView(ApiModel):
     read_status: str | None = Field(
         default=None,
         description="How this run finished reading the file; null while it has not, and for prepared demo data",
+    )
+    holder_role: str | None = Field(
+        default=None,
+        description="Whose account a bank statement is; null until its rows are stored",
+    )
+    holder_label: UntrustedText | None = None
+    file: Literal["UPLOADED", "SAMPLE"] | None = Field(
+        default=None,
+        description="UPLOADED: the file somebody uploaded, checked against its hash. SAMPLE: a PDF drawn from "
+        "loaded demo data. Null when there is no file to show",
     )
 
 
@@ -542,6 +564,32 @@ class AnswerObjectionRequest(ApiModel):
     answer_text: str = Field(min_length=10, max_length=2000)
 
 
+class QuestionBody(ApiModel):
+    question: str = Field(min_length=2, max_length=400)
+
+
+class AnswerLineView(ApiModel):
+    text: str
+    ev_ids: list[str]
+
+
+class AnswerRowView(ApiModel):
+    date: str
+    party: str
+    text: str
+    way: str
+    paise: int
+    ev_id: str
+
+
+class AnswerView(ApiModel):
+    how: str
+    """FACTS, MODEL, CALCULATED, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
+    lines: list[AnswerLineView]
+    rows: list[AnswerRowView] = Field(default_factory=list)
+    dropped: int = 0
+
+
 class DecisionRequestBody(ApiModel):
     """What the officer submits. There is deliberately NO officer/user field: identity comes from the token."""
 
@@ -574,6 +622,12 @@ class AuditEventView(ApiModel):
     at: datetime
     action: AuditAction
     actor_user_id: str | None
+    actor_name: str | None = Field(
+        default=None, description="the username of actor_user_id; null for the system"
+    )
+    decision: DecisionKind | None = Field(
+        default=None, description="which decision a DECISION_ACCEPTED event records"
+    )
     case_id: str | None
     subject_ref: str | None
     error_code: str | None

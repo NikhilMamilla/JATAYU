@@ -36,6 +36,8 @@ INVISIBLE_MODES: Final = frozenset({3, 7})
 """PDF text render modes 3 (neither fill nor stroke) and 7 (clip only). A rule definition, not config (C.4)."""
 STROKE_MODE: Final = 1
 WHITE: Final[RGB] = (255, 255, 255)
+MIN_SQUEEZED_CHARACTERS: Final = 3
+"""A horizontal squeeze is judged on at least three letters or digits."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,8 +156,14 @@ def hidden_hits(
 
     if text.height_cpt < config.min_text_height_cpt:
         hits.append(_hit("tiny"))
-    characters = max(1, len(text.text.strip()))
-    if (box[2] - box[0]) < config.min_char_width_cpt * characters:
+    # Only letters and digits carry a message; a lone colon or full stop is narrow by nature, not squeezed.
+    characters = sum(1 for c in text.text if c.isalnum())
+    # Text that takes no room at all is reported whatever its characters are: it can't be seen.
+    if box[2] <= box[0]:
+        characters = max(characters, MIN_SQUEEZED_CHARACTERS)
+    if characters >= MIN_SQUEEZED_CHARACTERS and (
+        (box[2] - box[0]) < config.min_char_width_cpt * characters
+    ):
         hits.append(_hit("squeezed"))
 
     _, bg = background(text, shapes)

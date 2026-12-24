@@ -3,10 +3,15 @@
 // words and shows the server's answer. Nothing here moves money: approval creates a draft sanction record only.
 // State and server calls live in useDecision (shared with the Objections tab). Every document-derived string is
 // rendered as plain text by React (R11). The officer's identity is never sent (R12).
+import { useState } from "react";
+
 import type { ApiClient } from "../api/client";
 import type { DecisionRequestBody, PolicyResultView, ReviewPacket } from "../api/types";
 import { ErrorNotice, shortHash } from "../components/common";
+import { ConfirmBox } from "../components/ConfirmBox";
 import { SubmitOnceButton } from "../lib/idempotency";
+import { ruleWords } from "../lib/words";
+import { rupeesText } from "./case/MoneyCircle";
 import type { Decision } from "./useDecision";
 
 export type DecisionClient = Pick<ApiClient, "getReview" | "answerObjection" | "submitDecision">;
@@ -60,9 +65,12 @@ interface PanelProps {
   packet: ReviewPacket;
   /** The object useDecision returns; the Objections tab gets the same one. */
   decision: Decision;
+  /** The business, for the question before an approval. */
+  name?: string | null;
 }
 
-export function DecisionPanel({ packet, decision }: PanelProps) {
+export function DecisionPanel({ packet, decision, name }: PanelProps) {
+  const [asking, setAsking] = useState(false);
   const {
     objections,
     hardBlocks,
@@ -89,8 +97,17 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
       <h2 id="decision-title">Your decision</h2>
 
       <p className="decision-counts" aria-label="Open objections">
-        <span className={`chip chip-tone-${openHard > 0 ? "solid" : "muted"}`}>Hard {openHard}</span>{" "}
-        <span className={`chip chip-tone-${openOverridable > 0 ? "warn" : "muted"}`}>Overridable {openOverridable}</span>
+        {open.length === 0 && hardBlocks.length === 0 && <span className="chip chip-tone-pass">Nothing blocks the loan</span>}
+        {open.length > 0 && (
+          <>
+            <span className={`chip chip-tone-${openHard > 0 ? "solid" : "muted"}`}>
+              {openHard} {openHard === 1 ? "blocks" : "block"} the loan
+            </span>{" "}
+            <span className={`chip chip-tone-${openOverridable > 0 ? "warn" : "muted"}`}>
+              {openOverridable} {openOverridable === 1 ? "needs" : "need"} an answer
+            </span>
+          </>
+        )}
       </p>
 
       {/* R1: the four binding values, exactly as in the packet on screen. Version and run stay in view on one line,
@@ -120,44 +137,67 @@ export function DecisionPanel({ packet, decision }: PanelProps) {
 
       {hardBlocks.length > 0 ? (
         <p role="status">
-          Approval is not possible: hard policy rule(s) {hardBlocks.map((r) => r.rule_id).join(", ")} failed or could
-          not be checked. You can reject or send back.
+          There is no Approve button, because {hardBlocks.length === 1 ? "a hard rule" : `${hardBlocks.length} hard rules`} did not
+          pass: {hardBlocks.map((r) => ruleWords(r.rule_id)).join(", ")}. No answer can change that. Reject the case or send it
+          back.
         </p>
       ) : blocked ? (
         <p role="status">
-          Approve for sanction is unavailable: {packet.blocking.open_objections} open objection(s) (
-          {packet.blocking.open_hard} hard, {packet.blocking.open_critical} critical). The server checks this too.
+          {openHard > 0
+            ? "Approve is off: an objection that nobody can answer away is open. Reject the case or send it back."
+            : openOverridable === 0
+              ? `Approve is off: the server counts ${packet.blocking.open_objections} open objections. Reload the page to see them.`
+              : `Approve is off until ${openOverridable === 1 ? "the open objection has" : `all ${openOverridable} open objections have`} an answer. Answer in the Objections tab.`}
         </p>
       ) : (
         <p className="muted">Approving creates a draft sanction record. No money moves.</p>
       )}
 
-      <label htmlFor="decision-reason">
-        Reason (required for Reject and Send back
-        {answeredOverridable ? ", and for Approve because an objection on this case was answered" : ""}; at least{" "}
-        {MIN_TEXT} characters)
-      </label>
-      <textarea
-        id="decision-reason"
-        value={reason}
-        maxLength={2000}
-        disabled={locked}
-        onChange={(event) => setReason(event.target.value)}
-      />
+      {asking && !locked && !blocked ? (
+        <ConfirmBox
+          title={`Approve this loan${name ? ` for ${name}` : ""}?`}
+          yes="Yes, approve it"
+          onNo={() => setAsking(false)}
+          onYes={async () => {
+            await submit("APPROVE");
+            setAsking(false);
+          }}
+        >
+          <p>
+            {rupeesText(packet.proposal.amount_paise)} over {packet.proposal.tenure_months} months. This cannot be changed
+            afterwards. It saves a draft sanction record, and no money moves.
+          </p>
+        </ConfirmBox>
+      ) : (
+        <>
+          <label htmlFor="decision-reason">
+            Your reason (needed for Reject and Send back
+            {answeredOverridable ? ", and for Approve because an objection on this case was answered" : ""}; at least {MIN_TEXT}{" "}
+            characters)
+          </label>
+          <textarea
+            id="decision-reason"
+            value={reason}
+            maxLength={2000}
+            disabled={locked}
+            onChange={(event) => setReason(event.target.value)}
+          />
 
-      <div className="actions">
-        {hardBlocks.length === 0 && (
-          <SubmitOnceButton className="btn-main" onSubmit={() => submit("APPROVE")} disabled={locked || blocked}>
-            {KIND_LABELS.APPROVE}
-          </SubmitOnceButton>
-        )}
-        <SubmitOnceButton className="btn-danger" onSubmit={() => submit("REJECT")} disabled={locked || !reasonOk}>
-          {KIND_LABELS.REJECT}
-        </SubmitOnceButton>
-        <SubmitOnceButton onSubmit={() => submit("SEND_BACK")} disabled={locked || !reasonOk}>
-          {KIND_LABELS.SEND_BACK}
-        </SubmitOnceButton>
-      </div>
+          <div className="actions">
+            {hardBlocks.length === 0 && (
+              <button type="button" className="btn-main" onClick={() => setAsking(true)} disabled={locked || blocked}>
+                {KIND_LABELS.APPROVE}
+              </button>
+            )}
+            <SubmitOnceButton className="btn-danger" onSubmit={() => submit("REJECT")} disabled={locked || !reasonOk}>
+              {KIND_LABELS.REJECT}
+            </SubmitOnceButton>
+            <SubmitOnceButton onSubmit={() => submit("SEND_BACK")} disabled={locked || !reasonOk}>
+              {KIND_LABELS.SEND_BACK}
+            </SubmitOnceButton>
+          </div>
+        </>
+      )}
 
       <details className="tech" aria-label="Binding hashes">
         <summary>Technical details</summary>
