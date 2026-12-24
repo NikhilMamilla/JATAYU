@@ -33,7 +33,7 @@ class Kind:
     """How a real circle looks. `size` compares it with the usual payment between the firms."""
 
     name: str
-    size: float
+    size: int
     times: int = 1
     round_sum: bool = True
 
@@ -46,32 +46,32 @@ KINDS = (
 )
 
 
-def _bill(r: random.Random, rupees: float) -> int:
+def _bill(r: random.Random, rupees: int) -> int:
     """A payment for a bill: whole rupees plus GST, so it almost never ends in 000."""
-    return round(int(rupees) * 100 * (100 + r.choice((5, 12, 18, 28))) / 100)
+    return rupees * (100 + r.choice((5, 12, 18, 28)))
 
 
-def _round(rupees: float) -> int:
-    return max(1, round(rupees / 1000)) * 1000 * 100
+def _round(rupees: int) -> int:
+    return max(1, (rupees + 500) // 1000) * 1000 * 100
 
 
-def honest(r: random.Random, n: int) -> tuple[list[Move], float]:
+def honest(r: random.Random, n: int) -> tuple[list[Move], int]:
     """Every firm pays the next one `n` times. Each pair has its own usual size, up to `SIZES` times apart. One payment
     in ten is an advance in round thousands. Also returns the usual payment of the first firm."""
-    sizes = [50_000 * SIZES ** r.random() for _ in RING]
+    sizes = [int(50_000 * SIZES ** r.random()) for _ in RING]
     moves = []
     for (payer, payee), usual in zip(RING, sizes, strict=True):
         for _ in range(n):
-            rupees = usual * r.uniform(0.4, 1.6)
-            amount = _round(rupees) if r.random() < 0.1 else _bill(r, rupees)
+            rupees = usual * r.randint(40, 160) // 100
+            amount = _round(rupees) if r.randrange(10) == 0 else _bill(r, rupees)
             moves.append(Move(payer, payee, amount, r.randrange(360)))
     return moves, sizes[0]
 
 
-def circle(r: random.Random, kind: Kind, usual: float) -> list[Move]:
+def circle(r: random.Random, kind: Kind, usual: int) -> list[Move]:
     """Real circles as the lab plants them: 3 to 12 days a hop; half are equal, in the others each firm keeps a part."""
     moves = []
-    rupees = usual * kind.size * r.uniform(0.8, 1.2)
+    rupees = usual * kind.size * r.randint(80, 120) // 100
     first = _round(rupees) if kind.round_sum else _bill(r, rupees)
     keep = r.choice((0, r.randint(1, 20)))
     for _ in range(kind.times):
