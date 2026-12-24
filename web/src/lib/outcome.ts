@@ -43,12 +43,16 @@ export const NO_LOAN: Outcome = {
   icon: "octagon-alert",
 };
 
+function objectionReason(packet: ReviewPacket): string {
+  const hard = packet.objections.find((o) => o.blocker_class === "HARD" && o.status === "OPEN");
+  return hard ? `${checkWords(hard.code, hard.blocker_class)}.` : "An objection has to be dealt with first.";
+}
+
 /** From the review packet of a case that waits for an officer. */
 export function packetOutcome(packet: ReviewPacket): Outcome {
   const rules = packet.policy_results;
   const stopped = rules.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
   if (packet.blocking.blocked) {
-    const hard = packet.objections.find((o) => o.blocker_class === "HARD" && o.status === "OPEN");
     const circle = packet.findings.find((f) => f.code === "CIRCULAR_TRADING");
     const amount = circle?.money_circle?.amount_paise;
     const why = circle
@@ -59,9 +63,7 @@ export function packetOutcome(packet: ReviewPacket): Outcome {
         ? "Facts are missing, so there is no grade."
         : stopped[0] !== undefined
           ? `A hard rule did not pass: ${ruleWords(stopped[0].rule_id)}.`
-          : hard !== undefined
-            ? `${checkWords(hard.code, hard.blocker_class)}.`
-            : "An objection has to be dealt with first.";
+          : objectionReason(packet);
     return { word: "Blocked", why, tone: "solid", icon: "octagon-alert" };
   }
   const passed = rules.filter((r) => r.outcome === "PASS").length;
