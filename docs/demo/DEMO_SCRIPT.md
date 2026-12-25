@@ -19,7 +19,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 ## Before the demo (15 minutes earlier)
 
 1. Plug in the laptop and close other programs. Docker Desktop must say that it is running.
-2. In the Ubuntu terminal, in the repository: `bash spikes/rishith/demo_live.sh start`. Wait for the line `READY=http://127.0.0.1:5173`. This can take a few minutes. The line `FILES=` below it shows the folder with the PDF files.
+2. In the Ubuntu terminal, in the repository: `bash spikes/rishith/demo_live.sh start`. Wait for the line `READY=http://127.0.0.1:5173`. This took 6 to 10 minutes on our laptop on 25 and 26 December 2026. The line `FILES=` below it shows the folder with the PDF files.
 3. `bash spikes/rishith/demo_live.sh passwords`. Do this before you share your screen.
 4. Open http://127.0.0.1:5173 and sign in as `officer1`. Check that **Cases** shows three businesses:
 
@@ -67,7 +67,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 **Say while it works:** "Now it's your turn. We make one payment in the bank statement bigger, like somebody would do with a PDF editor. The agents get the files without any hint. They go through the same upload and the same checks as every other case."
 
-It takes about half a minute when the laptop is cool, and a minute or more when it is hot. If it takes long, go on with the next part. Don't reload the page. Come back when the case is under **Cases** as **Blocked**; if you come back earlier, the page looks empty.
+It takes about half a minute when the laptop is cool, and a minute or more when it is hot. In the night of 26 December 2026, after hours of tests, it took 4 to 5 minutes. If it takes long, go on with the next part. Don't reload the page. Come back when the case is under **Cases** as **Blocked**; if you come back earlier, the page looks empty.
 
 **When it says "Caught", say:** "Here is what we planted, and here is what the agents wrote. The balance doesn't add up any more."
 

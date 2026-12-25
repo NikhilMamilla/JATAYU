@@ -39,10 +39,12 @@ You need Docker and an Ubuntu terminal (on Windows: WSL2, with the repository in
 
 ```bash
 make build                                      # once, several minutes
-make web-check                                  # once: installs the web packages and tests the pages
-bash spikes/rishith/demo_live.sh start          # three made-up cases; a few minutes on a slow laptop
+make web-check                                  # once: installs the web packages and tests the pages; 4 minutes
+bash spikes/rishith/demo_live.sh start          # three made-up cases; 6 to 10 minutes on our laptop
 bash spikes/rishith/demo_live.sh passwords      # the sign-in passwords of this demo
 ```
+
+On a slow laptop `make web-check` can end with an error because some page tests need more than their 5 seconds ("Test timed out in 5000ms"). The packages are installed by then, so go on with the next line. The start is quiet for several minutes after the line `seeding the three cases`; it is ready when it prints `READY=`.
 
 Open http://127.0.0.1:5173 and sign in as `officer1`. To stop: `bash spikes/rishith/demo_live.sh stop`. What to click and say: [docs/demo/DEMO_SCRIPT.md](docs/demo/DEMO_SCRIPT.md). When something doesn't start: [docs/setup/SETUP.md](docs/setup/SETUP.md), section 11.
 
