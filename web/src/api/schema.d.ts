@@ -147,7 +147,7 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Who wrote what in the current run, and when. Readable while the run is going.
+         * @description Who wrote what in the current run, and when, for the admin. Readable while the run is going.
          */
         get: operations["get_activity_api_v1_cases__case_id__activity_get"];
         put?: never;

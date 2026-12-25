@@ -1,10 +1,11 @@
-"""The rules and the score behind every decision, readable by any signed-in user. It holds no case data."""
+"""The rules and the score behind every decision, readable by any signed-in user. It holds no case data.
+The code itself is only for the admin."""
 
 from __future__ import annotations
 
 from fastapi import APIRouter
 
-from saakshya.api.auth import AnyRoleDep
+from saakshya.api.auth import AdminDep, AnyRoleDep
 from saakshya.api.code_view import CodeView, code_view
 from saakshya.api.deps import ServicesDep
 from saakshya.api.desk_view import DeskView, desk_view
@@ -21,7 +22,7 @@ def get_engine(user: AnyRoleDep) -> EngineView:
 
 
 @router.get("/code", response_model=CodeView, responses=error_responses(401, 403))
-def get_code(user: AnyRoleDep) -> CodeView:
+def get_code(user: AdminDep) -> CodeView:
     return code_view()
 
 

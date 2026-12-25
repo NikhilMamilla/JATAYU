@@ -1,5 +1,6 @@
 import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
 
+import { AdminOnly } from "./auth/AdminOnly";
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { Helper } from "./components/Helper";
@@ -80,7 +81,7 @@ export function App() {
             }
           />
           <Route path="/engine" element={<ProtectedRoute><EnginePage /></ProtectedRoute>} />
-          <Route path="/cases/:caseId/log" element={<ProtectedRoute><LogPage /></ProtectedRoute>} />
+          <Route path="/cases/:caseId/log" element={<AdminOnly><LogPage /></AdminOnly>} />
           <Route path="/compare/:left/:right" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
           <Route path="/desk" element={<ProtectedRoute><DeskPage /></ProtectedRoute>} />
           <Route path="/try" element={<ProtectedRoute><FoolUsPage /></ProtectedRoute>} />

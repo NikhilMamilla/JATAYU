@@ -4956,7 +4956,7 @@
     },
     "/api/v1/cases/{case_id}/activity": {
       "get": {
-        "description": "Who wrote what in the current run, and when. Readable while the run is going.",
+        "description": "Who wrote what in the current run, and when, for the admin. Readable while the run is going.",
         "operationId": "get_activity_api_v1_cases__case_id__activity_get",
         "parameters": [
           {
