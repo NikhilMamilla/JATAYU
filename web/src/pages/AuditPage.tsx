@@ -43,6 +43,7 @@ export const ACTION_LABELS: Readonly<Record<AuditAction, string>> = {
   DOCUMENT_INGESTED: "Document read",
   USER_CREATED: "User created",
   POLICY_RESULTS_REPLACED: "Policy results replaced",
+  CUSTOMER_MESSAGE_SENT: "The customer was told",
   RECORD_REPLACED: "Record replaced",
 };
 

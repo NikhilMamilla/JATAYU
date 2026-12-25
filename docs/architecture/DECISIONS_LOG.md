@@ -791,3 +791,14 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **The same business with a second case** (same name, same PAN) gets one calm line instead of a warning. The name is the one the officer wrote, because a swapped paper brings the name of the other company with it.
     - A PAN is shown masked. All cases are read once for each request.
     - **The made-up data was wrong, not the check:** Meruva and Talari had one PAN and one Udyam number, and every business of the "Try to fool us" page had the same PAN, Udyam number and account end. Each made-up business now has numbers of its own, made from its name. An old demo database still shows the warning between Meruva and Talari; a new demo does not.
+
+106. **26 December 2026: the officer can tell the customer the decision by e-mail.** Owner: Nikhil.
+    - **One place for letters.** The box "Tell the customer" is on the case page after a decision, and also when a case waits for papers. The draft letter of the Tools tab moved into it. The list of papers no longer names the other companies of a money circle: the officer still asks about them by name, the customer does not read them.
+    - **Fixed sentences** in English, Telugu and Hindi (`assistant/letters/`). No model writes them. A draft never says fraud, circle, a grade, a rule or how something was found; one test for each language and decision runs over all finding and rule codes. A native speaker has not read the Telugu and the Hindi yet.
+    - **The reason of a rejection** is one of 11 sentences, picked from what blocked the case. The officer's own reason is never copied into it. The officer may pick another one and may change every word.
+    - **Nothing is sent by itself.** Send, then "Yes, send it". Only to addresses in `SAAKSHYA_MAIL_ALLOWED`; an empty list means nobody.
+    - **Once.** The message is stored as "sending" before the mail server is called. A double click, a reload or a crash sends nothing twice. When the line breaks after the text was handed over, the screen says that nobody knows; we never claim a mail that we can't prove.
+    - **The address** is in a table of its own. It is not in a contract, a log, the audit trail or a chat answer. An analyst reads what was sent, with a masked address, and can't send; the server refuses it too.
+    - **The settings** are read from a file outside the repository that only its owner can read. If others can read it, it is not used.
+    - The audit trail gets `CUSTOMER_MESSAGE_SENT` (CCR-011), without the text and the address, and only for a mail that the server took.
+    - Not done: attachments, a reply, a delivery receipt. "Sent" means that the mail server took it, not that somebody read it.

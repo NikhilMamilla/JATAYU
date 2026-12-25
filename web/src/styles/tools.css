@@ -46,3 +46,12 @@
 .tools-fall-scale { display: flex; justify-content: space-between; max-width: none; margin: 4px 0 var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .tools-way-head { font: 700 20px/28px var(--font-display); }
 .tools-way .tools-asks strong span { font-weight: 400; }
+.message-box { margin-bottom: var(--space-4); }
+.message-write { display: grid; gap: var(--space-3); }
+.message-write > * { margin: 0; }
+.message-write select, .message-write input[type="text"], .message-write input[type="email"] { width: 100%; max-width: 40rem; }
+.message-write form .actions { flex-wrap: nowrap; margin: 0; }
+.message-write textarea { max-width: none; resize: vertical; font: 400 15px/24px var(--font-sans); }
+.message-write button[aria-pressed="true"] { border-color: var(--accent); color: var(--atext); font-weight: 700; }
+.message-subject { font-weight: 700; }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; }

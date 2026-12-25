@@ -158,6 +158,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Contact
+         * @description Store, change or take away the e-mail address of the business.
+         */
+        put: operations["set_contact_api_v1_cases__case_id__contact_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/decision": {
         parameters: {
             query?: never;
@@ -237,6 +257,31 @@ export interface paths {
         get: operations["get_evidence_api_v1_cases__case_id__evidence__ev_id__get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Message Box
+         * @description Drafts and the address for an officer; for an analyst only what was sent.
+         */
+        get: operations["get_message_box_api_v1_cases__case_id__message_get"];
+        put?: never;
+        /**
+         * Send Message
+         * @description Send one mail. The store keeps the message as "sending" first, so a second click, a reload or a crash can't
+         *     send it twice. A refusal comes back as a sentence for the officer, never as a text of the mail server.
+         */
+        post: operations["send_message_api_v1_cases__case_id__message_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -762,7 +807,7 @@ export interface components {
          * @description Every action the audit log may record (CCR-004 item 6 table plus system actions).
          * @enum {string}
          */
-        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED" | "RECORD_REPLACED";
+        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED" | "CUSTOMER_MESSAGE_SENT" | "RECORD_REPLACED";
         /** AuditEventView */
         AuditEventView: {
             action: components["schemas"]["AuditAction"];
@@ -843,11 +888,6 @@ export interface components {
         BriefView: {
             /** Asks */
             asks: components["schemas"]["AskOwnerView"][];
-            /**
-             * Letter
-             * @description A draft. It is never sent, and it never says that a check found something
-             */
-            letter: string;
             /** Links */
             links: components["schemas"]["LinkView"][];
             /** Papers */
@@ -1070,6 +1110,19 @@ export interface components {
             /** Agents */
             agents: components["schemas"]["CodeAgentView"][];
         };
+        /** ContactBody */
+        ContactBody: {
+            /**
+             * Email
+             * @description Null takes the address away
+             */
+            email: string | null;
+        };
+        /** ContactView */
+        ContactView: {
+            /** Email */
+            email: string | null;
+        };
         /**
          * CreateCaseRequest
          * @description The requested amount is not part of case creation: it comes from the parsed loan application
@@ -1078,6 +1131,11 @@ export interface components {
         CreateCaseRequest: {
             /** Applicant Label */
             applicant_label: string;
+            /**
+             * Email
+             * @description Used only to tell the business the decision
+             */
+            email?: string | null;
         };
         /**
          * DecisionKind
@@ -1221,6 +1279,23 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** DraftView */
+        DraftView: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /**
+             * Reason
+             * @description The key of the main reason, in a rejection
+             */
+            reason: string | null;
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
         };
         /** EngineBandView */
         EngineBandView: {
@@ -1600,6 +1675,42 @@ export interface components {
             /** Tricks */
             tricks: components["schemas"]["TrickResultView"][];
         };
+        /** MessageBoxView */
+        MessageBoxView: {
+            /**
+             * Can Send
+             * @description An officer or admin
+             */
+            can_send: boolean;
+            /** Drafts */
+            drafts: components["schemas"]["DraftView"][];
+            /** Email */
+            email: string | null;
+            /**
+             * Kind
+             * @description What the case can tell the customer now, or null
+             */
+            kind: ("APPROVED" | "REJECTED" | "SENT_BACK" | "PAPERS") | null;
+            /** Messages */
+            messages: components["schemas"]["SentView"][];
+            /**
+             * Note
+             * @description Why no mail can be sent from here at all
+             */
+            note: string | null;
+            /**
+             * Reason
+             * @description The reason that fits what blocked the case
+             */
+            reason: string | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonView"][];
+            /**
+             * Warn Words
+             * @description Words that may warn a dishonest customer, and the other companies of the case
+             */
+            warn_words: string[];
+        };
         /** MetricView */
         MetricView: {
             /** Code */
@@ -1779,6 +1890,13 @@ export interface components {
              */
             status: "ready";
         };
+        /** ReasonView */
+        ReasonView: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
         /** ReuseView */
         ReuseView: {
             /**
@@ -1930,6 +2048,61 @@ export interface components {
             items: components["schemas"]["SanctionView"][];
             /** Total Paise */
             total_paise: number;
+        };
+        /** SendBody */
+        SendBody: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /**
+             * To
+             * @description The address on the officer's screen. It must be the stored one
+             */
+            to: string;
+        };
+        /** SendResult */
+        SendResult: {
+            message: components["schemas"]["SentView"] | null;
+            /** Note */
+            note: string | null;
+            /** Sent */
+            sent: boolean;
+        };
+        /** SentView */
+        SentView: {
+            /** At */
+            at: string;
+            /** By Name */
+            by_name: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /** Message Id */
+            message_id: string;
+            /**
+             * Note
+             * @description Why it was not sent, for the officer
+             */
+            note: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "SENT" | "SENDING" | "FAILED" | "UNSURE";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** To */
+            to: string;
         };
         /**
          * Severity
@@ -3046,6 +3219,95 @@ export interface operations {
             };
         };
     };
+    set_contact_api_v1_cases__case_id__contact_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     submit_decision_api_v1_cases__case_id__decision_post: {
         parameters: {
             query?: never;
@@ -3332,6 +3594,182 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EvidenceView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_message_box_api_v1_cases__case_id__message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBoxView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_cases__case_id__message_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendResult"];
                 };
             };
             /** @description Unauthorized */

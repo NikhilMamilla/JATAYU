@@ -71,6 +71,8 @@ from saakshya.api.schemas import (
 from saakshya.api.workflow_view import STEPS
 from saakshya.contracts.ids import parse_ev_id
 from saakshya.contracts.money import format_inr
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
@@ -144,6 +146,7 @@ class DevServices:
     users: dict[str, UserRecord] = field(default_factory=dict)
     cases: dict[str, _Case] = field(default_factory=dict)
     decisions: list[DecisionView] = field(default_factory=list)
+    emails: dict[str, str] = field(default_factory=dict)
     audit: list[_AuditRecord] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _next_case_no: int = 1
@@ -347,7 +350,31 @@ class DevServices:
     def get_brief(self, case_id: str) -> BriefView | None:
         if self.get_case(case_id) is None:
             return None
-        return BriefView(asks=[], papers=[], letter="", links=[], reuse=[])
+        return BriefView(asks=[], papers=[], links=[], reuse=[])
+
+    def get_email(self, case_id: str) -> str | None:
+        return self.emails.get(case_id)
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None:
+        with self._lock:
+            self._case_or_404(case_id)
+            self.emails.pop(case_id, None)
+            if email is not None:
+                self.emails[case_id] = email
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        return []
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        """The stand-in can't remember a sending, so it can't promise to send once: it sends nothing."""
+        raise ApiError("E-SYS-002")
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        raise ApiError("E-SYS-002")
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         """The stand-in's log lives in memory only, so there is no copy to try on."""
@@ -445,6 +472,8 @@ class DevServices:
             self.record_audit(
                 AuditEntry(AuditAction.CASE_CREATED, request_id, actor.user_id, case_id)
             )
+            if request.email is not None:
+                self.emails[case_id] = request.email
             return self._detail(case)
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:

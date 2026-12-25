@@ -75,6 +75,9 @@ class AuditAction(StrEnum):
     replaced rule: `subject_ref` is the `rule_id`, `error_code` carries the old `outcome`
     (`PASS`/`FAIL`/`UNKNOWN` — not an `E-` code, same reuse of the field as
     `error_code="SUPERSEDED"` elsewhere)."""
+    CUSTOMER_MESSAGE_SENT = "CUSTOMER_MESSAGE_SENT"
+    """CCR-011. A mail server took a message to the customer. `subject_ref` is the message id. The event holds
+    no text and no address: `AuditEvent` has no field that could carry them."""
     RECORD_REPLACED = "RECORD_REPLACED"
     """Contracts 0.2.6 (4 Dec 2026): a store writer replaced an existing row of `metrics`,
     `risk_assessments`, `proposals` or `findings` for the same run (one generic action, not one

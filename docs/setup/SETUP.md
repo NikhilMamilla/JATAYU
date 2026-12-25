@@ -122,6 +122,21 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
   `SAAKSHYA_DEMO_DATA=1` together with `SAAKSHYA_SERVICES=store` refuses to start.
 
+### 7c. Send a real e-mail from the box "Tell the customer" (optional)
+Without this step the app works as before and the box says "E-mail is not set up on this computer. You can copy the text."
+1. Use a Gmail account made for the demo, not your own. Switch on **2-Step Verification** in its Google account (Security).
+2. Open https://myaccount.google.com/apppasswords, type a name such as `saakshya-demo`, press **Create**. Google shows an app password of 16 letters **once**. It is not your Gmail password, and you can delete it there at any time.
+3. In the Ubuntu terminal:
+```bash
+mkdir -p ~/.saakshya && chmod 700 ~/.saakshya
+cp docs/setup/secrets.env.example ~/.saakshya/secrets.env && chmod 600 ~/.saakshya/secrets.env
+nano ~/.saakshya/secrets.env
+```
+4. Fill in: `SAAKSHYA_MAIL_HOST=smtp.gmail.com`, `SAAKSHYA_MAIL_PORT=465`, `SAAKSHYA_MAIL_USER` and `SAAKSHYA_MAIL_FROM` = the address of that account, `SAAKSHYA_MAIL_PASSWORD` = the 16 letters without spaces, `SAAKSHYA_MAIL_ALLOWED` = your own test addresses with commas between them. **Only these addresses can get a mail.** Empty means nobody.
+5. Start the demo again: `demo_live.sh` passes the file to the API container. It never prints it.
+
+Never put this file into the repository or a chat. If other users of the computer can read it, the app says so and does not use it (`chmod 600` repairs it).
+
 ## 8. Commands without `make`
 Every make target forwards to Docker; the long form is:
 ```bash

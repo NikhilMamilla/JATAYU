@@ -287,3 +287,10 @@ is Saket's (`agents/challenger/checklist.py`), and until it merges the code is o
 `FinancialStatements.entity_name` and `BankStatement.holder_name`, each `UntrustedText | None = None`: the name
 the paper prints. No enum, code, error or default changes; stored records stay valid. The three model snapshots
 under `tests/contracts/snapshots/` are updated.
+
+## v1.6.0 (Sat 26 Dec 2026: CCR-011)
+
+`CONTRACT_VERSION = "1.6.0"`. One additive change (CCR-011): `AuditAction` gains `CUSTOMER_MESSAGE_SENT`: a mail
+server took a message to the customer. `subject_ref` is the message id; the event holds no text and no address. No
+field, code, error or default changes; stored events and their hashes stay valid. The snapshot
+`tests/contracts/snapshots/AuditEvent.json` is updated.
