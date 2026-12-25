@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Literal
 
+from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import PasswordHasher
 from saakshya.api.deps import (
     DECISION_STATUS,
@@ -32,7 +33,9 @@ from saakshya.api.deps import (
     UserRecord,
 )
 from saakshya.api.errors import ApiError
+from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
 from saakshya.api.schemas import (
+    AnswerView,
     AuditAction,
     AuditEventView,
     AuditVerifyResponse,
@@ -61,7 +64,10 @@ from saakshya.api.schemas import (
     RunStarted,
     Severity,
     StatusChange,
+    WorkflowStepView,
+    WorkflowView,
 )
+from saakshya.api.workflow_view import STEPS
 from saakshya.contracts.ids import parse_ev_id
 from saakshya.contracts.money import format_inr
 
@@ -295,6 +301,73 @@ class DevServices:
             if case.run_no is None:
                 return ["RUN"]
             return ["LOAN_PROPOSAL", "CAM_VERSION"]
+
+    def get_activity(self, case_id: str) -> ActivityView | None:
+        """No agent runs in dev mode, so there is nothing to show."""
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
+
+    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+        """The stand-in has no stored results to search."""
+        return HelperView(how="NOT_FOUND", lines=[])
+
+    def get_brief(self, case_id: str) -> BriefView | None:
+        if self.get_case(case_id) is None:
+            return None
+        return BriefView(asks=[], papers=[], letter="", links=[], reuse=[])
+
+    def try_audit(self, seq: int | None) -> ChainTrialView | None:
+        """The stand-in's log lives in memory only, so there is no copy to try on."""
+        return None
+
+    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+        """The stand-in holds no documents: it says so instead of making up an answer."""
+        if self.get_case(case_id) is None:
+            return None
+        return AnswerView(how="NOT_FOUND", lines=[])
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        """DEV ONLY stand-in: no agent runs in dev mode, so every step is NOT_RUN and there is nothing to show."""
+        with self._lock:
+            case = self.cases.get(case_id)
+            if case is None:
+                return None
+            return WorkflowView(
+                case_id=case_id,
+                status=case.status,
+                run_no=case.run_no,
+                documents=[],
+                steps=[WorkflowStepView(agent=a.value, state="NOT_RUN") for a in STEPS],
+                months=[],
+                metrics=[],
+                messages=[],
+                synthetic=True,
+            )
+
+    def get_document_page(
+        self, case_id: str, doc_id: str, page: int, ev_id: str | None
+    ) -> tuple[bytes, bool] | None:
+        """DEV ONLY stand-in: no document is stored in dev mode."""
+        return None
+
+    def remove_case(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> None:
+        with self._lock:
+            case = self._case_or_404(case_id)
+            decided = any(d.case_id == case_id for d in self.decisions)
+            if decided or case.status in (CaseStatus.QUEUED, CaseStatus.RUNNING):
+                raise ApiError("E-API-008", {"status": case.status.value})
+            del self.cases[case_id]
+            self.record_audit(
+                AuditEntry(
+                    AuditAction.CASE_STATUS_CHANGED,
+                    request_id,
+                    actor.user_id,
+                    case_id,
+                    subject_ref="REMOVED",
+                )
+            )
 
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
         """DEV ONLY stand-in: no document is stored in dev mode. An id cited somewhere in this case's packet is

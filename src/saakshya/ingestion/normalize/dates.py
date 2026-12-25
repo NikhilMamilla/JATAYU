@@ -6,7 +6,8 @@ day above 12 shows day-first, any month field above 12 shows month-first, and ne
 means it is ambiguous and refused (E-ING-008, design B3). Nothing is guessed.
 
 Strict means: fixed width, zero padded, one separator, and a real calendar day (E-ING-010 if not, for
-example 31/02/2025). Two-digit years are read as 20yy; that is only for the synthetic layouts.
+example 31/02/2025). Two-digit years are read as 20yy. One format, day then month in words, also takes a day
+without its zero (`1 Apr 2025`), because that is how it is printed.
 """
 
 from __future__ import annotations
@@ -45,6 +46,11 @@ DATE_FORMATS: dict[str, re.Pattern[str]] = {
     "%m.%d.%Y": re.compile(r"^(?P<m>[0-9]{2})\.(?P<d>[0-9]{2})\.(?P<y>[0-9]{4})$"),
     "%Y-%m-%d": re.compile(r"^(?P<y>[0-9]{4})-(?P<m>[0-9]{2})-(?P<d>[0-9]{2})$"),
     "%d-%b-%y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[A-Za-z]{3})-(?P<y>[0-9]{2})$"),
+    "%d/%m/%y": re.compile(r"^(?P<d>[0-9]{2})/(?P<m>[0-9]{2})/(?P<y>[0-9]{2})$"),
+    "%m/%d/%y": re.compile(r"^(?P<m>[0-9]{2})/(?P<d>[0-9]{2})/(?P<y>[0-9]{2})$"),
+    "%d-%m-%y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[0-9]{2})-(?P<y>[0-9]{2})$"),
+    "%m-%d-%y": re.compile(r"^(?P<m>[0-9]{2})-(?P<d>[0-9]{2})-(?P<y>[0-9]{2})$"),
+    "%d %b %Y": re.compile(r"^(?P<d>[0-9]{1,2}) (?P<m>[A-Za-z]{3}),? (?P<y>[0-9]{4})$"),
     "%d-%b-%Y": re.compile(r"^(?P<d>[0-9]{2})-(?P<m>[A-Za-z]{3})-(?P<y>[0-9]{4})$"),
 }
 

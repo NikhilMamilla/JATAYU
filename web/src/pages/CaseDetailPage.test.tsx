@@ -40,13 +40,13 @@ describe("no review packet", () => {
   });
 
   it("T-UI-35: says why in words, for each reason", () => {
-    expect(noPacketMessage(["LOAN_PROPOSAL", "CAM_VERSION"])).toBe(
-      "No review packet yet: this run has no loan proposal and no CAM, so there is nothing to approve.",
-    );
-    expect(noPacketMessage(["CAM_VERSION"])).toBe(
-      "No review packet yet: this run has no CAM, so there is nothing to approve.",
-    );
-    expect(noPacketMessage(["RUN"])).toBe("No review packet yet: no analysis run has finished for this case.");
-    expect(noPacketMessage([])).toBe("No review packet yet: the analysis has not produced one in this state.");
+    const noLoan = "The agents could not work out a loan from these documents, so there is nothing to approve.";
+    expect(noPacketMessage(["LOAN_PROPOSAL", "CAM_VERSION"])).toBe(noLoan);
+    expect(noPacketMessage(["CAM_VERSION"])).toBe(noLoan);
+    expect(noPacketMessage(["RUN"])).toMatch(/^No agent has worked on this case yet\./);
+    expect(noPacketMessage([])).toBe("The agents have not finished this case yet.");
+    expect(noPacketMessage(["RUN"], "RUNNING")).toMatch(/^The agents are working/);
+    expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS")).toMatch(/bank statement is missing/);
+    expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true)).toMatch(/It has been added since/);
   });
 });

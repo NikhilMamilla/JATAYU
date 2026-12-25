@@ -1,7 +1,7 @@
 // T-UI-60..63: the upload screen on the real API client (W3-RS-03). The page gets the ApiClient of the session, as in the
 // app; only `fetch` is replaced, by a small in-memory server that answers like the upload router. The session token and
 // the passwords are generated at run time.
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -52,6 +52,7 @@ function server(calls: Call[], override: (call: Call) => Answer | undefined = ()
   };
   return async (url: string, init: RequestInit) => {
     const call = { method: String(init.method), url, init };
+    if (url.startsWith("/api/v1/cases/") && call.method === "GET") return new Response(JSON.stringify({ status: "DRAFT" }), { status: 200 }); // what the case has
     calls.push(call);
     const [status, body] = override(call) ??
       (url === "/api/v1/uploads"
@@ -73,14 +74,17 @@ function useServer(override?: (call: Call) => Answer | undefined): Call[] {
   return calls;
 }
 
-function open() {
-  return render(
+async function open() {
+  const view = render(
     <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
       <Routes>
         <Route path="/cases/:caseId/upload" element={<UploadPage />} />
       </Routes>
     </MemoryRouter>,
   );
+  // The form comes once the screen knows what the case already has.
+  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  return view;
 }
 
 async function upload() {
@@ -105,29 +109,29 @@ describe("T-UI-60: which client the screen uses", () => {
     expect(uploadBackend("stub")).toBe("stub");
   });
 
-  it("the page says what works and what does not, and no longer says STUB", () => {
+  it("the page says what works and what does not, and no longer says STUB", async () => {
     useServer();
-    open();
+    await open();
     expect(screen.getByRole("note").textContent).toBe(API_NOTE);
     expect(screen.queryByText(STUB_NOTE)).toBeNull();
     expect(API_NOTE).toMatch(/stored/);
-    expect(API_NOTE).toMatch(/Other documents are stored but not read yet/);
+    expect(API_NOTE).toMatch(/Income tax returns and GSTR-1 are stored but not read/);
   });
 
-  it("the seeded note no longer says that the upload service is not connected", () => {
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/seeded synthetic test data, not uploaded files/);
-    expect(SEEDED_DOCUMENTS_NOTE).not.toMatch(/not connected/);
-    expect(SEEDED_DOCUMENTS_NOTE).toMatch(/What the analysis reads from uploaded files is stated on the upload screen/);
+  it("the note says that the businesses are made up and that every case comes from files", () => {
+    expect(SEEDED_DOCUMENTS_NOTE).toBe(
+      "The demo businesses and their documents are made up by us. Every case is read from its PDF files, and a person makes every decision.",
+    );
   });
 });
 
 describe("T-UI-61: one upload through the API", () => {
   it("opens a session, sends every part with its hash, finalises, and shows the server's document", async () => {
     const calls = useServer();
-    open();
+    await open();
     await upload();
     const done = await screen.findByRole("status");
-    expect(done.textContent).toContain("Uploaded: Udyam certificate · 2 pages · document DOC-SRV-1");
+    expect(done.textContent).toContain("Uploaded: Udyam certificate, 2 pages. DOC-SRV-1");
     expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual([
       "POST /api/v1/uploads",
       "PUT /api/v1/uploads/UPL-0001/chunks/0",
@@ -153,7 +157,7 @@ describe("T-UI-61: one upload through the API", () => {
 
   it("a server without an upload service is an error on screen, never a silent stub upload", async () => {
     const calls = useServer(() => refusal(503, "E-SYS-002"));
-    open();
+    await open();
     await upload();
     expect((await screen.findByRole("alert")).textContent).toContain("Code E-SYS-002");
     expect(screen.queryByRole("status")).toBeNull();
@@ -162,7 +166,7 @@ describe("T-UI-61: one upload through the API", () => {
 
   it("a part the server refuses stops the upload: nothing after it is sent", async () => {
     const calls = useServer((call) => (call.url.endsWith("/chunks/1") ? refusal(409, "E-UPL-006") : undefined));
-    open();
+    await open();
     await upload();
     expect((await screen.findByRole("alert")).textContent).toContain("Code E-UPL-006");
     expect(calls.at(-1)!.url).toBe("/api/v1/uploads/UPL-0001/chunks/1");
@@ -178,14 +182,14 @@ describe("T-UI-62: a password-protected file through the API", () => {
         return refusal(422, "E-UPL-003");
       return undefined;
     });
-    open();
+    await open();
     await upload();
     await userEvent.type(await screen.findByLabelText("Password"), crypto.randomUUID());
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
     expect(await screen.findByText("The password was not accepted.")).toBeTruthy();
     await userEvent.type(screen.getByLabelText("Password"), right);
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
-    expect((await screen.findByRole("status")).textContent).toContain("document DOC-SRV-1");
+    expect((await screen.findByRole("status")).textContent).toContain("DOC-SRV-1");
     const sent = calls.filter((c) => c.url === "/api/v1/uploads/UPL-0001/password");
     expect(sent).toHaveLength(2);
     expect(calls.map((c) => c.url + JSON.stringify(c.init.headers)).join()).not.toContain(right);

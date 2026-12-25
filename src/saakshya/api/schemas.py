@@ -10,7 +10,7 @@ and the UI must render it as plain text, never as HTML.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -21,6 +21,7 @@ from saakshya.contracts.enums import (
     BlockerClass,
     CaseStatus,
     DecisionKind,
+    DocType,
     ObjectionStatus,
     Role,
     Severity,
@@ -219,10 +220,22 @@ class StatusChange(ApiModel):
     at: datetime
 
 
+class CaseDecisionView(ApiModel):
+    """The last decision on a case, as the case page shows it: what, who, when and the reason that was written."""
+
+    kind: DecisionKind
+    reason_text: UntrustedText
+    decided_by_name: str | None = Field(description="the username; null when the user is unknown")
+    decided_by_role: Role
+    decided_at: datetime
+    run_no: int = Field(ge=1)
+
+
 class CaseDetail(CaseSummary):
     created_at: datetime
     created_by: str | None = None
     status_history: list[StatusChange]
+    last_decision: CaseDecisionView | None = None
 
 
 class CreateCaseRequest(ApiModel):
@@ -312,6 +325,34 @@ class MetricView(ApiModel):
     ev_ids: list[EvidenceId]
 
 
+class MoneyCirclePartyView(ApiModel):
+    """One party on the circle. `label` is the party key read from documents: untrusted text, shown as plain text."""
+
+    label: UntrustedText
+    is_applicant: bool = Field(
+        description="True only when the stored bank statements prove this party is the APPLICANT account holder"
+    )
+
+
+class MoneyCircleView(ApiModel):
+    """What the screen draws for a CIRCULAR_TRADING finding, built only from the finding's own params. The parties
+    are in cycle order; when the applicant is one of them the list starts with it (the order is rotated, not
+    changed)."""
+
+    parties: list[MoneyCirclePartyView] = Field(min_length=2)
+    amount_paise: Paise = Field(
+        description="The money that went round the cycle in all trips together: the first hop's amount summed over "
+        "every trip (`cycle_total_paise`). It is not the amount of one leg."
+    )
+    elapsed_days: int = Field(ge=0, description="First hop to last hop of the chosen trip")
+    trips: int | None = Field(
+        default=None,
+        ge=1,
+        description="Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when "
+        "that sentence does not say it",
+    )
+
+
 class FindingView(ApiModel):
     finding_id: str
     code: str
@@ -319,6 +360,154 @@ class FindingView(ApiModel):
     agent: str
     text: UntrustedText
     ev_ids: list[EvidenceId]
+    money_circle: MoneyCircleView | None = Field(
+        default=None,
+        description="Only for CIRCULAR_TRADING, and null when its params are missing or malformed",
+    )
+
+
+class WorkflowDocumentView(ApiModel):
+    doc_id: str
+    doc_type: str
+    page_count: int | None = Field(default=None, ge=0)
+    read_status: str | None = Field(
+        default=None,
+        description="How this run finished reading the file; null while it has not, and for prepared demo data",
+    )
+    holder_role: str | None = Field(
+        default=None,
+        description="Whose account a bank statement is; null until its rows are stored",
+    )
+    holder_label: UntrustedText | None = None
+    file: Literal["UPLOADED", "SAMPLE"] | None = Field(
+        default=None,
+        description="UPLOADED: the file somebody uploaded, checked against its hash. SAMPLE: a PDF drawn from "
+        "loaded demo data. Null when there is no file to show",
+    )
+
+
+class WorkflowStepView(ApiModel):
+    agent: str
+    state: Literal["DONE", "WORKING", "WAITING", "NOT_RUN"]
+
+
+class WorkflowMonthView(ApiModel):
+    label: str
+    inflow_paise: Paise
+    outflow_paise: Paise
+
+
+class WorkflowMetricView(ApiModel):
+    agent: str
+    code: str
+    value_text: str | None = None
+    unit: Literal["PAISE", "BPS", "RATIO", "COUNT", "MONTHS", "BOOL"]
+    status: Literal["OK", "PARTIAL", "INCONCLUSIVE"]
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowFactorView(ApiModel):
+    factor_code: str
+    observed_text: UntrustedText | None = None
+    points: int = Field(ge=0)
+    max_points: int = Field(gt=0)
+    status: Literal["OK", "MISSING"]
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowCapView(ApiModel):
+    cap_code: str
+    capped_at: str
+
+
+class WorkflowRiskView(ApiModel):
+    grade: Literal["A", "B", "C", "D", "E", "INCONCLUSIVE"]
+    score_points: int = Field(ge=0)
+    max_points: int = Field(gt=0)
+    factors: list[WorkflowFactorView]
+    caps: list[WorkflowCapView]
+
+
+class WorkflowMessageView(ApiModel):
+    """One message an agent sent to another agent in this run, as stored."""
+
+    frm: str
+    to: str
+    kind: str
+    code: str
+    text: UntrustedText
+    ev_ids: list[EvidenceId]
+
+
+class WorkflowView(ApiModel):
+    """What each agent did in the current run, in order. A read only: it decides nothing and computes nothing."""
+
+    case_id: str
+    status: CaseStatus
+    run_no: int | None = Field(default=None, ge=1)
+    documents: list[WorkflowDocumentView]
+    steps: list[WorkflowStepView]
+    months: list[WorkflowMonthView]
+    metrics: list[WorkflowMetricView]
+    risk: WorkflowRiskView | None = None
+    messages: list[WorkflowMessageView]
+    synthetic: bool
+
+
+class EngineRuleView(ApiModel):
+    rule_id: str
+    rule_kind: Literal["HARD", "SOFT"]
+    threshold_text: str
+    blocks_when_unknown: bool
+    clause_ref: str
+    reason: str
+
+
+class EngineBandView(ApiModel):
+    from_text: str | None = None
+    to_text: str | None = None
+    points: int = Field(ge=0)
+
+
+class EngineFactorView(ApiModel):
+    factor_code: str
+    max_points: int = Field(gt=0)
+    reason: str
+    bands: list[EngineBandView]
+
+
+class EngineCardView(ApiModel):
+    card_id: Literal["standard", "thin_file"]
+    best_grade: str
+    factors: list[EngineFactorView]
+
+
+class EngineGradeView(ApiModel):
+    grade: str
+    min_points: int = Field(ge=0)
+
+
+class EngineCapView(ApiModel):
+    cap_code: str
+    capped_at: str
+    reason: str
+
+
+class EngineView(ApiModel):
+    """The policy and the scorecard the worker runs with, loaded and checked the same way."""
+
+    policy_id: str
+    policy_version: int = Field(ge=1)
+    rules: list[EngineRuleView]
+    rate_bps_by_grade: dict[str, int]
+    tenures_months: list[int]
+    min_loan_paise: Paise
+    scorecard_version: str
+    min_scored_weight_pct: int = Field(ge=0, le=100)
+    grades: list[EngineGradeView]
+    caps: list[EngineCapView]
+    cards: list[EngineCardView]
+    synthetic: bool
 
 
 class EvidenceView(ApiModel):
@@ -339,6 +528,30 @@ class EvidenceView(ApiModel):
     text_excerpt: UntrustedText
     created_run_no: int = Field(ge=1)
     synthetic: bool
+    doc_type: DocType | None = Field(
+        default=None, description="The classified paper the row is on; null when not recorded"
+    )
+    field_name: str | None = Field(
+        default=None,
+        description="The parsed field this id is cited by (e.g. `pan`); null for a transaction or when not found",
+    )
+    txn_date: date | None = Field(default=None, description="Bank row only: the transaction date")
+    party: UntrustedText | None = Field(
+        default=None, description="Bank row only: the payer or payee read from the narration"
+    )
+    amount_paise: Paise | None = Field(default=None, description="Bank row only: the amount")
+    direction: Literal["CR", "DR"] | None = Field(
+        default=None, description="Bank row only: CR money in, DR money out"
+    )
+
+
+class EvidenceBatch(ApiModel):
+    """Several evidence rows of one case, read together. `items` keeps the order asked for; an id that is not
+    this case's (unknown, or another case's) is listed in `missing` and never described."""
+
+    case_id: str
+    items: list[EvidenceView]
+    missing: list[EvidenceId]
 
 
 class BlockingSummary(ApiModel):
@@ -376,6 +589,32 @@ class AnswerObjectionRequest(ApiModel):
     answer_text: str = Field(min_length=10, max_length=2000)
 
 
+class QuestionBody(ApiModel):
+    question: str = Field(min_length=2, max_length=400)
+
+
+class AnswerLineView(ApiModel):
+    text: str
+    ev_ids: list[str]
+
+
+class AnswerRowView(ApiModel):
+    date: str
+    party: str
+    text: str
+    way: str
+    paise: int
+    ev_id: str
+
+
+class AnswerView(ApiModel):
+    how: str
+    """FACTS, MODEL, CALCULATED, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
+    lines: list[AnswerLineView]
+    rows: list[AnswerRowView] = Field(default_factory=list)
+    dropped: int = 0
+
+
 class DecisionRequestBody(ApiModel):
     """What the officer submits. There is deliberately NO officer/user field: identity comes from the token."""
 
@@ -408,6 +647,12 @@ class AuditEventView(ApiModel):
     at: datetime
     action: AuditAction
     actor_user_id: str | None
+    actor_name: str | None = Field(
+        default=None, description="the username of actor_user_id; null for the system"
+    )
+    decision: DecisionKind | None = Field(
+        default=None, description="which decision a DECISION_ACCEPTED event records"
+    )
     case_id: str | None
     subject_ref: str | None
     error_code: str | None

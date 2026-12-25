@@ -11,7 +11,7 @@ with a code from `contracts.ERROR_CATALOGUE`, never guessed (P3 fail closed, dec
 - E-ING-010 (field invalid): empty text, or a magnitude above the contract's 10**15 paise.
 
 Accepted forms: `1,23,456.78`, `1234567.89`, `1,234,567.89`, `12,345`, `Rs. 1,000.00`, `-1,000.00`,
-`(1,000.00)`, `1,000.00 Dr`, `1,000.00 Cr`. The sign marker is returned as written; what it means (a
+`(1,000.00)`, `1,000.00 Dr`, `1,000.00 Cr`, `1,000.00(Cr)`. The sign marker is returned as written; what it means (a
 debit, an overdraft) is decided by the layout profile, not here. The unit is always rupees (`INR`):
 "lakh" and "crore" words are not understood and are refused, so a unit is never rescaled.
 """
@@ -39,7 +39,7 @@ DETAIL_TOO_LARGE = "the amount is larger than the largest allowed amount"
 
 _CURRENCY_OTHER = re.compile(r"(?i)(?:\busd\b|\beur\b|\bgbp\b|\baed\b|\bsgd\b|\bjpy\b|[$€£¥])")
 _PREFIX_INR = re.compile(r"(?i)^(?:₹|rs\.?|inr)\s*")
-_SUFFIX_MARKER = re.compile(r"(?i)\s*(dr|cr)\.?$")
+_SUFFIX_MARKER = re.compile(r"(?i)\s*(?:\((?P<in>dr|cr)\)|(?P<bare>dr|cr)\.?)$")
 _NUMBER = re.compile(
     r"^(?P<int>[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})+,[0-9]{3}|[0-9]+)(?:\.(?P<dec>[0-9]{2}))?$"
 )
@@ -82,7 +82,8 @@ def parse_amount(text: str) -> AmountResult:
     markers: list[SignMarker] = []
     suffix = _SUFFIX_MARKER.search(body)
     if suffix:
-        markers.append("DR" if suffix.group(1).lower() == "dr" else "CR")
+        written = suffix.group("in") or suffix.group("bare")
+        markers.append("DR" if written.lower() == "dr" else "CR")
         body = body[: suffix.start()]
     body = body.strip()
     if body.startswith("(") and body.endswith(")"):

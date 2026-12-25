@@ -24,6 +24,9 @@ What it does, in order:
    (`SCAN_NOT_COMPLETE:<doc_id>`, one per document, sorted, after the `DOCUMENT_NOT_READ` entries). Intake is then
    INCONCLUSIVE; it blocks nothing by itself (CCR-008's `CHK_SCAN_SIGNAL` does).
 
+5. When a `BALANCE_BREAK` names the row that does not add up, it tells Cash flow in one message
+   (`ROW_IN_DOUBT`, decision 99), so Cash flow can also count without that row.
+
 Status: `inconclusive` if anything is missing, `failed` if ingestion or a write raised, else `ok`. It
 never raises. Finding ids are deterministic (a replay writes the same ids, so the store makes it a no-op).
 Summaries are fixed sentences; no document text ever goes into a finding.
@@ -41,9 +44,13 @@ from collections.abc import Iterable
 from datetime import datetime, timedelta
 from typing import Final
 
+from saakshya.agents.talk import say
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, Severity
+from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, MessageKind, Severity
 from saakshya.contracts.findings import Finding, FindingParamValue
+from saakshya.contracts.ids import parse_ev_id
+from saakshya.contracts.messages import AgentMessage
+from saakshya.contracts.money import format_inr
 from saakshya.contracts.ports import IngestionIssue, IngestionReport, ScanSignal, ScanSignalKind
 
 IS_STUB: Final = False
@@ -60,9 +67,14 @@ UNHANDLED_PREFIX: Final = "UNHANDLED_ISSUE:"
 UNREAD_STATUSES: Final = frozenset({"FAILED", "REJECTED", "NEEDS_PASSWORD"})
 EV_IDS_CAP: Final = 60
 
+ROW_DOUBT_CODE: Final = "ROW_IN_DOUBT"
+
 ERROR_INGESTION: Final = "INTAKE_INGESTION_FAILED"
 ERROR_WRITE: Final = "INTAKE_WRITE_FAILED"
 
+OPENING_SUMMARY: Final = (
+    "The statement prints no opening balance, so its first row could not be checked against it."
+)
 SUMMARY: Final[dict[str, str]] = {
     "BALANCE_BREAK": "The printed running balance does not add up on this statement.",
     "EXTRACTION_FAILED": "Part of a document could not be extracted and was not used.",
@@ -103,6 +115,18 @@ def finding_id(case_id: str, run_no: int, code: str, key: str) -> str:
     return "FND-" + digest[:40]
 
 
+def _summary(code: str, params: dict[str, FindingParamValue]) -> str:
+    if params.get("stage") == "OPENING":
+        return OPENING_SUMMARY
+    stated, computed = params.get("stated_paise"), params.get("computed_paise")
+    if params.get("break_kind") == "ROW" and isinstance(stated, int) and isinstance(computed, int):
+        return (
+            f"At the marked row the statement prints a balance of {format_inr(stated)}, but its own "
+            f"amounts give {format_inr(computed)}. A number was changed or misprinted."
+        )
+    return SUMMARY[code]
+
+
 def _finding(
     inp: AgentInput,
     code: str,
@@ -119,7 +143,7 @@ def _finding(
         basis=basis,
         agent=AGENT,
         run_no=inp.run_no,
-        summary=SUMMARY[code],
+        summary=_summary(code, params),
         params=params,
         ev_ids=tuple(dict.fromkeys(ev_ids))[:EV_IDS_CAP],
     )
@@ -152,7 +176,7 @@ def _issue_findings(
                     inp,
                     "EXTRACTION_FAILED",
                     key,
-                    Severity.HIGH,
+                    Severity.LOW if issue.params["stage"] == "OPENING" else Severity.HIGH,
                     FactBasis.MISSING,
                     {
                         "stage": issue.params["stage"],
@@ -199,6 +223,36 @@ def _signal_findings(inp: AgentInput, signals: Iterable[ScanSignal]) -> list[Fin
     return out
 
 
+def row_in_doubt(inp: AgentInput, findings: Iterable[Finding]) -> AgentMessage | None:
+    """What Cash flow is told about the rows that do not add up, or None when no finding names a row. Only bank
+    rows (kind T) are named. The id is fixed by the run, so a replay adds nothing."""
+    rows = tuple(
+        dict.fromkeys(
+            ev_id
+            for f in findings
+            if f.code == "BALANCE_BREAK" and f.params.get("break_kind") == "ROW"
+            for ev_id in f.ev_ids
+            if parse_ev_id(ev_id).kind == "T"
+        )
+    )
+    if not rows:
+        return None
+    named, them = ("One row does", "it") if len(rows) == 1 else (f"{len(rows)} rows do", "them")
+    digest = hashlib.sha256(f"{inp.run_id}|{ROW_DOUBT_CODE}".encode()).hexdigest()
+    return AgentMessage(
+        msg_id=f"MSG-{digest[:40]}",
+        run_id=inp.run_id,
+        frm=AGENT,
+        to=AgentName.CASH_FLOW,
+        kind=MessageKind.FINDING,
+        severity=Severity.HIGH,
+        code=ROW_DOUBT_CODE,
+        text=f"{named} not add up on the bank statement. A number was changed or misprinted. "
+        f"How much money came in without {them}?",
+        ev_ids=rows,
+    )
+
+
 def _elapsed_ms(ctx: AgentContext, started: datetime | None) -> int:
     if started is None:
         return 0
@@ -214,6 +268,8 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
     findings: list[Finding] = []
     missing: list[str] = []
     errors: list[AgentError] = []
+    messages: tuple[AgentMessage, ...] = ()
+    unsent: tuple[AgentError, ...] = ()  # does not fail the agent
     try:
         started = ctx.clock.now()
         report: IngestionReport | None = None
@@ -258,6 +314,7 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
             )
         for finding in findings:
             ctx.out.write_finding(finding)
+        messages, unsent = say(ctx, lambda: row_in_doubt(inp, findings))
     except Exception:
         errors.append(
             AgentError(code=ERROR_WRITE, message="intake could not finish", retryable=False)
@@ -274,7 +331,8 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         agent=AGENT,
         status=status,
         findings=() if errors else tuple(findings),
+        messages=messages,
         missing=tuple(missing),
-        errors=tuple(errors),
+        errors=(*errors, *unsent),
         duration_ms=_elapsed_ms(ctx, started),
     )

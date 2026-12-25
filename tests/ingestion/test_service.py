@@ -170,10 +170,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
     status = {p.doc_id: (p.parse_status, p.error_code) for p in report.documents}
     assert status == {
         "DOC-A-001": ("PARSED", None),
-        "DOC-B-GST": (
-            "FAILED",
-            "E-ING-004",
-        ),  # classified as GST-3B, but no GST parser is wired yet: said plainly, never invented
+        "DOC-B-GST": ("PARSED", None),
         "DOC-C-BAD": ("REJECTED", "E-UPL-002"),
     }
     assert [p.doc_id for p in report.documents] == sorted(status)  # deterministic order
@@ -183,7 +180,7 @@ def test_svc_04_a_failed_document_does_not_stop_the_others() -> None:
         for i in report.quality
         if i.code == "EXTRACTION_FAILED"
     }
-    assert codes == {("DOC-B-GST", "E-ING-004", "TEXT"), ("DOC-C-BAD", "E-UPL-002", "TEXT")}
+    assert codes == {("DOC-C-BAD", "E-UPL-002", "TEXT")}
 
 
 def test_svc_05_an_encrypted_statement_needs_a_password_and_nothing_is_guessed() -> None:
@@ -367,3 +364,22 @@ def test_svc_17_each_break_kind_cites_the_right_evidence() -> None:
         ("EXTRACTION_FAILED", "E-ING-009", "TABLE")
     }
     assert all(i.ev_ids == (pages[-1],) for i in issues)
+
+
+@pytest.mark.parametrize("fresh_first", [True, False], ids=["fresh-first", "changed-first"])
+def test_svc_30_a_fresh_statement_takes_the_place_of_one_with_a_changed_row(
+    fresh_first: bool,
+) -> None:
+    """Document ids come from the files, so the order must not decide which of the two is read."""
+    changed, fresh = statement_pdf(variant=Variant.TAMPERED, row=7), statement_pdf()
+    pair = [fresh, changed] if fresh_first else [changed, fresh]
+    rig = Rig([bank("DOC-A-001", pair[0]), bank("DOC-A-002", pair[1])])
+    report = rig.run()
+    assert not [i for i in report.quality if i.code == "BALANCE_BREAK"]
+    (stored,) = rig.store.statements.values()
+    assert stored.transactions[7].amount_paise == A.transactions[7].amount_paise
+    # the changed one is refused and named, never dropped quietly
+    assert {(p.parse_status, p.error_code) for p in report.documents} == {
+        ("PARSED", None),
+        ("FAILED", "E-ING-012"),
+    }

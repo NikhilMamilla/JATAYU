@@ -105,6 +105,12 @@ function Click-Button([string]$label) {
     Write-Log "  click '$label': $res"
     if ($res -ne "clicked") { throw "could not click '$label': $res" }
 }
+# The case page shows one tab at a time (UI guide v2 page 15): open a tab before reading its text.
+function Click-Tab([string]$label) {
+    $res = Invoke-Js "(() => { const t = [...document.querySelectorAll('[role=tab]')].find(x => x.textContent.trim().split(' ')[0] === '$label'); if (!t) return 'missing'; t.click(); return 'clicked'; })()"
+    Write-Log "  tab '$label': $res"
+    if ($res -ne "clicked") { throw "could not open tab '$label': $res" }
+}
 function Text-Has([string]$s) { return "document.body.innerText.includes('$s')" }
 function Open-Case([string]$caseId, [string]$ready) {
     Invoke-Js "(() => { const a = [...document.querySelectorAll('a')].find(x => x.textContent.trim() === '$caseId'); a.click(); return true; })()" | Out-Null
@@ -144,7 +150,7 @@ try {
         Save-Shot "RW-I-interrupted"
         Click-Button "Run the analysis again"
         Wait-Js "$(Text-Has 'Run 2 is queued for analysis.') && document.querySelector('#case-title').innerText.includes('Queued for analysis')" "I: run 2 queued by the server"
-        Assert-Js "$($findButton.Replace('LABEL', "'Run the analysis again'")).disabled" "I: the button is disabled while the run is queued"
+        Assert-Js "!$($findButton.Replace('LABEL', "'Run the analysis again'"))" "I: the button is gone while the run is queued (shown only when a run can start again)"
         Save-Shot "RW-I-run-again"
         Write-Log "RESULT: interrupted case passed (own style, no Approve, run 2 queued through the API)"
         return
@@ -153,6 +159,7 @@ try {
     foreach ($name in @("A", "C")) {
         Write-Log "${name}: three LOW same-party findings in the memo, no open objection, Approve works"
         Open-Case "CASE-RW-$name" "document.querySelector('#decision-title')"
+        Click-Tab "Memo"
         $n = Invoke-Js "[...document.querySelectorAll('ul.list li')].filter(li => li.innerText.includes('POSSIBLE_SAME_PARTY')).length"
         Write-Log "  memo sentences naming POSSIBLE_SAME_PARTY: $n"
         if ($n -ne 3) { throw "${name}: expected 3 POSSIBLE_SAME_PARTY sentences, got $n" }
@@ -171,7 +178,7 @@ try {
     Open-Case "CASE-RW-B" "document.querySelector('#decision-title')"
     Assert-Js $noApprove "B: no Approve for sanction button"
     Assert-Js "$(Text-Has 'POL-FRD-001')" "B: the failed hard rule POL-FRD-001 is named"
-    Write-Log ("  page says: " + (Invoke-Js "(document.body.innerText.match(/Blocked: [^\n]*/) || ['(no such line)'])[0]"))
+    Write-Log ("  banner says: " + (Invoke-Js "(document.querySelector('.banner-detail') || {textContent: '(no such line)'}).textContent"))
     Save-Shot "RW-B-blocked"
     $probe = @"
 (async () => {

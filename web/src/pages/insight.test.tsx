@@ -1,0 +1,74 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, expect, it, vi } from "vitest";
+
+import { findingSentence } from "../lib/words";
+import { ChainTrial } from "./AuditPage";
+import { ToolsTab, WhatIf } from "./case/ToolsTab";
+import { Compare } from "./ComparePage";
+import { Log, replayWait } from "./LogPage";
+
+afterEach(cleanup);
+const packet = (amount: number, grade: string) => ({ status: "AWAITING_APPROVAL", proposal: { amount_paise: amount, tenure_months: 36, risk_grade: grade, emi_paise: 100, rate_bp: 1100 }, policy_results: [], metrics: [], findings: [], objections: [], blocking: { blocked: false, open_objections: 0 } });
+const plan = { rate_bps: 1100, emi_paise: 6547744, cover_text: "1.44", cover_needed: "1.25", fits_cover: true, fits_cap: true, largest_paise: 254000000, blocked: true, cap_paise: 500000000, tenures_months: [], ev_ids: [] };
+
+it("shows the what-if figures and says that a blocked case stays blocked", async () => {
+  const getPlan = vi.fn(async () => plan);
+  render(<WhatIf caseId="C1" packet={packet(200000000, "A") as never} client={{ getPlan } as never} onEvidence={() => {}} />);
+  expect(await screen.findByText("1.44 times")).toBeTruthy();
+  expect(getPlan).toHaveBeenCalledWith("C1", 200000000, 36);
+  expect(screen.getByText(/stays blocked whatever the amount is/)).toBeTruthy();
+});
+
+it("shows the questions, the shared company and a letter that can be changed", async () => {
+  const brief = { asks: [{ question: "Who owns Kavya?", why: "Money came back.", ev_ids: [] }], papers: ["x"], letter: "Dear Talari,", links: [{ party: "KAVYA AGENCIES", other_case_id: "C2", other_name: "Ganga", also_circle_here: false, payments: 2, paise: 50000000, ev_ids: [] }], reuse: [] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.getByText("Who owns Kavya?")).toBeTruthy();
+  expect(screen.getByText(/2 payments/)).toBeTruthy();
+  await userEvent.type(screen.getByLabelText("The letter"), " hello");
+  expect((screen.getByLabelText("The letter") as HTMLTextAreaElement).value).toBe("Dear Talari, hello");
+});
+
+it("warns, naming the other case, when a bank statement was used before, and says that it blocks nothing", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", statement_ev_id: null }, { other_case_id: "C3", other_name: "Hari", how: "SAVED_AGAIN", statement_ev_id: null }] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.getByRole("alert").textContent).toMatch(/used in another case/);
+  expect(screen.getByRole("button", { name: "Ganga" })).toBeTruthy();
+  expect(screen.getByText(/very same file/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hari" })).toBeTruthy();
+  expect(screen.getByText(/blocks nothing/)).toBeTruthy();
+});
+
+it("shows no warning when no other case used the statement", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+it("marks only the rows that differ", async () => {
+  const client = { getCase: async (id: string) => ({ case_id: id, applicant_label: id, status: "AWAITING_APPROVAL" }), getReview: async (id: string) => packet(200000000, id === "A" ? "A" : "E") };
+  render(<MemoryRouter><Compare left="A" right="B" client={client as never} /></MemoryRouter>);
+  expect((await screen.findByRole("row", { name: "Risk grade A E" })).className).toBe("compare-differs");
+  expect(screen.getByRole("row", { name: /^EMI/ }).className).toBe("");
+});
+
+it("tells where the audit check stopped, and that the last line is the weak one", async () => {
+  render(<ChainTrial client={{ tryAudit: async () => ({ events: 9, changed_seq: 9, action: "CASE_CREATED", before: null, after: "x", found_at: 9, found_at_with_new_code: null }) }} />);
+  await userEvent.click(screen.getByRole("button", { name: "Change it in a copy" }));
+  expect(await screen.findByText("The check found it at line #9.")).toBeTruthy();
+  expect(screen.getByText(/because it is the last line/)).toBeTruthy();
+});
+
+it("plays a finished log again from the first line", async () => {
+  const lines = [0, 10, 20].map((after_ms) => ({ after_ms, agent: "intake", kind: "GRADE", count: 1, text: "", to: null }));
+  render(<MemoryRouter><Log caseId="C1" client={{ getActivity: async () => ({ run_no: 1, status: "AWAITING_APPROVAL", total_ms: 20, lines }) } as never} /></MemoryRouter>);
+  await userEvent.click(await screen.findByRole("button", { name: "Watch it again" }));
+  expect(screen.getAllByRole("listitem").length).toBeLessThan(3);
+  expect(replayWait(lines as never, 1)).toBeLessThanOrEqual(1200);
+});
+
+it("says a gap between bank and GST in percent and months", () => {
+  expect(findingSentence("GST against bank for FY2025-26-Q1: 1863 bp apart, tolerance 1000 bp (BANK_ABOVE_GST).")).toBe("GST against bank for April to June 2025: 18.63% apart, and only 10% is allowed. The bank shows more than the GST return.");
+  expect(findingSentence("Money came back.")).toBe("Money came back.");
+});

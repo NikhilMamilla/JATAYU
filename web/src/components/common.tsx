@@ -4,30 +4,22 @@ import { useEffect, useState } from "react";
 import type { CaseStatus } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ApiError, friendlyMessage } from "../errors";
-
-export function SyntheticBanner() {
-  return (
-    <div className="banner" role="note">
-      SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes every decision.
-    </div>
-  );
-}
+import { Icon, type IconName, Message } from "../ui";
 
 export const SEEDED_DOCUMENTS_NOTE =
-  "Demo path: the documents behind these cases are seeded synthetic test data, not uploaded files. What the " +
-  "analysis reads from uploaded files is stated on the upload screen.";
+  "The demo businesses and their documents are made up by us. Every case is read from its PDF files, and a person makes every decision.";
 
-/** Decision 63 (21 Dec): the demo runs on seeded documents and every screen that shows a case says so. Remove it only
- * when the worker reads documents that were uploaded through the screen. */
+/** Decision 63 (21 Dec), changed by decision 95: the demo cases go through the real upload now, so nothing is loaded as
+ * data. The note still says that the businesses are made up. */
 export function SeededDocumentsNote() {
   return (
-    <div className="stub" role="note">
+    <div className="slimnote" role="note">
       {SEEDED_DOCUMENTS_NOTE}
     </div>
   );
 }
 
-const STATUS_LABELS: Record<CaseStatus, string> = {
+export const STATUS_LABELS: Record<CaseStatus, string> = {
   DRAFT: "Draft",
   UPLOADED: "Documents uploaded",
   QUEUED: "Queued for analysis",
@@ -35,15 +27,35 @@ const STATUS_LABELS: Record<CaseStatus, string> = {
   INTERRUPTED: "Interrupted",
   NEEDS_DOCS: "Needs documents",
   AGENT_FAILED: "Analysis failed",
-  AWAITING_APPROVAL: "Awaiting approval",
+  AWAITING_APPROVAL: "Waiting for an officer",
   SENT_BACK: "Sent back",
   APPROVED: "Approved for sanction (draft)",
   REJECTED: "Rejected",
 };
 
-/** Status shown as words; the colour is extra, never the only signal. */
+/** Icons from UI guide v2 page 11. The tone comes from the .chip-<status> rule in styles.css. */
+const STATUS_ICONS: Record<CaseStatus, IconName> = {
+  DRAFT: "circle",
+  UPLOADED: "file-text",
+  QUEUED: "clock",
+  RUNNING: "loader-circle",
+  INTERRUPTED: "triangle-alert",
+  NEEDS_DOCS: "triangle-alert",
+  AGENT_FAILED: "x",
+  AWAITING_APPROVAL: "circle",
+  SENT_BACK: "undo-2",
+  APPROVED: "check",
+  REJECTED: "x",
+};
+
+/** Status shown as words; the icon and colour are extra, never the only signal. */
 export function StatusChip({ status }: { status: CaseStatus }) {
-  return <span className={`chip chip-${status.toLowerCase()}`}>{STATUS_LABELS[status]}</span>;
+  return (
+    <span className={`chip chip-${status.toLowerCase()}`}>
+      <Icon name={STATUS_ICONS[status]} size={14} />
+      {STATUS_LABELS[status]}
+    </span>
+  );
 }
 
 export function ErrorNotice({ error }: { error: ApiError }) {
@@ -56,6 +68,13 @@ export function ErrorNotice({ error }: { error: ApiError }) {
       </p>
     </div>
   );
+}
+
+export const NO_CASE = "This case does not exist, or it was deleted.";
+
+/** A case that could not be read: an unknown or deleted one is said in plain words, anything else keeps its code. */
+export function CaseError({ error }: { error: ApiError }) {
+  return error.code === "E-API-005" ? <Message tone="note">{NO_CASE}</Message> : <ErrorNotice error={error} />;
 }
 
 /** Footer line proving the UI reaches the API through the dev proxy. */
@@ -73,10 +92,14 @@ export function HealthFooter() {
     };
   }, [client]);
   const text =
-    state === "checking" ? "checking…" : state === "ok" ? "reachable" : `unreachable (${state})`;
+    state === "checking"
+      ? "Connecting to the server…"
+      : state === "ok"
+        ? "Connected to the server"
+        : `The server does not answer (${state})`;
   return (
     <footer className="footer" aria-live="polite">
-      API: {text}
+      {text}
     </footer>
   );
 }

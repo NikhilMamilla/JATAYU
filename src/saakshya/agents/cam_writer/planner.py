@@ -19,6 +19,7 @@ from saakshya.agents.cam_writer import claims as c
 from saakshya.agents.cam_writer import lexicon
 from saakshya.agents.cam_writer.contract_adapter import build_sentence
 from saakshya.agents.cam_writer.verifier import ReasonCode, RenderError, check_sentence, render
+from saakshya.agents.cam_writer.words import values_in_words
 from saakshya.contracts.cam import CamSentence, Claim
 from saakshya.contracts.enums import FactBasis
 from saakshya.contracts.ids import CaseId
@@ -35,32 +36,43 @@ SECTION_ORDER: Final = (
 )
 
 TEMPLATES: Final[Mapping[str, str]] = {
-    "CLAIM_REQUESTED_AMOUNT": "The applicant requested {{AMOUNT}} over {{TENURE}} months.",
+    "CLAIM_REQUESTED_AMOUNT": "The business asked for {{AMOUNT}} over {{TENURE}} months.",
     "CLAIM_ABB": "The average bank balance is {{ABB}}.",
-    "CLAIM_INFLOW_TREND": "Average monthly turnover is {{AVG_TURNOVER}}.",
-    "CLAIM_CASH_SHARE": "The cash share of deposits is {{CASH_SHARE}}.",
-    "CLAIM_BOUNCES": "Returned instruments in the review window: {{BOUNCES}}.",
-    "CLAIM_DSCR": "The debt service coverage ratio is {{DSCR}}.",
-    "CLAIM_GST_BANK_RECON": "Bank inflow relative to GST turnover is {{RATIO}}.",
+    "CLAIM_INFLOW_TREND": "On average, {{AVG_TURNOVER}} comes in each month.",
+    "CLAIM_CASH_SHARE": "The share of deposits made in cash is {{CASH_SHARE}}.",
+    "CLAIM_BOUNCES": "Returned cheques and mandates in the review period: {{BOUNCES}}.",
+    "CLAIM_DSCR": "Before this loan, the cash covers the debt {{DSCR}} times.",
+    "CLAIM_GST_BANK_RECON": "Money received in the bank is {{RATIO}} times the sales in the GST return.",
     "CLAIM_FRAUD_FLAG": (
-        "The check {{CODE}} raised a flag covering {{TXN_COUNT}} transactions, "
-        "listed in the evidence."
+        "The fraud checks found {{CODE}}. It rests on {{TXN_COUNT}} rows, which can be opened here."
     ),
     "CLAIM_NO_FRAUD_SIGNALS": "No fraud signals were raised by the checks that ran.",
     "CLAIM_RISK_GRADE": "The risk grade is {{GRADE}}.",
     "CLAIM_POLICY_PASS_SUMMARY": "{{PASS_COUNT}} of {{TOTAL}} policy rules passed.",
-    "CLAIM_POLICY_FAIL": "Rule {{RULE}} failed: observed {{OBSERVED}} against {{LIMIT}}.",
+    "CLAIM_POLICY_FAIL": 'The rule "{{RULE}}" did not pass: found {{OBSERVED}}, needed {{LIMIT}}.',
     "CLAIM_PROPOSAL": (
         "We recommend that the officer consider {{AMOUNT}} over {{TENURE}} months "
         "with an installment of {{EMI}}."
     ),
-    "CLAIM_BINDING_CONSTRAINT": "The amount is limited by {{CONSTRAINT}}.",
-    "CLAIM_OBJECTION_OPEN": "Open objection {{CODE}} awaits the officer.",
-    "CLAIM_OBJECTION_ANSWERED": "Objection {{CODE}} was answered in writing by the officer.",
-    "CLAIM_MISSING_EVIDENCE": "Evidence for {{WHAT}} was not available.",
+    "CLAIM_BINDING_CONSTRAINT": "What limits the loan: {{CONSTRAINT}}.",
+    "CLAIM_OBJECTION_OPEN": "Still open for the officer: {{CODE}}.",
+    "CLAIM_OBJECTION_ANSWERED": "Answered in writing by the officer: {{CODE}}.",
+    "CLAIM_MISSING_EVIDENCE": "Not available: {{WHAT}}.",
 }
 """cam_design.md section 3, verbatim. No numerals or number words in the prose; every figure is a
 placeholder."""
+
+BLOCKED_PROPOSAL: Final = (
+    "{{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}} would fit the cash, but a hard rule "
+    "did not pass, so this loan is blocked. It is not a recommendation."
+)
+"""Instead of the CLAIM_PROPOSAL template while a HARD objection is open: a memo never recommends a loan that nobody
+can approve (decision 94)."""
+BLOCKED_BY_OBJECTION: Final = (
+    "{{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}} would fit the cash, but an objection that "
+    "nobody can answer away is open, so this loan is blocked. It is not a recommendation."
+)
+"""The same when every hard rule passed and the block is an objection of its own, such as a changed bank statement."""
 
 
 @dataclass(frozen=True)
@@ -94,9 +106,12 @@ def plan_sentences(
     claims: Sequence[Claim],
     resolves: Callable[[str], bool],
     templates: Mapping[str, str] = TEMPLATES,
+    blocked: str | None = None,
 ) -> Planned:
     """Turn claims into verified sentences. `templates` is a parameter only so a test can hand in
-    a tampered template and see it deleted."""
+    a tampered template and see it deleted. `blocked`: the text for the proposal when a HARD objection is open in this run."""
+    if blocked and "CLAIM_PROPOSAL" in templates:
+        templates = {**templates, "CLAIM_PROPOSAL": blocked}
     by_id = {claim.claim_id: set(claim.ev_ids) for claim in claims}
     claim_ev = {k: frozenset(v) for k, v in by_id.items()}
     kept: list[CamSentence] = []
@@ -107,7 +122,7 @@ def plan_sentences(
         if template is None:
             deleted.append(DeletedSentence(claim.claim_id, claim.claim_code, ("NO_TEMPLATE",)))
             continue
-        values = {name: spec.value_text for name, spec in claim.placeholders.items()}
+        values = values_in_words(claim)
         result = check_sentence(
             template,
             values,

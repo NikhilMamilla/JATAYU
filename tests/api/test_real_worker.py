@@ -52,6 +52,14 @@ SCENARIOS = [
     pytest.param(build_scenario_b, "B", id="B"),
     pytest.param(build_scenario_c, "C", id="C"),
 ]
+# The demo seed's business names (spikes/rishith/seed_real_worker_cases.py). T-API-127 and T-API-128 also run with
+# them, to show the name on the case changes no result.
+DEMO_NAMES = {
+    "A": "Meruva Textiles",
+    "B": "Talari Traders",
+    "C": "Sonvara Foods",
+    "N": "Palmora Agro",
+}
 
 
 @pytest.fixture
@@ -59,17 +67,27 @@ def h(tmp_path: Path) -> StoreHarness:
     return StoreHarness(tmp_path / "saakshya.db")
 
 
-def _queue_through_the_api(h: StoreHarness, builder: Builder, name: str) -> str:
+def _queue_through_the_api(
+    h: StoreHarness, builder: Builder, name: str, applicant_name: str | None = None
+) -> str:
     bundle, _label = builder(1)
     # TEST INPUT: documents loaded without the upload router (Week 3). The API's id pattern needs a plain id.
-    case_id = seed_case_from_bundle(h.conn, cast(Any, h.clock), bundle, case_id=f"CASE-RW-{name}")
+    case_id = seed_case_from_bundle(
+        h.conn,
+        cast(Any, h.clock),
+        bundle,
+        case_id=f"CASE-RW-{name}",
+        applicant_name=applicant_name,
+    )
     started = h.start_run(case_id)  # HTTP
     assert (started["status"], started["run_no"]) == ("QUEUED", 1)
     return case_id
 
 
-def _complete_with_the_real_worker(h: StoreHarness, builder: Builder, name: str) -> str:
-    case_id = _queue_through_the_api(h, builder, name)
+def _complete_with_the_real_worker(
+    h: StoreHarness, builder: Builder, name: str, applicant_name: str | None = None
+) -> str:
+    case_id = _queue_through_the_api(h, builder, name, applicant_name)
     startup = main.prepare()  # the worker's start-up gate: active policy bundle, pinned scorecard
     ran = main.serve(h.conn, h.clock, startup, until_idle=True, worker_id="worker-rs05")
     assert ran == 1
@@ -169,11 +187,14 @@ def _refusals(h: StoreHarness, case_id: str) -> list[str | None]:
     ]
 
 
+@pytest.mark.parametrize("named", [False, True], ids=["default-name", "demo-name"])
 @pytest.mark.parametrize(("builder", "name"), SCENARIOS)
 def test_t_api_127_an_approve_with_the_packets_hashes_is_accepted_on_a_and_c_and_refused_on_b(
-    h: StoreHarness, builder: Builder, name: str
+    h: StoreHarness, builder: Builder, name: str, named: bool
 ) -> None:
-    case_id = _complete_with_the_real_worker(h, builder, name)
+    case_id = _complete_with_the_real_worker(h, builder, name, DEMO_NAMES[name] if named else None)
+    if named:
+        assert cases.get_case(h.conn, case_id).applicant_name == DEMO_NAMES[name]  # type: ignore[union-attr]
     proposal = proposals.latest_proposal(h.conn, case_id, 1)
     assert proposal is not None and proposal.sanctionable  # the real Structuring's (step 8)
     assert any(m.code == "DSCR_PROFORMA" for m in metrics_repo.list_metrics(h.conn, case_id, 1))
@@ -209,12 +230,19 @@ def test_t_api_127_an_approve_with_the_packets_hashes_is_accepted_on_a_and_c_and
     assert verify.status_code == 200 and verify.json()["ok"] is True
 
 
+@pytest.mark.parametrize("named", [False, True], ids=["default-name", "demo-name"])
 def test_t_api_128_a_case_with_no_applicant_bank_statement_stops_at_needs_docs_and_is_never_offered(
-    h: StoreHarness,
+    h: StoreHarness, named: bool
 ) -> None:
     bundle, _label = build_scenario_a(1)
     bundle.bank_statements = []  # TEST INPUT: no applicant bank statement was uploaded
-    case_id = seed_case_from_bundle(h.conn, cast(Any, h.clock), bundle, case_id="CASE-RW-NODOCS")
+    case_id = seed_case_from_bundle(
+        h.conn,
+        cast(Any, h.clock),
+        bundle,
+        case_id="CASE-RW-NODOCS",
+        applicant_name=DEMO_NAMES["N"] if named else None,
+    )
     h.start_run(case_id)  # HTTP
     ran = main.serve(h.conn, h.clock, main.prepare(), until_idle=True, worker_id="worker-rs05")
     assert ran == 1

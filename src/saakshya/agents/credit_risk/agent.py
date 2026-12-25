@@ -198,7 +198,14 @@ def _assess(
     bureau: BureauReport | None = _single(
         r for r in bureau_reports if r.report_kind == "COMMERCIAL"
     )
-    kyc = kyc_match(applicant_kyc=table.applicant_kyc, application=application, bureau=bureau)
+    kyc = kyc_match(
+        applicant_kyc=table.applicant_kyc,
+        application=application,
+        bureau=bureau,
+        gst_returns=case.gst_returns(),
+        accounts=case.financial_statements(),
+        statements=case.bank_statements(),
+    )
     udyam = udyam_valid(records=case.udyam_records(), applicant_kyc=table.applicant_kyc)
 
     issues: list[Issue] = [*kyc.issues, *udyam.issues]

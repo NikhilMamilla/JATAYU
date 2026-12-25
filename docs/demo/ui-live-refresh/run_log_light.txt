@@ -1,0 +1,99 @@
+﻿
+On-screen live demo run (light theme), 2026-12-23 07:52 UTC, 1366 x 768, stack from spikes/rishith/demo_live.ps1; every step through the screen, no API call by the script; synthetic data
+  ok   /login (6 ms)
+== 1 sign in as officer1
+  ok   /login (2 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (518 ms)
+  ok   light theme on
+  shot light-01-cases.png (theme light, height 768)
+== 2 New case on screen
+  click link 'New case': clicked
+  ok   New case form (7 ms)
+  shot light-02-new-case.png (theme light, height 768)
+  click 'Create and upload documents': clicked
+  ok   upload screen for the new case (164 ms)
+  new case: CASE-C860323C35
+  shot light-03-bank-details.png (theme light, height 824)
+  ok   1-bank-statement.pdf chosen (2 ms)
+  click 'Upload': clicked
+  ok   1-bank-statement.pdf answered (1492 ms)
+  1-bank-statement.pdf: Uploaded: Bank statement · 1 page · document DOC-BE38EB9A84F2
+  ok   1-bank-statement.pdf stored
+  click 'Upload another document': clicked
+  ok   2-kyc.pdf chosen (2 ms)
+  click 'Upload': clicked
+  ok   2-kyc.pdf answered (1151 ms)
+  2-kyc.pdf: Uploaded: KYC record · 1 page · document DOC-2BD0CFE5DBF8
+  ok   2-kyc.pdf stored
+  click 'Upload another document': clicked
+  ok   3-udyam.pdf chosen (1 ms)
+  click 'Upload': clicked
+  ok   3-udyam.pdf answered (1154 ms)
+  3-udyam.pdf: Uploaded: Udyam certificate · 1 page · document DOC-8A18E39AAC43
+  ok   3-udyam.pdf stored
+  click 'Upload another document': clicked
+  ok   4-bureau-report.pdf chosen (1 ms)
+  click 'Upload': clicked
+  ok   4-bureau-report.pdf answered (1329 ms)
+  4-bureau-report.pdf: Uploaded: Credit bureau report · 1 page · document DOC-2D74C7AD656B
+  ok   4-bureau-report.pdf stored
+  click 'Upload another document': clicked
+  ok   5-financial-statements.pdf chosen (1 ms)
+  click 'Upload': clicked
+  ok   5-financial-statements.pdf answered (1818 ms)
+  5-financial-statements.pdf: Uploaded: Financial statements · 1 page · document DOC-8E38364B27C8
+  ok   5-financial-statements.pdf stored
+  click 'Upload another document': clicked
+  ok   6-loan-application.pdf chosen (12 ms)
+  click 'Upload': clicked
+  ok   6-loan-application.pdf answered (1320 ms)
+  6-loan-application.pdf: Uploaded: Loan application · 1 page · document DOC-6D1B7B0A821C
+  ok   6-loan-application.pdf stored
+  shot light-04-six-uploaded.png (theme light, height 944)
+  click 'Start analysis': clicked
+  ok   case page after Start analysis (165 ms)
+     0.2 s  Queued for analysis; note: The analysis has not finished yet. This page updates itself every 3 seconds.
+  shot light-05-queued.png (theme light, height 768)
+     3.2 s  Analysing (seen on screen)
+  shot light-06-analysing.png (theme light, height 768)
+    24.4 s  Awaiting approval (seen on screen)
+  ON SCREEN: 24.4 s from Start analysis to 'Awaiting approval' without a reload by hand
+  ok   the page was not rebuilt (same title element)
+  ok   no 'Loading case' while refreshing
+  ok   refresh note gone once analysed
+  banner: DECISION Blocked A hard rule failed or could not be checked. You can reject or send back. 5 hard and 6 other objections are open RISK GRADE Not graded ASKED FOR ₹20,00,000.00 PROPOSED — EMI — COVER AFTER LOAN —
+  grade cell: Not graded (15px)
+  widths: answer 529 px, facts 709 px
+  ok   no INCONCLUSIVE and no Rs 0.00 in the banner
+  shot light-07-new-case-analysed.png (theme light, height 1011)
+== 3 fraud case CASE-RW-B and evidence
+  ok   /cases/CASE-RW-B (6 ms)
+  banner: DECISION Blocked A hard rule failed or could not be checked. You can reject or send back. 1 hard and 12 other objections are open RISK GRADE E ASKED FOR ₹20,00,000.00 36 months EMI ₹76,380.91 COVER AFTER LOAN 1.31× 1.25 or more
+  widths: answer 525 px
+  ok   RW-B: no Approve button
+  shot light-08-RW-B.png (theme light, height 1056)
+  ok   evidence panel open (2 ms)
+  evidence: 1 source Close ev:10C9FD:F:p001:r002 Document CASE-RW-B-SYN-CASE-B_circular-0001-DOC-LOANAPP Where Page 1 · Field line 2 Kind Field Read by PDF text layer Confidence Not recorded Recorded in run 1 Tex
+  shot light-09-RW-B-evidence.png (theme light, height 2183)
+== 4 clean case CASE-RW-A: approve
+  ok   /cases/CASE-RW-A (15 ms)
+  Approve: 702-742 px
+  shot light-10-CASE-RW-A-before.png (theme light, height 1063)
+  click 'Approve for sanction': clicked
+  ok   CASE-RW-A: Sanction (draft) (158 ms)
+  shot light-11-CASE-RW-A-approved.png (theme light, height 1164)
+== 5 admin1: chain check
+  click 'Sign out': clicked
+  ok   signed out (157 ms)
+  ok   /login (2 ms)
+  click 'Sign in': clicked
+  ok   admin1 signed in (509 ms)
+  click link 'Audit trail': clicked
+  ok   audit trail (5 ms)
+  click 'Verify the hash chain': clicked
+  ok   chain check result (176 ms)
+  result: Chain intact: 33 events checked, each hash links to the one before it.
+  ok   the chain verifies
+  shot light-12-admin-chain.png (theme light, height 1982)
+RESULT: on-screen run passed (light)

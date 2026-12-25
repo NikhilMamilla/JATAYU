@@ -169,6 +169,7 @@ def render_gst_return(
     totals = {role: inr(paise) for role, paise in _totals(gst).items()}
     header = {
         "gstin": masked_gstin(gst),
+        **({"legal_name": gst.legal_name} if gst.legal_name else {}),
         "period_start": gst.period.start.strftime(DATE_FORMAT),
         "period_end": gst.period.end.strftime(DATE_FORMAT),
         "frequency": gst.filing_frequency,
@@ -193,6 +194,7 @@ def render_gst_return(
 def _header_lines(header: dict[str, str]) -> list[str]:
     lines = [
         f"GSTIN : {header['gstin']}",
+        *([f"Legal Name : {header['legal_name']}"] if "legal_name" in header else []),
         f"Return Period : {header['period_start']} to {header['period_end']}",
         f"Filing Frequency : {header['frequency']}",
     ]

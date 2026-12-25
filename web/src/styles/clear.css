@@ -1,0 +1,87 @@
+/* Shared parts: the way back, the documents of a case, the page viewer, "Why?" notes and the question before an action
+   that cannot be taken back. Colour token names only, never a hex value. */
+.back { margin: 0 0 var(--space-1); }
+.back a { color: var(--muted); text-decoration: none; }
+.back a:hover { color: var(--text); text-decoration: underline; }
+.main:has(.back) { padding-top: var(--space-2); }
+
+.why > summary { display: inline-block; cursor: pointer; font: 600 14px/20px var(--font-sans); color: var(--atext); list-style-position: inside; }
+.why > summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.why > p { margin: var(--space-1) 0 0; max-width: 80ch; font-size: 14px; line-height: 21px; }
+
+/* Documents: mandatory on the left, optional on the right. A missing mandatory one is red and says so in words. */
+.doc-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); align-items: start; }
+.doc-group h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0; padding-bottom: 3px; border-bottom: 1px solid var(--text); font: 600 15px/22px var(--font-sans); }
+.doc-count { font: 500 13px/20px var(--font-mono); color: var(--pass); }
+.doc-count-missing { color: var(--stop); }
+.docs { list-style: none; margin: 0; padding: 0; }
+.doc { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: 28px; margin: 0; padding: 2px 0; border-bottom: 1px solid var(--rule); }
+.doc-name { font-weight: 500; }
+.doc-holder { font-weight: 400; color: var(--muted); }
+.doc-problem { display: block; font-size: 13px; line-height: 19px; font-weight: 400; color: var(--stop); }
+.doc-state, .doc-here { display: inline-flex; align-items: center; gap: 6px; font: 500 13px/20px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.doc-here { color: var(--pass); }
+.doc-missing { padding-left: 10px; padding-right: 10px; background: var(--stopbg); color: var(--stop); }
+.doc-missing .doc-state { color: var(--stop); }
+.doc-absent .doc-name { color: var(--muted); font-weight: 400; }
+.doc-view { min-height: 26px; padding: 0 10px; font: 500 13px/20px var(--font-sans); gap: 6px; }
+.doc-list .why { margin-top: 12px; }
+
+/* The page of a document, over everything else. */
+.viewer { position: fixed; inset: 0; z-index: 30; display: flex; justify-content: center; padding: var(--space-3); background: color-mix(in srgb, var(--btn) 55%, transparent); }
+[data-theme="dark"] .viewer { background: color-mix(in srgb, var(--page) 80%, transparent); }
+.viewer-box { display: flex; flex-direction: column; width: min(940px, 100%); min-height: 0; max-height: 100%; border: 1px solid var(--text); background: var(--card); }
+.viewer-head { display: flex; align-items: center; gap: var(--space-3); padding: 12px var(--space-3); border-bottom: 1px solid var(--rule); }
+.viewer-head > div { flex: 1; min-width: 0; }
+.viewer-head h2 { margin: 0; }
+.viewer-head p { margin: 0; font-size: 14px; }
+.viewer-page { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: var(--space-3); background: var(--sunk); }
+.viewer-page img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+.evidence-view { margin: 0 0 var(--space-3); }
+
+/* The question before Approve and Delete. */
+.confirm { width: 100%; box-sizing: border-box; padding: var(--space-3); border: 2px solid var(--accent); background: var(--page); color: var(--text); }
+.confirm p { margin: 0 0 var(--space-2); }
+.confirm-title { font: 700 18px/23px var(--font-display); }
+.confirm-text { font-size: 14px; line-height: 21px; }
+.case-actions > div.confirm { display: block; flex-basis: 100%; padding: var(--space-3); }
+.delete-link { margin-left: auto; font-size: 14px; color: var(--muted); }
+.delete-link:hover:not(:disabled) { color: var(--stop); }
+
+/* The next thing to do on a case the agents have not finished. */
+.next-step { margin-bottom: var(--space-4); }
+.next-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
+.next-head h2 { margin: 0 0 var(--space-1); }
+.next-head p { margin: 0; }
+.next-head .btn { flex: none; text-decoration: none; }
+
+.rule-notes { margin: 0; font-size: 14px; line-height: 21px; color: var(--muted); }
+.tabpanel .rule-notes { margin: 0 0 var(--space-3); }
+.rule-notes strong { font-weight: 600; color: var(--text); }
+.decided-reason { margin: 0 0 var(--space-3); padding: 10px var(--space-3); border-left: 3px solid var(--accent); background: var(--page); font: 400 16px/24px var(--font-serif); overflow-wrap: anywhere; }
+
+/* Case list: the reason under the answer. Upload: the two groups and what is still missing. */
+.case-table th:nth-child(4), .case-table td:nth-child(4) { padding-left: var(--space-5); }
+.case-why { margin: 3px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
+.checklist .checklist-group { justify-content: space-between; padding: 7px var(--space-3); background: var(--sunk); font-size: 13px; line-height: 20px; }
+.checklist .checklist-group span { font: 500 13px/20px var(--font-mono); }
+.upload-side .checklist li:not(.checklist-group) { padding: 7px var(--space-3); }
+.start-analysis .upload-missing { color: var(--warn); }
+.upload-note { max-width: 100ch; margin-top: var(--space-3); font-size: 13px; line-height: 19px; }
+
+/* Audit trail: a long id wraps inside its cell, so nothing runs off the screen. */
+.audit-table { overflow-x: auto; }
+.audit-table td { overflow-wrap: anywhere; vertical-align: top; }
+.audit-table .audit-when, .audit-table .audit-who, .audit-table .num { white-space: nowrap; overflow-wrap: normal; }
+.audit-table .audit-what { min-width: 16rem; }
+
+.engine-docs td:nth-child(2) { white-space: nowrap; }
+
+@media (max-width: 900px) {
+  .doc-groups { grid-template-columns: 1fr; }
+  .next-head { flex-direction: column; align-items: flex-start; }
+}
+
+/* Case page: the story button and Delete share one line, so the answer starts higher. */
+.case-actions .steps-link { margin: 0; }
+.engine-panel > .engine-lead { margin-bottom: var(--space-3); }

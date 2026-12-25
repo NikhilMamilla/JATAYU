@@ -1,0 +1,34 @@
+
+Readable sources on screen (light theme), 2026-12-25 15:19 UTC, 1366 x 768, stack from demo_live on feat/rishith-readable-sources; synthetic data
+  ok   /login (445 ms)
+  ok   /login (353 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (961 ms)
+  ok   light theme on
+  Talari case: CASE-E318C993CA
+  ok   /cases/CASE-E318C993CA (663 ms)
+  ok   money circle on Summary (33 ms)
+  opened chip: 6 transactions
+  ok   readable rows in the panel (192 ms)
+  rows in order:
+    10 April 2025, KAVYA AGENCIES, ₹2,50,000 out  |  ev:8C5076:T:p001:r003
+    10 April 2025, TALARI TRADERS, ₹2,50,000 in  |  ev:E4EA7D:T:p001:r003
+    30 April 2025, NORTHLINE MILLS, ₹2,50,000 out  |  ev:E4EA7D:T:p001:r004
+    30 April 2025, KAVYA AGENCIES, ₹2,50,000 in  |  ev:3F61DF:T:p001:r003
+    20 May 2025, TALARI TRADERS, ₹2,50,000 out  |  ev:3F61DF:T:p001:r006
+    20 May 2025, NORTHLINE MILLS, ₹2,50,000 in  |  ev:8C5076:T:p001:r006
+  ok   every row is in words
+  ok   id line 12px
+  id colour rgb(98, 93, 84), words colour rgb(21, 21, 21)
+  ok   chosen row's id at the bottom
+  ok   no sideways scroll in the panel
+  shot light-01-talari-sources.png (theme light, height 1093)
+== keyboard
+  ok   Tab moves to the second row
+  ok   Enter picks the second row (8 ms)
+  chosen now says: 10 April 2025, TALARI TRADERS, ₹2,50,000 in
+  shot light-02-second-row-by-keyboard.png (theme light, height 1093)
+  ok   Escape closes the panel (6 ms)
+  ok   focus back on the chip
+  evidence requests made: list,list
+RESULT PASS

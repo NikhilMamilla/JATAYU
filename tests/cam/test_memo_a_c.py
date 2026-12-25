@@ -31,7 +31,8 @@ def conn() -> Iterator[sqlite3.Connection]:
 
 
 SAME_PARTY = (
-    "The check POSSIBLE_SAME_PARTY raised a flag covering 2 transactions, listed in the evidence."
+    "The fraud checks found payer names that may be the same party. "
+    "It rests on 2 rows, which can be opened here."
 )
 
 

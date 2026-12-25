@@ -26,6 +26,7 @@ from typing import Final
 
 from pydantic import ValidationError
 
+from saakshya.api.activity_view import ActivityView, activity_view
 from saakshya.api.auth import PasswordHasher
 from saakshya.api.deps import (
     DECISION_STATUS,
@@ -35,8 +36,26 @@ from saakshya.api.deps import (
     Clock,
     UserRecord,
 )
+from saakshya.api.document_files import DocumentFiles
+from saakshya.api.engine_view import engine_view
 from saakshya.api.errors import ApiError
+from saakshya.api.evidence_detail import describe as describe_evidence
+from saakshya.api.insight_view import (
+    BriefView,
+    ChainTrialView,
+    HelperLineView,
+    HelperView,
+    brief_view,
+    case_row,
+    trial_view,
+)
+from saakshya.api.links_view import links_view
+from saakshya.api.money_circle import money_circle_view
+from saakshya.api.reuse_view import reuse_view
 from saakshya.api.schemas import (
+    AnswerLineView,
+    AnswerRowView,
+    AnswerView,
     AuditAction,
     AuditEventView,
     AuditVerifyResponse,
@@ -44,6 +63,7 @@ from saakshya.api.schemas import (
     BlockingSummary,
     CamSentenceView,
     CamView,
+    CaseDecisionView,
     CaseDetail,
     CaseStatus,
     CaseSummary,
@@ -64,7 +84,14 @@ from saakshya.api.schemas import (
     RunStarted,
     Severity,
     StatusChange,
+    WorkflowView,
 )
+from saakshya.api.workflow_view import workflow_view
+from saakshya.assistant.answer import Answer, ask
+from saakshya.assistant.brief import build_brief
+from saakshya.assistant.cards import build
+from saakshya.assistant.desk import ask_desk
+from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -76,9 +103,21 @@ from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
-from saakshya.store.repos import audit_log, cam_versions, proposals, users
+from saakshya.store.chain_trial import try_to_change
+from saakshya.store.repos import (
+    audit_log,
+    bank_statements,
+    cam_versions,
+    parsed_docs,
+    proposals,
+    users,
+)
+from saakshya.store.repos import decisions as decisions_repo
+from saakshya.store.repos import documents as documents_repo
 from saakshya.store.repos import evidence as evidence_repo
 
+_DESK_CASES: Final = 200
+"""Cases the helper on every page looks at: the newest ones."""
 _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
 _AUDIT_SCAN_MAX: Final = 10_000
@@ -95,6 +134,7 @@ class LifecycleServices:
         *,
         max_job_attempts: int = 5,
         synthetic_cases: bool = True,
+        files: DocumentFiles | None = None,
     ) -> None:
         """Opens (and migrates) the database. `synthetic_cases`: cases created through the API are marked
         synthetic; this PoC handles synthetic data only."""
@@ -102,6 +142,8 @@ class LifecycleServices:
         self._clock = clock
         self._max_job_attempts = max_job_attempts
         self._synthetic_cases = synthetic_cases
+        self._files = files
+        self._writer = writer_from_env()
         self._local = threading.local()
         self._local.conn = db.connect_and_migrate(database_path)
 
@@ -188,8 +230,11 @@ class LifecycleServices:
         return None if record is None else self._detail(conn, record)
 
     def get_review_packet(self, case_id: str) -> ReviewPacket | None:
-        packet = lifecycle.get_review_packet(self._conn(), case_id)
-        return None if packet is None else _packet_view(packet)
+        conn = self._conn()
+        packet = lifecycle.get_review_packet(conn, case_id)
+        if packet is None:
+            return None
+        return _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
 
     def review_packet_missing(self, case_id: str) -> list[str]:
         """The same two reads `store.lifecycle.get_review_packet` makes, so the API can name what is missing
@@ -209,10 +254,13 @@ class LifecycleServices:
         return missing
 
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
-        """The store's existing read, scoped by case in its own query (`evidence.get_evidence`)."""
-        row = evidence_repo.get_evidence(self._conn(), ev_id, case_id)
+        """The store's existing read, scoped by case in its own query (`evidence.get_evidence`), plus what the
+        id points at in words (`evidence_detail.describe`, read only, scoped by the same case and run)."""
+        conn = self._conn()
+        row = evidence_repo.get_evidence(conn, ev_id, case_id)
         if row is None:
             return None
+        detail = describe_evidence(conn, row)
         return EvidenceView(
             ev_id=row.ev_id,
             case_id=row.case_id,
@@ -225,7 +273,158 @@ class LifecycleServices:
             text_excerpt=row.text_excerpt,
             created_run_no=row.created_run_no,
             synthetic=self._synthetic_cases,
+            doc_type=detail.doc_type,
+            field_name=detail.field_name,
+            txn_date=detail.txn_date,
+            party=detail.party,
+            amount_paise=detail.amount_paise,
+            direction=detail.direction,
         )
+
+    def get_activity(self, case_id: str) -> ActivityView | None:
+        conn = self._conn()
+        record = lifecycle.get_status(conn, case_id)
+        return None if record is None else activity_view(conn, record)
+
+    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+        items, _ = self.list_cases(None, 0, _DESK_CASES)
+        rows = [
+            case_row(c, self.get_review_packet(c.case_id), self._decision_reason(c)) for c in items
+        ]
+        done = ask_desk(
+            question,
+            rows,
+            engine_view().model_dump(mode="json"),
+            self._ask_case,
+            here=case_id,
+            writer=self._writer,
+        )
+        return HelperView(
+            how=done.how,  # type: ignore[arg-type]
+            lines=[HelperLineView(text=x.text, link=x.link) for x in done.lines],
+            case_id=done.case_id,
+            dropped=done.dropped,
+        )
+
+    def _decision_reason(self, case: CaseSummary) -> str:
+        if case.status not in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK):
+            return ""
+        detail = self.get_case(case.case_id)
+        last = detail.last_decision if detail is not None else None
+        return last.reason_text if last is not None else ""
+
+    def get_brief(self, case_id: str) -> BriefView | None:
+        case, work = self.get_case(case_id), self.get_workflow(case_id)
+        if case is None or work is None:
+            return None
+        packet = self.get_review_packet(case_id)
+        items, _ = self.list_cases(None, 0, _DESK_CASES)
+        others = [
+            (c.case_id, c.applicant_label or c.case_id, self.get_review_packet(c.case_id))
+            for c in items
+            if c.case_id != case_id
+        ]
+        brief = build_brief(
+            case.model_dump(mode="json"),
+            work.model_dump(mode="json"),
+            packet.model_dump(mode="json") if packet else {},
+        )
+        conn = self._conn()
+        # the cases the officer may open are the ones on the list: a removed case is not on it
+        visible = {r.case_id: r.applicant_name or r.case_id for r in self._all_cases(conn)}
+        return brief_view(
+            brief,
+            links_view(conn, case_id, work.run_no, others, packet),
+            reuse_view(conn, case_id, visible),
+        )
+
+    def try_audit(self, seq: int | None) -> ChainTrialView | None:
+        done = try_to_change(self._conn(), seq)
+        return None if done is None else trial_view(done)
+
+    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+        done = self._ask_case(case_id, question)
+        if done is None:
+            return None
+        return AnswerView(
+            how=done.how,
+            lines=[AnswerLineView(text=x.text, ev_ids=list(x.ev_ids)) for x in done.lines],
+            rows=[AnswerRowView(**r) for r in done.rows],
+            dropped=done.dropped,
+        )
+
+    def _ask_case(self, case_id: str, question: str) -> Answer | None:
+        case, work = self.get_case(case_id), self.get_workflow(case_id)
+        if case is None or work is None:
+            return None
+        packet = self.get_review_packet(case_id)
+        review = packet.model_dump(mode="json") if packet is not None else {}
+        run = work.run_no or 0
+        engine = engine_view()
+        cover = next(
+            (r.threshold_text for r in engine.rules if r.rule_id == "POL-DSCR-001"), "GTE 1.25"
+        )
+        cap = next(
+            (r.threshold_text for r in engine.rules if r.rule_id == "POL-AMT-001"), "LTE 500000000"
+        )
+        return ask(
+            question,
+            build(
+                case.model_dump(mode="json"),
+                work.model_dump(mode="json"),
+                review,
+                papers={
+                    d.sha256[:6].upper(): d.doc_type.value
+                    for d in documents_repo.list_documents(self._conn(), case_id)
+                },
+                declared=[
+                    (g.taxable_outward_paise, e)
+                    for g in (
+                        parsed_docs.list_gst_returns(self._conn(), case_id, run) if run else ()
+                    )
+                    if (e := g.field_ev_ids.get("taxable_outward_paise"))
+                ],
+            ),
+            statements=bank_statements.list_bank_statements(self._conn(), case_id, run)
+            if run
+            else (),
+            review=review or None,
+            policy={
+                "rate_by_grade": engine.rate_bps_by_grade,
+                "tenures": engine.tenures_months,
+                "floor_text": cover.split()[-1],
+                "cap_paise": int(cap.split()[-1]),
+            },
+            writer=self._writer,
+        )
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        conn = self._conn()
+        record = lifecycle.get_status(conn, case_id)
+        return (
+            None
+            if record is None
+            else workflow_view(conn, record, self._synthetic_cases, self._files)
+        )
+
+    def get_document_page(
+        self, case_id: str, doc_id: str, page: int, ev_id: str | None
+    ) -> tuple[bytes, bool] | None:
+        """Every lookup is scoped to the case: a document or evidence id of another case is unknown here."""
+        conn = self._conn()
+        if self._files is None or lifecycle.get_status(conn, case_id) is None:
+            return None
+        document = next(
+            (d for d in documents_repo.list_documents(conn, case_id) if d.doc_id == doc_id), None
+        )
+        if document is None:
+            return None
+        row, words = 0, ""
+        cited = None if ev_id is None else evidence_repo.get_evidence(conn, ev_id, case_id)
+        # Only a bank row can be found on the page.
+        if cited and cited.kind == "T" and (cited.doc_id, cited.page) == (doc_id, page):
+            row, words = cited.row, cited.text_excerpt or ""
+        return self._files.page(document, page, row, words)
 
     # ------------------------------------------------------------ cases (writes; the store audits)
     def create_case(
@@ -241,6 +440,17 @@ class LifecycleServices:
             request_id=request_id,
         )
         return self._detail(conn, record)
+
+    def remove_case(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> None:
+        conn = self._conn()
+        try:
+            lifecycle.remove_case(
+                conn, self._clock, case_id, removed_by=actor.user_id, request_id=request_id
+            )
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+        except lifecycle.CaseNotRemovableError as exc:
+            raise ApiError("E-API-008", {"status": str(exc)}) from exc
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
         """Enqueues a job; the worker runs the agents. The pre-check below is only a precise
@@ -359,9 +569,33 @@ class LifecycleServices:
     ) -> tuple[list[AuditEventView], int]:
         """Newest first. The store has no action filter, offset or count, so the adapter filters the newest
         `_AUDIT_SCAN_MAX` events itself (request #5)."""
-        events = lifecycle.list_audit(self._conn(), case_id, limit=_AUDIT_SCAN_MAX)
+        conn = self._conn()
+        events = lifecycle.list_audit(conn, case_id, limit=_AUDIT_SCAN_MAX)
         matching = [e for e in events if action is None or e.action == action]
-        return [_audit_view(e) for e in matching[offset : offset + limit]], len(matching)
+        return [self._audit_view(conn, e) for e in matching[offset : offset + limit]], len(matching)
+
+    @staticmethod
+    def _name_of(conn: sqlite3.Connection, user_id: str | None) -> str | None:
+        user = None if user_id is None else users.get_by_id(conn, user_id)
+        return None if user is None else user.username
+
+    def _audit_view(self, conn: sqlite3.Connection, e: AuditEvent) -> AuditEventView:
+        decision = None
+        if e.action == AuditAction.DECISION_ACCEPTED and e.case_id and e.run_no is not None:
+            decision = decisions_repo.get_for_run(conn, e.case_id, e.run_no)
+        return AuditEventView(
+            seq=e.seq,
+            at=e.at,
+            action=e.action,
+            actor_user_id=e.actor_user_id,
+            actor_name=self._name_of(conn, e.actor_user_id),
+            decision=None if decision is None else decision.kind,
+            case_id=e.case_id,
+            subject_ref=e.subject_ref,
+            error_code=e.error_code,
+            request_id=e.request_id,
+            event_hash=e.hash,
+        )
 
     def verify_audit_chain(self) -> AuditVerifyResponse:
         conn = self._conn()
@@ -410,11 +644,22 @@ class LifecycleServices:
         history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
         if record.status != CaseStatus.DRAFT:
             history.append(StatusChange(status=record.status, at=record.updated_at))
+        decision = decisions_repo.latest_for_case(conn, record.case_id)
         return CaseDetail(
             **self._summary(conn, record).model_dump(),
             created_at=record.created_at,
             created_by=None if created is None else created.actor_user_id,
             status_history=history,
+            last_decision=None
+            if decision is None
+            else CaseDecisionView(
+                kind=decision.kind,
+                reason_text=decision.reason_text or "",
+                decided_by_name=self._name_of(conn, decision.decided_by),
+                decided_by_role=decision.decided_by_role,
+                decided_at=decision.decided_at,
+                run_no=decision.run_no,
+            ),
         )
 
 
@@ -467,7 +712,16 @@ def _metric_view(m: Metric) -> MetricView:
     )
 
 
-def _finding_view(f: Finding) -> FindingView:
+def _applicant_keys(conn: sqlite3.Connection, case_id: str, run_no: int) -> frozenset[str]:
+    """Account-holder keys the stored bank statements of this run mark as the APPLICANT's. Nothing else proves it."""
+    return frozenset(
+        s.account_holder_key
+        for s in bank_statements.list_bank_statements(conn, case_id, run_no)
+        if s.holder_role == "APPLICANT"
+    )
+
+
+def _finding_view(f: Finding, applicant_keys: frozenset[str]) -> FindingView:
     return FindingView(
         finding_id=f.finding_id,
         code=f.code,
@@ -475,6 +729,7 @@ def _finding_view(f: Finding) -> FindingView:
         agent=f.agent.value,
         text=f.summary,
         ev_ids=list(f.ev_ids),
+        money_circle=money_circle_view(f, applicant_keys),
     )
 
 
@@ -491,7 +746,7 @@ def _blocking_view(objections: tuple[Objection, ...]) -> BlockingSummary:
     )
 
 
-def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
+def _packet_view(p: StoreReviewPacket, applicant_keys: frozenset[str]) -> ReviewPacket:
     proposal = p.proposal
     cam = p.cam_version
     blocking = _blocking_view(p.objections)
@@ -545,7 +800,7 @@ def _packet_view(p: StoreReviewPacket) -> ReviewPacket:
         objections=[_objection_view(o) for o in p.objections],
         policy_results=[_policy_view(r) for r in p.policy_results],
         metrics=[_metric_view(m) for m in p.metrics],
-        findings=[_finding_view(f) for f in p.findings],
+        findings=[_finding_view(f, applicant_keys) for f in p.findings],
         blocking=blocking,
         synthetic=p.case.synthetic,
     )
@@ -565,20 +820,6 @@ def _decision_view(d: Decision) -> DecisionView:
         decided_by_role=d.decided_by_role,
         decided_at=d.decided_at,
         resulting_status=DECISION_STATUS[d.kind],
-    )
-
-
-def _audit_view(e: AuditEvent) -> AuditEventView:
-    return AuditEventView(
-        seq=e.seq,
-        at=e.at,
-        action=e.action,
-        actor_user_id=e.actor_user_id,
-        case_id=e.case_id,
-        subject_ref=e.subject_ref,
-        error_code=e.error_code,
-        request_id=e.request_id,
-        event_hash=e.hash,
     )
 
 

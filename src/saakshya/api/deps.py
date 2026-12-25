@@ -17,13 +17,15 @@ import threading
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Annotated, Literal, Protocol, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Annotated, Literal, Protocol, Self, TypeVar, cast
 
 from fastapi import Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
+from saakshya.api.activity_view import ActivityView
 from saakshya.api.errors import ApiError
 from saakshya.api.schemas import (
+    AnswerView,
     AuditAction,
     AuditEventView,
     AuditVerifyResponse,
@@ -39,7 +41,11 @@ from saakshya.api.schemas import (
     ReviewPacket,
     Role,
     RunStarted,
+    WorkflowView,
 )
+
+if TYPE_CHECKING:
+    from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
 
 T = TypeVar("T")
 DEV_ENV = "dev"
@@ -237,6 +243,42 @@ class Services(Protocol):
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
         """One evidence row of `case_id` (W3-RS-02, ruled by Nikhil Tue 15 Dec). `None` when the id is unknown
         OR belongs to another case: an evidence id is never readable across cases. A read only."""
+        ...
+
+    def get_document_page(
+        self, case_id: str, doc_id: str, page: int, ev_id: str | None
+    ) -> tuple[bytes, bool] | None:
+        """One page of one of this case's documents as a PNG, and whether the row of `ev_id` was found and marked.
+        `None` when the case, the document, its file or the page is unknown. A read only."""
+        ...
+
+    def remove_case(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> None:
+        """Take a case off the list. Nothing is deleted from the store and the audit log records it. Refused
+        (E-API-008) once anything was decided on the case, or while it is being analysed."""
+        ...
+
+    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+        """An answer from what the case holds, or `None` when the case is unknown. A read only."""
+        ...
+
+    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+        """An answer about all cases, the lending rules or this app; `case_id` is the page it was asked on. A read."""
+        ...
+
+    def get_brief(self, case_id: str) -> BriefView | None:
+        """What to ask the owner, a draft letter and companies shared with other cases. A read only."""
+        ...
+
+    def try_audit(self, seq: int | None) -> ChainTrialView | None:
+        """Change one audit line in a copy in memory and say where the check finds it. The log is only read."""
+        ...
+
+    def get_activity(self, case_id: str) -> ActivityView | None:
+        """Who wrote what in the current run, and when, or `None` when the case is unknown. A read only."""
+        ...
+
+    def get_workflow(self, case_id: str) -> WorkflowView | None:
+        """What each agent did in the case's current run, in order. `None` when the case is unknown. A read only."""
         ...
 
     # Writes audit themselves, in the same transaction as the change (the store does; the dev stand-in mimics it).

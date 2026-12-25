@@ -47,6 +47,7 @@ def statements_report(parsed: ParsedFinancialStatements) -> FinancialsReport:
         period_end=parsed.period_end,
         months_in_period=parsed.months_in_period,
         audited=parsed.audited,
+        entity_name=parsed.entity_name,
         revenue_from_operations_paise=paise("revenue_from_operations_paise"),
         operating_expenses_paise=paise(OPEX),
         depreciation_paise=paise("depreciation_paise"),

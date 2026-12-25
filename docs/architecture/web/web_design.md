@@ -2,6 +2,8 @@
 Owner: Rishith. Code: `web/`. The UI is what the credit officer and the judges see; it must never make an unsafe action easy,
 and it must show the officer exactly what they are approving. **The server decides; the UI never relies on its own checks.**
 
+> **Look of the app (decided Wed 23 Dec 2026).** Colours, fonts, sizes, icons, parts, screens and the light and dark themes are defined in `docs/architecture/web/Saakshya_UI_Design_Guide_v2.pdf`. The behaviour rules in this note (R1 to R12) still apply.
+
 ## 1. Screens and navigation
 ```
 /login ──(signed in)──> /cases ──(click a case)──> /cases/:caseId ──(Week 2/3)──> decision panel on the same page
@@ -16,8 +18,7 @@ and it must show the officer exactly what they are approving. **The server decid
 | 2b | **Case detail** | status header + timeline, "Run the analysis again" (enabled only from INTERRUPTED and AGENT_FAILED; INTERRUPTED has its own amber style and never shows the decision panel), read-only review-packet summary (binding values, proposal, blocking summary, objections, CAM sentences with evidence chips), evidence panel | live status polling while QUEUED or RUNNING (contract statuses since 3 Dec) |
 | 3 | **Evidence and CAM viewer** | evidence panel opened from an evidence chip (W3-RS-02): one row from `GET /cases/{case_id}/evidence/{ev_id}` (document, page and row, kind, how it was read, confidence as a plain number, run, excerpt as plain text); loading, not-in-this-case (404), error and retry states | full CAM view; the page image around the excerpt |
 | 4 | **Review and decision** | rules below; reusable safety parts built and tested (`useIdempotencyKey`, `SubmitOnceButton`) | Week 2/3 |
-Always visible on every screen: the **synthetic-data banner** ("SYNTHETIC DATA, DECISION SUPPORT ONLY. A human credit officer makes
-every decision.") and the footer line showing whether the API is reachable (proves the proxy path at checkpoint 1).
+Always visible on every screen: the **note under the menu** that the demo businesses are made up and a person makes every decision (since 24 December; before, a strip above the menu) and the footer line showing whether the API is reachable (proves the proxy path at checkpoint 1).
 Cut order if short of time: polish, audit viewer, evidence side panel. **Never cut**: upload/status, CAM view, approve/reject.
 
 ## 2. State management
@@ -67,9 +68,13 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
     read from the case's own evidence route, ruled Tue 15 Dec). Sentences deleted for insufficient evidence are shown as such, not hidden.
 11. All document-derived text is rendered as plain text (T-UI-12 proves `<script>`/`<img onerror>` text stays text).
 12. The officer's identity is never sent: the API takes it from the token.
-13. Every signed-in screen says that the case documents are seeded, not uploaded (decision 63; T-UI-59), until the worker reads
-    uploaded documents. The note also says which uploaded files the analysis reads, and that the bank statement needs its
-    four account fields (T-UI-60, T-UI-71).
+13. Every signed-in screen says that the businesses are made up and that some cases were loaded as data, not uploaded
+    (decisions 63 and 94; T-UI-59). The upload screen says which uploaded files the analysis reads (T-UI-60, T-UI-71).
+
+14. **Approve asks once more** (decision 94): the button opens a question with the business, the amount and the time; only
+    "Yes, approve it" sends the request. Delete case asks the same way. The safe answer has the focus and Escape means no.
+15. The chips say what a class means for the officer: HARD is "Blocks the loan", OVERRIDABLE is "Needs an answer". Rule and
+    finding codes are shown as words; the code stays small beside them or in the Rules tab.
 
 **Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
 vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.

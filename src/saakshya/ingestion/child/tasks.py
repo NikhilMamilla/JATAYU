@@ -21,10 +21,12 @@ from saakshya.ingestion.child.results import (
     RowReport,
     StatementReport,
 )
+from saakshya.ingestion.page_image import draw_page
 from saakshya.ingestion.parsers.application.parse import parse_application
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
 from saakshya.ingestion.parsers.bureau.parse import parse_bureau_report
 from saakshya.ingestion.parsers.financials.report import financials_parse_report
+from saakshya.ingestion.parsers.gst.report import gst3b_parse_report
 from saakshya.ingestion.parsers.kyc.parse import parse_kyc
 from saakshya.ingestion.parsers.udyam.parse import parse_udyam
 from saakshya.ingestion.scan.document import scan_pdf
@@ -90,6 +92,12 @@ def unlock_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
     )
 
 
+def page_image(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """Draw one page of a stored document as a PNG (`page_image.draw_page`)."""
+    report = draw_page(data, int(params["page"]), int(params["row"]), str(params["words"]))
+    return report.model_dump_json().encode()
+
+
 MAX_TXNS_PER_STATEMENT = 20_000
 TOO_MANY_ROWS_CODE = "E-ING-006"  # design note section 6b: more rows than `max_txns_per_statement`
 
@@ -100,6 +108,7 @@ def _statement_report(parsed: ParsedBankStatement) -> StatementReport:
         profile_id=parsed.profile_id,
         page_count=parsed.page_count,
         account_masked=parsed.account_masked,
+        holder_name=parsed.holder_name,
         period_start=parsed.period_start,
         period_end=parsed.period_end,
         opening_paise=parsed.opening_paise,
@@ -196,6 +205,12 @@ def parse_udyam_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
     """`parse_udyam` as a `UdyamParseReport`. Not for unchecked bytes."""
     limits = IngestLimits(**params["limits"])
     return parse_udyam(data, max_pages=limits.max_pages).model_dump_json().encode()
+
+
+def parse_gst3b_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
+    """`gst3b_parse_report` as a `GstParseReport`. Not for unchecked bytes."""
+    limits = IngestLimits(**params["limits"])
+    return gst3b_parse_report(data, max_pages=limits.max_pages).model_dump_json().encode()
 
 
 def parse_financials_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:

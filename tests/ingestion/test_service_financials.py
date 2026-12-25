@@ -75,7 +75,11 @@ def test_fin_05_the_scan_still_runs_for_a_parsed_statement() -> None:
 
     pdf = render_financial_statements(FINANCIALS[0][1]).pdf
     Rig([("DOC-F-001", pdf, DocType.FINANCIAL_STATEMENTS)], runner=spy).run()
-    assert called == ["classify_pdf", "scan_document", "parse_financials_pdf"]
+    assert sorted(called) == [
+        "classify_pdf",
+        "parse_financials_pdf",
+        "scan_document",
+    ]  # each once, side by side
 
 
 def test_fin_06_a_statement_that_cannot_be_parsed_fails_the_document_closed() -> None:

@@ -86,7 +86,8 @@ def test_the_challenger_gets_the_real_statuses_of_the_agents_that_ran(
     assert refs == {
         "agent_statuses": (
             "CASH_FLOW=INCONCLUSIVE,CREDIT_RISK=OK,FRAUD=FALLBACK,INTAKE=OK,POLICY=OK,STRUCTURING=OK"
-        )
+        ),
+        "challenger_round": "1",
     }
     assert all("agent_statuses" not in refs for a, refs in calls if a is not CH)
 
@@ -111,6 +112,19 @@ def test_an_objection_to_credit_risk_reruns_it_and_everything_after_it_then_the_
     assert order == [INTAKE, C, F, CR, P, S, P, CH, CR, P, S, P, CH, CAM]
     assert state.challenger_rounds == 2 and state.pending_messages == ()
     assert state.status == CaseStatus.AWAITING_APPROVAL
+
+
+def test_the_second_round_is_told_that_it_is_the_second_and_does_not_grade_itself(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    calls: list[Call] = []
+    agents = all_ok(calls)
+    agents[CH] = scripted(CH, calls, messages=lambda n: _challenge(n, S) if n == 1 else ())
+    _run(conn, clock, agents=agents)
+    asked = [refs for a, refs in calls if a is CH]
+    assert [refs["challenger_round"] for refs in asked] == ["1", "2"]
+    assert all("CHALLENGER=" not in refs["agent_statuses"] for refs in asked)
+    assert [refs for a, refs in calls if a is S] == [{}, {"challenge_message_id": "MSG-CH1"}]
 
 
 def test_an_objection_to_policy_goes_back_to_pass_one(

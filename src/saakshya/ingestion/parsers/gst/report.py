@@ -41,6 +41,7 @@ def gst_return_report(parsed: ParsedGstReturn) -> GstReturnReport:
         profile_id=parsed.profile_id,
         page_count=parsed.page_count,
         gstin_masked=parsed.gstin_masked,
+        legal_name=parsed.legal_name,
         period_start=parsed.period_start,
         period_end=parsed.period_end,
         filing_frequency=parsed.filing_frequency,

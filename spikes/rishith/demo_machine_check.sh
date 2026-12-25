@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The WSL side of demo_machine_check.ps1: start | report | stop. Synthetic data only. It prints no password.
-#   start:  refuses unless the checkout is clean and is the `integration` tip (ANY_COMMIT=1 skips that, for testing the
-#           script), seeds a NEW database file, then starts the API in store mode and the UI.
+#   start:  refuses unless the checkout is clean and has the same files as the `integration` tip (its tree equals the
+#           tip's tree, so an extra empty commit is accepted; ANY_COMMIT=1 skips that, for testing the script), seeds a NEW database file, then starts the API in store mode and the UI.
 #   report: what the uploads left in the store, and what the real worker makes of them.
 #   stop:   stops only the two containers that `start` started. The database file stays under data/ (git-ignored).
 set -euo pipefail
@@ -16,7 +16,8 @@ start)
     head=$(git rev-parse HEAD)
     tip=$(git rev-parse origin/integration)
     if [ "${ANY_COMMIT:-0}" != 1 ]; then
-        [ "$head" = "$tip" ] || { echo "STOP: this checkout is $head, integration is $tip"; exit 1; }
+        [ "$(git rev-parse "$head^{tree}")" = "$(git rev-parse "$tip^{tree}")" ] \
+            || { echo "STOP: this checkout is $head, integration is $tip, and their files differ"; exit 1; }
         [ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "STOP: tracked files are changed"; exit 1; }
     fi
     for port in 8000 5173; do

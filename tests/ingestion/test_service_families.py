@@ -51,11 +51,11 @@ def test_fam_01_each_generated_document_is_parsed_into_its_fixture(
     assert rig.store.calls[-1] == "mark_document_done"  # the checkpoint is last
 
 
-def test_fam_02_a_kyc_record_names_no_subject_the_service_cannot_know() -> None:
+def test_fam_02_a_kyc_record_in_the_kyc_slot_is_claimed_to_be_the_applicants() -> None:
     _, model = KYC[0]
     rig, _ = run_one(DocType.KYC, render_kyc_pack(model).pdf)
     (written,) = rig.store.parsed.values()
-    assert written.subject == "UNKNOWN"  # never guessed, never treated as the applicant's
+    assert written.subject == "APPLICANT"  # the officer's word; Credit Risk compares name and PAN
 
 
 def test_fam_03_the_same_document_ingested_twice_adds_no_row() -> None:
@@ -106,7 +106,11 @@ def test_fam_06_the_scan_still_runs_for_a_parsed_family_document() -> None:
         return in_process_runner(task, data, **kw)
 
     Rig([("DOC-F-001", render_kyc_pack(model).pdf, DocType.KYC)], runner=spy).run()
-    assert called == ["classify_pdf", "scan_document", "parse_kyc_pdf"]
+    assert sorted(called) == [
+        "classify_pdf",
+        "parse_kyc_pdf",
+        "scan_document",
+    ]  # each once, side by side
 
 
 @pytest.mark.parametrize(

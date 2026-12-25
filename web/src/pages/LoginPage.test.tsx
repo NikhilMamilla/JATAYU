@@ -64,4 +64,61 @@ describe("LoginPage (T-UI-13)", () => {
     expect(alert.textContent).toContain("E-AUTH-001");
     expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
   });
+
+  it("T-UI-62 the cover is always dark and carries the name and the Sanskrit word in their own language", () => {
+    window.localStorage.setItem("saakshya.theme", "light");
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    const cover = document.querySelector(".login-cover");
+    expect(cover?.getAttribute("data-theme")).toBe("dark");
+    expect(screen.getByRole("heading", { name: /Saakshya/ })).toBeTruthy();
+    const mark = document.querySelector('.login-mark[lang="sa"]');
+    expect(mark?.textContent).toBe("साक्ष्य");
+    expect(screen.getByText("Every number has a source. Every decision has a person.")).toBeTruthy();
+  });
+
+  it("T-UI-63 only the form follows the saved theme", () => {
+    window.localStorage.setItem("saakshya.theme", "dark");
+    const { unmount } = render(
+      <AuthProvider fetchImpl={vi.fn() as unknown as typeof fetch}>
+        <MemoryRouter initialEntries={["/login"]}>
+          <Routes>
+            <Route path="/login" element={<LoginPage />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>,
+    );
+    expect(document.querySelector(".login-cover")?.getAttribute("data-theme")).toBe("dark");
+    expect(document.querySelector(".login-card")?.getAttribute("data-theme")).toBe("dark");
+    unmount();
+    window.localStorage.setItem("saakshya.theme", "light");
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    expect(document.querySelector(".login-cover")?.getAttribute("data-theme")).toBe("dark");
+    expect(document.querySelector(".login-card")?.getAttribute("data-theme")).toBe("light");
+    window.localStorage.removeItem("saakshya.theme");
+  });
+
+  it("T-UI-64 the eye button shows and hides the password without changing what was typed", async () => {
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    const user = userEvent.setup();
+    const field = screen.getByLabelText("Password") as HTMLInputElement;
+    await user.type(field, "abc");
+    expect(field.type).toBe("password");
+    await user.click(screen.getByRole("button", { name: "Show password" }));
+    expect(field.type).toBe("text");
+    expect(field.value).toBe("abc");
+    await user.click(screen.getByRole("button", { name: "Hide password" }));
+    expect(field.type).toBe("password");
+  });
+
+  it("T-UI-65 the page keeps the ids and words the browser checks look for", () => {
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    expect(document.getElementById("username")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Sign in" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeTruthy();
+  });
+
+  it("T-UI-98 the sign-in box does not print where dev passwords are shown", () => {
+    renderLogin(vi.fn() as unknown as typeof fetch);
+    expect(document.body.textContent).not.toMatch(/Dev users|one-time passwords/i);
+  });
 });

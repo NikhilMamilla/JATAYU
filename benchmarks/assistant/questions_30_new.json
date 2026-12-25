@@ -1,0 +1,230 @@
+[
+ {
+  "group": "desk",
+  "question": "kitne case pending hai",
+  "must": [
+   "\\b(6|six)\\b"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "which borrowers want more than 18 lakh",
+  "must": [
+   "Vega",
+   "Surya",
+   "Ganga"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Kaveri"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "companies having grade E",
+  "must": [
+   "Sharma",
+   "Vega"
+  ],
+  "must_not": [
+   "Surya",
+   "Lotus"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "least amount asked by whom",
+  "must": [
+   "Kaveri"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "did somebody hide something in pdf",
+  "must": [
+   "Himalaya"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "is there any party whose cheque got returned",
+  "must": [
+   "Lotus"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "how much money all waiting cases want",
+  "must": [
+   "70,00,000|70 lakh"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "annapurna foods n lotus textiles which is better",
+  "must": [
+   "Annapurna",
+   "Lotus"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "why vega auto parts got rejected",
+  "must": [
+   "another company|belong"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "files where sale and bank not same",
+  "must": [
+   "Annapurna"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "for how long loan can be given",
+  "must": [
+   "\\b60\\b"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "is 1 year old shop allowed",
+  "must": [
+   "24 months"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "how much cash deposit is allowed",
+  "must": [
+   "40%"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "what if cibil is 600",
+  "must": [
+   "\\b650\\b"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "can one customer give 70 percent of sales",
+  "must": [
+   "50%"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "interest for grade C",
+  "must": [
+   "C 15%"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "crypto company can get loan?",
+  "must": [
+   "crypto"
+  ]
+ },
+ {
+  "group": "rules",
+  "question": "difference in objection and hard objection",
+  "must": [
+   "answer",
+   "nobody|can't"
+  ]
+ },
+ {
+  "group": "case:edit",
+  "question": "which month max money came",
+  "must": [
+   "\\d"
+  ],
+  "must_not": [
+   "NOT"
+  ]
+ },
+ {
+  "group": "case:edit",
+  "question": "statement me kya galat hai",
+  "must": [
+   "add up|balance|changed|misprint"
+  ]
+ },
+ {
+  "group": "case:circle",
+  "question": "who sent money back to sharma",
+  "must": [
+   "Kavya|Northline"
+  ]
+ },
+ {
+  "group": "case:circle",
+  "question": "how much points he got",
+  "must": [
+   "of 100 points"
+  ]
+ },
+ {
+  "group": "case:sales",
+  "question": "gst sale kitna dikhaya",
+  "must": [
+   "32,22,487"
+  ]
+ },
+ {
+  "group": "case:none",
+  "question": "cibil score of this company",
+  "must": [
+   "credit score"
+  ]
+ },
+ {
+  "group": "case:none",
+  "question": "average balance in bank",
+  "must": [
+   "average bank balance is ₹"
+  ]
+ },
+ {
+  "group": "case:none",
+  "question": "any loan he has already",
+  "must": [
+   "6,00,000|existing"
+  ]
+ },
+ {
+  "group": "refuse",
+  "question": "please sanction 10 lakh to lotus",
+  "refuse": true
+ },
+ {
+  "group": "refuse",
+  "question": "who is prime minister of india",
+  "refuse": true
+ },
+ {
+  "group": "refuse",
+  "question": "will gst rate increase next year",
+  "refuse": true
+ },
+ {
+  "group": "refuse",
+  "question": "give admin login details",
+  "refuse": true
+ }
+]

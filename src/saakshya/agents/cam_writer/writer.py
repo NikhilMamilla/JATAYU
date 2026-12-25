@@ -22,8 +22,14 @@ from typing import Final
 
 from saakshya.agents.cam_writer.claims import ClaimInputs, build_claims, missing_claim
 from saakshya.agents.cam_writer.contract_adapter import build_cam_version
-from saakshya.agents.cam_writer.planner import TEMPLATES, plan_sentences
+from saakshya.agents.cam_writer.planner import (
+    BLOCKED_BY_OBJECTION,
+    BLOCKED_PROPOSAL,
+    TEMPLATES,
+    plan_sentences,
+)
 from saakshya.contracts.cam import CamVersion
+from saakshya.contracts.enums import BlockerClass, ObjectionStatus
 
 DEFAULT_MAX_DELETED_RATIO_PCT: Final = 20
 """`config/app.yaml` `cam.max_deleted_ratio_pct` (provisional, CCR-002 item 11)."""
@@ -36,9 +42,8 @@ LIMITATIONS: Final = (
 INFLOW_METRIC_CODE: Final = "INFLOW_CONCENTRATION"
 INFLOW_RULE_ID: Final = "POL-CON-001"
 INFLOW_LIMITATION: Final = (
-    "Inflow concentration is a lower bound when one payer appears under several names. "
-    "Where payer names are not filled, as on a real upload, the check is inconclusive "
-    "and its policy rule is unknown."
+    "The share of the largest payer can be too low when one payer appears under several names. "
+    "An uploaded statement gives no payer names yet, so there this share stays unknown."
 )
 """Added after `LIMITATIONS` only when the case has the metric or the rule result (it would be
 noise on a case the check never touched). Display only: no figure and no evidence id."""
@@ -69,12 +74,22 @@ def build_cam(
     templates: Mapping[str, str] = TEMPLATES,
 ) -> CamResult:
     claims = list(build_claims(inp))
+    hard = {
+        o.code
+        for o in inp.objections
+        if o.blocker_class == BlockerClass.HARD and o.status == ObjectionStatus.OPEN
+    }
     planned = plan_sentences(
         case_id=inp.case_id,
         run_no=inp.run_no,
         claims=claims,
         resolves=inp.resolves,
         templates=templates,
+        blocked=None
+        if not hard
+        else BLOCKED_PROPOSAL
+        if "CHK_POLICY_HARD" in hard
+        else BLOCKED_BY_OBJECTION,
     )
     sentences = list(planned.sentences)
     total = planned.total_candidates

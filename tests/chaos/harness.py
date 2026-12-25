@@ -32,6 +32,7 @@ from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenar
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 
 from saakshya.contracts.enums import AgentName, CaseStatus
+from saakshya.contracts.ports import IngestionIssue, IngestionReport
 from saakshya.orchestrator import policy_wiring, sweeper, worker
 from saakshya.store import audit_chain, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
@@ -46,7 +47,7 @@ OFFICER_STATES = frozenset({CaseStatus.APPROVED, CaseStatus.REJECTED})
 CHILD = """
 import contextlib, os, signal, sqlite3, sys, threading
 from datetime import datetime
-from tests.chaos.harness import build
+from tests.chaos.harness import build, ingest_for
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from saakshya.contracts.enums import AgentName
 from saakshya.orchestrator import graph, policy_wiring, registry, worker
@@ -137,6 +138,24 @@ elif kind in ("write", "txn"):
                     maybe_kill()
 
         db.transaction = tx
+elif kind in ("said", "saying"):
+    # "said": die right after the message with this code is stored. "saying": die before its commit.
+    real_write = agent_writer.StoreAgentWriter.write_message
+    real_insert = agent_writer.messages.insert_message
+
+    def write_message(self, message):
+        real_write(self, message)
+        if kind == "said" and message.code == name:
+            maybe_kill()
+
+    def insert_message(conn, case_id, run_no, message, *, at):
+        done = real_insert(conn, case_id, run_no, message, at=at)
+        if kind == "saying" and message.code == name:
+            maybe_kill()
+        return done
+
+    agent_writer.StoreAgentWriter.write_message = write_message
+    agent_writer.messages.insert_message = insert_message
 elif kind == "gate":  # the graph reached the gate; die before the job is marked SUCCEEDED
     real_complete = jobs.complete
 
@@ -188,6 +207,7 @@ result = worker.run_one_job(
     clock,
     worker_id=os.environ.get("CHAOS_WORKER", "worker-killed"),
     policy_bundle=bundle,
+    ingest=ingest_for(scenario),
     heartbeat_database=heartbeat,
     heartbeat_interval_s=0.2,
 )
@@ -251,8 +271,30 @@ def replaced_ev_ids(conn: sqlite3.Connection) -> dict[str, tuple[str, ...]]:
     return out
 
 
+class RowInDoubt:
+    """An ingest port that read nothing new and reports that one bank row does not add up."""
+
+    def __init__(self, ev_id: str) -> None:
+        self.ev_id = ev_id
+
+    def ingest_case(self, case_id: str, run_no: int) -> IngestionReport:
+        params = {"break_kind": "ROW", "stated_paise": 5, "computed_paise": 4, "diff_paise": 1}
+        issue = IngestionIssue(
+            doc_id="DOC-X", code="BALANCE_BREAK", params=params, ev_ids=(self.ev_id,)
+        )
+        return IngestionReport(case_id=case_id, run_no=run_no, quality=(issue,))
+
+
+def ingest_for(scenario: str) -> RowInDoubt | None:
+    """`A_ROW` is scenario A whose first credit does not add up; every other scenario reads no file."""
+    if scenario != "A_ROW":
+        return None
+    rows = build(scenario).bank_statements[0].transactions
+    return RowInDoubt(next(t.ev_id for t in rows if t.direction == "CR"))
+
+
 def build(scenario: str) -> CaseBundle:
-    if scenario == "A":
+    if scenario in ("A", "A_ROW"):
         return build_scenario_a(SEED)[0]
     if scenario == "B":
         return build_scenario_b(SEED)[0]
@@ -374,7 +416,9 @@ def kill_at(
     return Killed(database, row["case_id"], child.returncode, child.stdout + child.stderr)
 
 
-def recover(database: Path, *, workers: int = 1, bundle: bool = False) -> str:
+def recover(
+    database: Path, *, workers: int = 1, bundle: bool = False, ingest: RowInDoubt | None = None
+) -> str:
     """The sweeper requeues the stuck job an hour later; a second worker runs it. Returns what the
     sweeper and the worker logged or printed (A6)."""
     clock = FakeClock(datetime(2026, 12, 2, 21, 0, 0, tzinfo=UTC))
@@ -385,7 +429,11 @@ def recover(database: Path, *, workers: int = 1, bundle: bool = False) -> str:
             sweeper.run_once(conn, clock, abandoned_after_s=60, max_attempts=5)
             for n in range(workers):
                 worker.run_one_job(
-                    conn, clock, worker_id=f"worker-recovered-{n}", policy_bundle=active
+                    conn,
+                    clock,
+                    worker_id=f"worker-recovered-{n}",
+                    policy_bundle=active,
+                    ingest=ingest,
                 )
     finally:
         conn.close()
@@ -400,7 +448,13 @@ def clean_run(tmp: Path, scenario: str, *, bundle: bool = False) -> Path:
         clock = FakeClock()
         case_id = seed_case_from_bundle(conn, clock, build(scenario))
         lifecycle.start_run(conn, clock, case_id, request_id="req-1")
-        worker.run_one_job(conn, clock, worker_id="worker-clean", policy_bundle=active)
+        worker.run_one_job(
+            conn,
+            clock,
+            worker_id="worker-clean",
+            policy_bundle=active,
+            ingest=ingest_for(scenario),
+        )
     finally:
         conn.close()
     return database

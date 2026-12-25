@@ -24,7 +24,16 @@ next row breaks the running balance, so a drop can never pass silently.
 Two ways in: a NAMED profile (its own labels and date format; the result is returned with its breaks
 reported) and the GENERIC profile (every common label, date format inferred from the document). A
 generic result is accepted only if every row passes the balance check, otherwise it is refused
-(E-ING-004); a date order the document cannot settle is refused as E-ING-008.
+(E-ING-004); a date order the document cannot settle is refused as E-ING-008. The GENERIC way also
+copes with how banks commonly print (decision 93), and the balance check judges every one of these:
+- newest transaction first: the rows are turned round only if they then add up and did not before;
+- `0.00` or `-` in the empty one of the debit and credit columns;
+- an opening balance printed above the table, and a period written in other words. With no period
+  printed, the first and the last transaction dates are used, which never claims more than was seen;
+- an account number in a bank's own words: it is masked at once, and two different ones leave it empty,
+  so the statement is not taken;
+- no opening balance at all: every row after the first must add up, and one BALANCE issue says that the
+  first could not be checked, so the statement is never reported as fully read.
 """
 
 from __future__ import annotations
@@ -55,6 +64,7 @@ from saakshya.ingestion.parsers.bank.profile import (
     KNOWN_PROFILES,
     RIGHT_ALIGNED_ROLES,
     ROLES,
+    UNUSED_ROLES,
     BankLayoutProfile,
 )
 
@@ -71,8 +81,31 @@ LINE_TOLERANCE = 3 * CPT  # words whose tops differ by less than 3 pt are on one
 EDGE_TOLERANCE = 5 * CPT  # how far a word may sit from its column's anchor
 CHAIN_GAP = 4 * CPT  # words closer than this to a right-aligned cell belong to it (`1,234.56 Cr`)
 
+_HOLDER = re.compile(
+    r"^(?:account name|name of (?:the )?account holder|account holder(?:'s)?(?: name)?|a/c name|customer name)"
+    r"\s*[:\-]\s*([A-Za-z][A-Za-z0-9 .,&'()/-]{1,98})$",
+    re.IGNORECASE,
+)
 _ACCOUNT = re.compile(r"^Account No : (\S+) Currency : (\S+)$")
 _PERIOD = re.compile(r"^Statement Period : (\S+) to (\S+)$")
+_PRINTED_DATE = r"[0-9]{1,2}(?:[/.-][0-9]{1,2}[/.-][0-9]{2,4}|[ -][A-Za-z]{3},?[ -][0-9]{2,4})"
+_ANY_PERIOD = re.compile(
+    rf"(?<![0-9])({_PRINTED_DATE})\s*(?:to|-)\s*:?\s*({_PRINTED_DATE})(?![0-9])", re.IGNORECASE
+)
+_PRINTED_OPENING = re.compile(
+    rf"^(?:opening balance|balance as on {_PRINTED_DATE})\s*:?\s*(.+)$", re.IGNORECASE
+)
+_ANY_ACCOUNT = re.compile(
+    r"\b(?:a/c|acc(?:oun)?t)\.?\s*(?:number|num|no)\b\.?\s*[:-]*\s*([X*]*[0-9]{4,18})(?![0-9*])",
+    re.IGNORECASE,
+)
+_ANY_CURRENCY = re.compile(r"\bcurrency\s*[:-]?\s*([A-Z]{3})\b", re.IGNORECASE)
+MIN_ACCOUNT_DIGITS = 8
+MIN_CHAINED_ROWS = 5
+"""With no opening balance printed, at least this many rows must follow the first and all add up."""
+MIN_ROWS_TO_BLAME_ONE = 30
+"""From this many rows on, one place that does not add up is blamed on the paper, not on the reading."""
+MAX_LABEL_WORDS = 5
 _SUMMARY_LINE = re.compile(r"^(.+?) : (\S+)$")
 _DIRECTION_BY_MARKER: dict[str, Literal["CR", "DR"]] = {"dr": "DR", "cr": "CR"}
 
@@ -83,7 +116,9 @@ DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
 DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
 
 
-IssueKind = Literal["AMOUNT", "DATE", "BALANCE", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"]
+IssueKind = Literal[
+    "AMOUNT", "DATE", "BALANCE", "OPENING", "NARRATION", "REFERENCE", "LAYOUT", "CURRENCY"
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -118,6 +153,8 @@ class ParsedBankStatement:
     page_count: int
     """Physical pages read."""
     account_masked: str | None
+    holder_name: str | None
+    """The account holder as the bank prints it, when a line above the table says so."""
     period_start: date | None
     period_end: date | None
     opening_paise: int | None
@@ -183,7 +220,7 @@ def _header_anchors(line: list[Word], profile: BankLayoutProfile) -> dict[str, _
     found: dict[str, _Anchor] = {}
     i = 0
     while i < len(line):
-        for span in (3, 2, 1):
+        for span in range(MAX_LABEL_WORDS, 0, -1):
             if i + span > len(line):
                 continue
             key = _norm("".join(w.text for w in line[i : i + span]))
@@ -244,7 +281,7 @@ def _cells(line: list[Word], anchors: dict[str, _Anchor]) -> dict[str, str] | No
         if assigned is None:
             return None
         parts.setdefault(assigned, []).append(word.text)
-    return {role: " ".join(texts) for role, texts in parts.items()}
+    return {role: " ".join(texts) for role, texts in parts.items() if role not in UNUSED_ROLES}
 
 
 # ---------------------------------------------------------------------------------------- scan
@@ -324,6 +361,23 @@ def _marker(cells: dict[str, str], profile: BankLayoutProfile) -> str | None:
     return None
 
 
+def _masked(number: str) -> str | None:
+    """`XXXXXXXX4321`: an account number is cut to its last four digits here and never leaves the reader whole."""
+    if number.isascii() and number.isdigit() and len(number) < MIN_ACCOUNT_DIGITS:
+        return None
+    if not (number[-4:].isascii() and number[-4:].isdigit()):
+        return None
+    return "X" * max(len(number) - 4, 4) + number[-4:]
+
+
+def _blank(text: str) -> bool:
+    """What a bank prints in the empty one of its two amount columns."""
+    if text.strip() == "-":
+        return True
+    amount = parse_amount(text)
+    return amount.value is not None and amount.value.magnitude_paise == 0
+
+
 class _Builder:
     def __init__(self, profile: BankLayoutProfile, date_format: str) -> None:
         self.profile = profile
@@ -333,6 +387,8 @@ class _Builder:
         self.ignored = 0
         self.info_rows = 0
         self.account: str | None = None
+        self.holder: str | None = None
+        self.accounts_differ = False
         self.period: tuple[date, date] | None = None
         self.currency_ok = True
         self.opening: int | None = None
@@ -349,7 +405,7 @@ class _Builder:
         account = _ACCOUNT.match(text)
         period = _PERIOD.match(text)
         if account:
-            self.account = account.group(1)
+            self.account = _masked(account.group(1)) or account.group(1)
             if account.group(2).upper() != "INR":
                 self.currency_ok = False
         elif period:
@@ -357,8 +413,47 @@ class _Builder:
             end = parse_date(period.group(2), self.date_format)
             if start.value is not None and end.value is not None:
                 self.period = (start.value, end.value)
+        elif self.profile.is_generic and self._loose_info(text):
+            return
         else:
             self.ignored += 1
+
+    def _loose_info(self, text: str) -> bool:
+        """An account number, a currency, an opening balance or a period in a bank's own words, above the table.
+        One line may hold more than one of them."""
+        used = False
+        holder = _HOLDER.match(text.strip())
+        if holder and self.holder is None:
+            self.holder = " ".join(holder.group(1).split())
+            used = True
+        number = _ANY_ACCOUNT.search(text)
+        if number and (masked := _masked(number.group(1))) is not None:
+            used = True
+            if self.account is None:
+                self.account = masked
+            elif self.account != masked:
+                self.accounts_differ = True
+        currency = _ANY_CURRENCY.search(text)
+        if currency and currency.group(1).upper() != "INR":
+            self.currency_ok = False
+        opening = _PRINTED_OPENING.match(text)
+        if opening and self.opening is None:
+            amount = parse_amount(opening.group(1))
+            if amount.value is not None:
+                self.opening = self.last_balance = balance_paise(amount.value)
+                used = True
+        period = _ANY_PERIOD.search(text)
+        if period and self.period is None:
+            start, end = (self._date_in_same_order(period.group(i)) for i in (1, 2))
+            if start is not None and end is not None and start <= end:
+                self.period = (start, end)
+                used = True
+        return used
+
+    def _date_in_same_order(self, text: str) -> date | None:
+        """The period may be written in another style than the table, never in another order."""
+        formats = [self.date_format, *(f for f in DATE_FORMATS if f[:2] == self.date_format[:2])]
+        return next((d.value for f in formats if (d := parse_date(text, f)).ok), None)
 
     def flush(self) -> None:
         row, self.open_row = self.open_row, None
@@ -406,6 +501,10 @@ class _Builder:
         self, cells: dict[str, str]
     ) -> tuple[Literal["CR", "DR"], int] | tuple[None, str]:
         """(direction, paise) or (None, error code)."""
+        if self.profile.is_generic and "debit" in cells and "credit" in cells:
+            cells = {
+                k: v for k, v in cells.items() if k not in ("debit", "credit") or not _blank(v)
+            }
         if "debit" in cells or "credit" in cells:
             if ("debit" in cells) == ("credit" in cells):
                 return None, FIELD_INVALID_CODE  # none or both: no single direction
@@ -551,17 +650,26 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         else None
     )
     rows = tuple(builder.rows)
-    report = check_balances(
-        builder.opening,
-        [BalanceRow(r.direction, r.amount_paise, r.balance_paise) for r in rows],
-        totals,
-    )
+    report = _check(builder.opening, rows, totals)
+    if profile.is_generic and not _adds_up(report, builder.opening):
+        turned = _check(builder.opening, rows[::-1], totals)
+        if _adds_up(turned, builder.opening) or (
+            _one_place_wrong(turned) and not _one_place_wrong(report)
+        ):
+            rows, report = rows[::-1], turned
+    if profile.is_generic and rows and builder.opening is None:
+        builder.issue(FIELD_INVALID_CODE, "OPENING", rows[0].page, 1)
+    period = builder.period
+    if period is None and profile.is_generic and rows:
+        days = [r.txn_date for r in rows]
+        period = (min(days), max(days))
     statement = ParsedBankStatement(
         profile_id=profile.profile_id,
         page_count=scan.pages,
-        account_masked=builder.account,
-        period_start=builder.period[0] if builder.period else None,
-        period_end=builder.period[1] if builder.period else None,
+        account_masked=None if builder.accounts_differ else builder.account,
+        holder_name=builder.holder,
+        period_start=period[0] if period else None,
+        period_end=period[1] if period else None,
         opening_paise=builder.opening,
         stated=totals,
         rows=rows,
@@ -570,9 +678,39 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         info_rows=builder.info_rows,
         ignored_lines=builder.ignored,
     )
-    if profile.is_generic and not (rows and not statement.issues and report.clean):
+    unread = [i for i in statement.issues if i.kind != "OPENING"]
+    if profile.is_generic and not (
+        rows and not unread and (_adds_up(report, builder.opening) or _one_place_wrong(report))
+    ):
         return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NOT_ALL_BALANCE)
     return BankParseResult(statement, None)
+
+
+def _check(
+    opening: int | None, rows: tuple[ParsedRow, ...], totals: StatedTotals | None
+) -> BalanceReport:
+    return check_balances(
+        opening, [BalanceRow(r.direction, r.amount_paise, r.balance_paise) for r in rows], totals
+    )
+
+
+def _adds_up(report: BalanceReport, opening: int | None) -> bool:
+    """Every row passes. With no opening balance the first row has nothing to be checked against, so it is
+    left out, but only when enough rows after it prove the reading."""
+    if opening is not None:
+        return report.clean
+    rest = report.row_status[1:]
+    return not report.breaks and len(rest) >= MIN_CHAINED_ROWS and all(s == "OK" for s in rest)
+
+
+def _one_place_wrong(report: BalanceReport) -> bool:
+    """A long statement where every row adds up but one place: the columns were read right, so the odd row is a fact
+    about the paper (somebody changed a number), not a failure to read it. One changed amount breaks one row; one
+    changed balance breaks its own row and the next. It is accepted WITH its breaks, and Intake reports each of them."""
+    wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
+    if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or not wrong or wrong[-1] - wrong[0] > 1:
+        return False
+    return all(b.kind == "ROW" for b in report.breaks)
 
 
 def parse_bank_statement(
@@ -595,5 +733,17 @@ def parse_bank_statement(
     for candidate in [profile] if profile is not None else [*KNOWN_PROFILES, GENERIC]:
         scan = _scan(pages, candidate)
         if scan.saw_header:
-            return _build(scan, candidate)
+            result = _build(scan, candidate)
+            other_dates = (
+                profile is None
+                and not candidate.is_generic
+                and result.statement is not None
+                and not result.statement.rows
+                and result.statement.opening_paise is None
+                and bool(result.statement.issues)
+                and all(i.kind == "DATE" for i in result.statement.issues)
+            )
+            if other_dates:
+                continue  # the labels are the same but not one date is: another bank's layout
+            return result
     return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NO_HEADER)

@@ -13,9 +13,12 @@ Two kinds of profile exist:
   reports what does not add up.
 - the GENERIC profile knows every common label, and infers the date format from the document. Its result
   is accepted only if EVERY row passes the balance check, otherwise it is refused (`E-ING-004`), or, if
-  the date order cannot be settled from the document, `E-ING-008` (design B3).
+  the date order cannot be settled from the document, `E-ING-008` (design B3). With no printed opening
+  balance the first row has nothing to be checked against: the rest must pass, and the statement says so
+  with one BALANCE issue, so it is never reported as fully read (decision 93).
 
-Only layouts we render ourselves are described here; nothing claims support for a real bank's format.
+The labels cover the column styles Indian banks commonly print (`tests/ingestion/parsers/bank_styles.py`).
+They were checked on statements we drew in those styles, never on a real bank's file.
 Normalisation of a label: lower case, letters and digits only (`Chq./Ref.No.` -> `chqrefno`).
 """
 
@@ -23,23 +26,100 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-ROLES = ("date", "value_date", "narration", "ref", "debit", "credit", "amount", "drcr", "balance")
+ROLES = (
+    "date",
+    "value_date",
+    "narration",
+    "ref",
+    "debit",
+    "credit",
+    "amount",
+    "drcr",
+    "balance",
+    "serial",
+    "branch",
+)
+UNUSED_ROLES = frozenset({"serial", "branch"})
+"""Columns that are recognised only so their words are not mistaken for another column's. Not kept."""
 RIGHT_ALIGNED_ROLES = frozenset({"debit", "credit", "amount", "balance"})
 
 SYNONYMS: dict[str, frozenset[str]] = {
-    "date": frozenset({"date", "txndate", "transactiondate", "postingdate", "trandate"}),
+    "date": frozenset(
+        {"date", "txndate", "transactiondate", "postingdate", "trandate", "entrydate", "postdate"}
+    ),
     "value_date": frozenset({"valuedate", "valuedt", "valdate"}),
-    "narration": frozenset({"narration", "description", "particulars", "details", "remarks"}),
-    "ref": frozenset({"chqrefno", "chqno", "refno", "chequeno", "reference", "refnochqno"}),
+    "narration": frozenset(
+        {
+            "narration",
+            "description",
+            "particulars",
+            "details",
+            "remarks",
+            "transactionremarks",
+            "transactiondetails",
+            "transactiondescription",
+            "transactionparticulars",
+        }
+    ),
+    "ref": frozenset(
+        {
+            "chqrefno",
+            "chqno",
+            "refno",
+            "chequeno",
+            "reference",
+            "refnochqno",
+            "refnochequeno",
+            "chqrefnumber",
+            "chequenumber",
+            "chequerefno",
+            "referenceno",
+            "referencenumber",
+            "instrumentno",
+            "instrumentid",
+        }
+    ),
     "debit": frozenset(
-        {"debit", "withdrawal", "withdrawalamt", "withdrawals", "debitamount", "debitamt"}
+        {
+            "debit",
+            "withdrawal",
+            "withdrawalamt",
+            "withdrawals",
+            "debitamount",
+            "debitamt",
+            "withdrawalamount",
+            "withdrawaldr",
+            "withdrawalinr",
+            "withdrawalamountinr",
+            "debitinr",
+            "debitrs",
+            "debitamountinr",
+        }
     ),
     "credit": frozenset(
-        {"credit", "deposit", "depositamt", "deposits", "creditamount", "creditamt"}
+        {
+            "credit",
+            "deposit",
+            "depositamt",
+            "deposits",
+            "creditamount",
+            "creditamt",
+            "depositamount",
+            "depositcr",
+            "depositinr",
+            "depositamountinr",
+            "creditinr",
+            "creditrs",
+            "creditamountinr",
+        }
     ),
     "amount": frozenset({"amount", "amountinr", "amt", "transactionamount"}),
     "drcr": frozenset({"drcr", "crdr"}),
-    "balance": frozenset({"balance", "closingbalance", "balanceinr", "runningbalance"}),
+    "balance": frozenset(
+        {"balance", "closingbalance", "balanceinr", "runningbalance", "balancers", "balanceamount"}
+    ),
+    "serial": frozenset({"sno", "slno", "srno", "serialno"}),
+    "branch": frozenset({"initbr", "branch", "branchcode", "branchname"}),
 }
 
 

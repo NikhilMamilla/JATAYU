@@ -19,13 +19,16 @@ Decisions taken here (they follow the design table; flagged in the PR):
   `objection_blocks_approval` does (OPEN and RULE origin).
 - `CHK_STALE_BUREAU` fires when the policy rule on `BUREAU_AGE_DAYS` failed. The limit lives in the
   policy file, once (`app.yaml`, CCR-002 item 11); this module never repeats it.
+- `CHK_CONTRADICTION` is HARD in one case: a `BALANCE_BREAK` that names a changed row of the applicant's own bank
+  statement. A break without a row, a row of another company, or a break right after a row that could not be read
+  stays overridable.
 - `CHK_NEAR_LIMIT` uses `Decimal` only. A HARD rule that passed and sits within `near_limit_pct`
   percent of its threshold is flagged.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping, Sequence, Set
 from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from typing import Final
@@ -42,7 +45,7 @@ from saakshya.contracts.enums import (
     Severity,
 )
 from saakshya.contracts.findings import Finding
-from saakshya.contracts.ids import CaseId
+from saakshya.contracts.ids import CaseId, parse_ev_id
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
@@ -96,6 +99,8 @@ class ChecklistInputs:
     agent_statuses: Mapping[AgentName, AgentStatus] = field(default_factory=dict)
     bundle: PolicyBundle | None = None
     near_limit_pct: int = DEFAULT_NEAR_LIMIT_PCT
+    applicant_rows: Set[str] = frozenset()
+    """Evidence ids of the rows of the applicant's own bank statements."""
 
 
 def _obj(
@@ -354,12 +359,15 @@ def _is_near(observed: Decimal, threshold: Decimal, operator: str, pct: int) -> 
     return False
 
 
-def _near_limit(inp: ChecklistInputs) -> list[Objection]:
-    if inp.bundle is None:
+def near_limit_results(
+    bundle: PolicyBundle | None, results: Sequence[PolicyResult], pct: int
+) -> list[tuple[PolicyResult, Decimal, Decimal]]:
+    """The HARD rules that passed within `pct` percent of their limit: (result, observed, threshold)."""
+    if bundle is None:
         return []
-    rules = {r.rule_id: r for r in inp.bundle.rules if r.kind.value == RuleKind.HARD.value}
+    rules = {r.rule_id: r for r in bundle.rules if r.kind.value == RuleKind.HARD.value}
     out = []
-    for r in inp.policy_results:
+    for r in results:
         rule = rules.get(r.rule_id)
         if rule is None or r.outcome != "PASS" or isinstance(rule.threshold, bool):
             continue
@@ -368,37 +376,70 @@ def _near_limit(inp: ChecklistInputs) -> list[Objection]:
             threshold = Decimal(str(rule.threshold))
         except (InvalidOperation, ValueError):
             continue
-        if _is_near(observed, threshold, str(rule.operator), inp.near_limit_pct):
-            out.append(
-                _obj(
-                    inp,
-                    "CHK_NEAR_LIMIT",
-                    Severity.MEDIUM,
-                    BlockerClass.OVERRIDABLE,
-                    AgentName.POLICY,
-                    f"HARD rule {r.rule_id} passed close to its limit.",
-                    r.input_ev_ids,
-                    discriminator=r.rule_id,
-                )
-            )
+        if _is_near(observed, threshold, str(rule.operator), pct):
+            out.append((r, observed, threshold))
     return out
 
 
-def _contradiction(inp: ChecklistInputs) -> list[Objection]:
+def _near_limit(inp: ChecklistInputs) -> list[Objection]:
     return [
         _obj(
             inp,
-            "CHK_CONTRADICTION",
-            Severity.HIGH,
+            "CHK_NEAR_LIMIT",
+            Severity.MEDIUM,
             BlockerClass.OVERRIDABLE,
-            AgentName.FRAUD,
-            f"Finding {f.code} contradicts a document or another figure.",
-            f.ev_ids,
-            discriminator=f.finding_id,
+            AgentName.POLICY,
+            f"HARD rule {r.rule_id} passed close to its limit.",
+            r.input_ev_ids,
+            discriminator=r.rule_id,
         )
-        for f in _open_non_policy(inp.findings)
-        if f.basis is FactBasis.CONTRADICTION
+        for r, _, _ in near_limit_results(inp.bundle, inp.policy_results, inp.near_limit_pct)
     ]
+
+
+CHANGED_ROW_TEXT: Final = (
+    "A row of the applicant's bank statement does not add up, so the statement can't be trusted. "
+    "Ask for a fresh one from the bank."
+)
+
+
+def _is_changed_row(f: Finding, inp: ChecklistInputs, unread: Set[tuple[str, int]]) -> bool:
+    """The finding names a changed row of the applicant's statement. When a row can't be read, the balance breaks on
+    the row after it (same page, or the top of the next), so a break there is not taken as a change."""
+    if f.code != "BALANCE_BREAK" or f.params.get("break_kind") != "ROW":
+        return False
+    rows = [parse_ev_id(e) for e in f.ev_ids if e in inp.applicant_rows]
+    return any(not {(r.doc_short, r.page), (r.doc_short, r.page - 1)} & unread for r in rows)
+
+
+def _contradiction(inp: ChecklistInputs) -> list[Objection]:
+    findings = _open_non_policy(inp.findings)
+    unread = {
+        (page.doc_short, page.page)
+        for f in findings
+        if f.code == "EXTRACTION_FAILED" and f.params.get("stage") == "TABLE"
+        for page in map(parse_ev_id, f.ev_ids)
+    }
+    out = []
+    for f in findings:
+        if f.basis is not FactBasis.CONTRADICTION:
+            continue
+        changed = _is_changed_row(f, inp, unread)
+        out.append(
+            _obj(
+                inp,
+                "CHK_CONTRADICTION",
+                Severity.HIGH,
+                BlockerClass.HARD if changed else BlockerClass.OVERRIDABLE,
+                AgentName.FRAUD,
+                CHANGED_ROW_TEXT
+                if changed
+                else f"Finding {f.code} contradicts a document or another figure.",
+                f.ev_ids,
+                discriminator=f.finding_id,
+            )
+        )
+    return out
 
 
 def _binding_not_requested(inp: ChecklistInputs) -> list[Objection]:

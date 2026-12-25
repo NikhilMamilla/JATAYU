@@ -65,6 +65,7 @@ function packet(status: CaseStatus): ReviewPacket {
 
 const noPacket = () => new ApiError("E-API-008", 409, false, "req-1", { missing: "LOAN_PROPOSAL,CAM_VERSION" });
 const runButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Run the analysis again" });
+const noRunButton = () => screen.queryByRole("button", { name: "Run the analysis again" }) === null;
 
 async function openCase(status: CaseStatus, review: ReviewPacket | null = null) {
   api.getCase.mockResolvedValue(detail(status));
@@ -107,9 +108,11 @@ describe("Interrupted state", () => {
     expect(ALL_STATUSES.filter(canRunAgain).sort()).toEqual(["AGENT_FAILED", "INTERRUPTED"]);
   });
 
+  // Since the banner polish (Wed 23 Dec) the button is hidden, not disabled, when the case cannot be run again.
   it.each(ALL_STATUSES)("T-UI-57: the button on a case that is %s", async (status) => {
     await openCase(status);
-    expect(runButton().disabled).toBe(!(status === "INTERRUPTED" || status === "AGENT_FAILED"));
+    if (status === "INTERRUPTED" || status === "AGENT_FAILED") expect(runButton().disabled).toBe(false);
+    else expect(noRunButton()).toBe(true);
   });
 
   it("T-UI-57: starting sends one request for this case, then the page shows the new state", async () => {
@@ -118,7 +121,7 @@ describe("Interrupted state", () => {
     api.startRun.mockResolvedValue({ case_id: "CASE-A001", run_no: 2, status: "QUEUED", case_version: 5 });
     api.getCase.mockResolvedValue(detail("QUEUED", 5));
     await userEvent.dblClick(runButton());
-    await waitFor(() => expect(runButton().disabled).toBe(true));
+    await waitFor(() => expect(noRunButton()).toBe(true)); // queued: nothing to run again
     expect(api.startRun).toHaveBeenCalledTimes(1);
     expect(api.startRun.mock.calls[0]?.[0]).toBe("CASE-A001");
     expect(await screen.findByText("Run 2 is queued for analysis.")).toBeTruthy();
@@ -150,7 +153,7 @@ describe("Interrupted state", () => {
     "T-UI-58: an interrupted case shows no Approve button even if the packet says %s",
     async (packetStatus) => {
       await openCase("INTERRUPTED", packet(packetStatus));
-      expect(screen.getByText("No decision can be made in this state.")).toBeTruthy();
+      expect(screen.getByText("A decision is possible once the agents have finished.")).toBeTruthy();
       expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
     },
   );

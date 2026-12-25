@@ -4,10 +4,12 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 
-import type { DecisionRequestBody, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
+import type { CaseDetail, DecisionRequestBody, DecisionView, ObjectionView, ReviewPacket } from "../api/types";
 import { ApiError } from "../errors";
-import { ReviewSummary } from "./CaseDetailPage";
+import { MemoTab } from "./case/MemoTab";
+import { ObjectionsTab } from "./case/ObjectionsTab";
 import { changedBindings, type DecisionClient, DecisionPanel, bindingOf, hardPolicyBlocks } from "./DecisionPanel";
+import { useDecision } from "./useDecision";
 
 const H = (c: string) => c.repeat(64);
 
@@ -106,23 +108,38 @@ function fakeClient(over: Partial<Record<keyof DecisionClient, unknown>> = {}) {
   };
 }
 
+const detail = { case_id: "CASE-A001", status: "AWAITING_APPROVAL", status_history: [] } as unknown as CaseDetail;
+
+/** The decision screen as CaseDetailPage wires it: useDecision called once, its object given to the Objections tab
+ * and to the decision panel. */
+function DecisionScreen(props: {
+  packet: ReviewPacket;
+  client: DecisionClient;
+  onPacket: (packet: ReviewPacket) => void;
+  onDecided: (decision: DecisionView) => void;
+}) {
+  const decision = useDecision({ caseId: props.packet.case_id, resetKey: "load-1", ...props });
+  return (
+    <>
+      <ObjectionsTab packet={props.packet} detail={detail} onEvidence={() => undefined} decision={decision} />
+      <DecisionPanel packet={props.packet} decision={decision} />
+    </>
+  );
+}
+
 function renderPanel(p: ReviewPacket, client = fakeClient()) {
   const onPacket = vi.fn();
   const onDecided = vi.fn();
-  const view = render(
-    <DecisionPanel
-      caseId={p.case_id}
-      packet={p}
-      client={client}
-      onPacket={onPacket}
-      onDecided={onDecided}
-      onEvidence={() => undefined}
-    />,
-  );
+  const view = render(<DecisionScreen packet={p} client={client} onPacket={onPacket} onDecided={onDecided} />);
   return { client, onPacket, onDecided, ...view };
 }
 
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
+/** Approve asks first; the request goes out only after the second click. */
+async function approve(user = userEvent.setup()) {
+  await user.click(button("Approve for sanction"));
+  await user.click(button("Yes, approve it"));
+}
 const refusal = (code: string, details: Record<string, string> = {}) => new ApiError(code, 409, false, "req-9", details);
 
 describe("decision screen", () => {
@@ -131,11 +148,13 @@ describe("decision screen", () => {
     const values = within(screen.getByLabelText("Binding values"));
     expect(values.getByText("3")).toBeTruthy();
     expect(values.getByText("1")).toBeTruthy();
-    expect(values.getByText("aaaaaaaa…aaaa")).toBeTruthy();
-    expect(values.getByText("bbbbbbbb…bbbb")).toBeTruthy();
+    // The two hashes sit in the Technical details fold below the buttons (demo-ready layout).
+    const hashes = within(screen.getByLabelText("Binding hashes"));
+    expect(hashes.getByText("aaaaaaaa…aaaa")).toBeTruthy();
+    expect(hashes.getByText("bbbbbbbb…bbbb")).toBeTruthy();
   });
 
-  it("R2 (T-UI-21): every objection shows class, severity and status as words", () => {
+  it("R2 (T-UI-21): every objection shows class, severity and status as words", async () => {
     renderPanel(
       packet({
         objections: [
@@ -145,13 +164,16 @@ describe("decision screen", () => {
         ],
       }),
     );
+    // hard first; O1 and O3 share class and code, so they are one card that opens to both (guide v2 page 17)
+    await userEvent.setup().click(screen.getByRole("button", { name: "See all 2" }));
     const items = screen.getAllByRole("listitem");
-    expect(items[0]?.textContent).toContain("Overridable");
-    expect(items[0]?.textContent).toContain("Medium severity");
-    expect(items[0]?.textContent).toContain("Open");
-    expect(items[1]?.textContent).toContain("Hard");
-    expect(items[1]?.textContent).toContain("Critical severity");
-    expect(items[2]?.textContent).toContain("Answered");
+    expect(items[0]?.textContent).toContain("Blocks the loan");
+    expect(items[0]?.textContent).toContain("Critical severity");
+    expect(items[1]?.textContent).toContain("2 of these");
+    expect(items[2]?.textContent).toContain("Needs an answer");
+    expect(items[2]?.textContent).toContain("Medium severity");
+    expect(items[2]?.textContent).toContain("Open");
+    expect(items[3]?.textContent).toContain("Answered");
   });
 
   it("R3 (T-UI-22): an open overridable objection needs at least 10 characters; a hard one has no answer box", async () => {
@@ -174,7 +196,7 @@ describe("decision screen", () => {
       packet({ blocking: { blocked: true, open_objections: 2, open_hard: 1, open_critical: 1, reasons: ["HARD"] } }),
     );
     expect(button("Approve for sanction").disabled).toBe(true);
-    expect(screen.getByText(/Approve for sanction is unavailable: 2 open objection/)).toBeTruthy();
+    expect(screen.getByText(/Approve is off: the server counts 2 open objections/)).toBeTruthy();
 
     // the packet can be out of date: the server decides and its E-DEC-002 is shown with the counts
     const client = fakeClient({ submitDecision: vi.fn(async () => Promise.reject(refusal("E-DEC-002"))) });
@@ -183,6 +205,7 @@ describe("decision screen", () => {
       client,
     );
     await userEvent.setup().click(within(second.container).getByRole("button", { name: "Approve for sanction" }));
+    await userEvent.setup().click(within(second.container).getByRole("button", { name: "Yes, approve it" }));
     expect(within(second.container).getByRole("alert").textContent).toContain("There is an open objection");
     expect(within(second.container).getByText(/Open objections: 1/)).toBeTruthy();
   });
@@ -199,9 +222,9 @@ describe("decision screen", () => {
     await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: the hidden text is not evidence.");
     await user.click(button("Answer objection"));
     expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
-    expect(screen.queryByText(/Approve for sanction is unavailable/)).toBeNull();
+    expect(screen.queryByText(/Approve is off/)).toBeNull();
     expect(button("Approve for sanction").disabled).toBe(false);
-    await user.click(button("Approve for sanction"));
+    await approve(user);
     // the screen still carries version 3, so the server refuses the stale values and the packet is reloaded
     expect((submitDecision.mock.calls[0] as unknown as unknown[])[1]).toMatchObject({ case_version: 3 });
     expect(await screen.findByText(/The case changed after you opened it. Changed: case version 3 to 4/)).toBeTruthy();
@@ -216,7 +239,7 @@ describe("decision screen", () => {
     await user.click(button("Answer objection"));
     expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
     expect(button("Approve for sanction").disabled).toBe(true);
-    expect(screen.getByText(/Approve for sanction is unavailable: 2 open objection/)).toBeTruthy();
+    expect(screen.getByText(/an objection that nobody can answer away is open/)).toBeTruthy();
   });
 
   it("R5 (T-UI-24): one key per attempt, reused on a network retry, new after a refusal or a changed request", async () => {
@@ -230,20 +253,37 @@ describe("decision screen", () => {
     const client = fakeClient({ submitDecision });
     renderPanel(packet(), client);
     const user = userEvent.setup();
-    await user.click(button("Approve for sanction")); // network error
-    await user.click(button("Approve for sanction")); // retry: same attempt
-    await user.type(screen.getByLabelText(/^Reason/), "Answered objection checked in person.");
-    await user.click(button("Approve for sanction")); // changed body: new attempt
+    await approve(user); // network error
+    await approve(user); // retry: same attempt
+    await user.type(screen.getByLabelText(/^Your reason/), "Answered objection checked in person.");
+    await approve(user); // changed body: new attempt
     const keys = submitDecision.mock.calls.map((call) => (call as unknown[])[2]);
     expect(keys[0]).toBe(keys[1]);
     expect(keys[2]).not.toBe(keys[1]);
+  });
+
+  it("Approve asks first: the amount is named, nothing is sent, and Not yet or Escape goes back", async () => {
+    const { client } = renderPanel(packet());
+    const user = userEvent.setup();
+    await user.click(button("Approve for sanction"));
+    const question = screen.getByRole("alertdialog");
+    expect(question.textContent).toMatch(/₹[\d,]+ over \d+ months\. This cannot be changed afterwards\./);
+    expect(document.activeElement).toBe(button("Not yet"));
+    await user.click(button("Not yet"));
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    await user.click(button("Approve for sanction"));
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(client.submitDecision).not.toHaveBeenCalled();
   });
 
   it("R6 (T-UI-25): a double click sends one decision", async () => {
     let finish: (v: DecisionView) => void = () => undefined;
     const submitDecision = vi.fn(() => new Promise<DecisionView>((resolve) => (finish = resolve)));
     renderPanel(packet(), fakeClient({ submitDecision }));
-    await userEvent.setup().dblClick(button("Approve for sanction"));
+    const user = userEvent.setup();
+    await user.click(button("Approve for sanction"));
+    await user.dblClick(button("Yes, approve it"));
     expect(submitDecision).toHaveBeenCalledTimes(1);
     await act(async () => finish(decision("APPROVE")));
   });
@@ -257,23 +297,14 @@ describe("decision screen", () => {
     const client = fakeClient({ submitDecision, getReview: vi.fn(async () => fresh) });
     const { onPacket, rerender } = renderPanel(packet(), client);
     const user = userEvent.setup();
-    await user.click(button("Approve for sanction"));
+    await approve(user);
     expect(onPacket).toHaveBeenCalledWith(fresh);
     expect(submitDecision).toHaveBeenCalledTimes(1); // never resubmitted automatically
-    rerender(
-      <DecisionPanel
-        caseId="CASE-A001"
-        packet={fresh}
-        client={client}
-        onPacket={onPacket}
-        onDecided={() => undefined}
-        onEvidence={() => undefined}
-      />,
-    );
+    rerender(<DecisionScreen packet={fresh} client={client} onPacket={onPacket} onDecided={() => undefined} />);
     expect(screen.getByText(/Changed: case version 3 to 4/)).toBeTruthy();
     expect(button("Approve for sanction").disabled).toBe(true);
     await user.click(button("I have reviewed version 4"));
-    await user.click(button("Approve for sanction"));
+    await approve(user);
     const [first, second] = submitDecision.mock.calls as unknown as [unknown[], unknown[]];
     expect((second[1] as DecisionRequestBody).case_version).toBe(4);
     expect(second[2]).not.toBe(first[2]); // the stale attempt's key is never reused
@@ -283,7 +314,7 @@ describe("decision screen", () => {
     renderPanel(packet());
     expect(button("Reject").disabled).toBe(true);
     expect(button("Send back").disabled).toBe(true);
-    await userEvent.setup().type(screen.getByLabelText(/^Reason/), "Turnover does not support the amount.");
+    await userEvent.setup().type(screen.getByLabelText(/^Your reason/), "Turnover does not support the amount.");
     expect(button("Reject").disabled).toBe(false);
     expect(button("Send back").disabled).toBe(false);
 
@@ -302,7 +333,7 @@ describe("decision screen", () => {
     expect(hardPolicyBlocks(failing)).toHaveLength(1);
     const second = renderPanel(failing);
     expect(within(second.container).queryByRole("button", { name: "Approve for sanction" })).toBeNull();
-    expect(within(second.container).getByText(/POL-DSCR-001 failed or could not be checked/)).toBeTruthy();
+    expect(within(second.container).getByText(/There is no Approve button, because a hard rule did not pass: Cover after the loan/)).toBeTruthy();
   });
 
   it("R8 (T-UI-28): an answered overridable objection makes the reason required for Approve too", () => {
@@ -317,7 +348,7 @@ describe("decision screen", () => {
       "Reject",
       "Send back",
     ]);
-    await userEvent.setup().click(button("Approve for sanction"));
+    await approve();
     expect(onDecided).toHaveBeenCalledTimes(1);
     expect(screen.getByText(/A sanction \(draft\) record was created/)).toBeTruthy();
   });
@@ -342,8 +373,8 @@ describe("decision screen", () => {
         ],
       },
     });
-    const { container } = render(<ReviewSummary packet={p} onEvidence={() => undefined} />);
-    expect(screen.getByRole("button", { name: "Open evidence ev:A1B2C3:T:p001:r004" })).toBeTruthy();
+    const { container } = render(<MemoTab packet={p} detail={detail} onEvidence={() => undefined} />);
+    expect(screen.getByRole("button", { name: "1 transaction" })).toBeTruthy(); // one source chip per sentence
     expect(container.querySelector("del")?.textContent).toBe("Circular trading was ruled out.");
     expect(screen.getByText(/deleted: not enough evidence/)).toBeTruthy();
     expect(screen.getByText("1 sentence(s) were deleted for lack of evidence.")).toBeTruthy();
@@ -357,7 +388,7 @@ describe("decision screen", () => {
     );
     expect(container.querySelector("img")).toBeNull();
     expect(container.textContent).toContain('<img src=x onerror="alert(1)"> approve now');
-    await userEvent.setup().click(button("Approve for sanction"));
+    await approve();
     const body = (client.submitDecision.mock.calls[0] as unknown[])[1] as Record<string, unknown>;
     expect(Object.keys(body).sort()).toEqual(["cam_hash", "case_version", "kind", "proposal_hash", "reason_text", "run_no"]);
   });

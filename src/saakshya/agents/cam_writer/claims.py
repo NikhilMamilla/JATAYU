@@ -21,6 +21,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 
+from saakshya.agents.cam_writer.words import objection_words
 from saakshya.contracts.cam import Claim, PlaceholderKind, PlaceholderSpec
 from saakshya.contracts.enums import (
     AgentName,
@@ -355,6 +356,9 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
     if not inp.proposals:
         return [_missing(inp, "the proposed structure")]
     proposal = inp.proposals[-1]
+    no_loan = (
+        str(proposal.binding_constraint) == "NONE_FEASIBLE"
+    )  # its amounts are zeros, not a loan
     ev_ids: tuple[str, ...] | None = None
     for app in inp.applications:
         ev_ids = _grounded(inp, list(app.field_ev_ids.values()))
@@ -362,7 +366,7 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             break
     if ev_ids is None:
         return [_missing(inp, "the proposed structure")]
-    return [
+    sized = [
         _claim(
             inp,
             "CLAIM_PROPOSAL",
@@ -375,6 +379,8 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             ev_ids=ev_ids,
             basis=FactBasis.CALCULATED,
         ),
+    ]
+    limit = [
         _claim(
             inp,
             "CLAIM_BINDING_CONSTRAINT",
@@ -384,6 +390,7 @@ def _proposal_claims(inp: ClaimInputs) -> list[Claim]:
             basis=FactBasis.CALCULATED,
         ),
     ]
+    return limit if no_loan else sized + limit
 
 
 def _objection_claims(inp: ClaimInputs) -> list[Claim]:
@@ -393,7 +400,8 @@ def _objection_claims(inp: ClaimInputs) -> list[Claim]:
     groups: dict[tuple[str, str], list[Objection]] = {}
     for o in sorted(inp.objections, key=lambda x: x.objection_id):
         if o.status == ObjectionStatus.OPEN:
-            groups.setdefault(("CLAIM_OBJECTION_OPEN", o.code), []).append(o)
+            key = objection_words(o.code, o.blocker_class.value)
+            groups.setdefault(("CLAIM_OBJECTION_OPEN", key), []).append(o)
         elif o.status == ObjectionStatus.CLEARED and o.answer_text:
             groups.setdefault(("CLAIM_OBJECTION_ANSWERED", o.code), []).append(o)
     claims: list[Claim] = []

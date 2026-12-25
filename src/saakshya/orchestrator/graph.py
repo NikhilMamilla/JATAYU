@@ -160,19 +160,31 @@ def _resolve(
 
 
 def _inputs_ref(node: Node, state: GraphState) -> dict[str, str]:
-    """What the graph tells an agent beyond the case: the Policy stage, or the recheck."""
+    """What the graph tells an agent beyond the case: the Policy stage, the Challenger's round and the
+    other agents' statuses, the recheck, or the message the agent has to answer."""
     if node.stage is not None:
         return {loop.STAGE_KEY: node.stage.value}
     if node.name == NODE_CHALLENGER:
         statuses = {
             AgentName(agent): AgentStatus(result["status"])
             for agent, result in state.get("agent_status", {}).items()
+            if agent != AgentName.CHALLENGER.value  # it does not grade itself in a second round
         }
-        return {loop.AGENT_STATUSES_KEY: loop.agent_statuses_ref(statuses)}
+        return {
+            loop.AGENT_STATUSES_KEY: loop.agent_statuses_ref(statuses),
+            loop.CHALLENGER_ROUND_KEY: str(state.get("challenger_rounds", 0) + 1),
+        }
+    if node.agent == AgentName.STRUCTURING:
+        challenge = state.get("challenge")
+        if challenge is not None and challenge.target == AgentName.STRUCTURING:
+            return {loop.CHALLENGE_MESSAGE_ID_KEY: challenge.msg_id}
+        return {}
     if node.name == RECHECK_NODE.name:
         recheck = state.get("recheck")
         assert recheck is not None  # only reached through the "recheck" routing branch
-        return loop.recheck_refs(recheck)
+        return {**loop.recheck_refs(recheck), **state.get("row_doubt", {})}
+    if node.agent == AgentName.CASH_FLOW:
+        return dict(state.get("row_doubt", {}))
     return {}
 
 
@@ -266,6 +278,8 @@ def _make_agent_node(
         update: dict[str, Any] = {"agent_status": agent_status}
         if output.status == AgentStatus.FAILED:
             update["failed_agent"] = agent.value
+        if agent == AgentName.INTAKE:
+            update["row_doubt"] = loop.row_doubt_refs(output.messages)
         reroutes = state.get("reroutes", 0)
         if node.name == RECHECK_NODE.name:
             update["reroutes"] = reroutes + 1
@@ -560,6 +574,7 @@ def run_once(
         "recheck": None,
         "challenger_rounds": 0,
         "challenge": None,
+        "row_doubt": {},
         "pending_recheck": (),
         "pending_challenge": (),
     }

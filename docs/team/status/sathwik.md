@@ -1331,3 +1331,37 @@ Risk: none of mine for G4.
 Honest percent:
 - rows 1 to 4: 100 % (merged);
 - row 5: W2-SW-11 100 %; W3-SW-02 design 100 %; A6 and the K11 pin 100 % (merged, #358); chaos note wording 90 % (#371 IN_REVIEW); hardening 44 100 %.
+
+### Sathwik, Wed 23 Dec 2026 13:20 IST (Week 3 closing statement)
+Main: `b846c1e`. Chaos (Nikhil's final run): 91 passed, 0 failed, 12 deselected, on 23ebbd8. It was not re-run on b846c1e.
+
+Week 3 is closed for Sathwik at main `b846c1e`. Every Week 3 item below is merged and contained in b846c1e (checked with `git merge-base --is-ancestor` on each merge commit), or PLANNED. Nothing of mine is STUB.
+
+Merged (all in main `b846c1e`):
+- W3-SW-01: GSTR-3B and financial-statements parsers, on our synthetic layouts only (#224, #229).
+- W2-SW-11: accuracy runner, recalculation and consistency check; accuracy run 4 (#348). Generator 0.7.0, development seeds 1 to 20, no hold-out seed.
+- W3-SW-02: chaos suite design note. The code is Nikhil's backstop (#306, #313, #321, #344, #346, #354), opened on my behalf by Nikhil.
+- Hardening 44: the Fraud re-check replay (#326).
+- A6 in the chaos suite, the K11 re-check pin, and the helper checks running as unit (#358, under [OK-4]).
+- Chaos note wording after hardening 42 and 43, with the K13 and K16 outcomes (#371).
+- Status files and board cells (#333, #334, #343, #353, #372 and earlier).
+
+Known limits, PLANNED, not built before G4 (not mine to build):
+- Hardening 45: a brief database lock fails the run, and an officer starts a new run (decision 82).
+- A6 over the recovery logs passes on empty text today, because the in-process recovery path logs nothing (#358 finding).
+
+Week 4: generator 0.8.0 (decision 67), when Nikhil selects it. Not started. No hold-out seed was generated or run.
+
+UI day, Wed 23 Dec (on `integration`, not in main `b846c1e`), Saket's UI work taken over with Nikhil's written OK:
+- Merged: #391 (Summary tab and evidence panel, at `bc5c83b`), #394 (audit trail restyle, at `b031f65`), #397 (Rules, Memo and Objections tabs, Summary fixes, audit dates, at `f629df9`). #397 also carries the money-circle fix `32a1298` (the all-trips total said once), pushed after #391 merged.
+- Closed: #395 (words.ts came into integration with #391; the branch is kept).
+- IN_REVIEW: #401, the tabs polish (Objections tab number, amber Overridable badge, Rules limit column, Summary with no loan), from integration `82d7fcd`, head `b8338fb`. Found, not changed: on a `NONE_FEASIBLE` case the decision banner (`DecisionBanner.tsx`, Rishith's file) still shows Proposed ₹0.00 and EMI ₹0.00.
+
+What I ran:
+- Tue 22 Dec, from 15:30 until the chaos run was finished: nothing (no pytest, no make chaos).
+- Wed 23 Dec: only the web tests and typecheck in the web container, and the dev app (synthetic data) for screenshots: demo mode, and store mode with the seeded real-worker cases plus one case uploaded (six synthetic PDFs) and run by the real worker. No pytest, no make chaos.
+- I did not touch `test_sigterm_on_an_idle_worker_exits_0`.
+
+Not verified by me: the chaos suite on `b846c1e` (not re-run, as Nikhil reports).
+
+Blocked: nothing of mine.

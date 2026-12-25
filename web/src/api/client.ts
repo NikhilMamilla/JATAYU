@@ -7,16 +7,23 @@
 import { ApiError } from "../errors";
 import type { BankSlot } from "../upload/bankSlot";
 import type {
+  ActivityView,
+  AnswerView,
   AuditListResponse,
+  CodeView,
   AuditVerifyResponse,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
   DecisionRequestBody,
   DecisionView,
+  DeskView,
   DocType,
+  EvidenceBatch,
   EvidenceView,
   FinalisedView,
+  LabView,
+  TrickBody,
   HealthResponse,
   ObjectionView,
   ReviewPacket,
@@ -25,6 +32,13 @@ import type {
   UploadChunkAck,
   UploadSession,
   UserView,
+  EngineView,
+  WorkflowView,
+  IdentifiedView,
+  HelperView,
+  BriefView,
+  PlanView,
+  ChainTrialView,
 } from "./types";
 
 export interface ClientOptions {
@@ -51,6 +65,8 @@ interface RequestOptions {
   query?: Record<string, string | number | undefined>;
   /** For the few calls that may take longer than the client's normal limit. */
   timeoutMs?: number;
+  /** The answer is a picture, not JSON (errors still are JSON). */
+  picture?: boolean;
 }
 
 const SESSION_GONE = new Set(["E-AUTH-002", "E-AUTH-004"]);
@@ -68,6 +84,12 @@ function isEnvelope(value: unknown): value is {
   );
 }
 
+/** One page of a document as a picture. `marked`: the server found the cited row and marked it. */
+export interface PagePicture {
+  blob: Blob;
+  marked: boolean;
+}
+
 export class ApiClient {
   private readonly options: ClientOptions;
 
@@ -75,7 +97,7 @@ export class ApiClient {
     this.options = options;
   }
 
-  async request<T>(method: "GET" | "POST" | "PUT", path: string, options: RequestOptions = {}): Promise<T> {
+  async request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, options: RequestOptions = {}): Promise<T> {
     if (!path.startsWith("/api/v1/")) {
       throw new Error("ApiClient only calls same-origin /api/v1/ paths");
     }
@@ -106,6 +128,7 @@ export class ApiClient {
     }, options.timeoutMs ?? this.options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     let response: Response;
     let text: string;
+    let picture: Blob | null = null;
     try {
       response = await (this.options.fetchImpl ?? fetch)(url, {
         method,
@@ -115,7 +138,8 @@ export class ApiClient {
         cache: "no-store",
         signal: controller.signal,
       });
-      text = response.status === 204 ? "" : await response.text();
+      if (options.picture && response.ok) picture = await response.blob();
+      text = response.status === 204 || picture !== null ? "" : await response.text();
     } catch {
       throw new ApiError(timedOut ? "E-NET-003" : "E-NET-001", 0, true, requestId);
     } finally {
@@ -123,6 +147,7 @@ export class ApiClient {
     }
 
     if (response.status === 204) return undefined as T;
+    if (picture !== null) return { blob: picture, marked: response.headers.get("X-Row-Marked") === "1" } as T;
     let parsed: unknown = undefined;
     try {
       parsed = JSON.parse(text);
@@ -177,6 +202,77 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/review`);
   }
 
+  /** The rules, the score and the rates the worker decides with. No case data. */
+  getEngine(): Promise<EngineView> {
+    return this.request("GET", "/api/v1/engine");
+  }
+
+  /** What waits, what was found and how well the checks did. Counts of stored results. */
+  getDesk(): Promise<DeskView> {
+    return this.request("GET", "/api/v1/engine/desk");
+  }
+
+  /** The code behind each step, read from the modules this server is running. No case data. */
+  getCode(): Promise<CodeView> {
+    return this.request("GET", "/api/v1/engine/code");
+  }
+
+  /** Real PDF files of a made-up business with one trick in them. Demo servers only (404 elsewhere). */
+  makeTrick(body: TrickBody): Promise<LabView> {
+    return this.request("POST", "/api/v1/lab/documents", { body, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+  }
+
+  /** Who wrote what in the current run, and at which millisecond. */
+  getActivity(caseId: string): Promise<ActivityView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/activity`);
+  }
+
+  /** What one PDF is, before it belongs to a case. The server keeps nothing of it. */
+  identifyFile(bytes: ArrayBuffer): Promise<IdentifiedView> {
+    return this.request("POST", "/api/v1/uploads/identify", { rawBody: bytes, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+  }
+
+  /** One question about all cases, the lending rules or this app. `caseId`: the case page it was asked on. */
+  askHelper(question: string, caseId?: string): Promise<HelperView> {
+    return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null }, timeoutMs: 45_000 });
+  }
+
+  /** What to ask the owner, a draft letter, and companies this case shares with others. */
+  getBrief(caseId: string): Promise<BriefView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
+  }
+
+  /** The EMI and the cover for another amount or time. Nothing is saved. */
+  getPlan(caseId: string, amountPaise: number, months: number): Promise<PlanView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months } });
+  }
+
+  /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */
+  tryAudit(seq?: number): Promise<ChainTrialView> {
+    return this.request("POST", "/api/v1/insight/audit-trial", { query: { seq } });
+  }
+
+  /** One question about one case. It changes nothing on the server. */
+  askCase(caseId: string, question: string): Promise<AnswerView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question }, timeoutMs: 45_000 });
+  }
+
+  /** One page of a document, drawn by the server. The file itself is never sent to the browser. */
+  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string): Promise<PagePicture> {
+    const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}/pages/${page}`;
+    return this.request("GET", path, { query: { ev_id: evId }, picture: true, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+  }
+
+  /** Take a case off the list. The server refuses it once anything was decided; the audit trail keeps a record. */
+  removeCase(caseId: string): Promise<void> {
+    return this.request("DELETE", `/api/v1/cases/${encodeURIComponent(caseId)}`);
+  }
+
+  /** What each agent did in the current run, in order. Readable while the run is going. */
+  getWorkflow(caseId: string): Promise<WorkflowView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/workflow`);
+  }
+
   // Uploads (Hansika's router, W3-HK-02). The upload screen calls these through the UploadClient interface
   // (web/src/upload/uploadClient.ts).
   createUpload(
@@ -219,6 +315,21 @@ export class ApiClient {
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
   getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
+  /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only
+   * listed in `missing`. */
+  getEvidenceList(caseId: string, evIds: readonly string[]): Promise<EvidenceBatch> {
+    const query = new URLSearchParams(evIds.map((ev) => ["ids", ev]));
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence?${query.toString()}`);
+  }
+
+  /**
+   * Creates a draft case (201). The applicant label is sent exactly as given, as the only body field: the server
+   * checks 1 to 120 characters. The requested amount is not part of creation (it comes from the loan application).
+   */
+  createCase(applicantLabel: string, idempotencyKey: string): Promise<CaseDetail> {
+    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel }, idempotencyKey });
   }
 
   /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */

@@ -105,7 +105,7 @@ def test_ssc_06_a_document_that_fails_closed_still_has_its_signals_written() -> 
     assert rig.store.statements == {}
 
 
-def test_ssc_07_a_file_that_failed_the_file_check_is_not_scanned() -> None:
+def test_ssc_07_a_scan_of_a_file_that_failed_the_file_check_is_never_used() -> None:
     called: list[str] = []
 
     def spy(task: str, data: bytes, **kw: Any) -> ChildOutcome[Any]:
@@ -114,11 +114,11 @@ def test_ssc_07_a_file_that_failed_the_file_check_is_not_scanned() -> None:
 
     rig = Rig([bank("DOC-A-001", b"not a pdf at all")], runner=spy)
     report = rig.run()
-    assert report.signals == () and called == ["classify_pdf"]
+    assert report.signals == () and [p.error_code for p in report.documents] == ["E-UPL-002"]
     good = Rig([bank("DOC-A-002", statement_pdf())], runner=spy)
     called.clear()
     good.run()
-    assert called == ["classify_pdf", "scan_document", "ingest_bank"]
+    assert sorted(called) == ["classify_pdf", "ingest_bank", "scan_document"]  # each once
 
 
 def test_ssc_08_a_scan_that_crashes_is_a_visible_issue_never_a_clean_scan() -> None:

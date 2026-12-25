@@ -19,6 +19,7 @@ from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenar
 from tests.finance import store_case as sc
 from tests.orchestrator.conftest import FakeClock as GraphClock
 from tests.orchestrator.conftest import seed_case_from_bundle
+from tests.recon.test_cycles import _ring
 from tests.store.conftest import FakeClock
 
 from saakshya.agents.cash_flow import agent as cash_flow
@@ -307,12 +308,13 @@ def test_t_fra_24_round_trip_raises_the_mismatch_and_asks_for_a_recheck() -> Non
     assert message.run_id == "RUN-CASE-HAND-01-0001"
 
 
-def test_t_fra_25_no_recheck_without_bank_above_gst() -> None:
+def test_t_fra_25_flagged_money_is_rechecked_even_when_the_bank_matches_gst() -> None:
     within = agent.plan(
         agent.CaseInputs((_statement(),), (_gst(13 * LAKH),), frozenset()), "CASE-HAND-01", 1
     )
     assert "GST_BANK_MISMATCH" not in {f.code for f in within.findings}
-    assert within.messages == ()  # round-trips alone do not ask Cash-Flow to re-check
+    (message,) = within.messages  # decision 96: money that only went round is no sale
+    assert message.kind is MessageKind.REQUEST_RECHECK and "GST" not in message.text
 
 
 def test_t_fra_26_unit_anomaly_replaces_the_mismatch() -> None:
@@ -627,3 +629,30 @@ def test_t_fra_35_a_failing_fraud_agent_fails_the_run_never_a_silent_pass(
     assert _fraud(conn, case_id) == []  # nothing half-written
     codes = [o.code for o in objections_repo.list_objections(conn, case_id, 1)]
     assert "AGENT_FAILED" in codes
+
+
+def test_every_piece_of_money_that_came_back_is_left_out_of_the_recount() -> None:
+    statements = _ring(0, pieces=5)
+    built = agent.plan(agent.CaseInputs(statements, (), frozenset()), "CASE-HAND-01", 1)
+    (circle,) = [f for f in built.findings if f.code == "CIRCULAR_TRADING"]
+    assert circle.severity is Severity.CRITICAL
+    applicant = next(s for s in statements if s.holder_role == "APPLICANT")
+    credits = {t.ev_id for t in applicant.transactions if t.direction == "CR"}
+    assert len(credits) == 5 and credits <= set(circle.ev_ids)
+    bank = agent.applicant_bank(statements, frozenset())
+    assert agent._flagged_credits(bank, None, agent.search_cycles(statements)) == credits
+
+
+def test_a_circle_that_shrinks_is_high_and_says_so() -> None:
+    built = agent.plan(agent.CaseInputs(_ring(10), (), frozenset()), "CASE-HAND-01", 1)
+    (circle,) = [f for f in built.findings if f.code == "CIRCULAR_TRADING"]
+    assert circle.severity is Severity.HIGH
+    assert "Each party kept a part of it." in circle.summary
+
+
+def test_one_account_names_the_pair_to_ask_about_and_accuses_nobody() -> None:
+    built = agent.plan(agent.CaseInputs(_ring(8, holders="A"), (), frozenset()), "CASE-HAND-01", 1)
+    (limit,) = [f for f in built.findings if f.code == "MULTIHOP_NOT_ASSESSABLE"]
+    assert limit.severity is Severity.MEDIUM and len(limit.ev_ids) == 2
+    assert "Ask for the bank statements of both." in limit.summary
+    assert "CIRCULAR_TRADING" not in {f.code for f in built.findings}

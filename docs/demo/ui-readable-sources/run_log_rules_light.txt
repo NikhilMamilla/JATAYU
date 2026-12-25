@@ -1,0 +1,58 @@
+
+Readable sources for other papers (light theme), 2026-12-25 15:46 UTC, 1366 x 768, demo_live on feat/rishith-readable-sources; synthetic data
+  ok   /login (168 ms)
+  ok   /login (55 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (1078 ms)
+  ok   light theme on
+  ok   case list loaded (114 ms)
+  Meruva case: CASE-B5028C733F
+  ok   /cases/CASE-B5028C733F (394 ms)
+  ok   a rule with source chips (4 ms)
+  rules with sources: Cheque bounces POL-BNC-001 Hard 0 3 or less Passed 1 source || Cover after the loan POL-DSCR-001 Hard 1.4433 1.25 or more Passed 4 sources || PAN and name match POL-KYC-001 Hard Yes Yes Passed 9 sources || Business type allowed POL-SEC-001 Hard Manufacturing Not arms, crypto, gambling  || Udyam registration valid POL-UDY-001 Hard Yes Yes Passed 6 sources || Years in business POL-VIN-001 Hard 138 months 24 months or more Passed 1 source || Credit score POL-BUR-001 Soft 760 650 or more Passed 1 source || Credit report is recent POL-BUR-002 Soft 35 days 90 days or less Passed 1 source || Largest single payer POL-CON-001 Soft 25.01% 50% or less Passed 13 sources || Cash share of deposits POL-CSH-001 Soft 0% 40% or less Passed 13 sources || The business asked for ₹20,00,000.00 over 36 months. 2 sources || The average bank balance is ₹45,93,610.65. 25 sources || On average, ₹4,99,987.79 comes in each month. 13 sources || The share of deposits made in cash is 0.00%. 13 sources || Returned cheques and mandates in the review period: 0. 1 source || Before this loan, the cash covers the debt 3.33 times. 4 sources || Money received in the bank is 1.02 times the sales in the GST return. 17 sources || The risk grade is A. 39 sources || 15 of 15 policy rules passed. 34 sources || We recommend that the officer consider ₹20,00,000.00 over 36 months with an inst || What limits the loan: the amount that was asked for. 7 sources
+  opened the sources of: The risk grade is A. 39 sources
+  ok   readable rows in the panel (219 ms)
+  rows in order:
+    Credit bureau report, Bureau score  |  ev:2CE313:F:p001:r005
+    Credit bureau report, Payments 30+ days late, last 12 months  |  ev:2CE313:F:p001:r008
+    Credit bureau report, Payments 90+ days late, last 24 months  |  ev:2CE313:F:p001:r009
+    Credit bureau report, Credit used  |  ev:2CE313:F:p001:r010
+    Credit bureau report, Credit enquiries, last 6 months  |  ev:2CE313:F:p001:r011
+    Bank statement, page 1  |  ev:37C6C9:P:p001:r000
+    5 April 2025, ZORVEX TEXTILES PRIVATE LIMITED, ₹4,99,801.65 in  |  ev:37C6C9:T:p001:r001
+    10 April 2025, ₹1,74,952.20 out  |  ev:37C6C9:T:p001:r002
+    5 May 2025, QUILLON AGRO TRADERS, ₹4,99,846.55 in  |  ev:37C6C9:T:p001:r003
+    10 May 2025, ₹1,75,001.45 out  |  ev:37C6C9:T:p001:r004
+    5 June 2025, ZORVEX TEXTILES PVT LTD, ₹5,00,118.20 in  |  ev:37C6C9:T:p001:r005
+    10 June 2025, ₹1,74,996.70 out  |  ev:37C6C9:T:p001:r006
+    5 July 2025, M/S BRAMBLEWOOD STEEL WORKS, ₹5,00,060.95 in  |  ev:37C6C9:T:p001:r007
+    10 July 2025, ₹1,75,061.50 out  |  ev:37C6C9:T:p001:r008
+    5 August 2025, ZORVEX, ₹4,99,921.95 in  |  ev:37C6C9:T:p001:r009
+    10 August 2025, ₹1,74,919.20 out  |  ev:37C6C9:T:p001:r010
+    5 September 2025, VELDORA TEXTILES PRIVATE LIMITED, ₹5,00,149.65 in  |  ev:37C6C9:T:p001:r011
+    10 September 2025, ₹1,74,905.80 out  |  ev:37C6C9:T:p001:r012
+    5 October 2025, QUILLON AGRO TRADERS, ₹5,00,069.30 in  |  ev:37C6C9:T:p001:r013
+    10 October 2025, ₹1,74,988.60 out  |  ev:37C6C9:T:p001:r014
+    5 November 2025, TEXTILES ZORVEX PRIVATE LIMITED, ₹5,00,247.60 in  |  ev:37C6C9:T:p001:r015
+    10 November 2025, ₹1,75,056.10 out  |  ev:37C6C9:T:p001:r016
+    5 December 2025, B STEEL WORKS, ₹4,99,751.70 in  |  ev:37C6C9:T:p001:r017
+    10 December 2025, ₹1,75,042.50 out  |  ev:37C6C9:T:p001:r018
+    5 January 2026, VELDORA TEXTURES PRIVATE LIMITED, ₹5,00,114.85 in  |  ev:37C6C9:T:p001:r019
+    10 January 2026, ₹1,74,954.50 out  |  ev:37C6C9:T:p001:r020
+    5 February 2026, ZOVREX TEXTILES PRIVATE LIMITED, ₹4,99,937.40 in  |  ev:37C6C9:T:p001:r021
+    10 February 2026, ₹1,75,021.05 out  |  ev:37C6C9:T:p001:r022
+    5 March 2026, QUILLON AGRO TRADE, ₹4,99,833.70 in  |  ev:37C6C9:T:p001:r023
+    10 March 2026, ₹1,75,084.60 out  |  ev:37C6C9:T:p001:r024
+    Financial statements, Depreciation  |  ev:A8F2EE:F:p001:r006
+    Financial statements, Finance cost  |  ev:A8F2EE:F:p001:r007
+    Financial statements, Profit after tax  |  ev:A8F2EE:F:p001:r008
+    Financial statements, Long-term debt due this year  |  ev:A8F2EE:F:p001:r009
+    GST return (GSTR-3B), Taxable sales  |  ev:B8CCBA:F:p001:r005
+    GST return (GSTR-3B), IGST  |  ev:B8CCBA:F:p001:r006
+    GST return (GSTR-3B), CGST  |  ev:B8CCBA:F:p001:r007
+    GST return (GSTR-3B), SGST  |  ev:B8CCBA:F:p001:r008
+    Loan application, Date business began  |  ev:F0367A:F:p001:r007
+  ok   every row is in words
+  ok   no sideways scroll in the panel
+  shot light-03-meruva-rule-sources.png (theme light, height 1560)
+RESULT PASS

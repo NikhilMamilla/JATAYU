@@ -1,0 +1,105 @@
+/* Screens: sign in, case list, upload (UI guide v2, pages 10, 13, 14, 18). Colour tokens only, no hex value. */
+
+/* Sign in (page 14): the cover is always dark, the form card follows the saved theme. The cover runs the full width
+   of the window even though <main> is 1240 wide. */
+.login-cover {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 420px;
+  gap: var(--space-6);
+  align-items: center;
+  box-sizing: border-box;
+  /* Fills the whole window, whatever the screen height. */
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  overflow: auto;
+  padding: var(--space-6) max(var(--space-3), calc((100vw - var(--content)) / 2 + var(--space-3)));
+  background: var(--page);
+  color: var(--text);
+}
+.login-brand { min-width: 0; }
+.login-name { font: 800 96px/96px var(--font-display); margin: 0; color: var(--text); letter-spacing: -0.02em; }
+.login-name .brand-dot { color: var(--accent); }
+.login-mark { font: 400 44px/52px var(--font-mark); color: var(--muted); margin: var(--space-2) 0 var(--space-4); }
+.login-line { font: 400 17px/27px var(--font-sans); color: var(--muted); margin: 0; max-width: 28rem; }
+.login-card { max-width: none; margin: 0; background: var(--card); color: var(--text); border-color: var(--rule); }
+.login-card h2 { margin-top: 0; }
+.password-row { position: relative; display: grid; }
+.password-row input { padding-right: 44px; }
+.password-eye { position: absolute; right: 0; top: 0; min-height: 40px; width: 40px; padding: 0; border: 0; background: transparent; color: var(--muted); }
+.password-eye:hover { background: transparent; color: var(--text); }
+@media (max-width: 999px) {
+  .login-cover { grid-template-columns: minmax(0, 1fr); }
+  .login-name { font-size: 64px; line-height: 64px; }
+}
+
+/* Case list (page 14): the table sits in one box; the foot line counts the cases. */
+.page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
+.page-head h1 { margin: 0; }
+.case-table { border: 1px solid var(--rule); background: var(--card); padding: var(--space-3) var(--space-4) var(--space-2); }
+.case-table table { table-layout: auto; }
+.case-table th, .case-table td { padding: 10px var(--space-2); }
+.case-table th { border-bottom-color: var(--text); }
+.case-table .business { font-weight: 600; }
+.case-table .when { color: var(--muted); font-family: var(--font-sans); white-space: nowrap; }
+.case-table .chip { font-weight: 500; }
+.table-foot { margin: var(--space-2) 0 0; font-size: 13px; }
+
+/* Upload (page 18): the checklist on the left, one form on the right. The checklist only says what this screen
+   knows; it never says read or verified. */
+.upload-layout { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: var(--space-5); align-items: start; margin-top: var(--space-3); }
+.upload-side { display: flex; flex-direction: column; }
+.level > .upload-side > .checklist, .level > .upload-main > :last-child { flex: 1; }
+.upload-main { display: flex; flex-direction: column; }
+.upload-main { min-width: 0; }
+.checklist { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); background: var(--card); }
+.checklist li { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 10px var(--space-3); border-bottom: 1px solid var(--rule); }
+.checklist li:last-child { border-bottom: 0; }
+.checklist-current { background: var(--sunk); box-shadow: inset 3px 0 0 var(--accent); }
+.checklist-name { font-weight: 500; }
+.upload-form { display: grid; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+.upload-form .box-title { margin: 0; }
+.upload-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.upload-head .field { min-width: 14rem; }
+.upload-form select, .upload-form input[type="text"], .upload-form input[type="password"], .upload-form input[type="file"] { width: 100%; }
+.bank-fields { border: 0; margin: 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.bank-fields legend { grid-column: 1 / -1; padding: 0; font: 600 15px/22px var(--font-sans); margin-bottom: var(--space-1); }
+.bank-fields .bank-refused { grid-column: 1 / -1; }
+.bank-fields .error:empty { display: none; }
+.upload-actions { display: flex; align-items: center; gap: var(--space-3); }
+@media (max-width: 999px) {
+  .upload-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* New case (page 18) and Start analysis. */
+.new-case { display: flex; flex-direction: column; min-height: calc(100vh - 260px); }
+/* The form sits in the middle of the page (guide page 18); the way back stays top left. */
+.new-case-form { width: 100%; max-width: 32rem; display: grid; gap: var(--space-3); margin: auto; }
+.new-case-form .box-title { margin: 0; font: 700 22px/26px var(--font-display); }
+.new-case-form input { width: 100%; }
+.page-head .btn { text-decoration: none; }
+.upload-side { display: grid; gap: var(--space-3); }
+.start-analysis { display: grid; gap: var(--space-2); }
+.start-analysis p { margin: 0; font-size: 13px; line-height: 22px; }
+.upload-main > .start-analysis { margin-bottom: var(--space-3); }
+.ok .start-analysis { margin-top: var(--space-2); }
+.start-analysis .actions { align-items: center; }
+
+/* "Choose File" looks like our buttons (page 10): square 2 px corners, a 1 px text line, the card colour. */
+.upload-form input[type="file"] { padding: var(--space-1); cursor: pointer; }
+.upload-form input[type="file"]::file-selector-button {
+  font: 500 15px/22px var(--font-sans);
+  min-height: 30px;
+  margin-right: var(--space-3);
+  padding: 0 var(--space-3);
+  border: 1px solid var(--text);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+}
+.upload-form input[type="file"]:hover::file-selector-button { background: var(--sunk); }
+.upload-form input[type="file"]:disabled::file-selector-button { background: var(--sunk); color: var(--muted); border-color: var(--rule); cursor: not-allowed; }

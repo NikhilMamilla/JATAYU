@@ -167,3 +167,38 @@ def test_recursion_limit_equals_config_app_yaml() -> None:
 
     cfg = yaml.safe_load((Path(__file__).parents[2] / "config" / "app.yaml").read_text("utf-8"))
     assert cfg["graph"]["recursion_limit"] == graph.RECURSION_LIMIT
+
+
+def _doubt(**changes: object) -> AgentMessage:
+    fields: dict[str, object] = {
+        "msg_id": "MSG-D",
+        "run_id": "RUN-1",
+        "frm": AgentName.INTAKE,
+        "to": AgentName.CASH_FLOW,
+        "kind": MessageKind.FINDING,
+        "severity": Severity.HIGH,
+        "code": "ROW_IN_DOUBT",
+        "text": "",
+        "ev_ids": (EV_1, EV_2),
+    }
+    return AgentMessage.model_validate({**fields, **changes})
+
+
+def test_a_row_in_doubt_is_passed_on_with_its_message_id_and_rows() -> None:
+    assert loop.row_doubt_refs([_doubt()]) == {
+        "doubt_message_id": "MSG-D",
+        "doubt_ev_ids": f"{EV_1},{EV_2}",
+    }
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"frm": AgentName.FRAUD},
+        {"to": AgentName.FRAUD},
+        {"kind": MessageKind.ANSWER},
+        {"code": "SOMETHING_ELSE"},
+    ],
+)
+def test_no_other_message_is_read_as_a_row_in_doubt(changes: dict[str, object]) -> None:
+    assert loop.row_doubt_refs([_doubt(**changes)]) == {}

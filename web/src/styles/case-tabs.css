@@ -1,0 +1,202 @@
+/* Rules, Memo and Objections tabs (UI guide v2, pages 12, 17 and 19). Colour token names only (tokens.css), never a
+   hex value. The tables, cards and words follow the guide; nothing here changes what a tab says. */
+
+/* Rules tab: "12 of 15 passed", then the table; numbers align right; the rule id small under its words. */
+.rules-count {
+  margin: 0 0 var(--space-3);
+  font: 700 18px/24px var(--font-display);
+}
+
+.tab-table {
+  overflow-x: auto;
+}
+
+.rules-table {
+  min-width: 760px;
+}
+
+.rules-table tbody tr {
+  transition: background-color 120ms;
+}
+
+.rules-table tbody tr:hover {
+  background: var(--sunk);
+}
+
+.rules-table td {
+  vertical-align: middle;
+}
+
+.rules-table th.num {
+  text-align: right;
+}
+
+.rules-table td.num {
+  font: 500 13px/22px var(--font-mono);
+  text-align: right;
+}
+
+.rule-value {
+  white-space: nowrap;
+}
+
+/* Words in the value and limit columns read in the normal face; the limit column is wide enough for the sector
+   list to take two lines at most. */
+.rules-table td.rule-text {
+  font: 400 14px/20px var(--font-sans);
+  text-align: right;
+}
+
+.rule-limit {
+  min-width: 11rem;
+  max-width: 18rem;
+}
+
+/* The words and the id each stay on one line, the id under the words, so the limit and sources columns fit at
+   1366 px. */
+.rule-words,
+.rule-id {
+  display: block;
+  white-space: nowrap;
+}
+
+.rule-words {
+  font-weight: 500;
+}
+
+.rule-id {
+  font: 500 11px/16px var(--font-mono);
+  color: var(--muted);
+}
+
+.rule-kind {
+  font: 500 12px/17px var(--font-mono);
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.rule-result,
+.rule-sources {
+  white-space: nowrap;
+}
+
+/* Memo tab: a heading per section, the sentences in the serif face, one source chip after each sentence. */
+.memo-section {
+  margin: var(--space-4) 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.memo-section h3 {
+  margin: 0 0 var(--space-2);
+  font: 500 12px/17px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--atext);
+}
+
+.memo .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.memo .list li {
+  margin-bottom: var(--space-3);
+}
+
+.memo-text {
+  margin-right: var(--space-2);
+  font: 400 17px/27px var(--font-serif);
+}
+
+.memo-deleted del {
+  color: var(--muted);
+}
+
+.memo-limits {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+/* Objections tab: one card per objection or group; type, severity and status first, the code small at the end. */
+.objections,
+.objection-group .list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.objection,
+.objection-group {
+  margin-bottom: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  background: var(--card);
+}
+
+.objection-group .list {
+  margin-top: var(--space-3);
+}
+
+.objection-group .objection {
+  background: var(--page);
+}
+
+.objection-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.objection-meta {
+  font: 500 12px/17px var(--font-mono);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.objection-code {
+  margin-left: auto;
+  font: 500 11px/16px var(--font-mono);
+  color: var(--muted);
+}
+
+.objection-text {
+  margin: 0 0 var(--space-2);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.objection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.objection-actions button + button {
+  margin-left: 0;
+}
+
+.objection-hard {
+  margin: var(--space-2) 0 0;
+}
+
+.objection-answer {
+  margin: var(--space-2) 0 0;
+}
+
+.objection-answer-box {
+  margin-top: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rules-table tbody tr {
+    transition: none;
+  }
+}

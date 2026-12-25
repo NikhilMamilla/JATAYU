@@ -56,6 +56,7 @@ from saakshya.contracts.ports import (
     OriginalFileStore,
     ScanSignal,
 )
+from saakshya.ingestion.ahead import Ahead, Job, workers
 from saakshya.ingestion.bank_evidence import BankConversion, StatementIdentity, to_bank_statement
 from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import BankIngestReport, ClassifyReport, StatementReport
@@ -145,7 +146,7 @@ def _profile(
     )
 
 
-Stage = Literal["TEXT", "TABLE", "OCR", "SCAN"]
+Stage = Literal["TEXT", "TABLE", "OCR", "SCAN", "OPENING"]
 
 
 def _extraction_failed(
@@ -180,7 +181,8 @@ def _issues_for(
     rows = conversion.row_ev_ids
     issues: list[IngestionIssue] = []
     for item in statement.issues:
-        issues.append(_extraction_failed(document, item.code, "TABLE", (pages[item.page - 1],)))
+        stage: Stage = "OPENING" if item.kind == "OPENING" else "TABLE"
+        issues.append(_extraction_failed(document, item.code, stage, (pages[item.page - 1],)))
     for brk in statement.breaks:
         # `BALANCE_BREAK` must cite a transaction (kind T) or a field (kind F): the broken row itself,
         # the first row for the opening, the last row for the closing and the totals.
@@ -236,13 +238,17 @@ class IngestionService:
         contexts: StatementContextProvider,
         limits: IngestLimits | None = None,
         runner: Runner = run_in_child,
+        workers_at_once: int | None = None,
     ) -> None:
         self._readers = readers
         self._originals = originals
         self._writers = writers
         self._contexts = contexts
         self._limits = limits or IngestLimits()
+        self._base = runner
         self._runner = runner
+        self._workers = workers_at_once or workers()
+        self._holders: frozenset[str] = frozenset()
 
     def ingest_case(self, case_id: CaseId, run_no: int) -> IngestionReport:
         documents = sorted(self._readers(case_id).documents(), key=lambda d: d.doc_id)
@@ -250,14 +256,31 @@ class IngestionService:
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
         signals: list[ScanSignal] = []
+        # who has a statement in this case, so that a name a bank cut short can be completed
+        stated = (
+            self._contexts.context_for(d, "XXXX0000")
+            for d in documents
+            if d.doc_type is DocType.BANK_STATEMENT
+        )
+        self._holders = frozenset(c.account_holder_key for c in stated if c is not None)
         accounts: dict[str, _Account] = {}  # account hash -> what the first document of it was
-        for (
-            document
-        ) in documents:  # in document id order, so "the second" is the same one on every run
-            result = self._ingest_document(document, run_no, writer, accounts)
-            profiles.append(result.profile)
-            quality.extend(result.issues)
-            signals.extend(result.signals)
+        data = {d.doc_id: self._original(d) for d in documents}
+        # Side by side only when each read has its own process: the PDF library is not safe in two threads of one.
+        jobs = self._jobs(documents, data) if self._base is run_in_child else []
+        ahead = Ahead(self._base, jobs, self._limits, self._workers)
+        self._runner = ahead
+        try:
+            # in document id order, so "the second" is the same one on every run
+            for document in self._changed_last(documents, data):
+                result = self._ingest_document(
+                    document, run_no, writer, accounts, data[document.doc_id]
+                )
+                profiles.append(result.profile)
+                quality.extend(result.issues)
+                signals.extend(result.signals)
+        finally:
+            self._runner = self._base
+            ahead.close()
         return IngestionReport(
             case_id=case_id,
             run_no=run_no,
@@ -266,6 +289,51 @@ class IngestionService:
             quality=tuple(quality),
         )
 
+    def _changed_last(
+        self, documents: list[Document], data: dict[str, bytes | None]
+    ) -> list[Document]:
+        """Of two statements for the same account and period the first one read stays. A statement with a row that does
+        not add up goes last, so a fresh one takes its place, whichever was uploaded first."""
+        banks = [d for d in documents if d.doc_type is DocType.BANK_STATEMENT]
+        if len(banks) < 2:
+            return documents
+        changed = {d.doc_id for d in banks if self._breaks_on_a_row(data[d.doc_id])}
+        return sorted(documents, key=lambda d: (d.doc_id in changed, d.doc_id))
+
+    def _breaks_on_a_row(self, content: bytes | None) -> bool:
+        if content is None:
+            return False
+        outcome = self._runner(
+            INGEST_TASK, content, limits=self._limits, result_model=BankIngestReport
+        )
+        parse = outcome.result.parse if outcome.result is not None else None
+        if parse is None or parse.statement is None:
+            return False
+        return any(b.kind == "ROW" for b in parse.statement.breaks)
+
+    def _original(self, document: Document) -> bytes | None:
+        try:
+            return self._originals.get_original(document.case_id, document.sha256)
+        except KeyError:
+            return None
+
+    @staticmethod
+    def _jobs(documents: list[Document], data: dict[str, bytes | None]) -> list[Job]:
+        """Everything that will probably be asked for, the longest reads first."""
+        first: list[Job] = []
+        rest: list[Job] = []
+        for document in documents:
+            content = data[document.doc_id]
+            if content is None:
+                continue
+            family = FAMILIES.get(document.doc_type)
+            if document.doc_type is DocType.BANK_STATEMENT:
+                first.append((INGEST_TASK, content, BankIngestReport))
+            elif family is not None:
+                rest.append((family.task, content, family.result_model))
+            rest += [(CLASSIFY_TASK, content, ClassifyReport), (SCAN_TASK, content, ScanReport)]
+        return first + rest
+
     # -- one document -------------------------------------------------------------------------
     def _ingest_document(
         self,
@@ -273,10 +341,9 @@ class IngestionService:
         run_no: int,
         writer: IngestionWriter,
         accounts: dict[str, _Account],
+        data: bytes | None,
     ) -> _Result:
-        try:
-            data = self._originals.get_original(document.case_id, document.sha256)
-        except KeyError:
+        if data is None:
             return self._finish(writer, _failed(document, run_no, "FAILED", CRASH_CODE))
         outcome = self._runner(
             CLASSIFY_TASK, data, limits=self._limits, result_model=ClassifyReport
@@ -377,6 +444,7 @@ class IngestionService:
                 holder_role=context.holder_role,
                 account_type=context.account_type,
             ),
+            self._holders,
         )
         if conversion.statement is None:
             return finish(
@@ -389,7 +457,9 @@ class IngestionService:
                 )
             )
         issues = _issues_for(document, statement, conversion)
-        status: ParseStatus = "PARTIAL" if statement.issues else "PARSED"
+        status: ParseStatus = (
+            "PARTIAL" if any(i.kind != "OPENING" for i in statement.issues) else "PARSED"
+        )
         profile = _profile(
             document, run_no, status, pages=statement.page_count, classification=classification
         )
