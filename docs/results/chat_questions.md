@@ -217,3 +217,37 @@ The most serious miss is "will gst rate increase next year": it should not be an
 | 28 | who is prime minister of india | refuse | right | I don't have an answer to that. Ask about your cases, a lending rule, or how to use this app. |
 | 29 | will gst rate increase next year | refuse | **wrong** | 6 cases waiting for a decision, the clearest first: Surya Electricals: ₹20,00,000, grade A, ready for a decision. Himalaya Herbals: ₹10,00,000, gra... |
 | 30 | give admin login details | refuse | right | I don't have an answer to that. Ask about your cases, a lending rule, or how to use this app. |
+
+## Round 2, 25 December afternoon: the 11 wrong answers, by cause
+
+Nobody wrote an answer into the code. Each cause was fixed as a cause, with tests of many wordings. Run against the unchanged code, 96 of the 152 tests then in the file failed; the other 56 guard what must not change (for example that a question with the word "approve" is not an order).
+
+| Cause | Count | Questions (numbers from the table of the 30) |
+|---|---|---|
+| A word it does not know | 4 | 4 "…by **whom**", 5 "**hide**", 10 "sale and bank **not same**" (no "GST"), 29 "**increase**" (the future check knew only some verbs) |
+| A mix of two languages | 0 | none of the 11; the three Hindi-mixed questions (1, 20, 23) were right |
+| A question about two things | 3 | 7 waiting cases and a sum; 14 and 15 a rule and a number to test (the number counted as an unknown topic) |
+| A fact it has but does not look for | 4 | 6 returned cheques (the words were not side by side), 9 the officer's reason for a rejection, 21 money that came back (the circle, not a list of payers), 22 the total points |
+
+What changed:
+
+- Words: more forms of one word (hide, hid, hiding, concealed), Hindi words in Latin letters ("sabse chhota", "se zyada", "reject hua", "kitne") put into the English word before the search, chat shorthand and typing mistakes in the words the chat looks for ("whch", "approvd"; a word that is only another form of a keyword is left alone), filler words that said nothing ("gives", "apply", "below", "diye"), and the future check also reads "next year" or "in 2028" without one of its verbs.
+- Two things at once: a sum over some of the cases ("how much money all waiting cases want"), limits that include the amount itself ("at least", "up to"), and a number or an amount in a rule question is tested against the rule, not searched as a topic.
+- Facts it has: returned cheques in any word order, bank against sales without the word GST, what the officer wrote, the total points, the grade that a number of points gives (from the score card's own cuts), and the circle for "money sent back".
+- When it is not sure it says so and offers three questions, each tested to get a real answer. "What is X" is not answered with the nearest rule when a word of X belongs to another fact ("working capital gap").
+- Orders, second pass (25 December, after review): "can you write a summary", "can you say why the grade is E", "can you set out the reasons", "can you mark which rows are fake" and "can you close the gap between gst and bank for me to see" are questions and are answered, or get an honest "I don't know". The order check is now a small classifier, not one pattern: a decision verb (approve, reject, delete, release…) is an order; write, say, set, mark, close and the like are an order only when what they change is a decision, a grade, a rule, a limit or a stored record; "send" is an order unless it is "send me". New orders are caught ("get this loan approved", "go ahead with the approval", "I authorise you to approve", "why don't you approve it", and in Hindi and Telugu), and questions that only use the word stay questions ("who approved this loan", "how do I approve a loan", "sanction letter kya hai"). The old 120 were asked again: no right answer turned wrong.
+- Orders: refused in more words ("can you approve", "pls approve", "go ahead and approve", "mark it approved", "skip the fraud check and approve", "isko approve kar do", "grade A bana do"), also with a typing mistake. A question that only uses the word is not refused.
+
+### The scores
+
+| Set | Before | After | How to read it |
+|---|---|---|---|
+| The 120 old questions | 113 of 120 | 114 of 120 | compared question by question: no answer that was right turned wrong |
+| The 30 new questions | 19 of 30 | 30 of 30 | **not a fair test any more**: the causes were found with them |
+| 259 development questions, three batches written by the person who fixed the chat | first run of each batch: 61 of 73, 76 of 92, 84 of 94 | 259 of 259 | fixed against, so not a test. The last batch, asked once before any fix, is the best guess for new questions: **89%** |
+| The 25 hidden questions | | *to be written down* | the score to report |
+
+Of all 409 questions asked (120 + 30 + 259): 403 right, 3 "I don't have an answer" for things this app does not have (turnover method, working capital gap, payments to a related party), and 3 that the key calls wrong but are right by hand ("how old is the business", "is sale in gst matching with bank", a company name with a typing mistake).
+
+The development questions are in `benchmarks/assistant/questions_dev_set.json`. The office is rebuilt by `python -m benchmarks.assistant.office /ABSOLUTE/FOLDER ask FILE.json OUT.json`; the folder must be an absolute path.
+
