@@ -16,6 +16,49 @@ Tried on Thu 24 Dec 2026, one made-up business for each line, real PDF files, al
 | GST return 12% too low | reported, grade A | the soft rule fails; the officer must answer |
 | Bank credit made bigger, every later balance corrected too | **missed**, grade A | the paper adds up. Only a statement that comes straight from the bank settles it |
 
+## The long measurement of 25 December 2026
+
+280 made-up cases: 40 for each of the seven choices, seeds 9001 to 9040, on `integration` at `dfe750a`. Each case went through the real upload, the real worker and all eight agents, in a database of its own. The settings were random: ₹50,000 to ₹10 lakh, 2 or 3 companies, 1 to 8 payments, 0 to 20% kept by each company, all six papers that can be swapped, and all three ways to hide a sentence.
+
+**236 of 240 tricks caught, 40 of 40 honest businesses left alone.** These are the first results. The repeats below do not change them.
+
+| Choice | Right | Grades |
+|---|---|---|
+| Circle | 39 of 40 | 34 D, 5 E, 1 without a grade |
+| Pay a friend and get it back | 39 of 40 | 31 D, 8 A, 1 without a grade |
+| Report less to GST | 39 of 40 | 39 D, 1 without a grade |
+| Another company's paper | 40 of 40 | 33 E, 7 A |
+| Changed number in the bank statement | 39 of 40 | 39 A, 1 without a grade |
+| Hidden sentence | 40 of 40 | 39 A, 1 without a grade |
+| Honest business | 40 of 40 | 40 A |
+
+"Caught" means that the finding or objection of that trick is on the case. It does not mean that the loan is stopped.
+
+### Every miss, with its seed
+
+No honest business was wrongly flagged. The four misses have one cause: the app did not read the bank statement (in the circle, four papers) within its limit of 120 seconds (`E-ING-001`). The laptop ran at about 30% of its speed and other programs were open. None of these cases was approved or graded; each asked for the bank statement again.
+
+| Trick | Seed | First result | Repeated later with one worker |
+|---|---|---|---|
+| Circle | 9037 | missed, papers missing | caught, grade D |
+| Pay a friend | 9037 | missed, papers missing | caught, grade D |
+| Report less to GST | 9040 | missed, papers missing | caught, grade D |
+| Changed number | 9036 | missed, papers missing | caught, grade A |
+
+In one more case (hidden sentence, seed 9036) the bank statement was not read either, but the hidden sentence was still found.
+
+### Caught, but still grade A
+
+- **Pay a friend, small amounts:** four times ₹60,000 to ₹2.3 lakh gives only a MEDIUM finding (seeds 9007, 9012, 9013, 9016, 9020, 9027, 9031, 9035). From four times ₹3.1 lakh it was HIGH, grade D.
+- **Another company's Udyam certificate:** a HIGH finding (seeds 9003, 9009, 9015, 9021, 9027, 9033, 9039). Every other swapped paper gave grade E.
+- **A changed number and a hidden sentence** never change the grade.
+
+So a grade A is not the same as a clean case. The officer has to read the findings.
+
+### How it was run
+
+`python -m synthetic.lab.measure` saves each case at once and goes on after a stop. It was stopped and started again, and the laptop slept for almost seven hours. The three cases that were running at that time were repeated and gave the same result. The first 264 cases ran with up to three workers at the same time, the last 16 with one.
+
 ## Honest firms that look guilty
 
 Of 300 random groups of three honest firms that trade with each other all year:
