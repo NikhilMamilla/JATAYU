@@ -9,6 +9,7 @@ from pydantic import Field
 
 from saakshya.api.engine_view import engine_view
 from saakshya.api.links_view import LinkView
+from saakshya.api.reuse_view import ReuseView
 from saakshya.api.schemas import ApiModel, CaseSummary, Paise, ReviewPacket, UntrustedText
 from saakshya.assistant.brief import Brief
 from saakshya.assistant.desk import CaseRow
@@ -46,6 +47,9 @@ class BriefView(ApiModel):
         description="A draft. It is never sent, and it never says that a check found something"
     )
     links: list[LinkView]
+    reuse: list[ReuseView] = Field(
+        description="Other cases that used this case's bank statement. A warning only: no grade changes, nothing blocks"
+    )
 
 
 class PlanView(ApiModel):
@@ -163,7 +167,9 @@ def case_row(case: CaseSummary, packet: ReviewPacket | None, reason: str = "") -
     )
 
 
-def brief_view(brief: Brief, links: Sequence[LinkView]) -> BriefView:
+def brief_view(
+    brief: Brief, links: Sequence[LinkView], reuse: Sequence[ReuseView] = ()
+) -> BriefView:
     return BriefView(
         asks=[
             AskOwnerView(question=a.question, why=a.why, ev_ids=list(a.ev_ids)) for a in brief.asks
@@ -171,6 +177,7 @@ def brief_view(brief: Brief, links: Sequence[LinkView]) -> BriefView:
         papers=list(brief.papers),
         letter=brief.letter,
         links=list(links),
+        reuse=list(reuse),
     )
 
 

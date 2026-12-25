@@ -50,6 +50,7 @@ from saakshya.api.insight_view import (
 )
 from saakshya.api.links_view import links_view
 from saakshya.api.money_circle import money_circle_view
+from saakshya.api.reuse_view import reuse_view
 from saakshya.api.schemas import (
     AnswerLineView,
     AnswerRowView,
@@ -318,7 +319,14 @@ class LifecycleServices:
             work.model_dump(mode="json"),
             packet.model_dump(mode="json") if packet else {},
         )
-        return brief_view(brief, links_view(self._conn(), case_id, work.run_no, others, packet))
+        conn = self._conn()
+        # the cases the officer may open are the ones on the list: a removed case is not on it
+        visible = {r.case_id: r.applicant_name or r.case_id for r in self._all_cases(conn)}
+        return brief_view(
+            brief,
+            links_view(conn, case_id, work.run_no, others, packet),
+            reuse_view(conn, case_id, visible),
+        )
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         done = try_to_change(self._conn(), seq)

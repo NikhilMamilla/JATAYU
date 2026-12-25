@@ -22,12 +22,28 @@ it("shows the what-if figures and says that a blocked case stays blocked", async
 });
 
 it("shows the questions, the shared company and a letter that can be changed", async () => {
-  const brief = { asks: [{ question: "Who owns Kavya?", why: "Money came back.", ev_ids: [] }], papers: ["x"], letter: "Dear Talari,", links: [{ party: "KAVYA AGENCIES", other_case_id: "C2", other_name: "Ganga", also_circle_here: false, payments: 2, paise: 50000000, ev_ids: [] }] };
+  const brief = { asks: [{ question: "Who owns Kavya?", why: "Money came back.", ev_ids: [] }], papers: ["x"], letter: "Dear Talari,", links: [{ party: "KAVYA AGENCIES", other_case_id: "C2", other_name: "Ganga", also_circle_here: false, payments: 2, paise: 50000000, ev_ids: [] }], reuse: [] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
   expect(screen.getByText("Who owns Kavya?")).toBeTruthy();
   expect(screen.getByText(/2 payments/)).toBeTruthy();
   await userEvent.type(screen.getByLabelText("The letter"), " hello");
   expect((screen.getByLabelText("The letter") as HTMLTextAreaElement).value).toBe("Dear Talari, hello");
+});
+
+it("warns, naming the other case, when a bank statement was used before, and says that it blocks nothing", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", statement_ev_id: null }, { other_case_id: "C3", other_name: "Hari", how: "SAVED_AGAIN", statement_ev_id: null }] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.getByRole("alert").textContent).toMatch(/used in another case/);
+  expect(screen.getByRole("button", { name: "Ganga" })).toBeTruthy();
+  expect(screen.getByText(/very same file/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Hari" })).toBeTruthy();
+  expect(screen.getByText(/blocks nothing/)).toBeTruthy();
+});
+
+it("shows no warning when no other case used the statement", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("marks only the rows that differ", async () => {

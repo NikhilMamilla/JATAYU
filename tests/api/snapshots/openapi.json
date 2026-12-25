@@ -515,13 +515,22 @@
             },
             "title": "Papers",
             "type": "array"
+          },
+          "reuse": {
+            "description": "Other cases that used this case's bank statement. A warning only: no grade changes, nothing blocks",
+            "items": {
+              "$ref": "#/components/schemas/ReuseView"
+            },
+            "title": "Reuse",
+            "type": "array"
           }
         },
         "required": [
           "asks",
           "papers",
           "letter",
-          "links"
+          "links",
+          "reuse"
         ],
         "title": "BriefView",
         "type": "object"
@@ -2947,6 +2956,50 @@
           "status"
         ],
         "title": "ReadyResponse",
+        "type": "object"
+      },
+      "ReuseView": {
+        "additionalProperties": false,
+        "properties": {
+          "how": {
+            "description": "SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file",
+            "enum": [
+              "SAME_FILE",
+              "SAVED_AGAIN"
+            ],
+            "title": "How",
+            "type": "string"
+          },
+          "other_case_id": {
+            "title": "Other Case Id",
+            "type": "string"
+          },
+          "other_name": {
+            "maxLength": 2000,
+            "title": "Other Name",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "statement_ev_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The statement of this case that matches, for the evidence link; none before it was read",
+            "title": "Statement Ev Id"
+          }
+        },
+        "required": [
+          "other_case_id",
+          "other_name",
+          "how",
+          "statement_ev_id"
+        ],
+        "title": "ReuseView",
         "type": "object"
       },
       "ReviewPacket": {

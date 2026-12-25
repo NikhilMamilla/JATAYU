@@ -789,6 +789,11 @@ export interface components {
             links: components["schemas"]["LinkView"][];
             /** Papers */
             papers: string[];
+            /**
+             * Reuse
+             * @description Other cases that used this case's bank statement. A warning only: no grade changes, nothing blocks
+             */
+            reuse: components["schemas"]["ReuseView"][];
         };
         /** CamSentenceView */
         CamSentenceView: {
@@ -1635,6 +1640,24 @@ export interface components {
              * @constant
              */
             status: "ready";
+        };
+        /** ReuseView */
+        ReuseView: {
+            /**
+             * How
+             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file
+             * @enum {string}
+             */
+            how: "SAME_FILE" | "SAVED_AGAIN";
+            /** Other Case Id */
+            other_case_id: string;
+            /** Other Name */
+            other_name: string;
+            /**
+             * Statement Ev Id
+             * @description The statement of this case that matches, for the evidence link; none before it was read
+             */
+            statement_ev_id: string | null;
         };
         /** ReviewPacket */
         ReviewPacket: {
