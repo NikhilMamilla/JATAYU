@@ -70,17 +70,17 @@ export function Paper({ data }: { data: PaperData }) {
     ["Cover after this loan", cover === null ? "Not known" : `${cover}${limit ? `, needs ${limit}` : ""}`],
   ];
   return (
-    <article className="paper" lang="en">
+    <article className="printout" lang="en">
       <header>
         <h1>Credit appraisal memo</h1>
-        <p className="paper-name">{detail.applicant_label ?? detail.case_id}</p>
+        <p className="printout-name">{detail.applicant_label ?? detail.case_id}</p>
         <p>Case {detail.case_id}, version {packet.case_version}, run {packet.run_no}. Printed on {formatWhen(data.printedAt)}.</p>
         <p><strong>Made-up data, for a demonstration.</strong></p>
       </header>
-      <dl className="paper-facts">
+      <dl className="printout-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
-      <p className="paper-answer">{answer(detail, packet)}</p>
+      <p className="printout-answer">{answer(detail, packet)}</p>
       <h2>The memo</h2>
       {sections.map((section) => (
         <section key={section}>
@@ -88,13 +88,13 @@ export function Paper({ data }: { data: PaperData }) {
           {kept.filter((s) => s.section === section).map((s) => (
             <p key={s.sentence_id}>
               {s.text}{" "}
-              {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, section === "fraud"))}</sup> : <span className="paper-small">(no source)</span>}
+              {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, section === "fraud"))}</sup> : <span className="printout-small">(no source)</span>}
             </p>
           ))}
         </section>
       ))}
-      {cam.deleted_count > 0 && <p className="paper-small">{cam.deleted_count === 1 ? "1 sentence was" : `${cam.deleted_count} sentences were`} left out, because no paper proves {cam.deleted_count === 1 ? "it" : "them"}.</p>}
-      {cam.limitations.map((l) => <p key={l} className="paper-small">{l}</p>)}
+      {cam.deleted_count > 0 && <p className="printout-small">{cam.deleted_count === 1 ? "1 sentence was" : `${cam.deleted_count} sentences were`} left out, because no paper proves {cam.deleted_count === 1 ? "it" : "them"}.</p>}
+      {cam.limitations.map((l) => <p key={l} className="printout-small">{l}</p>)}
       <h2>The rules</h2>
       <table>
         <thead><tr><th scope="col">Rule</th><th scope="col">Needed</th><th scope="col">Found</th><th scope="col">Result</th></tr></thead>
@@ -107,7 +107,7 @@ export function Paper({ data }: { data: PaperData }) {
       </table>
       <h2>The objections</h2>
       {packet.objections.length === 0 ? <p>None.</p> : (
-        <ol className="paper-objections">
+        <ol className="printout-objections">
           {packet.objections.map((o) => (
             <li key={o.objection_id}>
               {objectionSentence(o.text)} <em>{o.answer_text ? "Answered:" : o.blocker_class === "HARD" ? "Blocks the loan." : "Not answered."}</em> {o.answer_text}
@@ -115,7 +115,7 @@ export function Paper({ data }: { data: PaperData }) {
           ))}
         </ol>
       )}
-      <section className="paper-decision">
+      <section className="printout-decision">
         <h2>The decision</h2>
         {done ? (
           <>
@@ -125,12 +125,12 @@ export function Paper({ data }: { data: PaperData }) {
         ) : (
           <>
             <p>No decision yet.</p>
-            <p className="paper-sign">Name, date and signature</p>
+            <p className="printout-sign">Name, date and signature</p>
           </>
         )}
       </section>
       <h2>The sources</h2>
-      <ol className="paper-sources">{src.list().map((line, i) => <li key={i} value={i + 1}>{line}</li>)}</ol>
+      <ol className="printout-sources">{src.list().map((line, i) => <li key={i} value={i + 1}>{line}</li>)}</ol>
     </article>
   );
 }

@@ -27,12 +27,18 @@ function show(p = packet(), d = detail(), sources: () => Promise<unknown> = asyn
   render(<PrintMemo caseId="C1" client={client as never} />);
   return client;
 }
-const paper = () => document.querySelector("body > .paper") as HTMLElement;
+const paper = () => document.querySelector("body > .printout") as HTMLElement;
 const print = vi.fn();
 beforeEach(() => { print.mockClear(); vi.stubGlobal("print", print); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the printed memo", () => {
+  it("shares no class name with another page: a rule of the paper must never hide something else", () => {
+    const styles = import.meta.glob("../../styles/*.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+    const others = Object.entries(styles).filter(([name]) => !name.endsWith("/print.css"));
+    expect(others.filter(([, css]) => css.includes("{")).length).toBeGreaterThan(5);
+    expect(others.filter(([, css]) => css.includes(".printout"))).toEqual([]);
+  });
   it("prints a paper with every part, in this order, with numbered sources", async () => {
     show();
     await userEvent.click(screen.getByRole("button", { name: "Print or save as PDF" }));
