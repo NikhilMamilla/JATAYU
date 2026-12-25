@@ -167,6 +167,25 @@ describe("readable sources", () => {
     expect(sourceLine(view(PAN, { kind: "F", doc_type: "UDYAM", field_name: null }))).toBe("Udyam certificate, page 1");
   });
 
+  it("T-UI-169: every field the readers cite on the demo cases has plain words, not a code", () => {
+    // the field names seen in the evidence of the three live-demo cases (kind F), Fri 25 Dec
+    const seen = [
+      "account_count", "bureau_score", "dpd30_12m_count", "dpd90_24m_count", "enquiries_6m_count", "history_months", "name",
+      "pan", "report_date", "report_kind", "utilisation_bp", "audited", "current_maturities_ltd_paise", "depreciation_paise",
+      "entity_name", "finance_cost_paise", "months_in_period", "period", "profit_after_tax_paise",
+      "revenue_from_operations_paise", "cgst_paise", "filing_frequency", "filing_status", "igst_paise", "legal_name",
+      "sgst_paise", "taxable_outward_paise", "date_of_birth_or_incorporation", "applicant_name", "date_of_commencement",
+      "gstin", "purpose", "requested_amount_paise", "tenure_months", "date_of_incorporation", "enterprise_class", "nic_code",
+      "registration_number",
+    ];
+    for (const field of seen) {
+      const words = fieldText(field);
+      expect(words, field).not.toMatch(/_|\d[a-z]|^[A-Z][a-z]?gst/); // no underscores, no "12m", no "Cgst"
+    }
+    expect(fieldText("dpd30_12m_count")).toBe("Payments 30+ days late, last 12 months");
+    expect(fieldText("cgst_paise")).toBe("CGST");
+  });
+
   it("T-UI-168: the id line is grey and small, by token names only", () => {
     const rule = /\.evidence-id \{([^}]*)\}/.exec(styles)?.[1] ?? "";
     expect(rule).toContain("color: var(--muted)");
