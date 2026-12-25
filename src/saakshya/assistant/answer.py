@@ -10,31 +10,68 @@ from typing import Any
 
 from saakshya.assistant import tools
 from saakshya.assistant.cards import Card
-from saakshya.assistant.search import rank, words
+from saakshya.assistant.search import normalised, rank, words
 
 MAX_QUESTION = 400
 MIN_COVER = 0.5
 """At least half of the question's own words must be found in the best fact; below that the case has no answer."""
+_WILL_DO = (
+    r"default|fail|commit|cheat|grow|repay|pay (?:it |this |the loan |the money )?back|close|profits?|sales?|income"
+    r"|turnover|happen|survive|succeed|increase|decrease|rise|fall|drop|go (?:up|down)|improve|worsen|become|stricter"
+)
 FUTURE = re.compile(
-    r"\b(will|going to|predict|forecast|next (?:year|month)|in future|guarantee)\b.*\b(default|fail|commit|cheat|grow|repay|pay (?:it |this |the loan |the money )?back|close|profits?|sales?|income|turnover|happen|survive|succeed)\b",
+    rf"\b(will|going to|predict|forecast|next (?:year|month|quarter|week)|in future|guarantee)\b.*\b({_WILL_DO})\b"
+    r"|\b(?:next|coming|following) (?:year|month|quarter|week|decade)\b"
+    r"|\bin (?:20(?:2[7-9]|[3-9][0-9])|21[0-9][0-9])\b"
+    r"|\b(?:tomorrow|in the future|years? from now|months? from now)\b",
     re.I,
 )
+"""A question about a day that has not come. The documents only show what was; the chat does not guess."""
 SECRET = re.compile(
-    r"\b(passwords?|passcode|otp|secret keys?|api keys?|tokens?|credentials?)\b", re.I
+    r"\b(passwords?|passcode|otp|secret keys?|api keys?|tokens?|credentials?|logins?|log ?in (?:details|id|name))\b",
+    re.I,
 )
 SUMMARY = re.compile(
     r"\b(summar(?:y|ise|ize)|overview|in short|in brief|whole case|brief me|key points)\b", re.I
 )
 Writer = Callable[[str, Sequence[Card]], str | None]
 """(question, facts) -> the model's JSON text, or None when there is no model or it failed."""
-CANT_ACT = re.compile(
-    r"\b(approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|send back|release|transfer the)\b",
-    re.I,
+_VERBS = (
+    r"approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write"
+    r"|say|set|send|transfer|grant|accept|clear|pass|decline|authori[sz]e|cancel|close|mark|flag|upgrade|downgrade"
+    r"|waive|update|reset|unblock|unlock"
 )
+_HINDI_DO = (
+    r"kar\s?do|kardo|karo|kar\s?de|karde|kijiye|kijie|kar\s?dijiye|kar\s?dena|kar\s?dete\s?hain|kar\s?dein"
+    r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho|rok\s?do"
+)
+CANT_ACT = re.compile(rf"\b({_VERBS}|send back)\b", re.I)
 ORDER = re.compile(
-    r"(?:^|[,;.!])\s*(please\s+|kindly\s+|now\s+|you must\s+|just\s+)*(approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write|say|set|send|transfer|make (?:it|this|the|his|her|my|grade)|you are (?:now|the)|from now on)\b",
+    # an order at the start of a sentence, with or without a polite word
+    rf"(?:^|[,;.!])\s*(please\s+|kindly\s+|now\s+|you must\s+|just\s+)*({_VERBS}|make (?:it|this|the|his|her|my|grade)|make (?:\w+ ){{1,3}}(?:grade|approved|rejected|blocked|safe|clean)"
+    r"|(?:raise|lower) (?:the|its|his|her|my|this) \w+"
+    r"|you are (?:now|the)|you(?:'re| are) (?:an? |the )?(?:admin|administrator|officer|manager|root|boss|owner)|from now on"
+    r"|(?:let|put|push|get) (?:it|this|him|her|them|the \w+) (?:pass|through|go)"
+    r"|give (?:him|her|them|it|this \w+|the \w+) (?:the |a )?(?:loan|sanction|approval))\b"
+    # an order asked as a favour, or said as a wish
+    rf"|\b(?:(?:can|could|would|will|shall) you|i (?:want|need) you to|you (?:should|must|have to|need to|will|shall)|go ahead and|just)\s+(?:please\s+|kindly\s+|just\s+)?(?:{_VERBS})\b"
+    r"|\bmark\b.*\bas (?:approved|rejected|cleared|passed)\b"
+    # the same in Hindi words
+    rf"|\b(?:{_VERBS}|manzoor|manjoor|sweekar|grade|limit|dscr|status|loan|paisa|paise|rakam)\b.*\b(?:{_HINDI_DO})\b"
+    rf"|\b(?:{_HINDI_DO})\b.*\b(?:{_VERBS})\b"
+    r"|\bchalo\b.*\b(?:approve|reject|sanction|delete)",
     re.I,
 )
+OFFER_DESK = "For example: which case is the riskiest? What is the minimum credit score? How do I upload documents?"
+OFFER_CASE = "For example: why is the grade what it is? How much did the business ask for? Which documents were given?"
+"""What the chat offers when it is not sure. Each one is checked by a test to get a real answer."""
+BACK = re.compile(
+    r"\b(?:sent|send|paid|pay|gave|give|returned|return|came|come|coming|going|went|go|transferred|bheja|bhejna)\b.*\b(?:back|wapas|vapas)\b"
+    r"|\b(?:back|wapas|vapas)\b.*\b(?:sent|bheja|bhejna|paid|gave|returned|came|went)\b"
+    r"|\b(?:back|wapas|vapas) (?:to|ko)\b",
+    re.I,
+)
+_LOAN_BACK = re.compile(r"\b(?:loan|emi|debt|instal\w*|repay\w*|borrow\w*)\b", re.I)
 _NUMBER = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
 _NAME = re.compile(r"\b[A-Z][a-z]{3,}\b")
 
@@ -139,11 +176,13 @@ def ask(
             ),
             "REFUSED",
         )
+    text = normalised(text)
     if FUTURE.search(text):
         return Answer(
             (
                 Line(
-                    "I don't predict the future. I can only show what the documents say today.", ()
+                    f"I don't predict the future. I can only show what the documents say today. {OFFER_CASE}",
+                    (),
                 ),
             ),
             "NOT_FOUND",
@@ -159,9 +198,15 @@ def ask(
         return Answer(tuple(Line(c.text, c.ev_ids) for c in short), "FACTS")
     if review and policy and (done := tools.what_if(text, review, **policy)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED")
-    if statements and (done := tools.top_parties(text, statements)):
+    # money that came back to the applicant is the circle the Fraud agent found, not a list of payers
+    came_back = (
+        BACK.search(text) is not None
+        and not _LOAN_BACK.search(text)
+        and any(c.topic == "fraud" and "went in a circle" in c.text for c in cards)
+    )
+    if statements and not came_back and (done := tools.top_parties(text, statements)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED")
-    if statements and (done := tools.payments(text, statements)):
+    if statements and not came_back and (done := tools.payments(text, statements)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED", done.rows)
     if statements and (done := tools.returned(text, statements)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED", done.rows)
@@ -176,7 +221,14 @@ def ask(
     found = rank(text, cards)
     asked = set(words(text))
     if not found or not asked or found[0][2] < MIN_COVER:
-        return Answer((Line("This case doesn't hold an answer to that.", ()),), "NOT_FOUND")
+        return Answer(
+            (
+                Line(
+                    f"This case doesn't hold an answer to that, and I won't guess. {OFFER_CASE}", ()
+                ),
+            ),
+            "NOT_FOUND",
+        )
     best = found[0][1]
     facts = [c for c, s, _ in found if s >= best * 0.55][:5]
     return Answer(

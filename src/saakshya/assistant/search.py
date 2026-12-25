@@ -162,6 +162,31 @@ STOP = frozenset(
         "kitne",
         "kitni",
         "kaun",
+        "apply",
+        "applying",
+        "possible",
+        "able",
+        "going",
+        "diya",
+        "diye",
+        "gaye",
+        "gaya",
+        "gayi",
+        "hue",
+        "hua",
+        "hui",
+        "tha",
+        "thi",
+        "raha",
+        "rahe",
+        "rahi",
+        "aaya",
+        "aaye",
+        "chahiye",
+        "zaroori",
+        "hi",
+        "toh",
+        "aur",
     ]
 )
 SAME = {
@@ -204,10 +229,62 @@ SAME = {
     "customer": "payer",
     "buyer": "payer",
     "client": "payer",
+    "hide": "hidden",
+    "hid": "hidden",
+    "hiding": "hidden",
+    "concealed": "hidden",
+    "conceal": "hidden",
+    "invisible": "hidden",
+    "unseen": "hidden",
 }
+
+HINGLISH: dict[str, str] = {
+    "kaunsa": "which", "kaunsi": "which", "kaunse": "which", "konsa": "which", "konsi": "which", "konse": "which",
+    "kis": "which", "kaun": "who", "kisne": "who", "kiska": "whose", "kiski": "whose", "kiske": "whose",
+    "kisko": "whom", "kitne": "how many", "kitni": "how many", "kitna": "how much", "kab": "when",
+    "kahan": "where", "kahaan": "where", "kyun": "why", "kyu": "why", "kyon": "why", "kaise": "how",
+    "sabse": "most", "bada": "big", "badi": "big", "bade": "big", "chhota": "small", "chhoti": "small",
+    "chota": "small", "choti": "small", "kam": "low", "zyada": "high", "jyada": "high",
+    "paisa": "money", "paise": "money", "rupaye": "money", "rakam": "amount", "udhaar": "loan", "karza": "loan",
+    "sab": "all", "saare": "all", "sabhi": "all", "wapas": "back", "vapas": "back", "bheja": "sent",
+    "mila": "got", "mile": "got", "mili": "got", "galat": "wrong", "dhokha": "fraud", "nakli": "fake",
+    "jhootha": "fake", "batao": "tell", "bataiye": "tell", "dikhao": "show", "dikhaiye": "show",
+    "nahi": "not", "nahin": "not", "koi": "any", "agle": "next", "agla": "next", "saal": "year",
+    "mahina": "month", "mahine": "month", "hoga": "will", "hogi": "will", "honge": "will",
+    "manga": "asked", "maanga": "asked", "mangi": "asked", "maangi": "asked", "mange": "asked", "maange": "asked",
+}  # fmt: skip
+SUPERLATIVE: dict[str, str] = {
+    "sabse chhota": "smallest", "sabse chota": "smallest", "sabse chhoti": "smallest", "sabse choti": "smallest",
+    "sabse bada": "biggest", "sabse badi": "biggest", "sabse bade": "biggest", "sabse kam": "lowest",
+    "sabse zyada": "highest", "sabse jyada": "highest", "sabse accha": "best", "sabse acha": "best",
+    "sabse achha": "best", "sabse kharab": "worst", "sabse buri": "worst", "sabse risky": "riskiest",
+    "sabse safe": "safest",
+}  # fmt: skip
+"""Everyday Hindi words in Latin letters, and the English word the search knows them by. Only words that are not
+English words are here, so an English question is never changed."""
 
 
 INTENT = (
+    (
+        re.compile(
+            r"^(?!.*\b(?:loan|emi|debt|instal\w*|repay\w*|borrow\w*)\b).*(?:"
+            r"\b(?:sent|send|paid|pay|gave|give|returned|return|came|come|coming|went|go|transferred)\b.*\bback\b"
+            r"|\bback\b.*\b(?:sent|paid|gave|returned|came|went)\b|\bback (?:to|ko)\b)",
+            re.I,
+        ),
+        "fraud",
+        "circle fraud",
+    ),
+    (
+        re.compile(
+            r"^(?!.*\b(?:cash|bounce\w*|cheque|credit|cibil|bureau|balance|vintage|enquir\w*|utili[sz]ation|dpd|late|gst|dscr|cover|age|old|years?|abb|factor)\b)"
+            r".*\b(?:(?:how (?:much|many)|what|total|overall|final|his|her|its|their)\s+(?:points?|marks?|score)"
+            r"|(?:points?|marks?|score)\b.{0,12}\b(?:how (?:much|many)|got|get|scored|in all|total|overall))\b",
+            re.I,
+        ),
+        "grade",
+        "risk grade points score",
+    ),
     (
         re.compile(
             r"\b(already|existing|current|running|other|old)\b.*\b(emis?|loans?|debts?|instal?lments?|borrow\w*)\b"
@@ -382,6 +459,16 @@ INTENT = (
 )
 
 
+def normalised(question: str, keep: Collection[str] = ()) -> str:
+    """The question with Hindi words in Latin letters put into the English ones the search knows. A word that is part
+    of a company's name (`keep`) stays as it is."""
+    for phrase, word in SUPERLATIVE.items():
+        question = re.sub(rf"\b{phrase}\b", word, question, flags=re.I)
+    return " ".join(
+        HINGLISH.get(w.lower(), w) if w.lower() not in keep else w for w in question.split()
+    )
+
+
 def intent(question: str) -> tuple[str, str]:
     return next(
         ((topic, extra) for pattern, topic, extra in INTENT if pattern.search(question)), ("", "")
@@ -398,6 +485,8 @@ def words(text: str) -> list[str]:
         for end in ("ing", "ed"):
             if len(w) > 6 and w.endswith(end):
                 w = w[: -len(end)]
+        if w in STOP:  # "gives" is "give", which says nothing
+            continue
         out.append(SAME.get(w, w))
     if "maximum" in out and re.search(r"\bloans?\b", text, re.I):
         out.append("amount")  # "loan" alone says nothing here, the largest loan does
