@@ -782,3 +782,12 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - "Then" is given only when papers or answers can settle the case. After a finding such as money in a circle there is no "then": no paper alone takes it away.
     - A fact that is not known is called "not known", not bad.
     - **The first page** has four groups: stuck, ready, needs answers, blocked. In a group the case that waits longest is first. An analysis that is still running, a decided case and a case that was sent back are not counted, because they need nobody now. A draft with missing papers counts as stuck. The chat keeps its own order ("the clearest first").
+
+105. **26 December 2026: more than the bank statement is compared between cases.** Owner: Nikhil (widens decision 101).
+    - **What is compared:** the same file, for every kind of paper; a bank statement, Udyam certificate, GST return or financial statements saved again; the PAN of the applicant on any paper; and the branch with the last four digits of an account.
+    - The same account is only a **maybe**, and the screen says so: the full number is not stored. It needs the same IFSC and the same four digits, and only accounts of the applicants are compared with each other.
+    - The stored hashes of the account number and the GSTIN hold the case number inside, so they can never match between two cases. They are not used here and were not changed.
+    - A GST return is compared by the company name printed on it and its months, because its GSTIN is stored only as such a hash. An income tax return has no name on it, so there only the same file counts.
+    - **The same business with a second case** (same name, same PAN) gets one calm line instead of a warning. The name is the one the officer wrote, because a swapped paper brings the name of the other company with it.
+    - A PAN is shown masked. All cases are read once for each request.
+    - **The made-up data was wrong, not the check:** Meruva and Talari had one PAN and one Udyam number, and every business of the "Try to fool us" page had the same PAN, Udyam number and account end. Each made-up business now has numbers of its own, made from its name. An old demo database still shows the warning between Meruva and Talari; a new demo does not.

@@ -63,14 +63,30 @@ it("shows the questions, the shared company and a letter that can be changed", a
   expect((screen.getByLabelText("The letter") as HTMLTextAreaElement).value).toBe("Dear Talari, hello");
 });
 
-it("warns, naming the other case, when a bank statement was used before, and says that it blocks nothing", () => {
-  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", statement_ev_id: null }, { other_case_id: "C3", other_name: "Hari", how: "SAVED_AGAIN", statement_ev_id: null }] };
+it("warns, naming the other case, when a paper was used before, and says that it blocks nothing", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [
+    { other_case_id: "C2", other_name: "Ganga", doc_type: "UDYAM", how: "SAME_FILE", detail: null, same_business: false, statement_ev_id: null },
+    { other_case_id: "C3", other_name: "Hari", doc_type: "BANK_STATEMENT", how: "SAVED_AGAIN", detail: null, same_business: false, statement_ev_id: null },
+    { other_case_id: "C4", other_name: "Indu", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: false, statement_ev_id: null },
+    { other_case_id: "C5", other_name: "Jaya", doc_type: "BANK_STATEMENT", how: "SAME_ACCOUNT", detail: "4417", same_business: false, statement_ev_id: null },
+  ] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
-  expect(screen.getByRole("alert").textContent).toMatch(/used in another case/);
+  const text = screen.getByRole("alert").textContent;
+  expect(text).toContain("Seen in another case");
+  expect(text).toContain("The Udyam certificate is the very same file as in Ganga.");
+  expect(text).toContain("The PAN XXXXXX201X on the KYC record also belongs to the applicant of Indu. Two businesses, one PAN.");
+  expect(text).toContain("The same account may be used here and in Jaya: same bank, same branch, last four digits 4417. The full number is not stored, so check it.");
   expect(screen.getByRole("button", { name: "Ganga" })).toBeTruthy();
   expect(screen.getByText(/very same file/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Hari" })).toBeTruthy();
   expect(screen.getByText(/blocks nothing/)).toBeTruthy();
+});
+
+it("says calmly that the same business has another case", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: true, statement_ev_id: null }] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText(/This business has another case here/).textContent).toContain("Ganga");
 });
 
 it("shows no warning when no other case used the statement", () => {

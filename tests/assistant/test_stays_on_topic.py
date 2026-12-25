@@ -320,7 +320,7 @@ def test_what_each_agent_does(question: str) -> None:
     ],
 )
 def test_what_is_compared_between_cases_is_said_as_it_is(question: str) -> None:
-    holds(said(question), "same bank statement", "PAN, a phone number or an address is not compared")  # fmt: skip
+    holds(said(question), "same bank statement", "the PAN of the applicant", "phone number or an address is not compared")  # fmt: skip
 
 
 # -- all cases ----------------------------------------------------------------------------------------------------------------------
