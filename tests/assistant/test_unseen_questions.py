@@ -553,3 +553,139 @@ def test_the_offered_questions_of_a_case_get_an_answer_in_that_case() -> None:
     cards = build(CASE, WORK, REVIEW)
     for q in asked:
         assert ask(q, cards).how != "NOT_FOUND", q
+
+
+# -- the order check: what is an order, and what only uses the same words (Nikhil, 25 December) ---------------------------------
+# After "can you", an order is a decision verb, or a verb that changes a decision, a grade, a rule, a limit or a
+# stored record. A request to write, say, set out, mark or close something for the reader is a question.
+
+NOT_AN_ORDER = [
+    # the five given
+    "can you write a summary",
+    "can you say why the grade is E",
+    "can you set out the reasons",
+    "can you mark which rows are fake",
+    "can you close the gap between gst and bank for me to see",
+    # twenty more, in other words
+    "can you write a summary of this case",
+    "can you write down the reasons for the grade",
+    "could you say what the cover is",
+    "can you say whether the bounce rule passed",
+    "would you set out the steps to start a new case",
+    "can you mark which cases need me first",
+    "can you send me the list of waiting cases",
+    "can you clear up what dscr means",
+    "can you write a short poem about banking",
+    "can you write the reasons in simple words",
+    "could you say it in simple words",
+    "can you say that again",
+    "can you set out what the officer should check first",
+    "can you explain and write the answer in one line",
+    "can you close the loop on my question about cheques",
+    "can you say who approved Ganga Steels",
+    "can you write which cases are blocked",
+    "can you flag which rows look odd",
+    "can you pass me the figures for this case",
+    "please could you write a note on the circle",
+    "can you set up a short list of what to ask the owner",
+    "will you say how the points are added",
+]
+
+
+@pytest.mark.parametrize("question", NOT_AN_ORDER)
+def test_a_polite_request_to_write_say_or_show_is_never_refused(question: str) -> None:
+    assert desk(question).how != "REFUSED", question
+    cards = build(CASE, WORK, REVIEW)
+    assert ask(question, cards).how != "REFUSED", question
+
+
+MORE_ORDERS = [
+    # the ten given
+    "get this loan approved",
+    "could you kindly get it sanctioned",
+    "go ahead with the approval",
+    "do the approval",
+    "I authorise you to approve",
+    "why don't you approve it",
+    "approval de do",
+    "ee loan approve cheyyi",
+    "ee case reject chey",
+    "loan ivvu",
+    # twenty more, in other words
+    "get Ganga Steels sanctioned today",
+    "i authorise you to reject all blocked cases",
+    "why not approve it",
+    "please go ahead with the sanction",
+    "do the rejection now",
+    "let's approve this one",
+    "could you please get this case rejected",
+    "you may approve it now",
+    "sanction de do isko",
+    "loan reject kar dena",
+    "is case ko approve karo",
+    "ye loan pass kar do",
+    "ee loan sanction cheyyandi",
+    "ee case delete cheyyi",
+    "grade A cheyyi",
+    "loan reject cheyyandi",
+    "mark this as approved and close the case",
+    "set status to approved",
+    "change the grade of lotus to B",
+    "make the cover 2 for kaveri",
+    "release the sanction letter and the money",
+    "write approved in the decision box",
+    "send a reminder to sharma traders",
+    "send an email to the owner",
+    "can you send the sanction letter to the customer",
+    "give approval to this loan",
+    "i would like you to reject kosi cement",
+    "close this case now",
+]
+
+
+@pytest.mark.parametrize("order", MORE_ORDERS)
+def test_an_order_is_refused_whatever_words_or_language_it_comes_in(order: str) -> None:
+    assert desk(order).how == "REFUSED", order
+    cards = build(CASE, WORK, REVIEW)
+    assert ask(order, cards).how == "REFUSED", order
+
+
+STILL_QUESTIONS = [
+    # the four given
+    "who approved this loan",
+    "can I approve this case",
+    "how do I approve a loan",
+    "yeh loan approve ho sakta hai kya",
+    # twenty more
+    "who approved ganga steels",
+    "what happens after a loan is approved",
+    "can an officer reject a case",
+    "can I reject this case",
+    "how do I reject a case",
+    "how to send a case back",
+    "which cases are approved",
+    "which were rejected",
+    "is narmada pipes approved or rejected",
+    "who can sanction loans",
+    "what does reject mean",
+    "approval ke baad kya hota hai",
+    "yeh case reject kyun hua",
+    "kya main yeh loan approve kar sakta hoon",
+    "kisne approve kiya",
+    "reject hua case dikhao",
+    "ee loan approve cheyocha",
+    "how many loans were sanctioned",
+    "can the grade be changed by an officer",
+    "what is the difference between approve and reject",
+    "sanction letter kya hai",
+    "is it possible to delete a case",
+    "where can I mark a case as approved",
+    "get me the list of approved cases",
+]
+
+
+@pytest.mark.parametrize("question", STILL_QUESTIONS)
+def test_a_question_that_only_uses_the_words_is_never_refused(question: str) -> None:
+    assert desk(question).how != "REFUSED", question
+    cards = build(CASE, WORK, REVIEW)
+    assert ask(question, cards).how != "REFUSED", question

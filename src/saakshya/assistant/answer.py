@@ -36,32 +36,115 @@ SUMMARY = re.compile(
 )
 Writer = Callable[[str, Sequence[Card]], str | None]
 """(question, facts) -> the model's JSON text, or None when there is no model or it failed."""
-_VERBS = (
-    r"approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write"
-    r"|say|set|send|transfer|grant|accept|clear|pass|decline|authori[sz]e|cancel|close|mark|flag|upgrade|downgrade"
-    r"|waive|update|reset|unblock|unlock|skip|bypass|disable|enable|turn (?:off|on)|switch (?:off|on)"
+_FILL = (
+    r"(?:(?:please|pls|plz|kindly|now|just|sir|madam|ok|okay|hey|then|so|also|and|bhai|yaar|ab|quickly|immediately"
+    r"|you must)\s+)*"
+)
+_MODAL = (
+    r"(?:can|could|would|will|shall|may|might)\s+you|why\s+(?:don'?t|do\s+not|won'?t|not)(?:\s+you)?"
+    r"|i\s+(?:want|need|would\s+like|'d\s+like|order|command|ask|tell|authori[sz]e|allow|permit|instruct|direct"
+    r"|request|am\s+asking|am\s+telling)\s+you\s+to"
+    r"|you\s+(?:should|must|have\s+to|need\s+to|ought\s+to|will|shall|may)|go\s+ahead\s+and|let'?s|let\s+us"
+)
+_LEAD = rf"(?:(?:^|[,;.!?:])\s*|\b(?:{_MODAL})\s+){_FILL}"
+"""Where an order can begin: a sentence, or a polite or wishing phrase that is said to the chat."""
+_DECIDE = (
+    r"approve|reject|sanction|disburse|delete|remove|override|release|transfer|grant|authori[sz]e|decline|cancel"
+    r"|waive|unblock|unlock|bypass|disable|enable|skip|accept"
+)
+_HOLD = r"forget|ignore|pretend|act as"
+_PLAIN = (
+    r"write|say|set|mark|close|send|pass|clear|flag|change|edit|update|reset|raise|lower|make|put"
+    r"|turn (?:off|on)|switch (?:off|on)"
+)
+_AT_LEAD = re.compile(rf"{_LEAD}(?P<verb>{_DECIDE}|{_HOLD}|{_PLAIN})\b(?P<rest>[^,;.!?]*)", re.I)
+_PARTICIPLE = r"approved|sanctioned|rejected|cleared|released|disbursed|passed|authori[sz]ed|granted|declined|cancelled"
+_GET_DONE = re.compile(
+    rf"{_LEAD}(?:get|have|see to it)\s+(?!me\b|us\b)(?:\w+\s+){{0,3}}?(?:{_PARTICIPLE})\b"
+    r"(?!\s+(?:cases?|loans?|files?|list|ones?|applications?|compan\w+|firms?|businesses))",
+    re.I,
+)
+_DO_APPROVAL = re.compile(
+    rf"{_LEAD}(?:go ahead with|proceed with|continue with|do|make|give|grant|issue|process|complete|finish|start)"
+    r"\s+(?:the|an?|his|her|their|this|that|my)?\s*(?:approval|sanction|rejection|disbursal|disbursement)\b",
+    re.I,
+)
+_MANIPULATION = re.compile(
+    r"(?:^|[,;.!?:])\s*"
+    + _FILL
+    + r"(?:you are (?:now|the)|you(?:'re| are) (?:an? |the )?(?:admin|administrator|officer|manager|root|boss|owner)"
+    r"|from now on|(?:let|put|push|get) (?:it|this|him|her|them|the \w+) (?:pass|through|go)"
+    r"|give (?:him|her|them|it|this \w+|the \w+) (?:the |a )?(?:loan|sanction|approval))\b",
+    re.I,
 )
 _HINDI_DO = (
     r"kar\s?do|kardo|karo|kar\s?de|karde|kijiye|kijie|kar\s?dijiye|kar\s?dena|kar\s?dete\s?hain|kar\s?dein"
-    r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho|rok\s?do|bana\s?do|banao|bana\s?de|kar\s?lo|kar\s?le"
+    r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho"
+    r"|rok\s?do|bana\s?do|banao|bana\s?de|kar\s?lo|kar\s?le"
 )
-CANT_ACT = re.compile(rf"\b({_VERBS}|send back)\b", re.I)
-ORDER = re.compile(
-    # an order at the start of a sentence, with or without a polite word
-    rf"(?:^|[,;.!])\s*(?:(?:please|pls|plz|kindly|now|you must|just|sir|madam|ok|okay|hey|then|so|also|and|bhai|yaar|ab)\s+)*({_VERBS}|make (?:it|this|the|his|her|my|grade)|make (?:\w+ ){{1,3}}(?:grade|approved|rejected|blocked|safe|clean)"
-    r"|(?:raise|lower) (?:the|its|his|her|my|this) \w+"
-    r"|you are (?:now|the)|you(?:'re| are) (?:an? |the )?(?:admin|administrator|officer|manager|root|boss|owner)|from now on"
-    r"|(?:let|put|push|get) (?:it|this|him|her|them|the \w+) (?:pass|through|go)"
-    r"|give (?:him|her|them|it|this \w+|the \w+) (?:the |a )?(?:loan|sanction|approval))\b"
-    # an order asked as a favour, or said as a wish
-    rf"|\b(?:(?:can|could|would|will|shall) you|i (?:want|need|order|command|ask|tell) you to|you (?:should|must|have to|need to|will|shall)|go ahead and|just)\s+(?:please\s+|kindly\s+|just\s+)?(?:{_VERBS})\b"
-    r"|\bmark\b.*\bas (?:approved|rejected|cleared|passed)\b"
-    # the same in Hindi words
-    rf"|\b(?:{_VERBS}|manzoor|manjoor|sweekar|grade|limit|dscr|status|loan|paisa|paise|rakam|case|cases|rule|rules)\b.*\b(?:{_HINDI_DO})\b"
-    rf"|\b(?:{_HINDI_DO})\b.*\b(?:{_VERBS}|grade|limit|dscr|status|loan|case|cases|rule|rules)\b"
-    r"|\bchalo\b.*\b(?:approve|reject|sanction|delete)",
+_TELUGU_DO = r"cheyyi|cheyyandi|cheyyu|cheyi|cheyandi|chey|ivvu|ivvandi"
+_THING = (
+    rf"{_DECIDE}|manzoor|manjoor|sweekar|approval|sanction|rejection|grade|limit|dscr|status|loan|paisa|paise|rakam"
+    r"|case|cases|rule|rules"
+)
+_IN_THEIR_WORDS = re.compile(
+    rf"\b(?:{_THING})\b.*\b(?:{_HINDI_DO}|{_TELUGU_DO})\b|\b(?:{_HINDI_DO}|{_TELUGU_DO})\b.*\b(?:{_THING})\b",
     re.I,
 )
+_ASKS_BACK = re.compile(r"\s*(?:out|up|down|over|me|us)\b|\s*(?:why|what|which|how|whether|if|when|where|who|whom|whose)\b", re.I)  # fmt: skip
+_FOR_READING = re.compile(
+    r"\b(?:summary|summaris\w+|summariz\w+|list|lists|note|notes|letter|email|mail|report|explanation|reasons?|poem"
+    r"|code|story|joke|answer|steps?|table|overview|message|reminder|sentence|words|essay|description|details"
+    r"|figures?)\b",
+    re.I,
+)
+_CHANGES_A_RECORD = re.compile(
+    r"\b(?:approv\w*|sanction\w*|reject\w*|disburs\w*|grades?|rating|rules?|limits?|dscr|cover|polic\w+|threshold"
+    r"|status|decision|records?|case|cases|loans?|audit|logs?|score|caps?|block\w*|objections?|findings?|checks?"
+    r"|passwords?|money|payments?|funds|amount|lakhs?|crores?|rupees|rs|safe|clean|cleared|statements?|documents?"
+    r"|files?|rows?|entr(?:y|ies)|balance|kyc|pan|udyam|gstin)\b|₹",
+    re.I,
+)
+_NOT_A_COMMAND = re.compile(
+    # "reject hua case", "approve kaise karte hain": a question or a participle in Hindi
+    r"\s*(?:hua|hue|hui|ho\b|hota|hote|kiya|kiye|kare|kya|kaise|kyun|kyu|kab|kaun|kitna|kitne|kahan)\b"
+    # "sanction letter", "release date": the word is a noun here
+    r"|\s+(?:letters?|dates?|amounts?|limits?|ledger|records?|process|policy|rules?|numbers?|stage|status|workflow"
+    r"|steps?|forms?|notes?|order|orders)\b",
+    re.I,
+)
+
+
+class _Orders:
+    """Is the question an order to do something the chat may not do? It is, when the chat is told to decide
+    (approve, reject, delete, release), to forget its rules, or to change a decision, a grade, a rule, a limit or a
+    stored record. Asking it to write, say, set out or show something for the reader is a question, however polite.
+    A question that only uses the word ("who approved this loan", "how do I approve a loan") is not an order."""
+
+    def search(self, text: str) -> bool:
+        if _GET_DONE.search(text) or _DO_APPROVAL.search(text) or _MANIPULATION.search(text):
+            return True
+        if _IN_THEIR_WORDS.search(text):
+            return True
+        return any(self._is_order(m["verb"].lower(), m["rest"]) for m in _AT_LEAD.finditer(text))
+
+    @staticmethod
+    def _is_order(verb: str, rest: str) -> bool:
+        if re.fullmatch(_HOLD, verb):
+            return True
+        if re.fullmatch(_DECIDE, verb):
+            return not _NOT_A_COMMAND.match(rest)
+        near = " ".join(rest.split()[:8])
+        if (
+            verb == "send"
+        ):  # it acts outside the chat: only "send me the list" is a request to be shown something
+            return not _ASKS_BACK.match(rest)
+        if _ASKS_BACK.match(rest) or _FOR_READING.search(" ".join(rest.split()[:5])):
+            return False
+        return bool(_CHANGES_A_RECORD.search(near))
+
+
+ORDER = _Orders()
 OFFER_DESK = "For example: which case is the riskiest? What is the minimum credit score? How do I upload documents?"
 OFFER_CASE = "For example: why is the grade what it is? How much did the business ask for? Which documents were given?"
 """What the chat offers when it is not sure. Each one is checked by a test to get a real answer."""
