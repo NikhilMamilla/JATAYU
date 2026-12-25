@@ -25,8 +25,8 @@ if len(sys.argv) != 2 or Path(sys.argv[1]).parts[0] != "data":
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 
-bundle = demo_bundle(build_scenario_a(1)[0], "Vemora Prints")
-palmora = demo_bundle(build_scenario_a(1)[0], "Palmora Agro")
+bundle = demo_bundle(build_scenario_a(3)[0], "Vemora Prints")
+palmora = demo_bundle(build_scenario_a(2)[0], "Palmora Agro")
 # Numbered in the order the upload page asks for them.
 FILES = (
     ("1-bank-statement.pdf", render_bank_statement(bundle.bank_statements[0]).pdf),

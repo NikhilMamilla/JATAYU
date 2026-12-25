@@ -316,7 +316,7 @@ class DevServices:
     def get_brief(self, case_id: str) -> BriefView | None:
         if self.get_case(case_id) is None:
             return None
-        return BriefView(asks=[], papers=[], letter="", links=[])
+        return BriefView(asks=[], papers=[], letter="", links=[], reuse=[])
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         """The stand-in's log lives in memory only, so there is no copy to try on."""

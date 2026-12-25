@@ -65,6 +65,21 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
   );
 }
 
+export function ReuseNote({ reuse }: { reuse: BriefView["reuse"] }) {
+  const navigate = useNavigate();
+  return (
+    <ul className="tools-links">
+      {reuse.map((r) => (
+        <li key={`${r.other_case_id}-${r.how}`}>
+          {r.how === "SAME_FILE" ? "This bank statement is the very same file that was used in " : "This bank statement matches one that was used in "}
+          <button type="button" className="linklike" onClick={() => navigate(`/cases/${encodeURIComponent(r.other_case_id)}`)}>{r.other_name}</button>
+          {r.how === "SAME_FILE" ? "." : ": same bank, last four digits, period, and first and last rows, saved as another file."}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export function LinkNote({ links }: { links: BriefView["links"] }) {
   const navigate = useNavigate();
   const once = links.filter((l, i) => links.findIndex((x) => x.party === l.party && x.other_name === l.other_name) === i); // the same business tried twice is said once
@@ -107,6 +122,7 @@ export function ToolsTab({ caseId, packet, client, onEvidence, brief }: { caseId
       {packet && <WhatIf caseId={caseId} packet={packet} client={client} onEvidence={onEvidence} />}
       {brief === null ? <p className="muted">The questions could not be read. Reload the page.</p> : (
         <>
+          {brief.reuse.length > 0 && <section className="box" role="alert" aria-labelledby="reuse-title"><h2 id="reuse-title" className="box-title">Warning: this bank statement was used in another case</h2><ReuseNote reuse={brief.reuse} /><p className="muted">Ask the owner why. This is a warning only: it changes no grade and blocks nothing. A person decides.</p></section>}
           {brief.links.length > 0 && <section className="box"><h2 className="box-title">Also seen in another case</h2><LinkNote links={brief.links} /><p className="muted">A shared company is a reason to look. It proves nothing, and it changes no grade.</p></section>}
           {brief.asks.length > 0 && (
             <section className="box" aria-labelledby="asks-title">

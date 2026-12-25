@@ -70,8 +70,11 @@ def send(case_id: str, slot: DocType, pdf: bytes, bank: BankSlot | None) -> None
     uploads.finalise(session.session_id, actor_user_id=SEEDER, request_id="req-demo-n")
 
 
-def upload_case(name: str, build, *, without: frozenset[DocType] = frozenset()) -> str:  # type: ignore[no-untyped-def]
-    bundle = demo_bundle(build(1)[0], name)
+def upload_case(
+    name: str, build, *, seed: int = 1, without: frozenset[DocType] = frozenset()
+) -> str:  # type: ignore[no-untyped-def]
+    """`seed` draws the papers. Two cases with the same seed get the same bank statement, which the Tools tab warns about."""
+    bundle = demo_bundle(build(seed)[0], name)
     drawn = sample_pdfs(bundle)
     case = lifecycle.create_case(
         conn, clock, applicant_name=name, created_by=SEEDER, synthetic=True, request_id="req-demo-n"
@@ -95,7 +98,12 @@ def upload_case(name: str, build, *, without: frozenset[DocType] = frozenset()) 
 # The last one made is listed first: Meruva, Talari, Palmora.
 cases = [
     (
-        upload_case("Palmora Agro", build_scenario_a, without=frozenset({DocType.BANK_STATEMENT})),
+        upload_case(
+            "Palmora Agro",
+            build_scenario_a,
+            seed=2,
+            without=frozenset({DocType.BANK_STATEMENT}),
+        ),
         "Palmora Agro",
     ),
     (upload_case("Talari Traders", build_scenario_b), "Talari Traders"),

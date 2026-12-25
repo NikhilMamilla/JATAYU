@@ -78,3 +78,19 @@ The hint for a single account ("ask for the bank statements of both") came up in
 ## Why we don't compare GST and bank by quarter
 
 In a simulation of 1,000 firms, a 10% limit on each quarter shows a credit made bigger by 3 lakh in 92% to 96% of cases. It also flags 32% to 79% of honest firms whose customers pay up to 30, 60 or 90 days late. The yearly comparison flagged almost none of them. We keep the yearly one.
+
+## A bank statement used in another case (25 December 2026)
+
+The Tools tab warns when another case already holds the same bank statement. It is a read: a warning that names the other case, no grade changes and nothing blocks. The existing `DOC_DUPLICATE` code (severity INFO) is untouched, because `contracts/` is closed.
+
+Checked: the same file hash in another case, and a statement saved again as another file (last four digits, bank, period and the first and last five rows all equal). 50 different made-up statements from `synthetic/lab/make.py`, each in a case of its own, gave no warning; the same made-up statement saved twice was found.
+
+What it does not find:
+
+| Case | Why |
+|---|---|
+| A repeat with one number changed in the first or last five rows | the rows are compared, so the copy looks like a new statement. A change in the middle is still found, because only ten rows are compared |
+| A repeat with another bank name, another period, or other last four digits | all of them must be equal; an honest customer of the same bank in the same year differs in the rows, but a forger who edits the header is not found |
+| A statement with fewer than six rows | too thin to tell from another; only the same file hash is found |
+| A statement of a case that was removed | left out on purpose: a removed case is not shown anywhere |
+| A paper removed from a case | the store has no such state; only a whole case can be removed |
