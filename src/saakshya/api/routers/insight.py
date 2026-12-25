@@ -42,12 +42,14 @@ def get_plan(
     services: ServicesDep,
     amount_paise: Annotated[int, Query(ge=10_000_00, le=10_000_000_00_00)],
     months: Annotated[int, Query(ge=1, le=120)],
+    sales_fall_pct: Annotated[int, Query(ge=0, le=50)] = 0,
 ) -> PlanView:
-    """The EMI and the cover for another amount or time. The proposal of the case does not change."""
+    """The EMI and the cover for another amount or time, and how far the sales may fall before the
+    loan no longer holds. The proposal of the case does not change."""
     packet = services.get_review_packet(case_id)
     if packet is None:
         raise ApiError("E-API-005")
-    done = plan_view(packet, amount_paise, months)
+    done = plan_view(packet, amount_paise, months, sales_fall_pct)
     if (
         done is None
     ):  # the yearly cash of the business is not known, so there is nothing to work with

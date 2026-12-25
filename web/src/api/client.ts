@@ -248,9 +248,9 @@ export class ApiClient {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
   }
 
-  /** The EMI and the cover for another amount or time. Nothing is saved. */
-  getPlan(caseId: string, amountPaise: number, months: number): Promise<PlanView> {
-    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months } });
+  /** The EMI and the cover for another amount or time, and when sales fall. Nothing is saved. */
+  getPlan(caseId: string, amountPaise: number, months: number, salesFallPct = 0): Promise<PlanView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months, sales_fall_pct: salesFallPct } });
   }
 
   /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */

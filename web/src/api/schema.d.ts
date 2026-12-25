@@ -460,7 +460,8 @@ export interface paths {
         };
         /**
          * Get Plan
-         * @description The EMI and the cover for another amount or time. The proposal of the case does not change.
+         * @description The EMI and the cover for another amount or time, and how far the sales may fall before the
+         *     loan no longer holds. The proposal of the case does not change.
          */
         get: operations["get_plan_api_v1_insight_cases__case_id__plan_get"];
         put?: never;
@@ -1670,6 +1671,8 @@ export interface components {
             offered_tenure: boolean;
             /** Rate Bps */
             rate_bps: number;
+            /** @description null: the sales of an average month are not known */
+            sales?: components["schemas"]["SalesFallView"] | null;
             /** Tenures Months */
             tenures_months: number[];
         };
@@ -1783,6 +1786,38 @@ export interface components {
             /** Run No */
             run_no: number;
             status: components["schemas"]["CaseStatus"];
+        };
+        /**
+         * SalesFallView
+         * @description The careful view: the costs stay the same, so every lost rupee of sales is missing.
+         */
+        SalesFallView: {
+            /** Cover Text */
+            cover_text: string;
+            /** Holds */
+            holds: boolean;
+            /**
+             * Holds Until Pct
+             * @description The last whole percent that still holds; null: not even today
+             */
+            holds_until_pct?: number | null;
+            /**
+             * Lost Paise
+             * @description The sales that are missing in a year
+             */
+            lost_paise: number;
+            /**
+             * Month Paise
+             * @description Average sales of a month, without suspicious money
+             */
+            month_paise: number;
+            /**
+             * Months
+             * @description The full months that the average comes from
+             */
+            months: number;
+            /** Pct */
+            pct: number;
         };
         /** SanctionView */
         SanctionView: {
@@ -4000,6 +4035,7 @@ export interface operations {
             query: {
                 amount_paise: number;
                 months: number;
+                sales_fall_pct?: number;
             };
             header?: never;
             path: {

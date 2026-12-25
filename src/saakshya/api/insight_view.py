@@ -64,6 +64,20 @@ class BriefView(ApiModel):
     )
 
 
+class SalesFallView(ApiModel):
+    """The careful view: the costs stay the same, so every lost rupee of sales is missing."""
+
+    pct: int
+    month_paise: Paise = Field(description="Average sales of a month, without suspicious money")
+    months: int = Field(description="The full months that the average comes from")
+    lost_paise: Paise = Field(description="The sales that are missing in a year")
+    cover_text: str
+    holds: bool
+    holds_until_pct: int | None = Field(
+        default=None, description="The last whole percent that still holds; null: not even today"
+    )
+
+
 class PlanView(ApiModel):
     amount_paise: Paise
     months: int
@@ -81,6 +95,9 @@ class PlanView(ApiModel):
     tenures_months: list[int]
     cap_paise: Paise
     ev_ids: list[str]
+    sales: SalesFallView | None = Field(
+        default=None, description="null: the sales of an average month are not known"
+    )
 
 
 class ChainTrialView(ApiModel):
@@ -126,9 +143,17 @@ def nobody_can_approve(packet: ReviewPacket) -> bool:
     )
 
 
-def plan_view(packet: ReviewPacket, amount_paise: int, months: int) -> PlanView | None:
+def plan_view(
+    packet: ReviewPacket, amount_paise: int, months: int, sales_fall_pct: int = 0
+) -> PlanView | None:
     numbers = policy_numbers()
-    done = plan(packet.model_dump(mode="json"), amount_paise, months, **numbers)
+    done = plan(
+        packet.model_dump(mode="json"),
+        amount_paise,
+        months,
+        sales_fall_pct=sales_fall_pct,
+        **numbers,
+    )
     if done is None:
         return None
     return PlanView(
@@ -146,6 +171,17 @@ def plan_view(packet: ReviewPacket, amount_paise: int, months: int) -> PlanView 
         tenures_months=list(numbers["tenures"]),
         cap_paise=numbers["cap_paise"],
         ev_ids=list(done.ev_ids),
+        sales=None
+        if done.sales is None
+        else SalesFallView(
+            pct=sales_fall_pct,
+            month_paise=done.sales.month_paise,
+            months=done.sales.months,
+            lost_paise=done.sales.lost_paise,
+            cover_text=done.sales.cover_text,
+            holds=done.sales.holds,
+            holds_until_pct=done.sales.holds_until_pct,
+        ),
     )
 
 

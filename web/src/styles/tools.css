@@ -37,3 +37,10 @@
 .log-replay progress::-webkit-progress-bar { background: var(--sunk); }
 .log-replay progress::-webkit-progress-value { background: var(--accent); }
 .log-replay progress::-moz-progress-bar { background: var(--accent); }
+.tools-fall { margin: var(--space-3) 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.tools-fall h3 { margin: 0; }
+.tools-fall-point { margin: 4px 0 var(--space-2); font: 800 22px/28px var(--font-display); }
+.tools-fall-bar { position: relative; height: 14px; border: 1px solid var(--rule); background: var(--stopbg); }
+.tools-fall-ok { display: block; height: 100%; background: var(--pass); }
+.tools-fall-now { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--text); }
+.tools-fall-scale { display: flex; justify-content: space-between; max-width: none; margin: 4px 0 var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--muted); }

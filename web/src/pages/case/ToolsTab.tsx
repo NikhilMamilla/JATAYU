@@ -19,18 +19,19 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
   const start = packet.proposal.amount_paise > 0 ? packet.proposal.amount_paise : 20 * LAKH;
   const [amount, setAmount] = useState(Math.max(1, Math.round((start / LAKH) * 2) / 2));
   const [months, setMonths] = useState(packet.proposal.tenure_months || 36);
+  const [fall, setFall] = useState(0);
   const [plan, setPlan] = useState<PlanView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   useEffect(() => {
     let active = true;
     const timer = window.setTimeout(() => {
-      client.getPlan(caseId, Math.round(amount * LAKH), months).then(
+      client.getPlan(caseId, Math.round(amount * LAKH), months, fall).then(
         (p) => { if (active) { setPlan(p); setError(null); } },
         (e: unknown) => active && setError(toApiError(e)),
       );
     }, 150); // while the slider moves, only its last place is asked for
     return () => { active = false; window.clearTimeout(timer); };
-  }, [client, caseId, amount, months]);
+  }, [client, caseId, amount, months, fall]);
   const cap = (plan?.cap_paise ?? 50 * LAKH) / LAKH;
   const fits = plan !== null && plan.fits_cover && plan.fits_cap;
   return (
@@ -39,8 +40,9 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
       {error?.code === "E-API-008" ? <p className="muted">The yearly cash of this business is not known, so there is nothing to work with.</p> : (
         <>
           <div className="tools-sliders">
-            <label>Amount: <output>₹{amount} lakh</output><input type="range" min={1} max={Math.round(cap * 1.2)} step={0.5} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
-            <label>Time: <output>{months} months</output><input type="range" min={12} max={60} step={12} value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
+            <label>Amount: <output>₹{amount} lakh</output><input type="range" aria-label="Amount in lakh" min={1} max={Math.round(cap * 1.2)} step={0.5} value={amount} onChange={(e) => setAmount(Number(e.target.value))} /></label>
+            <label>Time: <output>{months} months</output><input type="range" aria-label="Time in months" min={12} max={60} step={12} value={months} onChange={(e) => setMonths(Number(e.target.value))} /></label>
+            {plan?.sales && <label>Sales fall by: <output>{fall}%</output><input type="range" aria-label="Sales fall by, in percent" min={0} max={50} step={5} value={fall} onChange={(e) => setFall(Number(e.target.value))} /></label>}
           </div>
           {error && <ErrorNotice error={error} />}
           {plan && (
@@ -56,12 +58,41 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
                 <strong>{fits ? "This would fit the two limits." : !plan.fits_cap ? `Above the policy limit of ${rupeesText(plan.cap_paise)}.` : "The cash is not enough for this loan."}</strong>
                 {plan.blocked && " The case stays blocked whatever the amount is."}
               </p>
+              {plan.sales ? <SalesFall sales={plan.sales} /> : <p className="muted">The sales of an average month are not known, so falling sales can&apos;t be tested.</p>}
               <p className="muted">This is a sum on the side. The proposal of the case does not change. {plan.ev_ids.length > 0 && <SourceChip evIds={plan.ev_ids} noun={evidenceWord(plan.ev_ids)} onOpen={onEvidence} />}</p>
             </div>
           )}
         </>
       )}
     </section>
+  );
+}
+
+function holdsUntil(until: number | null | undefined): string {
+  if (until === null || until === undefined) return "It does not hold today, so there is nothing to test.";
+  if (until >= 50) return "It holds even if half of the sales are gone.";
+  if (until === 0) return "This loan breaks as soon as sales fall by 1%.";
+  return `This loan holds until sales fall by about ${until}%.`;
+}
+
+function SalesFall({ sales }: { sales: NonNullable<PlanView["sales"]> }) {
+  const until = sales.holds_until_pct ?? 0;
+  return (
+    <div className="tools-fall">
+      <h3>What if sales fall?</h3>
+      <p className="tools-fall-point">{holdsUntil(sales.holds_until_pct)}</p>
+      <div className="tools-fall-bar" role="img" aria-label={`Now at ${sales.pct}% less sales. The loan holds up to ${until}%.`}>
+        <span className="tools-fall-ok" style={{ width: `${until * 2}%` }} />
+        <span className="tools-fall-now" style={{ left: `${sales.pct * 2}%` }} />
+      </div>
+      <p className="tools-fall-scale" aria-hidden="true"><span>0%</span><span>25%</span><span>50% less sales</span></p>
+      <p>
+        With {sales.pct}% less sales the cash covers the debt {sales.cover_text} times.{" "}
+        <strong className={sales.holds ? "tools-ok" : "tools-no"}>{sales.holds ? "The loan still holds" : "The loan no longer holds"}</strong>
+        {sales.pct > 0 && `: ${rupeesText(sales.lost_paise)} a year would be missing.`}
+      </p>
+      <p className="muted">Careful view: the costs stay the same, so every lost rupee is missing. The sales are {rupeesText(sales.month_paise)} in an average month, without suspicious money{sales.months < 12 ? `. The papers show only ${sales.months} full months, so read this as a rough guide` : ""}. The Challenger asks a milder question, 10% less free cash, so its answer is another number.</p>
+    </div>
   );
 }
 
