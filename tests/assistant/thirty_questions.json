@@ -37,7 +37,7 @@
    "question": "what stops this loan",
    "kind": "WHY",
    "holds": [
-    "GST"
+    "bank statement"
    ],
    "never": []
   },
