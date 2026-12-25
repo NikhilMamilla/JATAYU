@@ -131,6 +131,14 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     said = " ".join(line["text"] for line in asked["lines"])
     assert "bank statement does not add up" in said and "hard rule" not in said.lower()
 
+    # the way to a yes: the real rows are rebuilt to the stored grade, and the paper is what is missing
+    way = desk.h.client.get(
+        f"/api/v1/insight/cases/{case_id}/way", headers=desk.h.headers("officer1")
+    ).json()
+    assert way["verdict"] == "PAPERS" and "does not add up" in way["steps"][0]["text"]
+    assert way["then"].endswith("the grade is A and the full ₹20,00,000 fits.")
+    assert not any(s["text"] in brief.letter or s["todo"] in brief.letter for s in way["steps"])
+
     # sent back, a fresh statement, a new run
     back = _decision_body(packet, "SEND_BACK", "Please send a fresh statement from the bank.")
     assert desk.post(case_id, "/decision", back).status_code == 200

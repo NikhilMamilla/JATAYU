@@ -44,3 +44,5 @@
 .tools-fall-ok { display: block; height: 100%; background: var(--pass); }
 .tools-fall-now { position: absolute; top: -5px; bottom: -5px; width: 4px; margin-left: -2px; background: var(--text); }
 .tools-fall-scale { display: flex; justify-content: space-between; max-width: none; margin: 4px 0 var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--muted); }
+.tools-way-head { font: 700 20px/28px var(--font-display); }
+.tools-way .tools-asks strong span { font-weight: 400; }

@@ -20,6 +20,7 @@ from saakshya.api.insight_view import (
     PlanView,
     plan_view,
 )
+from saakshya.api.way_view import WayView, way_view
 from saakshya.ingestion.identify import identify
 from saakshya.ingestion.validate.limits import IngestLimits
 
@@ -61,6 +62,15 @@ def get_plan(
 def get_brief(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> BriefView:
     """Questions for the owner, a draft letter that asks for papers, and companies shared with other cases."""
     done = services.get_brief(case_id)
+    if done is None:
+        raise ApiError("E-API-005")
+    return done
+
+
+@router.get("/api/v1/insight/cases/{case_id}/way", response_model=WayView, responses=_ERRORS)
+def get_way(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> WayView:
+    """What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides."""
+    done = way_view(services, case_id)
     if done is None:
         raise ApiError("E-API-005")
     return done

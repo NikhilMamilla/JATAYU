@@ -328,7 +328,7 @@ export function CaseDetailPage() {
                 )}
               </CasePanel>
               <CasePanel id="tools" active={tab}>
-                {tab === "tools" && <ToolsTab caseId={detail.case_id} packet={packet} client={client} onEvidence={onEvidence} brief={brief} />}
+                {tab === "tools" && <ToolsTab caseId={detail.case_id} packet={packet} client={client} onEvidence={onEvidence} brief={brief} showWay={canDecide} />}
               </CasePanel>
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
