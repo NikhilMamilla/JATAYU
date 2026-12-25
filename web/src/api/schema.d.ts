@@ -1142,8 +1142,24 @@ export interface components {
             case_id: string;
             /** Grade */
             grade?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "STUCK" | "READY" | "ANSWERS" | "BLOCKED";
+            /**
+             * Missing
+             * @description Kinds of papers that are not there yet
+             * @default []
+             */
+            missing: string[];
             /** Name */
             name: string;
+            /**
+             * Waited
+             * @description In words, for example "waiting for 2 days"
+             */
+            waited: string;
             /** Why */
             why: string;
         };

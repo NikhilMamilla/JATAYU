@@ -5,26 +5,38 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
-from typing import Final
+from typing import Final, Literal
 
 from pydantic import Field, ValidationError
 
 from saakshya.agents.cam_writer.words import objection_words
 from saakshya.api.deps import Services
 from saakshya.api.insight_view import nobody_can_approve
-from saakshya.api.schemas import ApiModel, CaseStatus, Paise, ReviewPacket
+from saakshya.api.schemas import ApiModel, CaseStatus, CaseSummary, Paise, ReviewPacket
+from saakshya.assistant.cards import MANDATORY
 
 MAX_CASES: Final = 200
 RESULTS: Final = Path("docs/results/tricks.json")
 """Written by the measurement script. The page shows it as it is, with its date and its misses."""
 
 
+Group = Literal["STUCK", "READY", "ANSWERS", "BLOCKED"]
+ORDER: Final[tuple[Group, ...]] = ("STUCK", "READY", "ANSWERS", "BLOCKED")
+"""What an officer should look at first."""
+_STOPPED: Final = (CaseStatus.AGENT_FAILED, CaseStatus.INTERRUPTED)
+_BEFORE: Final = (CaseStatus.DRAFT, CaseStatus.UPLOADED, CaseStatus.NEEDS_DOCS)
+
+
 class DeskCaseView(ApiModel):
     case_id: str
     name: str
+    group: Group
     blocked: bool
     why: str
+    missing: list[str] = Field(default=[], description="Kinds of papers that are not there yet")
+    waited: str = Field(description='In words, for example "waiting for 2 days"')
     amount_paise: Paise | None = None
     grade: str | None = None
 
@@ -83,18 +95,67 @@ def _why(packet: ReviewPacket) -> str:
         if hard:
             return hard[0]
         return "STATEMENT" if packet.blocking.open_hard and _changed(packet) else "OBJECTIONS"
-    return "OBJECTIONS" if packet.objections else "CLEAR"
+    return "ANSWERED" if packet.objections else "CLEAR"
 
 
-def desk_view(services: Services) -> DeskView:
+def waited(since: datetime, now: datetime) -> str:
+    """The one place for these words. A clock that runs behind gives "just now", never a minus."""
+    minutes = int((now - since).total_seconds() // 60)
+    if minutes < 1:
+        return "just now"
+    n, unit = next((minutes // size, u) for size, u in ((1440, "day"), (60, "hour"), (1, "minute")) if minutes >= size)  # fmt: skip
+    return f"waiting for {n} {unit}{'' if n == 1 else 's'}"
+
+
+def _waiting(
+    services: Services, item: CaseSummary, packet: ReviewPacket | None, now: datetime
+) -> DeskCaseView | None:
+    """The line of a case that can't go on without a person, or `None`."""
+    missing: list[str] = []
+    group: Group
+    if item.status in _STOPPED:
+        group, why = "STUCK", "STOPPED"
+    elif item.status in _BEFORE:
+        work = services.get_workflow(item.case_id)
+        here = {d.doc_type for d in work.documents} if work else set()
+        missing = [d for d in MANDATORY if d not in here]
+        group, why = "STUCK", "MISSING" if missing else "NOT_STARTED"
+    elif item.status is not CaseStatus.AWAITING_APPROVAL:
+        return None
+    elif packet is None:  # the agents left no loan, so there is nothing to approve
+        group, why = "BLOCKED", "NO_LOAN"
+    else:
+        why = _why(packet)
+        group = (
+            "BLOCKED" if nobody_can_approve(packet)
+            else "ANSWERS" if packet.blocking.blocked
+            else "READY"
+        )  # fmt: skip
+    return DeskCaseView(
+        case_id=item.case_id,
+        name=item.applicant_label or item.case_id,
+        group=group,
+        blocked=group == "BLOCKED",
+        why=why,
+        missing=missing,
+        waited=waited(item.updated_at, now),
+        amount_paise=item.requested_amount_paise,
+        grade=str(packet.proposal.risk_grade) if packet else None,
+    )
+
+
+def desk_view(services: Services, now: datetime) -> DeskView:
     items, total = services.list_cases(None, 0, MAX_CASES)
-    waiting: list[DeskCaseView] = []
+    waiting: list[tuple[int, datetime, DeskCaseView]] = []
     found: Counter[str] = Counter()
     agents: Counter[str] = Counter()
     asked = blocked = 0
     for item in items:
         asked += item.requested_amount_paise or 0
         packet = services.get_review_packet(item.case_id)
+        line = _waiting(services, item, packet, now)
+        if line is not None:
+            waiting.append((ORDER.index(line.group), item.updated_at, line))
         if packet is None:
             continue
         serious = {
@@ -105,25 +166,13 @@ def desk_view(services: Services) -> DeskView:
         found.update(serious)
         agents.update({f.agent for f in packet.findings if f.severity in ("HIGH", "CRITICAL")})
         agents.update({"challenger"} if packet.objections else set())
-        stopped = nobody_can_approve(packet)
-        if stopped:
+        if nobody_can_approve(packet):
             blocked += item.requested_amount_paise or 0
-        if item.status is CaseStatus.AWAITING_APPROVAL:
-            waiting.append(
-                DeskCaseView(
-                    case_id=item.case_id,
-                    name=item.applicant_label or item.case_id,
-                    blocked=stopped,
-                    why=_why(packet),
-                    amount_paise=item.requested_amount_paise,
-                    grade=str(packet.proposal.risk_grade),
-                )
-            )
     decided = sum(
         i.status in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK) for i in items
     )
     return DeskView(
-        waiting=waiting,
+        waiting=[w[2] for w in sorted(waiting, key=lambda w: w[:2])],
         cases=total,
         decided=decided,
         asked_paise=asked,

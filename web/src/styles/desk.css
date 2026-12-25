@@ -9,6 +9,7 @@
 .desk .box { margin: 0; }
 .desk-side { display: flex; flex-direction: column; gap: var(--space-4); }
 .level > .desk-side > :last-child { flex: 1; }
+.desk-group { margin: var(--space-3) 0 6px; font: 600 15px/20px var(--font-sans); color: var(--muted); }
 .desk-wait ul { list-style: none; margin: 0; padding: 0; }
 .desk-wait li { margin: 0; border-top: 1px solid var(--rule); }
 .desk-wait a { display: grid; grid-template-columns: minmax(0, 1fr) 90px 112px 18px; column-gap: var(--space-3); align-items: center; padding: 12px 0; color: var(--text); text-decoration: none; }

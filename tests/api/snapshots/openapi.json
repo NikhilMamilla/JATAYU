@@ -1315,8 +1315,32 @@
             ],
             "title": "Grade"
           },
+          "group": {
+            "enum": [
+              "STUCK",
+              "READY",
+              "ANSWERS",
+              "BLOCKED"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "description": "Kinds of papers that are not there yet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "waited": {
+            "description": "In words, for example \"waiting for 2 days\"",
+            "title": "Waited",
             "type": "string"
           },
           "why": {
@@ -1327,8 +1351,10 @@
         "required": [
           "case_id",
           "name",
+          "group",
           "blocked",
-          "why"
+          "why",
+          "waited"
         ],
         "title": "DeskCaseView",
         "type": "object"

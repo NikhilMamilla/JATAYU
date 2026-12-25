@@ -58,11 +58,11 @@ def test_the_desk_shows_no_measurement_when_the_file_is_missing_or_broken(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(desk_module, "RESULTS", tmp_path / "none.json")
-    assert desk_view(_NoCases()).measured is None  # type: ignore[arg-type]
+    assert desk_view(_NoCases(), AT).measured is None  # type: ignore[arg-type]
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
     monkeypatch.setattr(desk_module, "RESULTS", broken)
-    assert desk_view(_NoCases()).measured is None  # type: ignore[arg-type]
+    assert desk_view(_NoCases(), AT).measured is None  # type: ignore[arg-type]
 
 
 def test_every_finding_and_objection_code_has_words_for_the_log() -> None:

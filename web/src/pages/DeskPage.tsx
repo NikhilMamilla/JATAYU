@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { useLevel } from "../lib/useLevel";
+import { documentName } from "../lib/documents";
 import { ruleWords } from "../lib/words";
 import { Chip, Icon } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
@@ -37,7 +38,23 @@ export function shortMoney(paise: number): string {
   return rupeesText(paise);
 }
 
-function why(code: string): string {
+type Line = DeskView["waiting"][number];
+const GROUPS: [Line["group"], string][] = [
+  ["STUCK", "Something is stuck"],
+  ["READY", "Ready for a quick yes or no"],
+  ["ANSWERS", "Needs your answers"],
+  ["BLOCKED", "Blocked: reject or send back"],
+];
+const CHIP: Record<Line["group"], [tone: "pass" | "warn" | "solid", text: string]> = {
+  STUCK: ["warn", "Stuck"], READY: ["pass", "Ready"], ANSWERS: ["warn", "Answer first"], BLOCKED: ["solid", "Blocked"],
+};
+
+function why({ why: code, missing = [] }: Line): string {
+  if (code === "MISSING") return missing.length > 2 ? `${missing.length} papers are missing` : `Missing: ${missing.map(documentName).join(", ")}`;
+  if (code === "STOPPED") return "The analysis stopped. Start it again";
+  if (code === "NOT_STARTED") return "All papers are here. Start the analysis";
+  if (code === "ANSWERED") return "No objection blocks it any more";
+  if (code === "NO_LOAN") return "The agents could not propose a loan";
   if (code === "CIRCLE") return "Money went in a circle";
   if (code === "CLEAR") return "Every rule passed, no objection";
   if (code === "STATEMENT") return "A row of the bank statement does not add up";
@@ -93,19 +110,24 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
         <section className="box desk-wait">
           <h2 className="box-title">Your decision</h2>
           {desk.waiting.length === 0 ? <p className="muted">Every finished case has a decision.</p> : (
-            <ul>
-              {desk.waiting.map((c) => (
-                <li key={c.case_id}>
-                  <Link to={`/cases/${encodeURIComponent(c.case_id)}`}>
-                    <span className="desk-name">{c.name}</span>
-                    <span className="desk-why">{why(c.why)}</span>
-                    <span className="desk-amount">{c.amount_paise ? shortMoney(c.amount_paise) : ""}</span>
-                    {c.blocked ? <Chip tone="solid">Blocked</Chip> : <Chip tone={c.why === "CLEAR" ? "pass" : "warn"}>{c.why === "CLEAR" ? "Ready" : "Answer first"}</Chip>}
-                    <Icon name="chevron-right" />
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            GROUPS.map(([group, title]) => ({ group, title, lines: desk.waiting.filter((c) => c.group === group) })).filter((g) => g.lines.length > 0).map((g) => (
+              <div key={g.group}>
+                <h3 className="desk-group">{g.title}</h3>
+                <ul>
+                  {g.lines.map((c) => (
+                    <li key={c.case_id}>
+                      <Link to={`/cases/${encodeURIComponent(c.case_id)}`}>
+                        <span className="desk-name">{c.name}</span>
+                        <span className="desk-why">{why(c)} · {c.waited}</span>
+                        <span className="desk-amount">{c.amount_paise ? shortMoney(c.amount_paise) : ""}</span>
+                        <Chip tone={CHIP[g.group][0]}>{CHIP[g.group][1]}</Chip>
+                        <Icon name="chevron-right" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))
           )}
         </section>
         <div className="desk-side">
