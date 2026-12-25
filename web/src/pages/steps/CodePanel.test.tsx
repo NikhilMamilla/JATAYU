@@ -47,10 +47,10 @@ it("shows the example and the reason, and goes on and back through the pieces of
   expect(await screen.findByText("A cover of 1.10")).toBeTruthy();
   expect(screen.getByText("FAIL")).toBeTruthy();
   expect(screen.getByText("Nobody gets a special road.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
-  await userEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByRole("button", { name: "Previous piece" })).toHaveProperty("disabled", true);
+  await userEvent.click(screen.getByRole("button", { name: "Next piece" }));
   expect(screen.getByText("Hard ones.")).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Next" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Next piece" })).toHaveProperty("disabled", true);
   expect(within(screen.getByRole("list", { name: "Pieces" })).getAllByRole("button")).toHaveLength(2);
 });
 

@@ -75,9 +75,18 @@ export function CodePanel({ client, agent, workflow, packet }: { client: CodeCli
   const values = idea ? thisCase(idea.idea_id, workflow, packet) : [];
   return (
     <div className="code-panel">
-      <div className="step-view code-group" role="group" aria-label="Which pieces">
-        <button type="button" aria-pressed={!system} onClick={() => { setSystem(false); go(0); }}>This step</button>
-        <button type="button" aria-pressed={system} onClick={() => { setSystem(true); go(0); }}>The system</button>
+      <div className="code-bar">
+        <div className="step-view" role="group" aria-label="Which pieces">
+          <button type="button" aria-pressed={!system} onClick={() => { setSystem(false); go(0); }}>This step</button>
+          <button type="button" aria-pressed={system} onClick={() => { setSystem(true); go(0); }}>The system</button>
+        </div>
+        {idea && (
+          <div className="code-go">
+            <button type="button" disabled={at === 0} onClick={() => go(at - 1)}>Previous piece</button>
+            <span>{at + 1} of {ideas.length}</span>
+            <button type="button" disabled={at === ideas.length - 1} onClick={() => go(at + 1)}>Next piece</button>
+          </div>
+        )}
       </div>
       {!idea ? <p className="step-lead">There is no code to show for this step.</p> : (
         <>
@@ -129,11 +138,6 @@ export function CodePanel({ client, agent, workflow, packet }: { client: CodeCli
               <h3>Why we do it this way</h3>
               <p>{idea.why}</p>
             </div>
-          </div>
-          <div className="code-go">
-            <button type="button" disabled={at === 0} onClick={() => go(at - 1)}>Back</button>
-            <span>{at + 1} of {ideas.length}</span>
-            <button type="button" disabled={at === ideas.length - 1} onClick={() => go(at + 1)}>Next</button>
           </div>
         </>
       )}
