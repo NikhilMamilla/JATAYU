@@ -10,7 +10,7 @@ and the UI must render it as plain text, never as HTML.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
@@ -21,6 +21,7 @@ from saakshya.contracts.enums import (
     BlockerClass,
     CaseStatus,
     DecisionKind,
+    DocType,
     ObjectionStatus,
     Role,
     Severity,
@@ -527,6 +528,30 @@ class EvidenceView(ApiModel):
     text_excerpt: UntrustedText
     created_run_no: int = Field(ge=1)
     synthetic: bool
+    doc_type: DocType | None = Field(
+        default=None, description="The classified paper the row is on; null when not recorded"
+    )
+    field_name: str | None = Field(
+        default=None,
+        description="The parsed field this id is cited by (e.g. `pan`); null for a transaction or when not found",
+    )
+    txn_date: date | None = Field(default=None, description="Bank row only: the transaction date")
+    party: UntrustedText | None = Field(
+        default=None, description="Bank row only: the payer or payee read from the narration"
+    )
+    amount_paise: Paise | None = Field(default=None, description="Bank row only: the amount")
+    direction: Literal["CR", "DR"] | None = Field(
+        default=None, description="Bank row only: CR money in, DR money out"
+    )
+
+
+class EvidenceBatch(ApiModel):
+    """Several evidence rows of one case, read together. `items` keeps the order asked for; an id that is not
+    this case's (unknown, or another case's) is listed in `missing` and never described."""
+
+    case_id: str
+    items: list[EvidenceView]
+    missing: list[EvidenceId]
 
 
 class BlockingSummary(ApiModel):

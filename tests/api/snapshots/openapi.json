@@ -1840,10 +1840,56 @@
         "title": "ErrorEnvelope",
         "type": "object"
       },
+      "EvidenceBatch": {
+        "additionalProperties": false,
+        "description": "Several evidence rows of one case, read together. `items` keeps the order asked for; an id that is not\nthis case's (unknown, or another case's) is listed in `missing` and never described.",
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/EvidenceView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "items",
+          "missing"
+        ],
+        "title": "EvidenceBatch",
+        "type": "object"
+      },
       "EvidenceView": {
         "additionalProperties": false,
         "description": "One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the\nphysical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is\ndocument text: at most the cited line, typed untrusted, rendered as plain text.",
         "properties": {
+          "amount_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank row only: the amount",
+            "title": "Amount Paise"
+          },
           "case_id": {
             "title": "Case Id",
             "type": "string"
@@ -1866,9 +1912,36 @@
             "title": "Created Run No",
             "type": "integer"
           },
+          "direction": {
+            "anyOf": [
+              {
+                "enum": [
+                  "CR",
+                  "DR"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank row only: CR money in, DR money out",
+            "title": "Direction"
+          },
           "doc_id": {
             "title": "Doc Id",
             "type": "string"
+          },
+          "doc_type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DocType"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The classified paper the row is on; null when not recorded"
           },
           "ev_id": {
             "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
@@ -1878,6 +1951,18 @@
           "extraction_source": {
             "title": "Extraction Source",
             "type": "string"
+          },
+          "field_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The parsed field this id is cited by (e.g. `pan`); null for a transaction or when not found",
+            "title": "Field Name"
           },
           "kind": {
             "description": "T transaction, R table row, F field, P page, S scan signal",
@@ -1897,6 +1982,20 @@
             "title": "Page",
             "type": "integer"
           },
+          "party": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank row only: the payer or payee read from the narration",
+            "title": "Party"
+          },
           "row": {
             "maximum": 999.0,
             "minimum": 0.0,
@@ -1912,6 +2011,19 @@
             "title": "Text Excerpt",
             "type": "string",
             "x-untrusted": true
+          },
+          "txn_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Bank row only: the transaction date",
+            "title": "Txn Date"
           }
         },
         "required": [
@@ -5171,6 +5283,130 @@
           }
         ],
         "summary": "Get Document Page",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/evidence": {
+      "get": {
+        "description": "Up to 50 evidence rows of this case in one read, so a source list loads together. The same authorisation\nand the same per-id case scope as the single read: an id that is unknown or another case's is only listed\nin `missing`. An unknown case is the same 404 as the single read. Repeated ids are read once.",
+        "operationId": "get_evidence_batch_api_v1_cases__case_id__evidence_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": true,
+            "schema": {
+              "items": {
+                "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$",
+                "type": "string"
+              },
+              "maxItems": 50,
+              "minItems": 1,
+              "title": "Ids",
+              "type": "array"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceBatch"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Evidence Batch",
         "tags": [
           "cases"
         ]

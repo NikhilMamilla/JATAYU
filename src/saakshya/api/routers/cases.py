@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Path, Query, Response, status
+from pydantic import StringConstraints
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import AnyRoleDep, DeciderDep
@@ -26,6 +27,7 @@ from saakshya.api.schemas import (
     CaseListResponse,
     CaseStatus,
     CreateCaseRequest,
+    EvidenceBatch,
     EvidenceView,
     QuestionBody,
     ReviewPacket,
@@ -137,6 +139,35 @@ def get_evidence(
     if evidence is None:
         raise ApiError("E-API-005")
     return evidence
+
+
+MAX_EVIDENCE_BATCH = 50
+EvidenceIdItem = Annotated[
+    str, StringConstraints(pattern=r"^ev:[0-9A-F]{6}:[TRFPS]:p[0-9]{3}:r[0-9]{3}$")
+]
+
+
+@router.get("/{case_id}/evidence", response_model=EvidenceBatch, responses=_ERRORS)
+def get_evidence_batch(
+    case_id: CaseIdPath,
+    user: AnyRoleDep,
+    services: ServicesDep,
+    ids: Annotated[list[EvidenceIdItem], Query(min_length=1, max_length=MAX_EVIDENCE_BATCH)],
+) -> EvidenceBatch:
+    """Up to 50 evidence rows of this case in one read, so a source list loads together. The same authorisation
+    and the same per-id case scope as the single read: an id that is unknown or another case's is only listed
+    in `missing`. An unknown case is the same 404 as the single read. Repeated ids are read once."""
+    if services.get_case(case_id) is None:
+        raise ApiError("E-API-005")
+    items: list[EvidenceView] = []
+    missing: list[str] = []
+    for ev_id in dict.fromkeys(ids):
+        evidence = services.get_evidence(case_id, ev_id)
+        if evidence is None:
+            missing.append(ev_id)
+        else:
+            items.append(evidence)
+    return EvidenceBatch(case_id=case_id, items=items, missing=missing)
 
 
 DocumentIdPath = Annotated[str, Path(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,199}$")]
