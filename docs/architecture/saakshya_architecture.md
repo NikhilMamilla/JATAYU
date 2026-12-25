@@ -13,7 +13,7 @@ The app is built and runs end to end on made-up data: upload, eight agents, the 
 
 Not built, or built and not used:
 - Reading scans and photos (OCR): PLANNED. `ingestion/ocr/` is an empty package, and a page without text is reported as not read.
-- Parsers for the income tax return and GSTR-1: PLANNED. Both files can be stored. Seven kinds of document are read.
+- Parsers for the income tax return and GSTR-1: PLANNED. Both files can be stored. Seven kinds of document are read: the bank statement in our own layout and six common column styles, the GSTR-3B in two layouts (G1, ours; P1, drawn after the public form), and the other five in our own layout only.
 - A language model inside the agents: none is used. `llm/` has a tested client, limits and prompts, but the worker passes no model to any agent. A local model can word answers in the question box (section 7), and it is off unless `SAAKSHYA_ASSISTANT_MODEL` is set.
 - A worker service in Docker Compose: PLANNED. `spikes/rishith/demo_live.sh` starts the worker for the demo.
 - Going on in the middle of a run after a crash: PLANNED (ADR 0004). A run that stopped starts again from its first agent, and writes that were already made are not doubled.
@@ -127,7 +127,19 @@ AgentMessage{ msg_id, run_id, frm, to, kind FINDING|OBJECTION|REQUEST_RECHECK|IN
 ```
 Free text is for humans only; routing reads `kind`, `severity` and `code`, never prose. Agents never call each other directly: a message is written to the store, and the orchestrator hands it on.
 
-Two loops exist today: Fraud asks Cash flow to count again without suspicious rows and gets an `ANSWER`, at most twice; and the Challenger can send a question back to another agent, at most two rounds, after which every later agent works again. It uses this for the stress question to Structuring (decision 99). Without a loop, Intake tells Cash flow which bank row does not add up, and Cash flow answers the Challenger.
+Who writes to whom today, read from the code (every `AgentMessage` that an agent creates):
+
+| From | To | Kind | What it says | When |
+|---|---|---|---|---|
+| Intake | Cash flow | `FINDING` | which row of the applicant's statement does not add up | a changed row was found |
+| Cash flow | Challenger | `ANSWER` | the money in, with and without that row | after that message |
+| Fraud | Cash flow | `REQUEST_RECHECK` | count again without these rows | suspicious money was found |
+| Cash flow | Fraud | `ANSWER` | the new total | after that request |
+| Fraud | Challenger | `FINDING` | which findings about the files (from Intake) still stand | Intake has such a finding |
+| Challenger | Structuring | `OBJECTION` | what is the cover with 10% less free cash in a year? | the cover passed, but is close to its limit |
+| Structuring | Challenger | `ANSWER` | the cover, the limit and whether it still holds | after that question |
+
+Two of these are loops. The recheck between Fraud and Cash flow runs at most twice. The Challenger's question sends the run back to the agent it asks, at most two rounds, and every later agent then works again. The talk about a changed row and the stress question are only for the officer to read: they change no grade, no rule result and no proposal (decision 99).
 
 ## 6. Data flow
 1 Upload in pieces, each with a hash -> `documents` (one file once per case). The file kind is suggested from its content; the officer can correct it.
@@ -135,7 +147,7 @@ Two loops exist today: Fraud asks Cash flow to count again without suspicious ro
 3 The worker reads the documents: scan for hidden text, scripts and orders, then parse and normalise -> evidence, transactions, parsed records and findings. The balance of every bank row is checked.
 4 Intake -> what is here and what is missing. With no bank statement of the applicant the run stops, status `NEEDS_DOCS`.
 5 Cash flow -> metrics (`kernel/finance`).
-6 Fraud -> findings with the ids of the bank rows (`kernel/recon`). A suspicious total sends REQUEST_RECHECK to Cash flow.
+6 Fraud -> findings with the ids of the bank rows (`kernel/recon`). A suspicious total sends REQUEST_RECHECK to Cash flow, and Cash flow answers (5.8).
 7 Credit risk -> grade and points of each factor.
 8 Policy, first pass -> a result for each rule: PASS, FAIL or UNKNOWN. UNKNOWN on a hard rule counts as failed.
 9 Structuring -> loan proposal with its hash, and what limited it. Policy, second pass -> the rules about the loan itself.
@@ -164,6 +176,8 @@ The Challenger also has a second layer that lets a language model write extra ob
 The orchestrator is not an agent: it is a fixed graph that reads typed messages.
 
 **The question box** (`assistant/`) is not an agent either. It answers from the stored facts of a case, the list of cases, the policy file and short help texts, and it shows the source. It refuses orders and has no way to write. If `SAAKSHYA_ASSISTANT_MODEL` is set, a local model may choose among the facts and word the answer; if that fails, the plain answer is used.
+
+**One bank statement in two cases.** `api/reuse_view.py` compares the statements of all live cases: the same file, or the same statement saved again as another file. The Tools tab of the case then shows a warning with the name of the other case. It is a read: it changes no grade, finding or decision, and it blocks nothing (decision 101).
 
 ## 8. Shared contracts (frozen before parallel work)
 `ids`, `money`, `enums` (AgentName, Severity, FactBasis, CaseStatus, DocType, RuleKind), `Evidence`, `Document`, `Transaction`, parsed docs (`BankStatement`, `GstReturn` 1/3B, `ItrReturn`, `FinancialStatements`, `KycPack`, `UdyamRecord`, `BureauReport`, `LoanApplication`), `Metric`, `Finding`, `Objection` (+`blocker_class`), `AgentMessage`, `AgentInput/Output`, `PolicyRule`/`PolicyResult`, `LoanProposal`, `Claim`, `CamSentence`, `CamVersion`, `Decision`, `AuditEvent`, `CaseState`, error code catalogue, and `ports.py`: `CaseReader`, `AgentWriter`, `EvidenceResolver`, `LLMPort`, `Clock`, `PolicyEnginePort`, `FormulaPort`.

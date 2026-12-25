@@ -128,6 +128,9 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 - **Do you use an AI model to decide?** "No. All figures, rules and grades are normal code, so the same papers always give the same result. A local model can help to word an answer in the chat, but it is off unless we switch it on."
 - **Does it work with real bank statements?** "We haven't tried one. It reads our own layout and six common column styles that we drew ourselves."
 - **How good is it?** "The Desk page shows how often each trick was caught. We made those cases ourselves, so it says nothing about other kinds of fraud."
+- **What happens without internet?** "It keeps working. On 25 December we switched the network off, and it still caught the circle trick. Everything runs on this laptop."
+- **Can someone use one bank statement for two loans?** "The case gets a warning that names the other case; it's in the Tools tab. It blocks nothing, because an honest customer can send the same statement twice. So the officer asks why. If somebody also changes one of the first or last rows, we miss it."
+- **What did you not manage?** "It can't read scans or photos. We haven't tried a real bank's file. And some tricks still get past us, for example a changed number when every later balance is corrected too. We wrote all of them down."
 
 ## After the demo
 
