@@ -22,6 +22,7 @@ import secrets
 import sqlite3
 import threading
 from collections.abc import Iterator
+from datetime import datetime
 from typing import Final
 
 from pydantic import ValidationError
@@ -90,7 +91,7 @@ from saakshya.api.workflow_view import workflow_view
 from saakshya.assistant.answer import Answer, ask
 from saakshya.assistant.brief import build_brief
 from saakshya.assistant.cards import build
-from saakshya.assistant.desk import ask_desk
+from saakshya.assistant.desk import CaseRow, ask_desk
 from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
@@ -105,6 +106,7 @@ from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
+    activity,
     audit_log,
     bank_statements,
     cam_versions,
@@ -288,9 +290,7 @@ class LifecycleServices:
 
     def ask_desk(self, question: str, case_id: str | None) -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
-        rows = [
-            case_row(c, self.get_review_packet(c.case_id), self._decision_reason(c)) for c in items
-        ]
+        rows = [self._desk_row(c) for c in items]
         done = ask_desk(
             question,
             rows,
@@ -298,6 +298,7 @@ class LifecycleServices:
             self._ask_case,
             here=case_id,
             writer=self._writer,
+            now=self._clock.now(),
         )
         return HelperView(
             how=done.how,  # type: ignore[arg-type]
@@ -306,12 +307,23 @@ class LifecycleServices:
             dropped=done.dropped,
         )
 
-    def _decision_reason(self, case: CaseSummary) -> str:
-        if case.status not in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK):
-            return ""
-        detail = self.get_case(case.case_id)
-        last = detail.last_decision if detail is not None else None
-        return last.reason_text if last is not None else ""
+    def _desk_row(self, case: CaseSummary) -> CaseRow:
+        """One case for the helper: only what the case page shows to the same roles."""
+        conn, packet = self._conn(), self.get_review_packet(case.case_id)
+        decided = case.status in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK)
+        detail = self.get_case(case.case_id) if decided else None
+        papers = (
+            {d.doc_type.value for d in documents_repo.list_documents(conn, case.case_id)}
+            if packet is None
+            else ()
+        )
+        return case_row(
+            case,
+            packet,
+            detail.last_decision if detail is not None else None,
+            papers,
+            0 if packet is None else _run_ms(conn, case),  # a run that stopped early says nothing
+        )
 
     def get_brief(self, case_id: str) -> BriefView | None:
         case, work = self.get_case(case_id), self.get_workflow(case_id)
@@ -664,6 +676,17 @@ class LifecycleServices:
 
 
 # ---------------------------------------------------------------- contract record -> API view
+def _run_ms(conn: sqlite3.Connection, case: CaseSummary) -> int:
+    """How long the last run of the agents took, from its stored start and end."""
+    if case.current_run_no is None:
+        return 0
+    started, finished = activity.run_times(conn, case.case_id, case.current_run_no)
+    if started is None or finished is None:
+        return 0
+    took = datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+    return round(took.total_seconds() * 1000)
+
+
 def _user_record(stored: users.StoredUser) -> UserRecord:
     return UserRecord(
         user_id=stored.user_id,

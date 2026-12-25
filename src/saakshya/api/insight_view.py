@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+import re
+from collections.abc import Collection, Sequence
 from typing import Any, Literal
 
 from pydantic import Field
@@ -10,11 +11,22 @@ from pydantic import Field
 from saakshya.api.engine_view import engine_view
 from saakshya.api.links_view import LinkView
 from saakshya.api.reuse_view import ReuseView
-from saakshya.api.schemas import ApiModel, CaseSummary, Paise, ReviewPacket, UntrustedText
+from saakshya.api.schemas import (
+    ApiModel,
+    CaseDecisionView,
+    CaseSummary,
+    Paise,
+    ReviewPacket,
+    UntrustedText,
+)
 from saakshya.assistant.brief import Brief
+from saakshya.assistant.cards import MANDATORY, plain
 from saakshya.assistant.desk import CaseRow
 from saakshya.assistant.tools import plan
+from saakshya.contracts.enums import CaseStatus
 from saakshya.store.chain_trial import ChainTrial
+
+_NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 
 
 class HelperBody(ApiModel):
@@ -141,9 +153,28 @@ def _stored(packet: ReviewPacket, code: str) -> str | None:
     return next((m.value_text for m in packet.metrics if m.code == code and m.value_text), None)
 
 
-def case_row(case: CaseSummary, packet: ReviewPacket | None, reason: str = "") -> CaseRow:
+def _gst_gap(packet: ReviewPacket) -> tuple[int, str]:
+    """The widest gap between bank and GST: its size, and the finding in everyday words."""
+    found = [
+        (int(m[1]), plain(f.text))
+        for f in packet.findings
+        if f.code == "GST_BANK_MISMATCH" and (m := re.search(r"(\d+) bp apart", f.text))
+    ]
+    return max(found, default=(0, ""))
+
+
+def case_row(
+    case: CaseSummary,
+    packet: ReviewPacket | None,
+    decision: CaseDecisionView | None = None,
+    papers: Collection[str] = (),
+    run_ms: int = 0,
+) -> CaseRow:
+    """`papers`: the kinds of documents the case holds. `decision`: the last one, when it still stands."""
     if packet is None:
-        return CaseRow(case.case_id, case.applicant_label or case.case_id, case.status.value, case.requested_amount_paise)  # fmt: skip
+        waits = case.status in (CaseStatus.DRAFT, CaseStatus.UPLOADED, CaseStatus.NEEDS_DOCS)
+        missing = tuple(d for d in MANDATORY if d not in papers) if waits else ()
+        return CaseRow(case.case_id, case.applicant_label or case.case_id, case.status.value, case.requested_amount_paise, missing=missing, run_ms=run_ms)  # fmt: skip
     return CaseRow(
         case_id=case.case_id,
         name=case.applicant_label or case.case_id,
@@ -163,7 +194,24 @@ def case_row(case: CaseSummary, packet: ReviewPacket | None, reason: str = "") -
         to_answer=packet.blocking.blocked,
         cover=_stored(packet, "DSCR_PROFORMA"),
         bounces=int(_stored(packet, "BOUNCE_COUNT") or 0),
-        reason=reason,
+        reason=decision.reason_text if decision is not None else "",
+        decided_by=(decision.decided_by_name or "") if decision is not None else "",
+        decided_at=decision.decided_at if decision is not None else None,
+        figures={
+            r.rule_id: r.observed_text
+            for r in packet.policy_results
+            if _NUMBER.fullmatch(r.observed_text)
+        },
+        failed=frozenset(r.rule_id for r in packet.policy_results if r.outcome == "FAIL"),
+        gst_gap=_gst_gap(packet),
+        circle=tuple(
+            p.label
+            for f in packet.findings
+            if f.money_circle
+            for p in f.money_circle.parties
+            if not p.is_applicant
+        ),
+        run_ms=run_ms,
     )
 
 

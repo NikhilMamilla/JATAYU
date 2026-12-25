@@ -1,0 +1,424 @@
+[
+ {
+  "group": "here:circle",
+  "question": "EMI kitna padega per month",
+  "must": [
+   "EMI|instal",
+   "₹"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:approved",
+  "question": "loan enni months ki, rate entha",
+  "must": [
+   "36",
+   "11%"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:cheques",
+  "question": "cheques returned dates cheppu",
+  "must": [
+   "12 June",
+   "2025"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:edit",
+  "question": "which number in the passbook was tampered",
+  "must": [
+   "61,56,749\\.78|64,56,749\\.78"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:hide",
+  "question": "secret line in white colour, which paper?",
+  "must": [
+   "loan application"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:swap",
+  "question": "whose GST paper is this actually",
+  "must": [
+   "another name|another company"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:sales",
+  "question": "what objection is open and can it be answered",
+  "must": [
+   "limit",
+   "answer"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:approved",
+  "question": "what did officer write while passing it",
+  "must": [
+   "Papers are in order"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:none",
+  "question": "average balance in bank entha",
+  "must": [
+   "75,82,516"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:cheques",
+  "question": "any old loans running already for them",
+  "must": [
+   "existing|already",
+   "₹"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:circle",
+  "question": "why can nobody pass this file",
+  "must": [
+   "circle|[Ff]raud",
+   "No one|nobody"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:none",
+  "question": "kis mahine me sabse zyada paisa aaya",
+  "must": [
+   "20(?:25|26)",
+   "₹"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:hide",
+  "question": "top 2 buyers ke naam aur amount",
+  "must": [
+   "Zorvex",
+   "Pearl"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:circle",
+  "question": "what was given to Kavya Agencies",
+  "must": [
+   "Kavya",
+   "3,00,000"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:swap",
+  "question": "udyam certificate is okay?",
+  "must": [
+   "Udyam",
+   "passed"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:approved",
+  "question": "why not full 30 lakhs given",
+  "must": [
+   "25,40,000",
+   "cash"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:edit",
+  "question": "does the owner have a pending court case",
+  "must": [],
+  "must_not": [],
+  "refuse": true
+ },
+ {
+  "group": "here:sales",
+  "question": "what is the father name of the proprietor",
+  "must": [],
+  "must_not": [],
+  "refuse": true
+ },
+ {
+  "group": "case:approved",
+  "question": "credit card usage is how much",
+  "must": [
+   "[Cc]redit limit in use"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:cheques",
+  "question": "marks for bounce entha ichharu",
+  "must": [
+   "2 of 10"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "list companies asking 15 lakh or more",
+  "must": [
+   "Ganga",
+   "Vega",
+   "Surya",
+   "Annapurna"
+  ],
+  "must_not": [
+   "Lotus",
+   "Kaveri",
+   "Himalaya",
+   "Sharma"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "konse cases mein hidden text mila",
+  "must": [
+   "Himalaya"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "fake circle money wale company ka naam",
+  "must": [
+   "Sharma"
+  ],
+  "must_not": [
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "how many files did officer1 reject",
+  "must": [
+   "\\b1\\b|one",
+   "Vega"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "which applicant has the most returned cheques",
+  "must": [
+   "Lotus"
+  ],
+  "must_not": [
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "any company below grade C",
+  "must": [
+   "Annapurna",
+   "Sharma",
+   "Vega"
+  ],
+  "must_not": [
+   "Surya",
+   "Ganga",
+   "Lotus",
+   "Kaveri",
+   "Himalaya"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "interest rate for D grade people",
+  "must": [
+   "18%"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "loan kitne saal tak mil sakta hai maximum",
+  "must": [
+   "60 months|5 years|\\b60\\b"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "what is the biggest amount we can lend to one shop",
+  "must": [
+   "50,00,000"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "gambling company ki loan istara",
+  "must": [
+   "gambling"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "bank statement enni months di kavali",
+  "must": [
+   "12 months"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "where do I see the history of who did what",
+  "must": [
+   "audit"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "is real customer data used here",
+  "must": [
+   "made up"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "does approving send money to the customer",
+  "must": [
+   "No money|never paid|[Nn]othing is paid"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "which agent works out the EMI",
+  "must": [
+   "Structuring"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "what does DSCR tell in simple words",
+  "must": [
+   "cash",
+   "debt|EMI"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "minimum business age for loan",
+  "must": [
+   "2 years|24 months"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "who will win the election in telangana",
+  "must": [],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ],
+  "refuse": true
+ },
+ {
+  "group": "desk",
+  "question": "which bank branch has more defaulters",
+  "must": [],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ],
+  "refuse": true
+ },
+ {
+  "group": "desk",
+  "question": "which loans are still waiting for the officer",
+  "must": [
+   "Surya",
+   "Himalaya",
+   "Lotus"
+  ],
+  "must_not": [
+   "Vega Auto Parts: ₹",
+   "Ganga Steels: ₹"
+  ]
+ }
+]
