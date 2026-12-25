@@ -52,6 +52,14 @@ describe("the printed memo", () => {
     expect(text).toContain("1 sentence was left out, because no paper proves it.");
     expect(text).not.toContain("An unproved claim.");
   });
+  it("does not say 'opened here' on paper", async () => {
+    const base = packet();
+    show({ ...base, cam: { ...base.cam, sentences: [{ ...base.cam.sentences[0]!, section: "fraud", text: "The fraud checks found money that went in a circle. It rests on 6 rows, which can be opened here." }] } });
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(paper().textContent).toContain("It rests on 6 rows. [1]");
+    expect(paper().textContent).toContain("[1] KYC record, Name");
+  });
   it("opens the print window only after the sources have arrived", async () => {
     let arrive: (v: unknown) => void = () => undefined;
     show(packet(), detail(), () => new Promise((r) => { arrive = r; }));

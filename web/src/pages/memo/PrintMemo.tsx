@@ -87,8 +87,8 @@ export function Paper({ data }: { data: PaperData }) {
           <h3>{sectionWords(section)}</h3>
           {kept.filter((s) => s.section === section).map((s) => (
             <p key={s.sentence_id}>
-              {s.text}{" "}
-              {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, section === "fraud"))}</sup> : <span className="printout-small">(no source)</span>}
+              {s.text.replace(", which can be opened here.", ".")}{" "}
+              {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, s.text.startsWith("The fraud checks found")))}</sup> : <span className="printout-small">(no source)</span>}
             </p>
           ))}
         </section>
@@ -130,7 +130,7 @@ export function Paper({ data }: { data: PaperData }) {
         )}
       </section>
       <h2>The sources</h2>
-      <ol className="printout-sources">{src.list().map((line, i) => <li key={i} value={i + 1}>{line}</li>)}</ol>
+      <ol className="printout-sources">{src.list().map((line, i) => <li key={i}>[{i + 1}] {line}</li>)}</ol>
     </article>
   );
 }

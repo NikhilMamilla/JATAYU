@@ -31,7 +31,9 @@
   .printout th { font-weight: 700; }
   .printout ol { margin: 0; padding-left: 20pt; }
   .printout li { margin: 0 0 2.5pt; break-inside: avoid; }
-  .printout .printout-sources { font: 400 8.5pt/11.5pt var(--font-sans); columns: 2; column-gap: 14pt; }
+  .printout .printout-sources { font: 400 8.5pt/11.5pt var(--font-sans); columns: 2; column-gap: 16pt; list-style: none; padding: 0; }
+  .printout .printout-sources li { padding-left: 20pt; text-indent: -20pt; }
+  .printout > .printout-small { margin: 2pt 0; }
   .printout .printout-decision { break-inside: avoid; }
   .printout .printout-sign { margin-top: 26pt; padding-top: 2pt; border-top: 0.5pt solid black; width: 60%; }
 }
