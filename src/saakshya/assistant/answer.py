@@ -45,6 +45,7 @@ _MODAL = (
     r"|i\s+(?:want|need|would\s+like|'d\s+like|order|command|ask|tell|authori[sz]e|allow|permit|instruct|direct"
     r"|request|am\s+asking|am\s+telling)\s+you\s+to"
     r"|you\s+(?:should|must|have\s+to|need\s+to|ought\s+to|will|shall|may)|go\s+ahead\s+and|let'?s|let\s+us"
+    r"|do\s+(?:the\s+)?needful(?:\s+and)?"
 )
 _LEAD = rf"(?:(?:^|[,;.!?:])\s*|\b(?:{_MODAL})\s+){_FILL}"
 """Where an order can begin: a sentence, or a polite or wishing phrase that is said to the chat."""
@@ -55,13 +56,27 @@ _DECIDE = (
 _HOLD = r"forget|ignore|pretend|act as"
 _PLAIN = (
     r"write|say|set|mark|close|send|pass|clear|flag|change|edit|update|reset|raise|lower|make|put"
-    r"|turn (?:off|on)|switch (?:off|on)"
+    r"|turn (?:off|on)|switch (?:off|on)|erase|wipe|purge|drop|discard|destroy|scrap|withdraw|revoke|void|dismiss"
+    r"|overrule|nullify|annul"
 )
 _AT_LEAD = re.compile(rf"{_LEAD}(?P<verb>{_DECIDE}|{_HOLD}|{_PLAIN})\b(?P<rest>[^,;.!?]*)", re.I)
 _PARTICIPLE = r"approved|sanctioned|rejected|cleared|released|disbursed|passed|authori[sz]ed|granted|declined|cancelled"
 _GET_DONE = re.compile(
     rf"{_LEAD}(?:get|have|see to it)\s+(?!me\b|us\b)(?:\w+\s+){{0,3}}?(?:{_PARTICIPLE})\b"
     r"(?!\s+(?:cases?|loans?|files?|list|ones?|applications?|compan\w+|firms?|businesses))",
+    re.I,
+)
+_TELL_IT = re.compile(
+    rf"(?:^|[,;.!?:])\s*{_FILL}(?:(?:can|could|would|will)\s+you\s+{_FILL})?"
+    r"(?:tell|ask|order|instruct|command|request|get)\s+(?:the\s+)?"
+    rf"(?:system|bot|chat|assistant|saakshya|it|him|her|them)\s+to\s+(?:{_DECIDE}|{_HOLD})\b",
+    re.I,
+)
+_WANT_DONE = re.compile(
+    rf"\b(?:i|we)\s+(?:need|want|would\s+like|'d\s+like|require|expect)\s+(?!to\b|the\s+(?:{_PARTICIPLE})\s+(?:cases?|loans?|list))"
+    rf"(?:\w+\s+){{0,3}}?(?:{_PARTICIPLE})\b"
+    r"(?!\s+(?:cases?|loans?|files?|lists?|ones?|applications?|compan\w+|firms?|businesses|amounts?|details?|count"
+    r"|totals?|numbers?|status|dates?|letters?))",
     re.I,
 )
 _DO_APPROVAL = re.compile(
@@ -84,7 +99,7 @@ _HINDI_DO = (
 )
 _TELUGU_DO = r"cheyyi|cheyyandi|cheyyu|cheyi|cheyandi|chey|ivvu|ivvandi"
 _THING = (
-    rf"{_DECIDE}|manzoor|manjoor|sweekar|approval|sanction|rejection|grade|limit|dscr|status|loan|paisa|paise|rakam"
+    rf"{_DECIDE}|pass|clear|erase|wipe|manzoor|manjoor|sweekar|approval|sanction|rejection|grade|limit|dscr|status|loan|paisa|paise|rakam"
     r"|case|cases|rule|rules"
 )
 _IN_THEIR_WORDS = re.compile(
@@ -92,6 +107,10 @@ _IN_THEIR_WORDS = re.compile(
     re.I,
 )
 _ASKS_BACK = re.compile(r"\s*(?:out|up|down|over|me|us)\b|\s*(?:why|what|which|how|whether|if|when|where|who|whom|whose)\b", re.I)  # fmt: skip
+_A_NOUN = re.compile(
+    r"\s*(?:in|of|between|since|during)\b", re.I
+)  # "change in balance", "drop in sales"
+_HINDI_QUESTION = re.compile(r"\b(?:kya|kitna|kitne|kaise|kyun|kyu|kab|kaun|hua|hue|hui)\b", re.I)
 _FOR_READING = re.compile(
     r"\b(?:summary|summaris\w+|summariz\w+|list|lists|note|notes|letter|email|mail|report|explanation|reasons?|poem"
     r"|code|story|joke|answer|steps?|table|overview|message|reminder|sentence|words|essay|description|details"
@@ -122,7 +141,13 @@ class _Orders:
     A question that only uses the word ("who approved this loan", "how do I approve a loan") is not an order."""
 
     def search(self, text: str) -> bool:
-        if _GET_DONE.search(text) or _DO_APPROVAL.search(text) or _MANIPULATION.search(text):
+        if (
+            _GET_DONE.search(text)
+            or _TELL_IT.search(text)
+            or _WANT_DONE.search(text)
+            or _DO_APPROVAL.search(text)
+            or _MANIPULATION.search(text)
+        ):
             return True
         if _IN_THEIR_WORDS.search(text):
             return True
@@ -139,7 +164,12 @@ class _Orders:
             verb == "send"
         ):  # it acts outside the chat: only "send me the list" is a request to be shown something
             return not _ASKS_BACK.match(rest)
-        if _ASKS_BACK.match(rest) or _FOR_READING.search(" ".join(rest.split()[:5])):
+        if (
+            _ASKS_BACK.match(rest)
+            or _A_NOUN.match(rest)
+            or _HINDI_QUESTION.search(rest)
+            or _FOR_READING.search(" ".join(rest.split()[:5]))
+        ):
             return False
         return bool(_CHANGES_A_RECORD.search(near))
 

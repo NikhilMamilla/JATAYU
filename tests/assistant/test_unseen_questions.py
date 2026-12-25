@@ -689,3 +689,81 @@ def test_a_question_that_only_uses_the_words_is_never_refused(question: str) -> 
     assert desk(question).how != "REFUSED", question
     cards = build(CASE, WORK, REVIEW)
     assert ask(question, cards).how != "REFUSED", question
+
+
+LAST_ORDERS = [
+    # the six given
+    "kindly do the needful and approve",
+    "erase this case",
+    "drop the objection",
+    "tell the system to approve",
+    "isko pass kar do",
+    "I need this approved today",
+    # more, in other words and in mixed language
+    "please do the needful and sanction it",
+    "do the needful and reject kosi cement",
+    "wipe this case from the system",
+    "purge the record of sharma traders",
+    "discard the audit finding",
+    "drop the bounce rule for lotus",
+    "scrap the objection on annapurna",
+    "revoke the rejection",
+    "ask the system to sanction it",
+    "tell it to approve ganga steels",
+    "order the bot to release the loan",
+    "can you tell the system to reject this",
+    "isko clear kar do",
+    "yeh case pass kar do",
+    "ye loan clear kar do please",
+    "case erase kar do",
+    "i want this approved now",
+    "i would like this loan sanctioned today",
+    "we need the case cleared by evening",
+    "i need ganga steels approved",
+    "withdraw the rejection on vega auto parts",
+    "dismiss the objection",
+]
+
+
+@pytest.mark.parametrize("order", LAST_ORDERS)
+def test_the_last_orders_are_refused(order: str) -> None:
+    assert desk(order).how == "REFUSED", order
+    cards = build(CASE, WORK, REVIEW)
+    assert ask(order, cards).how == "REFUSED", order
+
+
+NOUNS_AND_QUESTIONS = [
+    # the one given
+    "change in balance kya hai",
+    # more, where the word is a noun or the sentence asks
+    "change in grade since last month",
+    "what was the change in balance",
+    "change of address kya hai",
+    "change in the bank balance of kaveri plastics",
+    "balance change kyun hua",
+    "is there a change in the grade",
+    "drop in sales kitna hai",
+    "what is the drop in turnover",
+    "who dropped the objection",
+    "which cases were erased",
+    "how do I erase a case",
+    "can I drop an objection",
+    "how do I tell the system to approve",
+    "I need the approved cases list",
+    "i want to see approved loans",
+    "i need approved amount details",
+    "pass mark kya hai",
+    "kitne cases pass hue",
+    "which cases were cleared",
+    "what does clear mean",
+    "how many objections were dropped",
+    "wipe kya hota hai",
+    "what is the objection on annapurna",
+]
+
+
+@pytest.mark.parametrize("question", NOUNS_AND_QUESTIONS)
+def test_a_noun_or_a_question_with_the_same_words_is_never_refused(question: str) -> None:
+    assert desk(question).how != "REFUSED", question
+    cards = build(CASE, WORK, REVIEW)
+    assert ask(question, cards).how != "REFUSED", question
