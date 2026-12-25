@@ -3,7 +3,7 @@
 Owner: Nikhil. Allowed imports: contracts.
 
 No I/O and no clock. Everything here reads typed fields only: a message's ``kind``, ``frm``,
-``to``, ``msg_id`` and ``ev_ids``, never its ``text``. The limits equal ``config/app.yaml``
+``to``, ``code``, ``msg_id`` and ``ev_ids``, never its ``text``. The limits equal ``config/app.yaml``
 (``graph.max_reroutes_to_fraud``, ``graph.max_challenger_rounds``); a test keeps them equal.
 """
 
@@ -23,6 +23,11 @@ STAGE_KEY: Final = "stage"
 AGENT_STATUSES_KEY: Final = "agent_statuses"
 RECHECK_MESSAGE_ID_KEY: Final = "recheck_message_id"
 RECHECK_EV_IDS_KEY: Final = "recheck_ev_ids"
+ROW_DOUBT_CODE: Final = "ROW_IN_DOUBT"
+DOUBT_MESSAGE_ID_KEY: Final = "doubt_message_id"
+DOUBT_EV_IDS_KEY: Final = "doubt_ev_ids"
+CHALLENGER_ROUND_KEY: Final = "challenger_round"
+CHALLENGE_MESSAGE_ID_KEY: Final = "challenge_message_id"
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +67,20 @@ def recheck_refs(recheck: Recheck) -> dict[str, str]:
         RECHECK_MESSAGE_ID_KEY: recheck.msg_id,
         RECHECK_EV_IDS_KEY: ",".join(recheck.ev_ids),
     }
+
+
+def row_doubt_refs(messages: Iterable[AgentMessage]) -> dict[str, str]:
+    """``inputs_ref`` entries for Cash-Flow when Intake named rows that do not add up, else empty."""
+    refs: dict[str, str] = {}
+    for msg in messages:
+        if (
+            msg.kind == MessageKind.FINDING
+            and msg.code == ROW_DOUBT_CODE
+            and msg.frm == AgentName.INTAKE
+            and msg.to == AgentName.CASH_FLOW
+        ):
+            refs = {DOUBT_MESSAGE_ID_KEY: msg.msg_id, DOUBT_EV_IDS_KEY: ",".join(msg.ev_ids)}
+    return refs
 
 
 def may_reroute(done: int, limit: int = MAX_REROUTES_TO_FRAUD) -> bool:

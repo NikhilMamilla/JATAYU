@@ -17,6 +17,10 @@ proposal and status INCONCLUSIVE with the planner's reason codes in `missing`. A
 application, a planner that raises, a plan the mapping refuses or a failed write also give INCONCLUSIVE,
 with one `AgentError` that carries no document text.
 
+The stress answer (decision 99): when the graph passes the Challenger's question
+(`inputs_ref["challenge_message_id"]`), the run also works out the cover of the stored proposal with 10% less
+free cash and answers in one message. The proposal and the metric are written as without the question.
+
 The stub `run`: never raises, never reads `ctx.llm`, fabricates no finding, metric, objection or message,
 and reports status `inconclusive` with `missing` = AGENT_STUB so the orchestrator and the officer can see
 it did no work.
@@ -24,17 +28,28 @@ it did no work.
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+import hashlib
+from decimal import ROUND_DOWN, Decimal, InvalidOperation
 from typing import Final, get_args
 
 from saakshya.agents.structuring.dscr_proforma import proforma_dscr
 from saakshya.agents.structuring.plan_mapping import proposal_from_plan, reasons_as_missing
 from saakshya.agents.structuring.planner_port import PlanInputs, Planner
 from saakshya.agents.structuring.sanction import is_sanctionable
+from saakshya.agents.talk import say
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
-from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, MetricStatus
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    FactBasis,
+    MessageKind,
+    MetricStatus,
+    Severity,
+)
 from saakshya.contracts.formulas import FormulaResult
+from saakshya.contracts.messages import AgentMessage
 from saakshya.contracts.metrics import Metric, MetricInconclusiveReason
+from saakshya.contracts.money import format_inr
 from saakshya.contracts.period import Period
 from saakshya.contracts.ports import AgentFn
 from saakshya.kernel.policy import PolicyBundle
@@ -61,6 +76,11 @@ MISSING_LOAN_APPLICATION: Final = "MISSING_SOURCE:LOAN_APPLICATION"
 ERROR_STRUCTURING: Final = "STRUCTURING_FAILED"
 _ERROR_MESSAGE: Final = "the structuring run could not be completed"
 _FORMULA_ID: Final = "DSCR_PROFORMA"
+QUESTION_KEY: Final = "challenge_message_id"
+"""``inputs_ref`` key of the Challenger's question (``orchestrator.loop``; a test keeps the two equal)."""
+STRESS_ANSWER_CODE: Final = "STRESS_COVER_ANSWER"
+STRESS_KEEP_PCT: Final = 90
+"""The free cash that is left in the stress question: 10% less."""
 _REASONS: Final = frozenset(get_args(MetricInconclusiveReason))
 
 
@@ -224,6 +244,63 @@ def _structure(
     )
 
 
+def _stressed_cover(ctx: AgentContext, inp: AgentInput) -> tuple[int, int, Decimal] | None:
+    """(free cash, 10% less of it, the cover with that) for the stored proposal, or None when a figure is missing."""
+    metrics = ctx.case.metrics()
+    cfads = _paise_metric(metrics, "CFADS_ANNUAL")
+    debt = _paise_metric(metrics, "DEBT_SERVICE_ANNUAL")
+    proposal = next((p for p in ctx.case.proposals() if p.run_no == inp.run_no), None)
+    if cfads is None or debt is None or proposal is None:
+        return None
+    cash, old_debt = cfads.value, debt.value
+    if not isinstance(cash, int) or not isinstance(old_debt, int) or cash <= 0:
+        return None
+    less = cash * STRESS_KEEP_PCT // 100
+    result = proforma_dscr(
+        ctx.formulas,
+        cfads_annual_paise=less,
+        existing_debt_service_annual_paise=old_debt,
+        amount_paise=proposal.amount_paise,
+        rate_bps=proposal.rate_bps,
+        tenure_months=proposal.tenure_months,
+    )
+    if result.status != "OK" or not result.value_text:
+        return None
+    return cash, less, Decimal(result.value_text)
+
+
+def stress_answer(
+    ctx: AgentContext, inp: AgentInput, bundle: PolicyBundle, question_id: str
+) -> AgentMessage:
+    """The answer to the Challenger's stress question. It cites the evidence of the cover itself. A figure that
+    can't be worked out is said, never guessed. The id is fixed, so a replay adds nothing."""
+    stressed = _stressed_cover(ctx, inp)
+    if stressed is None:
+        text = "The cover with 10% less free cash could not be worked out: a figure it needs is missing."
+    else:
+        cash, less, cover = stressed
+        limit = Decimal(str(_threshold(bundle, "POL-DSCR-001")))
+        shown = cover.quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+        verdict = "it still holds" if cover >= limit else "it would no longer hold"
+        text = (
+            f"With 10% less free cash in a year ({format_inr(less)}, not {format_inr(cash)}), the cover "
+            f"after this loan is {shown}. The limit is {limit}, so {verdict}."
+        )
+    evidence = next((m.input_ev_ids for m in ctx.case.metrics() if m.code == _FORMULA_ID), ())
+    digest = hashlib.sha256(f"{inp.run_id}|{STRESS_ANSWER_CODE}|{question_id}".encode()).hexdigest()
+    return AgentMessage(
+        msg_id=f"MSG-{digest[:40]}",
+        run_id=inp.run_id,
+        frm=AGENT,
+        to=AgentName.CHALLENGER,
+        kind=MessageKind.ANSWER,
+        severity=Severity.INFO,
+        code=STRESS_ANSWER_CODE,
+        text=text,
+        ev_ids=evidence,
+    )
+
+
 def make_stub_run(bundle: PolicyBundle) -> AgentFn:
     """What the graph calls when a policy bundle is wired, until step 8 swaps in `make_run`: the stub,
     which ignores the bundle."""
@@ -239,7 +316,7 @@ def make_run(bundle: PolicyBundle, planner: Planner) -> AgentFn:
     """The agent run for this bundle and planner. The planner is required and is reached only through
     the `Planner` port. Never raises."""
 
-    def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
+    def _size(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         try:
             return _structure(ctx, inp, bundle, planner)
         except _Inconclusive as missing:
@@ -248,5 +325,13 @@ def make_run(bundle: PolicyBundle, planner: Planner) -> AgentFn:
             Exception
         ):  # an agent never raises; the message is dropped (it may hold document text)
             return _failed(inp, error=True)
+
+    def _run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
+        output = _size(ctx, inp)
+        question_id = inp.inputs_ref.get(QUESTION_KEY)
+        if not question_id:
+            return output
+        messages, errors = say(ctx, lambda: stress_answer(ctx, inp, bundle, question_id))
+        return output.model_copy(update={"messages": messages, "errors": (*output.errors, *errors)})
 
     return _run

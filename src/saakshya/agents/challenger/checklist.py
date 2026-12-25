@@ -354,12 +354,15 @@ def _is_near(observed: Decimal, threshold: Decimal, operator: str, pct: int) -> 
     return False
 
 
-def _near_limit(inp: ChecklistInputs) -> list[Objection]:
-    if inp.bundle is None:
+def near_limit_results(
+    bundle: PolicyBundle | None, results: Sequence[PolicyResult], pct: int
+) -> list[tuple[PolicyResult, Decimal, Decimal]]:
+    """The HARD rules that passed within `pct` percent of their limit: (result, observed, threshold)."""
+    if bundle is None:
         return []
-    rules = {r.rule_id: r for r in inp.bundle.rules if r.kind.value == RuleKind.HARD.value}
+    rules = {r.rule_id: r for r in bundle.rules if r.kind.value == RuleKind.HARD.value}
     out = []
-    for r in inp.policy_results:
+    for r in results:
         rule = rules.get(r.rule_id)
         if rule is None or r.outcome != "PASS" or isinstance(rule.threshold, bool):
             continue
@@ -368,20 +371,25 @@ def _near_limit(inp: ChecklistInputs) -> list[Objection]:
             threshold = Decimal(str(rule.threshold))
         except (InvalidOperation, ValueError):
             continue
-        if _is_near(observed, threshold, str(rule.operator), inp.near_limit_pct):
-            out.append(
-                _obj(
-                    inp,
-                    "CHK_NEAR_LIMIT",
-                    Severity.MEDIUM,
-                    BlockerClass.OVERRIDABLE,
-                    AgentName.POLICY,
-                    f"HARD rule {r.rule_id} passed close to its limit.",
-                    r.input_ev_ids,
-                    discriminator=r.rule_id,
-                )
-            )
+        if _is_near(observed, threshold, str(rule.operator), pct):
+            out.append((r, observed, threshold))
     return out
+
+
+def _near_limit(inp: ChecklistInputs) -> list[Objection]:
+    return [
+        _obj(
+            inp,
+            "CHK_NEAR_LIMIT",
+            Severity.MEDIUM,
+            BlockerClass.OVERRIDABLE,
+            AgentName.POLICY,
+            f"HARD rule {r.rule_id} passed close to its limit.",
+            r.input_ev_ids,
+            discriminator=r.rule_id,
+        )
+        for r, _, _ in near_limit_results(inp.bundle, inp.policy_results, inp.near_limit_pct)
+    ]
 
 
 def _contradiction(inp: ChecklistInputs) -> list[Objection]:

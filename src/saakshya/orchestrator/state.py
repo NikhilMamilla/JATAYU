@@ -46,6 +46,8 @@ class GraphState(TypedDict, total=False):
     """Challenger runs so far."""
     challenge: Challenge | None
     """The Challenger's latest objection to an answering agent, or None."""
+    row_doubt: dict[str, str]
+    """What Cash-Flow is told about the rows Intake named (``loop.row_doubt_refs``), or empty."""
     pending_recheck: tuple[str, ...]
     """Fraud's request left unanswered because the re-route limit was reached."""
     pending_challenge: tuple[str, ...]
