@@ -344,7 +344,7 @@ export function ChallengerPanel({ workflow, packet, onEvidence }: PanelProps) {
               <Chip tone={g.o.blocker_class === "HARD" ? "solid" : "warn"} icon={g.o.blocker_class === "HARD" ? "octagon-alert" : "triangle-alert"}>
                 {g.o.blocker_class === "HARD" ? "Blocks the loan" : "Needs an answer"}
               </Chip>{" "}
-              {checkWords(g.o.code)}
+              {checkWords(g.o.code, g.o.blocker_class)}
               {g.count > 1 ? ` (${g.count} times)` : ""}
             </span>
             <Sources evIds={g.evIds} onEvidence={onEvidence} />

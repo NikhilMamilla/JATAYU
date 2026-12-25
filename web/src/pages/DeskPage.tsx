@@ -40,6 +40,7 @@ export function shortMoney(paise: number): string {
 function why(code: string): string {
   if (code === "CIRCLE") return "Money went in a circle";
   if (code === "CLEAR") return "Every rule passed, no objection";
+  if (code === "STATEMENT") return "A row of the bank statement does not add up";
   if (code === "OBJECTIONS") return "Objections need an answer";
   return `Did not pass: ${ruleWords(code)}`;
 }
@@ -85,7 +86,7 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
       </div>
       <dl className="desk-top">
         <div><dt>Asked for in all cases</dt><dd>{shortMoney(desk.asked_paise)}</dd></div>
-        <div className="desk-stop"><dt>Stopped by a hard rule</dt><dd>{shortMoney(desk.blocked_paise)}</dd></div>
+        <div className="desk-stop"><dt>Stopped, nobody can approve it</dt><dd>{shortMoney(desk.blocked_paise)}</dd></div>
         <div><dt>Decided by a person</dt><dd>{desk.decided} of {desk.cases}</dd></div>
       </dl>
       <div className="desk-grid" ref={grid}>

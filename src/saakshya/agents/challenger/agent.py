@@ -246,6 +246,12 @@ def make_run(
                     agent_statuses=statuses,
                     bundle=bundle,
                     near_limit_pct=near_limit_pct,
+                    applicant_rows={
+                        row.ev_id
+                        for statement in ctx.case.bank_statements()
+                        if statement.holder_role == "APPLICANT"
+                        for row in statement.transactions
+                    },
                 )
             )
             for objection in objections:

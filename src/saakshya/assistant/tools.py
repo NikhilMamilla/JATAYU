@@ -364,9 +364,16 @@ def what_if(
         return _cover(free, debt, principal, rate, months, floor_text)
 
     ev = tuple(dict.fromkeys(e for m in figures.values() for e in m["ev_ids"]))
+    failed = any(
+        p["rule_kind"] == "HARD" and p["outcome"] != "PASS"
+        for p in review.get("policy_results", [])
+    )
+    blocking = review.get("blocking") or {}
     blocked = (
         " The case stays blocked, whatever the amount is: a hard rule did not pass."
-        if (review.get("blocking") or {}).get("blocked")
+        if blocking.get("blocked") and failed
+        else " The case stays blocked, whatever the amount is: an objection that nobody can answer away is open."
+        if blocking.get("open_hard")
         else ""
     )
     if re.search(r"\b(maximum|max|how much|for how much)\b", question, re.I):

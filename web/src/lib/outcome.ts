@@ -3,7 +3,7 @@
 import type { CaseSummary, ReviewPacket } from "../api/types";
 import type { ChipTone, IconName } from "../ui";
 import { rupeesText } from "../pages/case/MoneyCircle";
-import { ruleWords } from "./words";
+import { checkWords, ruleWords } from "./words";
 
 export interface Outcome {
   word: string;
@@ -43,6 +43,11 @@ export const NO_LOAN: Outcome = {
   icon: "octagon-alert",
 };
 
+function objectionReason(packet: ReviewPacket): string {
+  const hard = packet.objections.find((o) => o.blocker_class === "HARD" && o.status === "OPEN");
+  return hard ? `${checkWords(hard.code, hard.blocker_class)}.` : "An objection has to be dealt with first.";
+}
+
 /** From the review packet of a case that waits for an officer. */
 export function packetOutcome(packet: ReviewPacket): Outcome {
   const rules = packet.policy_results;
@@ -58,7 +63,7 @@ export function packetOutcome(packet: ReviewPacket): Outcome {
         ? "Facts are missing, so there is no grade."
         : stopped[0] !== undefined
           ? `A hard rule did not pass: ${ruleWords(stopped[0].rule_id)}.`
-          : "An objection has to be dealt with first.";
+          : objectionReason(packet);
     return { word: "Blocked", why, tone: "solid", icon: "octagon-alert" };
   }
   const passed = rules.filter((r) => r.outcome === "PASS").length;

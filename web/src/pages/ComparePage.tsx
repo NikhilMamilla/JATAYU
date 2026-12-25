@@ -29,7 +29,7 @@ export function rowsOf(l: Loaded): [string, string][] {
   const failed = (p?.policy_results ?? []).filter((r) => r.outcome !== "PASS");
   const serious = (p?.findings ?? []).filter((f) => f.agent !== "policy" && (f.severity === "HIGH" || f.severity === "CRITICAL"));
   return [
-    ["Where it stands", p?.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS") && l.detail.status === "AWAITING_APPROVAL" ? "Blocked by a hard rule" : STATUS_LABELS[l.detail.status]],
+    ["Where it stands", p && l.detail.status === "AWAITING_APPROVAL" && p.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS") ? "Blocked by a hard rule" : p && l.detail.status === "AWAITING_APPROVAL" && p.blocking.open_hard > 0 ? "Blocked by an objection" : STATUS_LABELS[l.detail.status]],
     ["Asked for", l.detail.requested_amount_paise ? rupeesText(l.detail.requested_amount_paise) : NONE],
     ["Loan the agents worked out", loan(p) ? rupeesText(loan(p)!.amount_paise) : "None"],
     ["EMI", loan(p) ? rupeesText(loan(p)!.emi_paise) : NONE],

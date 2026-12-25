@@ -61,10 +61,17 @@ OBJECTIONS: Final[Mapping[str, str]] = {
     "CHK_STALE_BUREAU": "the credit report is too old",
     "CHK_NEAR_LIMIT": "a hard rule passed, close to its limit",
     "CHK_CONTRADICTION": "records disagree",
+    "CHANGED_STATEMENT": "a row of the bank statement does not add up, so the statement can't be trusted",
     "CHK_BINDING_NOT_REQUESTED": "the loan is limited by a rule, not by the request",
     "CHK_FALLBACK_USED": "a step used its backup method",
     "CHK_CAM_INSUFFICIENT_EVIDENCE": "a memo sentence had no source",
 }
+
+
+def objection_words(code: str, blocker_class: str) -> str:
+    """The key of `OBJECTIONS` for one objection. A contradiction that nobody can answer away is a changed statement."""
+    return "CHANGED_STATEMENT" if code == "CHK_CONTRADICTION" and blocker_class == "HARD" else code
+
 
 CONSTRAINTS: Final[Mapping[str, str]] = {
     "REQUESTED": "the amount that was asked for",

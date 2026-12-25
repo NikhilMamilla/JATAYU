@@ -10,7 +10,9 @@ from typing import Final
 
 from pydantic import Field, ValidationError
 
+from saakshya.agents.cam_writer.words import objection_words
 from saakshya.api.deps import Services
+from saakshya.api.insight_view import nobody_can_approve
 from saakshya.api.schemas import ApiModel, CaseStatus, Paise, ReviewPacket
 
 MAX_CASES: Final = 200
@@ -62,6 +64,12 @@ def _measured() -> MeasuredView | None:
         return None
 
 
+def _changed(packet: ReviewPacket) -> bool:
+    return any(
+        objection_words(o.code, o.blocker_class) == "CHANGED_STATEMENT" for o in packet.objections
+    )
+
+
 def _why(packet: ReviewPacket) -> str:
     circle = next((f.money_circle for f in packet.findings if f.money_circle), None)
     if packet.blocking.blocked:
@@ -72,7 +80,9 @@ def _why(packet: ReviewPacket) -> str:
             for r in packet.policy_results
             if r.rule_kind == "HARD" and r.outcome != "PASS"
         ]
-        return hard[0] if hard else "OBJECTIONS"
+        if hard:
+            return hard[0]
+        return "STATEMENT" if packet.blocking.open_hard and _changed(packet) else "OBJECTIONS"
     return "OBJECTIONS" if packet.objections else "CLEAR"
 
 
@@ -95,7 +105,7 @@ def desk_view(services: Services) -> DeskView:
         found.update(serious)
         agents.update({f.agent for f in packet.findings if f.severity in ("HIGH", "CRITICAL")})
         agents.update({"challenger"} if packet.objections else set())
-        stopped = any(r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results)
+        stopped = nobody_can_approve(packet)
         if stopped:
             blocked += item.requested_amount_paise or 0
         if item.status is CaseStatus.AWAITING_APPROVAL:

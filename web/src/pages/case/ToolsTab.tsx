@@ -54,7 +54,7 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
               <p className="muted tools-limit">The limit is {plan.cover_needed}, the middle of the bar. Rate {rateText(plan.rate_bps)} for this grade.</p>
               <p className={fits ? "tools-ok" : "tools-no"}>
                 <strong>{fits ? "This would fit the two limits." : !plan.fits_cap ? `Above the policy limit of ${rupeesText(plan.cap_paise)}.` : "The cash is not enough for this loan."}</strong>
-                {plan.blocked && " The case stays blocked whatever the amount is, because a hard rule did not pass."}
+                {plan.blocked && " The case stays blocked whatever the amount is."}
               </p>
               <p className="muted">This is a sum on the side. The proposal of the case does not change. {plan.ev_ids.length > 0 && <SourceChip evIds={plan.ev_ids} noun={evidenceWord(plan.ev_ids)} onOpen={onEvidence} />}</p>
             </div>

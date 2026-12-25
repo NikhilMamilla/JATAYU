@@ -22,7 +22,12 @@ from typing import Final
 
 from saakshya.agents.cam_writer.claims import ClaimInputs, build_claims, missing_claim
 from saakshya.agents.cam_writer.contract_adapter import build_cam_version
-from saakshya.agents.cam_writer.planner import TEMPLATES, plan_sentences
+from saakshya.agents.cam_writer.planner import (
+    BLOCKED_BY_OBJECTION,
+    BLOCKED_PROPOSAL,
+    TEMPLATES,
+    plan_sentences,
+)
 from saakshya.contracts.cam import CamVersion
 from saakshya.contracts.enums import BlockerClass, ObjectionStatus
 
@@ -69,16 +74,22 @@ def build_cam(
     templates: Mapping[str, str] = TEMPLATES,
 ) -> CamResult:
     claims = list(build_claims(inp))
+    hard = {
+        o.code
+        for o in inp.objections
+        if o.blocker_class == BlockerClass.HARD and o.status == ObjectionStatus.OPEN
+    }
     planned = plan_sentences(
         case_id=inp.case_id,
         run_no=inp.run_no,
         claims=claims,
         resolves=inp.resolves,
         templates=templates,
-        blocked=any(
-            o.blocker_class == BlockerClass.HARD and o.status == ObjectionStatus.OPEN
-            for o in inp.objections
-        ),
+        blocked=None
+        if not hard
+        else BLOCKED_PROPOSAL
+        if "CHK_POLICY_HARD" in hard
+        else BLOCKED_BY_OBJECTION,
     )
     sentences = list(planned.sentences)
     total = planned.total_candidates

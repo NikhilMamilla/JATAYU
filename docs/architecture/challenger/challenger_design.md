@@ -19,7 +19,7 @@ An objection is CRITICAL if any of: (a) any HARD policy failure or UNKNOWN; (b) 
 | CHK_MISSING_MONTHS | metric PARTIAL | MEDIUM | OVERRIDABLE | cash_flow | metric ev ids | T-CHL-07 |
 | CHK_STALE_BUREAU | BUREAU_AGE_DAYS > `challenger.stale_bureau_days` | MEDIUM | OVERRIDABLE | intake | bureau ev ids | T-CHL-08 |
 | CHK_NEAR_LIMIT | HARD rule observed within `challenger.near_limit_pct` of threshold (integer maths on paise/bp, not floats) | MEDIUM | OVERRIDABLE | policy | rule ev ids | T-CHL-09 |
-| CHK_CONTRADICTION | finding with basis CONTRADICTION | HIGH | OVERRIDABLE | fraud | finding ev ids | T-CHL-10 |
+| CHK_CONTRADICTION | finding with basis CONTRADICTION | HIGH | OVERRIDABLE; HARD when a `BALANCE_BREAK` names a changed row of the applicant's bank statement | fraud | finding ev ids | T-CHL-10 |
 | CHK_BINDING_NOT_REQUESTED | proposal binding constraint is not the requested amount | INFO | OVERRIDABLE | n/a | proposal id evidence | T-CHL-11 |
 | CHK_SCAN_SIGNAL (CCR-008) | an OPEN Intake finding with code HIDDEN_TEXT, TAMPER_METADATA, ACTIVE_CONTENT or INJECTION_PHRASE at MEDIUM or HIGH; or an OPEN Intake EXTRACTION_FAILED finding whose `stage` is `SCAN` (a failed or incomplete scan). LOW and INFO raise nothing; CRITICAL stays CHK_CRITICAL_FINDING. Fixed text, no document text | the finding's (MEDIUM or HIGH) | OVERRIDABLE | intake | the finding's own evidence ids (none for a scan failure) | T-CHL-90 to 112 |
 

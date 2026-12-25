@@ -46,8 +46,10 @@ export function ruleWords(ruleId: string): string {
   return RULE_WORDS[ruleId] ?? (ruleId || UNNAMED);
 }
 
-/** The plain words for an objection code; an unknown code comes back as itself. */
-export function checkWords(code: string): string {
+/** The plain words for an objection code; an unknown code comes back as itself. A contradiction that nobody can answer
+ *  away is a changed bank statement. */
+export function checkWords(code: string, blockerClass?: string): string {
+  if (code === "CHK_CONTRADICTION" && blockerClass === "HARD") return "A row of the bank statement does not add up";
   return CHECK_WORDS[code] ?? (code || UNNAMED);
 }
 
