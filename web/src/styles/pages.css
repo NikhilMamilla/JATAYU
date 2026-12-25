@@ -39,8 +39,6 @@
 /* Case list (page 14): the table sits in one box; the foot line counts the cases. */
 .page-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-4); }
 .page-head h1 { margin: 0; }
-/* The case list uses the whole width of the screen; the other pages keep --content. */
-.main:has(#cases-title) { max-width: max(var(--content), calc(100% - 2 * var(--space-6))); }
 .case-table { border: 1px solid var(--rule); background: var(--card); padding: var(--space-3) var(--space-4) var(--space-2); }
 .case-table table { table-layout: auto; }
 .case-table th, .case-table td { padding: 10px var(--space-2); }
