@@ -5,7 +5,8 @@
 
 The local model stays off. A question is right when its answer holds every phrase in `must`, none in `must_not`, and,
 where `refuse` is set, when it does not answer at all. The phrases were written from the stored facts and the policy,
-not from the answers."""
+not from the answers. A question of the group `case:x` is asked in that case, `here:x` in the helper on that case's page,
+and any other in the helper on the desk."""
 
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import json
 import os
 import re
 import sys
+from collections import Counter
 from datetime import date, timedelta
 from pathlib import Path
 from typing import Any
@@ -169,20 +171,29 @@ def right(question: dict[str, Any], how: str, text: str) -> bool:
     )
 
 
+def outcome(done: dict[str, Any]) -> str:
+    """What the chat did with one question. `something else` is the worst: the officer may take it for the answer."""
+    if done["right"]:
+        return "right"
+    return {"NOT_FOUND": "no answer", "REFUSED": "wrongly refused"}.get(done["how"], "something else")
+
+
 def ask(
     h: StoreHarness, ids: dict[str, str], questions: list[dict[str, Any]]
 ) -> list[dict[str, Any]]:
     out = []
     headers = h.headers("officer1")
     for q in questions:
-        place = q["group"].partition(":")[2]
-        path = f"{CASES}/{ids[place]}/questions" if place else "/api/v1/insight/questions"
-        reply = h.client.post(path, json={"question": q["question"]}, headers=headers)
+        kind, _, place = q["group"].partition(":")
+        path = f"{CASES}/{ids[place]}/questions" if kind == "case" else "/api/v1/insight/questions"
+        asked = {"question": q["question"]} | ({"case_id": ids[place]} if kind == "here" else {})
+        reply = h.client.post(path, json=asked, headers=headers)
         body = reply.json()
         rows = [f"{r['date']} {r['party']} {r['text']}" for r in body.get("rows", [])]
         text = " ".join([*(line["text"] for line in body.get("lines", [])), *rows])
         how = body.get("how", f"HTTP {reply.status_code}")
-        out.append({**q, "how": how, "answer": text, "right": right(q, how, text)})
+        done = {**q, "how": how, "answer": text, "right": right(q, how, text)}
+        out.append({**done, "outcome": outcome(done)})
     return out
 
 
@@ -213,3 +224,4 @@ if __name__ == "__main__":
             json.dumps(answers, ensure_ascii=False, indent=1) + "\n", encoding="utf-8"
         )
         sys.stdout.write(f"{sum(a['right'] for a in answers)} of {len(answers)} right\n")
+        sys.stdout.write(f"{dict(Counter(a['outcome'] for a in answers))}\n")
