@@ -132,6 +132,14 @@ describe("StepsView", () => {
     expect(screen.queryByRole("button", { name: /approve for sanction/i })).toBeNull();
   });
 
+  it("does not speak of a missing button when only a hard objection blocks: the button is there, switched off", async () => {
+    const p = { ...packet, policy_results: [{ rule_id: "POL-DSCR-001", rule_kind: "HARD", outcome: "PASS" }] } as ReviewPacket;
+    show(workflow(), p);
+    await userEvent.click(screen.getByRole("button", { name: /^The officer/ }));
+    expect(screen.getByText("A hard rule or a hard objection blocks this case, so nobody can approve it.")).toBeTruthy();
+    expect(screen.queryByText(/no Approve button/)).toBeNull();
+  });
+
   it("follows the working agent and never calls a waiting file read", () => {
     const steps = AGENTS.map((agent, i) => ({ agent, state: i === 0 ? ("WORKING" as const) : ("WAITING" as const) }));
     const documents = [{ doc_id: "D1", doc_type: "BANK_STATEMENT", page_count: 1, read_status: null }];

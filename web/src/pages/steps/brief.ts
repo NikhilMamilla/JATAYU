@@ -198,7 +198,7 @@ function officer({ packet, detail }: Input): Brief {
     case "Blocked":
       return {
         looked,
-        found: "A hard rule or a hard objection blocks this case, so there is no Approve button.",
+        found: "A hard rule or a hard objection blocks this case, so nobody can approve it.",
         next: "Reject it, or send it back. The server refuses an approval even if someone sends one by hand.",
       };
     default:
