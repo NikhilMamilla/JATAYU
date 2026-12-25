@@ -755,3 +755,15 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     (e) Not found, on purpose or for now: a repeat with a number changed in the first or last five rows, or with another bank, period or last four digits. They are in `docs/results/known_misses.md`. A change in the middle of the statement is still found.
     (f) The three demo businesses no longer share a statement: Meruva Textiles and Talari Traders keep seed 1 (Talari uses scenario B), Palmora Agro uses seed 2 and Vemora Prints seed 3 (`spikes/rishith/seed_live_demo.py`, `demo_live_files.py`). A test with real files through the upload and the worker holds them to no warning and grade A, and holds the same file in two cases to a warning in both.
     No change under `contracts/` or `config/`.
+
+102. **25 December 2026: the chat answers what was asked, or says that it has no answer.** Owner: Nikhil.
+    (a) Saket's test: 12 of 25 new questions right, and 8 answered with something else. A true sentence about another thing is worse than no answer, because the officer may take it for the answer.
+    (b) Before an answer goes out, its topic is compared with the topic of the question (`assistant/subjects.py`). A question can name a cover, a payer, a PAN, a date, a count, an owner and so on; at least half of the topics it names must be in the answer. A thing that no paper, rule or help text of this app holds (a phone number, employees, a court case) must be named in the answer itself. If not, the chat says "I don't have an answer to that" and offers three questions that work.
+    (c) New answers over all cases, all from stored figures: any figure of the policy with a limit ("credit score below 650"), who decided what and when, which papers are missing, GST gaps with their size, which cases can be approved now, and how long an analysis took here. An empty list says so.
+    (d) New answers for one case: a figure with its limit and the distance, companies in the same money circle (and that the papers do not say who owns them), payer names that may be one party, and the worst finding first.
+    (e) Fixed texts, each checked against the code: hard and soft rules, why a person decides, what each agent does, how they talk to each other, what an approval does, and what is compared between two cases. **A PAN, a phone number and an address are not compared between cases**, and the chat says that.
+    (f) The effect of a figure on the grade is read from the score card and the policy. It is the rule, never a guess about one case.
+    (g) Orders are still refused, now also as a favour and in more Telugu and Hindi words. "Who approved" in Telugu is a question again.
+    (h) Everybody who can open the cases gets the same answers: the name of the person who decided is already on the case page for every role. No question, name or amount goes into a log line.
+    (i) It stays a word search with patterns, not a model. New wordings can still miss. The scores are in `docs/results/chat_questions.md`.
+    No change under `contracts/`, `config/` or `web/`, and no new package.
