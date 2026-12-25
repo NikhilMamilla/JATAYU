@@ -385,3 +385,51 @@ def _parse_words(monkeypatch: pytest.MonkeyPatch, pages: tuple[PageWords, ...]) 
 
     monkeypatch.setattr(gst_parse, "extract_pages", fake)
     return parse_gst3b(b"not read: extract_pages is replaced")
+
+
+# ------------------------------------------------------------- end to end: service and real child
+
+
+def _ingest_p1(gst: GstReturn, runner_name: str) -> tuple[object, list[GstReturn]]:
+    """FULL's P1 return and a scenario A statement through the ingestion service, with the
+    in-process runner or the real child process (as the worker runs it)."""
+    from tests.ingestion.fakes import in_process_runner
+    from tests.ingestion.test_service import Rig, bank, statement_pdf
+
+    from saakshya.ingestion.child.parent import run_in_child
+
+    runner = run_in_child if runner_name == "child" else in_process_runner
+    files = [
+        ("DOC-P1-GST", render_gst_return_public(gst).pdf, DocType.GST_RETURN_3B),
+        bank("DOC-A-001", statement_pdf()),
+    ]
+    rig = Rig(files, runner=runner)
+    report = rig.run()
+    returns = [doc for doc in rig.store.parsed.values() if isinstance(doc, GstReturn)]
+    return report, returns
+
+
+@pytest.mark.parametrize("runner_name", ["in_process", "child"])
+def test_gsp_19_a_p1_return_is_ingested_end_to_end_with_every_value(runner_name: str) -> None:
+    report, returns = _ingest_p1(FULL, runner_name)
+    status = {p.doc_id: (p.parse_status, p.error_code) for p in report.documents}  # type: ignore[attr-defined]
+    assert status == {"DOC-P1-GST": ("PARSED", None), "DOC-A-001": ("PARSED", None)}
+    (got,) = returns
+    # the case's own gstin_hash and the evidence ids are made by ingestion; every value is the fixture's
+    assert got.model_copy(
+        update={"field_ev_ids": {}, "gstin_hash": FULL.gstin_hash}
+    ) == FULL.model_copy(update={"field_ev_ids": {}})
+    assert set(got.field_ev_ids) >= {*AMOUNT_FIELDS, "period", "filing_frequency", "filed_on"}
+
+
+def test_gsp_20_a_changed_tax_in_a_p1_return_is_a_partial_parse_end_to_end() -> None:
+    from tests.ingestion.test_service import Rig
+
+    data = render_gst_return_public(FULL, Variant.TAMPERED, field="cgst_paise").pdf
+    rig = Rig([("DOC-P1-GST", data, DocType.GST_RETURN_3B)])
+    report = rig.run()
+    (doc,) = report.documents
+    assert (doc.parse_status, doc.error_code) == ("PARTIAL", None)  # the 6.1 break marks it
+    (got,) = [d for d in rig.store.parsed.values() if isinstance(d, GstReturn)]
+    assert FULL.cgst_paise is not None
+    assert got.cgst_paise == FULL.cgst_paise + gp.DEFAULT_TAMPER_DELTA_PAISE  # read as printed
