@@ -196,6 +196,13 @@ function officer({ packet, detail }: Input): Brief {
     case "Nothing to approve":
       return { looked, found: "There is no loan in this case, so nobody can approve it.", next: "Complete the documents and run the agents again." };
     case "Blocked":
+      if (!packet?.blocking.open_hard && !packet?.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS")) {
+        return {
+          looked,
+          found: "Open objections need an answer before anyone can approve this case.",
+          next: "Answer them in the Objections tab, reject the case, or send it back.",
+        };
+      }
       return {
         looked,
         found: "A hard rule or a hard objection blocks this case, so nobody can approve it.",
