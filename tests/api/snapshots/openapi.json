@@ -1017,12 +1017,20 @@
       "CodeIdeaView": {
         "additionalProperties": false,
         "properties": {
+          "comes_out": {
+            "title": "Comes Out",
+            "type": "string"
+          },
           "first_line": {
             "title": "First Line",
             "type": "integer"
           },
           "function": {
             "title": "Function",
+            "type": "string"
+          },
+          "goes_in": {
+            "title": "Goes In",
             "type": "string"
           },
           "idea_id": {
@@ -1044,6 +1052,13 @@
             "title": "Mark To",
             "type": "integer"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeNoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -1059,6 +1074,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -1071,9 +1090,37 @@
           "lines",
           "mark_from",
           "mark_to",
-          "sha256"
+          "sha256",
+          "notes",
+          "goes_in",
+          "comes_out",
+          "why"
         ],
         "title": "CodeIdeaView",
+        "type": "object"
+      },
+      "CodeNoteView": {
+        "additionalProperties": false,
+        "properties": {
+          "from_line": {
+            "title": "From Line",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to_line": {
+            "title": "To Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "from_line",
+          "to_line"
+        ],
+        "title": "CodeNoteView",
         "type": "object"
       },
       "CodeView": {

@@ -1007,10 +1007,14 @@ export interface components {
         };
         /** CodeIdeaView */
         CodeIdeaView: {
+            /** Comes Out */
+            comes_out: string;
             /** First Line */
             first_line: number;
             /** Function */
             function: string;
+            /** Goes In */
+            goes_in: string;
             /** Idea Id */
             idea_id: string;
             /** Lines */
@@ -1019,6 +1023,8 @@ export interface components {
             mark_from: number;
             /** Mark To */
             mark_to: number;
+            /** Notes */
+            notes: components["schemas"]["CodeNoteView"][];
             /** Path */
             path: string;
             /** Plain */
@@ -1027,6 +1033,17 @@ export interface components {
             sha256: string;
             /** Title */
             title: string;
+            /** Why */
+            why: string;
+        };
+        /** CodeNoteView */
+        CodeNoteView: {
+            /** From Line */
+            from_line: number;
+            /** Text */
+            text: string;
+            /** To Line */
+            to_line: number;
         };
         /** CodeView */
         CodeView: {
