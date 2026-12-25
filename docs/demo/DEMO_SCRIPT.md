@@ -19,7 +19,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 ## Before the demo (15 minutes earlier)
 
 1. Plug in the laptop and close other programs. Docker Desktop must say that it is running.
-2. In the Ubuntu terminal, in the repository: `bash spikes/rishith/demo_live.sh start`. Wait for the line `READY=http://127.0.0.1:5173`. This can take a few minutes. The line `FILES=` below it shows the folder with the PDF files.
+2. In the Ubuntu terminal, in the repository: `bash spikes/rishith/demo_live.sh start`. Wait for the line `READY=http://127.0.0.1:5173`. This took 6 to 10 minutes on our laptop on 25 and 26 December 2026. The line `FILES=` below it shows the folder with the PDF files.
 3. `bash spikes/rishith/demo_live.sh passwords`. Do this before you share your screen.
 4. Open http://127.0.0.1:5173 and sign in as `officer1`. Check that **Cases** shows three businesses:
 
@@ -67,7 +67,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 **Say while it works:** "Now it's your turn. We make one payment in the bank statement bigger, like somebody would do with a PDF editor. The agents get the files without any hint. They go through the same upload and the same checks as every other case."
 
-It takes about half a minute when the laptop is cool, and a minute or more when it is hot. If it takes long, go on with the next part. Don't reload the page. Come back when the case is under **Cases** as **Blocked**; if you come back earlier, the page looks empty.
+It takes about half a minute when the laptop is cool, and a minute or more when it is hot. In the night of 26 December 2026, after hours of tests, it took 4 to 5 minutes. If it takes long, go on with the next part. Don't reload the page. Come back when the case is under **Cases** as **Blocked**; if you come back earlier, the page looks empty.
 
 **When it says "Caught", say:** "Here is what we planted, and here is what the agents wrote. The balance doesn't add up any more."
 
@@ -128,6 +128,9 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 - **Do you use an AI model to decide?** "No. All figures, rules and grades are normal code, so the same papers always give the same result. A local model can help to word an answer in the chat, but it is off unless we switch it on."
 - **Does it work with real bank statements?** "We haven't tried one. It reads our own layout and six common column styles that we drew ourselves."
 - **How good is it?** "The Desk page shows how often each trick was caught. We made those cases ourselves, so it says nothing about other kinds of fraud."
+- **What happens without internet?** "It keeps working. On 25 December we switched the network off, and it still caught the circle trick. Everything runs on this laptop."
+- **Can someone use one bank statement for two loans?** "The case gets a warning that names the other case; it's in the Tools tab. It blocks nothing, because an honest customer can send the same statement twice. So the officer asks why. If somebody also changes one of the first or last rows, we miss it."
+- **What did you not manage?** "It can't read scans or photos. We haven't tried a real bank's file. And some tricks still get past us, for example a changed number when every later balance is corrected too. We wrote all of them down."
 
 ## After the demo
 

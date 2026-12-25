@@ -21,7 +21,7 @@ They work in this order. All of them are plain code with fixed rules; none of th
 | Challenger | Why should we say no? | Objections. Some block the loan, the others need an answer from the officer |
 | Memo | Can the officer read it all on one page? | The credit appraisal memo, with a source for every figure |
 
-Fraud can ask Cash flow to count again without suspicious money. Intake tells Cash flow which bank row does not add up. The Challenger asks Structuring if the loan still holds with 10% less free cash. Policy works twice: before the loan is sized, and on the loan itself.
+The agents also ask each other. Fraud can ask Cash flow to count again without suspicious money, and Cash flow answers. Intake tells Cash flow which bank row does not add up; Cash flow counts with and without it and tells the Challenger. When the cover is close to its limit, the Challenger asks Structuring if the loan still holds with 10% less free cash. The last two talks are only for the officer to read: they change no grade and no rule. Policy works twice: before the loan is sized, and on the loan itself.
 
 ## Where a person decides
 
@@ -29,6 +29,7 @@ Fraud can ask Cash flow to count again without suspicious money. Intake tells Ca
 - If a hard rule fails, nobody can approve. The server refuses it too, also when the request is sent by hand.
 - If a row of the applicant's bank statement does not add up, nobody can approve either, until a fresh statement comes in.
 - The officer has to answer the other objections in writing before approving.
+- If the same bank statement was already used in another case, the Tools tab of the case shows a warning. It blocks nothing: the officer asks why.
 - An approval saves a draft sanction record. No money moves.
 - Every action goes into an audit trail. Each line is tied to the one before it, so a changed line is found.
 
@@ -38,10 +39,12 @@ You need Docker and an Ubuntu terminal (on Windows: WSL2, with the repository in
 
 ```bash
 make build                                      # once, several minutes
-make web-check                                  # once: installs the web packages and tests the pages
-bash spikes/rishith/demo_live.sh start          # three made-up cases; a few minutes on a slow laptop
+make web-check                                  # once: installs the web packages and tests the pages; 4 minutes
+bash spikes/rishith/demo_live.sh start          # three made-up cases; 6 to 10 minutes on our laptop
 bash spikes/rishith/demo_live.sh passwords      # the sign-in passwords of this demo
 ```
+
+On a slow laptop `make web-check` can end with an error because some page tests need more than their 5 seconds ("Test timed out in 5000ms"). The packages are installed by then, so go on with the next line. The start is quiet for several minutes after the line `seeding the three cases`; it is ready when it prints `READY=`.
 
 Open http://127.0.0.1:5173 and sign in as `officer1`. To stop: `bash spikes/rishith/demo_live.sh stop`. What to click and say: [docs/demo/DEMO_SCRIPT.md](docs/demo/DEMO_SCRIPT.md). When something doesn't start: [docs/setup/SETUP.md](docs/setup/SETUP.md), section 11.
 
@@ -60,7 +63,7 @@ Always in the container, never with the Python of your own computer.
 
 ## Known limits
 
-- No real bank's file has been tried. Bank statements are read in our own layout and in six common column styles that we drew ourselves. The other papers are read in our own layout only.
+- No real bank's file has been tried. Bank statements are read in our own layout and in six common column styles that we drew ourselves. The GST return is read in two layouts, ours and one drawn after the public form. The other papers are read in our own layout only.
 - Scans and photos are not read. A file it can't read is named, and nothing is guessed from it.
 - Some tricks get past it: a circle where a company keeps more than 20%, one where we only have the applicant's statement, and a changed number when every later balance was corrected too. Honest firms that trade in a triangle all year can look guilty. All measured gaps: [docs/results/known_misses.md](docs/results/known_misses.md).
 - The points, limits and interest rates are our own choices. A real lender has to set them.
