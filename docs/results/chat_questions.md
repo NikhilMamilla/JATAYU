@@ -244,10 +244,26 @@ What changed:
 |---|---|---|---|
 | The 120 old questions | 113 of 120 | 114 of 120 | compared question by question: no answer that was right turned wrong |
 | The 30 new questions | 19 of 30 | 30 of 30 | **not a fair test any more**: the causes were found with them |
-| 259 development questions, three batches written by the person who fixed the chat | first run of each batch: 61 of 73, 76 of 92, 84 of 94 | 259 of 259 | fixed against, so not a test. The last batch, asked once before any fix, is the best guess for new questions: **89%** |
-| The 25 hidden questions | | *to be written down* | the score to report |
+| 259 development questions, three batches written by the person who fixed the chat | first run of each batch: 61 of 73, 76 of 92, 84 of 94 | 259 of 259 | fixed against, so not a test. The last batch, asked once before any fix, is the best guess for new questions: **89%**. The 25 hidden questions showed that this guess was far too high |
+| The 25 hidden questions | | **12 of 25** | **the score to report.** Asked once, see below |
 
 Of all 409 questions asked (120 + 30 + 259): 403 right, 3 "I don't have an answer" for things this app does not have (turnover method, working capital gap, payments to a related party), and 3 that the key calls wrong but are right by hand ("how old is the business", "is sale in gst matching with bank", a company name with a typing mistake).
+
+### The 25 hidden questions
+
+These 25 questions were not used to build the chat. They were asked once, on 25 December, on the version `7b4a3c6`.
+
+| What the chat did | Questions |
+|---|---|
+| Right answer | 12 |
+| Answered something else | 8 |
+| Said "I don't have an answer" | 4 |
+| Refused a question as if it was an order | 1 |
+| **All** | **25** |
+
+So the chat got about half of the new questions right. The 8 answers to something else are the most serious, because the officer may take them for the right answer. The refused question was "evaru approve chesaru last month" (Telugu for "who approved last month"). It only asks, but the chat took it for an order to approve.
+
+**These 25 questions are now used up as a test.** Their result is known, so a better score on them later would prove nothing. The next test needs new questions.
 
 The development questions are in `benchmarks/assistant/questions_dev_set.json`. The office is rebuilt by `python -m benchmarks.assistant.office /ABSOLUTE/FOLDER ask FILE.json OUT.json`; the folder must be an absolute path.
 

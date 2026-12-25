@@ -73,11 +73,19 @@ Of 300 random groups of three honest firms that trade with each other all year:
 
 With four firms in a ring: 5 and 3 of 300 at 24 payments, 1 or fewer below that. So three firms that really trade in a triangle every two weeks are often flagged. The officer sees each payment and can send the case back.
 
+**The three payments shown can be the wrong ones.** This happens when three firms trade a lot and also send money in a circle. With 24 payments a year from each firm to the next, the search named at least two of the three planted payments in only 209 to 236 of 300 groups. In the others, payments that fit by chance were used first. So the officer may be shown the wrong three payments. The numbers are in `circle_false_alarms.md`.
+
 The hint for a single account ("ask for the bank statements of both") came up in 17 of 300 honest firms with 5 one-off buyers and 5 one-off suppliers a year, and in 52 of 300 with 10 and 10. It pointed at the right two payments in 89 to 99 of 100 circles of 3 lakh, and in 2 to 4 of 100 of 60,000 rupees.
 
 ## Why we don't compare GST and bank by quarter
 
 In a simulation of 1,000 firms, a 10% limit on each quarter shows a credit made bigger by 3 lakh in 92% to 96% of cases. It also flags 32% to 79% of honest firms whose customers pay up to 30, 60 or 90 days late. The yearly comparison flagged almost none of them. We keep the yearly one.
+
+## The second GSTR-3B layout has no total to check
+
+We read two layouts of the GST return. The first one prints a total of the taxable values, so a changed value does not add up and we notice it. The second one looks like the public form, and that form prints no such total. If somebody changes a taxable value there, nothing inside the return shows it.
+
+The taxes are different: this layout prints them twice, so a tax changed in one place is noticed. The sales in the return are also compared with the bank statement, but the policy allows a difference of 10%.
 
 ## A bank statement used in another case (25 December 2026)
 
