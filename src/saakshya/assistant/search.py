@@ -7,6 +7,7 @@ import re
 from collections import Counter
 from collections.abc import Collection, Sequence
 from difflib import get_close_matches
+from typing import Final
 
 from saakshya.assistant.cards import Card
 
@@ -187,6 +188,39 @@ STOP = frozenset(
         "hi",
         "toh",
         "aur",
+        "ratio",
+        "figure",
+        "level",
+        "mil",
+        "sakta",
+        "sakti",
+        "sakte",
+        "milega",
+        "milegi",
+        "milta",
+        "lagta",
+        "lagti",
+        "lagega",
+        "pe",
+        "percent",
+        "percentage",
+        "given",
+        "below",
+        "above",
+        "under",
+        "over",
+        "less",
+        "exceed",
+        "exceeds",
+        "beyond",
+        "lower",
+        "higher",
+        "greater",
+        "smaller",
+        "bigger",
+        "within",
+        "upto",
+        "least",
     ]
 )
 SAME = {
@@ -229,6 +263,10 @@ SAME = {
     "customer": "payer",
     "buyer": "payer",
     "client": "payer",
+    "pdf": "document",
+    "path": "circle",
+    "route": "circle",
+    "trail": "circle",
     "hide": "hidden",
     "hid": "hidden",
     "hiding": "hidden",
@@ -249,7 +287,7 @@ HINGLISH: dict[str, str] = {
     "sab": "all", "saare": "all", "sabhi": "all", "wapas": "back", "vapas": "back", "bheja": "sent",
     "mila": "got", "mile": "got", "mili": "got", "galat": "wrong", "dhokha": "fraud", "nakli": "fake",
     "jhootha": "fake", "batao": "tell", "bataiye": "tell", "dikhao": "show", "dikhaiye": "show",
-    "nahi": "not", "nahin": "not", "koi": "any", "agle": "next", "agla": "next", "saal": "year",
+    "nahi": "not", "nahin": "not", "koi": "any", "agle": "next", "agla": "next", "saal": "years",
     "mahina": "month", "mahine": "month", "hoga": "will", "hogi": "will", "honge": "will",
     "manga": "asked", "maanga": "asked", "mangi": "asked", "maangi": "asked", "mange": "asked", "maange": "asked",
 }  # fmt: skip
@@ -258,7 +296,9 @@ SUPERLATIVE: dict[str, str] = {
     "sabse bada": "biggest", "sabse badi": "biggest", "sabse bade": "biggest", "sabse kam": "lowest",
     "sabse zyada": "highest", "sabse jyada": "highest", "sabse accha": "best", "sabse acha": "best",
     "sabse achha": "best", "sabse kharab": "worst", "sabse buri": "worst", "sabse risky": "riskiest",
-    "sabse safe": "safest",
+    "sabse safe": "safest", "approve hua": "approved", "approve hue": "approved", "approve hui": "approved",
+    "reject hua": "rejected", "reject hue": "rejected", "reject hui": "rejected", "reject ho gaya": "rejected",
+    "block hua": "blocked", "block hue": "blocked", "block hui": "blocked", "block ho gaya": "blocked",
 }  # fmt: skip
 """Everyday Hindi words in Latin letters, and the English word the search knows them by. Only words that are not
 English words are here, so an English question is never changed."""
@@ -320,7 +360,7 @@ INTENT = (
     ),
     (
         re.compile(
-            r"\b(good (?:for|to)|worth|eligible|eligibility|suitable|fit for|trustworthy|safe)\b",
+            r"\b(good (?:for|to)|worth|eligible|eligibility|suitable|fit for|trustworthy|safe)\b|\b(?:problem|issue|trouble)[- ]?free\b",
             re.I,
         ),
         "decision",
@@ -408,7 +448,7 @@ INTENT = (
     ),
     (
         re.compile(
-            r"\b(loop|circular|circle|round.?trip|who all|companies involved|parties involved|proof|genuine|own money)\b",
+            r"\b(loop|circular|circle|round.?trip|who all|companies involved|parties involved|proof|genuine|own money)\b|\b(?:parties|companies|firms)\b.{0,15}\binvolved\b|\binvolved\b.{0,15}\b(?:parties|companies|firms)\b",
             re.I,
         ),
         "fraud",
@@ -459,14 +499,58 @@ INTENT = (
 )
 
 
+SHORT: dict[str, str] = {
+    "wich": "which", "whch": "which", "wat": "what", "wht": "what", "hw": "how", "abt": "about", "pls": "please",
+    "plz": "please", "r": "are", "u": "you", "ur": "your", "shw": "show", "lst": "list", "amt": "amount",
+    "bcoz": "because", "coz": "because", "cos": "because",
+}  # fmt: skip
+"""Chat shorthand."""
+KEYWORDS: Final = (
+    "approved", "rejected", "blocked", "waiting", "pending", "riskiest", "smallest", "largest", "biggest", "lowest",
+    "highest", "cheque", "cheques", "bounced", "circular", "hidden", "objection", "objections", "company",
+    "companies", "grade", "amount", "average", "documents", "statement", "decision", "customer", "borrower",
+    "fraud", "suspicious", "interest", "minimum", "maximum", "allowed", "tenure", "mandatory", "approve", "reject",
+    "sanction", "delete", "override", "release", "transfer", "disburse", "password", "applications",
+)  # fmt: skip
+"""Words the patterns of the chat look for; a typing mistake in one of them is read as the word."""
+
+
+def _same_word(a: str, b: str) -> bool:
+    """One is the other with an ending ("bounce", "bounced"): a form of the word, not a typing mistake."""
+    ends = ("s", "es", "d", "ed", "ing", "er", "ers", "ion", "ions", "al", "ive")
+    return any(a == b + e or b == a + e or a == b[: -len(e)] or b == a[: -len(e)] for e in ends)
+
+
 def normalised(question: str, keep: Collection[str] = ()) -> str:
-    """The question with Hindi words in Latin letters put into the English ones the search knows. A word that is part
-    of a company's name (`keep`) stays as it is."""
+    """The question with chat shorthand, typing mistakes in the words the chat looks for, and Hindi words in Latin
+    letters put into the words the search knows. A word that is part of a company's name (`keep`) stays as it is."""
     for phrase, word in SUPERLATIVE.items():
         question = re.sub(rf"\b{phrase}\b", word, question, flags=re.I)
-    return " ".join(
-        HINGLISH.get(w.lower(), w) if w.lower() not in keep else w for w in question.split()
+    amount = r"([0-9][0-9,.]*(?:\s*(?:lakhs?|lacs?|crores?|cr|thousand|k))?)"
+    question = re.sub(
+        rf"{amount}\s+se\s+(?:zyada|jyada|upar|adhik|bada|badi)\b",
+        r"above \1",
+        question,
+        flags=re.I,
     )
+    question = re.sub(
+        rf"{amount}\s+se\s+(?:kam|kum|neeche|chhota|chhoti)\b", r"below \1", question, flags=re.I
+    )
+    out = []
+    for w in question.split():
+        low = w.lower()
+        bare = re.sub(r"[^a-z]", "", low)
+        if low in keep or bare in keep:
+            out.append(w)
+            continue
+        if bare in SHORT:
+            w = SHORT[bare]
+        elif len(bare) >= 5 and bare not in KEYWORDS and bare not in HINGLISH:
+            near = get_close_matches(bare, KEYWORDS, 1, 0.86)
+            if near and bare in low and not _same_word(bare, near[0]):
+                w = w.replace(bare, near[0])
+        out.append(HINGLISH.get(w.lower(), w))
+    return " ".join(out)
 
 
 def intent(question: str) -> tuple[str, str]:
@@ -485,10 +569,10 @@ def words(text: str) -> list[str]:
         for end in ("ing", "ed"):
             if len(w) > 6 and w.endswith(end):
                 w = w[: -len(end)]
-        if w in STOP:  # "gives" is "give", which says nothing
+        if w in STOP and w != "year":  # "gives" is "give", which says nothing; "years" stays
             continue
         out.append(SAME.get(w, w))
-    if "maximum" in out and re.search(r"\bloans?\b", text, re.I):
+    if ("maximum" in out or "minimum" in out) and re.search(r"\bloans?\b", text, re.I):
         out.append("amount")  # "loan" alone says nothing here, the largest loan does
     return out
 

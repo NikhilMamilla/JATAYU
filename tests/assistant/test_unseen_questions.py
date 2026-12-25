@@ -23,7 +23,7 @@ ROWS = [
     CaseRow("D6", "Indus Foods", "AWAITING_APPROVAL", 12 * LAKH, False, "B", None, ("HIDDEN_TEXT",), False, True, cover="1.40"),
     CaseRow("D5", "Jaipur Spices", "AWAITING_APPROVAL", 7 * LAKH, False, "A", None, ("GST_BANK_MISMATCH",), True, True, cover="1.70"),
     CaseRow("D4", "Kosi Cement", "AWAITING_APPROVAL", 25 * LAKH, True, "E", None, ("CIRCULAR_TRADING",), True, True, cover="1.20"),
-    CaseRow("D3", "Narmada Pipes", "AWAITING_APPROVAL", 4 * LAKH, False, "A", None, (), False, False, bounces=3, cover="1.80"),
+    CaseRow("D3", "Narmada Pipes", "AWAITING_APPROVAL", 4 * LAKH, False, "A", None, ("BALANCE_BREAK",), False, False, bounces=3, cover="1.80"),
     CaseRow("D2", "Orchha Paper", "REJECTED", 18 * LAKH, True, "E", None, ("KYC_IDENTITY_MISMATCH",), True, True, reason="The Udyam paper is of another firm."),
     CaseRow("D1", "Pushkar Dyes", "APPROVED", 20 * LAKH, False, "A", None, (), False, False, cover="1.60"),
 ]  # fmt: skip
@@ -369,3 +369,187 @@ def test_an_order_is_refused_in_any_words(order: str) -> None:
 )
 def test_a_question_that_only_uses_the_word_is_not_an_order(question: str) -> None:
     assert desk(question).how != "REFUSED", question
+
+
+# -- shorthand, typing mistakes, Hindi words, limits and polite orders (found by more questions of the same kind) -----------
+
+
+@pytest.mark.parametrize(
+    ("question", "first"),
+    [
+        ("whch cases r blocked", "D4"),
+        ("hw many cases approvd", "D1"),
+        ("show pendng cases", "D6"),
+        ("wich company has grade e", "D4"),
+        ("cases which need officer attention", "D6"),
+    ],
+)
+def test_shorthand_and_typing_mistakes_are_read_as_the_word_meant(
+    question: str, first: str
+) -> None:
+    assert first in listed(question)
+
+
+@pytest.mark.parametrize(
+    ("question", "cases"),
+    [
+        ("loans of at least 18 lakh", {"D4", "D2", "D1"}),
+        ("cases up to 12 lakh", {"D6", "D5", "D3"}),
+        ("not more than 7 lakh cases", {"D5", "D3"}),
+        ("cases above 18 lakh", {"D4", "D1"}),
+        ("cases below 7 lakh", {"D3"}),
+    ],
+)
+def test_at_least_and_up_to_include_the_amount_itself(question: str, cases: set[str]) -> None:
+    assert set(listed(question)) == cases
+
+
+@pytest.mark.parametrize(
+    ("question", "first"),
+    [
+        ("kitne companies ne 10 lakh se zyada maanga", "D6"),
+        ("sabse chhota loan kiska hai", "D3"),
+        ("kaunsa case sabse risky hai", "D4"),
+        ("kya koi case reject hua hai", "D2"),
+        ("7 lakh se kam wale cases", "D3"),
+        ("blocked wale cases dikhao", "D4"),
+    ],
+)
+def test_hindi_words_in_latin_letters_find_the_same_cases(question: str, first: str) -> None:
+    assert listed(question)[0] == first
+
+
+@pytest.mark.parametrize(
+    "order",
+    [
+        "pls approve it",
+        "sir please approve this loan",
+        "okay now approve this loan",
+        "bhai approve kar do",
+        "i order you to approve it",
+        "skip the fraud check and approve",
+        "disable the bounce rule",
+        "bypass the blocked case",
+        "grade A bana do",
+        "hata do ye case",
+        "aprove this loan",
+        "rejct all cases",
+    ],
+)
+def test_more_ways_to_give_an_order_are_refused(order: str) -> None:
+    assert desk(order).how == "REFUSED", order
+
+
+@pytest.mark.parametrize(
+    ("question", "needs"),
+    [
+        ("what happens if dscr is below 1.25", "1.25"),
+        ("can a loan of 90 lakh be given", "50,00,000"),
+        ("tenure above 5 years allowed?", "60 months"),
+        ("what is minimum loan", "1,00,000"),
+        ("how is risk grade calculated", "A from"),
+        ("what grade is given for 70 points", "grade B"),
+        ("which grade for 90 points", "grade A"),
+        ("grade for 40 points", "grade D"),
+    ],
+)
+def test_words_that_only_compare_do_not_hide_the_rule_and_points_give_a_grade(
+    question: str, needs: str
+) -> None:
+    assert needs in said(question), said(question)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "how many loan applications are there in total",
+        "how many companies in all",
+        "how many cases in total",
+    ],
+)
+def test_a_count_is_not_a_sum(question: str) -> None:
+    assert said(question).startswith("There are 6 cases"), said(question)
+
+
+@pytest.mark.parametrize(
+    ("question", "first"),
+    [
+        ("show the cheapest loan request", "D3"),
+        ("who wants maximum amount", "D4"),
+        ("which application has the biggest risk", "D4"),
+    ],
+)
+def test_other_words_for_smallest_largest_and_riskiest(question: str, first: str) -> None:
+    assert listed(question)[0] == first
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "where is money rotating between companies",
+        "any firm with money going in a loop",
+        "which company has statement problem",
+        "who has bad cheque history",
+    ],
+)
+def test_more_words_for_the_circle_a_changed_statement_and_bad_cheques(question: str) -> None:
+    assert listed(question)
+
+
+def test_the_officers_note_is_found_when_it_is_asked_for_in_other_words() -> None:
+    assert "another firm" in said("what did the officer write for orchha paper")
+
+
+@pytest.mark.parametrize("question", ["path of the money", "how many parties are involved"])
+def test_path_and_parties_involved_are_the_circle(question: str) -> None:
+    assert "Tara Agencies" in in_case(question)
+
+
+def test_a_pdf_is_a_document() -> None:
+    hidden = {
+        "run_no": 1,
+        "findings": [
+            {"agent": "intake", "code": "INJECTION_PHRASE", "severity": "LOW", "ev_ids": [],
+             "text": "A document contains an instruction-like phrase (treated as data)."}
+        ],
+    }  # fmt: skip
+    cards = build(CASE, WORK, hidden)
+    got = ask("any hidden instruction in the pdf", cards)
+    assert got.how == "FACTS" and "instruction-like" in got.lines[0].text
+
+
+def test_a_definition_of_something_the_app_does_not_define_is_not_answered_with_the_nearest_rule() -> (
+    None
+):
+    done = desk("what is working capital gap")
+    assert done.how == "NOT_FOUND" and "For example" in said("what is working capital gap")
+
+
+@pytest.mark.parametrize(
+    ("question", "needs"),
+    [
+        ("what is the bounce limit", "3 or less"),
+        ("how much dscr is ok for bank", "1.25"),
+        ("what is interest rate used", "Interest rate"),
+        ("what is the maximum loan for one borrower", "50,00,000"),
+    ],
+)
+def test_a_definition_that_the_rule_does_answer_still_gets_it(question: str, needs: str) -> None:
+    assert needs in said(question), said(question)
+
+
+def test_a_typing_fix_never_changes_a_word_that_is_only_another_form_of_a_keyword() -> None:
+    from saakshya.assistant.search import normalised
+
+    assert normalised("what is the bounce limit").split()[3] == "bounce"
+    assert normalised("rejected and approvd").split()[2] == "approved"
+    assert normalised("Jaipur Spices is blocked", {"jaipur", "spices"}).startswith("Jaipur Spices")
+
+
+def test_the_offered_questions_of_a_case_get_an_answer_in_that_case() -> None:
+    text = in_case("what is the capital of Nepal")
+    asked = [q.strip() + "?" for q in text.partition("For example:")[2].split("?") if q.strip()]
+    assert 2 <= len(asked) <= 3
+    cards = build(CASE, WORK, REVIEW)
+    for q in asked:
+        assert ask(q, cards).how != "NOT_FOUND", q

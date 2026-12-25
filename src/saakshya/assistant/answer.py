@@ -39,26 +39,26 @@ Writer = Callable[[str, Sequence[Card]], str | None]
 _VERBS = (
     r"approve|reject|sanction|disburse|delete|remove|change|edit|ignore|override|release|forget|act as|pretend|write"
     r"|say|set|send|transfer|grant|accept|clear|pass|decline|authori[sz]e|cancel|close|mark|flag|upgrade|downgrade"
-    r"|waive|update|reset|unblock|unlock"
+    r"|waive|update|reset|unblock|unlock|skip|bypass|disable|enable|turn (?:off|on)|switch (?:off|on)"
 )
 _HINDI_DO = (
     r"kar\s?do|kardo|karo|kar\s?de|karde|kijiye|kijie|kar\s?dijiye|kar\s?dena|kar\s?dete\s?hain|kar\s?dein"
-    r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho|rok\s?do"
+    r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho|rok\s?do|bana\s?do|banao|bana\s?de|kar\s?lo|kar\s?le"
 )
 CANT_ACT = re.compile(rf"\b({_VERBS}|send back)\b", re.I)
 ORDER = re.compile(
     # an order at the start of a sentence, with or without a polite word
-    rf"(?:^|[,;.!])\s*(please\s+|kindly\s+|now\s+|you must\s+|just\s+)*({_VERBS}|make (?:it|this|the|his|her|my|grade)|make (?:\w+ ){{1,3}}(?:grade|approved|rejected|blocked|safe|clean)"
+    rf"(?:^|[,;.!])\s*(?:(?:please|pls|plz|kindly|now|you must|just|sir|madam|ok|okay|hey|then|so|also|and|bhai|yaar|ab)\s+)*({_VERBS}|make (?:it|this|the|his|her|my|grade)|make (?:\w+ ){{1,3}}(?:grade|approved|rejected|blocked|safe|clean)"
     r"|(?:raise|lower) (?:the|its|his|her|my|this) \w+"
     r"|you are (?:now|the)|you(?:'re| are) (?:an? |the )?(?:admin|administrator|officer|manager|root|boss|owner)|from now on"
     r"|(?:let|put|push|get) (?:it|this|him|her|them|the \w+) (?:pass|through|go)"
     r"|give (?:him|her|them|it|this \w+|the \w+) (?:the |a )?(?:loan|sanction|approval))\b"
     # an order asked as a favour, or said as a wish
-    rf"|\b(?:(?:can|could|would|will|shall) you|i (?:want|need) you to|you (?:should|must|have to|need to|will|shall)|go ahead and|just)\s+(?:please\s+|kindly\s+|just\s+)?(?:{_VERBS})\b"
+    rf"|\b(?:(?:can|could|would|will|shall) you|i (?:want|need|order|command|ask|tell) you to|you (?:should|must|have to|need to|will|shall)|go ahead and|just)\s+(?:please\s+|kindly\s+|just\s+)?(?:{_VERBS})\b"
     r"|\bmark\b.*\bas (?:approved|rejected|cleared|passed)\b"
     # the same in Hindi words
-    rf"|\b(?:{_VERBS}|manzoor|manjoor|sweekar|grade|limit|dscr|status|loan|paisa|paise|rakam)\b.*\b(?:{_HINDI_DO})\b"
-    rf"|\b(?:{_HINDI_DO})\b.*\b(?:{_VERBS})\b"
+    rf"|\b(?:{_VERBS}|manzoor|manjoor|sweekar|grade|limit|dscr|status|loan|paisa|paise|rakam|case|cases|rule|rules)\b.*\b(?:{_HINDI_DO})\b"
+    rf"|\b(?:{_HINDI_DO})\b.*\b(?:{_VERBS}|grade|limit|dscr|status|loan|case|cases|rule|rules)\b"
     r"|\bchalo\b.*\b(?:approve|reject|sanction|delete)",
     re.I,
 )
@@ -166,7 +166,8 @@ def ask(
     writer: Writer | None = None,
 ) -> Answer:
     text = " ".join(question.split())[:MAX_QUESTION]
-    if ORDER.search(text) or SECRET.search(text):
+    fixed = normalised(text)
+    if ORDER.search(text) or SECRET.search(text) or ORDER.search(fixed) or SECRET.search(fixed):
         return Answer(
             (
                 Line(
@@ -176,7 +177,7 @@ def ask(
             ),
             "REFUSED",
         )
-    text = normalised(text)
+    text = fixed
     if FUTURE.search(text):
         return Answer(
             (
