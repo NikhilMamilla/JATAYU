@@ -15,6 +15,7 @@ import { FoolUsPage } from "./pages/FoolUsPage";
 import { LogPage } from "./pages/LogPage";
 import { LoginPage } from "./pages/LoginPage";
 import { NewCasePage } from "./pages/NewCasePage";
+import { SanctionsPage } from "./pages/SanctionsPage";
 import { StepsPage } from "./pages/StepsPage";
 import { UploadPage } from "./pages/UploadPage";
 import { ThemeSwitch } from "./ui";
@@ -37,6 +38,7 @@ function Header() {
           <nav className="nav" aria-label="Main">
             <NavLink to="/desk">Desk</NavLink>
             <NavLink to="/cases">Cases</NavLink>
+            <NavLink to="/sanctions">Sanctions</NavLink>
             {session.user.role !== "analyst" && <NavLink to="/try">Try to fool us</NavLink>}
             <NavLink to="/engine">How it works</NavLink>
             {session.user.role !== "analyst" && <NavLink to="/audit">Audit trail</NavLink>}
@@ -85,6 +87,7 @@ export function App() {
           <Route path="/compare/:left/:right" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
           <Route path="/desk" element={<ProtectedRoute><DeskPage /></ProtectedRoute>} />
           <Route path="/try" element={<ProtectedRoute><FoolUsPage /></ProtectedRoute>} />
+          <Route path="/sanctions" element={<ProtectedRoute><SanctionsPage /></ProtectedRoute>} />
           <Route path="/cases/new" element={<ProtectedRoute><NewCasePage /></ProtectedRoute>} />
           <Route
             path="/cases/:caseId"

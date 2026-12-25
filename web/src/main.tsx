@@ -20,6 +20,7 @@ import "./styles/desk.css";
 import "./styles/log.css";
 import "./styles/helper.css";
 import "./styles/tools.css";
+import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 
 showTheme(readTheme());

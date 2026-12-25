@@ -1,6 +1,8 @@
 // Memo tab (UI guide v2, page 17): the credit appraisal memo grouped by section in plain words, in a serif face, with
 // one source chip on each sentence. R10: a sentence with no source says "No evidence cited"; a deleted sentence stays
 // visible as deleted, never hidden. Each sentence keeps its exact text inside ul.list li, as plain text (R11).
+import type { ReactNode } from "react";
+
 import type { CamSentenceView } from "../../api/types";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
@@ -37,11 +39,12 @@ function bySection(sentences: readonly CamSentenceView[]): [string, CamSentenceV
   return [...groups.entries()];
 }
 
-export function MemoTab({ packet, onEvidence }: CaseTabProps) {
+export function MemoTab({ packet, onEvidence, print }: CaseTabProps & { print?: ReactNode }) {
   const { cam } = packet;
   return (
     <div className="memo">
       <h2>Credit appraisal memo (summary)</h2>
+      {cam.sentences.some((s) => s.status === "OK") ? print : <p className="muted">There is no memo yet, so there is nothing to print.</p>}
       {bySection(cam.sentences).map(([section, sentences]) => (
         <section key={section} className="memo-section" aria-label={sectionWords(section)}>
           <h3>{sectionWords(section)}</h3>

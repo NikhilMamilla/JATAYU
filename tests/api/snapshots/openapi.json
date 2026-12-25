@@ -3245,6 +3245,139 @@
         "title": "RunStarted",
         "type": "object"
       },
+      "SanctionView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "fits": {
+            "description": "the memo and the proposal of the case still give the two numbers the officer approved",
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "memo_hash": {
+            "title": "Memo Hash",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "proposal_hash": {
+            "title": "Proposal Hash",
+            "type": "string"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "run_no": {
+            "minimum": 1.0,
+            "title": "Run No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_id",
+          "case_id",
+          "run_no",
+          "business",
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade",
+          "approved_by",
+          "approved_at",
+          "reason",
+          "memo_hash",
+          "proposal_hash",
+          "fits"
+        ],
+        "title": "SanctionView",
+        "type": "object"
+      },
+      "SanctionsView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SanctionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_paise"
+        ],
+        "title": "SanctionsView",
+        "type": "object"
+      },
       "Severity": {
         "description": "Finding/objection/message severity, highest first when sorted by this enum's declaration order.",
         "enum": [
@@ -6888,6 +7021,63 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/sanctions": {
+      "get": {
+        "description": "The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.",
+        "operationId": "list_sanctions_api_v1_sanctions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Sanctions",
+        "tags": [
+          "sanctions"
         ]
       }
     },

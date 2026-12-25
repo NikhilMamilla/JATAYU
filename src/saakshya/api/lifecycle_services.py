@@ -53,6 +53,7 @@ from saakshya.api.insight_view import (
 from saakshya.api.links_view import links_view
 from saakshya.api.money_circle import money_circle_view
 from saakshya.api.reuse_view import reuse_view
+from saakshya.api.sanctions_view import SanctionsView, sanctions_view
 from saakshya.api.schemas import (
     AnswerLineView,
     AnswerRowView,
@@ -282,6 +283,9 @@ class LifecycleServices:
             amount_paise=detail.amount_paise,
             direction=detail.direction,
         )
+
+    def list_sanctions(self) -> SanctionsView:
+        return sanctions_view(self._conn())
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         conn = self._conn()

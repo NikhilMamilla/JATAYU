@@ -28,6 +28,7 @@ import type {
   ObjectionView,
   ReviewPacket,
   RunStarted,
+  SanctionsView,
   TokenResponse,
   UploadChunkAck,
   UploadSession,
@@ -210,6 +211,11 @@ export class ApiClient {
   /** What waits, what was found and how well the checks did. Counts of stored results. */
   getDesk(): Promise<DeskView> {
     return this.request("GET", "/api/v1/engine/desk");
+  }
+
+  /** The approved loans, newest first: draft entries of a practice ledger. */
+  listSanctions(): Promise<SanctionsView> {
+    return this.request("GET", "/api/v1/sanctions");
   }
 
   /** The code behind each step, read from the modules this server is running. No case data. */

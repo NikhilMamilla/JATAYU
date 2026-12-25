@@ -1,0 +1,45 @@
+/* The printed credit memo (pages/memo/PrintMemo.tsx): black on white on A4, whatever the theme of the screen is. */
+.paper { display: none; }
+.print-memo { margin: 0 0 var(--space-3); }
+.print-memo button { margin: 0; }
+@page { size: A4; margin: 16mm 16mm 18mm; }
+@media print {
+  @page {
+    @bottom-left { content: "Made-up data"; font: 9pt sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
+  }
+  html:has(body > .paper), body:has(> .paper) { background: white; color-scheme: light; }
+  body:has(> .paper) > :not(.paper) { display: none; }
+  .paper { display: block; color: black; background: white; font: 400 10pt/14pt var(--font-serif); }
+  .paper * { color: black; background: none; }
+  .paper h1 { margin: 0; font: 800 20pt/24pt var(--font-display); }
+  .paper .paper-name { margin: 2pt 0; font: 700 14pt/18pt var(--font-display); }
+  .paper header p { margin: 1pt 0; }
+  .paper h2 { margin: 12pt 0 4pt; padding-bottom: 2pt; border-bottom: 1pt solid black; font: 700 13pt/16pt var(--font-display); break-after: avoid; }
+  .paper h3 { margin: 7pt 0 1pt; font: 700 10.5pt/14pt var(--font-sans); break-after: avoid; }
+  .paper section > p { margin: 0 0 3pt; max-width: none; orphans: 2; widows: 2; }
+  .paper sup { font: 400 7.5pt/8pt var(--font-sans); }
+  .paper .paper-small { font-size: 9pt; }
+  .paper .paper-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5pt 10pt; margin: 9pt 0; padding: 7pt 9pt; border: 1pt solid black; break-inside: avoid; }
+  .paper .paper-facts dt { font: 400 8.5pt/11pt var(--font-sans); }
+  .paper .paper-facts dd { margin: 0; font: 700 10.5pt/14pt var(--font-sans); overflow-wrap: anywhere; }
+  .paper .paper-answer { margin: 0 0 6pt; font: 700 12pt/16pt var(--font-sans); }
+  .paper table { width: 100%; border-collapse: collapse; font: 400 9pt/12pt var(--font-sans); }
+  .paper thead { display: table-header-group; }
+  .paper tr { break-inside: avoid; }
+  .paper th, .paper td { padding: 2.5pt 6pt 2.5pt 0; border-bottom: 0.5pt solid black; text-align: left; vertical-align: top; font: inherit; text-transform: none; letter-spacing: 0; }
+  .paper th { font-weight: 700; }
+  .paper ol { margin: 0; padding-left: 20pt; }
+  .paper li { margin: 0 0 2.5pt; break-inside: avoid; }
+  .paper .paper-sources { font: 400 8.5pt/11.5pt var(--font-sans); columns: 2; column-gap: 14pt; }
+  .paper .paper-decision { break-inside: avoid; }
+  .paper .paper-sign { margin-top: 26pt; padding-top: 2pt; border-top: 0.5pt solid black; width: 60%; }
+}
+
+/* The register of approved loans (pages/SanctionsPage.tsx). */
+.sanctions-sum { margin: 0 0 4px; font: 800 26px/32px var(--font-display); }
+.sanctions .business button { text-align: left; }
+.sanctions td { white-space: nowrap; }
+.sanctions td.business, .sanctions .sanctions-open td { white-space: normal; }
+.sanctions .sanctions-open td { padding: var(--space-3); background: var(--sunk); }
+.sanctions .sanctions-buttons { margin: var(--space-3) 0; }

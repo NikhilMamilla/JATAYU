@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.errors import ApiError
+from saakshya.api.sanctions_view import SanctionsView
 from saakshya.api.schemas import (
     AnswerView,
     AuditAction,
@@ -271,6 +272,10 @@ class Services(Protocol):
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         """Change one audit line in a copy in memory and say where the check finds it. The log is only read."""
+        ...
+
+    def list_sanctions(self) -> SanctionsView:
+        """The approved loans, newest first: draft entries of a practice ledger. A read only."""
         ...
 
     def get_activity(self, case_id: str) -> ActivityView | None:

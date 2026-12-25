@@ -528,6 +528,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sanctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sanctions
+         * @description The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.
+         */
+        get: operations["list_sanctions_api_v1_sanctions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads": {
         parameters: {
             query?: never;
@@ -1763,6 +1783,52 @@ export interface components {
             /** Run No */
             run_no: number;
             status: components["schemas"]["CaseStatus"];
+        };
+        /** SanctionView */
+        SanctionView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Business */
+            business: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Entry Id */
+            entry_id: string;
+            /**
+             * Fits
+             * @description the memo and the proposal of the case still give the two numbers the officer approved
+             */
+            fits: boolean;
+            /** Grade */
+            grade: string;
+            /** Memo Hash */
+            memo_hash: string;
+            /** Months */
+            months: number;
+            /** Proposal Hash */
+            proposal_hash: string;
+            /** Rate Bp */
+            rate_bp: number;
+            /** Reason */
+            reason: string;
+            /** Run No */
+            run_no: number;
+        };
+        /** SanctionsView */
+        SanctionsView: {
+            /** Items */
+            items: components["schemas"]["SanctionView"][];
+            /** Total Paise */
+            total_paise: number;
         };
         /**
          * Severity
@@ -4153,6 +4219,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_sanctions_api_v1_sanctions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SanctionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Service Unavailable */

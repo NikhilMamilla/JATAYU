@@ -34,6 +34,7 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError
 from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
+from saakshya.api.sanctions_view import SanctionsView, SanctionView
 from saakshya.api.schemas import (
     AnswerView,
     AuditAction,
@@ -301,6 +302,36 @@ class DevServices:
             if case.run_no is None:
                 return ["RUN"]
             return ["LOAN_PROPOSAL", "CAM_VERSION"]
+
+    def list_sanctions(self) -> SanctionsView:
+        """DEV ONLY stand-in: the approvals made since the start, with the terms of their case."""
+        with self._lock:
+            items = []
+            for d in reversed(self.decisions):
+                case = self.cases.get(d.case_id)
+                if d.kind != DecisionKind.APPROVE or case is None or case.packet is None:
+                    continue
+                loan, user = case.packet.proposal, self.users.get(d.decided_by)
+                items.append(
+                    SanctionView(
+                        entry_id=d.decision_id,
+                        case_id=d.case_id,
+                        run_no=d.run_no,
+                        business=case.applicant_label,
+                        amount_paise=loan.amount_paise,
+                        months=loan.tenure_months,
+                        rate_bp=loan.rate_bp,
+                        emi_paise=loan.emi_paise,
+                        grade=loan.risk_grade,
+                        approved_by=user.username if user else None,
+                        approved_at=d.decided_at,
+                        reason=d.reason_text,
+                        memo_hash=d.cam_hash,
+                        proposal_hash=d.proposal_hash,
+                        fits=True,
+                    )
+                )
+            return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items))
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         """No agent runs in dev mode, so there is nothing to show."""
