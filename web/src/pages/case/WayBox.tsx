@@ -11,7 +11,7 @@ import { evidenceWord } from "../EvidencePanel";
 
 const KIND: Record<WayView["steps"][number]["kind"], string> = {
   PAPER: "Must be settled",
-  STUCK: "A paper alone does not settle it",
+  STUCK: "Blocks the case",
   ANSWER: "Needs your answer",
   LOAN: "Try another loan",
   NICE: "Good to have",
