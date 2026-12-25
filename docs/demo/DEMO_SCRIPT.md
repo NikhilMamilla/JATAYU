@@ -15,8 +15,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 | Talari Traders | money that goes in a circle, grade E, blocked |
 | Palmora Agro | the bank statement is missing, so the agents stopped |
 
-5. In a second browser window that is private (incognito), sign in as `admin1` if you want to show the whole audit trail.
-6. Open **Try to fool us** and send in one trick as a test. Then you know how long it takes on this laptop.
+5. Open **Try to fool us** and send in one trick as a test. Then you know how long it takes on this laptop. This test stays in the list as a fourth case.
 
 ## The demo
 
@@ -36,7 +35,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 **Click** the step **Fraud**. **Say:** "Here it is. The money leaves Talari, goes to a second company, then to a third, and comes back. It looks like sales, but it's the same money going round. These are the real rows of the bank statements."
 
-**Click** one of the payments or a source, to open the page of the statement. Close it again.
+**Click** **6 transactions**, then **View the page**, to open the page of the statement. Close it again.
 
 **Click** the step **Policy**. **Say:** "The bank's rules are fixed code. A critical fraud flag breaks a hard rule. So nobody can approve this loan."
 
@@ -50,13 +49,13 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 ### 3:30 Try to fool us (2 minutes)
 
-**Click** Try to fool us. Choose **Change a number in the bank statement**, type a business name that somebody in the room calls out, and **click Send it in**.
+**Click** Try to fool us. Choose **Change a number in the bank statement**, type a business name that somebody in the room calls out (letters and spaces only, at least three letters), and **click Send it in**.
 
 **Say while it works:** "Now it's your turn. We make one payment in the bank statement bigger, like somebody would do with a PDF editor. The agents get the files without any hint. They go through the same upload and the same checks as every other case."
 
-It can take a minute or more. If it does, go on with the next part and come back.
+It takes about half a minute when the laptop is cool, and a minute or more when it is hot. If it takes long, go on with the next part. Don't reload the page. Come back when the case is under **Cases** as "Waiting for an officer"; if you come back earlier, the page looks empty.
 
-**When the result is there, say:** "On this side is what we planted, and here is what the agents wrote. The balances didn't add up any more. It names the place, and now nobody can approve this loan until a fresh statement comes. We tried each trick many times and wrote down what still gets past us. For example, if somebody corrects every balance after the change too, the paper adds up and we miss it. Only a statement straight from the bank can settle that."
+**When it says "Caught", click** **See how it was found**, then the step **Challenger**. **Say:** "On this side is what we planted, and here is what the agents wrote. The balances didn't add up any more. It names the place, and now nobody can approve this loan until a fresh statement comes. We tried each trick many times and wrote down what still gets past us. For example, if somebody corrects every balance after the change too, the paper adds up and we miss it. Only a statement straight from the bank can settle that."
 
 ### 5:30 An honest business (1 minute)
 
@@ -68,19 +67,19 @@ It can take a minute or more. If it does, go on with the next part and come back
 
 **Say:** "And if the loan was bigger? You see at once whether the cash still covers it."
 
-**Click** the tab **Summary**. In the decision box **click Approve**, then **Yes, approve it**.
+**Click** the tab **Summary**. In the decision box **click Approve for sanction**, then **Yes, approve it**.
 
 **Say:** "I decide, not the computer. It saves a draft sanction record. No money moves."
 
 ### 6:30 Ask it (45 seconds)
 
-**Click** Ask Saakshya, at the bottom of the page. Type: `Which case is the riskiest?` Then: `What is the minimum credit score?` Then: `approve this loan`.
+**Click** the round **?** at the bottom right (it is called Ask Saakshya when you point at it). Type: `Which case is the riskiest?` Then: `What is the minimum credit score?` Then: `approve this loan`.
 
 **Say:** "The officer can ask in everyday words. The answers come only from the stored cases and the rules. And if I tell it to approve a loan, it says no."
 
 ### 7:15 Nobody can change the past (30 seconds)
 
-**Click** Audit trail. If you are signed in as `admin1`, **click** **Change it in a copy**.
+**Click** Audit trail, then **Change it in a copy**.
 
 **Say:** "Every action is written down, also the approval I just made. Each line is tied to the one before. If somebody changes an old line, the check finds it."
 
@@ -103,7 +102,8 @@ It can take a minute or more. If it does, go on with the next part and come back
 
 ## If you have more time
 
-- **Palmora Agro**: open the case, click **Add the missing document** and add `8-palmora-bank-statement.pdf` from the `FILES=` folder. Account details: Applicant, Current, Palmora Agro, SYNT0000001. Then start the analysis; the agents finish the case.
+- **Palmora Agro**: open the case, click **Add the missing document** and add `8-palmora-bank-statement.pdf` from the `FILES=` folder. Account details: Applicant, Current, Palmora Agro, SYNT0000001. Then click **Start analysis**; the agents finish the case.
+- **Audit trail as `admin1`**: only an admin has the button **Verify the hash chain**, which checks the real trail. Use a private (incognito) window for this.
 - **How it works**: each agent, what it checks and what it does when something is missing.
 - In **step by step**, the button **Idea and code** shows the code that runs, and **Behind the screen** shows every message and check in order.
 
