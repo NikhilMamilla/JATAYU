@@ -132,6 +132,24 @@ describe("StepsView", () => {
     expect(screen.queryByRole("button", { name: /approve for sanction/i })).toBeNull();
   });
 
+  const passed = [{ rule_id: "POL-DSCR-001", rule_kind: "HARD", outcome: "PASS" }];
+
+  it("does not speak of a missing button when only a hard objection blocks: the button is there, switched off", async () => {
+    show(workflow(), { ...packet, policy_results: passed, blocking: { blocked: true, open_hard: 1 } } as unknown as ReviewPacket);
+    await userEvent.click(screen.getByRole("button", { name: /^The officer/ }));
+    expect(screen.getByText("A hard rule or a hard objection blocks this case, so nobody can approve it.")).toBeTruthy();
+    expect(screen.queryByText(/no Approve button/)).toBeNull();
+  });
+
+  it("asks for answers when only objections that the officer can answer are open", async () => {
+    const objections = [{ objection_id: "O1", code: "CHK_STRESS", blocker_class: "OVERRIDABLE", ev_ids: [EV] }];
+    show(workflow(), { ...packet, policy_results: passed, objections, blocking: { blocked: true, open_hard: 0 } } as unknown as ReviewPacket);
+    await userEvent.click(screen.getByRole("button", { name: /^The officer/ }));
+    expect(screen.getByText("Open objections need an answer before anyone can approve this case.")).toBeTruthy();
+    expect(screen.getByText("Answer them in the Objections tab, reject the case, or send it back.")).toBeTruthy();
+    expect(screen.queryByText(/nobody can approve it/)).toBeNull();
+  });
+
   it("follows the working agent and never calls a waiting file read", () => {
     const steps = AGENTS.map((agent, i) => ({ agent, state: i === 0 ? ("WORKING" as const) : ("WAITING" as const) }));
     const documents = [{ doc_id: "D1", doc_type: "BANK_STATEMENT", page_count: 1, read_status: null }];
