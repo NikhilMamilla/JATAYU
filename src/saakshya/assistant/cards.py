@@ -9,7 +9,13 @@ from datetime import date
 from decimal import ROUND_DOWN, Decimal
 from typing import Any
 
-from saakshya.agents.cam_writer.words import FINDINGS, OBJECTIONS, RULES, objection_words
+from saakshya.agents.cam_writer.words import (
+    CONSTRAINTS,
+    FINDINGS,
+    OBJECTIONS,
+    RULES,
+    objection_words,
+)
 from saakshya.contracts.money import format_inr
 
 
@@ -266,7 +272,13 @@ def build(
         add(
             "decision",
             f"{name} is waiting for documents: {', '.join(missing)}. Nothing can be decided before that.",
-            keys="status decision approve result",
+            keys="status decision approve result why blocked stopped",
+        )
+    if proposal and asked and proposal["amount_paise"] < asked and proposal.get("binding_constraint") in CONSTRAINTS:  # fmt: skip
+        add(
+            "loan",
+            f"The proposed loan is {money(proposal['amount_paise'])} and not the {money(asked)} that was asked for. It is limited by {CONSTRAINTS[proposal['binding_constraint']]}.",
+            keys="smaller less lower reduced than asked why limited proposed",
         )
     if proposal:
         add(

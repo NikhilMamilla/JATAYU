@@ -175,7 +175,9 @@ def outcome(done: dict[str, Any]) -> str:
     """What the chat did with one question. `something else` is the worst: the officer may take it for the answer."""
     if done["right"]:
         return "right"
-    return {"NOT_FOUND": "no answer", "REFUSED": "wrongly refused"}.get(done["how"], "something else")
+    return {"NOT_FOUND": "no answer", "REFUSED": "wrongly refused"}.get(
+        done["how"], "something else"
+    )
 
 
 def ask(
