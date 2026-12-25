@@ -19,6 +19,7 @@ import type {
   DecisionView,
   DeskView,
   DocType,
+  EvidenceBatch,
   EvidenceView,
   FinalisedView,
   LabView,
@@ -314,6 +315,13 @@ export class ApiClient {
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
   getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
+  /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only
+   * listed in `missing`. */
+  getEvidenceList(caseId: string, evIds: readonly string[]): Promise<EvidenceBatch> {
+    const query = new URLSearchParams(evIds.map((ev) => ["ids", ev]));
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence?${query.toString()}`);
   }
 
   /**
