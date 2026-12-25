@@ -199,6 +199,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Evidence Batch
+         * @description Up to 50 evidence rows of this case in one read, so a source list loads together. The same authorisation
+         *     and the same per-id case scope as the single read: an id that is unknown or another case's is only listed
+         *     in `missing`. An unknown case is the same 404 as the single read. Repeated ids are read once.
+         */
+        get: operations["get_evidence_batch_api_v1_cases__case_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/evidence/{ev_id}": {
         parameters: {
             query?: never;
@@ -1248,24 +1270,54 @@ export interface components {
             error: components["schemas"]["ErrorBody"];
         };
         /**
+         * EvidenceBatch
+         * @description Several evidence rows of one case, read together. `items` keeps the order asked for; an id that is not
+         *     this case's (unknown, or another case's) is listed in `missing` and never described.
+         */
+        EvidenceBatch: {
+            /** Case Id */
+            case_id: string;
+            /** Items */
+            items: components["schemas"]["EvidenceView"][];
+            /** Missing */
+            missing: string[];
+        };
+        /**
          * EvidenceView
          * @description One evidence row, read by its id inside one case (W3-RS-02). Where a fact came from: the document, the
          *     physical page (0 = the whole document), the row or field ordinal and how it was extracted. `text_excerpt` is
          *     document text: at most the cited line, typed untrusted, rendered as plain text.
          */
         EvidenceView: {
+            /**
+             * Amount Paise
+             * @description Bank row only: the amount
+             */
+            amount_paise?: number | null;
             /** Case Id */
             case_id: string;
             /** Confidence Pct */
             confidence_pct?: number | null;
             /** Created Run No */
             created_run_no: number;
+            /**
+             * Direction
+             * @description Bank row only: CR money in, DR money out
+             */
+            direction?: ("CR" | "DR") | null;
             /** Doc Id */
             doc_id: string;
+            /** @description The classified paper the row is on; null when not recorded */
+            doc_type?: components["schemas"]["DocType"] | null;
             /** Ev Id */
             ev_id: string;
             /** Extraction Source */
             extraction_source: string;
+            /**
+             * Field Name
+             * @description The parsed field this id is cited by (e.g. `pan`); null for a transaction or when not found
+             */
+            field_name?: string | null;
             /**
              * Kind
              * @description T transaction, R table row, F field, P page, S scan signal
@@ -1274,12 +1326,22 @@ export interface components {
             kind: "T" | "R" | "F" | "P" | "S";
             /** Page */
             page: number;
+            /**
+             * Party
+             * @description Bank row only: the payer or payee read from the narration
+             */
+            party?: string | null;
             /** Row */
             row: number;
             /** Synthetic */
             synthetic: boolean;
             /** Text Excerpt */
             text_excerpt: string;
+            /**
+             * Txn Date
+             * @description Bank row only: the transaction date
+             */
+            txn_date?: string | null;
         };
         /** FinalisedView */
         FinalisedView: {
@@ -2862,6 +2924,93 @@ export interface operations {
                 };
                 content: {
                     "image/png": unknown;
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_evidence_batch_api_v1_cases__case_id__evidence_get: {
+        parameters: {
+            query: {
+                ids: string[];
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvidenceBatch"];
                 };
             };
             /** @description Unauthorized */

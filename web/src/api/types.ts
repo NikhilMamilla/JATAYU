@@ -22,6 +22,7 @@ export type DecisionView = Schemas["DecisionView"];
 export type RunStarted = Schemas["RunStarted"];
 export type PolicyResultView = Schemas["PolicyResultView"];
 export type EvidenceView = Schemas["EvidenceView"];
+export type EvidenceBatch = Schemas["EvidenceBatch"];
 export type AuditAction = Schemas["AuditAction"];
 export type AuditEventView = Schemas["AuditEventView"];
 export type AuditListResponse = Schemas["AuditListResponse"];

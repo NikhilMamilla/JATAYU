@@ -39,6 +39,7 @@ from saakshya.api.deps import (
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.engine_view import engine_view
 from saakshya.api.errors import ApiError
+from saakshya.api.evidence_detail import describe as describe_evidence
 from saakshya.api.insight_view import (
     BriefView,
     ChainTrialView,
@@ -252,10 +253,13 @@ class LifecycleServices:
         return missing
 
     def get_evidence(self, case_id: str, ev_id: str) -> EvidenceView | None:
-        """The store's existing read, scoped by case in its own query (`evidence.get_evidence`)."""
-        row = evidence_repo.get_evidence(self._conn(), ev_id, case_id)
+        """The store's existing read, scoped by case in its own query (`evidence.get_evidence`), plus what the
+        id points at in words (`evidence_detail.describe`, read only, scoped by the same case and run)."""
+        conn = self._conn()
+        row = evidence_repo.get_evidence(conn, ev_id, case_id)
         if row is None:
             return None
+        detail = describe_evidence(conn, row)
         return EvidenceView(
             ev_id=row.ev_id,
             case_id=row.case_id,
@@ -268,6 +272,12 @@ class LifecycleServices:
             text_excerpt=row.text_excerpt,
             created_run_no=row.created_run_no,
             synthetic=self._synthetic_cases,
+            doc_type=detail.doc_type,
+            field_name=detail.field_name,
+            txn_date=detail.txn_date,
+            party=detail.party,
+            amount_paise=detail.amount_paise,
+            direction=detail.direction,
         )
 
     def get_activity(self, case_id: str) -> ActivityView | None:

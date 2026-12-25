@@ -1,0 +1,28 @@
+
+Readable sources for other papers (dark theme), 2026-12-25 15:50 UTC, 1366 x 768, demo_live on feat/rishith-readable-sources; synthetic data
+  ok   /login (337 ms)
+  ok   /login (28 ms)
+  click 'Sign in': clicked
+  ok   officer1 signed in (886 ms)
+  ok   dark theme on
+  ok   case list loaded (205 ms)
+  Meruva case: CASE-9586D2A60A
+  ok   /cases/CASE-9586D2A60A (369 ms)
+  ok   a rule with source chips (6 ms)
+  rules with sources: Cheque bounces POL-BNC-001 Hard 0 3 or less Passed 1 source || Cover after the loan POL-DSCR-001 Hard 1.4433 1.25 or more Passed 4 sources || PAN and name match POL-KYC-001 Hard Yes Yes Passed 9 sources || Business type allowed POL-SEC-001 Hard Manufacturing Not arms, crypto, gambling  || Udyam registration valid POL-UDY-001 Hard Yes Yes Passed 6 sources || Years in business POL-VIN-001 Hard 138 months 24 months or more Passed 1 source || Credit score POL-BUR-001 Soft 760 650 or more Passed 1 source || Credit report is recent POL-BUR-002 Soft 35 days 90 days or less Passed 1 source || Largest single payer POL-CON-001 Soft 25.01% 50% or less Passed 13 sources || Cash share of deposits POL-CSH-001 Soft 0% 40% or less Passed 13 sources || The business asked for ₹20,00,000.00 over 36 months. 2 sources || The average bank balance is ₹45,93,610.65. 25 sources || On average, ₹4,99,987.79 comes in each month. 13 sources || The share of deposits made in cash is 0.00%. 13 sources || Returned cheques and mandates in the review period: 0. 1 source || Before this loan, the cash covers the debt 3.33 times. 4 sources || Money received in the bank is 1.02 times the sales in the GST return. 17 sources || The risk grade is A. 39 sources || 15 of 15 policy rules passed. 34 sources || We recommend that the officer consider ₹20,00,000.00 over 36 months with an inst || What limits the loan: the amount that was asked for. 7 sources
+  opened the sources of: PAN and name match POL-KYC-001 Hard Yes Yes Passed 9 sources
+  ok   readable rows in the panel (188 ms)
+  rows in order:
+    Credit bureau report, Name  |  ev:2CE313:F:p001:r002
+    Credit bureau report, PAN  |  ev:2CE313:F:p001:r003
+    KYC record, Name  |  ev:82FD3E:F:p001:r001
+    KYC record, PAN  |  ev:82FD3E:F:p001:r002
+    Financial statements, Business name  |  ev:A8F2EE:F:p001:r001
+    GST return (GSTR-3B), Legal name  |  ev:B8CCBA:F:p001:r001
+    Loan application, Applicant name  |  ev:F0367A:F:p001:r001
+    Loan application, PAN  |  ev:F0367A:F:p001:r002
+    Loan application, GSTIN  |  ev:F0367A:F:p001:r003
+  ok   every row is in words
+  ok   no sideways scroll in the panel
+  shot dark-04-meruva-pan-and-name.png (theme dark, height 1560)
+RESULT PASS
