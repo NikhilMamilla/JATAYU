@@ -49,6 +49,11 @@ applicant's rows, or only one of the two keys, makes ``TOTAL_INFLOW_ADJ`` INCONC
 (``MISSING_INPUT``; the contract has no ``RECHECK_BAD_EVIDENCE`` reason) with the ``AgentError``
 ``RECHECK_BAD_EVIDENCE``, and the agent INCONCLUSIVE; an id is never silently skipped.
 
+Rows in doubt (decision 99): when Intake named rows that do not add up, ``inputs_ref`` carries
+``doubt_message_id`` and ``doubt_ev_ids``. The run then also adds up the money in without those rows and
+answers the Challenger in one message. No metric changes. Rows outside the applicant's own statement are said
+and leave the total alone.
+
 Config: the values below equal ``config/app.yaml`` ``cashflow.*`` and a test pins them (agents
 get no config port yet).
 
@@ -87,6 +92,7 @@ from saakshya.kernel.finance.cashflow import (
     inflow_concentration,
     is_cash,
     month_end_spikes,
+    monthly_flows,
     range_flows,
     total_inflow_adjusted,
 )
@@ -111,11 +117,15 @@ ERROR_FINANCE_INPUT: Final = "FINANCE_INPUT"
 ERROR_CONTRACT: Final = "METRIC_CONTRACT"
 ERROR_WRITE: Final = "STORE_WRITE"
 ERROR_INTERNAL: Final = "AGENT_INTERNAL"
+ERROR_MESSAGE: Final = "MESSAGE_NOT_WRITTEN"
 ERROR_RECHECK: Final = "RECHECK_BAD_EVIDENCE"
 RECHECK_MESSAGE_ID_KEY: Final = "recheck_message_id"
 RECHECK_EV_IDS_KEY: Final = "recheck_ev_ids"
-"""``inputs_ref`` keys of a re-check (``orchestrator.loop``; agents may not import it, so a test
-keeps the two pairs equal)."""
+DOUBT_ANSWER_CODE: Final = "ROW_IN_DOUBT_ANSWER"
+DOUBT_MESSAGE_ID_KEY: Final = "doubt_message_id"
+DOUBT_EV_IDS_KEY: Final = "doubt_ev_ids"
+"""``inputs_ref`` keys of a re-check and of rows in doubt (``orchestrator.loop``; agents may not import it, so a test
+keeps them equal)."""
 PROMOTER_ROLES: Final = frozenset({"DIRECTOR", "PROMOTER", "PARTNER", "PROPRIETOR"})
 """KYC related-person roles whose money in is promoter capital (design note 2.7 rule 6)."""
 BALANCE_BREAK: Final = "BALANCE_BREAK"
@@ -500,6 +510,13 @@ def run(ctx: AgentContext, inp: AgentInput) -> AgentOutput:
         else:
             status, metrics, missing = built.status, built.metrics, built.missing
             errors = built.errors
+            try:  # an answer that can't be built or stored never fails the agent; nobody is asked to read it then
+                said = row_doubt_answer(inputs, inp)
+                if said is not None:
+                    ctx.out.write_message(said)
+                    messages = (*messages, said)
+            except Exception as exc:
+                errors = (*errors, _error(ERROR_MESSAGE, exc, retryable=True))
     return _output(ctx, inp, started, status, metrics, missing, errors, messages)
 
 
@@ -531,6 +548,49 @@ def recheck_answer(
         code=ANSWER_CODE,
         text=f"Counted again. Without that money {format_inr(without)} came in, not {format_inr(with_it)}.",
         ev_ids=tuple(sorted(set(recheck.ev_ids))),
+    )
+
+
+def row_doubt_answer(inputs: CaseInputs, inp: AgentInput) -> AgentMessage | None:
+    """The answer about the rows Intake doubts: the money in with and without them, for the Challenger. None when
+    Intake named no row. Its id is fixed, so a replay adds nothing."""
+    question_id = inp.inputs_ref.get(DOUBT_MESSAGE_ID_KEY)
+    rows = {e for e in inp.inputs_ref.get(DOUBT_EV_IDS_KEY, "").split(",") if e}
+    if not question_id or not rows:
+        return None
+    bank = applicant_bank(inputs.statements, inputs.promoter_keys)
+    own = {t.ev_id for s in bank.statements for t in s.transactions} if bank is not None else set()
+    mine, other = len(rows & own), len(rows - own)
+    said: list[str] = []
+    total = range_flows(bank.months, bank.window).total_inflow if bank is not None else 0
+    if bank is not None and mine:
+        kept = [t for t in bank.txns if t.ev_id not in rows]
+        months = monthly_flows(kept, bank.periods, bank.classes)
+        without = range_flows(months, bank.window).total_inflow
+        named = "the row in doubt" if mine == 1 else f"the {mine} rows in doubt"
+        said.append(
+            f"Without {named}, {format_inr(without)} came in, not {format_inr(total)}."
+            if without != total
+            else f"Leaving out {named} changes nothing: {format_inr(total)} came in, with or without."
+        )
+    if other:
+        named = "One row in doubt is" if other == 1 else f"{other} rows in doubt are"
+        said.append(
+            f"{named} not in the applicant's own statement, so nothing was taken out for {'it' if other == 1 else 'them'}."
+        )
+        if bank is not None and not mine:
+            said.append(f"The total stays {format_inr(total)}.")
+    digest = hashlib.sha256(f"{inp.run_id}|{DOUBT_ANSWER_CODE}|{question_id}".encode()).hexdigest()
+    return AgentMessage(
+        msg_id=f"MSG-{digest[:40]}",
+        run_id=inp.run_id,
+        frm=AGENT,
+        to=AgentName.CHALLENGER,
+        kind=MessageKind.ANSWER,
+        severity=Severity.INFO,
+        code=DOUBT_ANSWER_CODE,
+        text=" ".join(said),
+        ev_ids=tuple(sorted(rows)),
     )
 
 

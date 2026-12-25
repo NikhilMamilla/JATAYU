@@ -352,3 +352,55 @@ def test_t_str_41_a_proposal_write_that_raises_is_inconclusive_and_the_pro_forma
     assert len(out.errors) == 1 and out.errors[0].code == "STRUCTURING_FAILED"
     assert _the_proforma(ctx).status is MetricStatus.OK  # the metric stays
     assert ctx.case.proposals() == ()
+
+
+# ------------------------------------------------------------- the Challenger's stress question
+
+
+def _ask(inp: AgentInput) -> AgentInput:
+    return inp.model_copy(update={"inputs_ref": {"challenge_message_id": "MSG-Q"}})
+
+
+def test_t_str_60_without_a_question_there_is_no_answer(conn: sqlite3.Connection) -> None:
+    ctx, inp = _setup(conn)
+    assert _run(ctx, inp, FakePlanner(_chosen_plan())).messages == ()
+
+
+def test_t_str_61_the_answer_says_that_the_cover_still_holds(conn: sqlite3.Connection) -> None:
+    """120,000,000 of cash less 10% is 108,000,000; the instalments are 12 x 6,930,xxx: 1.29."""
+    ctx, inp = _setup(conn, cfads=120_000_000)
+    (answer,) = _run(ctx, _ask(inp), FakePlanner(_chosen_plan())).messages
+    assert "₹10,80,000.00" in answer.text and "₹12,00,000.00" in answer.text
+    assert "1.29" in answer.text and "1.25" in answer.text and "still holds" in answer.text
+
+
+@pytest.mark.parametrize("missing", ["cfads", "debt_service"])
+def test_t_str_62_a_figure_that_cannot_be_worked_out_is_said_and_never_guessed(
+    conn: sqlite3.Connection, missing: str
+) -> None:
+    ctx, inp = _setup(conn, **{missing: None})  # type: ignore[arg-type]
+    out = _run(ctx, _ask(inp), FakePlanner(_chosen_plan()))
+    (answer,) = out.messages
+    assert "could not be worked out" in answer.text
+    assert not any(ch.isdigit() for ch in answer.text.replace("10%", ""))
+    assert out.errors == ()
+
+
+def test_t_str_63_a_planner_that_raises_still_leaves_an_honest_answer(
+    conn: sqlite3.Connection,
+) -> None:
+    ctx, inp = _setup(conn)
+
+    def broken(*args: Any) -> Plan:
+        raise RuntimeError("SECRET TEXT")
+
+    out = _run(ctx, _ask(inp), broken)
+    assert out.status is AgentStatus.INCONCLUSIVE
+    assert "could not be worked out" in out.messages[0].text
+
+
+def test_t_str_64_asking_twice_stores_one_answer(conn: sqlite3.Connection) -> None:
+    ctx, inp = _setup(conn)
+    first = _run(ctx, _ask(inp), FakePlanner(_chosen_plan())).messages
+    assert _run(ctx, _ask(inp), FakePlanner(_chosen_plan())).messages == first
+    assert conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1

@@ -88,8 +88,9 @@ def test_the_challenger_gets_the_agent_statuses_from_the_graph(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _case_id, seen = _run_with_spy(conn, clock, builder, monkeypatch)
-    assert len(seen) == 1  # one round: nothing asked for another
-    statuses, ignored = challenger_agent.parse_agent_statuses(seen[0][challenger_agent.STATUS_KEY])
+    # B passes the cover rule close to its limit, so its Challenger asks once and runs again
+    assert len(seen) == (2 if builder is build_scenario_b else 1)
+    statuses, ignored = challenger_agent.parse_agent_statuses(seen[-1][challenger_agent.STATUS_KEY])
     assert ignored == 0
     assert {AgentName.CASH_FLOW, AgentName.FRAUD, AgentName.POLICY} <= set(statuses)
     assert AgentName.CHALLENGER not in statuses  # it does not grade itself

@@ -111,6 +111,7 @@ export function CashFlowPanel({ workflow, onEvidence }: PanelProps) {
         <Fact label="Cheque bounces" value={bounces ?? "—"} />
         <Fact label="Cover before this loan" value={ratioText(figure(workflow, "DSCR"))} />
       </dl>
+      <Talk workflow={workflow} onEvidence={onEvidence} code="ROW_IN_DOUBT" asked="Intake told Cash flow" answered="Cash flow answered the Challenger" />
     </>
   );
 }
@@ -120,6 +121,30 @@ const FRAUD_WORDS: Record<string, string> = {
   GST_BANK_MISMATCH: "The bank and the GST return do not match",
   POSSIBLE_SAME_PARTY: "Two names look alike. They were not merged; the officer decides.",
 };
+
+/** One message and its answer, in the agents' own words. Nothing is shown when there was no message. */
+function Talk({ workflow, onEvidence, code, asked, answered }: Pick<PanelProps, "workflow" | "onEvidence"> & { code: string; asked: string; answered: string }) {
+  const said = [
+    { who: asked, message: workflow.messages.find((m) => m.code === code) },
+    { who: answered, message: workflow.messages.find((m) => m.code === `${code}_ANSWER`) },
+  ];
+  if (!said[0]?.message) return null;
+  return (
+    <div className="step-talk" aria-label="Message between two agents">
+      {said.map(
+        ({ who, message }, i) =>
+          message && (
+            <div key={who} className={i === 0 ? "step-say" : "step-say step-say-back"}>
+              <p className="step-who">
+                {who} <Sources evIds={message.ev_ids} onEvidence={onEvidence} />
+              </p>
+              <p>“{message.text}”</p>
+            </div>
+          ),
+      )}
+    </div>
+  );
+}
 
 /** The real exchange between two agents, when there was one: the question Fraud sent, and Cash flow's new total. */
 export function Exchange({ workflow, onEvidence }: Pick<PanelProps, "workflow" | "onEvidence">) {
@@ -298,7 +323,7 @@ export function StructuringPanel({ workflow, packet }: PanelProps) {
   );
 }
 
-export function ChallengerPanel({ packet, onEvidence }: PanelProps) {
+export function ChallengerPanel({ workflow, packet, onEvidence }: PanelProps) {
   const groups = new Map<string, { o: ObjectionView; count: number; evIds: string[] }>();
   for (const o of packet?.objections ?? []) {
     const key = `${o.blocker_class}:${o.code}`;
@@ -319,13 +344,14 @@ export function ChallengerPanel({ packet, onEvidence }: PanelProps) {
               <Chip tone={g.o.blocker_class === "HARD" ? "solid" : "warn"} icon={g.o.blocker_class === "HARD" ? "octagon-alert" : "triangle-alert"}>
                 {g.o.blocker_class === "HARD" ? "Blocks the loan" : "Needs an answer"}
               </Chip>{" "}
-              {checkWords(g.o.code)}
+              {checkWords(g.o.code, g.o.blocker_class)}
               {g.count > 1 ? ` (${g.count} times)` : ""}
             </span>
             <Sources evIds={g.evIds} onEvidence={onEvidence} />
           </li>
         ))}
       </ul>
+      <Talk workflow={workflow} onEvidence={onEvidence} code="STRESS_COVER" asked="Challenger asked Structuring" answered="Structuring answered" />
     </>
   );
 }

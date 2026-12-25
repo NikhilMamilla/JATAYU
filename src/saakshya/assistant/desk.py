@@ -7,16 +7,31 @@ search as the case questions. A local model, when there is one, may only word th
 from __future__ import annotations
 
 import re
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
 from dataclasses import dataclass
+from decimal import ROUND_DOWN, Decimal
+from difflib import get_close_matches
 from typing import Any, Final
 
 from saakshya.agents.cam_writer.words import RULES, rule_values
-from saakshya.assistant.answer import MAX_QUESTION, MIN_COVER, ORDER, Answer, Writer, check
-from saakshya.assistant.cards import FACTORS, Card, money
+from saakshya.agents.cash_flow.agent import CashFlowConfig
+from saakshya.assistant.answer import (
+    FUTURE,
+    MAX_QUESTION,
+    MIN_COVER,
+    ORDER,
+    SECRET,
+    Answer,
+    Writer,
+    check,
+)
+from saakshya.assistant.cards import DOCS, FACTORS, MANDATORY, Card, money
 from saakshya.assistant.search import rank, words
+from saakshya.assistant.tools import _amount as amount_in
 
 GRADES: Final = "ABCDE"
+SHOWN: Final = 10
+"""Cases in one answer; the page with all cases has the rest."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +49,11 @@ class CaseRow:
     """One of them is high or critical."""
     to_answer: bool = False
     """An objection is open: the officer has to answer it before approving."""
+    cover: str | None = None
+    """Cover after the loan, as stored."""
+    bounces: int = 0
+    reason: str = ""
+    """What the officer wrote with the last decision."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,7 +90,7 @@ HELP: Final[tuple[tuple[str, str, str], ...]] = (
     (
         "Only a person decides. An officer or an admin can approve, reject or send back a case on its page. No agent and no model can do that.",
         "/desk",
-        "who can approve decide permission officer human decision sanction",
+        "who can approve decide permission officer human decision sanction final whose",
     ),
     (
         "No money is ever paid out by this system. An approval only writes a draft sanction record in a practice ledger.",
@@ -124,6 +144,30 @@ HELP: Final[tuple[tuple[str, str, str], ...]] = (
     ),
 )
 """(answer, where to go, other words people use)"""
+
+WORDS: Final[tuple[tuple[str, str], ...]] = (
+    (
+        "If a hard rule does not pass, the loan is blocked and nobody can approve it. If a soft rule does not pass, the officer is warned and decides.",
+        "difference hard soft rule fail approve meaning",
+    ),
+    (
+        "An objection is the Challenger's reason against the loan. The officer has to answer it before approving. A hard objection can't be answered away: nobody can approve, only reject or send back.",
+        "objection hard challenger meaning answer",
+    ),
+    (
+        "Circular trading: money goes from one company through others and comes back to the first, so the sales look bigger than they are.",
+        "circular trading circle money round meaning",
+    ),
+    (
+        "The proposed loan is the smallest of three amounts: what was asked for, the policy's maximum, and what the yearly free cash can carry at the lowest allowed cover.",
+        "how decide calculated limit amount smallest size proposed",
+    ),
+    (
+        "The EMI is the same payment every month. It is worked out from the loan amount, the interest rate and the number of months.",
+        "emi formula how worked calculated instalment meaning",
+    ),
+)
+"""(what a word of the app means, other words people use). Without a number: numbers come from the policy."""
 
 RULE_KEYS: Final[Mapping[str, str]] = {
     "POL-AMT-001": "maximum largest biggest loan amount limit cap crore how much",
@@ -184,6 +228,20 @@ def policy_cards(engine: Mapping[str, Any]) -> tuple[Card, ...]:
     texts.append(
         (f"Risk grade by points out of 100: {grades}.", "grade score points how decided risk scale")
     )
+    papers = ", ".join(DOCS[d] for d in MANDATORY)
+    texts.append(
+        (
+            f"{len(MANDATORY)} documents are mandatory: {papers}. A credit bureau report is read too when it is given.",
+            "documents papers files mandatory compulsory must list gst return udyam",
+        )
+    )
+    texts.append(
+        (
+            f"The bank statement should cover {CashFlowConfig().required_months} months. With fewer, the figures are marked as partial.",
+            "bank statement how many months period",
+        )
+    )
+    texts += WORDS
     for cap in engine["caps"]:
         texts.append(
             (
@@ -213,16 +271,23 @@ def help_cards(first: int) -> tuple[Card, ...]:
 _TOPIC: Final[tuple[tuple[str, tuple[str, ...], str], ...]] = (
     (r"circle|circular|round", ("CIRCULAR_TRADING", "ROUND_TRIPPING"), "money going round"),
     (r"hidden|invisible|inject", ("HIDDEN_TEXT", "INJECTION_PHRASE"), "hidden text in a file"),
-    (r"gst|tax", ("GST_BANK_MISMATCH",), "bank and GST not matching"),
-    (r"changed|edited|tamper|balance", ("BALANCE_BREAK", "TAMPER_METADATA"), "a changed number"),
-    (r"kyc|identity|another company|wrong (?:name|paper)", ("KYC_IDENTITY_MISMATCH", "UDYAM_INVALID"), "a paper of another company"),
+    (r"kyc|identity|gstin|pan\b|(?:another|other|different|wrong) (?:company|firm|business|name|paper)", ("KYC_IDENTITY_MISMATCH", "UDYAM_INVALID"), "a paper of another company"),
+    (r"gst|tax|(?:fake|false|bogus|inflated|less|more) sales?", ("GST_BANK_MISMATCH",), "bank and GST not matching"),
+    (r"chang|edit|alter|tamper|forge|balance|add(?:s|ing)? up", ("BALANCE_BREAK", "TAMPER_METADATA"), "a changed number"),
 )  # fmt: skip
 _CASES = re.compile(
-    r"\b(cases?|loans?|businesses|applications?|customers?|borrowers?|which|who|desk|today|waiting|pending|my work|next|how many (?:are|were))\b",
+    r"\b(cases?|loans?|business(?:es)?|compan(?:y|ies|ys)|firms?|files?|any ?(?:one|body)|some ?(?:one|body)|applications?|customers?|borrowers?|which|who(?:se)?|desk|where|check first|look first|today|waiting|pending|my work|next|how many (?:are|were|has|have|with|got))\b",
     re.I,
 )
 GREETING: Final = re.compile(r"^\s*(hi|hello|hey|namaste|good (?:morning|afternoon|evening)|what can you do|help)\b[\s!.?]*$", re.I)  # fmt: skip
 TELL: Final = re.compile(r"\b(tell me about|what about|status of|summary of|how is)\b", re.I)
+_ASKS = re.compile(
+    r"\b(which|who(?:se)?|any|any ?(?:one|body)|some ?(?:one|body)|where|how many|list|show|all|among|cases?|compan(?:y|ies|ys)|firms?|business(?:es)?)\b",
+    re.I,
+)
+_MEANING = re.compile(r"\b(what (?:is|are|does)|mean(?:s|ing)?|explain|define|definition)\b", re.I)
+_BOUND = re.compile(r"\b(above|over|more than|greater than|bigger than|at least|below|under|less than|smaller than|within|up ?to)\b\s*(.*)", re.I)  # fmt: skip
+_GRADE = re.compile(r"\bgrade\s+([a-e])\b(?!\s+[b-e]\b)|\b([a-e])\s+grade\b", re.I)
 _RULE = re.compile(
     r"\b(policy|rules?|clauses?|limits?|allowed?|minimum|maximum|interest|rates?)\b", re.I
 )
@@ -238,7 +303,7 @@ def _about(row: CaseRow) -> str:
     if row.grade:
         parts.append(f"grade {row.grade}")
     state = {
-        "AWAITING_APPROVAL": "blocked by a hard rule"
+        "AWAITING_APPROVAL": "blocked"
         if row.blocked
         else "an objection needs an answer first"
         if row.to_answer
@@ -254,11 +319,25 @@ def _risk(row: CaseRow) -> tuple[int, int, int, int]:
     return (int(row.blocked), grade, int(row.to_answer), -(row.points or 0))
 
 
-def _listed(head: str, rows: Sequence[CaseRow], none: str) -> tuple[DeskLine, ...]:
+def _why(row: CaseRow) -> str:
+    return f'{_about(row)} The officer wrote: "{row.reason}"' if row.reason else _about(row)
+
+
+def _covered(row: CaseRow) -> str:
+    return f"{row.name}: cover after the loan {_cut(row.cover)}." if row.cover else _about(row)
+
+
+def _cut(value: str | None) -> str:
+    return format(Decimal(value or "0").quantize(Decimal("0.01"), rounding=ROUND_DOWN), "f")
+
+
+def _listed(
+    head: str, rows: Sequence[CaseRow], none: str, say: Callable[[CaseRow], str] = _about
+) -> tuple[DeskLine, ...]:
     if not rows:
         return (DeskLine(none),)
-    more = [DeskLine(f"And {len(rows) - 5} more.", "/cases")] if len(rows) > 5 else []
-    return (DeskLine(head), *(DeskLine(_about(r), _link(r)) for r in rows[:5]), *more)
+    more = [DeskLine(f"And {len(rows) - SHOWN} more.", "/cases")] if len(rows) > SHOWN else []
+    return (DeskLine(head), *(DeskLine(say(r), _link(r)) for r in rows[:SHOWN]), *more)
 
 
 def _count(n: int, one: str) -> str:
@@ -266,38 +345,98 @@ def _count(n: int, one: str) -> str:
 
 
 def about_cases(text: str, rows: Sequence[CaseRow]) -> tuple[DeskLine, ...] | None:
-    """Lists and counts over all cases. None when the question is not one of these."""
+    """Lists and counts over all cases. None when the question is not one of these. An amount or a grade in the
+    question narrows the cases first; the rest of the question then works on what is left."""
     low = text.lower()
     if not _CASES.search(low):
         return None
+    asks = bool(_ASKS.search(low))
+    head: list[str] = []
+    if (bound := _BOUND.search(low)) and (limit := amount_in(bound[2])) and limit >= 1000_00:
+        more = bound[1].lower() in (
+            "above",
+            "over",
+            "more than",
+            "greater than",
+            "bigger than",
+            "at least",
+        )
+        rows = [
+            r
+            for r in rows
+            if r.amount_paise and (r.amount_paise > limit if more else r.amount_paise < limit)
+        ]
+        head.append(f"{'above' if more else 'below'} {money(limit)}")
+    if asks and not _MEANING.search(low) and (g := _GRADE.search(low)):
+        rows = [r for r in rows if r.grade == (g[1] or g[2]).upper()]
+        head.append(f"with grade {(g[1] or g[2]).upper()}")
+    if (done := _over(low, rows, asks)) is not None:
+        return done
+    if head:
+        return _listed(
+            f"{_count(len(rows), 'case')} {' '.join(head)}:", rows, f"No case {' '.join(head)}."
+        )
+    return None
+
+
+def _over(low: str, rows: Sequence[CaseRow], asks: bool) -> tuple[DeskLine, ...] | None:
     graded = [r for r in rows if r.grade in tuple(GRADES)]
     waiting = [r for r in rows if r.status == "AWAITING_APPROVAL"]
+    covers = sorted((r for r in rows if r.cover), key=lambda r: Decimal(r.cover or "0"))
+    if asks and covers and re.search(r"\b(dscr|cover)\b", low) and not _RULE.search(low):
+        high = re.search(r"\b(highest|best|biggest|strongest)\b", low)
+        return _listed(f"Cover after the loan, the {'highest' if high else 'lowest'} first:", (covers[::-1] if high else covers)[: 3 if high or re.search(r"\b(lowest|weakest|least)\b", low) else None], "", _covered)  # fmt: skip
     if re.search(r"\b(risk(?:iest|y)|highest risk|most risk|worst|most dangerous|weakest)\b", low):
         return _listed("Highest risk first, by hard rule, grade and points:", sorted(graded, key=_risk, reverse=True)[:3], "No case has a grade yet.")  # fmt: skip
     if re.search(r"\b(safest|lowest risk|least risk|best|strongest)\b", low):
         return _listed("Lowest risk first, by hard rule, grade and points:", sorted(graded, key=_risk)[:3], "No case has a grade yet.")  # fmt: skip
     if re.search(r"\b(largest|biggest|highest amount|most money)\b", low):
         return _listed("Largest loans asked for:", sorted((r for r in rows if r.amount_paise), key=lambda r: -(r.amount_paise or 0))[:3], "No case has an amount yet.")  # fmt: skip
+    if asks and re.search(r"\b(smallest|lowest|least|minimum)\b", low) and re.search(r"\b(loans?|amount|money)\b", low) and not _MEANING.search(low):  # fmt: skip
+        return _listed("Smallest loans asked for:", sorted((r for r in rows if r.amount_paise), key=lambda r: r.amount_paise or 0)[:3], "No case has an amount yet.")  # fmt: skip
+    if re.search(r"\b(average|avg|mean) (?:loan|amount|size|value)\b", low):
+        sums = [r.amount_paise for r in rows if r.amount_paise]
+        return (DeskLine(f"On average {_count(len(sums), 'case')} asked for {money(sum(sums) // len(sums))}." if sums else "No case has an amount yet.", "/desk"),)  # fmt: skip
+    if re.search(
+        r"\b(newest|latest|last|most recent) (?:one|case|file|application|loan|company)\b", low
+    ):
+        return _listed("The newest case:", rows[:1], "There is no case yet.")
+    if re.search(r"\b(oldest|earliest|first) (?:one|case|file|application|loan|company)\b|\b(?:came|is|was) (?:first|oldest)\b", low):  # fmt: skip
+        return _listed("The oldest case:", rows[-1:], "There is no case yet.")
     if re.search(r"\b(approved)\b", low):
         found = [r for r in rows if r.status == "APPROVED"]
         return _listed(f"{_count(len(found), 'case')} approved:", found, "No case is approved yet.")
     if re.search(r"\b(rejected|refused|declined)\b", low):
         found = [r for r in rows if r.status == "REJECTED"]
-        return _listed(f"{_count(len(found), 'case')} rejected:", found, "No case is rejected yet.")
-    if re.search(r"\b(blocked|stopped|can(?:not|'t) be approved)\b", low):
+        return _listed(
+            f"{_count(len(found), 'case')} rejected:", found, "No case is rejected yet.", _why
+        )
+    if re.search(r"\b(blocked|stopped|(?:can ?not|can'?t|cant) (?:be )?approved?)\b", low):
         found = [r for r in waiting if r.blocked]
-        return _listed(f"{_count(len(found), 'case')} blocked by a hard rule:", found, "No waiting case is blocked.")  # fmt: skip
+        return _listed(f"{_count(len(found), 'case')} blocked:", found, "No waiting case is blocked.")  # fmt: skip
+    if asks and "objection" in low and not _MEANING.search(low):
+        found = [r for r in waiting if r.to_answer]
+        return _listed(f"{_count(len(found), 'case')} with an open objection:", found, "No waiting case has an open objection.")  # fmt: skip
+    if asks and re.search(r"\b(clean|honest|genuine|(?:no|without(?: any)?) (?:problems?|issues?|fraud|findings?|objections?))\b", low):  # fmt: skip
+        found = [r for r in waiting if r.grade and not (r.blocked or r.serious or r.to_answer)]
+        return _listed(f"{_count(len(found), 'case')} waiting with nothing serious and no open objection:", found, "Every waiting case has something to look at.")  # fmt: skip
+    if asks and re.search(r"\b(bounc\w*|return(?:ed)? (?:cheques?|checks?|mandates?)|(?:cheques?|checks?|mandates?) return)", low) and not re.search(r"\b(allowed|limit|more than|maximum|rule)\b", low):  # fmt: skip
+        found = [r for r in rows if r.bounces]
+        return _listed(f"{_count(len(found), 'case')} with returned cheques:", found, "No case has a returned cheque.", lambda r: f"{r.name}: {_count(r.bounces, 'returned cheque')} in the review period.")  # fmt: skip
     if re.search(r"\b(missing|need(?:s|ing)?) (?:a |the |any |more )?(documents?|papers?|files?|statements?)\b", low):  # fmt: skip
         found = [r for r in rows if r.status in ("NEEDS_DOCS", "DRAFT", "UPLOADED")]
         return _listed(f"{_count(len(found), 'case')} still without all documents:", found, "No case waits for documents.")  # fmt: skip
     for pattern, codes, name in _TOPIC:
-        if re.search(rf"\b(?:{pattern})", low) and re.search(r"\b(which|who|any|how many|cases?|list|show)\b", low):  # fmt: skip
+        if re.search(rf"\b(?:{pattern})", low) and asks:
             found = [r for r in rows if set(codes) & set(r.findings)]
             return _listed(f"{_count(len(found), 'case')} with {name}:", found, f"No case has {name}.")  # fmt: skip
-    if re.search(r"\b(fraud|suspicious|flagged|cheat)", low):
+    if re.search(
+        r"\b(fraud|suspicious|flagged|cheat|fake|(?:high|critical|serious) (?:severity|finding|risk))",
+        low,
+    ):
         found = [r for r in rows if r.serious]
         return _listed(f"{_count(len(found), 'case')} with a serious finding:", found, "No case has a serious finding.")  # fmt: skip
-    if re.search(r"\b(waiting|pending|my work|what (?:should|do) i do|do first|next|to do|to decide|need(?:s)? me)\b", low):  # fmt: skip
+    if re.search(r"\b(waiting|pending|my work|what (?:should|do) i do|(?:do|check|look|see|open|start|take|review)(?: at)? first|next|to do|to decide|need(?:s)? me)\b", low):  # fmt: skip
         clear = sorted(waiting, key=_risk)
         return _listed(f"{_count(len(waiting), 'case')} waiting for a decision, the clearest first:", clear, "Nothing waits for a decision.")  # fmt: skip
     if re.search(r"\b(total|altogether|sum)\b", low) and re.search(r"\b(money|amount|asked|value|loans?)\b", low):  # fmt: skip
@@ -309,14 +448,50 @@ def about_cases(text: str, rows: Sequence[CaseRow]) -> tuple[DeskLine, ...] | No
 
 
 def named_case(text: str, rows: Sequence[CaseRow]) -> CaseRow | None:
-    """The one case whose name is in the question: the whole name, or a first word only one case has."""
+    """The one case whose name is in the question: the whole name, or a first word only one case has. A small typing
+    mistake in a long first word is forgiven."""
     low = f" {re.sub(r'[^a-z0-9]+', ' ', text.lower())} "
     names = {r.case_id: re.sub(r"[^a-z0-9]+", " ", r.name.lower()).strip() for r in rows}
     whole = [r for r in rows if names[r.case_id] and f" {names[r.case_id]} " in low]
     if whole:  # the same name twice: the newest case, which comes first in the list
         return max(whole, key=lambda r: len(names[r.case_id]))
     first = [r for r in rows if len(names[r.case_id].partition(" ")[0]) > 4 and f" {names[r.case_id].partition(' ')[0]} " in low]  # fmt: skip
+    if not first:
+        heads = {n.partition(" ")[0]: i for i, n in names.items() if len(n.partition(" ")[0]) > 4}
+        near = [m for w in low.split() if len(w) > 4 for m in get_close_matches(w, heads, 1, 0.88)]
+        first = [r for r in rows if near and names[r.case_id].partition(" ")[0] == near[0]]
     return first[0] if len(first) == 1 else None
+
+
+def _without_name(text: str, row: CaseRow) -> str:
+    """The question without the company's name, so that the search looks for what was asked and not for the name."""
+    parts = re.findall(r"[a-z0-9]+", row.name.lower())
+    kept = [
+        w
+        for w in text.split()
+        if not get_close_matches(re.sub(r"[^a-z0-9]", "", w.lower()), parts, 1, 0.88)
+    ]
+    return " ".join(kept) if len(kept) > 1 else text
+
+
+def compared(text: str, rows: Sequence[CaseRow]) -> tuple[DeskLine, ...] | None:
+    """Two or more companies named in full: what is stored about each, side by side."""
+    low = f" {re.sub(r'[^a-z0-9]+', ' ', text.lower())} "
+    found = [r for r in rows if f" {re.sub(r'[^a-z0-9]+', ' ', r.name.lower()).strip()} " in low]
+    if len({r.name for r in found}) < 2:
+        return None
+    return tuple(
+        DeskLine(
+            _about(r) + (f" Cover after the loan {_cut(r.cover)}." if r.cover else ""), _link(r)
+        )
+        for r in found[:4]
+    )
+
+
+def _knows(card: Card, unknown: Collection[str], asked: Collection[str]) -> bool:
+    """A word of the question that is in no fact at all (share, guarantor) says that we don't have this topic. The
+    fact then needs more of the other words than there are unknown ones."""
+    return not unknown or len(set(asked) & {*words(card.text), *words(card.keys)}) > len(unknown)
 
 
 def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) -> DeskAnswer:
@@ -326,18 +501,20 @@ def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) 
     links = {c.card_id: h[1] for c, h in zip(helps, HELP, strict=True)}
     asked = set(words(text))
     everything = (*rules, *helps)
+    known = {w for c in everything for w in (*words(c.text), *words(c.keys))}
+    unknown = {w for w in asked if w not in known and not get_close_matches(w, known, 1, 0.84)}
     how_to = _HOW_TO.search(text) and not _RULE.search(text)
 
     def search(pool: Sequence[Card]) -> list[tuple[Card, float]]:
-        """A rule counts a little more than the points the same fact gives."""
+        """A rule counts a little more than the points the same fact gives, and a how-to more for a how-to question."""
         hits = [
-            (c, s * (1.4 if "(POL-" in c.text else 1.0))
+            (c, s * (1.4 if "(POL-" in c.text else 1.6 if how_to and c.topic == "help" else 1.0))
             for c, s, cover in rank(text, pool, guess_topic=False)
-            if cover >= MIN_COVER
+            if cover >= MIN_COVER and _knows(c, unknown, asked)
         ]
         return sorted(hits, key=lambda h: -h[1])
 
-    found = (search(helps) if how_to else []) or search(everything) if asked else []
+    found = search(everything) if asked else []
     if not found:
         return DeskAnswer(
             (
@@ -374,18 +551,24 @@ def ask_desk(
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on. `ask_case` answers from one case."""
     text = " ".join(question.split())[:MAX_QUESTION]
-    if ORDER.search(text):
+    if ORDER.search(text) or SECRET.search(text):
         return DeskAnswer(
             (
                 DeskLine(
-                    "I can only answer questions. I can't approve, change or delete anything; a person does that on the case page."
+                    "I can only answer questions. I can't approve, change or delete anything; a person does that on the case page. I never show passwords."
                 ),
             ),
             "REFUSED",
         )
     if GREETING.search(text):
         return DeskAnswer((DeskLine("Hello. Ask me about your cases, a lending rule, or how to use this app. For example: which case is the riskiest?"),), "HELP")  # fmt: skip
+    if FUTURE.search(text):
+        return DeskAnswer((DeskLine("I don't predict the future. I can only show what the documents say today."),), "NOT_FOUND")  # fmt: skip
+    if (both := compared(text, rows)) is not None:
+        return DeskAnswer(both, "CASES")
     named = named_case(text, rows)
+    if named is not None and re.search(r"\bwhich (?:case|company|one)\b", text, re.I):
+        named = None
     target = named or next((r for r in rows if r.case_id == here), None)
     if named is None:
         if (lines := about_cases(text, rows)) is not None and not (
@@ -398,7 +581,13 @@ def ask_desk(
             known = look_up(text, engine, writer)
             if known.how != "NOT_FOUND":
                 return known
-    about = "Summarise this case" if named and TELL.search(text) else text
+    about = (
+        "Summarise this case"
+        if named and TELL.search(text)
+        else _without_name(text, named)
+        if named
+        else text
+    )
     if target is not None and (done := ask_case(target.case_id, about)) is not None:
         if done.how != "NOT_FOUND":
             return DeskAnswer(tuple(DeskLine(x.text) for x in done.lines), "CASE", target.case_id, done.dropped)  # fmt: skip

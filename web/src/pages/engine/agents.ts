@@ -110,7 +110,7 @@ export const AGENT_INFO: AgentInfo[] = [
     gives: ["A grade from A to E, with the points behind it"],
     missing: "If too many points have no data, or a cap cannot be checked, it gives no grade.",
     today: "partly",
-    todayText: "The logic is ready. The points and bands are our own and must come from a lender. For an uploaded KYC, the person is not matched yet, so an uploaded case gets no grade.",
+    todayText: "The logic is ready. The points and bands are our own and must come from a lender. Every case is graded from its own papers. The name and PAN are compared between the papers; a person's face or signature is not checked.",
   },
   {
     id: "policy",
@@ -158,7 +158,7 @@ export const AGENT_INFO: AgentInfo[] = [
       { code: "CHK_MISSING_MONTHS", name: "Months are missing", how: "A figure covers only part of the period." },
       { code: "CHK_STALE_BUREAU", name: "Old credit report", how: "It may miss new loans." },
       { code: "CHK_NEAR_LIMIT", name: "Passed, but only just", how: "A hard rule is very close to its limit." },
-      { code: "CHK_CONTRADICTION", name: "Two records disagree", how: "Both cannot be right." },
+      { code: "CHK_CONTRADICTION", name: "Two records disagree", how: "Both cannot be right. A changed row in the applicant's bank statement blocks the loan until a fresh statement is read." },
       { code: "CHK_SCAN_SIGNAL", name: "The file scan found something", how: "Or the scan could not finish." },
       { code: "CHK_BINDING_NOT_REQUESTED", name: "The loan was made smaller", how: "It is not what was asked for." },
       { code: "CHK_FALLBACK_USED", name: "A backup method was used", how: "The officer should know." },

@@ -730,3 +730,19 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     (h) "Try to change the history": one line is changed in a copy of the audit log in memory, once as it is and once with a fresh code. The last line with a fresh code is not found, and somebody who rewrites every later line on the server is not found either; the screen says so.
     (i) Two cases side by side (`/compare`), and a finished log can be played again, slowed down, in the stored order.
     Screens: a switched-off main button kept its text under the mouse; a page of a document scrolls again; "Nothing blocks" is no longer said while an objection is open. The decision box stays at the top of the right side; two sides are evened out only when they almost end on one line (`web/src/lib/useLevel.ts`). The black strip above the menu is gone; the line under the menu says on every signed-in screen that the demo businesses are made up and that a person decides.
+
+99. **24 December 2026: two more real conversations between agents.** Owner: Nikhil.
+    (a) Stress question. When the cover after the loan (POL-DSCR-001) passed but is close to its limit, the Challenger asks Structuring once: what is the cover with 10% less free cash in a year? Structuring works it out with the kernel's own formula and answers with the figure, the limit and whether it still holds. A figure that can't be worked out is said, never guessed.
+    (b) Changed row. When Intake finds a bank row that does not add up, it tells Cash flow which row. Cash flow counts the money in with and without it and answers the Challenger. A row that is not in the applicant's own statement is said and the total is left alone.
+    (c) What the talks do NOT change: the proposal and its hash, the grade, every rule result, every stored figure, every finding and every objection. Tests compare a run with the talk and a run without it. The two answers are for the officer to read; no agent decides anything from them.
+    (d) The agents still can't read stored messages. The graph passes the ids in `inputs_ref`, with the Challenger's round number, so it asks in its first round only. The stress question sends the run back to Structuring once, so Policy pass 2 and the Challenger run a second time.
+    (e) Every id is fixed by the run and the question, so a replay or a restart after a crash adds nothing. A message that can't be written is an error on the agent's output (`MESSAGE_NOT_WRITTEN`) and never fails the agent.
+    (f) Cases without a close cover or a changed row have no such message, as in entry 96 (d).
+    No change under `contracts/` or `config/`.
+
+100. **25 December 2026: a changed bank statement stops the loan.** Owner: Nikhil.
+    (a) When a `BALANCE_BREAK` names a row of the applicant's own bank statement, the Challenger's objection is HARD. Nobody can answer it away; the server refuses an approval. The officer can reject, or send the case back for a fresh statement.
+    (b) It stays an ordinary objection when no row is named (a missing opening balance), when the row belongs to another company's statement, or when a row just before it could not be read: the balance then breaks without any change.
+    (c) Two statements of the same account and period: the first one read stays, as in decision 61, but one with a row that does not add up is now read last. So a fresh statement takes its place, whichever was uploaded first.
+    (d) The grade does not change. No new rule and no change under `contracts/` or `config/`. The words on the case page, the memo and the chat say that the statement can't be trusted. The letter to the customer only asks for a new statement.
+    (e) A hidden sentence is still an ordinary objection unless its finding is CRITICAL: the officer sees it, answers it and decides.

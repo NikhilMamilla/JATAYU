@@ -270,9 +270,8 @@ class IngestionService:
         ahead = Ahead(self._base, jobs, self._limits, self._workers)
         self._runner = ahead
         try:
-            for (
-                document
-            ) in documents:  # in document id order, so "the second" is the same one on every run
+            # in document id order, so "the second" is the same one on every run
+            for document in self._changed_last(documents, data):
                 result = self._ingest_document(
                     document, run_no, writer, accounts, data[document.doc_id]
                 )
@@ -289,6 +288,28 @@ class IngestionService:
             signals=tuple(signals),
             quality=tuple(quality),
         )
+
+    def _changed_last(
+        self, documents: list[Document], data: dict[str, bytes | None]
+    ) -> list[Document]:
+        """Of two statements for the same account and period the first one read stays. A statement with a row that does
+        not add up goes last, so a fresh one takes its place, whichever was uploaded first."""
+        banks = [d for d in documents if d.doc_type is DocType.BANK_STATEMENT]
+        if len(banks) < 2:
+            return documents
+        changed = {d.doc_id for d in banks if self._breaks_on_a_row(data[d.doc_id])}
+        return sorted(documents, key=lambda d: (d.doc_id in changed, d.doc_id))
+
+    def _breaks_on_a_row(self, content: bytes | None) -> bool:
+        if content is None:
+            return False
+        outcome = self._runner(
+            INGEST_TASK, content, limits=self._limits, result_model=BankIngestReport
+        )
+        parse = outcome.result.parse if outcome.result is not None else None
+        if parse is None or parse.statement is None:
+            return False
+        return any(b.kind == "ROW" for b in parse.statement.breaks)
 
     def _original(self, document: Document) -> bytes | None:
         try:

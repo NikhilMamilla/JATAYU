@@ -58,6 +58,13 @@ const packet = {
   blocking: { blocked: true },
 } as unknown as ReviewPacket;
 
+const TALKS: WorkflowView["messages"] = [
+  { frm: "intake", to: "cash_flow", kind: "FINDING", code: "ROW_IN_DOUBT", text: "One row does not fit.", ev_ids: [EV] },
+  { frm: "cash_flow", to: "challenger", kind: "ANSWER", code: "ROW_IN_DOUBT_ANSWER", text: "Without it ₹1.00 came in.", ev_ids: [EV] },
+  { frm: "challenger", to: "structuring", kind: "OBJECTION", code: "STRESS_COVER", text: "What if the cash is lower?", ev_ids: [EV] },
+  { frm: "structuring", to: "challenger", kind: "ANSWER", code: "STRESS_COVER_ANSWER", text: "The cover would be 1.18.", ev_ids: [EV] },
+];
+
 function show(w = workflow(), p: ReviewPacket | null = packet, d = detail) {
   const onEvidence = vi.fn();
   render(
@@ -168,5 +175,24 @@ describe("StepsView", () => {
   it("has no grade in words when the server has none", () => {
     const none = buildSteps(workflow({ risk: null }), packet, detail).find((s) => s.id === "credit_risk");
     expect(none?.result).toBe("No grade: facts missing");
+  });
+
+  it.each([
+    ["Cash flow", "Intake told Cash flow", "One row does not fit.", "Cash flow answered the Challenger", "Without it ₹1.00 came in."],
+    ["Challenger", "Challenger asked Structuring", "What if the cash is lower?", "Structuring answered", "The cover would be 1.18."],
+  ])("shows the talk of %s, the question before the answer", async (step, asked, question, answered, answer) => {
+    show(workflow({ messages: TALKS }));
+    await userEvent.click(within(screen.getByRole("list", { name: "Steps" })).getByRole("button", { name: new RegExp(step) }));
+    const text = screen.getByLabelText("Message between two agents").textContent ?? "";
+    const at = [asked, question, answered, answer].map((words) => text.indexOf(words));
+    expect(at.every((i) => i >= 0)).toBe(true);
+    expect(at).toEqual([...at].sort((a, b) => a - b));
+    expect(text).not.toMatch(/ROW_IN|STRESS/);
+  });
+
+  it("shows no talk when there was none", async () => {
+    show(workflow({ messages: [] }));
+    await userEvent.click(within(screen.getByRole("list", { name: "Steps" })).getByRole("button", { name: /Challenger/ }));
+    expect(screen.queryByLabelText("Message between two agents")).toBeNull();
   });
 });

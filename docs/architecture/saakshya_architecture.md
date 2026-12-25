@@ -1,16 +1,27 @@
-# Saakshya: System Architecture (v0.3, APPROVED baseline, 30 Nov 2026)
+# Saakshya: System Architecture (v0.4, as built on 25 Dec 2026)
 Team Abhyudaya, BVRIT. Virtusa Jatayu Season 6, Use Case 1 (MSME Loan Underwriting Desk). Deadline 31 Dec 2026.
-Status: APPROVED by Nikhil (architecture lead) on 30 Nov 2026: decisions D1-D14, the ownership in section 11, and the toolchain in section 15. This is the single source of truth for all five members. Changes go through the Contract Change Request process (section 8) or are made by Nikhil only.
-Changelog: v0.1 discovery draft -> v0.2 ownership reassigned -> v0.3 approved, toolchain/version-pinning section 15 added, decisions log (section 14) added.
-Legend: [VERIFIED] checked against a source on 30 Nov; [UNVERIFIED] needs a Week-1 spike; [DECISION] approved decision; [ESTIMATE] judgement, not data.
+Status: decisions D1-D17, the ownership in section 11 and the toolchain in section 15 were approved by Nikhil (architecture lead) on 30 Nov 2026 and still hold. Changes go through the Contract Change Request process (section 8) or are made by Nikhil only. Later decisions are in `docs/architecture/DECISIONS_LOG.md`.
+How to read it: sections 1, 2 and 5 to 9 describe what the code does today. **PLANNED** marks what is not built. Sections 3, 4 and 12 are the plan of 30 Nov, kept as a record.
+Changelog: v0.1 discovery draft -> v0.2 ownership reassigned -> v0.3 approved on 30 Nov, toolchain section 15 and decisions log section 14 added -> v0.4 sections 2, 5 to 9 and 15 compared with the code and corrected.
+Legend: [VERIFIED] checked against a source on 30 Nov; [UNVERIFIED] needed a Week-1 spike; [DECISION] approved decision; [ESTIMATE] judgement, not data; PLANNED not built yet.
 
 ## 1. Project understanding (short)
 Saakshya is decision support, not a decision maker: ingest an MSME loan file, extract evidence-tagged facts, compute every number in deterministic code, detect cross-document fraud signals, enforce lending policy in code, structure a proposal, have a Challenger attack it, write a CAM (Credit Appraisal Memo) in which every claim resolves to evidence, and stop at a human officer. Hard rules from Virtusa UC1: no auto-disbursal, fraud flags traceable to transaction IDs, policy limits in code, human approval mandatory.
 
 ## 2. Repository status
-- github.com/NikhilMamilla/JATAYU was EMPTY on 30 Nov (branch `main`, no commits). Nothing to preserve or reconcile. The scaffold (section 15.7) is the first commit and is made by Nikhil.
+The app is built and runs end to end on made-up data: upload, eight agents, the officer's decision, the audit trail. `integration` holds the current version.
+
+Not built, or built and not used:
+- Reading scans and photos (OCR): PLANNED. `ingestion/ocr/` is an empty package, and a page without text is reported as not read.
+- Parsers for the income tax return and GSTR-1: PLANNED. Both files can be stored. Seven kinds of document are read.
+- A language model inside the agents: none is used. `llm/` has a tested client, limits and prompts, but the worker passes no model to any agent. A local model can word answers in the question box (section 7), and it is off unless `SAAKSHYA_ASSISTANT_MODEL` is set.
+- A worker service in Docker Compose: PLANNED. `spikes/rishith/demo_live.sh` starts the worker for the demo.
+- Going on in the middle of a run after a crash: PLANNED (ADR 0004). A run that stopped starts again from its first agent, and writes that were already made are not doubled.
+- The Challenger's second check, of the finished memo (D13): PLANNED. The memo's own verifier is built.
+- Export of the audit trail as a file: PLANNED (cut first, D12). It can be read and checked on screen.
 
 ## 3. Requirement inventory (condensed; IDs for traceability)
+As written on 30 Nov. Section 2 lists what is not built. NFR-4 needs no model: without one, the same files give the same figures.
 Functional: FR-1 upload + validate + dedupe documents (8 types); FR-2 parse/OCR/normalise with page/row provenance; FR-3 cash-flow metrics; FR-4 fraud signals (GST/bank/ITR/financials reconciliation, cycles, round-tripping, window dressing, related parties, reversals); FR-5 credit risk scorecard; FR-6 policy engine (hard/soft, versioned, pinned per case); FR-7 structuring (amount/tenure/EMI, scenarios); FR-8 Challenger; FR-9 CAM with claim-level citations + verifier + versions; FR-10 human review (approve/reject/send back/answer objections/comments); FR-11 audit trail + export.
 Non-functional: NFR-1 resumable after crash; NFR-2 bounded tokens/retries/time/loops; NFR-3 local free stack on a 16 GB laptop; NFR-4 deterministic replay (pinned model digest, temperature 0, cache); NFR-5 <=10 min per file [target, unproven].
 Security: S-1 documents are data (prompt injection), S-2 hostile files (zip/decompression bombs, malformed PDFs) parsed in limited child processes, S-3 path traversal/size limits, S-4 authN/authZ on decisions, S-5 PII never in logs, S-6 no disburse code path.
@@ -33,6 +44,7 @@ Demo: scenarios A (genuine trader), B (circular trading), C (hidden instruction)
 10. Assumptions: INR only; PDFs only; 3 bank statement layouts and 2 GST layouts; synthetic data only; one lender policy; one concurrent officer per case.
 
 ## 4. Architectural risks (highest first)
+As written on 30 Nov. R3 is still open: no real bank's file has been tried.
 R1 Integration big-bang: five parallel streams meeting late. Mitigation: walking skeleton with stub agents by end of Week 1.
 R2 Contract drift between five development environments. Mitigation: single owner for `contracts/`, v1.0 freeze, snapshot contract tests, CODEOWNERS.
 R3 Parser realism: we only test on our own generator. Mitigation: canonical-level fixtures first, PDF rendering second, limited layouts, honest "synthetic" labelling.
@@ -48,40 +60,48 @@ R9 Version drift between laptops. Mitigation: section 15 (one Docker dev image, 
 L0 `contracts`  pure Pydantic types, enums, ID builders, error codes, `ports` (Protocols). Depends only on pydantic.
 L1 `store`  SQLite repositories, evidence ledger, audit hash chain, job queue. Imports contracts.
 L1 `kernel/*`  PURE functions over contract types: no I/O, no DB, no LLM, no clock (time is passed in). `finance`, `recon`, `policy`, `scoring`.
-L1 `llm`  Ollama client, router, cache, prompt registry, structured output, fallbacks. Imports contracts.
-L2 `ingestion`  upload service, parsers, OCR, scanners, normalisation. Imports contracts + ports, never `store` directly.
+L1 `llm`  Ollama client, call limits, prompt registry, structured output, fakes for tests. Imports contracts. No agent is given a model today.
+L2 `ingestion`  upload service, file checks, parsers in child processes, scanners, normalisation, evidence building. Imports contracts + ports, never `store` directly.
 L3 `agents/*`  each exposes `run(ctx: AgentContext, inp: AgentInput) -> AgentOutput`. Imports contracts, kernel, ports. Never imports store/llm/orchestrator/ingestion implementations.
-L4 `orchestrator`  LangGraph graph, state, routing, worker, sweeper, lifecycle. Wires concrete store/llm/agents into ports.
+L4 `orchestrator`  LangGraph graph, state, message loops, worker, sweeper. Wires the concrete store and the agents into ports.
 L5 `api` (FastAPI) and `web` (React).
+`assistant` is the question box. It is used by `api` only, gets the stored facts from it, and never writes. It has no import-linter contract yet.
+The five import contracts are explained in `docs/architecture/layering.md`.
 Rule: a module talks to another only through contracts + ports. No shared "utils" folder; anything shared is a contract or a kernel function with one owner.
 
 ### 5.2 Repository layout
 ```
 JATAYU/
-  README.md  CONTRIBUTING.md  Makefile  pyproject.toml  uv.lock  .python-version  .editorconfig  .gitattributes  .env.example
-  docker/ Dockerfile.dev  Dockerfile.api  Dockerfile.web  docker-compose.yml  docker-compose.gpu.yml
-  .github/workflows/ci.yml  .github/CODEOWNERS  .importlinter
+  README.md  CONTRIBUTING.md  Makefile  pyproject.toml  uv.lock  .importlinter  .env.example
+  docker/        Dockerfile.dev  Dockerfile.web  docker-compose.yml  docker-compose.gpu.yml
+  .github/       workflows/  CODEOWNERS
   config/        app.yaml  policy/lending_policy_v1.yaml  scoring/scorecard_v1.yaml
-  docs/          architecture/  adr/  contracts/  runbooks/  weekly/  dependency-requests.md
-  spikes/        <member>/  (throwaway experiments; never imported by src; not in coverage)
+  docs/          architecture/  adr/  ccr/  contracts/  demo/  results/  setup/  team/  weekly/
+  spikes/        <member>/  (experiments and the demo scripts; never imported by src)
   src/saakshya/
-    contracts/   ids money enums evidence documents transactions metrics findings messages
-                 agent_io policy proposal cam decision audit state errors ports
-    store/       schema/ migrations/ repos/ audit_chain.py jobs.py db.py
-    ingestion/   upload/ validate/ classify/ parsers/{bank,gst,itr,financials,kyc,bureau}/ ocr/ scan/ normalize/ evidence_builder.py
+    contracts/   the shared types, ids, money, error codes, and ports.py
+    store/       db.py  migrations/  repos/  lifecycle.py  decisions.py  jobs.py  audit_chain.py  original_files.py
+    ingestion/   upload/ validate/ classify/ child/ parsers/{bank,gst,financials,kyc,udyam,bureau,application}/ scan/ normalize/ identify.py service.py
     kernel/      finance/ recon/ policy/ scoring/
-    llm/         client.py router.py cache.py structured.py prompts/ fallback.py
+    llm/         ollama_client.py budgeted.py limits.py registry.py prompts/ fakes.py
     agents/      intake/ cash_flow/ fraud/ credit_risk/ policy/ structuring/ challenger/ cam_writer/
-    orchestrator/ graph.py state.py routing.py worker.py sweeper.py lifecycle.py errors.py harness.py
-    api/         routers/ deps.py auth.py
+    orchestrator/ graph.py loop.py state.py guarded.py budget.py worker.py sweeper.py main.py ingestion_wiring.py
+    assistant/   cards.py search.py answer.py desk.py tools.py brief.py model.py
+    api/         app.py  auth.py  routers/  the view modules of the pages
   web/           React (Vite)
-  synthetic/     generator/ scenarios/ labels/ renderers/
-  benchmarks/    accuracy/ consistency/
-  tests/         <module>/ (owned by the module owner)  contracts/  integration/  chaos/  redteam/
+  synthetic/     generator/ scenarios/ labels/ renderers/ lab/
+  benchmarks/    accuracy/ assistant/ consistency/
+  tests/         one folder for each module, and contracts/ integration/ chaos/ redteam/ architecture/
 ```
 
 ### 5.3 Process model
-`web` (static), `api` (FastAPI; never runs agents; writes job rows), `worker` (runs graph + recovery sweeper + heartbeat), `ollama`. SQLite WAL with `synchronous=FULL`. `make dev` runs the same stack through Docker Compose.
+- `web`: the pages, served by Vite in development.
+- `api`: FastAPI. It never runs an agent; it writes a job row.
+- `worker` (`python -m saakshya.orchestrator.main`): takes jobs, reads the files, runs the graph, keeps a heartbeat, and runs the sweeper that picks up abandoned jobs. It refuses to start with an invalid policy or scorecard file.
+- For each document the worker starts child processes (find the kind, scan, parse), up to six at once, each with its own time and memory limit.
+- `ollama`: optional, only for the question box, in a closed Docker network.
+
+SQLite in WAL mode with `synchronous=FULL`. `make up` starts the API and the pages. `demo_live.sh start` starts the API, the pages, the worker and three prepared cases.
 
 ### 5.4 Fact classes
 Every record carries `basis`: OBSERVED (read from a document), CALCULATED (kernel output with formula id+version and input ev_ids), INFERRED (rule/LLM interpretation, never silently promoted), RISK_INDICATOR, MISSING, CONTRADICTION, RECOMMENDATION. Contract tests forbid a CALCULATED record without `formula_id` and input evidence, and forbid an LLM-authored record from carrying basis OBSERVED or CALCULATED.
@@ -89,14 +109,14 @@ Every record carries `basis`: OBSERVED (read from a document), CALCULATED (kerne
 ### 5.5 Evidence system
 - `EvidenceRef` = `ev:{doc_short}:{kind}:{page}:{row}`, e.g. `ev:3A9F1C:T:p004:r017` (kinds: T transaction, R table row, F field, P page, S scan signal). `doc_short` = first 6 hex chars of the document SHA-256 (full hash stored). Deterministic, so replays hit the same row.
 - Calculations are first-class: `Metric(metric_id, code, value, unit, formula_id, formula_version, input_ev_ids[], period, status OK|PARTIAL|INCONCLUSIVE)`. Lineage: claim -> metric -> input evidence -> document page.
-- Every write goes through `EvidenceWriter`, which stamps `case_id`, `run_no`, `agent`, `extraction_source` (pdf_text|ocr|table|rule|llm_suggestion) and `confidence`.
+- Every write goes through `EvidenceWriter`, which stamps `case_id`, `run_no`, `agent`, `extraction_source` (the values are pdf_text, ocr, table, rule and llm_suggestion; nothing writes `ocr` or `llm_suggestion` today) and `confidence`.
 - Cross-case or unknown IDs are rejected at write and at verify (EV-3).
 
 ### 5.6 Money and numbers
 `Paise` = int. Ratios = `Decimal` with explicit quantisation points defined in `kernel/finance`. JSON carries Decimal as string. Division goes through `safe_div`, returning INCONCLUSIVE rather than infinity. A CI test fails if `float` appears in `kernel/` or `contracts/`. Parsers emit `ParsedAmount(value, unit_as_written)` and `normalize` converts once.
 
 ### 5.7 Agent permissions
-Each agent receives an `AgentContext` with: a read-only case view, a write facade that accepts only records whose `agent` equals its own and whose codes are in its declared registry, a `Clock`, a budget (tokens, calls, wall time), and an `LLMPort` (or None for non-LLM agents). The Policy agent gets no LLM. LLM output is text only, so Cash-Flow, Policy and Structuring numbers cannot come from an LLM by construction.
+Each agent receives an `AgentContext` with a read-only view of the case, a write facade that accepts only records of that agent, a `Clock`, a time budget and an `LLMPort`, which is None for every agent today. So no figure can come from a language model.
 
 ### 5.8 Agent envelope (A2A contract)
 ```
@@ -105,66 +125,76 @@ AgentOutput { schema_version, case_id, run_id, agent, status ok|fallback|inconcl
               findings[], metrics[], objections[], messages[], missing[], errors[], llm_calls[], duration_ms }
 AgentMessage{ msg_id, run_id, frm, to, kind FINDING|OBJECTION|REQUEST_RECHECK|INCONCLUSIVE|ANSWER, severity, text, ev_ids[], claim_code }
 ```
-Free text is for humans only; routing reads `kind`, `severity` and `code`, never prose. "A2A" means these typed messages in graph state; agents never call each other directly.
+Free text is for humans only; routing reads `kind`, `severity` and `code`, never prose. Agents never call each other directly: a message is written to the store, and the orchestrator hands it on.
+
+Two loops exist today: Fraud asks Cash flow to count again without suspicious rows and gets an `ANSWER`, at most twice; and the Challenger can send a question back to another agent, at most two rounds, after which every later agent works again. It uses this for the stress question to Structuring (decision 99). Without a loop, Intake tells Cash flow which bank row does not add up, and Cash flow answers the Challenger.
 
 ## 6. Data flow
-1 Upload (chunked, hashed) -> `documents` (UNIQUE case+sha256).
-2 Ingestion (child process, time/memory limits) -> parse -> normalise -> scan (hidden text/tamper) -> `evidence`, `transactions`, typed parsed-doc rows; balance-validation findings.
-3 Cash-Flow agent -> `metrics` (kernel/finance).
-4 Fraud agent -> reconciliation + graph (kernel/recon) -> `findings` with transaction ev_ids; a mismatch emits REQUEST_RECHECK.
-5 Credit Risk -> grade + factor breakdown.
-6 Policy agent -> `policy_results` per rule (pass/fail/unknown, hard/soft).
-7 Structuring -> `loan_proposal` (+ scenarios), binding constraint named; proposal gets a `proposal_hash`.
-8 Challenger (full) -> objections (deterministic checklist always; LLM critique optional, each citing ev_ids).
-9 Objection gate -> loop to owning agents (max 2 rounds).
-10 CAM: claim builder (code) -> claim objects -> CAM Writer (LLM rewords, or template) -> verifier -> `cam_version` (+ `cam_hash`).
-11 Challenger post-CAM checks (coverage, deleted count, contradictions).
-12 `ledger_draft` (DRAFT only) -> `human_review` interrupt.
-13 Officer: view, answer objections, comment, approve/reject/send back -> `decision` bound to hashes -> finalize + audit.
-Everything appends to `audit_log` (hash chain).
+1 Upload in pieces, each with a hash -> `documents` (one file once per case). The file kind is suggested from its content; the officer can correct it.
+2 The officer starts the analysis -> a job row, one active job for a case and run.
+3 The worker reads the documents: scan for hidden text, scripts and orders, then parse and normalise -> evidence, transactions, parsed records and findings. The balance of every bank row is checked.
+4 Intake -> what is here and what is missing. With no bank statement of the applicant the run stops, status `NEEDS_DOCS`.
+5 Cash flow -> metrics (`kernel/finance`).
+6 Fraud -> findings with the ids of the bank rows (`kernel/recon`). A suspicious total sends REQUEST_RECHECK to Cash flow.
+7 Credit risk -> grade and points of each factor.
+8 Policy, first pass -> a result for each rule: PASS, FAIL or UNKNOWN. UNKNOWN on a hard rule counts as failed.
+9 Structuring -> loan proposal with its hash, and what limited it. Policy, second pass -> the rules about the loan itself.
+10 Challenger -> objections, HARD or OVERRIDABLE.
+11 Memo writer -> claims built by code, sentences from fixed templates, a verifier that deletes a sentence without a source -> `cam_version` with its hash. A second Challenger check of the finished memo (D13) is PLANNED.
+12 The run ends with status `AWAITING_APPROVAL`. The graph never decides.
+13 The officer answers objections, then approves, rejects or sends back. The decision is tied to case version, run, proposal hash and memo hash, and checked in one database transaction. An approval saves a `ledger_draft`; nothing pays money out.
+Every change of state writes a line to `audit_log`, a chain of hashes, in the same transaction.
 
 ## 7. Agent boundaries
-| Agent | Type | Owns | Must NOT | LLM use |
-|---|---|---|---|---|
-| 1 Intake | Rule + tiny LLM tie-break | doc classification, validation outcomes, scan findings, handing parsed docs on | invent or "fix" numbers; wait on the LLM | small model doc-type suggestion only if rules <0.8 confident |
-| 2 Cash-Flow | Deterministic | ABB, inflow/outflow, EMI detection, bounces, cash share, DSCR via kernel | produce any figure itself | optional narration-label suggestions (a rule must confirm) |
-| 3 Fraud | Deterministic detection + optional LLM prose | reconciliation, cycles, round-trip, window dressing, related party, reversals, scan signals -> findings with transaction ev_ids | accuse; merge parties silently | explanation text only |
-| 4 Credit Risk | Deterministic scorecard | grade A-E, thin-file path, bureau/KYC identity checks | override policy | narrative only |
-| 5 Policy | Fully deterministic | rule evaluation, hard/soft, UNKNOWN=fail on hard, exceptions list | anything LLM | none |
-| 6 Structuring | Deterministic + narrative | amount=min(requested, cap, DSCR capacity), tenure, EMI, scenarios | exceed policy; output numbers via LLM | rationale with placeholders |
-| 7 Challenger | Hybrid (checklist always, LLM optional) | objections, severity, owner agent, hard vs overridable | block without evidence ids; be skipped | critique; must cite ev_ids else dropped |
-| 8 CAM Writer | Hybrid, claim-first | sentences from claim objects, citations, template fallback, versioning | add facts or numbers not in claims | rewording with placeholders only |
-The orchestrator is NOT an LLM agent: it is a deterministic graph reading typed messages.
+Every agent is plain code. None uses a language model.
+
+| Agent | Owns | Must NOT |
+|---|---|---|
+| 1 Intake | what each file is, scan findings, balance check, missing documents | invent or "fix" numbers |
+| 2 Cash flow | money in and out, average balance, bounces, cash share, largest payer, cover (DSCR), through the kernel | work out a figure outside the kernel |
+| 3 Fraud | circles, money out and back, bank against GST, month-end show, related parties, reversals, missing GST returns, names that look alike | accuse; join two parties silently |
+| 4 Credit risk | the grade A to E from the scorecard, a second card for thin files, the match of names and numbers | override policy |
+| 5 Policy | 15 rules, 10 hard and 5 soft, in two passes | guess an unknown fact |
+| 6 Structuring | amount = the smallest of request, policy limit and what the cash can carry; time, EMI, alternatives | go over the policy |
+| 7 Challenger | objections from a fixed checklist, each with its class and its owner | block without evidence; be skipped |
+| 8 Memo (CAM writer) | sentences from claims, sources, the verifier, versions | add a fact or a number that no agent stored |
+
+The Challenger also has a second layer that lets a language model write extra objections, each with evidence. It is built and tested but switched off, and the worker cannot switch it on.
+
+The orchestrator is not an agent: it is a fixed graph that reads typed messages.
+
+**The question box** (`assistant/`) is not an agent either. It answers from the stored facts of a case, the list of cases, the policy file and short help texts, and it shows the source. It refuses orders and has no way to write. If `SAAKSHYA_ASSISTANT_MODEL` is set, a local model may choose among the facts and word the answer; if that fails, the plain answer is used.
 
 ## 8. Shared contracts (frozen before parallel work)
 `ids`, `money`, `enums` (AgentName, Severity, FactBasis, CaseStatus, DocType, RuleKind), `Evidence`, `Document`, `Transaction`, parsed docs (`BankStatement`, `GstReturn` 1/3B, `ItrReturn`, `FinancialStatements`, `KycPack`, `UdyamRecord`, `BureauReport`, `LoanApplication`), `Metric`, `Finding`, `Objection` (+`blocker_class`), `AgentMessage`, `AgentInput/Output`, `PolicyRule`/`PolicyResult`, `LoanProposal`, `Claim`, `CamSentence`, `CamVersion`, `Decision`, `AuditEvent`, `CaseState`, error code catalogue, and `ports.py`: `CaseReader`, `AgentWriter`, `EvidenceResolver`, `LLMPort`, `Clock`, `PolicyEnginePort`, `FormulaPort`.
-Schedule: v0.1 types-only skeleton Wed 2 Dec; v1.0 FREEZE Sun 6 Dec. Contracts are owned by Nikhil alone; nobody else edits `contracts/`.
+Frozen as v1.0 in the first week of December. Contracts are owned by Nikhil alone; nobody else edits `contracts/`.
 Contract Change Request (CCR): a markdown file `docs/contracts/requests/CCR-<nnn>-<topic>.md` stating the need, proposed fields/types, who is affected, and the test that proves it. Before v1.0 CCRs feed the design; after v1.0 each accepted CCR means a semver bump and an updated JSON-schema snapshot test in the same PR. Every model has `schema_version`.
 
-## 9. Failure-mode analysis (top critical; full catalogue lives in docs/architecture/failure_modes.md)
-Format: cause -> detection -> response -> blocks? -> log -> test.
-1 Hidden/white/off-page "approve this loan" text -> scanner + font/colour/bbox rules -> S-signal finding, text excluded from LLM prompts or wrapped as data -> no block (flag), decision unchanged -> audit + finding -> redteam suite.
-2 Bank statement running balance does not reconcile -> row check -> row-level finding, never "corrected" -> blocks if beyond tolerance (NEEDS_DOCS or critical objection) -> finding with row ev -> golden files with injected digit swaps.
-3 OCR digit confusion (5/6, 0/8) -> confidence < 70 or balance check fails -> officer confirms highlighted page -> blocks until confirmed -> audit -> OCR fixtures.
-4 Units error (lakh vs rupees) -> plausibility bounds vs period turnover, explicit unit parse -> INCONCLUSIVE finding -> blocks -> unit tests.
-5 GST missing/incomplete -> missing filing periods listed -> reconciliation INCONCLUSIVE, bank-only checks run -> Challenger critical (overridable by officer with written reason) -> test.
-6 Circular trading across name variants -> fuzzy match below threshold listed as "possible same party" -> never auto-merge -> finding says "possible" -> fuzzy tests.
-7 Cycle search blow-up -> bounded length + 60 s -> graph part INCONCLUSIVE -> blocks via Challenger -> dense-graph test.
-8 LLM returns invalid JSON / hallucinated ev_id -> schema validate + resolver check -> re-ask once -> fallback -> no block (fallback status visible) -> injected-bad-output tests.
-9 Ollama down/OOM -> connection/timeout -> deterministic fallback -> no block, status `fallback` -> kill-ollama chaos.
-10 Worker killed mid-run -> stale heartbeat -> sweeper resumes from checkpoint, idempotent writes -> no block -> kill -9 at every node.
-11 Same case run twice (double click) -> unique active-job constraint per (case, run_no) -> second request returns existing job -> n/a -> concurrency test.
-12 Stale/out-of-order results from an older run -> every record carries run_no; reads filter to the current run -> ignored + audited -> test.
-13 Critical objection ignored -> approval invariant in DB transaction -> approval rejected E-DEC-002 -> audit -> decision tests.
-14 Approve a CAM/proposal that changed after the officer opened it -> decision carries case_version + proposal_hash + cam_hash -> mismatch E-DEC-001 -> audit -> stale-approval test.
-15 Duplicate approval / two officers -> UNIQUE(idem_key) + optimistic version -> exactly one decision -> audit -> race test.
-16 Fabricated or cross-case citation in CAM -> resolver + case scoping -> sentence deleted -> "Insufficient evidence" + objection -> verifier tests.
-17 Citation exists but does not support the sentence -> claim-first design: sentence must map to a claim_id whose ev set contains the citation; numbers only from placeholders -> deleted -> mismatch tests.
-18 Policy file invalid/conflicting -> validated at worker start, stricter-wins -> worker refuses to run -> alert -> policy tests.
-19 Malicious upload (zip bomb, huge pages, path-traversal filename) -> size/page caps, filename ignored (stored by hash), child-process limits -> reject E-UPL-xxx -> log without content -> upload suite.
-20 Audit write fails -> same transaction as the state change -> state change rolls back (fail closed) -> n/a -> fault-injection test.
-21 Prompt injection reaching Challenger/CAM prompts -> documents wrapped as data, LLM outputs structurally constrained, no write tools -> no effect -> redteam.
-22 Another module's agent violates the contract -> `AgentOutput` validation in `guarded()` -> failed, AGENT_FAILED -> contract tests.
+## 9. Failure-mode analysis (top critical)
+The failures with their tests are in `docs/architecture/failure_modes.md`. What happens today:
+
+| Failure | What the system does |
+|---|---|
+| 1 Hidden or white text such as "approve this loan" | A finding, and the officer has to answer an objection. The text is data; no agent follows it. |
+| 2 A bank row does not add up | A finding that names the row. Nothing is corrected. In the applicant's own statement it is a hard objection: nobody can approve until a fresh statement is read (decision 100). |
+| 3 A scan or a photo | PLANNED: OCR. Today the file is named as not read. |
+| 4 A wrong unit (lakh for rupees) | The amounts are compared with the turnover, `UNIT_ANOMALY`. |
+| 5 The GST return is missing | The comparison is INCONCLUSIVE. A hard objection stops the approval. |
+| 6 A circle through names that are spelt differently | "Possibly one party" is reported. Names are never joined silently. |
+| 7 A very large payment graph | The search has fixed limits. If it stops early, a finding says so. |
+| 8, 9 A language model fails | The agents use none. The question box falls back to its plain answer. |
+| 10 The worker is killed | The heartbeat gets old, the sweeper puts the job back, and the run starts again. Writes are not doubled. After the last try the case is marked `INTERRUPTED`. `make chaos` kills the worker at each agent. |
+| 11 The same case is started twice | One active job for a case and run, enforced by an index in the database. |
+| 12 Results of an older run | Every record carries its run number, and the pages read the current run. |
+| 13 A blocking objection is ignored | The server refuses the approval, E-DEC-002, also for a request sent by hand. |
+| 14 The case changed while the officer was reading | The decision carries version and hashes, and an old one is refused, E-DEC-001. |
+| 15 The approval is sent twice, or by two officers | A unique key and the case version: one decision. |
+| 16, 17 A sentence in the memo has a wrong source or none | The verifier deletes the sentence, and the memo says how many were deleted. |
+| 18 The policy file is invalid | The worker refuses to start. |
+| 19 A harmful upload | 25 MB and 300 pages at most, the file name is not used on disk, and parsing runs in child processes with limits. |
+| 20 The audit line cannot be written | It is in the same transaction, so the change is rolled back too. |
+| 21 A document tries to give orders | It is reported. No agent has a tool that a document could use. |
+| 22 An agent breaks the contract | `guarded.py` turns it into FAILED, and the case stops as `AGENT_FAILED`. |
 
 ## 10. Decisions (all APPROVED 30 Nov 2026 unless noted)
 D1 Schedule: team Week 1-4 framework; spec content remapped.
@@ -211,7 +241,7 @@ UI cut order: polish, audit viewer, evidence side-panel; never cut upload, case 
 ### LLM / GPU plan
 Saket's GPU laptop is the reference machine for Ollama: model selection, structured-output reliability, speed, digest pinning, and the 5x consistency run. Sathwik's GPU laptop is the second machine for parallel benchmarks. Everyone else develops against the deterministic fallback or committed recorded responses (`llm_cache` fixtures, synthetic only). Optional: expose Saket's Ollama on the LAN for team demos, synthetic data only, bound to the private network, never to the internet.
 
-## 12. Week plan (calendar assumption: W1 1-7 Dec, W2 8-14, W3 15-21, W4 22-31)
+## 12. Week plan, as written on 30 Nov (calendar assumption: W1 1-7 Dec, W2 8-14, W3 15-21, W4 22-31)
 **Week 1: architecture, contracts, walking skeleton. NOT free coding.**
 - Mon 30 Nov: architecture approved; toolchain defined.
 - Tue 1 Dec: Nikhil scaffolds the repo (section 15.7) and starts the LangGraph spike; members read this document, write design notes and CCRs.
@@ -227,11 +257,12 @@ Week-1 exit gate: skeleton green in CI; every agent replaceable via its port; fa
 Cut order if behind: backups/UPS -> upload resume -> signed audit export -> LLM critique in Challenger (keep checklist) -> scenario count (keep A, B, C) -> UI polish.
 
 ## 13. Git workflow
-`main` protected (Nikhil only). `integration` (Nikhil merges). Member branches: `feat/nikhil-core`, `feat/hansika-ingestion`, `feat/sathwik-finance-fraud`, `feat/saket-llm-policy-cam`, `feat/rishith-api-ui-risk`. Branch from `main` after the scaffold lands. Conventional commits scoped by module (`feat(ingestion): ...`). CODEOWNERS enforces directory ownership. Nobody force-pushes, rebases shared branches, merges, deletes branches, or edits another owner's directories. Each member pushes their own feature branch; Nikhil merges. No secrets, personal data, model weights or generated junk in commits. Cross-module needs go through a CCR.
+`main` is protected (Nikhil only). Work goes to a branch from `integration`, named as in `CONTRIBUTING.md`, and comes back by a pull request into `integration`, which Nikhil reviews and merges. CODEOWNERS says who owns which folder. Nobody force-pushes, rebases shared branches, deletes branches, or edits another owner's folders. No secrets, personal data, model weights or generated files in commits. Cross-module needs go through a CCR.
 
 ## 14. Decisions log
 - 30 Nov 2026, Nikhil approved D1-D14 as recommended, the section 11 ownership, and the instruction that every member uses identical tool versions (D15). All members have Docker installed.
-- Still open: what exactly is judged on 31 Dec and the weekly presentation format; hardware (RAM/GPU) of Nikhil, Hansika and Rishith; whether the scaffold is made by Nikhil (assumed).
+- Everything after that is in `docs/architecture/DECISIONS_LOG.md`.
+- Open on 30 Nov: what exactly is judged on 31 Dec and the weekly presentation format; hardware (RAM/GPU) of Nikhil, Hansika and Rishith; whether the scaffold is made by Nikhil (assumed).
 
 ## 15. Toolchain baseline (identical on every machine)
 ### 15.1 Rule: nobody runs project code on the host
@@ -256,11 +287,11 @@ Excluded by D16 pending licence check: PyMuPDF. Tesseract's exact version comes 
 Python 3.12; `PYTHONHASHSEED=0`, `TZ=UTC`, `LANG=C.UTF-8` inside containers; ruff for lint+format, line length 100; mypy strict for `contracts/` and `kernel/`, normal elsewhere; import-linter contracts from 5.1; pytest markers `unit`, `integration`, `slow`, `redteam`, `chaos`; `.editorconfig` + `.gitattributes` (`* text=auto eol=lf`) per D17; no `float` in `contracts/` or `kernel/`; structured logging via structlog with no document content, no names, no amounts in log lines.
 
 ### 15.5 Make targets (all run in Docker)
-`make build` build images; `make doctor` print versions (Python, uv, Tesseract, Docker, key packages) + the SHA-256 of `uv.lock` + git branch; `make check` = ruff + mypy + import-linter + pytest unit; `make test` full test suite; `make test-module M=ingestion` module tests; `make dev` start api, worker, web, ollama; `make gpu` same with `docker-compose.gpu.yml`.
-Verification: every member runs `make doctor` after setup and pastes the output in their Week-1 report. The `uv.lock` hash must be identical for everyone; any difference is a blocker.
+`make build` build the images; `make doctor` print the versions and the SHA-256 of `uv.lock`; `make check` = ruff, mypy, import-linter and the unit tests; `make web-check` the web pages; `make test-contract-snapshot` the shared shapes and the API; `make chaos` kill the worker at each step; `make test` everything; `make test-module M=ingestion` one folder; `make up` and `make down` the API and the pages.
+The `uv.lock` hash must be the same for everyone; any difference is a blocker.
 
 ### 15.6 GPU notes
 `docker-compose.gpu.yml` adds NVIDIA GPU access to the Ollama container for Saket and Sathwik (needs the NVIDIA container toolkit [UNVERIFIED on their OS]). If that fails, run Ollama natively on the host and set `OLLAMA_BASE_URL=http://host.docker.internal:11434` for the containers. Model weights are never committed.
 
-### 15.7 Scaffold (Nikhil, Tue 1 Dec, first commit on `main`)
+### 15.7 Scaffold (done on 1 Dec, kept as a record)
 Create: the layout in 5.2 with empty package skeletons carrying owner docstrings; `pyproject.toml`; `uv.lock`; `.python-version`; Dockerfiles + compose files; `Makefile` with section 15.5 targets; `.github/workflows/ci.yml`; `.github/CODEOWNERS` mapping section 11 directories; `.importlinter`; `.editorconfig`; `.gitattributes`; `.env.example`; `docs/dependency-requests.md`; this document at `docs/architecture/saakshya_architecture.md`. Exit test: `make doctor` and `make check` pass on Nikhil's machine from a clean clone, then on each member's machine.

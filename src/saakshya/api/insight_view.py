@@ -103,6 +103,13 @@ def policy_numbers() -> dict[str, Any]:
     }
 
 
+def nobody_can_approve(packet: ReviewPacket) -> bool:
+    """A hard rule did not pass, or an objection is open that nobody can answer away."""
+    return packet.blocking.open_hard > 0 or any(
+        r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results
+    )
+
+
 def plan_view(packet: ReviewPacket, amount_paise: int, months: int) -> PlanView | None:
     numbers = policy_numbers()
     done = plan(packet.model_dump(mode="json"), amount_paise, months, **numbers)
@@ -119,14 +126,18 @@ def plan_view(packet: ReviewPacket, amount_paise: int, months: int) -> PlanView 
         fits_cap=done.fits_cap,
         offered_tenure=done.offered_tenure,
         largest_paise=done.largest_paise,
-        blocked=any(r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results),
+        blocked=nobody_can_approve(packet),
         tenures_months=list(numbers["tenures"]),
         cap_paise=numbers["cap_paise"],
         ev_ids=list(done.ev_ids),
     )
 
 
-def case_row(case: CaseSummary, packet: ReviewPacket | None) -> CaseRow:
+def _stored(packet: ReviewPacket, code: str) -> str | None:
+    return next((m.value_text for m in packet.metrics if m.code == code and m.value_text), None)
+
+
+def case_row(case: CaseSummary, packet: ReviewPacket | None, reason: str = "") -> CaseRow:
     if packet is None:
         return CaseRow(case.case_id, case.applicant_label or case.case_id, case.status.value, case.requested_amount_paise)  # fmt: skip
     return CaseRow(
@@ -134,7 +145,7 @@ def case_row(case: CaseSummary, packet: ReviewPacket | None) -> CaseRow:
         name=case.applicant_label or case.case_id,
         status=case.status.value,
         amount_paise=case.requested_amount_paise,
-        blocked=any(r.rule_kind == "HARD" and r.outcome != "PASS" for r in packet.policy_results),
+        blocked=nobody_can_approve(packet),
         grade=str(packet.proposal.risk_grade),
         points=None,
         findings=tuple(
@@ -146,6 +157,9 @@ def case_row(case: CaseSummary, packet: ReviewPacket | None) -> CaseRow:
             f.severity in ("HIGH", "CRITICAL") and f.agent != "policy" for f in packet.findings
         ),
         to_answer=packet.blocking.blocked,
+        cover=_stored(packet, "DSCR_PROFORMA"),
+        bounces=int(_stored(packet, "BOUNCE_COUNT") or 0),
+        reason=reason,
     )
 
 

@@ -360,3 +360,24 @@ def test_int_16_a_scan_stage_issue_becomes_a_high_missing_finding_that_says_scan
         "HIGH",
     )
     assert finding.params["stage"] == "SCAN" and finding.params["error_code"] == "E-ING-005"
+
+
+def test_int_17_the_message_about_changed_rows_carries_only_rows_and_is_written_once(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    seed_with_applicant(conn, clock)
+    page = store_case.statement().doc_ev_id  # evidence of the document, not of a row
+    params: dict[str, str | int | bool] = {
+        "break_kind": "ROW",
+        "stated_paise": 5,
+        "computed_paise": 4,
+        "diff_paise": 1,
+    }
+    issue = IngestionIssue(
+        doc_id="DOC-STUB01", code="BALANCE_BREAK", params=params, ev_ids=(page, T_ID)
+    )
+    first = run(conn, clock, FakeIngest(report(quality=(issue,))))
+    again = run(conn, clock, FakeIngest(report(quality=(issue,))))
+    (message,) = first.messages
+    assert message.ev_ids == (T_ID,) and again.messages == first.messages
+    assert conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1

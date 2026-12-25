@@ -67,14 +67,14 @@ export interface OwnResult { caseId: string; name: string; packet: ReviewPacket 
 /** The answer for somebody's own files. There is no planted trick to compare with, so it only says what was found. */
 function OwnAnswer({ result }: { result: OwnResult }) {
   const p = result.packet;
-  const stopped = (p?.policy_results ?? []).some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
+  const stopped = p !== null && (p.blocking.open_hard > 0 || p.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS"));
   const serious = (p?.findings ?? []).filter((f) => (f.severity === "HIGH" || f.severity === "CRITICAL") && f.agent !== "policy").map(findingWords);
   return (
     <div className={`fool-result ${p && !stopped && serious.length === 0 ? "fool-left" : "fool-missed"}`}>
       <p className="fool-verdict">{p === null ? "Papers are missing" : stopped ? "Blocked" : serious.length > 0 ? "Look closer" : "Nothing serious found"}</p>
       <dl>
         <dt>What the agents wrote</dt>
-        <dd>{p === null ? "The agents stopped, because they need more documents for a result. The case page lists them." : serious.length > 0 ? [...new Set(serious)].slice(0, 2).join(" ") : stopped ? "A hard rule did not pass. The case page shows which one." : `Risk grade ${p.proposal.risk_grade}. The officer decides.`}</dd>
+        <dd>{p === null ? "The agents stopped, because they need more documents for a result. The case page lists them." : serious.length > 0 ? [...new Set(serious)].slice(0, 2).join(" ") : stopped ? "Nobody can approve this. The case page shows why." : `Risk grade ${p.proposal.risk_grade}. The officer decides.`}</dd>
       </dl>
       <p><Link className="btn" to={`/cases/${encodeURIComponent(result.caseId)}`}>Open the case <Icon name="chevron-right" /></Link> <span className="muted">{result.seconds} seconds</span></p>
     </div>

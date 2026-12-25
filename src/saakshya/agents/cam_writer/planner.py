@@ -68,6 +68,11 @@ BLOCKED_PROPOSAL: Final = (
 )
 """Instead of the CLAIM_PROPOSAL template while a HARD objection is open: a memo never recommends a loan that nobody
 can approve (decision 94)."""
+BLOCKED_BY_OBJECTION: Final = (
+    "{{AMOUNT}} over {{TENURE}} months with an installment of {{EMI}} would fit the cash, but an objection that "
+    "nobody can answer away is open, so this loan is blocked. It is not a recommendation."
+)
+"""The same when every hard rule passed and the block is an objection of its own, such as a changed bank statement."""
 
 
 @dataclass(frozen=True)
@@ -101,12 +106,12 @@ def plan_sentences(
     claims: Sequence[Claim],
     resolves: Callable[[str], bool],
     templates: Mapping[str, str] = TEMPLATES,
-    blocked: bool = False,
+    blocked: str | None = None,
 ) -> Planned:
     """Turn claims into verified sentences. `templates` is a parameter only so a test can hand in
-    a tampered template and see it deleted. `blocked`: a HARD objection is open in this run."""
+    a tampered template and see it deleted. `blocked`: the text for the proposal when a HARD objection is open in this run."""
     if blocked and "CLAIM_PROPOSAL" in templates:
-        templates = {**templates, "CLAIM_PROPOSAL": BLOCKED_PROPOSAL}
+        templates = {**templates, "CLAIM_PROPOSAL": blocked}
     by_id = {claim.claim_id: set(claim.ev_ids) for claim in claims}
     claim_ev = {k: frozenset(v) for k, v in by_id.items()}
     kept: list[CamSentence] = []

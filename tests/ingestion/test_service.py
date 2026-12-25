@@ -364,3 +364,22 @@ def test_svc_17_each_break_kind_cites_the_right_evidence() -> None:
         ("EXTRACTION_FAILED", "E-ING-009", "TABLE")
     }
     assert all(i.ev_ids == (pages[-1],) for i in issues)
+
+
+@pytest.mark.parametrize("fresh_first", [True, False], ids=["fresh-first", "changed-first"])
+def test_svc_30_a_fresh_statement_takes_the_place_of_one_with_a_changed_row(
+    fresh_first: bool,
+) -> None:
+    """Document ids come from the files, so the order must not decide which of the two is read."""
+    changed, fresh = statement_pdf(variant=Variant.TAMPERED, row=7), statement_pdf()
+    pair = [fresh, changed] if fresh_first else [changed, fresh]
+    rig = Rig([bank("DOC-A-001", pair[0]), bank("DOC-A-002", pair[1])])
+    report = rig.run()
+    assert not [i for i in report.quality if i.code == "BALANCE_BREAK"]
+    (stored,) = rig.store.statements.values()
+    assert stored.transactions[7].amount_paise == A.transactions[7].amount_paise
+    # the changed one is refused and named, never dropped quietly
+    assert {(p.parse_status, p.error_code) for p in report.documents} == {
+        ("PARSED", None),
+        ("FAILED", "E-ING-012"),
+    }
