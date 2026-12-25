@@ -102,7 +102,14 @@ from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
-from saakshya.store.repos import audit_log, bank_statements, cam_versions, proposals, users
+from saakshya.store.repos import (
+    audit_log,
+    bank_statements,
+    cam_versions,
+    parsed_docs,
+    proposals,
+    users,
+)
 from saakshya.store.repos import decisions as decisions_repo
 from saakshya.store.repos import documents as documents_repo
 from saakshya.store.repos import evidence as evidence_repo
@@ -270,7 +277,9 @@ class LifecycleServices:
 
     def ask_desk(self, question: str, case_id: str | None) -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
-        rows = [case_row(c, self.get_review_packet(c.case_id)) for c in items]
+        rows = [
+            case_row(c, self.get_review_packet(c.case_id), self._decision_reason(c)) for c in items
+        ]
         done = ask_desk(
             question,
             rows,
@@ -285,6 +294,13 @@ class LifecycleServices:
             case_id=done.case_id,
             dropped=done.dropped,
         )
+
+    def _decision_reason(self, case: CaseSummary) -> str:
+        if case.status not in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK):
+            return ""
+        detail = self.get_case(case.case_id)
+        last = detail.last_decision if detail is not None else None
+        return last.reason_text if last is not None else ""
 
     def get_brief(self, case_id: str) -> BriefView | None:
         case, work = self.get_case(case_id), self.get_workflow(case_id)
@@ -335,7 +351,22 @@ class LifecycleServices:
         )
         return ask(
             question,
-            build(case.model_dump(mode="json"), work.model_dump(mode="json"), review),
+            build(
+                case.model_dump(mode="json"),
+                work.model_dump(mode="json"),
+                review,
+                papers={
+                    d.sha256[:6].upper(): d.doc_type.value
+                    for d in documents_repo.list_documents(self._conn(), case_id)
+                },
+                declared=[
+                    (g.taxable_outward_paise, e)
+                    for g in (
+                        parsed_docs.list_gst_returns(self._conn(), case_id, run) if run else ()
+                    )
+                    if (e := g.field_ev_ids.get("taxable_outward_paise"))
+                ],
+            ),
             statements=bank_statements.list_bank_statements(self._conn(), case_id, run)
             if run
             else (),
