@@ -51,7 +51,7 @@ In one more case (hidden sentence, seed 9036) the bank statement was not read ei
 
 - **Pay a friend, small amounts:** four times ₹60,000 to ₹2.3 lakh gives only a MEDIUM finding (seeds 9007, 9012, 9013, 9016, 9020, 9027, 9031, 9035). From four times ₹3.1 lakh it was HIGH, grade D.
 - **Another company's Udyam certificate:** a HIGH finding (seeds 9003, 9009, 9015, 9021, 9027, 9033, 9039). Every other swapped paper gave grade E.
-- **A changed number and a hidden sentence** never change the grade.
+- **A changed number and a hidden sentence** never change the grade. Since decision 100, after this measurement, a changed number in the applicant's statement stops the loan all the same. A hidden sentence needs an answer from the officer.
 
 So a grade A is not the same as a clean case. The officer has to read the findings.
 

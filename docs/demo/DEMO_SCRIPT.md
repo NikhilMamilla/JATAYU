@@ -56,7 +56,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 It can take a minute or more. If it does, go on with the next part and come back.
 
-**When the result is there, say:** "On this side is what we planted, and here is what the agents wrote. The balances didn't add up any more, and it names the place. We tried each trick many times and wrote down what still gets past us. For example, if somebody corrects every balance after the change too, the paper adds up and we miss it. Only a statement straight from the bank can settle that."
+**When the result is there, say:** "On this side is what we planted, and here is what the agents wrote. The balances didn't add up any more. It names the place, and now nobody can approve this loan until a fresh statement comes. We tried each trick many times and wrote down what still gets past us. For example, if somebody corrects every balance after the change too, the paper adds up and we miss it. Only a statement straight from the bank can settle that."
 
 ### 5:30 An honest business (1 minute)
 

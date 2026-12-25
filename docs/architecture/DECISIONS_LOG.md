@@ -739,3 +739,10 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     (e) Every id is fixed by the run and the question, so a replay or a restart after a crash adds nothing. A message that can't be written is an error on the agent's output (`MESSAGE_NOT_WRITTEN`) and never fails the agent.
     (f) Cases without a close cover or a changed row have no such message, as in entry 96 (d).
     No change under `contracts/` or `config/`.
+
+100. **25 December 2026: a changed bank statement stops the loan.** Owner: Nikhil.
+    (a) When a `BALANCE_BREAK` names a row of the applicant's own bank statement, the Challenger's objection is HARD. Nobody can answer it away; the server refuses an approval. The officer can reject, or send the case back for a fresh statement.
+    (b) It stays an ordinary objection when no row is named (a missing opening balance), when the row belongs to another company's statement, or when a row just before it could not be read: the balance then breaks without any change.
+    (c) Two statements of the same account and period: the first one read stays, as in decision 61, but one with a row that does not add up is now read last. So a fresh statement takes its place, whichever was uploaded first.
+    (d) The grade does not change. No new rule and no change under `contracts/` or `config/`. The words on the case page, the memo and the chat say that the statement can't be trusted. The letter to the customer only asks for a new statement.
+    (e) A hidden sentence is still an ordinary objection unless its finding is CRITICAL: the officer sees it, answers it and decides.

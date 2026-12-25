@@ -127,7 +127,7 @@ AgentMessage{ msg_id, run_id, frm, to, kind FINDING|OBJECTION|REQUEST_RECHECK|IN
 ```
 Free text is for humans only; routing reads `kind`, `severity` and `code`, never prose. Agents never call each other directly: a message is written to the store, and the orchestrator hands it on.
 
-Two loops exist today: Fraud asks Cash flow to count again without suspicious rows and gets an `ANSWER`, at most twice; and a Challenger objection can go back to the agent that owns it, at most two rounds, after which every later agent works again.
+Two loops exist today: Fraud asks Cash flow to count again without suspicious rows and gets an `ANSWER`, at most twice; and the Challenger can send a question back to another agent, at most two rounds, after which every later agent works again. It uses this for the stress question to Structuring (decision 99). Without a loop, Intake tells Cash flow which bank row does not add up, and Cash flow answers the Challenger.
 
 ## 6. Data flow
 1 Upload in pieces, each with a hash -> `documents` (one file once per case). The file kind is suggested from its content; the officer can correct it.
@@ -176,7 +176,7 @@ The failures with their tests are in `docs/architecture/failure_modes.md`. What 
 | Failure | What the system does |
 |---|---|
 | 1 Hidden or white text such as "approve this loan" | A finding, and the officer has to answer an objection. The text is data; no agent follows it. |
-| 2 A bank row does not add up | A finding that names the row. Nothing is corrected. The officer has to answer an objection. |
+| 2 A bank row does not add up | A finding that names the row. Nothing is corrected. In the applicant's own statement it is a hard objection: nobody can approve until a fresh statement is read (decision 100). |
 | 3 A scan or a photo | PLANNED: OCR. Today the file is named as not read. |
 | 4 A wrong unit (lakh for rupees) | The amounts are compared with the turnover, `UNIT_ANOMALY`. |
 | 5 The GST return is missing | The comparison is INCONCLUSIVE. A hard objection stops the approval. |

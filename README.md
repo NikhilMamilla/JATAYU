@@ -21,12 +21,13 @@ They work in this order. All of them are plain code with fixed rules; none of th
 | Challenger | Why should we say no? | Objections. Some block the loan, the others need an answer from the officer |
 | Memo | Can the officer read it all on one page? | The credit appraisal memo, with a source for every figure |
 
-Fraud can ask Cash flow to count again without suspicious money. Policy works twice: before the loan is sized, and on the loan itself.
+Fraud can ask Cash flow to count again without suspicious money. Intake tells Cash flow which bank row does not add up. The Challenger asks Structuring if the loan still holds with 10% less free cash. Policy works twice: before the loan is sized, and on the loan itself.
 
 ## Where a person decides
 
 - An officer or an admin approves, rejects or sends back each case, on the case page. An analyst can only look.
 - If a hard rule fails, nobody can approve. The server refuses it too, also when the request is sent by hand.
+- If a row of the applicant's bank statement does not add up, nobody can approve either, until a fresh statement comes in.
 - The officer has to answer the other objections in writing before approving.
 - An approval saves a draft sanction record. No money moves.
 - Every action goes into an audit trail. Each line is tied to the one before it, so a changed line is found.

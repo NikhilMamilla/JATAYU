@@ -110,7 +110,7 @@ export const AGENT_INFO: AgentInfo[] = [
     gives: ["A grade from A to E, with the points behind it"],
     missing: "If too many points have no data, or a cap cannot be checked, it gives no grade.",
     today: "partly",
-    todayText: "The logic is ready. The points and bands are our own and must come from a lender. For an uploaded KYC, the person is not matched yet, so an uploaded case gets no grade.",
+    todayText: "The logic is ready. The points and bands are our own and must come from a lender. Every case is graded from its own papers. The name and PAN are compared between the papers; a person's face or signature is not checked.",
   },
   {
     id: "policy",
