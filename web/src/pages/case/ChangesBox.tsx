@@ -27,7 +27,7 @@ export function ChangesBox({ caseId, runNo, client }: { caseId: string; runNo: n
   if (!changes?.compared) return null;
   const [before, now] = changes.compared;
   return (
-    <section className="box tools-way compare" aria-labelledby="changes-title">
+    <section className="box compare changes-box" aria-labelledby="changes-title">
       <h2 id="changes-title" className="box-title">What changed since run {before}</h2>
       <p className="tools-way-head">{changes.headline}</p>
       <p>{changes.detail}</p>
