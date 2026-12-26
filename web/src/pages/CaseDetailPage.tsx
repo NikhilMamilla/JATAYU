@@ -367,7 +367,7 @@ export function CaseDetailPage() {
               </section>
             ) : canDecide ? (
               <section className="decision-panel decision-panel-none" aria-labelledby="view-title">
-                <h2 id="view-title">Your decision</h2>
+                <h2 id="view-title">The decision</h2>
                 <p className="muted">An officer decides this case.</p>
               </section>
             ) : (
