@@ -51,6 +51,8 @@ async function chooseAndUpload(file: File) {
   await userEvent.click(screen.getByRole("button", { name: "Upload" }));
 }
 
+const pick = (type: string) => userEvent.click(document.getElementById(`slot-${type}`) as HTMLElement); // the list on the left
+
 beforeEach(() => {
   auth.role = "officer";
 });
@@ -83,12 +85,11 @@ describe("UploadPage", () => {
   it("T-UI-53: Upload is disabled until a file is chosen; a PDF ends with the document's pages and id", async () => {
     await renderPage(new StubUploadClient());
     expect((screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement).disabled).toBe(true);
-    await userEvent.selectOptions(screen.getByLabelText("Document"), "UDYAM");
+    await pick("UDYAM");
     await chooseAndUpload(pdfFile());
     const done = await screen.findByRole("status");
     expect(done.textContent).toContain("Uploaded: Udyam certificate, 1 page. STUB-DOC-");
     expect(done.textContent).not.toContain("statement.pdf"); // no file name on screen
-    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     expect(screen.getByLabelText("PDF file")).toBeTruthy();
   });
 
@@ -108,7 +109,7 @@ describe("password prompt", () => {
   it("T-UI-54: shows the attempt count, clears the field after each try and counts wrong passwords", async () => {
     await renderPage(new StubUploadClient());
     await chooseAndUpload(encrypted());
-    expect(await screen.findByText("This PDF is password-protected")).toBeTruthy();
+    expect(await screen.findByText("This PDF has a password")).toBeTruthy();
     expect(screen.getByText(attemptsText(0))).toBeTruthy();
     const field = screen.getByLabelText("Password") as HTMLInputElement;
     expect(field.type).toBe("password");
@@ -117,7 +118,7 @@ describe("password prompt", () => {
     const tried = crypto.randomUUID();
     await userEvent.type(field, tried);
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
-    expect(await screen.findByText("The password was not accepted.")).toBeTruthy();
+    expect(await screen.findByText(/did not open the file/)).toBeTruthy();
     expect(screen.getByText(attemptsText(1))).toBeTruthy();
     expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
     expect(document.body.textContent).not.toContain(tried);
@@ -126,7 +127,7 @@ describe("password prompt", () => {
   it("T-UI-54: the third wrong password ends the prompt with E-UPL-009", async () => {
     await renderPage(new StubUploadClient());
     await chooseAndUpload(encrypted());
-    await screen.findByText("This PDF is password-protected");
+    await screen.findByText("This PDF has a password");
     for (let attempt = 0; attempt < 3; attempt += 1) {
       await userEvent.type(screen.getByLabelText("Password"), crypto.randomUUID());
       await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
@@ -135,6 +136,26 @@ describe("password prompt", () => {
     const alert = await screen.findByText("Too many wrong passwords for this file. Wait and try again later.");
     expect(alert).toBeTruthy();
     expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.getByText("File refused")).toBeTruthy();
+    expect(screen.getByText(/Code E-UPL-009/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Upload it again" }));
+    expect((screen.getByLabelText("Whose account") as HTMLSelectElement).value).toBe("APPLICANT"); // what was typed stays
+    expect((screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement).disabled).toBe(true); // the file must be chosen again
+  });
+
+  it("T-UI-54: the password is hidden until Show is pressed, and hidden again after a try; another file can be chosen", async () => {
+    await renderPage(new StubUploadClient());
+    await chooseAndUpload(encrypted());
+    const field = (await screen.findByLabelText("Password")) as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+    await userEvent.type(field, crypto.randomUUID());
+    await userEvent.click(screen.getByRole("button", { name: "Show the typed text" }));
+    expect(field.type).toBe("text");
+    await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
+    await screen.findByText(attemptsText(1));
+    expect(field.type).toBe("password");
+    await userEvent.click(screen.getByRole("button", { name: "Choose another file" }));
+    expect(screen.getByText("Drop the PDF here, or click to choose")).toBeTruthy();
   });
 
   it("T-UI-54: an accepted password shows the document", async () => {
@@ -144,7 +165,10 @@ describe("password prompt", () => {
     await userEvent.type(await screen.findByLabelText("Password"), right);
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
     expect((await screen.findByRole("status")).textContent).toContain("Uploaded: Bank statement, 1 page");
-    expect(attemptsText(2)).toBe("Wrong passwords so far: 2 of 3. 1 attempt left.");
+    expect(screen.getByText(/still locked, so the agents cannot read it/)).toBeTruthy(); // NEEDS_PASSWORD in a run
+    expect([attemptsText(0), attemptsText(2)]).toEqual(["3 tries left", "1 try left"]);
+    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
+    expect(document.querySelector(".checklist [aria-current]")?.id).toBe("slot-FINANCIAL_STATEMENTS");
   });
 
   it("T-UI-54: a second click while the password is being checked sends nothing more", async () => {

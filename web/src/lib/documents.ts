@@ -17,12 +17,12 @@ export interface DocumentKind {
 }
 
 export const DOCUMENT_KINDS: readonly DocumentKind[] = [
-  { type: "BANK_STATEMENT", name: "Bank statement", required: true, tells: "What money really came in and went out", without: "The case stops at Intake", uploads: "Read: our layout and six styles Indian banks print. Every row must add up" },
+  { type: "BANK_STATEMENT", name: "Bank statement", required: true, tells: "What money really came in and went out", without: "The case stops at the first step", uploads: "Read: our layout and six styles Indian banks print. Every row must add up" },
   { type: "FINANCIAL_STATEMENTS", name: "Financial statements", required: true, tells: "How much cash is free to repay a loan", without: "No loan can be worked out", uploads: "Read, in our own layout" },
   { type: "KYC", name: "KYC record", required: true, tells: "Who the business is", without: "No grade, and four hard rules do not pass", uploads: "Read, in our own layout" },
   { type: "UDYAM", name: "Udyam certificate", required: true, tells: "That it is a registered small business, and its type", without: "Two hard rules do not pass", uploads: "Read, in our own layout" },
   { type: "LOAN_APPLICATION", name: "Loan application", required: true, tells: "How much it asks for, and for how long", without: "No loan and no grade", uploads: "Read, in our own layout" },
-  { type: "BUREAU_REPORT", name: "Credit bureau report", required: false, tells: "How it repaid earlier loans", without: "Fewer points: the clean case drops from grade A to B", uploads: "Read, in our own layout" },
+  { type: "BUREAU_REPORT", name: "Credit bureau report", required: false, tells: "How it repaid earlier loans", without: "Fewer points: a clean case drops from grade A to B", uploads: "Read, in our own layout" },
   { type: "GST_RETURN_3B", name: "GST return (GSTR-3B)", required: true, tells: "The sales it told the tax office", without: "Sales cannot be compared, so the case is blocked", uploads: "Read, in our own layout" },
   { type: "ITR", name: "Income tax return", required: false, tells: "The income it told the tax office", without: "No change today", uploads: "Stored, not read yet" },
   { type: "GST_RETURN_1", name: "GST return (GSTR-1)", required: false, tells: "Its sales, bill by bill", without: "No change today", uploads: "Stored, not read yet" },

@@ -28,14 +28,15 @@ async function open(status: string, documents: object[]) {
 }
 
 const doc = (doc_type: string, file: string | null = "UPLOADED") => ({ doc_id: doc_type, doc_type, file });
-const slot = () => (document.getElementById("slot") as HTMLSelectElement | null)?.value;
+const slot = () => document.querySelector(".checklist [aria-current]")?.id.replace("slot-", "");
 
 describe("what the case already has", () => {
   it("is ticked, counted, and the first missing mandatory document is chosen", async () => {
     await open("NEEDS_DOCS", [doc("KYC"), doc("UDYAM"), doc("BUREAU_REPORT")]);
     expect(screen.getByRole("heading", { name: "Upload documents for Palmora Agro" })).toBeTruthy();
     expect(screen.getAllByText("Uploaded")).toHaveLength(3);
-    expect(screen.getByText("2 of 6")).toBeTruthy();
+    expect(screen.getAllByText("2 of 6")).toHaveLength(2); // in the list and beside Start analysis
+    expect((screen.getByRole("progressbar") as HTMLProgressElement).value).toBe(2);
     expect(screen.getByText("1 of 3")).toBeTruthy();
     expect(slot()).toBe("BANK_STATEMENT");
     expect(screen.getByText(/Without the bank statement the agents stop at the first step/)).toBeTruthy();

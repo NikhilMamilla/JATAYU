@@ -36,6 +36,7 @@ async function renderPage(client: UploadClient) {
   return view;
 }
 
+const pick = (type: string) => userEvent.click(document.getElementById(`slot-${type}`) as HTMLElement); // the list on the left
 const role = () => screen.getByLabelText("Whose account") as HTMLSelectElement;
 const accountType = () => screen.getByLabelText("Account type") as HTMLSelectElement;
 const holder = () => screen.getByLabelText("Account holder") as HTMLInputElement;
@@ -66,15 +67,14 @@ describe("bank slot fields", () => {
   it("T-UI-64: the four fields show for a bank statement and for no other document; changing the document removes them", async () => {
     await renderPage(new StubUploadClient());
     for (const field of [role, accountType, holder, ifsc]) expect(field()).toBeTruthy();
-    const document = screen.getByLabelText("Document");
     for (const other of ["GST_RETURN_1", "GST_RETURN_3B", "ITR", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "BUREAU_REPORT", "LOAN_APPLICATION"]) {
-      await userEvent.selectOptions(document, other);
+      await pick(other);
       expect(screen.queryByLabelText("Whose account")).toBeNull();
       expect(screen.queryByLabelText("Account type")).toBeNull();
       expect(screen.queryByLabelText("Account holder")).toBeNull();
       expect(screen.queryByLabelText("Bank IFSC")).toBeNull();
     }
-    await userEvent.selectOptions(document, "BANK_STATEMENT");
+    await pick("BANK_STATEMENT");
     expect(role()).toBeTruthy();
   });
 
@@ -158,11 +158,10 @@ describe("bank slot fields", () => {
     await userEvent.click(uploadButton());
     await screen.findByRole("status");
     expect((create.mock.calls[0] as unknown[])[4]).toEqual(GOOD);
-    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
-    await userEvent.selectOptions(screen.getByLabelText("Document"), "UDYAM");
+    await pick("UDYAM");
     await chooseFile();
     await userEvent.click(uploadButton());
-    await screen.findByRole("status");
+    await screen.findByText(/already uploaded to this case/); // the test sends the same file twice
     expect(create.mock.calls[1]?.[1]).toBe("UDYAM");
     expect((create.mock.calls[1] as unknown[])[4]).toBeUndefined();
 
@@ -214,7 +213,7 @@ describe("bank slot fields", () => {
     expect(finaliseUpload).not.toHaveBeenCalled();
   });
 
-  it("T-UI-70: after 'Upload another document' the fields are empty; the holder and the IFSC are never in a URL or browser storage", async () => {
+  it("T-UI-70: after an upload the fields are empty; the holder and the IFSC are never in a URL or browser storage", async () => {
     await renderPage(new StubUploadClient());
     await chooseFile();
     await fill({ ...GOOD });
@@ -223,9 +222,8 @@ describe("bank slot fields", () => {
     const where = [window.location.href, JSON.stringify({ ...window.localStorage }), JSON.stringify({ ...window.sessionStorage })].join(" ");
     expect(where).not.toContain(GOOD.holder);
     expect(where).not.toContain(GOOD.bank_ifsc);
-    await userEvent.click(screen.getByRole("button", { name: "Upload another document" }));
     // the next type is chosen for the officer (not the bank statement just uploaded): choose it again to see the fields
-    await userEvent.selectOptions(screen.getByLabelText("Document"), "BANK_STATEMENT");
+    await pick("BANK_STATEMENT");
     expect(role().value).toBe("");
     expect(accountType().value).toBe("");
     expect(holder().value).toBe("");

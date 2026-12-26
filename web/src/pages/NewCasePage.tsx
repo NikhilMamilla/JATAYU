@@ -6,12 +6,13 @@ import { Link, useNavigate } from "react-router-dom";
 
 import type { CaseDetail } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { BackLink } from "../components/BackLink";
+import { CaseSteps } from "../components/CaseSteps";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { isEmail, WRONG_EMAIL } from "../lib/email";
-import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
+import { type DocumentKind, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
+import { Icon } from "../ui";
 
 export const NAME_MAX = 120;
 
@@ -63,71 +64,80 @@ export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canC
 
   return (
     <section aria-labelledby="new-case-title" className="new-case">
-      <BackLink />
-      {canCreate ? (
-        <form className="box new-case-form" onSubmit={(event) => void submit(event)} noValidate>
-          <h1 id="new-case-title" className="box-title">
-            New case
-          </h1>
-          <p className="muted">
-            Only the name is needed. The amount is read from the loan application. Next you add the documents:{" "}
-            {REQUIRED_KINDS.length} are mandatory, {OPTIONAL_KINDS.length} are optional.
-          </p>
-          <div className="field">
-            <label htmlFor="business-name">Business name</label>
-            <input
-              id="business-name"
-              type="text"
-              autoComplete="off"
-              maxLength={NAME_MAX}
-              value={name}
-              disabled={busy}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </div>
-          <div className={`field${wrongEmail ? " field-invalid" : ""}`}>
-            <label htmlFor="business-email">E-mail of the business</label>
-            <input
-              id="business-email"
-              type="email"
-              autoComplete="off"
-              maxLength={254}
-              value={email}
-              disabled={busy}
-              aria-invalid={wrongEmail}
-              aria-describedby="business-email-help"
-              onChange={(e) => {
-                setEmail(e.target.value);
-                setWrongEmail(false);
-              }}
-            />
-            <span id="business-email-help" className="field-help">
-              Not required. We use it only to tell them the decision.
-            </span>
-            {wrongEmail && (
-              <span className="field-error" role="alert">
-                {WRONG_EMAIL}
+      <CaseSteps now={1} />
+      <div className="case-two">
+        {canCreate ? (
+          <form className="box new-case-form" onSubmit={(event) => void submit(event)} noValidate>
+            <h1 id="new-case-title">New case</h1>
+            <p className="muted">Only the name is needed. The amount is read from the loan application.</p>
+            <div className="field">
+              <label htmlFor="business-name">Business name</label>
+              <input
+                id="business-name"
+                type="text"
+                autoComplete="off"
+                maxLength={NAME_MAX}
+                value={name}
+                disabled={busy}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </div>
+            <div className={`field${wrongEmail ? " field-invalid" : ""}`}>
+              <label htmlFor="business-email">E-mail of the business</label>
+              <input
+                id="business-email"
+                type="email"
+                autoComplete="off"
+                maxLength={254}
+                value={email}
+                disabled={busy}
+                aria-invalid={wrongEmail}
+                aria-describedby="business-email-help"
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setWrongEmail(false);
+                }}
+              />
+              <span id="business-email-help" className={wrongEmail ? "field-error" : "field-help"} role={wrongEmail ? "alert" : undefined}>
+                {wrongEmail ? WRONG_EMAIL : "Not required. We use it only to tell them the decision."}
               </span>
-            )}
+            </div>
+            {error && <ErrorNotice error={error} />}
+            <div className="new-case-actions">
+              <button type="submit" className="btn-main" disabled={!valid || busy}>
+                Create and upload documents <Icon name="arrow-right" />
+              </button>
+              <Link to="/cases">Cancel</Link>
+            </div>
+          </form>
+        ) : (
+          <div className="box new-case-form">
+            <h1 id="new-case-title">New case</h1>
+            <p className="muted">Only officers and admins can create cases.</p>
           </div>
-          <div className="actions">
-            <button type="submit" className="btn-main" disabled={!valid || busy}>
-              Create and upload documents
-            </button>
-            <Link className="btn" to="/cases">
-              Cancel
-            </Link>
-          </div>
-          {error && <ErrorNotice error={error} />}
-        </form>
-      ) : (
-        <div className="box new-case-form">
-          <h1 id="new-case-title" className="box-title">
-            New case
-          </h1>
-          <p className="muted">Only officers and admins can create cases.</p>
-        </div>
-      )}
+        )}
+        <section className="box ready" aria-labelledby="ready-title">
+          <h2 id="ready-title">Keep these ready for the next step</h2>
+          <p>{REQUIRED_KINDS.length} needed</p>
+          <ReadyList kinds={REQUIRED_KINDS} />
+          <p>{OPTIONAL_KINDS.length} optional</p>
+          <ReadyList kinds={OPTIONAL_KINDS} />
+        </section>
+      </div>
     </section>
+  );
+}
+
+/** What each document tells, or that it is only stored today. */
+function ReadyList({ kinds }: { kinds: readonly DocumentKind[] }) {
+  return (
+    <ul className="ready-list">
+      {kinds.map((k) => (
+        <li key={k.type}>
+          <strong>{k.name}</strong>
+          <span>{k.uploads.startsWith("Stored") ? k.uploads : k.tells}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

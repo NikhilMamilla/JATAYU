@@ -19,6 +19,7 @@
 .doc-missing { padding-left: 10px; padding-right: 10px; background: var(--stopbg); color: var(--stop); }
 .doc-missing .doc-state { color: var(--stop); }
 .doc-absent .doc-name { color: var(--muted); font-weight: 400; }
+.doc-end { display: inline-flex; align-items: center; gap: 12px; }
 .doc-view { min-height: 26px; padding: 0 10px; font: 500 13px/20px var(--font-sans); gap: 6px; }
 .doc-list .why { margin-top: 12px; }
 
@@ -46,14 +47,9 @@
 .rule-notes strong { font-weight: 600; color: var(--text); }
 .decided-reason { margin: 0 0 var(--space-3); padding: 10px var(--space-3); border-left: 3px solid var(--accent); background: var(--page); font: 400 16px/24px var(--font-serif); overflow-wrap: anywhere; }
 
-/* Case list: the reason under the answer. Upload: the two groups and what is still missing. */
+/* Case list: the reason under the answer.  */
 .case-table th:nth-child(4), .case-table td:nth-child(4) { padding-left: var(--space-5); }
 .case-why { margin: 3px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
-.checklist .checklist-group { justify-content: space-between; padding: 7px var(--space-3); background: var(--sunk); font-size: 13px; line-height: 20px; }
-.checklist .checklist-group span { font: 500 13px/20px var(--font-mono); }
-.upload-side .checklist li:not(.checklist-group) { padding: 7px var(--space-3); }
-.start-analysis .upload-missing { color: var(--warn); }
-.upload-note { max-width: 100ch; margin-top: var(--space-3); font-size: 13px; line-height: 19px; }
 
 /* Audit trail: a long id wraps inside its cell, so nothing runs off the screen. */
 .audit-table { overflow-x: auto; }

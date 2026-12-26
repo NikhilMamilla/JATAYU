@@ -2,18 +2,18 @@
 // password-protected. The file goes to the upload API through the session's ApiClient. The STUB client
 // (web/src/upload/uploadClient.ts) runs only with VITE_UPLOAD_BACKEND=stub, and the screen then says STUB. Officers and admins only (the router's rule); an analyst sees
 // why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { CaseDetail, DocType, FinalisedView, RunStarted } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { Columns } from "../components/Columns";
+import { CaseSteps } from "../components/CaseSteps";
 import { BackLink } from "../components/BackLink";
-import { ErrorNotice, NO_CASE } from "../components/common";
+import { ErrorNotice, NO_CASE, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { DOCUMENT_KINDS, isLoadedData, missingKinds, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
-import { Chip, Message, Loader } from "../ui";
+import { Chip, Icon, Loader, Message } from "../ui";
 import { UPLOAD_FROM } from "./CaseDetailPage";
 import {
   ACCOUNT_TYPE_LABELS,
@@ -40,18 +40,15 @@ export const SLOT_LABELS = Object.fromEntries(DOCUMENT_KINDS.map((k) => [k.type,
 >;
 const SLOTS = DOCUMENT_KINDS.map((k) => k.type);
 
-/** The next document type, after `current` in list order and wrapping round, that has not been uploaded in this visit.
- * If every type is uploaded the current one stays. The officer can still choose any type by hand. */
+/** The next document type, after `current` in list order and wrapping round, that has not been uploaded in this visit:
+ * first one that an approval needs, then an optional one. If every type is uploaded the current one stays. The officer can still choose any type by hand. */
 export function nextSlot(
   current: Exclude<DocType, "UNKNOWN">,
   uploaded: ReadonlySet<DocType>,
 ): Exclude<DocType, "UNKNOWN"> {
   const start = SLOTS.indexOf(current);
-  for (let step = 1; step <= SLOTS.length; step += 1) {
-    const candidate = SLOTS[(start + step) % SLOTS.length] as Exclude<DocType, "UNKNOWN">;
-    if (!uploaded.has(candidate)) return candidate;
-  }
-  return current;
+  const missing = [...SLOTS.slice(start + 1), ...SLOTS.slice(0, start + 1)].filter((type) => !uploaded.has(type));
+  return missing.find((type) => REQUIRED_KINDS.some((k) => k.type === type)) ?? missing[0] ?? current;
 }
 
 export const STUB_NOTE =
@@ -70,13 +67,13 @@ export type UploadState =
   | { kind: "idle" }
   | { kind: "busy"; step: string; progress: UploadProgress | null }
   | { kind: "password"; sessionId: string; wrong: number }
-  | { kind: "done"; view: FinalisedView }
+  | { kind: "opened"; view: FinalisedView } // a locked file, after the right password
   | { kind: "error"; error: ApiError };
 
-/** The attempt line under the password field. The server counts too and decides; this is the screen's own count. */
+/** The tries line under the password field. The server counts too and decides; this is the screen's own count. */
 export function attemptsText(wrong: number): string {
   const left = Math.max(0, MAX_PASSWORD_ATTEMPTS - wrong);
-  return `Wrong passwords so far: ${wrong} of ${MAX_PASSWORD_ATTEMPTS}. ${left} ${left === 1 ? "attempt" : "attempts"} left.`;
+  return `${left} ${left === 1 ? "try" : "tries"} left`;
 }
 
 export function progressText(progress: UploadProgress | null): string {
@@ -136,31 +133,28 @@ export function UploadPage({ uploadClient, runClient }: { uploadClient?: UploadC
       </section>
     );
   }
+  const title = `Upload documents for ${name ?? caseId}`;
+  if (canUpload && here !== null && closed === null) {
+    return (
+      <section aria-labelledby="upload-title">
+        <UploadForm caseId={caseId} client={target} runClient={runClient ?? client} here={here} title={title} status={detail?.status} />
+        <p className={isStub ? "stub" : "muted upload-note"} role="note">{isStub ? STUB_NOTE : API_NOTE}</p>
+      </section>
+    );
+  }
   return (
     <section aria-labelledby="upload-title">
-      <BackLink to={`/cases/${encodeURIComponent(caseId)}`}>{name ?? caseId}</BackLink>
-      <h1 id="upload-title">Upload documents for {name ?? caseId}</h1>
-      {isStub && (
-        <div className="stub" role="note">
-          {STUB_NOTE}
-        </div>
-      )}
-      {!canUpload ? (
-        <p className="muted">{ANALYST_NOTE}</p>
-      ) : here === null ? (
-        <Loader>Loading the documents…</Loader>
-      ) : closed !== null ? (
-        <Message tone="note">{closed}</Message>
-      ) : (
-        <UploadForm caseId={caseId} client={target} runClient={runClient ?? client} here={here} />
-      )}
-      {!isStub && canUpload && closed === null && (
-        <div className="muted upload-note" role="note">
-          {API_NOTE}
-        </div>
-      )}
+      <CaseSteps now={stepOf(detail?.status)} to={`/cases/${encodeURIComponent(caseId)}`} back="Back to case" />
+      <h1 id="upload-title" className="upload-title">{title}</h1>
+      {!canUpload ? <p className="muted">{ANALYST_NOTE}</p> : here === null ? <Loader>Loading the documents…</Loader> : <Message tone="note">{closed}</Message>}
     </section>
   );
+}
+
+/** Which of the four steps a case that takes no documents is in. */
+function stepOf(status: CaseDetail["status"] | undefined): 2 | 3 | 4 {
+  if (status === undefined || UPLOAD_FROM.has(status)) return 2;
+  return status === "QUEUED" || status === "RUNNING" ? 3 : 4;
 }
 
 /** Why nothing can be added now, or null when it can. The server starts a run from the same states. */
@@ -177,179 +171,264 @@ const LOADED_TEXT =
 
 const NOTHING: ReadonlySet<DocType> = new Set();
 
+const sizeText = (bytes: number) => (bytes < 1_000_000 ? `${Math.max(1, Math.round(bytes / 1000))} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
+
 export function UploadForm({
   caseId,
   client,
   runClient,
   here = NOTHING,
+  title,
+  status,
 }: {
   caseId: string;
   client: UploadClient;
   runClient?: RunClient;
   /** The kinds of document the case already has. */
   here?: ReadonlySet<DocType>;
+  title: string;
+  status?: CaseDetail["status"];
 }) {
   const [slot, setSlot] = useState<Exclude<DocType, "UNKNOWN">>(() => SLOTS.find((s) => !here.has(s)) ?? "BANK_STATEMENT");
   const [file, setFile] = useState<File | null>(null);
   const [bank, setBank] = useState<BankSlotValues>(EMPTY_BANK_SLOT); // held in this form only: never in a URL, storage or log
   const [state, setState] = useState<UploadState>({ kind: "idle" });
+  const [last, setLast] = useState<FinalisedView | null>(null); // what was uploaded a moment ago
   // what the case has: read from the server when the page opened, plus what this visit uploaded
   const [uploaded, setUploaded] = useState<ReadonlySet<DocType>>(here);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (last) heading.current?.focus(); // the Upload button is off now, so the next document gets the focus
+  }, [last]);
   const busy = state.kind === "busy";
   const isBank = slot === "BANK_STATEMENT";
   const slotMissing = isBank && !slotIsComplete(bank);
   const slotRefused = state.kind === "error" && state.error.code === "E-API-002" && isBank;
+  const kind = DOCUMENT_KINDS.find((k) => k.type === slot)!;
 
+  /** The document is in the case: the form is empty again and the next missing document is open. */
   function finish(view: FinalisedView) {
-    setUploaded((before) => new Set(before).add(view.document.doc_type));
-    setState({ kind: "done", view });
+    const all = new Set(uploaded).add(view.document.doc_type);
+    setUploaded(all);
+    setSlot(nextSlot(slot, all));
+    setFile(null);
+    setBank(EMPTY_BANK_SLOT);
+    setLast(view);
   }
 
   async function start() {
     if (!file) return;
+    setLast(null);
     setState({ kind: "busy", step: "Checking the file…", progress: null });
     try {
       const outcome = await runUpload(client, { caseId, slot, file, bankSlot: isBank ? toBankSlot(bank) : undefined }, (progress) =>
         setState({ kind: "busy", step: "Sending…", progress }),
       );
-      if (outcome.kind === "done") finish(outcome.view);
-      else setState({ kind: "password", sessionId: outcome.sessionId, wrong: 0 });
+      if (outcome.kind === "done") {
+        finish(outcome.view);
+        setState({ kind: "idle" });
+      } else setState({ kind: "password", sessionId: outcome.sessionId, wrong: 0 });
     } catch (err: unknown) {
       setState({ kind: "error", error: toApiError(err) });
     }
   }
 
-  function reset() {
-    setFile(null);
-    setBank(EMPTY_BANK_SLOT);
-    setSlot((current) => nextSlot(current, uploaded)); // the officer does not pick the next type each time
+  function choose(next: File | null | undefined) {
+    if (!next) return;
+    setFile(next);
+    setLast(null);
+    if (state.kind === "error") setState({ kind: "idle" });
+  }
+
+  function pick(next: typeof slot) {
+    setSlot(next);
+    setFile(null); // a file belongs to the document it was chosen for
+    setLast(null);
     setState({ kind: "idle" });
   }
 
-  const why = slotMissing ? "Fill in the account details first." : file === null ? "Choose a PDF file first." : null;
-  let content;
-  // One Start analysis button on the page, always where the officer is looking: in the Uploaded box beside Upload another
-  // document right after an upload, and at the top of the form column once the form is open again.
-  const analysis = (extra?: ReactNode) =>
-    uploaded.size > 0 && runClient ? <StartAnalysis caseId={caseId} client={runClient} extra={extra} missing={missingKinds(uploaded).map((k) => k.name)} /> : null;
-  if (state.kind === "done") content = <UploadDone view={state.view} onAnother={reset} analysis={analysis} />;
-  else if (state.kind === "password") {
-    content = (
-      <PasswordPrompt
-        client={client}
-        sessionId={state.sessionId}
-        wrong={state.wrong}
-        onWrong={(wrong) => setState({ kind: "password", sessionId: state.sessionId, wrong })}
-        onDone={finish}
-        onError={(error) => setState({ kind: "error", error })}
-      />
-    );
-  } else {
-    content = (
-      <form
-        className="box upload-form"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void start();
-        }}
-      >
-        <div className="upload-head">
-          <h2 className="box-title">{SLOT_LABELS[slot]}</h2>
-          <div className="field">
-            <label htmlFor="slot">Document</label>
-            <select id="slot" value={slot} disabled={busy} onChange={(e) => setSlot(e.target.value as typeof slot)}>
-              {SLOTS.map((value) => (
-                <option key={value} value={value}>
-                  {SLOT_LABELS[value]}
-                </option>
-              ))}
-            </select>
-          </div>
+  const refused = state.kind === "error" && state.error.code === "E-UPL-009" ? state.error : null;
+  if (state.kind === "password" || state.kind === "opened" || refused) {
+    return (
+      <>
+        <div className="lock-head">
+          <BackLink />
+          <h1 id="upload-title">Upload documents</h1>
+          <span className="case-id">{caseId}</span>
+          {status && <StatusChip status={status} />}
         </div>
-        {isBank && (
-          <BankSlotFields
-            values={bank}
-            onChange={(values) => {
-              setBank(values);
-              if (state.kind === "error") setState({ kind: "idle" });
-            }}
-            disabled={busy}
-            refused={slotRefused}
-          />
-        )}
-        <div className="field">
-          <label htmlFor="file">PDF file</label>
-          <input
-            id="file"
-            type="file"
-            accept=".pdf,application/pdf"
-            disabled={busy}
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              if (state.kind === "error") setState({ kind: "idle" });
-            }}
-          />
+        <div className="lock">
+          {state.kind === "password" ? (
+            <PasswordPrompt
+              client={client}
+              sessionId={state.sessionId}
+              name={SLOT_LABELS[slot]}
+              wrong={state.wrong}
+              onWrong={(wrong) => setState({ kind: "password", sessionId: state.sessionId, wrong })}
+              onDone={(view) => {
+                finish(view);
+                setState({ kind: "opened", view });
+              }}
+              onError={(error) => setState({ kind: "error", error })}
+              onOther={() => {
+                setFile(null);
+                setState({ kind: "idle" });
+              }}
+            />
+          ) : (
+            <section className="lock-card" aria-labelledby="lock-title">
+              <h2 id="lock-title">{state.kind === "opened" ? "File opened" : "File refused"}</h2>
+              <div className="lock-body">
+                {state.kind === "opened" ? (
+                  <>
+                    <Chip tone="pass" icon="check">Opened</Chip>
+                    <p role="status">{doneText(state.view)}</p>
+                    <p>The file is stored as it came, still locked, so the agents cannot read it. Ask the borrower for a copy without a password too.</p>
+                  </>
+                ) : (
+                  <>
+                    <Chip tone="stop" icon="x">Not opened</Chip>
+                    {refused && <ErrorNotice error={refused} />}
+                    <p>Ask the borrower for the right password, then upload the file again.</p>
+                  </>
+                )}
+                <div className="lock-actions">
+                  <button
+                    type="button"
+                    className="btn-main"
+                    autoFocus
+                    onClick={() => {
+                      setFile(null);
+                      setLast(null);
+                      setState({ kind: "idle" });
+                    }}
+                  >
+                    {state.kind === "opened" ? "Upload another document" : "Upload it again"}
+                  </button>
+                </div>
+              </div>
+            </section>
+          )}
+          <section className="lock-card" aria-labelledby="lock-what">
+            <h2 id="lock-what">What happens to the password</h2>
+            <ol className="lock-body lock-steps">
+              <li>It is used once, to open this file.</li>
+              <li>It is not saved, and not written in any log.</li>
+              <li>After {MAX_PASSWORD_ATTEMPTS} wrong tries the file is refused.</li>
+            </ol>
+          </section>
         </div>
-        <div className="upload-actions">
-          <button
-            type="submit"
-            className={uploaded.size > 0 ? undefined : "btn-main"}
-            disabled={busy || file === null || slotMissing}
-          >
-            Upload
-          </button>
-          {why && !busy && <span className="field-help">{why}</span>}
-        </div>
-        {state.kind === "busy" && (
-          <p aria-live="polite">
-            {state.step} {progressText(state.progress)}
-          </p>
-        )}
-        {state.kind === "error" && !slotRefused && (
-          <>
-            <ErrorNotice error={state.error} />
-            <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
-          </>
-        )}
-      </form>
+      </>
     );
   }
 
+  const why = slotMissing ? "Fill in the account details first." : file === null ? "Choose a PDF file first." : null;
   return (
-    <Columns className="upload-layout">
-      <div className="upload-side">
-        <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} />
+    <>
+      <CaseSteps now={2} to={`/cases/${encodeURIComponent(caseId)}`} back="Back to case" />
+      <StartAnalysis caseId={caseId} client={runClient} title={title} uploaded={uploaded} />
+      <div className="case-two upload-two">
+        <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} onPick={pick} disabled={busy} />
+        <form
+          className="box upload-form"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void start();
+          }}
+        >
+          {last && (
+            <p className="ok upload-ok" role="status">
+              <Icon name="check" /> {doneText(last)} {uploaded.has(slot) ? "Every document is here." : "The next one is open."}
+            </p>
+          )}
+          <h2 ref={heading} tabIndex={-1}>{kind.name}</h2>
+          <dl className="upload-facts">
+            <div><dt>What it tells</dt><dd>{kind.tells}</dd></div>
+            <div><dt>Without it</dt><dd>{kind.without}</dd></div>
+            <div><dt>How it is read today</dt><dd>{kind.uploads}</dd></div>
+          </dl>
+          {isBank && (
+            <BankSlotFields
+              values={bank}
+              onChange={(values) => {
+                setBank(values);
+                if (state.kind === "error") setState({ kind: "idle" });
+              }}
+              disabled={busy}
+              refused={slotRefused}
+            />
+          )}
+          <DropBox file={file} disabled={busy} onFile={choose} />
+          {state.kind === "error" && !slotRefused && (
+            <div className="upload-error">
+              <ErrorNotice error={state.error} />
+              <p className="muted">Press Upload to try again: a new upload starts from the beginning.</p>
+            </div>
+          )}
+          <div className="upload-actions">
+            <button type="submit" className="btn-main" disabled={busy || file === null || slotMissing}>
+              Upload
+            </button>
+            <span className="muted" aria-live="polite">
+              {state.kind === "busy" ? `${state.step} ${progressText(state.progress)}` : why}
+            </span>
+          </div>
+        </form>
       </div>
-      <div className="upload-main">
-        {state.kind !== "done" && analysis()}
-        {content}
-      </div>
-    </Columns>
+    </>
   );
 }
 
-/** Start analysis: shown once the case has a document. It queues the run (the server refuses a state
- * that cannot start, E-API-008) and goes to the case page. It only starts the reading: a person makes every decision. */
-export function StartAnalysis({
-  caseId,
-  client,
-  extra,
-  missing = [],
-}: {
-  caseId: string;
-  client: RunClient;
-  extra?: ReactNode;
-  /** Mandatory documents the case does not have. The run may still start; the case then cannot be approved. */
-  missing?: string[];
-}) {
+/** One PDF, dropped or chosen. The name of the file is the borrower's, so the screen shows only its size. */
+function DropBox({ file, disabled, onFile }: { file: File | null; disabled: boolean; onFile: (file: File | null | undefined) => void }) {
+  const [over, setOver] = useState(false);
+  const drag = (on: boolean) => (event: DragEvent) => {
+    event.preventDefault(); // else the browser opens the PDF instead of this page
+    setOver(on && !disabled);
+  };
+  return (
+    <label
+      className={`drop${file ? " drop-has" : ""}${over ? " drop-over" : ""}`}
+      onDragOver={drag(true)}
+      onDragLeave={drag(false)}
+      onDrop={(event) => {
+        drag(false)(event);
+        if (!disabled) onFile(event.dataTransfer.files[0]);
+      }}
+    >
+      <input
+        id="file"
+        className="sr-only"
+        type="file"
+        aria-label="PDF file"
+        aria-describedby="file-help"
+        accept=".pdf,application/pdf"
+        disabled={disabled}
+        onChange={(e) => onFile(e.target.files?.[0])}
+        key={file ? "chosen" : "empty"}
+      />
+      <Icon name={file ? "file-text" : "upload"} size={28} />
+      <strong>{file ? `A PDF is chosen (${sizeText(file.size)})` : "Drop the PDF here, or click to choose"}</strong>
+      <span id="file-help">{file ? "Click to choose another file" : "One PDF for one document"}</span>
+    </label>
+  );
+}
+
+/** The head of the page: what is still missing, how many of the needed documents are here, and Start analysis. It queues
+ * the run (the server refuses a state that cannot start, E-API-008) and goes to the case page. The run may start with
+ * documents missing; the case then cannot be approved. It only starts the reading: a person makes every decision. */
+export function StartAnalysis({ caseId, client, title, uploaded }: { caseId: string; client?: RunClient; title: string; uploaded: ReadonlySet<DocType> }) {
   const navigate = useNavigate();
   const { key, reset } = useIdempotencyKey();
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const missing = missingKinds(uploaded).map((k) => k.name);
+  const here = REQUIRED_KINDS.length - missing.length;
+  const bank = uploaded.has("BANK_STATEMENT");
 
   async function start() {
-    if (inFlight.current) return;
+    if (!client || inFlight.current) return;
     inFlight.current = true;
     setBusy(true);
     setError(null);
@@ -367,75 +446,77 @@ export function StartAnalysis({
     }
   }
 
-  const stops = missing.includes("Bank statement");
   return (
     <div className="start-analysis">
-      <div className="actions">
-        <button type="button" className={stops ? undefined : "btn-main"} disabled={busy} onClick={() => void start()}>
+      <div>
+        <h1 id="upload-title" className="upload-title">{title}</h1>
+        <p className="muted">
+          {missing.length === 0
+            ? "All needed documents are here. You can start the analysis. A person makes every decision."
+            : here === 0
+              ? `Add the ${REQUIRED_KINDS.length} needed documents. Start with the bank statement.`
+              : `Still missing: ${missing.join(", ")}. ${
+                  bank
+                    ? `You can start now, but without ${missing.length === 1 ? "it" : "them"} the case cannot be approved.`
+                    : "Without the bank statement the agents stop at the first step, so add it first."
+                }`}
+        </p>
+      </div>
+      <div className="start-go">
+        <progress max={REQUIRED_KINDS.length} value={here} aria-label="Needed documents that are here" />
+        <strong>{here} of {REQUIRED_KINDS.length}</strong>
+        <button type="button" className={bank ? "btn-main" : undefined} disabled={busy || !client || uploaded.size === 0} onClick={() => void start()}>
           Start analysis
         </button>
-        {extra}
       </div>
-      {missing.length > 0 && (
-        <p className="upload-missing">
-          Still missing: {missing.join(", ")}.{" "}
-          {stops
-            ? "Without the bank statement the agents stop at the first step, so add it first."
-            : `You can start now, but without ${missing.length === 1 ? "it" : "them"} the case cannot be approved.`}
-        </p>
-      )}
-      <p className="muted">The agents then read all the documents of this case. A person makes every decision.</p>
       {error && <ErrorNotice error={error} />}
     </div>
   );
 }
 
-/** The document checklist (guide page 18). It shows which kinds of document the case has, and whether a bank statement still needs its account details. It never says a document was read or verified. */
+/** The documents of the case (guide page 18), and the way to choose one. It shows which kinds the case has, and whether a
+ * bank statement still needs its account details. It never says a document was read or verified. */
 export function Checklist({
   uploaded,
   current,
   bankNeedsDetails,
+  onPick,
+  disabled,
 }: {
   uploaded: ReadonlySet<DocType>;
   current: Exclude<DocType, "UNKNOWN">;
   bankNeedsDetails: boolean;
+  onPick: (slot: Exclude<DocType, "UNKNOWN">) => void;
+  disabled: boolean;
 }) {
-  const row = (value: (typeof SLOTS)[number]) => {
-    const done = uploaded.has(value);
-    const needs = !done && value === "BANK_STATEMENT" && bankNeedsDetails;
-    return (
-      <li key={value} className={value === current ? "checklist-current" : undefined}>
-        <span className="checklist-name">{SLOT_LABELS[value]}</span>
-        <span className="checklist-status">
-          {done ? (
-            <Chip tone="pass" icon="check">
-              Uploaded
-            </Chip>
-          ) : needs ? (
-            <Chip tone="warn" icon="triangle-alert">
-              Needs account details
-            </Chip>
-          ) : (
-            <Chip icon="circle">Not uploaded</Chip>
-          )}
-        </span>
-      </li>
-    );
-  };
-  const count = (kinds: readonly { type: DocType }[]) => kinds.filter((k) => uploaded.has(k.type)).length;
-  return (
+  const group = (name: string, kinds: typeof REQUIRED_KINDS) => (
     <>
-      <ul className="checklist" aria-label="Documents for this case">
-        <li role="presentation" className="checklist-group">
-          <strong>Mandatory</strong> <span>{count(REQUIRED_KINDS)} of {REQUIRED_KINDS.length}</span>
+      <li role="presentation" className="checklist-group">
+        <strong>{name}</strong> <span>{kinds.filter((k) => uploaded.has(k.type)).length} of {kinds.length}</span>
+      </li>
+      {kinds.map((k) => (
+        <li key={k.type}>
+          <button type="button" id={`slot-${k.type}`} aria-current={k.type === current || undefined} disabled={disabled} onClick={() => onPick(k.type)}>
+            <span className="checklist-name">{k.name}</span>
+            <span className="checklist-status">
+              {uploaded.has(k.type) ? (
+                <Chip tone="pass" icon="check">Uploaded</Chip>
+              ) : k.type === "BANK_STATEMENT" && k.type === current && bankNeedsDetails ? (
+                <Chip tone="warn">Add details</Chip>
+              ) : (
+                <Chip>Not uploaded</Chip>
+              )}
+            </span>
+          </button>
         </li>
-        {REQUIRED_KINDS.map((k) => row(k.type))}
-        <li role="presentation" className="checklist-group">
-          <strong>Optional</strong> <span>{count(OPTIONAL_KINDS)} of {OPTIONAL_KINDS.length}</span>
-        </li>
-        {OPTIONAL_KINDS.map((k) => row(k.type))}
-      </ul>
+      ))}
     </>
+  );
+  return (
+    <ul className="checklist" aria-label="Documents for this case">
+      {group("Needed", REQUIRED_KINDS)}
+      {group("Optional", OPTIONAL_KINDS)}
+    </ul>
   );
 }
 
@@ -459,7 +540,7 @@ export function BankSlotFields({
   const hint = (key: keyof BankSlotValues) => (invalid(key) ? problems[key] : null);
   return (
     <fieldset className="bank-fields" disabled={disabled}>
-      <legend>Account details</legend>
+      <legend className="sr-only">Account details</legend>
       <div className="field">
         <label htmlFor="bank-role">Whose account</label>
         <select id="bank-role" value={values.role} onChange={(e) => set("role", e.target.value)}>
@@ -497,9 +578,6 @@ export function BankSlotFields({
           aria-describedby="bank-holder-hint"
           onChange={(e) => set("holder", e.target.value)}
         />
-        <span id="bank-holder-hint" className="error">
-          {hint("holder")}
-        </span>
       </div>
       <div className={invalid("bank_ifsc") ? "field field-invalid" : "field"}>
         <label htmlFor="bank-ifsc">Bank IFSC</label>
@@ -512,10 +590,9 @@ export function BankSlotFields({
           aria-describedby="bank-ifsc-hint"
           onChange={(e) => set("bank_ifsc", e.target.value.toUpperCase())}
         />
-        <span id="bank-ifsc-hint" className="error">
-          {hint("bank_ifsc")}
-        </span>
       </div>
+      <p id="bank-holder-hint" className="error">{hint("holder")}</p>
+      <p id="bank-ifsc-hint" className="error">{hint("bank_ifsc")}</p>
       {refused && (
         <p className="error bank-refused" role="alert">
           The account details were not accepted. Check each field and press Upload again.
@@ -528,31 +605,40 @@ export function BankSlotFields({
 export function PasswordPrompt({
   client,
   sessionId,
+  name = "Document",
   wrong,
   onWrong,
   onDone,
   onError,
+  onOther,
 }: {
   client: UploadClient;
   sessionId: string;
+  /** Which document it is. The name of the file is never shown. */
+  name?: string;
   wrong: number;
   onWrong: (wrong: number) => void;
   onDone: (view: FinalisedView) => void;
   onError: (error: ApiError) => void;
+  onOther?: () => void;
 }) {
   const [value, setValue] = useState("");
+  const [shown, setShown] = useState(false);
   const [sending, setSending] = useState(false);
+  const field = useRef<HTMLInputElement>(null);
+  useEffect(() => field.current?.focus(), [wrong]);
 
   async function submit() {
     const password = value;
     setValue(""); // the field is cleared at once; the value lives only in this call
+    setShown(false);
     setSending(true);
     try {
       onDone(await client.submitPassword(sessionId, password));
     } catch (err: unknown) {
       const error = toApiError(err);
       if (error.code === "E-UPL-003") onWrong(wrong + 1);
-      else onError(error); // E-UPL-009 (attempts used up) and anything else end the prompt
+      else onError(error); // E-UPL-009 (tries used up) and anything else end the prompt
     } finally {
       setSending(false);
     }
@@ -560,62 +646,57 @@ export function PasswordPrompt({
 
   return (
     <form
-      className="box upload-form"
+      className="lock-card"
+      aria-labelledby="lock-title"
       onSubmit={(event) => {
         event.preventDefault();
         if (value !== "" && !sending) void submit();
       }}
     >
-      <h2 className="box-title">This PDF is password-protected</h2>
-      <p>Enter the password the borrower gave for this file. It is used once to open the file and is not stored.</p>
-      {wrong > 0 && (
-        <p className="error" role="alert">
-          The password was not accepted.
+      <h2 id="lock-title">This PDF has a password</h2>
+      <div className="lock-body">
+        <p className="lock-file"><Chip icon="lock">PDF, locked</Chip> <strong>{name}</strong></p>
+        <p>Enter the password the borrower gave for this file.</p>
+        <div className="lock-row">
+          <input
+            ref={field}
+            type={shown ? "text" : "password"}
+            aria-label="Password"
+            aria-describedby="lock-tries"
+            placeholder="Password"
+            autoComplete="off"
+            spellCheck={false}
+            value={value}
+            disabled={sending}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          <button type="button" aria-label={shown ? "Hide the typed text" : "Show the typed text"} onClick={() => setShown(!shown)}>{shown ? "Hide" : "Show"}</button>
+        </div>
+        <p className="lock-bad" role="alert">
+          {wrong > 0 && <span>That password did not open the file. Check it with the borrower.</span>}
         </p>
-      )}
-      <div className="field">
-        <label htmlFor="pdf-password">Password</label>
-        <input
-          id="pdf-password"
-          type="password"
-          autoComplete="off"
-          value={value}
-          disabled={sending}
-          onChange={(e) => setValue(e.target.value)}
-        />
+        <p className="lock-tries" id="lock-tries">
+          {Array.from({ length: MAX_PASSWORD_ATTEMPTS }, (_, i) => <i key={i} className={i < wrong ? "used" : undefined} />)}
+          <span>{attemptsText(wrong)}</span>
+        </p>
+        <div className="lock-actions">
+          <button type="submit" className="btn-main" disabled={sending || value === ""}>
+            {sending ? "Opening…" : "Open the file"}
+          </button>
+          {onOther && <button type="button" disabled={sending} onClick={onOther}>Choose another file</button>}
+        </div>
       </div>
-      <p className="muted">{attemptsText(wrong)}</p>
-      <button type="submit" className="btn-main" disabled={sending || value === ""}>
-        Open the file
-      </button>
     </form>
   );
 }
 
-export function UploadDone({
-  view,
-  onAnother,
-  analysis,
-}: {
-  view: FinalisedView;
-  onAnother: () => void;
-  analysis: (extra?: ReactNode) => ReactNode;
-}) {
-  const { document } = view;
-  const slot = document.doc_type === "UNKNOWN" ? "Document" : SLOT_LABELS[document.doc_type];
-  const another = (
-    <button type="button" onClick={onAnother}>
-      Upload another document
-    </button>
-  );
-  const withAnalysis = analysis(another);
+/** "Uploaded: KYC record, 2 pages. DOC-1", and whether the case had this file already. */
+function doneText({ document, duplicate }: FinalisedView): ReactNode {
+  const name = document.doc_type === "UNKNOWN" ? "Document" : SLOT_LABELS[document.doc_type];
   return (
-    <div className="ok" role="status">
-      <p>
-        Uploaded: {slot}, {document.page_count} {document.page_count === 1 ? "page" : "pages"}. <code>{document.doc_id}</code>
-      </p>
-      {view.duplicate && <p>This file was already uploaded to this case; the existing document is kept.</p>}
-      {withAnalysis ?? another}
-    </div>
+    <>
+      Uploaded: {name}, {document.page_count} {document.page_count === 1 ? "page" : "pages"}. <code>{document.doc_id}</code>
+      {duplicate && " This file was already uploaded to this case; the existing document is kept."}
+    </>
   );
 }
