@@ -114,17 +114,22 @@ const PAPER_IN_A_SENTENCE: Partial<Record<Reuse["doc_type"], string>> = {
   KYC: "KYC record", UDYAM: "Udyam certificate", BUREAU_REPORT: "credit report", LOAN_APPLICATION: "loan application",
 };
 
+const listed = (words: string[]) => `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
 export function ReuseNote({ reuse }: { reuse: Reuse[] }) {
   const navigate = useNavigate();
   const name = (r: Reuse) => <button type="button" className="linklike" onClick={() => navigate(`/cases/${encodeURIComponent(r.other_case_id)}`)}>{r.other_name}</button>;
   const warn = reuse.filter((r) => !r.same_business);
+  /** The papers that are the same file in this one other case. Two or more are said in one line. */
+  const files = (r: Reuse) => (r.how === "SAME_FILE" ? warn.filter((x) => x.how === "SAME_FILE" && x.other_case_id === r.other_case_id) : [r]);
+  const lines = warn.filter((r) => files(r)[0] === r);
   const again = reuse.filter((r) => r.same_business);
   return (
     <>
       {warn.length > 0 && (
         <section className="box" role="alert" aria-labelledby="reuse-title">
           <h2 id="reuse-title" className="box-title">Seen in another case</h2>
-          <ul className="tools-links">{warn.map((r) => <li key={`${r.other_case_id}-${r.doc_type}-${r.how}`}>{reuseWords(r)[0]}{name(r)}{reuseWords(r)[1]}</li>)}</ul>
+          <ul className="tools-links">{lines.map((r) => <li key={`${r.other_case_id}-${r.doc_type}-${r.how}`}>{files(r).length > 1 ? <>{files(r).length} papers are the very same files as in {name(r)}: {listed(files(r).map((x) => `the ${PAPER_IN_A_SENTENCE[x.doc_type] ?? "paper"}`))}.</> : <>{reuseWords(r)[0]}{name(r)}{reuseWords(r)[1]}</>}</li>)}</ul>
           <p className="muted">Ask the owner why. This is a warning: it changes no grade and blocks nothing.</p>
         </section>
       )}
