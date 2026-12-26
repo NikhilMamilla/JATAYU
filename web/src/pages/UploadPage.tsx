@@ -197,7 +197,7 @@ export function UploadForm({
   // what the case has: read from the server when the page opened, plus what this visit uploaded
   const [uploaded, setUploaded] = useState<ReadonlySet<DocType>>(here);
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (last) heading.current?.focus(); // the Upload button is off now, so the next document gets the focus
   }, [last]);
   const busy = state.kind === "busy";
