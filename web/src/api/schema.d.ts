@@ -664,6 +664,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Limits
+         * @description Which cases would newly fail if one limit were stricter. Nothing is saved.
+         */
+        get: operations["get_limits_api_v1_settings_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mail Status */
+        get: operations["get_mail_status_api_v1_settings_mail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads": {
         parameters: {
             query?: never;
@@ -1775,6 +1812,43 @@ export interface components {
             /** Planted */
             planted: string;
         };
+        /** LimitCaseView */
+        LimitCaseView: {
+            /** Case Id */
+            case_id: string;
+            /** Name */
+            name: string;
+        };
+        /** LimitRuleView */
+        LimitRuleView: {
+            /**
+             * Cases
+             * @description Cases that have a figure for this rule
+             */
+            cases: number;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Tries
+             * @description The limit in use first, then stricter ones
+             */
+            tries: components["schemas"]["LimitTryView"][];
+        };
+        /** LimitTryView */
+        LimitTryView: {
+            /**
+             * Newly Failing
+             * @description Cases that pass the limit in use and would fail this one
+             */
+            newly_failing: components["schemas"]["LimitCaseView"][];
+            /** Threshold Text */
+            threshold_text: string;
+        };
+        /** LimitsView */
+        LimitsView: {
+            /** Rules */
+            rules: components["schemas"]["LimitRuleView"][];
+        };
         /** LinkView */
         LinkView: {
             /**
@@ -1828,6 +1902,14 @@ export interface components {
             password: string;
             /** Username */
             username: string;
+        };
+        /** MailStatusView */
+        MailStatusView: {
+            /**
+             * Set Up
+             * @description A mail server is set up. No address and no reason is sent.
+             */
+            set_up: boolean;
         };
         /** MeasuredView */
         MeasuredView: {
@@ -5322,6 +5404,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SanctionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_settings_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_mail_status_api_v1_settings_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatusView"];
                 };
             };
             /** @description Unauthorized */

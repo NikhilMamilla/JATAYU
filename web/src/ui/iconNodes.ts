@@ -42,6 +42,11 @@ export const ICON_NODES = {
   "arrow-right": [["path", {"d": "M5 12h14"}], ["path", {"d": "m12 5 7 7-7 7"}]],
   "chevron-left": [["path", {"d": "m15 18-6-6 6-6"}]],
   "mail": [["path", {"d": "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"}], ["rect", {"x": "2", "y": "4", "width": "20", "height": "16", "rx": "2"}]],
+  "bars": [["path", {"d": "M4 20V10M10 20V4M16 20v-7M22 20H2"}]],
+  "robot": [["rect", {"x": "4", "y": "8", "width": "16", "height": "11"}], ["path", {"d": "M12 4v4M9 13h.1M15 13h.1"}]],
+  "bubble": [["path", {"d": "M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"}]],
+  "page": [["path", {"d": "M7 3h10v18H7zM10 8h4M10 12h4"}]],
+  "pulse": [["path", {"d": "M3 12h4l2-6 4 12 2-6h6"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 
 export type IconName = keyof typeof ICON_NODES;

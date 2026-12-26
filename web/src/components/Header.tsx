@@ -7,7 +7,7 @@ import type { UserView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { Icon, Logo, ThemeSwitch } from "../ui";
 
-const ROLES: Record<UserView["role"], string> = { admin: "Admin", officer: "Officer", analyst: "Analyst" };
+export const ROLES: Record<UserView["role"], string> = { admin: "Admin", officer: "Officer", analyst: "Analyst" };
 
 function MainNav({ role }: { role: UserView["role"] }) {
   const { pathname } = useLocation();
@@ -62,6 +62,7 @@ function Account({ user, onSignOut }: { user: UserView; onSignOut: () => void })
       {open && (
         <div className="account-menu">
           <p><strong>{user.username}</strong><span>{ROLES[user.role]}</span></p>
+          <Link to="/settings" onClick={() => setOpen(false)}><Icon name="sliders" /> Settings</Link>
           <button type="button" onClick={onSignOut}><Icon name="log-out" /> Sign out</button>
         </div>
       )}

@@ -47,6 +47,8 @@ const START: Record<PageKey, string[]> = {
   compare: ["What is this page?", "Which case is the riskiest?", "What does the grade mean?", "What does cover mean?"],
   log: ["What is this page?", "What does an agent do?", "Tell me about this case", "What should I do next?"],
 };
+/** On a page the guide does not know (Settings): questions about the rules, not about the page. */
+const ELSEWHERE = ["What is the minimum credit score?", "What is the maximum loan amount?", "Who can read the audit trail?", "What does cover mean?"];
 
 /** The page that is open, from the address. */
 export function pageHere(path: string): PageKey | undefined {
@@ -174,7 +176,7 @@ export function Helper({ client, admin }: { client: Pick<ApiClient, "askHelper" 
           <div className="helper-start">
             <h3>Ask me about your work</h3>
             <p>How this app works, what a word means, or how to say something to a customer.</p>
-            {START[page ?? "desk"].map((q) => <button key={q} type="button" onClick={() => void ask(q)}>{q} <Icon name="arrow-right" size={18} /></button>)}
+            {(page ? START[page] : ELSEWHERE).map((q) => <button key={q} type="button" onClick={() => void ask(q)}>{q} <Icon name="arrow-right" size={18} /></button>)}
           </div>
         )}
         {turns.map((t) => (

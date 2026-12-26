@@ -22,8 +22,8 @@ html { scrollbar-gutter: stable; }
 .account-menu p { margin: 0; padding: 8px 12px 10px; overflow-wrap: anywhere; }
 .account-menu strong { display: block; font-weight: 600; }
 .account-menu span { color: var(--muted); font-size: 13px; }
-.account-menu button { justify-content: flex-start; width: 100%; min-height: 42px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; }
-.account-menu button:hover { background: var(--sunk); }
+.account-menu :is(a, button) { display: flex; align-items: center; gap: 8px; box-sizing: border-box; color: var(--text); font-family: var(--font-sans); font-weight: 600; text-decoration: none; justify-content: flex-start; width: 100%; min-height: 42px; margin: 0; padding: 0 12px; border: 0; border-radius: 10px; background: transparent; font-size: 14px; }
+.account-menu :is(a, button):hover { background: var(--sunk); }
 .slimnote { max-width: var(--content); margin: 14px auto 0; padding: 0 24px; color: var(--muted); font: 400 13px/18px var(--font-sans); text-align: center; }
 
 /* The page. 50px at the sides, so that the question button never lies on a card. */

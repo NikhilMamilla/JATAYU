@@ -29,6 +29,14 @@ describe("the bar at the top", () => {
     show("officer", "/compare/CASE-1/CASE-2");
     expect(screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Cases"]);
   });
+  it("has Settings in the account menu, not in the bar, and closes the menu when it opens", () => {
+    show("analyst");
+    fireEvent.click(screen.getByRole("button", { name: "Your account" }));
+    const link = screen.getByRole("link", { name: "Settings" });
+    expect(link.getAttribute("href")).toBe("/settings");
+    fireEvent.click(link);
+    expect(links()).toEqual(["Desk", "Cases", "Sanctions", "How it works"]);
+  });
   it("opens the account menu; Escape closes it and gives the focus back; it signs out", () => {
     show("officer");
     const me = screen.getByRole("button", { name: "Your account" });

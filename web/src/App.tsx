@@ -18,6 +18,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MemoPage } from "./pages/memo/PrintMemo";
 import { NewCasePage } from "./pages/NewCasePage";
 import { SanctionsPage } from "./pages/SanctionsPage";
+import { SettingsPage } from "./pages/SettingsPage";
 import { StepsPage } from "./pages/StepsPage";
 import { UploadPage } from "./pages/UploadPage";
 
@@ -48,6 +49,7 @@ export function App() {
           <Route path="/desk" element={<ProtectedRoute><DeskPage /></ProtectedRoute>} />
           <Route path="/try" element={<ProtectedRoute><FoolUsPage /></ProtectedRoute>} />
           <Route path="/sanctions" element={<ProtectedRoute><SanctionsPage /></ProtectedRoute>} />
+          <Route path="/settings" element={<ProtectedRoute><SettingsPage /></ProtectedRoute>} />
           <Route path="/cases/new" element={<ProtectedRoute><NewCasePage /></ProtectedRoute>} />
           <Route
             path="/cases/:caseId"

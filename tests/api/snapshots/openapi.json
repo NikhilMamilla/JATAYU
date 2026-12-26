@@ -2894,6 +2894,95 @@
         "title": "LabView",
         "type": "object"
       },
+      "LimitCaseView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "name"
+        ],
+        "title": "LimitCaseView",
+        "type": "object"
+      },
+      "LimitRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "description": "Cases that have a figure for this rule",
+            "minimum": 0.0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "tries": {
+            "description": "The limit in use first, then stricter ones",
+            "items": {
+              "$ref": "#/components/schemas/LimitTryView"
+            },
+            "title": "Tries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_id",
+          "cases",
+          "tries"
+        ],
+        "title": "LimitRuleView",
+        "type": "object"
+      },
+      "LimitTryView": {
+        "additionalProperties": false,
+        "properties": {
+          "newly_failing": {
+            "description": "Cases that pass the limit in use and would fail this one",
+            "items": {
+              "$ref": "#/components/schemas/LimitCaseView"
+            },
+            "title": "Newly Failing",
+            "type": "array"
+          },
+          "threshold_text": {
+            "title": "Threshold Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threshold_text",
+          "newly_failing"
+        ],
+        "title": "LimitTryView",
+        "type": "object"
+      },
+      "LimitsView": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LimitRuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "LimitsView",
+        "type": "object"
+      },
       "LinkView": {
         "additionalProperties": false,
         "properties": {
@@ -3046,6 +3135,21 @@
           "password"
         ],
         "title": "LoginRequest",
+        "type": "object"
+      },
+      "MailStatusView": {
+        "additionalProperties": false,
+        "properties": {
+          "set_up": {
+            "description": "A mail server is set up. No address and no reason is sent.",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "set_up"
+        ],
+        "title": "MailStatusView",
         "type": "object"
       },
       "MeasuredView": {
@@ -8854,6 +8958,119 @@
         "summary": "List Sanctions",
         "tags": [
           "sanctions"
+        ]
+      }
+    },
+    "/api/v1/settings/limits": {
+      "get": {
+        "description": "Which cases would newly fail if one limit were stricter. Nothing is saved.",
+        "operationId": "get_limits_api_v1_settings_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Limits",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/mail": {
+      "get": {
+        "operationId": "get_mail_status_api_v1_settings_mail_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Mail Status",
+        "tags": [
+          "settings"
         ]
       }
     },

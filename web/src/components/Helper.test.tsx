@@ -140,3 +140,10 @@ it("closes with Escape", async () => {
 it("reads money as a person says it and leaves out rule codes", () => {
   expect(spoken("Loan (POL-AMT-001, clause 4.1), ₹50,00,000.00 or less, EMI ₹65,477.44")).toBe("Loan, 50 lakh rupees or less, E M I 65477 rupees");
 });
+
+it("does not offer to explain a page it does not know", async () => {
+  show(vi.fn(), "/settings");
+  await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
+  expect(screen.getByRole("button", { name: "What is the minimum credit score?" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "What is this page?" })).toBeNull();
+});

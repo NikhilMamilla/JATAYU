@@ -37,6 +37,9 @@ import type {
   WorkflowView,
   IdentifiedView,
   GuideSwitchView,
+  LimitsView,
+  MailStatusView,
+  ReadyResponse,
   HelperView,
   PageKey,
   BriefView,
@@ -182,6 +185,21 @@ export class ApiClient {
 
   health(): Promise<HealthResponse> {
     return this.request("GET", "/api/v1/health");
+  }
+
+  /** Does the database answer? 503 when it does not. */
+  ready(): Promise<ReadyResponse> {
+    return this.request("GET", "/api/v1/ready");
+  }
+
+  /** Admin only: is a mail server set up? Yes or no, nothing else. */
+  getMailStatus(): Promise<MailStatusView> {
+    return this.request("GET", "/api/v1/settings/mail");
+  }
+
+  /** Admin only: which cases would newly fail if a limit were stricter. Saves nothing. */
+  getLimits(): Promise<LimitsView> {
+    return this.request("GET", "/api/v1/settings/limits");
   }
 
   login(username: string, password: string): Promise<TokenResponse> {

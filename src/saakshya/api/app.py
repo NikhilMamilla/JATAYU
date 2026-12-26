@@ -42,6 +42,7 @@ from saakshya.api.routers import (
     sanctions,
 )
 from saakshya.api.routers import auth as auth_router
+from saakshya.api.routers import settings as settings_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
 
 log = structlog.get_logger(__name__)
@@ -267,6 +268,7 @@ def create_app(
         insight,
         messages,
         sanctions,
+        settings_router,
     ):
         app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
