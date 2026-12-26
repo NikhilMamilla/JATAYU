@@ -106,7 +106,7 @@ function summary(p: ReviewPacket, onEvidence = vi.fn()) {
 
 function ruleRows(container: HTMLElement): string[][] {
   return Array.from(container.querySelectorAll(".summary-rules tbody tr")).map((tr) =>
-    Array.from(tr.querySelectorAll("td")).map((td) => td.textContent ?? ""),
+    [...Array.from(tr.querySelectorAll("td")).slice(0, 2), tr.lastElementChild!].map((td) => td.textContent ?? ""),
   );
 }
 
@@ -166,6 +166,8 @@ describe("SummaryTab", () => {
   it("T-UI-134: blocked case: failed first, then not checked; hard before soft; plain words and a result chip", () => {
     const { container } = summary(packet({ findings: [finding({ money_circle: CIRCLE })], policy_results: BLOCKED_RULES }));
     expect(screen.getByRole("heading", { name: "Policy rules: 12 of 15 passed" })).toBeTruthy();
+    const heads = Array.from(container.querySelectorAll(".summary-rules th")).map((th) => th.textContent);
+    expect(heads).toEqual(["Rule", "Type", "Found", "Needed", "Result"]);
     expect(ruleRows(container)).toEqual([
       ["Critical fraud flags", "Hard", "Failed"],
       ["GST matches the bank", "Soft", "Failed"],
@@ -265,6 +267,7 @@ describe("SummaryTab", () => {
     ];
     const { container } = summary(packet({ metrics } as unknown as Partial<ReviewPacket>));
     expect(container.textContent).not.toContain("3.33");
+    expect(container.querySelector(".figures")?.textContent).toBe("Cover after this loan1.44times the debt payments");
     expect(container.textContent).not.toMatch(/risk score/i);
   });
 
@@ -279,7 +282,7 @@ describe("SummaryTab", () => {
     expect(container.textContent).toContain("₹1");
   });
 
-  it("T-UI-139: on the case page, a chip with several sources opens one evidence panel listing them all", async () => {
+  it("T-UI-139: on the case page, a chip with several sources opens one proof viewer listing them all", async () => {
     api.getCase.mockResolvedValue(detail);
     api.getReview.mockResolvedValue(packet({ findings: [finding({ money_circle: CIRCLE })] }));
     api.getEvidence.mockReturnValue(new Promise(() => undefined));
@@ -292,9 +295,7 @@ describe("SummaryTab", () => {
     );
     await screen.findByRole("heading", { level: 1 });
     await userEvent.click(screen.getByRole("button", { name: "6 transactions" }));
-    const panels = document.querySelectorAll("aside.card");
-    expect(panels).toHaveLength(1);
-    const panel = panels[0] as HTMLElement;
+    const panel = screen.getByRole("region", { name: "Evidence viewer" });
     expect(within(panel).getAllByRole("button", { name: /^Open evidence / })).toHaveLength(6);
     expect(api.getEvidence).toHaveBeenCalledWith("CASE-RW-B", CYCLE_EVS[0]);
     expect(document.querySelector(".evidence-list")).toBeNull(); // the old block under the page is gone

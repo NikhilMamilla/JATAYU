@@ -341,9 +341,35 @@ describe("decision screen", () => {
     expect(screen.getByLabelText(/and for Approve because an objection on this case was answered/)).toBeTruthy();
   });
 
+  it.each([
+    ["APPROVE", "Approve for sanction", "Yes, approve it"],
+    ["REJECT", "Reject", "Yes, reject it"],
+    ["SEND_BACK", "Send back", "Yes, send it back"],
+  ] as const)("%s asks first: No and Escape send nothing and keep the reason, Yes sends it once", async (kind, name, yes) => {
+    const client = fakeClient();
+    renderPanel(packet(), client);
+    const user = userEvent.setup();
+    const reason = "Checked every document of this case.";
+    await user.type(screen.getByLabelText(/Your reason/), reason);
+    for (const no of [() => user.click(button("Not yet")), () => user.keyboard("{Escape}")]) {
+      await user.click(button(name));
+      expect(document.activeElement).toBe(button("Not yet")); // the safe answer has the focus
+      await no();
+      expect(screen.queryByRole("alertdialog")).toBeNull();
+      expect(document.activeElement).toBe(button(name));
+      expect((screen.getByLabelText(/Your reason/) as HTMLTextAreaElement).value).toBe(reason);
+    }
+    expect(client.submitDecision).not.toHaveBeenCalled();
+    await user.click(button(name));
+    await user.click(button(yes));
+    expect(client.submitDecision).toHaveBeenCalledTimes(1);
+    expect(client.submitDecision.mock.calls[0]?.[1]).toMatchObject({ kind, reason_text: reason });
+  });
+
   it("R9 (T-UI-29): the wording is Approve for sanction / Reject / Send back and the result says Sanction (draft)", async () => {
     const { onDecided } = renderPanel(packet());
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([
+    const actions = document.querySelector<HTMLElement>(".decision-panel .actions")!;
+    expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual([
       "Approve for sanction",
       "Reject",
       "Send back",

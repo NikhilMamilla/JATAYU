@@ -53,7 +53,7 @@ function deferred<T>() {
 }
 
 describe("EvidencePanel", () => {
-  it("T-UI-41: asks for this case's evidence id, shows loading, then where the fact came from", async () => {
+  it("T-UI-41: asks for this case's evidence id, shows loading, then where the fact came from; ids only on request", async () => {
     const pending = deferred<EvidenceView>();
     const { client, getEvidence } = fakeClient(() => pending.promise);
     const { container } = render(<EvidencePanel client={client} caseId="CASE-A001" evIds={[EV]} onClose={() => {}} />);
@@ -63,11 +63,13 @@ describe("EvidencePanel", () => {
 
     await act(async () => pending.resolve(evidence()));
     expect(document.querySelector(".loader")).toBeNull();
+    expect(container.textContent).toContain("Page 2, row 14 · Read from the PDF text");
+    expect(container.textContent).not.toContain("CASE-A001-DOC-1");
+    expect(container.textContent).not.toContain(EV);
+    await userEvent.click(screen.getByRole("button", { name: "Show technical details" }));
     expect(screen.getByText("CASE-A001-DOC-1")).toBeTruthy();
-    expect(screen.getByText("Page 2 · Row 14")).toBeTruthy();
-    expect(screen.getByText("Transaction")).toBeTruthy();
-    expect(screen.getByText("PDF text layer")).toBeTruthy();
-    expect(screen.getByText("Not recorded")).toBeTruthy();
+    expect(screen.getByText(EV)).toBeTruthy();
+    expect(container.textContent).toContain("Kind: Transaction · Read by: PDF text layer · Confidence: Not recorded · Recorded in run 1");
     // the excerpt keeps its spacing exactly (pre-wrap); nothing is trimmed or collapsed
     expect(container.querySelector("pre.excerpt")?.textContent).toBe("03/04/2025  NEFT-ACME TRADERS  1,20,000.00");
     expect(screen.getByText("Synthetic data.")).toBeTruthy();
@@ -79,7 +81,7 @@ describe("EvidencePanel", () => {
 
     expect(await screen.findByText(NOT_IN_CASE)).toBeTruthy();
     expect(screen.getByText("Code E-API-005")).toBeTruthy();
-    expect(screen.queryByText("Text on the document")).toBeNull();
+    expect(document.querySelector(".proof-card")).toBeNull();
     expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   });
 
@@ -92,7 +94,7 @@ describe("EvidencePanel", () => {
     render(<EvidencePanel client={client} caseId="CASE-A001" evIds={[EV]} onClose={() => {}} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("CASE-A001-DOC-1")).toBeTruthy();
+    expect(await screen.findByText(/Page 2, row 14/)).toBeTruthy();
     expect(getEvidence).toHaveBeenCalledTimes(2);
   });
 
@@ -121,8 +123,9 @@ describe("EvidencePanel", () => {
     render(<EvidencePanel client={client} caseId="CASE-A001" evIds={[EV]} onClose={() => {}} />);
 
     expect(await screen.findByText(NO_EXCERPT)).toBeTruthy();
-    expect(screen.getByText("Whole document · None")).toBeTruthy();
-    expect(screen.getByText("63%")).toBeTruthy();
+    expect(screen.getByText(/Whole document, none/)).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show technical details" }));
+    expect(screen.getByText(/Confidence: 63%/)).toBeTruthy();
     expect(screen.queryByText("Synthetic data.")).toBeNull();
 
     expect(pageText(3)).toBe("Page 3");
@@ -149,11 +152,11 @@ describe("EvidencePanel", () => {
     expect(screen.queryByText("LATE ANSWER")).toBeNull();
   });
 
-  it("T-UI-46: Close calls back", async () => {
+  it("T-UI-46: Back calls back", async () => {
     const onClose = vi.fn();
     const { client } = fakeClient(() => Promise.resolve(evidence()));
     render(<EvidencePanel client={client} caseId="CASE-A001" evIds={[EV]} onClose={onClose} />);
-    await userEvent.click(screen.getByRole("button", { name: "Close" }));
+    await userEvent.click(screen.getByRole("button", { name: "Back" }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
@@ -164,7 +167,7 @@ describe("EvidencePanel with a list of ids (guide v2, page 18)", () => {
   it("T-UI-140: shows every id, the first one chosen and read; choosing another reads that one", async () => {
     const { client, getEvidence } = fakeClient((_case, evId) => Promise.resolve(evidence({ ev_id: evId, text_excerpt: `row ${evId}` })));
     render(<EvidencePanel client={client} caseId="CASE-A001" evIds={IDS} onClose={() => {}} />);
-    const panel = screen.getByRole("complementary", { name: "Evidence viewer" });
+    const panel = screen.getByRole("region", { name: "Evidence viewer" });
     expect(within(panel).getByRole("heading", { name: "3 transactions" })).toBeTruthy();
     const buttons = within(panel).getAllByRole("button", { name: /^Open evidence / });
     expect(buttons.map((b) => b.getAttribute("aria-label"))).toEqual(IDS.map((id) => `Open evidence ${id}`));
@@ -184,7 +187,7 @@ describe("EvidencePanel with a list of ids (guide v2, page 18)", () => {
     expect(evidenceNoun(["ev:A:F:p001:r002"])).toBe("1 source");
   });
 
-  it("T-UI-142: Escape closes it, like Close", async () => {
+  it("T-UI-142: Escape closes it, like Back", async () => {
     const onClose = vi.fn();
     const { client } = fakeClient(() => Promise.resolve(evidence()));
     render(<EvidencePanel client={client} caseId="CASE-A001" evIds={IDS} onClose={onClose} />);
@@ -205,26 +208,25 @@ describe("EvidencePanel with a list of ids (guide v2, page 18)", () => {
   }
 
   it.each([
-    ["Close", async () => userEvent.click(screen.getByRole("button", { name: "Close" }))],
+    ["Back", async () => userEvent.click(screen.getByRole("button", { name: "Back" }))],
     ["Escape", async () => userEvent.keyboard("{Escape}")],
   ])("T-UI-143: %s gives the focus back to the chip that opened the panel", async (_how, close) => {
     const { client } = fakeClient(() => Promise.resolve(evidence()));
     render(<Page client={client} />);
     const chip = screen.getByRole("button", { name: "3 transactions chip" });
     await userEvent.click(chip);
-    const panel = screen.getByRole("complementary", { name: "Evidence viewer" });
+    const panel = screen.getByRole("region", { name: "Evidence viewer" });
     expect(panel.contains(document.activeElement)).toBe(true); // the focus moves into the panel when it opens
     await close();
-    expect(screen.queryByRole("complementary", { name: "Evidence viewer" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Evidence viewer" })).toBeNull();
     expect(document.activeElement).toBe(chip);
   });
 
-  it("T-UI-144: it is the only aside.card, with a Close button that says Close", () => {
+  it("T-UI-144: Back carries the name of the business it goes back to", () => {
     const { client } = fakeClient(() => new Promise(() => undefined));
-    const { container } = render(<EvidencePanel client={client} caseId="CASE-A001" evIds={IDS} onClose={() => {}} />);
-    expect(container.querySelectorAll("aside.card")).toHaveLength(1);
-    expect(container.querySelectorAll("aside")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Close" }).textContent?.trim()).toBe("Close");
+    render(<EvidencePanel client={client} caseId="CASE-A001" evIds={IDS} onClose={() => {}} backTo="Sampurna Foods" />);
+    expect(screen.getAllByRole("region", { name: "Evidence viewer" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Sampurna Foods" })).toBeTruthy();
   });
 
   it("T-UI-145: a new list starts again at its first id", async () => {

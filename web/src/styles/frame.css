@@ -78,3 +78,28 @@ select { padding-right: 44px; appearance: none; background-image: url("data:imag
 }
 /* A wide table moves inside its own box on a narrow screen; the page stays still. */
 @media (max-width: 800px) { .main :has(> table) { overflow-x: auto; } }
+
+/* Shared cards. .stats: a row of equal figures. .card-head: a title with buttons beside it. */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin: 0 0 20px; }
+.stats > div { padding: 16px 24px; border: 1px solid var(--rule); background: var(--card); }
+.stats dt { color: var(--muted); font: 500 14px/20px var(--font-sans); }
+.stats dd { margin: 4px 0 0; font: 800 40px/44px var(--font-display); }
+.stat-stop dd { color: var(--stop); }
+.card-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 14px; }
+.card-head h2 { margin: 0; font: 700 24px/30px var(--font-display); }
+/* Round choice buttons above a list, and the arrows under it. */
+.picks { display: flex; flex-wrap: wrap; gap: 6px; }
+.pick, .pick + .pick { margin: 0; }
+.pick { min-height: 34px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 999px; background: transparent; color: var(--muted); font: 500 14px/20px var(--font-sans); }
+.pick:where(:not(:disabled)):hover { border-color: var(--accent); background: transparent; color: var(--text); }
+.pick[aria-pressed="true"], .pick[aria-pressed="true"]:hover { border-color: var(--text); background: var(--text); color: var(--page); }
+.pager { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; border-top: 1px solid var(--rule); color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.pager-arrows { display: flex; align-items: center; gap: 12px; }
+.pager .round { width: 36px; height: 36px; }
+.pager .round:disabled { border-color: var(--rule); opacity: 0.35; }
+
+/* A Back that closes something instead of going to an address. */
+.back button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; max-width: 100%; min-height: 48px; margin: 0; padding: 0 20px; border: 1.5px solid var(--text); background: var(--card); color: var(--text); font: 600 16px/22px var(--font-sans); }
+.back button:hover { background: var(--btn); color: var(--onbtn); }
+@media (prefers-reduced-motion: no-preference) { .back button:hover .icon { transform: translateX(-4px); } }
+[hidden] { display: none !important; }

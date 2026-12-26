@@ -49,7 +49,7 @@ export function RunStart({ caseId, status, client, onStarted }: RunStartProps) {
   // Shown only when the case can be run again; otherwise it would take space above the decision banner.
   if (!canRunAgain(status)) return null;
   return (
-    <div className={status === "INTERRUPTED" ? "warn" : undefined}>
+    <div className={status === "INTERRUPTED" ? "warn run-again" : "run-again"}>
       <p className={status === "INTERRUPTED" ? undefined : "muted"}>{explain(status)}</p>
       <SubmitOnceButton onSubmit={start}>
         Run the analysis again

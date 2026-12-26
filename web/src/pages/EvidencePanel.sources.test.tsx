@@ -72,7 +72,7 @@ describe("readable sources", () => {
     const { client, getEvidence, getEvidenceList } = listClient();
     const ids = [OUT, BACK, CASH, PAN];
     const { container } = render(<EvidencePanel client={client} caseId={CASE} evIds={ids} onClose={() => {}} />);
-    expect(await screen.findByRole("button", { name: `10 April 2025, Kavya Agencies, ₹2,50,000 out (evidence ${OUT})` })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "10 April 2025, Kavya Agencies, ₹2,50,000 out" })).toBeTruthy();
     expect(getEvidenceList).toHaveBeenCalledTimes(1);
     expect(getEvidenceList).toHaveBeenCalledWith(CASE, ids);
     expect(getEvidence).not.toHaveBeenCalled();
@@ -82,31 +82,31 @@ describe("readable sources", () => {
       "15 April 2025, ₹1,00,000.50 in", // no party read: none is made up
       "KYC record, PAN",
     ]);
-    // the id is still there, under the words, in its own small grey line
+    // the ids are technical details: on request, under the words, in their own small grey lines
+    expect(container.querySelectorAll(".evidence-ids .evidence-id")).toHaveLength(0);
+    await userEvent.click(screen.getByRole("button", { name: "Show technical details" }));
     const idLines = Array.from(container.querySelectorAll(".evidence-ids .evidence-id")).map((n) => n.textContent);
     expect(idLines).toEqual(ids);
   });
 
-  it("T-UI-161: the chosen row says it in words, and its id sits small at the bottom", async () => {
+  it("T-UI-161: the card says the chosen row in words, and names whose statement it is", async () => {
     const { client } = listClient();
-    const { container } = render(<EvidencePanel client={client} caseId={CASE} evIds={[OUT, PAN]} onClose={() => {}} />);
+    render(<EvidencePanel client={client} caseId={CASE} evIds={[OUT, PAN]} onClose={() => {}} holders={new Map([[`${CASE}-DOC-1`, "SAMPURNA FOODS"]])} />);
     expect(await screen.findByText(`SYNTHETIC ROW ${OUT}`)).toBeTruthy();
-    const panel = screen.getByRole("complementary", { name: "Evidence viewer" });
-    expect(panel.querySelector(".evidence-says")?.textContent).toBe("10 April 2025, Kavya Agencies, ₹2,50,000 out");
-    const last = panel.lastElementChild;
-    expect(last?.className).toBe("evidence-id");
-    expect(last?.textContent).toBe(OUT);
-
-    await userEvent.click(within(panel).getByRole("button", { name: `KYC record, PAN (evidence ${PAN})` }));
-    expect(panel.querySelector(".evidence-says")?.textContent).toBe("KYC record, PAN");
-    expect(container.querySelectorAll("aside.card")).toHaveLength(1);
+    const panel = screen.getByRole("region", { name: "Evidence viewer" });
+    expect(within(panel).getByRole("heading", { name: "Sampurna Foods’s statement" })).toBeTruthy();
+    expect(panel.querySelector(".proof-card header p")?.textContent).toBe("₹2,50,000 out to Kavya Agencies on 10 April 2025 · Page 1, row 3 · Read from the PDF text");
+    await userEvent.click(within(panel).getByRole("button", { name: "KYC record, PAN" }));
+    expect(within(panel).getByRole("heading", { name: "KYC record" })).toBeTruthy();
+    expect(panel.querySelector(".proof-card header p")?.textContent).toBe("PAN · Page 1, field line 2 · Read from the PDF text");
   });
 
   it("T-UI-162: document text in the party stays plain text, never HTML", async () => {
     const hostile = '<img src=x onerror="alert(1)">Kavya';
     const { client } = listClient({ [OUT]: { ...ROWS[OUT]!, party: hostile } });
     const { container } = render(<EvidencePanel client={client} caseId={CASE} evIds={[OUT]} onClose={() => {}} />);
-    expect(await screen.findByText(`10 April 2025, ${hostile}, ₹2,50,000 out`, { selector: ".evidence-line" })).toBeTruthy();
+    expect(await screen.findByText(/₹2,50,000 out/)).toBeTruthy();
+    expect(container.querySelector(".proof-card header p")?.textContent).toContain(`out to ${hostile} on 10 April 2025`);
     expect(container.querySelector("img")).toBeNull();
   });
 
@@ -114,8 +114,8 @@ describe("readable sources", () => {
     const { client } = listClient();
     render(<EvidencePanel client={client} caseId={CASE} evIds={[GONE, OUT]} onClose={() => {}} />);
     expect(await screen.findByText(NOT_IN_CASE)).toBeTruthy();
-    // the missing id keeps its plain id line; the read one is in words
-    expect(screen.getByRole("button", { name: `Open evidence ${GONE}` })).toBeTruthy();
+    // the missing one is only a number; the read one is in words
+    expect(screen.getByRole("button", { name: "Open evidence 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /^10 April 2025, Kavya Agencies/ })).toBeTruthy();
   });
 
@@ -124,10 +124,10 @@ describe("readable sources", () => {
     const { client } = listClient();
     render(<EvidencePanel client={client} caseId={CASE} evIds={[OUT, BACK, CASH]} onClose={onClose} />);
     await screen.findByText(`SYNTHETIC ROW ${OUT}`);
-    await userEvent.tab(); // Close
+    await userEvent.tab(); // Show technical details
     await userEvent.tab(); // first row
     await userEvent.tab(); // second row
-    expect(document.activeElement?.getAttribute("aria-label")).toBe(`14 April 2025, Kavya Agencies, ₹2,45,000 in (evidence ${BACK})`);
+    expect(document.activeElement?.getAttribute("aria-label")).toBe("14 April 2025, Kavya Agencies, ₹2,45,000 in");
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByText(`SYNTHETIC ROW ${BACK}`)).toBeTruthy();
     expect(document.activeElement?.getAttribute("aria-pressed")).toBe("true");
@@ -191,5 +191,45 @@ describe("readable sources", () => {
     expect(rule).toContain("color: var(--muted)");
     expect(rule).toContain("12px");
     expect(rule).not.toMatch(/#[0-9a-fA-F]{3,6}\b/);
+  });
+});
+
+describe("money that went in a circle", () => {
+  const leg = (n: number, doc: string, day: string, party: string, direction: "DR" | "CR") =>
+    view(`ev:00000${n}:T:p001:r00${n}`, { doc_id: doc, txn_date: day, party, amount_paise: 3_00_000_00, direction, row: n });
+  const rows = [
+    leg(1, "D1", "2025-05-11", "Kavya Agencies", "DR"),
+    leg(2, "D2", "2025-05-11", "Sampurna Foods Private Limited", "CR"),
+    leg(3, "D2", "2025-05-15", "Evershine Impex", "DR"),
+    leg(4, "D3", "2025-05-15", "Kavya Agencies", "CR"),
+    leg(5, "D3", "2025-05-22", "Sampurna Foods", "DR"),
+    leg(6, "D1", "2025-05-22", "Evershine Impex", "CR"),
+  ];
+  const ids = rows.map((r) => r.ev_id);
+  const names = ["SAMPURNA FOODS", "KAVYA AGENCIES", "EVERSHINE IMPEX"];
+  const holders = new Map(names.map((name, i) => [`D${i + 1}`, name]));
+  const circle = { parties: names.map((label, i) => ({ label, is_applicant: i === 0 })), amount_paise: 3_00_000_00, elapsed_days: 11, trips: 1 };
+  const shown = (evIds: string[]) => {
+    const { client } = listClient(Object.fromEntries(rows.map((r) => [r.ev_id, r])));
+    return render(<EvidencePanel client={client} caseId={CASE} evIds={evIds} onClose={() => {}} findings={[{ ev_ids: ids, money_circle: circle }]} holders={holders} />);
+  };
+  const cards = (container: HTMLElement) => Array.from(container.querySelectorAll(".proof-card")).map((c) => [c.querySelector(".proof-badge")?.textContent, c.querySelector("h2")?.textContent]);
+
+  it("puts what left and what arrived on the right step, each on its own statement", async () => {
+    const { container } = shown(ids);
+    expect(await screen.findByRole("heading", { name: "Money that went in a circle" })).toBeTruthy();
+    expect(container.querySelector(".proof-lead")?.textContent).toBe("₹3,00,000 left the business and came back to it in 11 days. Six rows in three bank statements prove it. Choose a step to see its rows.");
+    const steps = screen.getAllByRole("button", { name: /^Step/ });
+    expect(steps.map((b) => b.getAttribute("aria-pressed"))).toEqual(["true", "false", "false"]);
+    expect(steps[1]?.textContent).toBe("Step 2 · 15 May₹3,00,000");
+    expect(cards(container)).toEqual([["1. Money left", "Sampurna Foods’s statement"], ["2. Money arrived", "Kavya Agencies’s statement"]]);
+    await userEvent.click(steps[2]!);
+    expect(cards(container)).toEqual([["1. Money left", "Evershine Impex’s statement"], ["2. Money arrived", "Sampurna Foods’s statement"]]);
+  });
+
+  it("stays a plain list when the rows do not cover every step", async () => {
+    const { container } = shown(ids.slice(0, 2));
+    expect(await screen.findByRole("heading", { name: "2 transactions" })).toBeTruthy();
+    expect(container.querySelector(".proof-circle")).toBeNull();
   });
 });

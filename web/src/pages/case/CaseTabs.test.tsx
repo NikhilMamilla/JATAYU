@@ -110,11 +110,14 @@ describe("case tabs", () => {
     await openCase();
     const user = userEvent.setup();
     await user.click(screen.getByRole("tab", { name: "Memo" }));
-    // one source chip per memo sentence (guide v2 page 17); the panel lists its ids as "Open evidence <id>"
+    // one source chip per memo sentence (guide v2 page 17); the proof viewer takes the place of the page
     await user.click(within(screen.getByRole("tabpanel")).getByRole("button", { name: "1 transaction" }));
     expect(api.getEvidence).toHaveBeenCalledWith("CASE-C001", "ev:A:T:p001:r001");
-    expect(document.querySelectorAll("aside.card")).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Open evidence ev:A:T:p001:r001" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Evidence viewer" })).toBeTruthy();
+    expect(document.querySelector<HTMLElement>(".case-page")?.hidden).toBe(true);
+    await user.keyboard("{Escape}"); // back on the same tab, at the same chip
+    expect(document.querySelector<HTMLElement>(".case-page")?.hidden).toBe(false);
+    expect(document.activeElement).toBe(within(screen.getByRole("tabpanel")).getByRole("button", { name: "1 transaction" }));
   });
 });
 

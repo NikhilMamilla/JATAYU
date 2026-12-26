@@ -3,7 +3,7 @@
 import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
 import { decidedText } from "../../lib/decision";
-import { formatInr, formatInrOrDash } from "../../lib/formatInr";
+import { Money } from "../../components/Money";
 import { ruleValue, ruleWords } from "../../lib/words";
 import type { Decision } from "../useDecision";
 import type { CaseTabProps } from "./types";
@@ -112,7 +112,8 @@ export function DecisionBanner({
   decision,
   canDecide,
   mayDecide = true,
-}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean }) {
+  held = null,
+}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean; held?: string | null }) {
   const banner = bannerWord(canDecide, decision, detail.status, mayDecide);
   const { word, tone } = banner;
   const line = !canDecide && detail.last_decision && DECIDED.has(detail.status) ? decidedText(detail.last_decision) : banner.line;
@@ -128,7 +129,7 @@ export function DecisionBanner({
     <div className={`decision-banner decision-banner-${tone}`}>
       <div className="banner-answer">
         <p className="label">Decision</p>
-        <p className="banner-word">{word}</p>
+        <p className={word.length > 20 ? "banner-word banner-word-long" : "banner-word"}>{word}</p>
         <p className="banner-line">{line}</p>
         {canDecide && packet.two_papers && <p className="banner-detail">{packet.two_papers}</p>}
         {openWords && <p className="banner-detail">{openWords}</p>}
@@ -141,22 +142,23 @@ export function DecisionBanner({
           ) : (
             <dd className="banner-grade-none">Not graded</dd>
           )}
+          {graded && held && <dd className="banner-sub">held by {held}</dd>}
         </div>
         <div>
           <dt className="label">Asked for</dt>
-          <dd className="banner-money">{formatInrOrDash(detail.requested_amount_paise)}</dd>
+          <dd className="banner-money"><Money paise={detail.requested_amount_paise} /></dd>
           {same && <dd className="banner-sub">{proposal.tenure_months} months</dd>}
         </div>
         {!same && (
           <div>
             <dt className="label">Proposed</dt>
-            <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.amount_paise)}</dd>
+            <dd className="banner-money"><Money paise={noLoan ? null : proposal.amount_paise} /></dd>
             {!noLoan && <dd className="banner-sub">{proposal.tenure_months} months</dd>}
           </div>
         )}
         <div>
           <dt className="label">EMI</dt>
-          <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.emi_paise)}</dd>
+          <dd className="banner-money"><Money paise={noLoan ? null : proposal.emi_paise} /></dd>
         </div>
         <div>
           <dt className="label">Cover after this loan</dt>
@@ -182,7 +184,7 @@ export function NoPacketBanner({ detail, message }: { detail: CaseDetail; messag
       <dl className="banner-facts">
         <div>
           <dt className="label">Asked for</dt>
-          <dd className="banner-money">{formatInrOrDash(detail.requested_amount_paise)}</dd>
+          <dd className="banner-money"><Money paise={detail.requested_amount_paise} /></dd>
         </div>
       </dl>
     </div>

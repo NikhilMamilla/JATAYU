@@ -6,3 +6,5 @@ export interface CaseTabProps {
   detail: CaseDetail;
   onEvidence: (evIds: string[]) => void;
 }
+
+export type CaseTab = "summary" | "rules" | "memo" | "objections" | "documents" | "tools" | "history";

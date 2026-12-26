@@ -45,8 +45,11 @@ export function MemoTab({ packet, detail, onEvidence, print }: CaseTabProps & { 
   const now = (s: CamSentenceView) => memoLine(s.text, packet.objections ?? [], detail.status);
   return (
     <div className="memo">
-      <h2>Credit appraisal memo (summary)</h2>
-      {cam.sentences.some((s) => s.status === "OK") ? print : <p className="muted">There is no memo yet, so there is nothing to print.</p>}
+      <div className="card-head">
+        <h2>Credit appraisal memo (summary)</h2>
+        {cam.sentences.some((s) => s.status === "OK") && print}
+      </div>
+      {!cam.sentences.some((s) => s.status === "OK") && <p className="muted">There is no memo yet, so there is nothing to print.</p>}
       {saysMore(cam.sentences.map((s) => s.text), packet.objections ?? [], detail.status) && <p className="muted">{MEMO_LATER}</p>}
       {bySection(cam.sentences).map(([section, sentences]) => (
         <section key={section} className="memo-section" aria-label={sectionWords(section)}>
@@ -62,14 +65,14 @@ export function MemoTab({ packet, detail, onEvidence, print }: CaseTabProps & { 
         <p className="muted">{cam.deleted_count} sentence(s) were deleted for lack of evidence.</p>
       )}
       {cam.limitations.length > 0 && (
-        <div className="memo-limits">
+        <section className="memo-section memo-limits" aria-label="Limitations">
           <h3>Limitations</h3>
           <ul className="list">
             {cam.limitations.map((text) => (
               <li key={text}>{text}</li>
             ))}
           </ul>
-        </div>
+        </section>
       )}
     </div>
   );

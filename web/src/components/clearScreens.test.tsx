@@ -2,6 +2,7 @@
 // case list's plain answer, delete with a question first, and the words for codes.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +13,7 @@ import { titleName } from "../lib/names";
 import { packetOutcome, statusOutcome } from "../lib/outcome";
 import { objectionSentence } from "../lib/words";
 import { eventWords, shortRef, whoWords } from "../pages/AuditPage";
-import { canDelete, DeleteCase } from "../pages/case/DeleteCase";
+import { canDelete, DeleteCase, DeleteQuestion } from "../pages/case/DeleteCase";
 import { nextWords } from "../pages/case/NextStep";
 import { type CaseDocument, DocumentList } from "./DocumentList";
 import { PageViewer } from "./PageViewer";
@@ -117,9 +118,22 @@ describe("delete a case", () => {
   it("asks first, and a refusal stays on the page", async () => {
     const removeCase = vi.fn().mockRejectedValueOnce(new ApiError("E-API-008", 409, false, null)).mockResolvedValueOnce(undefined);
     const onDeleted = vi.fn();
-    render(<DeleteCase detail={detail()} client={{ removeCase }} onDeleted={onDeleted} />);
+    const Host = () => {
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          <DeleteCase detail={detail()} asking={asking} onAsk={() => setAsking(true)} />
+          {asking && <DeleteQuestion detail={detail()} client={{ removeCase }} onDeleted={onDeleted} onNo={() => setAsking(false)} />}
+        </>
+      );
+    };
+    render(<Host />);
     await userEvent.click(screen.getByRole("button", { name: "Delete case" }));
     expect(removeCase).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(removeCase).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Yes, delete it" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Delete case" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(onDeleted).not.toHaveBeenCalled();

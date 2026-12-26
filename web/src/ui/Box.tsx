@@ -1,10 +1,11 @@
 // Box and KeyBox (guide page 8): square corners, a 1px rule, no shadow. KeyBox has the 2px accent line.
 import type { ReactNode } from "react";
 
-export function Box({ title, strong = false, children }: { title?: string; strong?: boolean; children: ReactNode }) {
+/** `action`: one small button on the right of the title. */
+export function Box({ title, strong = false, action, children }: { title?: string; strong?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
     <div className={strong ? "box box-strong" : "box"}>
-      {title && <h2 className="box-title">{title}</h2>}
+      {title && (action ? <div className="card-head"><h2 className="box-title">{title}</h2>{action}</div> : <h2 className="box-title">{title}</h2>)}
       {children}
     </div>
   );

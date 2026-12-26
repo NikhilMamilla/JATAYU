@@ -1,0 +1,70 @@
+/* The proof viewer (pages/EvidencePanel.tsx, components/PageCut.tsx). Colour token names only, never a hex value.
+   The paper itself is always white: it is a picture of a page. */
+.proof-bar { display: flex; align-items: center; gap: 18px; margin: 0 0 10px; }
+.proof-bar .back { flex: none; max-width: 40%; margin: 0; }
+.proof-bar .back span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proof-bar h1 { flex: 1; min-width: 0; margin: 0; }
+.proof-bar h1:focus { outline: none; }
+.proof-tech-button, .proof-card header button { min-height: 48px; margin: 0; padding: 0 20px; border: 1.5px solid var(--text); font: 600 16px/22px var(--font-sans); white-space: nowrap; }
+.proof-tech-button { min-width: 226px; }
+.proof .proof-lead { max-width: none; margin: 0 0 18px; font: 400 18px/27px var(--font-sans); }
+.proof-circle { display: flex; gap: 10px; align-items: stretch; margin: 0 0 22px; }
+.proof-party { flex: 1.15 1 0; min-width: 0; box-sizing: border-box; min-height: 102px; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 14px 16px; border: 1.5px solid var(--text); background: var(--card); overflow-wrap: anywhere; }
+.proof-party-back { border: 3px solid var(--accent); }
+.proof-party small, .proof-arrow small { color: var(--muted); font: 400 13px/17px var(--font-sans); }
+.proof-party b { font: 800 19px/24px var(--font-display); }
+.proof .proof-arrow { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; height: auto; margin: 0; padding: 10px 6px; border: 1.5px dashed var(--text); background: transparent; color: var(--text); }
+.proof-arrow b { font: 700 17px/22px var(--font-sans); }
+.proof-arrow i { position: relative; width: 78%; height: 3px; margin: 4px 0; background: currentColor; }
+.proof-arrow i::after { content: ""; position: absolute; top: -5px; right: -2px; border-left: 11px solid currentColor; border-top: 6.5px solid transparent; border-bottom: 6.5px solid transparent; }
+.proof .proof-arrow:hover { background: var(--sunk); }
+.proof .proof-arrow[aria-pressed="true"] { border-style: solid; background: var(--text); color: var(--page); box-shadow: inset 0 -5px 0 var(--accent); }
+.proof-arrow[aria-pressed="true"] small { color: inherit; }
+.proof-cards { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.proof-card { margin: 0; border: 1.5px solid var(--text); background: var(--card); }
+.proof-card header { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 2px 16px; box-sizing: border-box; min-height: 74px; padding: 12px 16px; }
+.proof-card h2 { margin: 0; font: 800 21px/27px var(--font-display); overflow-wrap: anywhere; }
+.proof-card header p { grid-column: 2; max-width: none; margin: 0; font: 400 15px/21px var(--font-sans); }
+.proof-card header button { grid-column: 3; grid-row: 1 / span 2; min-width: 214px; }
+.proof-badge { grid-row: 1 / span 2; box-sizing: border-box; min-width: 150px; padding: 8px 12px; border: 1.5px solid; text-align: center; font: 700 14px/18px var(--font-sans); }
+.proof-badge-out { color: var(--stop); }
+.proof-badge-in { color: var(--pass); }
+.proof-paper { overflow: hidden; padding: 10px 0; border-top: 1.5px solid var(--text); background: white; color: black; }
+.proof-paper-wait { display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-height: 230px; background: var(--card); color: var(--text); }
+.proof-paper img { display: block; width: 100%; height: auto; }
+.proof-paper-whole { padding: 0; }
+.proof-paper-whole img { max-width: 900px; margin: 0 auto; }
+.proof-cut { position: relative; overflow: hidden; }
+.proof-cut img { position: absolute; left: 0; }
+.proof-text { padding: 14px 16px; }
+.proof-card > .proof-text { margin: 0; border-top: 1.5px solid var(--text); }
+.proof-tech { padding: 10px 16px; border-top: 1px solid var(--text); font: 400 13px/18px var(--font-mono); overflow-wrap: anywhere; }
+.proof-tech .evidence-id { display: inline; }
+.proof-tech p { max-width: none; margin: 0; font: inherit; }
+.proof-tech h3 { margin: 10px 0 4px; font: 600 14px/20px var(--font-sans); }
+.proof .excerpt { margin: 0; font: 400 13px/20px var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+.proof .proof-note { margin: 12px 0 0; font: 400 13px/18px var(--font-sans); }
+.evidence-id { color: var(--muted); font: 400 12px/18px var(--font-mono); }
+/* Several rows: the list on the left has its own scroll, so choosing a row moves nothing. */
+.proof-list { display: grid; grid-template-columns: 400px minmax(0, 1fr); gap: 20px; align-items: start; }
+.evidence-ids { position: sticky; top: 16px; box-sizing: border-box; max-height: calc(100vh - 110px); overflow-y: auto; list-style: none; margin: 0; padding: 0; border: 1.5px solid var(--text); background: var(--card); scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.evidence-ids li { margin: 0; }
+.evidence-ids li + li { border-top: 1px solid var(--rule); }
+.evidence-ids .evidence { display: block; width: 100%; min-height: 48px; margin: 0; padding: 10px 14px; border: 0; background: transparent; color: var(--text); text-align: left; font: 500 15px/21px var(--font-sans); white-space: normal; overflow-wrap: anywhere; }
+.evidence-ids .evidence .evidence-id { display: block; }
+.evidence-ids .evidence:hover { background: var(--sunk); }
+.evidence-ids .evidence[aria-pressed="true"] { background: var(--text); color: var(--page); box-shadow: inset 6px 0 0 var(--accent); }
+.evidence-ids .evidence[aria-pressed="true"] .evidence-id { color: inherit; }
+.evidence-ids .evidence:focus-visible { outline-offset: -4px; }
+@media (max-width: 999px) {
+  .proof-bar { flex-wrap: wrap; gap: 12px; }
+  .proof-bar .back { max-width: 100%; }
+  .proof-bar h1 { flex-basis: 100%; order: 3; }
+  .proof-circle { flex-direction: column; }
+  .proof-list { grid-template-columns: minmax(0, 1fr); }
+  .evidence-ids { position: static; max-height: 260px; }
+}
+@media (max-width: 700px) {
+  .proof-card header { grid-template-columns: minmax(0, 1fr); }
+  .proof-card header > * { grid-column: 1; grid-row: auto; justify-self: start; }
+}

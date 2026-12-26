@@ -34,15 +34,6 @@
 .viewer-page img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
 .evidence-view { margin: 0 0 var(--space-3); }
 
-/* The question before Approve and Delete. */
-.confirm { width: 100%; box-sizing: border-box; padding: var(--space-3); border: 2px solid var(--accent); background: var(--page); color: var(--text); }
-.confirm p { margin: 0 0 var(--space-2); }
-.confirm-title { font: 700 18px/23px var(--font-display); }
-.confirm-text { font-size: 14px; line-height: 21px; }
-.case-actions > div.confirm { display: block; flex-basis: 100%; padding: var(--space-3); }
-.delete-link { margin-left: auto; font-size: 14px; color: var(--muted); }
-.delete-link:hover:not(:disabled) { color: var(--stop); }
-
 /* The next thing to do on a case the agents have not finished. */
 .next-step { margin-bottom: var(--space-4); }
 .next-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin-bottom: var(--space-3); }
@@ -77,6 +68,4 @@
   .next-head { flex-direction: column; align-items: flex-start; }
 }
 
-/* Case page: the story button and Delete share one line, so the answer starts higher. */
-.case-actions .steps-link { margin: 0; }
 .engine-panel > .engine-lead { margin-bottom: var(--space-3); }

@@ -10,8 +10,8 @@ import { BackLink } from "../components/BackLink";
 import { CaseError, ErrorNotice, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { LIVE_STATUSES, loadCase } from "./CaseDetailPage";
-import { AskCase, starters } from "./AskPanel";
-import { EvidencePanel } from "./EvidencePanel";
+import { AskButton, AskPanel, starters } from "./AskPanel";
+import { EvidencePanel, holdersOf } from "./EvidencePanel";
 import { StepsView } from "./steps/StepsView";
 import { Loader } from "../ui";
 
@@ -35,6 +35,7 @@ export function StepsPage() {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
+  const [asking, setAsking] = useState(false);
   const onEvidence = useCallback((ids: string[]) => setEvidenceIds(ids), []);
 
   const live = loaded === null || LIVE_STATUSES.has(loaded.workflow.status);
@@ -68,8 +69,10 @@ export function StepsPage() {
   }
   if (loaded === null) return <Loader kind="page">Loading the steps…</Loader>;
   const { detail, packet, workflow } = loaded;
+  const proof = evidenceIds.length > 0;
   return (
-    <section aria-labelledby="steps-title" className="steps-page">
+    <>
+    <section aria-labelledby="steps-title" className="steps-page" hidden={asking || proof}>
       {back}
       <div className="steps-head">
         <h1 id="steps-title">
@@ -77,19 +80,26 @@ export function StepsPage() {
         </h1>
         <StatusChip status={detail.status} />
         {admin && <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>}
-        <AskCase caseId={detail.case_id} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
+        <AskButton onOpen={() => setAsking(true)} />
       </div>
       {error !== null && <ErrorNotice error={error} />}
-      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} {...(admin ? { code: client } : {})} keys={evidenceIds.length === 0} />
-      {evidenceIds.length > 0 && (
-        <EvidencePanel
-          key={evidenceIds.join(" ")}
-          client={client}
-          caseId={detail.case_id}
-          evIds={evidenceIds}
-          onClose={() => setEvidenceIds([])}
-        />
-      )}
+      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} {...(admin ? { code: client } : {})} keys={!proof && !asking} />
     </section>
+    {asking && (
+      <AskPanel detail={detail} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} onClose={() => setAsking(false)} hidden={proof} />
+    )}
+    {proof && (
+      <EvidencePanel
+        key={evidenceIds.join(" ")}
+        client={client}
+        caseId={detail.case_id}
+        evIds={evidenceIds}
+        onClose={() => setEvidenceIds([])}
+        backTo={detail.applicant_label ?? detail.case_id}
+        findings={packet?.findings ?? []}
+        holders={holdersOf(workflow.documents)}
+      />
+    )}
+    </>
   );
 }
