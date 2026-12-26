@@ -118,6 +118,15 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 
 ## If you have more time
 
+These steps are extra. They are not in the 8 minutes; take one only if somebody asks or a part went faster than planned.
+
+- **What would make this a yes?** Open Talari Traders, tab **Tools**. The first box says what stands in the way and what moved the grade. Say: "Only the person who decides sees this. We never send it to the customer, because it would teach a cheat what to change."
+- **How much may sales fall?** Open Meruva Textiles, tab **Tools**, under **What if sales fall?** Say: "It's a calculation, not a forecast."
+- **What changed since run 1.** After the trick: open that case, write a reason, click **Send back**, then **Upload documents**, and **Start analysis** without a new file. The case runs again, and the Summary says "Still the same problem." Say: "With a fresh statement from the bank, this says that the problem is gone. And if a check could not be made again, it says so. That isn't an improvement."
+- **Tell the customer.** After a decision, the box "Tell the customer" on the case page shows a draft. Switch between English, Telugu and Hindi. Say: "It never says why we suspect something, and nothing goes out by itself." Without a mail account the box says that mail is not set up; that is fine for the demo.
+- **Sanctions.** After you approved Meruva Textiles, open **Sanctions**. Say: "Each time we open this page, the signed memo is checked again. If a letter was changed, we see it."
+- **Print the memo.** Open Meruva Textiles, tab **Memo**, and print. Every figure has a numbered source.
+- **Ask Hetu.** Open Talari Traders, click **Ask about this case**, ask `Why is it blocked?` Then click one of the next questions.
 - **Palmora Agro**: open the case, click **Add the missing document** and add `8-palmora-bank-statement.pdf` from the `FILES=` folder. Account details: Applicant, Current, Palmora Agro, SYNT0000001. Click **Upload** and wait until the bank statement says "Uploaded". Then click **Start analysis**; the agents finish the case.
 - **Audit trail as `admin1`**: only an admin has the button **Verify the hash chain**, which checks the real trail. Use a private (incognito) window for this.
 - **How it works**: each agent, what it checks and what it does when something is missing.
@@ -128,8 +137,8 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 - **Do you use an AI model to decide?** "No. All figures, rules and grades are normal code, so the same papers always give the same result. A local model can help to word an answer in the chat, but it is off unless we switch it on."
 - **Does it work with real bank statements?** "We haven't tried one. It reads our own layout and six common column styles that we drew ourselves."
 - **How good is it?** "The Desk page shows how often each trick was caught. We made those cases ourselves, so it says nothing about other kinds of fraud."
-- **What happens without internet?** "It keeps working. On 25 December we switched the network off, and it still caught the circle trick. Everything runs on this laptop."
-- **Can someone use one bank statement for two loans?** "The case gets a warning that names the other case; it's in the Tools tab. It blocks nothing, because an honest customer can send the same statement twice. So the officer asks why. If somebody also changes one of the first or last rows, we miss it."
+- **What happens without internet?** "It keeps working. On 25 December we switched the network off, and it still caught the circle trick. All checks run on this laptop, and so does Hetu, who answers questions about a case. Only two extras need internet: sending an e-mail to the customer, and Sarathi's wider answers to general questions. Both are off today." (Say the last sentence only if it is true.)
+- **Can someone use one bank statement for two loans?** "The case gets a warning that names the other case; it's in the Tools tab. It compares the other papers, the PAN and the bank account too. It blocks nothing, because an honest customer can send the same statement twice. So the officer asks why. If somebody also changes one of the first or last rows, we miss it."
 - **What did you not manage?** "It can't read scans or photos. We haven't tried a real bank's file. And some tricks still get past us, for example a changed number when every later balance is corrected too. We wrote all of them down."
 
 ## After the demo
