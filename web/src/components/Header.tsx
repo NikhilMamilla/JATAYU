@@ -28,11 +28,12 @@ function MainNav({ role }: { role: UserView["role"] }) {
     window.addEventListener("resize", place);
     return () => { active = false; window.removeEventListener("resize", place); };
   }, [pathname, role]);
+  const comparing = pathname.startsWith("/compare/"); // two cases side by side belong to Cases
   return (
     <nav className="nav" aria-label="Main" ref={nav}>
       {spot && <span className="nav-spot" aria-hidden="true" style={{ left: spot.left, width: spot.width }} />}
       <NavLink to="/desk">Desk</NavLink>
-      <NavLink to="/cases">Cases</NavLink>
+      {comparing ? <Link to="/cases" className="active" aria-current="page">Cases</Link> : <NavLink to="/cases">Cases</NavLink>}
       <NavLink to="/sanctions">Sanctions</NavLink>
       {role !== "analyst" && <NavLink to="/try">Try to fool us</NavLink>}
       <NavLink to="/engine">How it works</NavLink>

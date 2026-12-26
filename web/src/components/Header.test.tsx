@@ -25,6 +25,10 @@ describe("the bar at the top", () => {
     show("officer", "/cases/CASE-1/steps");
     expect(screen.getByRole("link", { name: "Cases" }).getAttribute("aria-current")).toBe("page");
   });
+  it("marks Cases when two cases stand side by side", () => {
+    show("officer", "/compare/CASE-1/CASE-2");
+    expect(screen.getAllByRole("link").filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.textContent)).toEqual(["Cases"]);
+  });
   it("opens the account menu; Escape closes it and gives the focus back; it signs out", () => {
     show("officer");
     const me = screen.getByRole("button", { name: "Your account" });

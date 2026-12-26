@@ -29,6 +29,7 @@ import "./styles/agents.css";
 import "./styles/after.css";
 import "./styles/lists.css";
 import "./styles/audit.css";
+import "./styles/compare.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 
