@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import pytest
 from tests.api.helpers import Harness
+from tests.api.test_lifecycle_services import StoreHarness
+from tests.api.test_lifecycle_services import h as store_h  # noqa: F401
+from tests.api.test_sanctions import _decide
 
 AUDIT = "/api/v1/audit"
 
@@ -48,3 +51,29 @@ def test_t_api_73_verify_ok_then_detects_tampering(h: Harness) -> None:
     record.payload = record.payload.replace("AUTH_LOGIN_SUCCEEDED", "AUTH_LOGOUT")
     broken = h.client.get(f"{AUDIT}/verify", headers=headers).json()
     assert broken == {"ok": False, "events_checked": 1, "first_broken_seq": 1}
+
+
+def test_only_the_decisions_with_the_business_and_the_role_across_pages(
+    store_h: StoreHarness,  # noqa: F811
+) -> None:
+    kinds = ["APPROVE", "REJECT", "SEND_BACK"]
+    made = [_decide(store_h, kind)[0] for kind in kinds]
+    headers = store_h.headers("officer1")
+    params = {"decisions": "true", "page_size": 1}
+    pages = [
+        store_h.client.get(AUDIT, params={**params, "page": n}, headers=headers).json()
+        for n in (1, 2, 3)
+    ]
+    assert [p["total"] for p in pages] == [3, 3, 3]  # the count is of the decisions, on every page
+    found = [p["items"][0] for p in pages]
+    assert [e["case_id"] for e in found] == made[::-1]
+    assert [e["decision"] for e in found] == kinds[::-1]
+    assert {(e["business"], e["actor_role"], e["actor_name"]) for e in found} == {
+        ("SYNTHETIC STORE CO", "officer", "officer1")
+    }
+    every = store_h.client.get(AUDIT, headers=headers).json()
+    assert every["total"] > 3
+    signed_in = next(e for e in every["items"] if e["action"] == "AUTH_LOGIN_SUCCEEDED")
+    assert signed_in["business"] is None and signed_in["actor_role"] == "officer"
+    system = [e for e in every["items"] if e["actor_user_id"] is None]
+    assert all(e["actor_role"] is None for e in system)

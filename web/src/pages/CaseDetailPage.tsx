@@ -359,6 +359,7 @@ export function CaseDetailPage() {
               </CasePanel>
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+                {canUpload && <p><Link className="btn" to={`/audit?case=${encodeURIComponent(detail.case_id)}`}>See who did what, and when <Icon name="chevron-right" /></Link></p>}
               </CasePanel>
               {decided && messages && (
                 <CasePanel id="tell" active={tab}>

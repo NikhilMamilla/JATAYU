@@ -351,7 +351,13 @@ class Services(Protocol):
     ) -> DecisionView: ...
 
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]: ...
 
     def verify_audit_chain(self) -> AuditVerifyResponse: ...

@@ -895,6 +895,8 @@ export interface components {
              * @description the username of actor_user_id; null for the system
              */
             actor_name?: string | null;
+            /** @description the role of actor_user_id today; null for the system */
+            actor_role?: components["schemas"]["Role"] | null;
             /** Actor User Id */
             actor_user_id: string | null;
             /**
@@ -902,6 +904,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Business
+             * @description the business of case_id; null once the case was deleted
+             */
+            business?: string | null;
             /** Case Id */
             case_id: string | null;
             /** @description which decision a DECISION_ACCEPTED event records */
@@ -2657,6 +2664,8 @@ export interface operations {
             query?: {
                 case_id?: string | null;
                 action?: components["schemas"]["AuditAction"] | null;
+                /** @description only the decisions, and the refused ones */
+                decisions?: boolean;
                 page?: number;
                 page_size?: number | null;
             };

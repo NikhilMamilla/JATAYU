@@ -401,9 +401,9 @@ export class ApiClient {
     });
   }
 
-  listAudit(filter: { page?: number; pageSize?: number; caseId?: string } = {}): Promise<AuditListResponse> {
+  listAudit(filter: { page?: number; pageSize?: number; caseId?: string; decisions?: boolean } = {}): Promise<AuditListResponse> {
     return this.request("GET", "/api/v1/audit", {
-      query: { case_id: filter.caseId, page: filter.page, page_size: filter.pageSize },
+      query: { case_id: filter.caseId, decisions: filter.decisions ? "true" : undefined, page: filter.page, page_size: filter.pageSize },
     });
   }
 

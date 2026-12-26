@@ -37,6 +37,7 @@ from saakshya.api.errors import ApiError
 from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
 from saakshya.api.sanctions_view import SanctionsView, SanctionView
 from saakshya.api.schemas import (
+    DECISION_ACTIONS,
     AnswerView,
     AuditAction,
     AuditEventView,
@@ -231,7 +232,13 @@ class DevServices:
             self.audit.append(_AuditRecord(view=view, payload=payload))
 
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]:
         with self._lock:
             rows = [
@@ -239,6 +246,7 @@ class DevServices:
                 for r in self.audit
                 if (case_id is None or r.view.case_id == case_id)
                 and (action is None or r.view.action == action)
+                and (not decisions_only or r.view.action in DECISION_ACTIONS)
             ]
         rows.reverse()  # newest first
         return rows[offset : offset + limit], len(rows)

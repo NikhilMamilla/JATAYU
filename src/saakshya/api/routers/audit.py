@@ -26,12 +26,15 @@ def list_audit(
     settings: SettingsDep,
     case_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9-]{1,64}$")] = None,
     action: Annotated[AuditAction | None, Query()] = None,
+    decisions: Annotated[
+        bool, Query(description="only the decisions, and the refused ones")
+    ] = False,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int | None, Query(ge=1)] = None,
 ) -> AuditListResponse:
     """Officers and admins. Newest first."""
     offset, limit = page_window(page, page_size, settings.page_size_default, settings.page_size_max)
-    items, total = services.list_audit(case_id, action, offset, limit)
+    items, total = services.list_audit(case_id, action, offset, limit, decisions_only=decisions)
     return AuditListResponse(items=items, page=page, page_size=limit, total=total)
 
 

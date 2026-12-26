@@ -343,6 +343,17 @@
             "description": "the username of actor_user_id; null for the system",
             "title": "Actor Name"
           },
+          "actor_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the role of actor_user_id today; null for the system"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -358,6 +369,20 @@
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the business of case_id; null once the case was deleted",
+            "title": "Business"
           },
           "case_id": {
             "anyOf": [
@@ -5209,6 +5234,18 @@
                 }
               ],
               "title": "Action"
+            }
+          },
+          {
+            "description": "only the decisions, and the refused ones",
+            "in": "query",
+            "name": "decisions",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "only the decisions, and the refused ones",
+              "title": "Decisions",
+              "type": "boolean"
             }
           },
           {

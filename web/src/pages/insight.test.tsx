@@ -106,9 +106,9 @@ it("marks only the rows that differ", async () => {
 
 it("tells where the audit check stopped, and that the last line is the weak one", async () => {
   render(<ChainTrial client={{ tryAudit: async () => ({ events: 9, changed_seq: 9, action: "CASE_CREATED", before: null, after: "x", found_at: 9, found_at_with_new_code: null }) }} />);
-  await userEvent.click(screen.getByRole("button", { name: "Change it in a copy" }));
-  expect(await screen.findByText("The check found it at line #9.")).toBeTruthy();
-  expect(screen.getByText(/because it is the last line/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Show me" }));
+  expect(await screen.findByText("Caught at line 9. Its seal no longer matches.")).toBeTruthy();
+  expect(screen.getByText(/it is the last line/)).toBeTruthy();
 });
 
 it("plays a finished log again from the first line", async () => {

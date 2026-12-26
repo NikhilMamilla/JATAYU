@@ -167,10 +167,10 @@ describe("plain answers and words", () => {
 
   it("the audit trail says who and what", () => {
     const event = (over: Partial<AuditEventView>) => ({ action: "DECISION_ACCEPTED", decision: null, actor_name: null, actor_user_id: null, subject_ref: null, ...over }) as AuditEventView;
-    expect(eventWords(event({ decision: "REJECT" }))).toBe("Rejected by a person");
-    expect(eventWords(event({ action: "CASE_STATUS_CHANGED", subject_ref: "REMOVED" }))).toBe("Case deleted from the list");
+    expect(eventWords(event({ decision: "REJECT" }))).toBe("Rejected the loan");
+    expect(eventWords(event({ action: "CASE_STATUS_CHANGED", subject_ref: "REMOVED" }))).toBe("Deleted the case from the list");
     expect(whoWords(event({ actor_name: "officer1", actor_user_id: "USER-1" }))).toBe("officer1");
-    expect(whoWords(event({}))).toBe("the system");
+    expect(whoWords(event({}))).toBe("The system");
     expect(shortRef(`findings:FND-${"a".repeat(64)}`)).toBe("findings:FND-aaaaaaaa…aaaa");
   });
 

@@ -48,11 +48,6 @@
 .decided-reason { margin: 0 0 var(--space-3); padding: 10px var(--space-3); border-left: 3px solid var(--accent); background: var(--page); font: 400 16px/24px var(--font-serif); overflow-wrap: anywhere; }
 
 
-/* Audit trail: a long id wraps inside its cell, so nothing runs off the screen. */
-.audit-table { overflow-x: auto; }
-.audit-table td { overflow-wrap: anywhere; vertical-align: top; }
-.audit-table .audit-when, .audit-table .audit-who, .audit-table .num { white-space: nowrap; overflow-wrap: normal; }
-.audit-table .audit-what { min-width: 16rem; }
 
 .engine-docs td:nth-child(2) { white-space: nowrap; }
 
