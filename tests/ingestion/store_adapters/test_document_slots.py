@@ -95,7 +95,7 @@ def test_dsl_05_migration_0007_applies_over_a_populated_version_6_database() -> 
             connection.execute("INSERT INTO schema_version VALUES (?, datetime('now'))", (number,))
     insert_case_as_plain_sql(connection, CASE)
     add_document(connection)
-    assert migrate(connection) == 8
+    assert migrate(connection) == 9
     assert connection.execute("SELECT COUNT(*) FROM documents").fetchone()[0] == 1  # untouched
     tables = {
         r["name"] for r in connection.execute("SELECT name FROM sqlite_master WHERE type='table'")
