@@ -840,3 +840,11 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **An analyst sees no button that the server would refuse:** no decision, no answer to an objection, no new case on the Desk, no trick page. It says "An officer decides this case." The server refuses as before.
     - **The printed memo:** sources in three columns, no text under 8 pt, covers with two digits rounded down, money without empty paise.
     No change under `contracts/` or `config/`, and no new package.
+
+112. **26 December 2026: a help card answers only a question about the app.** Owner: Nikhil.
+    - A word in common was enough before. "Why do banks ask for so many papers" got the upload page, because both speak of papers.
+    - Now each help text names what a question must be about (`_ABOUT` in `assistant/desk.py`). A rule answers only when the question holds a word that is more than everyday shop talk. Every other question gets "I don't have an answer", and may then go to the online model as before, never with a customer in it.
+    - The old question sets, with the old and the new code, are in `docs/results/chat_questions.md`.
+    - **An analyst may create a case and start a run.** The API design says so (section on roles). The screen hides "New case" from an analyst; the server allows it. Looked at again and left as it is.
+    - **A GST return or KYC record that is sent twice:** looked at, not changed. See `docs/results/known_misses.md`.
+    No change under `contracts/` or `config/`, and no new package.
