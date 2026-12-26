@@ -63,7 +63,7 @@ def test_a_fresh_statement_solves_the_problem(desk: Desk, monkeypatch: pytest.Mo
     assert done["decision"].startswith("Sent back by officer1 on ")
     assert done["decision"].endswith(f": {ASKED}")
     rows = {r["name"]: r for r in done["rows"]}
-    assert rows["Bank statement"]["before"] == "The first file"
+    assert rows["Bank statement"]["before"] == "The earlier file"
     assert rows["Bank statement"]["now"] == "A new file"
     problem = next(r for r in done["rows"] if r["state"] == "GONE")
     assert problem["now"] == "No longer there" and "does not add up" in problem["before"]

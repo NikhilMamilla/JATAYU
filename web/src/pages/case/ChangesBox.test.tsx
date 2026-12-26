@@ -11,7 +11,7 @@ const CHANGES = {
   decision: "Sent back by officer1 on 26 December: please send a fresh statement.",
   note: null,
   rows: [
-    { state: "DIFFERS", name: "Bank statement", before: "The first file", now: "A new file" },
+    { state: "DIFFERS", name: "Bank statement", before: "The earlier file", now: "A new file" },
     { state: "GONE", name: "A row does not add up", before: "Row 41", now: "Not found" },
     { state: "UNCHECKED", name: "One buyer brings most of the money", before: "46%", now: "Could not be checked" },
   ],
@@ -31,7 +31,7 @@ test("says first what became of the problem, then why the case ran again, then t
   expect(screen.getByText(/Sent back by officer1 on 26 December/)).toBeTruthy();
   const rows = within(screen.getByRole("table")).getAllByRole("row").map((r) => r.textContent);
   expect(rows[0]).toBe("WhatBefore (run 1)Now (run 2)");
-  expect(rows[1]).toBe("Bank statementThe first fileA new file");
+  expect(rows[1]).toBe("Bank statementThe earlier fileA new file");
   expect(rows[2]).toBe("A row does not add upGoneRow 41Not found");
   expect(rows[3]).toContain("Not checked");
 });

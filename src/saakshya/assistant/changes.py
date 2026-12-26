@@ -146,7 +146,7 @@ def _paper_rows(old: Run, new: Run) -> list[Difference]:
         if a != b:
             now = "Not given" if not b else "One more file" if a and a < b else "A new file"
             name = DOCS.get(kind, "paper")
-            out.append(Difference("DIFFERS", name[0].upper() + name[1:], "The first file" if a else "Not given", now))  # fmt: skip
+            out.append(Difference("DIFFERS", name[0].upper() + name[1:], "The earlier file" if a else "Not given", now))  # fmt: skip
     return out
 
 
@@ -155,9 +155,8 @@ def compare(old: Run, new: Run) -> Changes:
     now = {s.key: s for s in in_the_way(new.review) if s.kind != "NICE"}
     stops_was = {k for k, s in was.items() if s.kind in _STOPS}
     stops_now = {k for k, s in now.items() if s.kind in _STOPS}
-    main = stops_was or set(
-        was
-    )  # what the case was about: what blocked it, or else what had to be answered
+    # what the case was about: what blocked it, or else what had to be answered
+    main = stops_was or set(was)
     fresh = (stops_now or (set() if stops_was else set(now))) - set(was)
     still = [k for k in was if k in main and k in now]
     gone = [k for k in was if k not in now]
