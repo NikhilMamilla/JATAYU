@@ -74,6 +74,7 @@ it("takes somebody's own files, guesses the business, and shows what was found",
   expect((screen.getByLabelText("Name of the business") as HTMLInputElement).value).toBe("Ganga Mills");
   await userEvent.click(screen.getByRole("button", { name: "Start the agents" }));
   expect(await screen.findByText("Papers are missing")).toBeTruthy();
+  expect(screen.getByText("1 file was read and put into one case.")).toBeTruthy();
   expect((client.createCase as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe("Ganga Mills");
 });
 
