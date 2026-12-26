@@ -102,3 +102,16 @@ What it does not find:
 | A statement with fewer than six rows | too thin to tell from another; only the same file hash is found |
 | A statement of a case that was removed | left out on purpose: a removed case is not shown anywhere |
 | A paper removed from a case | the store has no such state; only a whole case can be removed |
+
+## A second GST return or KYC record (26 December 2026)
+
+A bank statement had a problem: chance could decide which of two was read (decision 110). We tried the same with a GST return and a KYC record, with real PDF files, the real worker and both orders of upload: first a paper of another company, then the right one, and the other way round.
+
+**Chance never decides here.** No paper wins, whichever came first:
+
+| Sent twice | What the app does | The case |
+|---|---|---|
+| KYC record | uses neither of the two | blocked, no grade |
+| GST return for the same months | compares neither with the bank; a wrong name on either one still counts | blocked |
+
+**The gap:** the right paper does not take the place of the wrong one. After a wrong KYC record or GST return, the case stays blocked, also when the right paper is sent. The page says "could not be checked, because a figure is missing", and not that there are two papers. The way out today is a new case. This is the safe side: no wrong loan can pass. To let an officer replace a paper is a decision of its own, because it says whose identity counts.

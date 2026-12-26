@@ -291,6 +291,34 @@ def help_cards(first: int) -> tuple[Card, ...]:
     return tuple(Card(f"F{i}", "help", h[0], (), h[2]) for i, h in enumerate(HELP, first))
 
 
+_PAPER = r"(?:papers?|documents?|files?|pdfs?|statements?)"
+_HOW = r"(?:how|where|can i|may i|i want to|help me)"
+_ABOUT: Final = tuple(
+    re.compile(p, re.I)
+    for p in (
+        rf"\b{_HOW}\b.*\b(?:new|start|create|open|add|begin|make|enter|register)\b.*\b(?:case|loan|application)\b|^(?:new|start|create|add) (?:a |an )?(?:new )?(?:case|loan|application)\b",
+        rf"\bupload\w*\b|\b{_HOW}\b.*\b(?:put|add|attach|submit|load)\b.*\b{_PAPER}\b|\b(?:which|what) {_PAPER} (?:does|do|can) (?:this app|the app|it|you|the agents?|the system) (?:read|take|accept|understand|need)\b",
+        r"\b(?:start|begin|run|launch)\w*\b.*\b(?:analysis|checks?|agents?)\b",
+        r"\bwho(?:se)?\b(?!.*\b(?:grade|amount)\b).*\b(?:approve|reject|sanction|decide|decides|decision)\b|\b(?:can|may|how (?:do|can|to))\b(?!.*\b(?:grade|amount|if|when)\b).*\b(?:approve|reject|sanction)\b(?! letter)|\bsend\b.*\bback\b|\bwhat does (?:approve|reject|send back)\b",
+        r"\bdisburs\w*|\b(?:does|do|can|will|is|are)\b.*\b(?:app|system|you|it|agents?|here)\b.*\b(?:pay|pays|paid|transfer\w*|release\w*)\b.*\b(?:money|loans?|amounts?|out)\b",
+        r"\bcode\b|\bwhat (?:each|every|the) agents? did\b|\bhow\b.*\bresults?\b.*\bmade\b",
+        r"\baudit\b|\bwho (?:did|changed|touched) (?:what|it|which)\b|\b(?:activity|action) (?:log|history)\b",
+        r"\bfool\b|\btricks?\b|\b(?:test|try)\b.*\b(?:app|agents?|system|fake|own (?:papers?|pdfs?|files?))\b",
+        r"\bhow (?:does|do) (?:it|this|the (?:app|system|agents?)|this (?:app|system))\b.*\bworks?\b|\bwhere\b.*\b(?:rules?|score ?card)\b",
+        r"\b(?:names?|list|which|who|what)\b.*\bagents\b",
+        r"^(?:is|are|do|does)\b.*\b(?:real|fake|true|made.?up|synthetic|dummy)\b.*|\bmade.?up data\b",
+        r"^(?=.*\b(?:do|does|is|are|which|what)\b)(?=.*\b(?:you|app|this|it|here|agents?|system)\b).*\b(?:ai|llm|gpt|ollama|rag|machine learning|language model|model)\b",
+        r"\b(?:delete|remove|erase)\w*\b.*\b(?:cases?|applications?|this|it)\b",
+        r"\bdark\b|\bthemes?\b|\bnight mode\b|\blight (?:mode|screen)\b",
+    )
+)
+"""What a question must be about before the help text on the same line of HELP may answer it. A word in common is not
+enough: "why do banks ask for so many papers" is no question about our upload page."""
+_SHARED: Final = frozenset(w for x in re.findall(r"\w+", "read statement statements name names customer customers business businesses shop shops firm company companies bank banks paper papers document documents file files good better best new old young year years month months day days money people person human buyer buyers buy sell team work working learn start open pay late early owner sales sale own show say first last many much big small large one two way make made give take keep start fail real clean clear write written open time long short need trust train market person party parts change changed other same low high why how who what when where which") for w in words(x))  # fmt: skip
+"""Words that our rules share with any talk about a shop. A rule answers only when the question holds another one."""
+_FIGURE = re.compile(r"\bhow old (?:must|should|can|is)\b|\bage of\b|\bhow long\b.*\bloans?\b|\bloans?\b.*\bhow long\b|\bstatements?\b.*\bmonths?\b|\bmonths?\b.*\bstatements?\b|\b(?:one|single|same) (?:customer|buyer|payer)\b|\bpercent\b|%|\bhow many (?:months|payments|years)\b", re.I)  # fmt: skip
+
+
 _TOPIC: Final[tuple[tuple[str, tuple[str, ...], str], ...]] = (
     (r"circle|circular|round|rotat\w*|loop\w*|cycl\w*|back and forth", ("CIRCULAR_TRADING", "ROUND_TRIPPING"), "money going round"),
     (r"hidd?en|hid(?:e|es|ing)?\b|conceal\w*|invisible|inject\w*|white (?:text|writing|words)|unseen", ("HIDDEN_TEXT", "INJECTION_PHRASE"), "hidden text in a file"),
@@ -702,6 +730,9 @@ def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) 
         and re.search(r"\b(lakhs?|lacs?|crores?|cr|rs|rupees|thousand)\b", text, re.I)
     ):
         text += " loan amount limit"  # "can a loan of 60 lakh be given": the limit on the amount holds the answer
+    if (meant := next((c for c, about in zip(helps, _ABOUT, strict=True) if about.search(text)), None)) is not None:  # fmt: skip
+        return DeskAnswer((DeskLine(meant.text, links[meant.card_id]),), "HELP")
+    figure = _FIGURE.search(text) is not None
     text = _NUMBER.sub(
         " ", text
     )  # "cibil is 600": the 600 is no topic; the rule it is about holds the limit
@@ -709,7 +740,6 @@ def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) 
     everything = (*rules, *helps)
     known = {w for c in everything for w in (*words(c.text), *words(c.keys))}
     unknown = {w for w in asked if w not in known and not get_close_matches(w, known, 1, 0.84)}
-    how_to = _HOW_TO.search(text) and not _RULE.search(text)
     defining = bool(_MEANING.search(text))
 
     spread = Counter(w for c in everything for w in {*words(c.text), *words(c.keys)})
@@ -721,15 +751,18 @@ def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) 
         return not defining or all(spread[w] != 1 for w in asked - unknown - mine)
 
     def search(pool: Sequence[Card]) -> list[tuple[Card, float]]:
-        """A rule counts a little more than the points the same fact gives, and a how-to more for a how-to question."""
+        """A rule counts a little more than the points the same fact gives."""
         hits = [
-            (c, s * (1.4 if "(POL-" in c.text else 1.6 if how_to and c.topic == "help" else 1.0))
+            (c, s * (1.4 if "(POL-" in c.text else 1.0))
             for c, s, cover in rank(text, pool, guess_topic=False)
-            if cover >= MIN_COVER and _knows(c, unknown, asked) and holds_the_term(c)
+            if (figure or (asked - _SHARED) & {*words(c.text), *words(c.keys)})
+            and cover >= MIN_COVER
+            and _knows(c, unknown, asked)
+            and holds_the_term(c)
         ]
         return sorted(hits, key=lambda h: -h[1])
 
-    found = search(everything) if asked else []
+    found = search(rules) if asked else []
     if not found:
         return _nothing()
     best = found[0][1]
@@ -738,14 +771,8 @@ def look_up(text: str, engine: Mapping[str, Any], writer: Writer | None = None) 
     if writer and (raw := writer(text, near)):
         lines, dropped = check(raw, near, text)
         if lines:
-            return DeskAnswer(tuple(DeskLine(x.text, links.get(near[0].card_id, "/engine")) for x in lines), "MODEL", dropped=dropped)  # fmt: skip
-    first = near[0]
-    keep = [c for c in near if c.topic == first.topic][: 1 if first.topic == "help" else 2]
-    return DeskAnswer(
-        tuple(DeskLine(c.text, links.get(c.card_id, "/engine")) for c in keep),
-        "HELP" if first.topic == "help" else "POLICY",
-        dropped=dropped,
-    )
+            return DeskAnswer(tuple(DeskLine(x.text, "/engine") for x in lines), "MODEL", dropped=dropped)  # fmt: skip
+    return DeskAnswer(tuple(DeskLine(c.text, "/engine") for c in near[:2]), "POLICY", dropped=dropped)  # fmt: skip
 
 
 def _answer(

@@ -334,3 +334,27 @@ The two that miss a word: question 6 expected dates in 2026, but the made-up sta
 The old 120 questions: 115 right, as before. The two questions that went to the stand-in model held only the page and the question.
 
 This says how these wordings are answered. It doesn't say how good a real online model is: none was asked.
+
+## 26 December 2026, afternoon: general or about the app?
+
+The question was whether a help card may answer (decision 112). Two lists were written before the code: 20 general questions and 20 about the app.
+
+| | Before | After |
+|---|---|---|
+| The 3 general questions that got a wrong card | 0 of 3 | 3 of 3 |
+| 20 new general questions (right: no card of ours) | 16 | 20 |
+| 20 new questions about the app | 13 | 20 |
+
+The rule was changed until these were right, so they say little about new wordings. **40 more questions, asked once after that: 17 of 20 general and 17 of 20 about the app.** Two of the six misses were repaired afterwards. The others are still there: "how do I check if a coin is fake" gets the fraud rule, "how do I teach a new person my work" gets the list of waiting cases, and "where can I add a missing document" and "who changed what in a case" get a list of cases.
+
+### The old questions, same office, old and new code
+
+| Set | Before | After |
+|---|---|---|
+| The 120 | 115 | 115, no answer changed |
+| The 30 | 30 | 30 |
+| The 259 development questions | 256 | 256 |
+| Set A | 38 of 40 | 38 of 40 |
+| Set B | 26 of 40 | 26 of 40 |
+
+The first version of the change lost one of the 30 and two of the 259. This comparison found them, and they are repaired and tested. The 259 stood at 259 before; the three were lost with the changes of 26 December, before this one. In set B one question ("how many files did officer1 reject") had no answer and now gets a rule that doesn't fit: wrong before and after.
