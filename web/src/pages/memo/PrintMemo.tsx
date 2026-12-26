@@ -10,7 +10,7 @@ import { type ApiError, toApiError } from "../../errors";
 import { whoText } from "../../lib/decision";
 import { formatWhen } from "../../lib/when";
 import { objectionSentence, ruleValue, ruleWords } from "../../lib/words";
-import { coverAfterLoan, coverLimit } from "../case/DecisionBanner";
+import { coverAfterLoan, coverLimit, twoDecimalsDown } from "../case/DecisionBanner";
 import { sectionWords } from "../case/MemoTab";
 import { rulesInOrder } from "../case/RulesTab";
 import { rateText } from "../case/SummaryTab";
@@ -38,6 +38,11 @@ async function loadPaper(client: PrintClient, caseId: string): Promise<PaperData
   }
   return { detail, packet, risk: workflow.risk ?? null, sources, printedAt: new Date().toISOString() };
 }
+
+/** Money without empty paise: ₹20,00,000.00 becomes ₹20,00,000, and ₹65,477.44 stays. */
+const tidy = (text: string) => text.replace(/(₹[\d,]*\d)\.00(?!\d)/g, "$1");
+/** A cover of 1.4433 is 1.44 here, rounded down, as in the box at the top. */
+const shortValue = (value: string) => (/^-?\d+\.\d{3,}$/.test(value) ? twoDecimalsDown(value) : tidy(value));
 
 /** The answer in one line, as the case page gives it. */
 function answer(detail: CaseDetail, packet: ReviewPacket): string {
@@ -87,21 +92,21 @@ export function Paper({ data }: { data: PaperData }) {
           <h3>{sectionWords(section)}</h3>
           {kept.filter((s) => s.section === section).map((s) => (
             <p key={s.sentence_id}>
-              {s.text.replace(", which can be opened here.", ".")}{" "}
+              {tidy(s.text.replace(", which can be opened here.", "."))}{" "}
               {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, s.text.startsWith("The fraud checks found")))}</sup> : <span className="printout-small">(no source)</span>}
             </p>
           ))}
         </section>
       ))}
       {cam.deleted_count > 0 && <p className="printout-small">{cam.deleted_count === 1 ? "1 sentence was" : `${cam.deleted_count} sentences were`} left out, because no paper proves {cam.deleted_count === 1 ? "it" : "them"}.</p>}
-      {cam.limitations.map((l) => <p key={l} className="printout-small">{l}</p>)}
+      {cam.limitations.map((l) => <p key={l} className="printout-small">{tidy(l)}</p>)}
       <h2>The rules</h2>
       <table>
         <thead><tr><th scope="col">Rule</th><th scope="col">Needed</th><th scope="col">Found</th><th scope="col">Result</th></tr></thead>
         <tbody>
           {rulesInOrder(packet.policy_results).map((r) => {
             const { value, limit: needed } = ruleValue(r);
-            return <tr key={r.rule_id}><td>{ruleWords(r.rule_id)}{r.rule_kind === "HARD" ? " (hard)" : ""}</td><td>{needed}</td><td>{value}</td><td>{RESULT[r.outcome]}</td></tr>;
+            return <tr key={r.rule_id}><td>{ruleWords(r.rule_id)}{r.rule_kind === "HARD" ? " (hard)" : ""}</td><td>{tidy(needed)}</td><td>{shortValue(value)}</td><td>{RESULT[r.outcome]}</td></tr>;
           })}
         </tbody>
       </table>
@@ -110,7 +115,7 @@ export function Paper({ data }: { data: PaperData }) {
         <ol className="printout-objections">
           {packet.objections.map((o) => (
             <li key={o.objection_id}>
-              {objectionSentence(o.text)} <em>{o.answer_text ? "Answered:" : o.blocker_class === "HARD" ? "Blocks the loan." : "Not answered."}</em> {o.answer_text}
+              {tidy(objectionSentence(o.text))} <em>{o.answer_text ? "Answered:" : o.blocker_class === "HARD" ? "Blocks the loan." : "Not answered."}</em> {o.answer_text}
             </li>
           ))}
         </ol>

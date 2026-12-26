@@ -18,7 +18,7 @@
   .printout h2 { margin: 12pt 0 4pt; padding-bottom: 2pt; border-bottom: 1pt solid black; font: 700 13pt/16pt var(--font-display); break-after: avoid; }
   .printout h3 { margin: 7pt 0 1pt; font: 700 10.5pt/14pt var(--font-sans); break-after: avoid; }
   .printout section > p { margin: 0 0 3pt; max-width: none; orphans: 2; widows: 2; }
-  .printout sup { font: 400 7.5pt/8pt var(--font-sans); }
+  .printout sup { font: 400 8pt/8pt var(--font-sans); }
   .printout .printout-small { font-size: 9pt; }
   .printout .printout-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5pt 10pt; margin: 9pt 0; padding: 7pt 9pt; border: 1pt solid black; break-inside: avoid; }
   .printout .printout-facts dt { font: 400 8.5pt/11pt var(--font-sans); }
@@ -31,8 +31,8 @@
   .printout th { font-weight: 700; }
   .printout ol { margin: 0; padding-left: 20pt; }
   .printout li { margin: 0 0 2.5pt; break-inside: avoid; }
-  .printout .printout-sources { font: 400 8.5pt/11.5pt var(--font-sans); columns: 2; column-gap: 16pt; list-style: none; padding: 0; }
-  .printout .printout-sources li { padding-left: 20pt; text-indent: -20pt; }
+  .printout .printout-sources { font: 400 8pt/10pt var(--font-sans); columns: 3; column-gap: 12pt; list-style: none; padding: 0; }
+  .printout .printout-sources li { margin: 0 0 1pt; padding-left: 16pt; text-indent: -16pt; }
   .printout > .printout-small { margin: 2pt 0; }
   .printout .printout-decision { break-inside: avoid; }
   .printout .printout-sign { margin-top: 26pt; padding-top: 2pt; border-top: 0.5pt solid black; width: 60%; }

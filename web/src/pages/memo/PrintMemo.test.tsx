@@ -52,6 +52,32 @@ describe("the printed memo", () => {
     expect(text).toContain("1 sentence was left out, because no paper proves it.");
     expect(text).not.toContain("An unproved claim.");
   });
+  it("writes a cover with two digits, rounded down, and money without empty paise", async () => {
+    const base = packet();
+    show({
+      ...base,
+      policy_results: [{ ...base.policy_results[0]!, observed_text: "1.4499" }],
+      metrics: [{ ...base.metrics[0]!, value_text: "1.4499" }],
+      cam: { ...base.cam, limitations: ["Cash of ₹5,000.00 was not explained."], sentences: [{ ...base.cam.sentences[0]!, text: "The loan is ₹20,00,000.00 and the EMI is ₹65,477.44, not ₹1.005." }] },
+      objections: [{ ...base.objections[0]!, text: "₹3,00,000.00 came back." }],
+    });
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    const text = paper().textContent ?? "";
+    expect(text).toContain("The loan is ₹20,00,000 and the EMI is ₹65,477.44, not ₹1.005.");
+    expect(text).toContain("Cash of ₹5,000 was not explained.");
+    expect(text).toContain("₹3,00,000 came back.");
+    expect(within(within(paper()).getByRole("table", { hidden: true })).getByText("1.44")).toBeTruthy();
+    expect(text).toContain("1.44×, needs 1.25");
+    expect(text).not.toContain("1.449");
+  });
+  it("keeps the sources tight, and no text smaller than 8 pt", () => {
+    const css = Object.values(import.meta.glob("../../styles/print.css", { query: "?raw", import: "default", eager: true }) as Record<string, string>)[0] ?? "";
+    expect(/\.printout-sources \{[^}]*columns: 3;/.test(css)).toBe(true);
+    const sizes = [...css.matchAll(/(?:font: \d+ |font: |font-size: )([\d.]+)pt/g)].map((m) => Number(m[1]));
+    expect(sizes.length).toBeGreaterThan(10);
+    expect(Math.min(...sizes)).toBeGreaterThanOrEqual(8);
+  });
   it("does not say 'opened here' on paper", async () => {
     const base = packet();
     show({ ...base, cam: { ...base.cam, sentences: [{ ...base.cam.sentences[0]!, section: "fraud", text: "The fraud checks found money that went in a circle. It rests on 6 rows, which can be opened here." }] } });
