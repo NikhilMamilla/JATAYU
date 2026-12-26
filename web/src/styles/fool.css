@@ -43,7 +43,7 @@
 .fool-cell-caught, .fool-cell-left { color: var(--pass); font-weight: 600; }
 .fool-cell-missed, .fool-cell-false { color: var(--stop); font-weight: 600; }
 @media (prefers-reduced-motion: no-preference) { .fool-doing svg, .ask-wait svg { animation: step-turn 1.2s linear infinite; } }
-@media (max-width: 1000px) { .fool-grid { grid-template-columns: 1fr; } }
+@container page (max-width: 900px) { .fool-grid { grid-template-columns: 1fr; } }
 .fool-mode { margin: 0 0 var(--space-4); }
 .fool-form > label { display: block; margin: 0 0 var(--space-3); font: 500 14px/20px var(--font-sans); }
 .fool-form > label:not(.fool-drop) input { display: block; width: 100%; margin: 4px 0 0; }

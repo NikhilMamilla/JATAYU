@@ -82,7 +82,7 @@
     100% { opacity: 1; transform: translate(var(--x1), var(--y1)); }
   }
 }
-@media (max-width: 1150px) {
+@container page (max-width: 1050px) {
   .orchestrator { grid-template-columns: 170px minmax(0, 1fr) 130px; padding: 0 14px; }
   .orchestrator-say { font-size: 15px; line-height: 20px; }
   .talks { grid-template-columns: minmax(0, 1fr); }
@@ -90,7 +90,7 @@
   .agent-name { font-size: 13px; }
   .agent-result { font-size: 12px; line-height: 15px; }
 }
-@media (max-width: 760px) {
+@container page (max-width: 660px) {
   .agent-cards { grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 12px; }
   .bus { display: none; }
   .orchestrator { grid-template-columns: minmax(0, 1fr); height: auto; padding: 12px; }

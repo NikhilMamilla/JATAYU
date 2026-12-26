@@ -1,8 +1,0 @@
-/* Screens: the case list (UI guide v2, page 14). Colour tokens only, no hex value. */
-
-/* Case list (page 14): the table sits in one box; the foot line counts the cases. */
-.case-table table { table-layout: auto; }
-.case-table .business { font-weight: 600; }
-.case-table .when { color: var(--muted); font-family: var(--font-sans); white-space: nowrap; }
-.case-table .chip { font-weight: 500; }
-.table-foot { margin: var(--space-2) 0 0; font-size: 13px; }

@@ -27,7 +27,7 @@ html { scrollbar-gutter: stable; }
 .slimnote { max-width: var(--content); margin: 14px auto 0; padding: 0 24px; color: var(--muted); font: 400 13px/18px var(--font-sans); text-align: center; }
 
 /* The page. 50px at the sides, so that the question button never lies on a card. */
-.main { max-width: var(--content); margin: 0 auto; padding: 22px 50px 72px; }
+.main { container: page / inline-size; max-width: var(--content); margin: 0 auto; padding: 22px 50px 72px; }
 .page-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 22px; }
 .page-head h1 { margin: 0; font: 800 44px/52px var(--font-display); }
 .page-head .btn, .page-head button { box-sizing: border-box; min-height: 48px; padding: 0 24px; font: 600 16px/22px var(--font-sans); text-decoration: none; }
@@ -74,10 +74,10 @@ select { padding-right: 44px; appearance: none; background-image: url("data:imag
   .header { gap: 8px; max-width: calc(100% - 24px); padding-left: 14px; }
   .brand-name { display: none; }
   .main { padding: 16px 12px 72px; }
-  .page-head h1 { font-size: 32px; line-height: 38px; }
 }
+@container page (max-width: 676px) { .page-head h1 { font-size: 32px; line-height: 38px; } }
 /* A wide table moves inside its own box on a narrow screen; the page stays still. */
-@media (max-width: 800px) { .main :has(> table) { overflow-x: auto; } }
+@container page (max-width: 700px) { .main :has(> table) { overflow-x: auto; } }
 
 /* Shared cards. .stats: a row of equal figures. .card-head: a title with buttons beside it. */
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin: 0 0 20px; }

@@ -1,9 +1,4 @@
 /* Step by step (pages/StepsPage.tsx). Colour token names only, never a hex value. */
-.case-counts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 var(--space-4); border: 1px solid var(--rule); background: var(--card); }
-.case-counts > div { display: flex; flex-direction: column-reverse; padding: var(--space-3) var(--space-4); }
-.case-counts > div + div { border-left: 1px solid var(--rule); }
-.case-counts dt { color: var(--muted); font: 400 15px/22px var(--font-sans); }
-.case-counts dd { margin: 0; font: 700 40px/44px var(--font-display); }
 
 
 
@@ -116,10 +111,10 @@
   .steps-working .steps-mark svg { animation: step-turn 1.2s linear infinite; }
   @keyframes step-turn { to { transform: rotate(360deg); } }
 }
-@media (max-width: 900px) {
+@container page (max-width: 800px) {
   .steps { grid-template-columns: 1fr; }
   .steps-rail { border-right: 0; border-bottom: 1px solid var(--text); }
-  .case-counts, .step-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .step-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .step-brief { grid-template-columns: 1fr; }
   .step-brief > div + div { border-left: 0; border-top: 1px solid var(--rule); }
   .step-talk, .step-risk { grid-template-columns: 1fr; }
@@ -175,8 +170,8 @@
 .steps-page .step-cover { padding: 14px 16px; border: 1px solid var(--edge); }
 .steps-page .step-cover p { margin: 6px 0 0; }
 .steps-page .code-panel { margin: 0; }
-@media (max-width: 1150px) { .steps-page .doc-groups { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 900px) {
+@container page (max-width: 1050px) { .steps-page .doc-groups { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 800px) {
   .steps-page .steps { grid-template-columns: minmax(0, 1fr); }
   .steps-page .steps-rail { position: static; height: auto; max-height: none; }
   .steps-page .steps-rail button { min-height: 48px; }

@@ -208,4 +208,4 @@
     transition: none;
   }
 }
-@media (max-width: 700px) { .memo-section { grid-template-columns: minmax(0, 1fr); } .memo-section h3 { border-right: 0; } }
+@container page (max-width: 676px) { .memo-section { grid-template-columns: minmax(0, 1fr); } .memo-section h3 { border-right: 0; } }

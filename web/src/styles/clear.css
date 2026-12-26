@@ -47,9 +47,6 @@
 .rule-notes strong { font-weight: 600; color: var(--text); }
 .decided-reason { margin: 0 0 var(--space-3); padding: 10px var(--space-3); border-left: 3px solid var(--accent); background: var(--page); font: 400 16px/24px var(--font-serif); overflow-wrap: anywhere; }
 
-/* Case list: the reason under the answer.  */
-.case-table th:nth-child(4), .case-table td:nth-child(4) { padding-left: var(--space-5); }
-.case-why { margin: 3px 0 0; font-size: 13px; line-height: 18px; color: var(--muted); }
 
 /* Audit trail: a long id wraps inside its cell, so nothing runs off the screen. */
 .audit-table { overflow-x: auto; }
@@ -59,7 +56,7 @@
 
 .engine-docs td:nth-child(2) { white-space: nowrap; }
 
-@media (max-width: 900px) {
+@container page (max-width: 800px) {
   .doc-groups { grid-template-columns: 1fr; }
   .next-head { flex-direction: column; align-items: flex-start; }
 }

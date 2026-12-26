@@ -50,7 +50,7 @@
 .step-how > summary:hover { background: var(--sunk); }
 .step-how > .agent-body { padding: var(--space-1) var(--space-3) var(--space-3); }
 
-@media (max-width: 900px) {
+@container page (max-width: 800px) {
   .agent-flow, .agent-checks { grid-template-columns: 1fr; }
   .agent-flow > section + section { border-left: 0; border-top: 1px solid var(--rule); }
   .engine-panel { overflow-x: auto; }

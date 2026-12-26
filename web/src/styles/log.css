@@ -39,11 +39,11 @@
 .log-finding .log-text { color: var(--warn); }
 .log-objection .log-text { color: var(--stop); }
 .log-end { max-width: none; margin: 14px 0 0; padding: 14px 20px; border: 1px solid var(--text); background: var(--card); text-align: center; font: 500 18px/26px var(--font-serif); }
-@media (max-width: 1150px) {
+@container page (max-width: 1050px) {
   .log-stats, .log-how dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .log-col-agent { width: 180px; }
 }
-@media (max-width: 700px) {
+@container page (max-width: 676px) {
   .log-stats, .log-how dl { grid-template-columns: minmax(0, 1fr); }
   .log-col-time { width: 84px; } .log-col-agent { width: 110px; } .log-col-type { width: 112px; }
   .log-table th, .log-table td { padding: 8px; }

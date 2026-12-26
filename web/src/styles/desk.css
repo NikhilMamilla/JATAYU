@@ -30,8 +30,8 @@
   .desk-rows a { transition: background-color 150ms; }
   .desk-rows a > .icon { transition: transform 200ms, color 200ms; }
 }
-@media (max-width: 1000px) { .desk-grid { grid-template-columns: 1fr; } }
-@media (max-width: 560px) { .desk-rows a { grid-template-columns: minmax(0, 1fr) 100px; } .desk-amount { grid-column: 2; grid-row: 1; } .desk-rows .chip { grid-column: 2; grid-row: 2; } .desk-rows a > .icon { display: none; } }
+@container page (max-width: 900px) { .desk-grid { grid-template-columns: 1fr; } }
+@container page (max-width: 536px) { .desk-rows a { grid-template-columns: minmax(0, 1fr) 100px; } .desk-amount { grid-column: 2; grid-row: 1; } .desk-rows .chip { grid-column: 2; grid-row: 2; } .desk-rows a > .icon { display: none; } }
 .desk-bars { list-style: none; margin: 0; padding: 0; }
 .desk-bars strong { font: 600 15px/20px var(--font-mono); }
 .desk-bars progress { width: 100%; height: 10px; appearance: none; border: 0; background: var(--sunk); }

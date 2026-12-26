@@ -7,10 +7,9 @@ import { AuthProvider } from "./auth/AuthContext";
 import "./styles/tokens.css";
 import "./styles/fonts.css";
 import "./styles.css";
-// One file per owner, each person writes only in their own: case-tabs Saket, summary Sathwik, pages Hansika.
+// One file per owner, each person writes only in their own: case-tabs Saket, summary Sathwik.
 import "./styles/case-tabs.css";
 import "./styles/summary.css";
-import "./styles/pages.css";
 import "./styles/steps.css";
 import "./styles/engine.css";
 import "./styles/clear.css";
@@ -28,6 +27,7 @@ import "./styles/proof.css";
 import "./styles/newcase.css";
 import "./styles/agents.css";
 import "./styles/after.css";
+import "./styles/lists.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 

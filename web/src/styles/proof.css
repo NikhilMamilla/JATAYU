@@ -56,7 +56,7 @@
 .evidence-ids .evidence[aria-pressed="true"] { background: var(--text); color: var(--page); box-shadow: inset 6px 0 0 var(--accent); }
 .evidence-ids .evidence[aria-pressed="true"] .evidence-id { color: inherit; }
 .evidence-ids .evidence:focus-visible { outline-offset: -4px; }
-@media (max-width: 999px) {
+@container page (max-width: 899px) {
   .proof-bar { flex-wrap: wrap; gap: 12px; }
   .proof-bar .back { max-width: 100%; }
   .proof-bar h1 { flex-basis: 100%; order: 3; }
@@ -64,7 +64,7 @@
   .proof-list { grid-template-columns: minmax(0, 1fr); }
   .evidence-ids { position: static; max-height: 260px; }
 }
-@media (max-width: 700px) {
+@container page (max-width: 676px) {
   .proof-card header { grid-template-columns: minmax(0, 1fr); }
   .proof-card header > * { grid-column: 1; grid-row: auto; justify-self: start; }
 }
