@@ -48,6 +48,7 @@ from saakshya.store.repos.customer_messages import CustomerMessage
 from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 if TYPE_CHECKING:
+    from saakshya.api.changes_view import ChangesView
     from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
 
 T = TypeVar("T")
@@ -280,6 +281,10 @@ class Services(Protocol):
 
     def get_brief(self, case_id: str) -> BriefView | None:
         """What to ask the owner, and companies shared with other cases. A read only."""
+        ...
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        """What changed between the last two finished runs, or `None` when the case is unknown. A read only."""
         ...
 
     def get_email(self, case_id: str) -> str | None:

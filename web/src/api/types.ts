@@ -52,6 +52,7 @@ export type PageKey = NonNullable<Schemas["HelperBody"]["page"]>;
 export type HelperView = Schemas["HelperView"];
 export type BriefView = Schemas["BriefView"];
 export type WayView = Schemas["WayView"];
+export type ChangesView = Schemas["ChangesView"];
 export type MessageBoxView = Schemas["MessageBoxView"];
 export type SendBody = Schemas["SendBody"];
 export type SendResult = Schemas["SendResult"];

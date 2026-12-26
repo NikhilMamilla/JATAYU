@@ -496,6 +496,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/cases/{case_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Changes
+         * @description What changed between the last two runs that have a result. `compared` is null when there are fewer.
+         */
+        get: operations["get_changes_api_v1_insight_cases__case_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/cases/{case_id}/plan": {
         parameters: {
             query?: never;
@@ -1093,6 +1113,38 @@ export interface components {
             /** Found At With New Code */
             found_at_with_new_code: number | null;
         };
+        /** ChangesView */
+        ChangesView: {
+            /**
+             * Compared
+             * @description The two run numbers; null: fewer than two runs have a result
+             */
+            compared: number[] | null;
+            /**
+             * Decision
+             * @description The decision that led to the second run
+             */
+            decision: string | null;
+            /** Detail */
+            detail: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Note
+             * @description Which run was left out
+             */
+            note: string | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "GONE" | "SAME" | "NEW" | "UNCHECKED" | "NONE";
+            /**
+             * Rows
+             * @description Only what differs, or is still a problem
+             */
+            rows: components["schemas"]["DifferenceView"][];
+        };
         /** CodeAgentView */
         CodeAgentView: {
             /** Agent */
@@ -1280,6 +1332,20 @@ export interface components {
             measured?: components["schemas"]["MeasuredView"] | null;
             /** Waiting */
             waiting: components["schemas"]["DeskCaseView"][];
+        };
+        /** DifferenceView */
+        DifferenceView: {
+            /** Before */
+            before: string;
+            /** Name */
+            name: string;
+            /** Now */
+            now: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "GONE" | "SAME" | "NEW" | "UNCHECKED" | "DIFFERS";
         };
         /**
          * DocType
@@ -4592,6 +4658,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BriefView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_changes_api_v1_insight_cases__case_id__changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesView"];
                 };
             };
             /** @description Unauthorized */

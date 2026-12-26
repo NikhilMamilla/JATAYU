@@ -40,6 +40,7 @@ import type {
   HelperView,
   PageKey,
   BriefView,
+  ChangesView,
   WayView,
   MessageBoxView,
   SendBody,
@@ -267,6 +268,11 @@ export class ApiClient {
   /** What stands in the way of a yes, and what moved the grade. Officer and admin only. */
   getWay(caseId: string): Promise<WayView> {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/way`);
+  }
+
+  /** What changed between the last two runs that have a result. */
+  getChanges(caseId: string): Promise<ChangesView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/changes`);
   }
 
   /** The EMI and the cover for another amount or time, and when sales fall. Nothing is saved. */

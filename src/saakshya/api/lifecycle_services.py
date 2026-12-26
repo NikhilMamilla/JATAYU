@@ -29,6 +29,7 @@ from pydantic import ValidationError
 
 from saakshya.api.activity_view import ActivityView, activity_view
 from saakshya.api.auth import PasswordHasher
+from saakshya.api.changes_view import ChangesView, changes_view
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -491,6 +492,12 @@ class LifecycleServices:
         if request.email is not None:
             self.set_email(actor, record.case_id, request.email)
         return self._detail(conn, record)
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        conn = self._conn()
+        return changes_view(
+            conn, case_id, lambda p: _packet_view(p, _applicant_keys(conn, case_id, p.run_no))
+        )
 
     # ------------------------------------------------------------ messages to the customer
     def get_email(self, case_id: str) -> str | None:
