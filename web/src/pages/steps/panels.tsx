@@ -260,22 +260,23 @@ export function PolicyPanel({ packet }: PanelProps) {
   );
   return (
     <>
-      <ul className="step-rules">
-        {rules.map((r) => {
-          const [words, icon, tone] = OUTCOME[r.outcome] ?? ["—", "minus", "plain"];
-          return (
-            <li key={r.rule_id} className={`step-rule step-rule-${tone}`}>
-              <span className="step-rule-name">{ruleWords(r.rule_id)}</span>
-              <span className="step-rule-foot">
-                <Chip tone={tone as "pass" | "stop" | "warn"} icon={icon}>
-                  {words}
-                </Chip>
-                {r.rule_kind === "HARD" && <span className="step-hard">Hard rule</span>}
-              </span>
-            </li>
-          );
-        })}
-      </ul>
+      <table className="step-table">
+        <thead>
+          <tr><th scope="col">Rule</th><th scope="col">Type</th><th scope="col">Result</th></tr>
+        </thead>
+        <tbody>
+          {rules.map((r) => {
+            const [words, icon, tone] = OUTCOME[r.outcome] ?? ["—", "minus", "plain"];
+            return (
+              <tr key={r.rule_id}>
+                <td>{ruleWords(r.rule_id)}</td>
+                <td>{r.rule_kind === "HARD" ? "Hard" : "Soft"}</td>
+                <td><Chip tone={tone as "pass" | "stop" | "warn"} icon={icon}>{words}</Chip></td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
       {rules.length > 0 && <RuleNotes unknown={rules.some((r) => r.outcome === "UNKNOWN")} />}
     </>
   );
@@ -361,7 +362,6 @@ const MEMO_SECTIONS = ["applicant", "cash_flow", "fraud", "credit_risk", "policy
 export function MemoPanel({ packet, onEvidence }: PanelProps) {
   const sentences = packet?.cam.sentences ?? [];
   const shown = MEMO_SECTIONS.flatMap((section) => sentences.find((s) => s.section === section) ?? []);
-  const sourced = sentences.filter((s) => s.ev_ids.length > 0).length;
   return (
     <>
       <div className="step-memo">

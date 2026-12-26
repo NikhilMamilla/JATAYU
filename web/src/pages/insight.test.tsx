@@ -115,7 +115,7 @@ it("plays a finished log again from the first line", async () => {
   const lines = [0, 10, 20].map((after_ms) => ({ after_ms, agent: "intake", kind: "GRADE", count: 1, text: "", to: null }));
   render(<MemoryRouter><Log caseId="C1" client={{ getActivity: async () => ({ run_no: 1, status: "AWAITING_APPROVAL", total_ms: 20, lines }) } as never} /></MemoryRouter>);
   await userEvent.click(await screen.findByRole("button", { name: "Watch it again" }));
-  expect(screen.getAllByRole("listitem").length).toBeLessThan(3);
+  expect(screen.getAllByText("Gave the risk grade").length).toBeLessThan(3);
   expect(replayWait(lines as never, 1)).toBeLessThanOrEqual(1200);
 });
 

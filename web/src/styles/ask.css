@@ -1,5 +1,4 @@
 /* "Ask about this case" and "Idea and code". Colour token names only, never a hex value. */
-.steps-head .steps-log { margin-left: auto; }
 /* Hetu takes the place of the page: the questions on the left, one answer on the right, both cards equally tall. */
 .ask .case-title { flex: 0 1 auto; }
 .ask-grid { display: grid; grid-template-columns: 460px minmax(0, 1fr); gap: 20px; align-items: stretch; min-height: 560px; }

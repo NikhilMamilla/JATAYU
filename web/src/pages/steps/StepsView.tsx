@@ -56,11 +56,12 @@ function typing(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
 }
 
-export function StepsView({ workflow, packet, detail, onEvidence, client, code, keys = false }: PanelProps & { keys?: boolean; code?: CodeClient }) {
+/** `codeOf`: the agent whose code is open first, when the page is opened from the replay. */
+export function StepsView({ workflow, packet, detail, onEvidence, client, code, codeOf, keys = false }: PanelProps & { keys?: boolean; code?: CodeClient; codeOf?: string | undefined }) {
   const steps = buildSteps(workflow, packet, detail);
   const working = steps.findIndex((s) => s.state === "WORKING" && s.id !== "officer");
-  const [picked, setPicked] = useState<number | null>(null);
-  const [showCode, setShowCode] = useState(false);
+  const [picked, setPicked] = useState<number | null>(() => (codeOf ? steps.findIndex((s) => s.id === codeOf) : null));
+  const [showCode, setShowCode] = useState(codeOf !== undefined);
   const last = steps.length - 1;
   const at = Math.min(picked ?? Math.max(working, 0), last);
   const step = steps[at];
@@ -98,21 +99,31 @@ export function StepsView({ workflow, packet, detail, onEvidence, client, code, 
           </li>
         ))}
       </ol>
-      <section className="step" key={step.id} aria-labelledby="step-title">
+      <section className="step" aria-labelledby="step-title">
         <div className="step-top">
           <h2 id="step-title">{step.name}</h2>
           <p className="step-count">
             Step {at + 1} of {steps.length}
           </p>
+          <div className="step-nav">
+            <button type="button" disabled={at === 0} onClick={() => setPicked(at - 1)}>
+              Back
+            </button>
+            {next && (
+              <button type="button" className="btn-main" onClick={() => setPicked(at + 1)}>
+                Next: {next.name} <Icon name="chevron-right" />
+              </button>
+            )}
+          </div>
         </div>
         {code && (
-          <div className="step-view" role="group" aria-label="What to show">
-            <span className="muted">For the admin</span>
+          <div className="step-view step-view-admin" role="group" aria-label="What to show">
+            <span className="step-view-tag">For the admin</span>
             <button type="button" aria-pressed={!showCode} onClick={() => setShowCode(false)}>Result</button>
             <button type="button" aria-pressed={showCode} onClick={() => setShowCode(true)}>Idea and code</button>
           </div>
         )}
-        {code && showCode && <CodePanel key={step.id} client={code} agent={step.id} workflow={workflow} packet={packet} />}
+        {code && showCode && <CodePanel key={`code ${step.id}`} client={code} agent={step.id} workflow={workflow} packet={packet} />}
         {!showCode && brief && (
           <dl className="step-brief">
             <div>
@@ -129,7 +140,7 @@ export function StepsView({ workflow, packet, detail, onEvidence, client, code, 
             </div>
           </dl>
         )}
-        <div className="step-body" hidden={showCode}>
+        <div className="step-body" key={step.id} hidden={showCode}>
           {hidden ? (
             <p className="step-lead">{detail.status === "AWAITING_APPROVAL" ? NO_PACKET : WAIT}</p>
           ) : open && Panel ? (
@@ -142,16 +153,6 @@ export function StepsView({ workflow, packet, detail, onEvidence, client, code, 
               <summary>How this agent works: {sizeText(info)}</summary>
               <AgentBody info={info} results={checkResults(step.id, workflow, packet)} />
             </details>
-          )}
-        </div>
-        <div className="step-nav">
-          <button type="button" disabled={at === 0} onClick={() => setPicked(at - 1)}>
-            Back
-          </button>
-          {next && (
-            <button type="button" className="btn-main" onClick={() => setPicked(at + 1)}>
-              Next: {next.name} <Icon name="chevron-right" />
-            </button>
           )}
         </div>
       </section>
