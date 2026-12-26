@@ -1,0 +1,62 @@
+/* Sign in (pages/LoginPage.tsx). Follows the saved theme. Colour token names only, never a hex value. */
+@property --login-turn { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+.login-cover { position: fixed; inset: 0; z-index: 1; display: flex; gap: 48px; align-items: center; align-content: center; justify-content: space-between; box-sizing: border-box; overflow: auto; padding: 48px calc(32px + clamp(32px, 9.7vw, 140px)); background: var(--page); color: var(--text); }
+.login-brand { flex: none; max-width: 100%; }
+.login-name { margin: 0; font: 800 96px/96px var(--font-display); letter-spacing: -0.02em; }
+.login-mark { margin: 8px 0 16px; color: var(--muted); font: 400 44px/52px var(--font-mark); }
+.login-line { margin: 0; color: var(--muted); font: 400 17px/27px var(--font-sans); }
+.login-card { position: relative; flex: 0 1 524px; box-sizing: border-box; min-width: 280px; padding: 32px; border: 1px solid var(--rule); background: var(--signcard); }
+[data-theme="light"] .login-card { box-shadow: 0 20px 50px color-mix(in srgb, black 8%, transparent); }
+.login-beam { position: absolute; inset: -1px; padding: 1.5px; pointer-events: none; background: conic-gradient(from var(--login-turn), transparent 0 78%, var(--accent) 92%, transparent 100%); mask: linear-gradient(black 0 0) content-box exclude, linear-gradient(black 0 0); }
+.login-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(260px circle at var(--x, 50%) var(--y, 0), color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+.login-card:hover .login-glow { opacity: 1; }
+.login-in { position: relative; }
+.login-in h2 { margin: 0; font: 700 28px/34px var(--font-display); }
+.login-in .icon { stroke-width: 1.8; }
+.login-who { margin: 6px 52px 0 0; color: var(--muted); font: 400 14px/20px var(--font-sans); }
+.login-theme { position: absolute; top: -4px; right: 0; background: transparent; }
+.login-in form { display: block; }
+
+/* Under the card, so that the fields do not move when it appears. */
+.login-error { position: absolute; top: calc(100% + 12px); left: -1px; right: -1px; }
+.login-error > * { margin: 0; }
+
+.login-field { position: relative; margin-top: 18px; }
+.login-field input { width: 100%; height: 60px; padding: 22px 48px 6px 34px; border: 0; border-bottom: 1px solid var(--edge); border-radius: 0; outline: none; background: transparent; font: 500 16px/22px var(--font-sans); }
+.login-field input:-webkit-autofill { -webkit-text-fill-color: var(--text); box-shadow: inset 0 0 0 60px var(--signcard); caret-color: var(--text); }
+.login-field label { position: absolute; left: 34px; top: 19px; pointer-events: none; color: var(--muted); font: 400 16px/22px var(--font-sans); }
+.login-field input:focus + label, .login-field input:not(:placeholder-shown) + label { top: 7px; font-size: 12px; letter-spacing: 0.04em; }
+.login-field > .icon { position: absolute; left: 2px; top: 21px; pointer-events: none; }
+.login-field:focus-within > .icon { color: var(--accent); }
+.login-field::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: var(--accent); transform: scaleX(0); transform-origin: left; }
+.login-field:focus-within::after { transform: scaleX(1); }
+.login-eye { position: absolute; right: 8px; top: 8px; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; opacity: 0.7; }
+.login-eye:where(:not(:disabled)):hover { background: transparent; opacity: 1; }
+.login-caps { min-height: 18px; margin: 8px 0 0; color: var(--atext); font: 400 13px/18px var(--font-sans); }
+
+.login-go { position: relative; display: block; width: 100%; height: 54px; margin-top: 6px; overflow: hidden; border: 1px solid transparent; border-radius: 0; background: var(--accent); color: var(--onaccent); font: 600 16px/22px var(--font-sans); }
+.login-go:where(:not(:disabled)):hover { background: color-mix(in srgb, var(--accent) 90%, white); }
+.login-go:disabled { border-color: transparent; background: color-mix(in srgb, var(--edge) 22%, transparent); color: var(--muted); }
+.login-go[data-busy] { background: var(--accent); color: var(--onaccent); }
+.login-arrow { display: inline-block; margin-left: 8px; }
+.login-spin { display: inline-block; width: 16px; height: 16px; box-sizing: border-box; margin-right: 10px; vertical-align: -3px; border: 2px solid var(--onaccent); border-right-color: transparent; border-radius: 50%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-card { animation: login-up 500ms ease-out; }
+  .login-beam { animation: login-round 5s linear infinite; }
+  .login-glow { transition: opacity 300ms; }
+  .login-field label { transition: top 180ms, font-size 180ms; }
+  .login-field > .icon { transition: color 200ms; }
+  .login-field::after { transition: transform 350ms; }
+  .login-go { transition: background-color 250ms, color 250ms, transform 120ms; }
+  .login-go:not(:disabled):active { transform: scale(0.985); }
+  .login-go:not(:disabled)::after { content: ""; position: absolute; top: 0; bottom: 0; left: -90px; width: 70px; background: linear-gradient(100deg, transparent, color-mix(in srgb, white 50%, transparent), transparent); transition: left 500ms; }
+  .login-go:not(:disabled):hover::after { left: 110%; }
+  .login-arrow { transition: transform 200ms; }
+  .login-go:not(:disabled):hover .login-arrow { transform: translateX(6px); }
+  .login-spin { animation: login-spin 700ms linear infinite; }
+}
+@keyframes login-up { from { opacity: 0; transform: translateY(14px); } }
+@keyframes login-round { to { --login-turn: 360deg; } }
+@keyframes login-spin { to { transform: rotate(360deg); } }
+@media (max-width: 999px) { .login-cover { flex-wrap: wrap; padding: 32px 24px; } .login-name { font-size: 64px; line-height: 64px; } }

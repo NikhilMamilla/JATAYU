@@ -49,8 +49,8 @@ describe("tokens and fonts", () => {
 });
 
 describe("Icon", () => {
-  it("draws the 27 page 9 icons and the seven of the tabs as hidden inline SVG, 16px by default", () => {
-    expect(Object.keys(ICON_NODES)).toHaveLength(34);
+  it("draws the 27 page 9 icons and the eight that came later as hidden inline SVG, 16px by default", () => {
+    expect(Object.keys(ICON_NODES)).toHaveLength(35);
     const { container } = render(<Icon name="check" />);
     const svg = container.querySelector("svg")!;
     expect(svg.getAttribute("aria-hidden")).toBe("true");

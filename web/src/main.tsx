@@ -22,6 +22,7 @@ import "./styles/helper.css";
 import "./styles/tools.css";
 import "./styles/loader.css";
 import "./styles/frame.css";
+import "./styles/login.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 

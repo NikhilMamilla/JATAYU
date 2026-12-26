@@ -1,4 +1,4 @@
-// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, and seven for the tabs.
+// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, seven for the tabs and one for the sign-in page.
 // Each icon is Lucide's list of SVG elements on a 24 x 24 grid.
 
 export const ICON_NODES = {
@@ -35,6 +35,7 @@ export const ICON_NODES = {
   "network": [["circle", {"cx": "5", "cy": "12", "r": "2.5"}], ["circle", {"cx": "19", "cy": "5", "r": "2.5"}], ["circle", {"cx": "19", "cy": "19", "r": "2.5"}], ["path", {"d": "m7 11 10-5M7 13l10 5"}]],
   "branch": [["path", {"d": "M6 3v12M6 15a6 6 0 0 0 6 6h6M6 9h12"}]],
   "book": [["path", {"d": "M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"}]],
+  "user": [["circle", {"cx": "12", "cy": "8", "r": "4"}], ["path", {"d": "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]],
   "arrow-left": [["path", {"d": "m12 19-7-7 7-7"}], ["path", {"d": "M19 12H5"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 
