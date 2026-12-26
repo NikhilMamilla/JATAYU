@@ -190,6 +190,8 @@ export interface Outcome {
   when: string;
   then: string;
   tone: "good" | "bad" | "warn";
+  /** When the usual word of the tone does not fit. */
+  outcome?: string;
   example?: string;
 }
 
@@ -206,7 +208,7 @@ export const OUTCOMES: Outcome[] = [
   { when: "The computer stops in the middle", then: "The work is picked up again. After the last try it is marked Interrupted, never approved.", tone: "warn" },
   { when: "The case changed while the officer was reading", then: "The approval is refused, and the officer sees the new version.", tone: "bad" },
   { when: "Someone sends an approval by hand", then: "The server applies the same rules and refuses it.", tone: "bad" },
-  { when: "Someone edits the audit trail", then: "The chain check shows that an entry was changed.", tone: "bad" },
+  { when: "Someone edits the audit trail", then: "The chain check shows that an entry was changed.", tone: "bad", outcome: "Caught" },
 ];
 
 /** The words a first-time reader asks about. */

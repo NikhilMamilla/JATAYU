@@ -49,11 +49,9 @@
 
 
 
-.engine-docs td:nth-child(2) { white-space: nowrap; }
 
 @container page (max-width: 800px) {
   .doc-groups { grid-template-columns: 1fr; }
   .next-head { flex-direction: column; align-items: flex-start; }
 }
 
-.engine-panel > .engine-lead { margin-bottom: var(--space-3); }

@@ -15,7 +15,7 @@ import { AgentBody } from "./engine/AgentBody";
 import { AGENT_INFO, OUTCOMES, sizeText, WORDS } from "./engine/agents";
 import { bandWords, CAPS, factorWords } from "./engine/scoreWords";
 
-const TONE = { good: ["pass", "check"], warn: ["warn", "triangle-alert"], bad: ["stop", "x"] } as const;
+const TONE = { good: ["Goes ahead", "check"], warn: ["Needs a look", "triangle-alert"], bad: ["Stopped", "x"] } as const;
 
 function RuleTable({ engine }: { engine: EngineView }) {
   const rules = [...engine.rules].sort((a, b) => a.rule_kind.localeCompare(b.rule_kind));
@@ -81,6 +81,7 @@ function ScoreTable({ card, title }: { card: EngineCard; title: string }) {
 function Grades({ engine }: { engine: EngineView }) {
   return (
     <>
+      <h3>Points become a grade, and the grade sets the rate</h3>
       <dl className="engine-grades">
         {engine.grades.map((g) => (
           <div key={g.grade}>
@@ -116,10 +117,15 @@ function Settings({ id, engine }: { id: string; engine: EngineView }) {
   }
   if (id === "structuring") {
     return (
-      <p>
-        Allowed times: {engine.tenures_months.join(", ")} months. Smallest loan: {rupeesText(engine.min_loan_paise)}. Rates by
-        grade: {engine.grades.map((g) => `${g.grade} ${rateText(engine.rate_bps_by_grade[g.grade] ?? 0)}`).join(", ")}.
-      </p>
+      <table className="engine-table engine-small">
+        <caption>The numbers it works with</caption>
+        <thead><tr><th scope="col">Setting</th><th scope="col">Value</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Allowed times</th><td>{engine.tenures_months.join(", ")} months</td></tr>
+          <tr><th scope="row">Smallest loan</th><td>{rupeesText(engine.min_loan_paise)}</td></tr>
+          <tr><th scope="row">Rates by grade</th><td>{engine.grades.map((g) => `${g.grade} ${rateText(engine.rate_bps_by_grade[g.grade] ?? 0)}`).join(", ")}</td></tr>
+        </tbody>
+      </table>
     );
   }
   return null;
@@ -130,47 +136,49 @@ function Agents({ engine }: { engine: EngineView }) {
   const info = AGENT_INFO[at];
   if (info === undefined) return null;
   return (
-    <div className="steps engine-steps">
-      <ol className="steps-rail" aria-label="Agents">
+    <>
+      <ol className="engine-rail" aria-label="Agents">
         {AGENT_INFO.map((a, i) => (
-          <li key={a.id} className="steps-item">
+          <li key={a.id}>
             <button type="button" aria-current={i === at ? "step" : undefined} onClick={() => setAt(i)}>
-              <span className="steps-mark" aria-hidden="true">
-                {i + 1}
-              </span>
-              <span className="steps-name">{a.name}</span>
-              <span className="steps-result">{sizeText(a)}</span>
+              <i aria-hidden="true">{i + 1}</i>
+              <strong>{a.name}</strong>
+              <small>{a.id === "policy" ? `${engine.rules.length} rules` : sizeText(a)}</small>
             </button>
           </li>
         ))}
-        <li className="steps-item engine-officer">
-          <span className="steps-mark" aria-hidden="true">
-            9
-          </span>
-          <span className="steps-name">The officer</span>
-          <span className="steps-result">Only a person can approve</span>
+        <li>
+          <div className="engine-officer">
+            <i aria-hidden="true">{AGENT_INFO.length + 1}</i>
+            <strong>The officer</strong>
+            <small>Only a person can approve</small>
+          </div>
         </li>
       </ol>
-      <section className="step" key={info.id} aria-labelledby="agent-title">
-        <h2 id="agent-title">{info.name}</h2>
-        <p className="engine-question">{info.question}</p>
-        <AgentBody info={info} />
+      <p className="engine-hint">Press an agent to read it. Fraud can ask Cash flow to count again, and Policy checks twice: before the loan is sized and after.</p>
+      <section className="engine-agent" aria-labelledby="agent-title">
+        <header>
+          <h2 id="agent-title">{info.name}</h2>
+          <p>{info.question}</p>
+        </header>
+        <div className={info.checks.length % 3 === 0 ? "engine-thirds" : undefined}><AgentBody info={info} /></div>
         <div className="engine-settings">
           <Settings id={info.id} engine={engine} />
         </div>
       </section>
-    </div>
+    </>
   );
 }
 
 function Outcomes() {
   return (
-    <table className="engine-table">
-      <caption>What can happen to a case, and what the system does</caption>
+    <table className="engine-table engine-out">
+      <caption className="sr-only">What can happen to a case, and what the system does</caption>
       <thead>
         <tr>
           <th scope="col">When</th>
           <th scope="col">What happens</th>
+          <th scope="col">Outcome</th>
           <th scope="col">See it in</th>
         </tr>
       </thead>
@@ -178,12 +186,10 @@ function Outcomes() {
         {OUTCOMES.map((o) => (
           <tr key={o.when}>
             <th scope="row">
-              <span className={`engine-mark engine-${o.tone}`} aria-hidden="true">
-                <Icon name={TONE[o.tone][1]} size={16} />
-              </span>
               {o.when}
             </th>
             <td>{o.then}</td>
+            <td><span className={`engine-mark engine-${o.tone}`}><Icon name={TONE[o.tone][1]} size={18} /> {o.outcome ?? TONE[o.tone][0]}</span></td>
             <td>{o.example ?? "Covered by our tests"}</td>
           </tr>
         ))}
@@ -200,7 +206,7 @@ function Documents() {
         took one document at a time out of a good case and ran the agents again.
       </p>
       <table className="engine-table engine-docs">
-        <caption>Every document, and why we ask for it</caption>
+        <caption className="sr-only">Every document, and why we ask for it</caption>
         <thead>
           <tr>
             <th scope="col">Document</th>
@@ -233,8 +239,9 @@ function Documents() {
 
 function Words() {
   return (
-    <table className="engine-table">
-      <caption>Words you will meet</caption>
+    <table className="engine-table engine-words">
+      <caption className="sr-only">Words you will meet</caption>
+      <thead><tr><th scope="col">Word</th><th scope="col">What it means</th></tr></thead>
       <tbody>
         {WORDS.map(([word, meaning]) => (
           <tr key={word}>
@@ -275,10 +282,10 @@ export function EnginePage() {
   const panels: Record<string, ReactNode> = { agents: <Agents engine={engine} />, documents: <Documents />, outcomes: <Outcomes />, words: <Words /> };
   return (
     <section aria-labelledby="engine-title" className="engine">
-      <div className="page-head"><h1 id="engine-title">How it works</h1></div>
-      <p className="engine-lead">
-        Eight agents work in order, and each figure keeps its source. What cannot be checked is reported, never guessed.
-      </p>
+      <div className="page-head fool-head">
+        <h1 id="engine-title">How it works</h1>
+        <p>Eight agents work in order, and each figure keeps its source. What cannot be checked is reported, never guessed.</p>
+      </div>
       <Tabs tabs={TABS} active={tab} onChange={setTab} label="How it works" />
       {TABS.map((t) => (
         <div key={t.id} id={panelId(t.id)} role="tabpanel" aria-labelledby={tabId(t.id)} hidden={t.id !== tab} className="engine-panel">

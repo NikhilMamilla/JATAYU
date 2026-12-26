@@ -63,6 +63,14 @@ describe("EnginePage", () => {
     expect(panel.getAllByText(/not read yet/)).toHaveLength(2);
   });
 
+  it("counts the rules of the server, and says how each case ends", async () => {
+    open();
+    expect((await screen.findByRole("button", { name: /Policy/ })).textContent).toContain("2 rules");
+    await userEvent.click(screen.getByRole("tab", { name: /Every way/ }));
+    expect(screen.getByRole("row", { name: /^Someone edits the audit trail .* Caught/ })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /^Everything adds up .* Goes ahead/ })).toBeTruthy();
+  });
+
   it("explains all eight agents", () => {
     expect(AGENT_INFO.map((a) => a.id)).toEqual(["intake", "cash_flow", "fraud", "credit_risk", "policy", "structuring", "challenger", "cam_writer"]);
   });
