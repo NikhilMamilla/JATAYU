@@ -12,6 +12,14 @@
             "title": "Agent",
             "type": "string"
           },
+          "codes": {
+            "description": "What the rows of this line are, each once: metric, rule, finding or objection codes, document ids",
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
           "count": {
             "title": "Count",
             "type": "integer"

@@ -782,6 +782,11 @@ export interface components {
             after_ms: number;
             /** Agent */
             agent: string;
+            /**
+             * Codes
+             * @description What the rows of this line are, each once: metric, rule, finding or objection codes, document ids
+             */
+            codes?: string[];
             /** Count */
             count: number;
             /** Kind */
