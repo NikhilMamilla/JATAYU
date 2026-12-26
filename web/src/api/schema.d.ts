@@ -859,6 +859,19 @@ export interface components {
             /** Rows */
             rows?: components["schemas"]["AnswerRowView"][];
         };
+        /** ApprovedTerms */
+        ApprovedTerms: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Grade */
+            grade: string;
+            /** Months */
+            months: number;
+            /** Rate Bp */
+            rate_bp: number;
+        };
         /** AskOwnerView */
         AskOwnerView: {
             /** Ev Ids */
@@ -2165,6 +2178,8 @@ export interface components {
         SanctionView: {
             /** Amount Paise */
             amount_paise: number;
+            /** @description only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown */
+            approved?: components["schemas"]["ApprovedTerms"] | null;
             /**
              * Approved At
              * Format: date-time

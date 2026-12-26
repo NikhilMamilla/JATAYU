@@ -227,6 +227,44 @@
         "title": "AnswerView",
         "type": "object"
       },
+      "ApprovedTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade"
+        ],
+        "title": "ApprovedTerms",
+        "type": "object"
+      },
       "AskOwnerView": {
         "additionalProperties": false,
         "properties": {
@@ -3911,6 +3949,17 @@
             "minimum": 0.0,
             "title": "Amount Paise",
             "type": "integer"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedTerms"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown"
           },
           "approved_at": {
             "format": "date-time",
