@@ -1,5 +1,5 @@
 // The way to a yes is for the person who decides: the analyst's page does not even ask the server for it.
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { expect, it, vi } from "vitest";
@@ -35,4 +35,16 @@ it("the analyst's page never asks for it", async () => {
 
 it("a decided case has no way to a yes any more", async () => {
   expect(await openTools("officer", "REJECTED")).not.toHaveBeenCalled();
+});
+
+it.each([[1, 0], [2, 1]])("with %i runs the page asks %i times what changed", async (runs, asked) => {
+  auth.session.user.role = "analyst";
+  await openTools("analyst");
+  cleanup();
+  const getChanges = vi.fn().mockResolvedValue({ compared: null, result: "NONE", headline: "", detail: "", decision: null, note: null, rows: [] });
+  const getCase = auth.client.getCase as () => Promise<object>;
+  auth.client = { ...auth.client, getChanges, getCase: async () => ({ ...(await getCase()), current_run_no: runs }) };
+  render(<MemoryRouter initialEntries={["/cases/C1"]}><Routes><Route path="/cases/:caseId" element={<CaseDetailPage />} /></Routes></MemoryRouter>);
+  await screen.findByRole("tab", { name: /Tools/ });
+  await waitFor(() => expect(getChanges).toHaveBeenCalledTimes(asked));
 });

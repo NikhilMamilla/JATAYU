@@ -29,6 +29,10 @@
 .compare thead th { text-transform: none; letter-spacing: 0; }
 .compare thead th:first-child { width: 24%; }
 .compare .compare-differs td { background: var(--warnbg); }
+.changes-box { margin-bottom: var(--space-4); }
+.compare.changes-box thead th { font: 600 15px/22px var(--font-sans); }
+.compare.changes-box th, .compare.changes-box td { padding-left: 0; border-bottom: 0; }
+.changes-box .changes-state { display: block; color: var(--text); }
 .audit-trial { display: block; margin-top: var(--space-3); }
 .audit-trial ol { margin: var(--space-3) 0 var(--space-2); padding-left: 22px; }
 .audit-trial li { margin: 0 0 8px; }

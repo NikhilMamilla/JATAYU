@@ -8,7 +8,7 @@ Virtusa Jatayu Season 6, Use Case 1. Team Abhyudaya, BVRIT Narsapur.
 
 ## The eight agents
 
-They work in this order. All of them are plain code with fixed rules; none of them uses a language model.
+They work in this order. All of them are plain code with fixed rules; none of them uses a language model, and none of them needs internet.
 
 | Agent | The question it answers | What it hands on |
 |---|---|---|
@@ -29,9 +29,26 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 - If a hard rule fails, nobody can approve. The server refuses it too, also when the request is sent by hand.
 - If a row of the applicant's bank statement does not add up, nobody can approve either, until a fresh statement comes in.
 - The officer has to answer the other objections in writing before approving.
-- If the same bank statement was already used in another case, the Tools tab of the case shows a warning. It blocks nothing: the officer asks why.
+- If the same paper, the same PAN or the same bank account was already used in another case, the Tools tab of the case shows it. It blocks nothing: the officer asks why.
 - An approval saves a draft sanction record. No money moves.
 - Every action goes into an audit trail. Each line is tied to the one before it, so a changed line is found.
+
+## What helps the officer
+
+- **The first page** lists the cases that need a person: stuck, ready, needs answers, blocked. The one that waits longest is first.
+- **"What would make this a yes?"** (Tools tab) says what stands in the way, what would settle it and who has to act. It is only for the person who decides, never for the customer.
+- **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds. It is a calculation, not a forecast.
+- **"What changed since run 1"** comes first when a case ran again: is the problem gone, still there, or could it not be checked?
+- **Sanctions** lists the approved loans and checks each memo against its fingerprint. The memo can be printed.
+- **Tell the customer** drafts an e-mail in English, Telugu or Hindi. The officer reads it, may change it, and sends it. It says nothing about fraud, grades or rules. A native speaker has not read the Telugu and the Hindi yet.
+- **Hetu** answers questions about one case, with the rows behind the answer. **Sarathi** is the guide on every page: what a button does, what a word means. Neither of them can approve or change anything.
+
+## With and without internet
+
+All eight agents, all checks, the rules, Hetu and the pages work without internet. Two things need it, and both are off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
+
+- **sending an e-mail** to the customer, only to addresses on a list;
+- **Sarathi's wider answers**, when a general question has no answer in the app. A question about a customer is not sent: the server checks it first. The admin can switch this off for everybody.
 
 ## Start the demo
 
@@ -68,6 +85,8 @@ Always in the container, never with the Python of your own computer.
 - Some tricks get past it: a circle where a company keeps more than 20%, one where we only have the applicant's statement, and a changed number when every later balance was corrected too. Honest firms that trade in a triangle all year can look guilty. All measured gaps: [docs/results/known_misses.md](docs/results/known_misses.md).
 - The points, limits and interest rates are our own choices. A real lender has to set them.
 - The income tax return and GSTR-1 can be stored, but they are not read yet.
+- The e-mail and the online model were only tried with stand-ins on our own computer, never with a real mail account or a real key.
+- Sarathi does not see a first name as a name when that person is in no case and it is written small, without Mr or Mrs. Such a question can go to the online model.
 - It runs on one computer with one database file.
 
 ## Where things are

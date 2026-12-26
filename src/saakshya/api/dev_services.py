@@ -24,6 +24,7 @@ from typing import Literal
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import PasswordHasher
+from saakshya.api.changes_view import NOTHING_TO_COMPARE, ChangesView
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -361,6 +362,10 @@ class DevServices:
         if self.get_case(case_id) is None:
             return None
         return BriefView(asks=[], papers=[], links=[], reuse=[])
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        """The stand-in keeps one run."""
+        return None if self.get_case(case_id) is None else NOTHING_TO_COMPARE
 
     def get_email(self, case_id: str) -> str | None:
         return self.emails.get(case_id)

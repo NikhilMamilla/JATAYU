@@ -24,6 +24,14 @@ const FOUND: Record<string, string> = {
   UDYAM_INVALID: "Udyam certificate doesn't match",
   BALANCE_BREAK: "A number was changed in a statement",
   HIDDEN_TEXT: "Hidden text in a file",
+  INJECTION_PHRASE: "A sentence that gives orders",
+  ACTIVE_CONTENT: "A script inside a file",
+  TAMPER_METADATA: "Signs that a file was changed",
+  EXTRACTION_FAILED: "A part of a file was not used",
+  DOC_MISSING: "A paper is missing",
+  PAGE_SEQUENCE: "Pages are missing",
+  FS_MISMATCH: "Financial statements don't match",
+  NO_FEASIBLE_STRUCTURE: "No loan fits every limit",
 };
 const TRICK: Record<string, string> = {
   circle: "Money round in a circle", bounce: "Paid out and back", sales: "Smaller number to GST", swap: "Another company's paper",
@@ -133,7 +141,7 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
         <div className="desk-side">
           <section className="box">
             <h2 className="box-title">What the agents found</h2>
-            {desk.found.length === 0 ? <p className="muted">Nothing serious so far.</p> : <Bars of={desk.cases} rows={desk.found.slice(0, 6).map((f) => [FOUND[f.code] ?? f.code, f.cases])} />}
+            {desk.found.length === 0 ? <p className="muted">Nothing serious so far.</p> : <Bars of={desk.cases} rows={desk.found.slice(0, 6).map((f) => [FOUND[f.code] ?? f.code.toLowerCase().replaceAll("_", " "), f.cases])} />}
             {desk.agents.length > 0 && <p className="muted desk-foot">Raised by {desk.agents.map((a) => AGENT_INFO.find((x) => x.id === a.code)?.name ?? a.code).join(", ")}.</p>}
           </section>
           {measured && (

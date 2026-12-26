@@ -26,6 +26,7 @@ import { MessageBox } from "./case/MessageBox";
 import { NextStep } from "./case/NextStep";
 import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
 import { RulesTab } from "./case/RulesTab";
+import { ChangesBox } from "./case/ChangesBox";
 import { SummaryTab } from "./case/SummaryTab";
 import { LinkNote, ToolsTab } from "./case/ToolsTab";
 import { ReadAloud } from "./case/ReadAloud";
@@ -306,6 +307,7 @@ export function CaseDetailPage() {
                 onChange={(id) => setTab(id as CaseTab)}
               />
               <CasePanel id="summary" active={tab}>
+                {(detail.current_run_no ?? 0) > 1 && "getChanges" in client && <ChangesBox caseId={detail.case_id} runNo={detail.current_run_no!} client={client} />}
                 <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
               <CasePanel id="rules" active={tab}>

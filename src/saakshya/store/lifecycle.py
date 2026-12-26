@@ -525,8 +525,10 @@ def list_cases(
     return cases.list_cases(conn, limit=limit, offset=offset)
 
 
-def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket | None:
-    """Build the officer's `ReviewPacket` for a case's current run.
+def get_review_packet(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int | None = None
+) -> ReviewPacket | None:
+    """Build the officer's `ReviewPacket` for a case's current run, or for the earlier run `run_no`.
 
     Returns `None` when there is no current run, or when no `LoanProposal`/`CamVersion` exists
     yet for it — both are mandatory fields on `ReviewPacket`, and nothing in this repository
@@ -536,7 +538,7 @@ def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket
     case = cases.get_case(conn, case_id)
     if case is None or case.current_run_no is None:
         return None
-    run_no = case.current_run_no
+    run_no = run_no or case.current_run_no
     proposal = proposals.latest_proposal(conn, case_id, run_no)
     cam_version = cam_versions.latest_cam_version(conn, case_id, run_no)
     if proposal is None or cam_version is None:

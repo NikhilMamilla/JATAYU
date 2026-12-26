@@ -33,6 +33,8 @@ class Step:
     todo: str
     who: Who
     ev_ids: tuple[str, ...] = ()
+    key: str = ""
+    """The topic: the same problem has the same key in every run."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -239,7 +241,7 @@ def in_the_way(review: Mapping[str, Any]) -> tuple[Step, ...]:
     def add(topic: Topic, ev: Sequence[str], *, hard: bool = False, nice: bool = False, by_customer: bool = False) -> None:  # fmt: skip
         if "{row}" in topic.text:
             topic = replace(topic, text=topic.text.format(row=_a_row(ev)))
-        new = _step(topic, hard=hard, nice=nice, by_customer=by_customer, ev=ev)
+        new = replace(_step(topic, hard=hard, nice=nice, by_customer=by_customer, ev=ev), key=topic.key)  # fmt: skip
         old = found.get(topic.key)
         if old is None or ORDER.index(new.kind) < ORDER.index(old.kind):
             found[topic.key] = new

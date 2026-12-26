@@ -10,6 +10,7 @@ from anyio import to_thread
 from fastapi import APIRouter, Path, Query, Request
 
 from saakshya.api.auth import AdminDep, AnyRoleDep, DeciderDep
+from saakshya.api.changes_view import ChangesView
 from saakshya.api.deps import ServicesDep
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.insight_view import (
@@ -83,6 +84,17 @@ def get_plan(
 def get_brief(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> BriefView:
     """Questions for the owner, a draft letter that asks for papers, and companies shared with other cases."""
     done = services.get_brief(case_id)
+    if done is None:
+        raise ApiError("E-API-005")
+    return done
+
+
+@router.get(
+    "/api/v1/insight/cases/{case_id}/changes", response_model=ChangesView, responses=_ERRORS
+)
+def get_changes(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> ChangesView:
+    """What changed between the last two runs that have a result. `compared` is null when there are fewer."""
+    done = services.get_changes(case_id)
     if done is None:
         raise ApiError("E-API-005")
     return done

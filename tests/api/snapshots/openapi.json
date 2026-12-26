@@ -1001,6 +1001,92 @@
         "title": "ChainTrialView",
         "type": "object"
       },
+      "ChangesView": {
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The two run numbers; null: fewer than two runs have a result",
+            "title": "Compared"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision that led to the second run",
+            "title": "Decision"
+          },
+          "detail": {
+            "maxLength": 2000,
+            "title": "Detail",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which run was left out",
+            "title": "Note"
+          },
+          "result": {
+            "enum": [
+              "GONE",
+              "SAME",
+              "NEW",
+              "UNCHECKED",
+              "NONE"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Only what differs, or is still a problem",
+            "items": {
+              "$ref": "#/components/schemas/DifferenceView"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compared",
+          "result",
+          "headline",
+          "detail",
+          "decision",
+          "note",
+          "rows"
+        ],
+        "title": "ChangesView",
+        "type": "object"
+      },
       "CodeAgentView": {
         "additionalProperties": false,
         "properties": {
@@ -1514,6 +1600,46 @@
           "agents"
         ],
         "title": "DeskView",
+        "type": "object"
+      },
+      "DifferenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "maxLength": 2000,
+            "title": "Before",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "now": {
+            "maxLength": 2000,
+            "title": "Now",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "state": {
+            "enum": [
+              "GONE",
+              "SAME",
+              "NEW",
+              "UNCHECKED",
+              "DIFFERS"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "name",
+          "before",
+          "now"
+        ],
+        "title": "DifferenceView",
         "type": "object"
       },
       "DocType": {
@@ -7840,6 +7966,105 @@
           }
         ],
         "summary": "Get Brief",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/changes": {
+      "get": {
+        "description": "What changed between the last two runs that have a result. `compared` is null when there are fewer.",
+        "operationId": "get_changes_api_v1_insight_cases__case_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Changes",
         "tags": [
           "insight"
         ]

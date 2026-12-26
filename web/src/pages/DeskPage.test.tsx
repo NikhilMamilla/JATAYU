@@ -31,6 +31,12 @@ describe("the desk", () => {
     expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Something is stuck", "Ready for a quick yes or no", "Blocked: reject or send back"]);
     expect(screen.getByRole("link", { name: /Palmora/ }).textContent).toContain("Missing: Bank statement · waiting for 5 minutes");
   });
+  it("names what was found in words, never with a code", async () => {
+    show(desk({ found: [{ code: "EXTRACTION_FAILED", cases: 2 }, { code: "SOMETHING_NEW", cases: 1 }] }));
+    expect(await screen.findByText("A part of a file was not used")).toBeTruthy();
+    expect(screen.getByText("something new")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/[A-Z]{3,}_[A-Z]/);
+  });
   it("shows no test result when nothing was measured", async () => {
     show(desk({ waiting: [] }));
     expect(await screen.findByText("Nothing waits for you")).toBeTruthy();

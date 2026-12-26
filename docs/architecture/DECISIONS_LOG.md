@@ -814,3 +814,11 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - 8 seconds for the first model, then the spare, then our own answer. At most 10 online questions a minute and 80 a day. No question, answer or key is logged.
     - Hetu, the agents and all checks still work without internet.
     No change under `contracts/` or `config/`, and no new package.
+
+108. **26 December 2026: a case that ran again says first what changed.** Owner: Nikhil.
+    - **The box "What changed since run 1"** is on top of the Summary tab as soon as two runs have a result. One sentence first: the problem is gone, still the same problem, something new came up, or it could not be checked again. Then a short table with only what differs, before on the left and now on the right. Then who sent the case back, and why. Every role reads it (`GET /api/v1/insight/cases/{case_id}/changes`).
+    - **It only reads.** Both runs come from the store; nothing in the old run is touched. With three runs the last two with a result are compared, and a run that stopped is named.
+    - **A problem is the same when its kind is the same.** A new file gives its rows new numbers, so rows are compared by day, name and amount.
+    - **"Gone" is said only when the check could be made again.** A paper that is missing now, a statement about other days or another account, or a part of the analysis that did not finish: then it says "Not checked". That is no improvement.
+    - **Found on the way, older than this part:** a bank statement was stored once for each case, not for each run (`bank_statements`, key without the run). When a case was sent back for any other paper and the statement stayed the same, the second run found no statement and asked for papers. No case could be finished that way. Repaired in the store (migration 0011).
+    No change under `contracts/` or `config/`, and no new package.
