@@ -177,7 +177,7 @@
   .case-actions { margin-left: 0; }
   .case-page .doc-groups { grid-template-columns: minmax(0, 1fr); }
 }
-@container page (max-width: 576px) { .case-title { flex-wrap: wrap; gap: 0 14px; } .timeline li { grid-template-columns: 1fr; } .timeline time { padding: 0 14px 10px; border-left: 0; } .summary-look li { flex-wrap: wrap; } }
+@container page (max-width: 576px) { .case-title { flex-wrap: wrap; gap: 0 14px; } .timeline li { grid-template-columns: 1fr; } .timeline time { padding: 0 14px 10px; border-left: 0; } .summary-look li { flex-wrap: wrap; } .figures dd { font-size: 20px; } }
 .rules-table th, .rules-table td { padding-inline: 10px; }
 .rules-table .chip { white-space: nowrap; }
 .case-main .card-head > *, .case-main .card-head > * > button { margin: 0; }

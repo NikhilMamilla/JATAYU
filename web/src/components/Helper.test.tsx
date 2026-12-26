@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { spoken } from "../lib/voice";
-import { caseHere, Helper, pageHere } from "./Helper";
+import { caseHere, caseParts, Helper, pageHere } from "./Helper";
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const answer = (how: string, text: string, link: string | null = null) => ({ how, lines: [{ text, link }], case_id: null, dropped: 0 });
@@ -75,7 +75,9 @@ it("knows which page is open and offers questions about it", async () => {
   await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
   expect(screen.getByRole("button", { name: "What is this list?" })).toBeTruthy();
   expect(screen.getByText("Your guide")).toBeTruthy();
-  expect(screen.getByText(/^Ask me anything about your work: how this app works, what a word means, or how to say something to a customer\.$/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Ask me about your work" })).toBeTruthy();
+  expect(screen.getByText("How this app works, what a word means, or how to say something to a customer.")).toBeTruthy();
+  expect(screen.getByText("I only answer. I never approve or change anything.")).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "Who is Sarathi?" }));
   expect(screen.getByText("Sarathi means charioteer. In the Mahabharata, Krishna guides the chariot and Arjuna decides. Here I guide, and you decide.")).toBeTruthy();
 });
@@ -114,6 +116,25 @@ it("lets only the admin switch the wider answers", async () => {
   await userEvent.click(await screen.findByRole("checkbox", { name: "Wider answers for everybody" }));
   expect(setGuide).toHaveBeenCalledWith(false);
   expect(await screen.findByText("The admin switched my wider answers off. I can still help with the app, the words and our rules.")).toBeTruthy();
+});
+
+it("shows a case as a row with its parts, and keeps every other line as it is", async () => {
+  expect(caseParts({ text: "Talari Traders: ₹20,00,000, grade E, blocked.", link: "/cases/C1" })).toEqual({ id: "C1", name: "Talari Traders", amount: "₹20,00,000", grade: "E", state: "blocked" });
+  expect(caseParts({ text: "Ganga: ₹5,00,000, waiting for documents.", link: "/cases/C2" })?.grade).toBeUndefined();
+  expect(caseParts({ text: 'Ganga: ₹5,00,000, rejected. The officer wrote: "No."', link: "/cases/C2" })).toBeNull();
+  expect(caseParts({ text: "And 3 more.", link: "/cases" })).toBeNull();
+  show(vi.fn(async () => answer("CASES", "Talari Traders: ₹20,00,000, grade E, blocked.", "/cases/C1")));
+  await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
+  await userEvent.type(screen.getByLabelText("Your question"), "riskiest{Enter}");
+  const row = await screen.findByRole("link", { name: "Talari Traders: ₹20,00,000, grade E, blocked." });
+  expect(row.textContent).toBe("Talari TradersC1₹20,00,000Grade Eblocked");
+});
+
+it("closes with Escape", async () => {
+  show(vi.fn());
+  await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
+  await userEvent.keyboard("{Escape}");
+  expect(screen.queryByRole("dialog")).toBeNull();
 });
 
 it("reads money as a person says it and leaves out rule codes", () => {
