@@ -47,7 +47,7 @@ from saakshya.contracts.parsed import (
 )
 from saakshya.kernel.recon.parties import canonical_party_name
 
-MAX_REUSE: Final = 10
+MAX_REUSE: Final = 40
 EDGE_ROWS: Final = 5
 MIN_ROWS: Final = 6
 """Fewer rows than this and 'the first and last five' say too little: two thin statements would look alike."""
