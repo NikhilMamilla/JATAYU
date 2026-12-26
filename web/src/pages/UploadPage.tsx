@@ -2,7 +2,7 @@
 // password-protected. The file goes to the upload API through the session's ApiClient. The STUB client
 // (web/src/upload/uploadClient.ts) runs only with VITE_UPLOAD_BACKEND=stub, and the screen then says STUB. Officers and admins only (the router's rule); an analyst sees
 // why there is no form. Nothing here logs, keeps or shows a password, file bytes or a file name.
-import { type DragEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type DragEvent, type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 
 import type { CaseDetail, DocType, FinalisedView, RunStarted } from "../api/types";
@@ -626,7 +626,7 @@ export function PasswordPrompt({
   const [shown, setShown] = useState(false);
   const [sending, setSending] = useState(false);
   const field = useRef<HTMLInputElement>(null);
-  useEffect(() => field.current?.focus(), [wrong]);
+  useLayoutEffect(() => field.current?.focus(), [wrong]);
 
   async function submit() {
     const password = value;
