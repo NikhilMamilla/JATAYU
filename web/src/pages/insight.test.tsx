@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { findingSentence } from "../lib/words";
 import { ChainTrial } from "./AuditPage";
-import { ToolsTab, WhatIf } from "./case/ToolsTab";
+import { ReuseNote, ToolsTab, WhatIf } from "./case/ToolsTab";
 import { Compare } from "./ComparePage";
 import { Log, replayWait } from "./LogPage";
 
@@ -119,4 +119,14 @@ it("plays a finished log again from the first line", async () => {
 it("says a gap between bank and GST in percent and months", () => {
   expect(findingSentence("GST against bank for FY2025-26-Q1: 1863 bp apart, tolerance 1000 bp (BANK_ABOVE_GST).")).toBe("GST against bank for April to June 2025: 18.63% apart, and only 10% is allowed. The bank shows more than the GST return.");
   expect(findingSentence("Money came back.")).toBe("Money came back.");
+});
+
+it("all papers of another case are said in one line for each case", async () => {
+  const same = (other_case_id: string, doc_type: string) => ({ other_case_id, other_name: "Ganga", doc_type, how: "SAME_FILE", detail: null, same_business: false, statement_ev_id: null });
+  const reuse = ["BANK_STATEMENT", "GST_RETURN_3B", "KYC"].map((d) => same("C2", d)).concat(same("C3", "KYC")) as never;
+  render(<MemoryRouter><ReuseNote reuse={reuse} /></MemoryRouter>);
+  expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([
+    "3 papers are the very same files as in Ganga: the bank statement, the GST return and the KYC record.",
+    "The KYC record is the very same file as in Ganga.",
+  ]);
 });
