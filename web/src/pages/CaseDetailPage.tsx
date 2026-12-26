@@ -292,6 +292,7 @@ export function CaseDetailPage() {
             onEvidence={onEvidence}
             decision={decision}
             canDecide={canDecide}
+            mayDecide={canUpload}
           />
           <Columns className="case-layout">
             <div className="case-main">
@@ -321,7 +322,7 @@ export function CaseDetailPage() {
                   packet={packet}
                   detail={detail}
                   onEvidence={onEvidence}
-                  decision={canDecide ? decision : null}
+                  decision={canDecide && canUpload ? decision : null}
                 />
               </CasePanel>
               <CasePanel id="documents" active={tab}>
@@ -339,8 +340,12 @@ export function CaseDetailPage() {
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
             </div>
-            {canDecide ? (
+            {canDecide && canUpload ? (
               <DecisionPanel packet={packet} decision={decision} name={name} />
+            ) : canDecide ? (
+              <div className="decision-panel decision-panel-none">
+                <p className="muted">An officer decides this case.</p>
+              </div>
             ) : (
               <DecidedPanel detail={detail} />
             )}

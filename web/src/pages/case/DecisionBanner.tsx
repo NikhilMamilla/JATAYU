@@ -46,6 +46,7 @@ export function bannerWord(
   canDecide: boolean,
   decision: Pick<Decision, "hardBlocks" | "blocked">,
   status: CaseStatus,
+  mayDecide = true,
 ): BannerWord {
   if (canDecide && decision.hardBlocks.length > 0)
     return {
@@ -56,7 +57,7 @@ export function bannerWord(
   if (canDecide && decision.blocked)
     return { word: "Blocked", line: "An open objection blocks approval. See the Objections tab.", tone: "solid" };
   if (canDecide)
-    return { word: "Can be approved", line: "No open blocking objections. The decision is yours.", tone: "pass" };
+    return { word: "Can be approved", line: `No open blocking objections. ${mayDecide ? "The decision is yours." : "An officer can approve it."}`, tone: "pass" };
   return { word: STATUS_LABELS[status], line: statusLine(status), tone: STATUS_TONES[status] ?? "neutral" };
 }
 
@@ -110,8 +111,9 @@ export function DecisionBanner({
   detail,
   decision,
   canDecide,
-}: CaseTabProps & { decision: Decision; canDecide: boolean }) {
-  const banner = bannerWord(canDecide, decision, detail.status);
+  mayDecide = true,
+}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean }) {
+  const banner = bannerWord(canDecide, decision, detail.status, mayDecide);
   const { word, tone } = banner;
   const line = !canDecide && detail.last_decision && DECIDED.has(detail.status) ? decidedText(detail.last_decision) : banner.line;
   const { proposal } = packet;

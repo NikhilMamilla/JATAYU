@@ -91,7 +91,8 @@ function toFile(base64: string): Blob {
 let kept: Attempt[] = []; // this browser tab only; every attempt is also an ordinary case on the case list
 
 export function FoolUsPage() {
-  const { client } = useAuth();
+  const { client, session } = useAuth();
+  if (session?.user.role === "analyst") return <p role="alert">Only officers and admins can make papers with a trick.</p>;
   return <FoolUs client={client} />;
 }
 
