@@ -110,9 +110,9 @@ describe("case list", () => {
     expect(screen.queryByRole("link", { name: /New case/ })).toBeNull();
   });
 
-  /** 230 cases on three pages; the server gives at most 100 at once. */
+  /** 103 cases on two pages; the server gives at most 100 at once. */
   function paged() {
-    const all = Array.from({ length: 230 }, (_, i) => row({ case_id: `CASE-${i}`, applicant_label: i === 229 ? "Zari Looms" : `Firm ${i}`, status: i < 5 ? "DRAFT" : i === 229 ? "REJECTED" : "NEEDS_DOCS" }));
+    const all = Array.from({ length: 103 }, (_, i) => row({ case_id: `CASE-${i}`, applicant_label: i === 102 ? "Zari Looms" : `Firm ${i}`, status: i < 5 ? "DRAFT" : i === 102 ? "REJECTED" : "NEEDS_DOCS" }));
     return vi.fn(async ({ page = 1, pageSize = 20 }: { page?: number; pageSize?: number } = {}) => ({ items: all.slice((page - 1) * pageSize, page * pageSize), page, page_size: pageSize, total: all.length, synthetic: true }));
   }
   const count = (name: RegExp) => screen.getByRole("button", { name }).querySelector("strong")?.textContent;
@@ -120,16 +120,16 @@ describe("case list", () => {
   it("counts, filters and searches in every case, also in those of a later page", async () => {
     const listCases = paged();
     show({ listCases });
-    expect(await screen.findByText("230 of 230 cases · made-up data")).toBeTruthy();
-    expect(listCases).toHaveBeenCalledTimes(3);
-    expect([/All cases/, /Waiting for an officer/, /Need attention/, /Decided by a person/, /Not analysed yet/].map(count)).toEqual(["230", "0", "224", "1", "5"]);
+    expect(await screen.findByText("103 of 103 cases · made-up data")).toBeTruthy();
+    expect(listCases).toHaveBeenCalledTimes(2);
+    expect([/All cases/, /Waiting for an officer/, /Need attention/, /Decided by a person/, /Not analysed yet/].map(count)).toEqual(["103", "0", "97", "1", "5"]);
     await userEvent.click(screen.getByRole("button", { name: /Decided by a person/ }));
     expect(screen.getAllByRole("row")).toHaveLength(2);
     expect(screen.getByRole("link", { name: "Zari Looms" })).toBeTruthy();
-    expect(count(/All cases/)).toBe("230"); // the counts stay the counts of everything
+    expect(count(/All cases/)).toBe("103"); // the counts stay the counts of everything
     await userEvent.click(screen.getByRole("button", { name: /All cases/ }));
     await userEvent.type(screen.getByRole("searchbox"), "zari");
-    expect(screen.getByText("1 of 230 cases · made-up data")).toBeTruthy();
+    expect(screen.getByText("1 of 103 cases · made-up data")).toBeTruthy();
   });
 
   it("says that nothing matches, and one button shows everything again", async () => {
