@@ -116,14 +116,14 @@ class StoreHarness:
 
     def create_case(self, label: str = "SYNTHETIC STORE CO") -> str:
         resp = self.client.post(
-            CASES, json={"applicant_label": label}, headers=self.headers("analyst1")
+            CASES, json={"applicant_label": label}, headers=self.headers("officer1")
         )
         assert resp.status_code == 201, resp.text
         case_id: str = resp.json()["case_id"]
         return case_id
 
     def start_run(self, case_id: str) -> dict[str, Any]:
-        resp = self.client.post(f"{CASES}/{case_id}/runs", headers=self.headers("analyst1"))
+        resp = self.client.post(f"{CASES}/{case_id}/runs", headers=self.headers("officer1"))
         assert resp.status_code == 202, resp.text
         body: dict[str, Any] = resp.json()
         return body
@@ -289,11 +289,11 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
             page_count=3,
             size_bytes=1024,
         ),
-        actor_user_id=h.user_ids["analyst1"],
+        actor_user_id=h.user_ids["officer1"],
         request_id="req-register-1",
     )
     key = str(uuid.uuid4())
-    headers = h.headers("analyst1", key)
+    headers = h.headers("officer1", key)
     first = h.client.post(f"{CASES}/{case_id}/runs", headers=headers)
     assert first.status_code == 202, first.text
     assert first.json()["status"] == "QUEUED"
@@ -303,7 +303,7 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
     replay = h.client.post(f"{CASES}/{case_id}/runs", headers=headers)  # same key: idempotent
     assert replay.json() == first.json()
     again = h.client.post(
-        f"{CASES}/{case_id}/runs", headers=h.headers("analyst1")
+        f"{CASES}/{case_id}/runs", headers=h.headers("officer1")
     )  # new key: refused
     assert again.status_code == 409
     assert _err(again) == "E-API-008"
@@ -314,7 +314,7 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
     assert actions.count("RUN_STARTED") == 1
     assert actions.count("DOCUMENT_REGISTERED") == 1
     assert (
-        h.client.post(f"{CASES}/CASE-NOPE/runs", headers=h.headers("analyst1")).status_code == 404
+        h.client.post(f"{CASES}/CASE-NOPE/runs", headers=h.headers("officer1")).status_code == 404
     )
 
 
@@ -350,7 +350,7 @@ def test_t_api_110_second_start_run_is_refused_in_every_non_startable_status(
     h.start_run(case_id)
     if status != CaseStatus.QUEUED:
         _force_status(h, case_id, status)
-    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("officer1"))
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "E-API-008"
     assert again.json()["error"]["details"] == {"status": status.value}
@@ -365,7 +365,7 @@ def test_t_api_111_store_guard_refuses_when_the_api_pre_check_is_passed(
     case_id = h.create_case()
     h.start_run(case_id)
     monkeypatch.setattr(lifecycle_services_module, "RUN_STARTABLE", frozenset(CaseStatus))
-    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("officer1"))
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "E-API-008"
     assert again.json()["error"]["details"] == {"status": "QUEUED"}
@@ -385,7 +385,7 @@ def test_t_api_113_applicant_name_comes_back_as_plain_text(h: StoreHarness) -> N
     exactly as sent, never escaped, stripped or interpreted by the API."""
     label = 'SYNTHETIC <b>Bold</b> & "Sons" <script>x</script>'
     case_id = h.create_case(label)
-    headers = h.headers("analyst1")
+    headers = h.headers("officer1")
     detail = h.client.get(f"{CASES}/{case_id}", headers=headers).json()
     assert detail["applicant_label"] == label
     listing = h.client.get(CASES, headers=headers).json()
@@ -399,7 +399,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     first = h.create_case("SYNTHETIC ONE")
     second = h.create_case("SYNTHETIC TWO")
     h.start_run(second)
-    headers = h.headers("analyst1")
+    headers = h.headers("officer1")
     listing = h.client.get(CASES, headers=headers).json()
     assert {c["case_id"] for c in listing["items"]} == {first, second}
     assert listing["total"] == 2
@@ -417,7 +417,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
 
     detail = h.client.get(f"{CASES}/{second}", headers=headers).json()
     assert detail["applicant_label"] == "SYNTHETIC TWO"
-    assert detail["created_by"] == h.user_ids["analyst1"]
+    assert detail["created_by"] == h.user_ids["officer1"]
     assert [s["status"] for s in detail["status_history"]] == ["DRAFT", "QUEUED"]
     assert detail["requested_amount_paise"] is None
     assert _err(h.client.get(f"{CASES}/CASE-NOPE", headers=headers)) == "E-API-005"

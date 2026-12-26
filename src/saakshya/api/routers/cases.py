@@ -214,12 +214,14 @@ def remove_case(
 @router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)
 def create_case(
     body: CreateCaseRequest,
-    user: AnyRoleDep,
+    user: DeciderDep,
     services: ServicesDep,
     idem_key: IdempotencyKeyDep,
     idem: IdempotencyStoreDep,
     request_id: RequestIdDep,
 ) -> CaseDetail:
+    """Officers and admins. An analyst can only look (decision 113)."""
+
     def action() -> CaseDetail:
         return services.create_case(user, body, request_id)  # audited by the services layer
 
@@ -235,12 +237,14 @@ def create_case(
 )
 def start_run(
     case_id: CaseIdPath,
-    user: AnyRoleDep,
+    user: DeciderDep,
     services: ServicesDep,
     idem_key: IdempotencyKeyDep,
     idem: IdempotencyStoreDep,
     request_id: RequestIdDep,
 ) -> RunStarted:
+    """Officers and admins. An analyst can only look (decision 113)."""
+
     def action() -> RunStarted:
         # The API never runs agents: starting a run enqueues a job for the worker (audited by the services layer).
         return services.start_run(user, case_id, request_id)

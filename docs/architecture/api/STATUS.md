@@ -79,7 +79,7 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Writer of login/logout audit events | ANSWERED: `lifecycle.audit_auth_event`, called through `record_audit` |
 | Answering an objection does not bump `case_version` in the store | adapter follows the store; question with request 5g (OPEN) |
 | New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |
-| Analysts may start a run | yes |
+| Analysts may start a run | no, since 26 Dec 2026 (decision 113): an analyst can only look |
 | Compose env for `api`, CODEOWNERS lines, `api:`/`scoring:` in `config/app.yaml`, web checks in make/CI | requests #1 and #4 DONE, #2 applied, #3 OPEN (`REQUESTS_TO_NIKHIL.md`) |
 
 ## Known limitations recorded from review

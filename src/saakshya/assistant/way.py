@@ -403,6 +403,9 @@ def way_to_yes(
     if review is None:
         return _before(case["status"], papers)
     steps = in_the_way(review)
+    if doubled := review.get("two_papers"):  # no paper can help this case, so no step asks for one
+        start = Step("STUCK", doubled, "Start a new case.", "you")
+        steps = (start, *(s for s in steps if s.kind != "PAPER"))
     kinds = {s.kind for s in steps}
     verdict: Verdict = (
         "STUCK" if "STUCK" in kinds

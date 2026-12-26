@@ -291,7 +291,7 @@ def help_cards(first: int) -> tuple[Card, ...]:
     return tuple(Card(f"F{i}", "help", h[0], (), h[2]) for i, h in enumerate(HELP, first))
 
 
-_PAPER = r"(?:papers?|documents?|files?|pdfs?|statements?)"
+_PAPER = r"(?:papers?|documents?|files?|pdfs?|statements?|returns?|records?|certificates?|reports?|applications?)"
 _HOW = r"(?:how|where|can i|may i|i want to|help me)"
 _ABOUT: Final = tuple(
     re.compile(p, re.I)
@@ -314,6 +314,10 @@ _ABOUT: Final = tuple(
 )
 """What a question must be about before the help text on the same line of HELP may answer it. A word in common is not
 enough: "why do banks ask for so many papers" is no question about our upload page."""
+_UPLOADING: Final = re.compile(
+    rf"\b(?:where|how) (?:do|can|could|should|to|must|would|may)\b.*\b(?:upload|add|attach|submit|put)\b.*\b{_PAPER}\b",
+    re.I,
+)
 _SHARED: Final = frozenset(w for x in re.findall(r"\w+", "read statement statements name names customer customers business businesses shop shops firm company companies bank banks paper papers document documents file files good better best new old young year years month months day days money people person human buyer buyers buy sell team work working learn start open pay late early owner sales sale own show say first last many much big small large one two way make made give take keep start fail real clean clear write written open time long short need trust train market person party parts change changed other same low high why how who what when where which") for w in words(x))  # fmt: skip
 """Words that our rules share with any talk about a shop. A rule answers only when the question holds another one."""
 _FIGURE = re.compile(r"\bhow old (?:must|should|can|is)\b|\bage of\b|\bhow long\b.*\bloans?\b|\bloans?\b.*\bhow long\b|\bstatements?\b.*\bmonths?\b|\bmonths?\b.*\bstatements?\b|\b(?:one|single|same) (?:customer|buyer|payer)\b|\bpercent\b|%|\bhow many (?:months|payments|years)\b", re.I)  # fmt: skip
@@ -833,6 +837,10 @@ def _answer(
         return _nothing()
     if target is not None and subjects.about_companies(text) and (done := ask_case(target.case_id, text)) is not None and done.how != "NOT_FOUND":  # fmt: skip
         return DeskAnswer(tuple(DeskLine(x.text) for x in done.lines), "CASE", target.case_id, done.dropped)  # fmt: skip
+    if _UPLOADING.search(
+        text
+    ):  # before the cases: "where do I upload the GST return" is no list of GST problems
+        return look_up(text, engine)
     wanted = [named] if named is not None else rows
     this_one = here is not None and (_THIS.search(low) or (re.search(r"\bhere\b", low) and not re.search(r"\bcases\b", low)))  # fmt: skip
     if this_one and target is not None and (own := who_did(text, [target], now)) is not None:

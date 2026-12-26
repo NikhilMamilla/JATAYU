@@ -141,7 +141,7 @@ def test_t_api_37_untrusted_fields_are_marked_in_openapi(h: Harness) -> None:
 
 
 def test_t_api_38_create_case_requires_idempotency_key(h: Harness) -> None:
-    headers = h.bearer(h.login("analyst1"))
+    headers = h.bearer(h.login("officer1"))
     body = {"applicant_label": "SYNTHETIC D"}
     assert _err(h.client.post(CASES, json=body, headers=headers))["code"] == "E-API-007"
     bad = {**headers, "Idempotency-Key": "short"}
@@ -149,7 +149,7 @@ def test_t_api_38_create_case_requires_idempotency_key(h: Harness) -> None:
 
 
 def test_t_api_39_create_case_is_idempotent(h: Harness) -> None:
-    headers = h.as_user("analyst1")
+    headers = h.as_user("officer1")
     body = {"applicant_label": "SYNTHETIC D"}
     first = h.client.post(CASES, json=body, headers=headers)
     again = h.client.post(CASES, json=body, headers=headers)
@@ -176,13 +176,13 @@ def test_t_api_39_create_case_is_idempotent(h: Harness) -> None:
     ],
 )
 def test_t_api_40_create_case_validation(h: Harness, body: dict[str, object]) -> None:
-    resp = h.client.post(CASES, json=body, headers=h.as_user("analyst1"))
+    resp = h.client.post(CASES, json=body, headers=h.as_user("officer1"))
     assert resp.status_code == 422
     assert _err(resp)["code"] == "E-API-002"
 
 
 def test_t_api_41_start_run_on_new_case_then_not_again(h: Harness) -> None:
-    headers = h.as_user("analyst1")
+    headers = h.as_user("officer1")
     case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC D"}, headers=headers).json()[
         "case_id"
     ]
@@ -201,7 +201,7 @@ def test_t_api_41_start_run_on_new_case_then_not_again(h: Harness) -> None:
 
 
 def test_t_api_42_review_packet_for_case_without_one(h: Harness) -> None:
-    headers = h.as_user("analyst1")
+    headers = h.as_user("officer1")
     case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC D"}, headers=headers).json()[
         "case_id"
     ]
@@ -212,7 +212,7 @@ def test_t_api_42_review_packet_for_case_without_one(h: Harness) -> None:
 
 def test_t_api_126_the_dev_services_name_the_missing_run(h: Harness) -> None:
     """R-RS-04 on the dev stand-in: a new case has no run, so the review request names RUN."""
-    headers = h.as_user("analyst1")
+    headers = h.as_user("officer1")
     case_id = h.client.post(CASES, json={"applicant_label": "SYNTHETIC E"}, headers=headers).json()[
         "case_id"
     ]
