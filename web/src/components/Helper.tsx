@@ -145,7 +145,7 @@ export function Helper({ client, admin }: { client: Pick<ApiClient, "askHelper" 
         {about && (
           <div className="helper-about">
             <p>Sarathi means charioteer. In the Mahabharata, Krishna guides the chariot and Arjuna decides. Here I guide, and you decide.</p>
-            {wider && <p>{!wider.set_up ? NEEDS_NET : wider.on ? "For general questions I can ask an online model. Nothing about a customer is ever sent." : WIDER.OFF}</p>}
+            {wider && <p>{!wider.set_up ? NEEDS_NET : wider.on ? "For general questions I can ask an online model. Questions about your customers stay here. Please don't write a person's name in a general question." : WIDER.OFF}</p>}
             {wider && admin && (
               <label><input type="checkbox" checked={wider.on} onChange={(e) => void client.setGuide(e.target.checked).then(setWider, () => setNote("That did not work. Try again."))} /> Wider answers for everybody</label>
             )}
@@ -165,7 +165,7 @@ export function Helper({ client, admin }: { client: Pick<ApiClient, "askHelper" 
             {t.answer && (
               <div className={`helper-a helper-${t.answer.how.toLowerCase()}`}>
                 {t.answer.lines.map((l, i) => (
-                  <p key={i}>{l.link?.startsWith("/") ? (t.answer?.how === "CASES" ? <Link to={l.link}>{l.text}</Link> : <>{l.text} <Link to={l.link}>Take me there</Link></>) : l.text}</p>
+                  <p key={i}>{l.link?.startsWith("/") ? (t.answer?.how === "CASES" ? <Link to={l.link}>{l.text}</Link> : l.link === path ? l.text : <>{l.text} <Link to={l.link}>Take me there</Link></>) : l.text}</p>
                 ))}
                 {t.answer.case_id && t.answer.case_id !== caseId && <p><Link className="btn" to={`/cases/${encodeURIComponent(t.answer.case_id)}`}>Open the case</Link></p>}
                 <p className="helper-by">{FROM[t.answer.how]}{t.answer.dropped > 0 && ". One sentence of the model did not pass the check and was left out"}</p>

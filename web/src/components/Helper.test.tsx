@@ -31,6 +31,16 @@ it("tells the server which case page it was asked on", async () => {
   expect(caseHere("/cases/new")).toBeUndefined();
 });
 
+it("offers the way to another page, not to the one that is open", async () => {
+  show(vi.fn().mockResolvedValueOnce(answer("HELP", "The list.", "/sanctions")).mockResolvedValueOnce(answer("HELP", "The desk.", "/desk")));
+  await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
+  await userEvent.type(screen.getByLabelText("Your question"), "one{Enter}");
+  expect((await screen.findByRole("link", { name: "Take me there" })).getAttribute("href")).toBe("/sanctions");
+  await userEvent.type(screen.getByLabelText("Your question"), "two{Enter}");
+  await screen.findByText("The desk.");
+  expect(screen.getAllByRole("link").length).toBe(1);
+});
+
 it("never links outside the app, whatever the answer holds", async () => {
   show(vi.fn(async () => answer("HELP", "Look", "https://bad.example")));
   await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
@@ -95,7 +105,7 @@ it("lets only the admin switch the wider answers", async () => {
   show(vi.fn());
   await userEvent.click(screen.getByRole("button", { name: "Sarathi" }));
   await userEvent.click(screen.getByRole("button", { name: "Who is Sarathi?" }));
-  expect(await screen.findByText("For general questions I can ask an online model. Nothing about a customer is ever sent.")).toBeTruthy();
+  expect(await screen.findByText("For general questions I can ask an online model. Questions about your customers stay here. Please don't write a person's name in a general question.")).toBeTruthy();
   expect(screen.queryByRole("checkbox", { name: "Wider answers for everybody" })).toBeNull();
   cleanup();
   show(vi.fn(), "/desk", true);
