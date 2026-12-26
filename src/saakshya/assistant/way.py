@@ -154,6 +154,12 @@ _FACTORS: Final[Mapping[str, tuple[str, str]]] = {
     "BANK_GST_F": ("Bank against GST", "ratio"),
     "MONTHS_COVERED_F": ("Months of bank rows", "months"),
 }
+
+
+def cap_words(code: str) -> str:
+    return _CAPS[code][0] if code in _CAPS else "a rule of the score card"
+
+
 _CODE = re.compile(r"\b[A-Z][A-Z0-9_]{5,}\b|\bPOL-[A-Z]+-\d+\b")
 
 
@@ -227,7 +233,7 @@ def _objection_topic(o: Mapping[str, Any], review: Mapping[str, Any]) -> Topic:
     return topic
 
 
-def _steps(review: Mapping[str, Any]) -> tuple[Step, ...]:
+def in_the_way(review: Mapping[str, Any]) -> tuple[Step, ...]:
     found: dict[str, Step] = {}
 
     def add(topic: Topic, ev: Sequence[str], *, hard: bool = False, nice: bool = False, by_customer: bool = False) -> None:  # fmt: skip
@@ -394,7 +400,7 @@ def way_to_yes(
     """`papers`: the kinds of documents the case holds. `numbers`: the limits of the policy (`policy_numbers`)."""
     if review is None:
         return _before(case["status"], papers)
-    steps = _steps(review)
+    steps = in_the_way(review)
     kinds = {s.kind for s in steps}
     verdict: Verdict = (
         "STUCK" if "STUCK" in kinds

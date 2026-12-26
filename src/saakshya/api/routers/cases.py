@@ -118,7 +118,7 @@ def ask_case(
     case_id: CaseIdPath, body: QuestionBody, user: AnyRoleDep, services: ServicesDep
 ) -> AnswerView:
     """Answer one question from what this case holds. A read: it changes nothing and can't decide anything."""
-    answer = services.ask_case(case_id, body.question)
+    answer = services.ask_case(case_id, body.question, body.after or "")
     if answer is None:
         raise ApiError("E-API-005")
     return answer

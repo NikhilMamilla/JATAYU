@@ -599,6 +599,11 @@ class AnswerObjectionRequest(ApiModel):
 
 class QuestionBody(ApiModel):
     question: str = Field(min_length=2, max_length=400)
+    after: str | None = Field(
+        default=None,
+        max_length=400,
+        description="What the last answer was about, so that `which date?` can point to it",
+    )
 
 
 class AnswerLineView(ApiModel):
@@ -617,10 +622,14 @@ class AnswerRowView(ApiModel):
 
 class AnswerView(ApiModel):
     how: str
-    """FACTS, MODEL, CALCULATED, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
+    """FACTS, MODEL, CALCULATED, ASKS, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
     lines: list[AnswerLineView]
     rows: list[AnswerRowView] = Field(default_factory=list)
     dropped: int = 0
+    about: str = Field(default="", description="Send it back as `after` with the next question")
+    next: list[str] = Field(
+        default_factory=list, description="Two questions that this case can answer"
+    )
 
 
 class DecisionRequestBody(ApiModel):

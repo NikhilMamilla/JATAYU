@@ -30,9 +30,13 @@ from saakshya.store.chain_trial import ChainTrial
 _NUMBER = re.compile(r"[0-9]+(?:\.[0-9]+)?")
 
 
+PageKey = Literal["desk", "cases", "new", "case", "steps", "upload", "sanctions", "audit", "try", "engine", "compare", "log"]  # fmt: skip
+
+
 class HelperBody(ApiModel):
     question: str = Field(min_length=2, max_length=400)
     case_id: str | None = Field(default=None, pattern=r"^[A-Za-z0-9-]{1,64}$")
+    page: PageKey | None = Field(default=None, description="The page it was asked on")
 
 
 class HelperLineView(ApiModel):
@@ -41,10 +45,22 @@ class HelperLineView(ApiModel):
 
 
 class HelperView(ApiModel):
-    how: Literal["CASES", "POLICY", "HELP", "CASE", "MODEL", "NOT_FOUND", "REFUSED"]
+    how: Literal["CASES", "POLICY", "HELP", "CASE", "MODEL", "NOT_FOUND", "REFUSED", "ONLINE", "STAYS"] = Field(description="ONLINE: a general answer from an online model. STAYS: about a customer, so it was not sent")  # fmt: skip
     lines: list[HelperLineView]
     case_id: str | None = None
     dropped: int = 0
+    wider: Literal["", "NOT_SET_UP", "OFF", "LIMIT", "NO_ANSWER"] = Field(
+        default="", description="Why there is no online answer. Only with NOT_FOUND"
+    )
+
+
+class GuideSwitchBody(ApiModel):
+    on: bool
+
+
+class GuideSwitchView(ApiModel):
+    set_up: bool = Field(description="An online model is in the settings file")
+    on: bool = Field(description="The admin allows it")
 
 
 class AskOwnerView(ApiModel):

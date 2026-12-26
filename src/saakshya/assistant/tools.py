@@ -168,7 +168,7 @@ def payments(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
         if largest
         else f"{len(found)} payment{'s' if len(found) > 1 else ''} {where}"
     )
-    table = tuple(_row(t) for t in found[:50])
+    table = tuple(table_row(t) for t in found[:50])
     return ToolAnswer(
         "payments", f"{head}: {' and '.join(parts)}.", tuple(t.ev_id for t in found[:50]), table
     )
@@ -188,7 +188,7 @@ def returned(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
         )
     days = ", ".join(f"{e.event_date.day} {e.event_date:%B %Y}" for e in events[:12])
     ev_ids = tuple(i for e in events for i in e.ev_ids)
-    table = tuple(_row(rows[i]) for i in ev_ids[:50])
+    table = tuple(table_row(rows[i]) for i in ev_ids[:50])
     one = len(events) == 1
     return ToolAnswer(
         "returned",
@@ -198,7 +198,7 @@ def returned(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
     )
 
 
-def _row(t: Transaction) -> Mapping[str, Any]:
+def table_row(t: Transaction) -> Mapping[str, Any]:
     return {
         "date": t.txn_date.isoformat(),
         "party": (t.counterparty_raw or "").title(),

@@ -1,10 +1,11 @@
-// The helper at the bottom right of every page: questions about all cases, the lending rules, or how to use the app,
-// typed or spoken. It only answers; the server refuses an order. Every answer says where it comes from.
+// Sarathi, the guide at the bottom right of every page: how the app works, what a word means, how to say something to a
+// customer, the cases and the lending rules; typed or spoken. It only answers; the server refuses an order. Every answer
+// says where it comes from. A general question may go to an online model; the server keeps what is about a customer.
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 
 import type { ApiClient } from "../api/client";
-import type { HelperView } from "../api/types";
+import type { GuideSwitchView, HelperView, PageKey } from "../api/types";
 import { type ApiError, toApiError } from "../errors";
 import { canListen, hush, listen, listensHere, localVoice, say } from "../lib/voice";
 import { Icon } from "../ui";
@@ -16,13 +17,43 @@ export const FROM: Record<HelperView["how"], string> = {
   CASES: "Counted now from the stored cases",
   POLICY: "Found in the lending policy the agents use",
   HELP: "Found in the app's help",
-  CASE: "From this one case",
+  CASE: "From this one case, answered the way Hetu does",
   MODEL: "Worded by the model on this computer, numbers checked",
   NOT_FOUND: "Nothing was found",
   REFUSED: "Questions only",
+  ONLINE: "General answer from an online model. Not from your cases. Check it before you use it.",
+  STAYS: "Nothing was sent to the internet",
 };
-const START = ["Which case is the riskiest?", "What should I do next?", "What is the minimum credit score?", "How do I upload documents?"];
-const START_CASE = ["Tell me about this case", "Why is it blocked?", "What is the maximum loan amount?", "Which case is the riskiest?"];
+const REST = "I can still help with the app, the words and our rules.";
+const NEEDS_NET = `My wider answers need the internet. ${REST}`;
+const WIDER: Record<HelperView["wider"], string> = {
+  "": "",
+  NOT_SET_UP: NEEDS_NET,
+  NO_ANSWER: NEEDS_NET,
+  OFF: `The admin switched my wider answers off. ${REST}`,
+  LIMIT: `I have asked enough wider questions for now. Try again later. ${REST}`,
+};
+const START: Record<PageKey, string[]> = {
+  desk: ["What should I do next?", "Which case is the riskiest?", "What is this page?", "What does cover mean?"],
+  cases: ["Which case is the riskiest?", "How do I create a case?", "What does the grade mean?", "What does blocked mean?"],
+  new: ["Which papers do I need?", "What happens after I upload?", "What is this page?", "What is the maximum loan amount?"],
+  case: ["Tell me about this case", "What does sent back mean?", "What does the Ask Hetu button do?", "How do I tell a customer that a paper is missing?"],
+  steps: ["What is this page?", "What does an agent do?", "What is an objection?", "Tell me about this case"],
+  upload: ["Which papers do I need?", "What is a GST return?", "What is a bureau report?", "What happens after I upload?"],
+  sanctions: ["What is this list?", "What is a practice ledger?", "What does EMI mean?", "How many cases are approved?"],
+  audit: ["What is this page?", "Who can read the audit trail?", "What does the Verify the hash chain button do?", "What should I do next?"],
+  try: ["What is this page?", "What is circular trading?", "What is window dressing?", "Which tricks can the agents catch?"],
+  engine: ["What is this page?", "What is the minimum credit score?", "What does DSCR mean?", "What is the maximum loan amount?"],
+  compare: ["What is this page?", "Which case is the riskiest?", "What does the grade mean?", "What does cover mean?"],
+  log: ["What is this page?", "What does an agent do?", "Tell me about this case", "What should I do next?"],
+};
+
+/** The page that is open, from the address. */
+export function pageHere(path: string): PageKey | undefined {
+  const [first, id, tab] = path.split("/").slice(1);
+  if (first === "cases") return !id ? "cases" : id === "new" ? "new" : tab === "steps" || tab === "upload" || tab === "log" ? tab : "case";
+  return (["desk", "compare", "sanctions", "audit", "try", "engine"] as const).find((p) => p === first);
+}
 
 /** The case whose page is open, from the address. */
 export function caseHere(path: string): string | undefined {
@@ -30,9 +61,10 @@ export function caseHere(path: string): string | undefined {
   return id === "new" ? undefined : id;
 }
 
-export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
+export function Helper({ client, admin }: { client: Pick<ApiClient, "askHelper" | "getGuide" | "setGuide">; admin: boolean }) {
   const path = useLocation().pathname;
   const caseId = caseHere(path);
+  const page = pageHere(path);
   const [open, setOpen] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const [text, setText] = useState("");
@@ -41,6 +73,8 @@ export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
   const [here, setHere] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [aloud, setAloud] = useState(false);
+  const [about, setAbout] = useState(false);
+  const [wider, setWider] = useState<GuideSwitchView | null>(null);
   const allowed = useRef(false);
   const stop = useRef<() => void>(() => {});
   const input = useRef<HTMLInputElement>(null);
@@ -49,6 +83,10 @@ export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
   useEffect(() => { void end.current?.scrollIntoView?.({ block: "end" }); }, [turns, mic]);
   useEffect(() => () => { stop.current(); hush(); }, []);
 
+  const explain = () => {
+    setAbout(!about);
+    if (!about) void client.getGuide().then(setWider, () => setWider(null));
+  };
   const ask = async (question: string) => {
     const asked = question.trim();
     if (busy || asked.length < 2) return;
@@ -56,7 +94,7 @@ export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
     setBusy(true);
     setText("");
     setTurns((t) => [...t, { id, question: asked }]);
-    const done = await client.askHelper(asked, caseId).then((answer) => ({ answer }), (e: unknown) => ({ error: toApiError(e) }));
+    const done = await client.askHelper(asked, caseId, page).then((answer) => ({ answer }), (e: unknown) => ({ error: toApiError(e) }));
     setTurns((t) => t.map((x) => (x.id === id ? { ...x, ...done } : x)));
     setBusy(false);
     if (aloud && "answer" in done) say(done.answer.lines.map((l) => l.text).join(" "));
@@ -83,27 +121,40 @@ export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
   };
   const close = () => { stop.current(); hush(); setMic("off"); setOpen(false); };
 
+  /** Said once: at the first answer that has this reason. */
+  const note1 = (t: Turn) => (t.answer?.wider && turns.find((x) => x.answer?.wider === t.answer?.wider)?.id === t.id ? WIDER[t.answer.wider] : "");
+
   if (!open) {
     return (
       <button type="button" className={path === "/desk" ? "helper-open helper-named" : "helper-open"} onClick={() => setOpen(true)}>
-        <Icon name="circle-help" size={24} /> <span>Ask Saakshya</span>
+        <Icon name="circle-help" size={24} /> <span>Sarathi</span>
       </button>
     );
   }
   return (
     <section className="helper" role="dialog" aria-labelledby="helper-title" onKeyDown={(e) => e.key === "Escape" && close()}>
       <div className="helper-head">
-        <h2 id="helper-title">Ask Saakshya</h2>
+        <div><h2 id="helper-title">Sarathi</h2><small>Your guide</small></div>
+        <button type="button" className="helper-who" onClick={explain} aria-expanded={about} aria-label="Who is Sarathi?"><Icon name="circle-help" /></button>
         {localVoice() && (
           <label><input type="checkbox" checked={aloud} onChange={(e) => { setAloud(e.target.checked); hush(); }} /> Read answers aloud</label>
         )}
         <button type="button" onClick={close} aria-label="Close the helper"><Icon name="x" /></button>
       </div>
       <div className="helper-talk" aria-live="polite">
+        {about && (
+          <div className="helper-about">
+            <p>Sarathi means charioteer. In the Mahabharata, Krishna guides the chariot and Arjuna decides. Here I guide, and you decide.</p>
+            {wider && <p>{!wider.set_up ? NEEDS_NET : wider.on ? "For general questions I can ask an online model. Questions about your customers stay here. Please don't write a person's name in a general question." : WIDER.OFF}</p>}
+            {wider && admin && (
+              <label><input type="checkbox" checked={wider.on} onChange={(e) => void client.setGuide(e.target.checked).then(setWider, () => setNote("That did not work. Try again."))} /> Wider answers for everybody</label>
+            )}
+          </div>
+        )}
         {turns.length === 0 && (
           <div className="helper-start">
-            <p>Ask about {caseId ? "this case, " : ""}your cases, a lending rule, or how to use this app.</p>
-            {(caseId ? START_CASE : START).map((q) => <button key={q} type="button" onClick={() => void ask(q)}>{q}</button>)}
+            <p>Ask me anything about your work: how this app works, what a word means, or how to say something to a customer.</p>
+            {START[page ?? "desk"].map((q) => <button key={q} type="button" onClick={() => void ask(q)}>{q}</button>)}
           </div>
         )}
         {turns.map((t) => (
@@ -114,10 +165,11 @@ export function Helper({ client }: { client: Pick<ApiClient, "askHelper"> }) {
             {t.answer && (
               <div className={`helper-a helper-${t.answer.how.toLowerCase()}`}>
                 {t.answer.lines.map((l, i) => (
-                  <p key={i}>{l.link?.startsWith("/") ? (t.answer?.how === "CASES" ? <Link to={l.link}>{l.text}</Link> : <>{l.text} <Link to={l.link}>Show me</Link></>) : l.text}</p>
+                  <p key={i}>{l.link?.startsWith("/") ? (t.answer?.how === "CASES" ? <Link to={l.link}>{l.text}</Link> : l.link === path ? l.text : <>{l.text} <Link to={l.link}>Take me there</Link></>) : l.text}</p>
                 ))}
                 {t.answer.case_id && t.answer.case_id !== caseId && <p><Link className="btn" to={`/cases/${encodeURIComponent(t.answer.case_id)}`}>Open the case</Link></p>}
                 <p className="helper-by">{FROM[t.answer.how]}{t.answer.dropped > 0 && ". One sentence of the model did not pass the check and was left out"}</p>
+                {note1(t) && <p className="helper-by">{note1(t)}</p>}
               </div>
             )}
           </div>

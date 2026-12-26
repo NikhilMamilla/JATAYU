@@ -48,6 +48,7 @@ from saakshya.api.insight_view import (
     HelperView,
     brief_view,
     case_row,
+    policy_numbers,
     trial_view,
 )
 from saakshya.api.links_view import links_view
@@ -89,10 +90,11 @@ from saakshya.api.schemas import (
     WorkflowView,
 )
 from saakshya.api.workflow_view import workflow_view
-from saakshya.assistant.answer import Answer, ask
+from saakshya.assistant.answer import Answer
 from saakshya.assistant.brief import build_brief
-from saakshya.assistant.cards import build
+from saakshya.assistant.cards import DOCS, build
 from saakshya.assistant.desk import CaseRow, ask_desk
+from saakshya.assistant.hetu import Known, tell
 from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
@@ -111,6 +113,7 @@ from saakshya.store.repos import (
     audit_log,
     bank_statements,
     cam_versions,
+    guide_switch,
     parsed_docs,
     proposals,
     users,
@@ -128,6 +131,22 @@ _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
 _AUDIT_SCAN_MAX: Final = 10_000
 """Upper bound on audit events scanned for one filtered list (request #5: list_audit with action/offset/count)."""
+
+
+def _printed_names(
+    conn: sqlite3.Connection, case_id: str, run: int
+) -> tuple[tuple[str, str, str], ...]:
+    """(paper, the name of the business as it is printed there, where)"""
+    return tuple(
+        (DOCS[kind], name, paper.field_ev_ids.get("name") or paper.field_ev_ids.get(field, ""))
+        for kind, field, papers in (
+            ("KYC", "name", parsed_docs.list_kyc_packs(conn, case_id, run)),
+            ("UDYAM", "name", parsed_docs.list_udyam_records(conn, case_id, run)),
+            ("LOAN_APPLICATION", "applicant_name", parsed_docs.list_loan_applications(conn, case_id, run)),
+        )
+        for paper in papers
+        if (name := getattr(paper, field))
+    )  # fmt: skip
 
 
 class LifecycleServices:
@@ -295,7 +314,7 @@ class LifecycleServices:
         record = lifecycle.get_status(conn, case_id)
         return None if record is None else activity_view(conn, record)
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
         rows = [self._desk_row(c) for c in items]
         done = ask_desk(
@@ -306,6 +325,7 @@ class LifecycleServices:
             here=case_id,
             writer=self._writer,
             now=self._clock.now(),
+            page=page,
         )
         return HelperView(
             how=done.how,  # type: ignore[arg-type]
@@ -313,6 +333,17 @@ class LifecycleServices:
             case_id=done.case_id,
             dropped=done.dropped,
         )
+
+    def private_names(self) -> list[str]:
+        return guide_switch.private_names(self._conn())
+
+    def guide_is_on(self) -> bool:
+        return guide_switch.is_on(self._conn())
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None:
+        conn = self._conn()
+        with db.transaction(conn):
+            guide_switch.put(conn, on, by=actor.user_id, at=self._clock.now().isoformat())
 
     def _desk_row(self, case: CaseSummary) -> CaseRow:
         """One case for the helper: only what the case page shows to the same roles."""
@@ -361,59 +392,58 @@ class LifecycleServices:
         done = try_to_change(self._conn(), seq)
         return None if done is None else trial_view(done)
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
-        done = self._ask_case(case_id, question)
-        if done is None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
+        known = self._known(case_id)
+        if known is None:
             return None
+        told = tell(question, known, after=after)
+        done = told.answer
         return AnswerView(
             how=done.how,
             lines=[AnswerLineView(text=x.text, ev_ids=list(x.ev_ids)) for x in done.lines],
             rows=[AnswerRowView(**r) for r in done.rows],
             dropped=done.dropped,
+            about=told.about,
+            next=list(told.next),
         )
 
     def _ask_case(self, case_id: str, question: str) -> Answer | None:
+        known = self._known(case_id)
+        return None if known is None else tell(question, known).answer
+
+    def _known(self, case_id: str) -> Known | None:
+        """What the chat of one case may read: the stored results of its last run."""
         case, work = self.get_case(case_id), self.get_workflow(case_id)
         if case is None or work is None:
             return None
         packet = self.get_review_packet(case_id)
         review = packet.model_dump(mode="json") if packet is not None else {}
-        run = work.run_no or 0
-        engine = engine_view()
-        cover = next(
-            (r.threshold_text for r in engine.rules if r.rule_id == "POL-DSCR-001"), "GTE 1.25"
+        conn, run = self._conn(), work.run_no or 0
+        stored = case.model_dump(mode="json")
+        files = documents_repo.list_documents(conn, case_id)
+        returns = parsed_docs.list_gst_returns(conn, case_id, run) if run else ()
+        statements = bank_statements.list_bank_statements(conn, case_id, run) if run else ()
+        cards = build(
+            stored,
+            work.model_dump(mode="json"),
+            review,
+            papers={d.sha256[:6].upper(): d.doc_type.value for d in files},
+            declared=[
+                (g.taxable_outward_paise, e)
+                for g in returns
+                if (e := g.field_ev_ids.get("taxable_outward_paise"))
+            ],
         )
-        cap = next(
-            (r.threshold_text for r in engine.rules if r.rule_id == "POL-AMT-001"), "LTE 500000000"
-        )
-        return ask(
-            question,
-            build(
-                case.model_dump(mode="json"),
-                work.model_dump(mode="json"),
-                review,
-                papers={
-                    d.sha256[:6].upper(): d.doc_type.value
-                    for d in documents_repo.list_documents(self._conn(), case_id)
-                },
-                declared=[
-                    (g.taxable_outward_paise, e)
-                    for g in (
-                        parsed_docs.list_gst_returns(self._conn(), case_id, run) if run else ()
-                    )
-                    if (e := g.field_ev_ids.get("taxable_outward_paise"))
-                ],
-            ),
-            statements=bank_statements.list_bank_statements(self._conn(), case_id, run)
-            if run
-            else (),
-            review=review or None,
-            policy={
-                "rate_by_grade": engine.rate_bps_by_grade,
-                "tenures": engine.tenures_months,
-                "floor_text": cover.split()[-1],
-                "cap_paise": int(cap.split()[-1]),
-            },
+        return Known(
+            case=stored,
+            cards=cards,
+            review=review,
+            risk=work.risk.model_dump(mode="json") if work.risk is not None else None,
+            papers=tuple(d.doc_type.value for d in files),
+            statements=tuple(statements),
+            names=_printed_names(conn, case_id, run) if run else (),
+            policy=policy_numbers(),
+            reasons={r.rule_id: r.reason for r in engine_view().rules},
             writer=self._writer,
         )
 

@@ -76,7 +76,7 @@ export function StepsPage() {
         </h1>
         <StatusChip status={detail.status} />
         {admin && <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>}
-        <AskCase caseId={detail.case_id} client={client} questions={starters(packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
+        <AskCase caseId={detail.case_id} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
       </div>
       {error !== null && <ErrorNotice error={error} />}
       <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} {...(admin ? { code: client } : {})} keys={evidenceIds.length === 0} />

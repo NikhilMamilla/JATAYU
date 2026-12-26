@@ -147,6 +147,7 @@ class DevServices:
     cases: dict[str, _Case] = field(default_factory=dict)
     decisions: list[DecisionView] = field(default_factory=list)
     emails: dict[str, str] = field(default_factory=dict)
+    guide_on: bool = True
     audit: list[_AuditRecord] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _next_case_no: int = 1
@@ -343,9 +344,18 @@ class DevServices:
             return None
         return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         """The stand-in has no stored results to search."""
         return HelperView(how="NOT_FOUND", lines=[])
+
+    def private_names(self) -> list[str]:
+        return [c.applicant_label or "" for c in self.list_cases(None, 0, 200)[0]]
+
+    def guide_is_on(self) -> bool:
+        return self.guide_on
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None:
+        self.guide_on = on
 
     def get_brief(self, case_id: str) -> BriefView | None:
         if self.get_case(case_id) is None:
@@ -380,7 +390,7 @@ class DevServices:
         """The stand-in's log lives in memory only, so there is no copy to try on."""
         return None
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """The stand-in holds no documents: it says so instead of making up an answer."""
         if self.get_case(case_id) is None:
             return None

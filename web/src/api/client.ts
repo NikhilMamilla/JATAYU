@@ -36,7 +36,9 @@ import type {
   EngineView,
   WorkflowView,
   IdentifiedView,
+  GuideSwitchView,
   HelperView,
+  PageKey,
   BriefView,
   WayView,
   MessageBoxView,
@@ -242,9 +244,19 @@ export class ApiClient {
     return this.request("POST", "/api/v1/uploads/identify", { rawBody: bytes, timeoutMs: FILE_CHECK_TIMEOUT_MS });
   }
 
-  /** One question about all cases, the lending rules or this app. `caseId`: the case page it was asked on. */
-  askHelper(question: string, caseId?: string): Promise<HelperView> {
-    return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null }, timeoutMs: 45_000 });
+  /** One question about all cases, the lending rules or this app. `caseId`, `page`: where it was asked. */
+  askHelper(question: string, caseId?: string, page?: PageKey): Promise<HelperView> {
+    return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null, page: page ?? null }, timeoutMs: 45_000 });
+  }
+
+  /** May Sarathi ask an online model for general questions? */
+  getGuide(): Promise<GuideSwitchView> {
+    return this.request("GET", "/api/v1/insight/guide");
+  }
+
+  /** Admin only: switch the wider answers on or off for everybody. */
+  setGuide(on: boolean): Promise<GuideSwitchView> {
+    return this.request("PUT", "/api/v1/insight/guide", { body: { on } });
   }
 
   /** What to ask the owner, and companies this case shares with others. */
@@ -268,8 +280,8 @@ export class ApiClient {
   }
 
   /** One question about one case. It changes nothing on the server. */
-  askCase(caseId: string, question: string): Promise<AnswerView> {
-    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question }, timeoutMs: 45_000 });
+  askCase(caseId: string, question: string, after?: string): Promise<AnswerView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question, after: after || null }, timeoutMs: 45_000 });
   }
 
   /** One page of a document, drawn by the server. The file itself is never sent to the browser. */

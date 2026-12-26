@@ -1,5 +1,6 @@
 """The officer's helpers: the question box on every page, the what-if slider, what to ask the owner, and the trial on a
-copy of the audit trail. Every route here is a read: it stores nothing, decides nothing and sends nothing."""
+copy of the audit trail. They decide nothing and change no case. The question box may ask an online model, and only the
+admin can switch that."""
 
 from __future__ import annotations
 
@@ -8,18 +9,21 @@ from typing import Annotated
 from anyio import to_thread
 from fastapi import APIRouter, Path, Query, Request
 
-from saakshya.api.auth import AnyRoleDep, DeciderDep
+from saakshya.api.auth import AdminDep, AnyRoleDep, DeciderDep
 from saakshya.api.deps import ServicesDep
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.insight_view import (
     BriefView,
     ChainTrialView,
+    GuideSwitchBody,
+    GuideSwitchView,
     HelperBody,
     HelperView,
     IdentifiedView,
     PlanView,
     plan_view,
 )
+from saakshya.api.sarathi import ask_sarathi
 from saakshya.api.way_view import WayView, way_view
 from saakshya.ingestion.identify import identify
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -31,9 +35,26 @@ CaseIdPath = Annotated[str, Path(pattern=r"^[A-Za-z0-9-]{1,64}$")]
 
 
 @router.post("/api/v1/insight/questions", response_model=HelperView, responses=_ERRORS)
-def ask_helper(body: HelperBody, user: AnyRoleDep, services: ServicesDep) -> HelperView:
-    """One question about the cases, the lending rules or this app."""
-    return services.ask_desk(body.question, body.case_id)
+def ask_helper(
+    body: HelperBody, request: Request, user: AnyRoleDep, services: ServicesDep
+) -> HelperView:
+    """One question about the cases, the lending rules or this app. A general one may go to an online model."""
+    return ask_sarathi(services, request.app.state.guide, body)
+
+
+@router.get("/api/v1/insight/guide", response_model=GuideSwitchView, responses=_ERRORS)
+def get_guide(request: Request, user: AnyRoleDep, services: ServicesDep) -> GuideSwitchView:
+    """Can the guide ask an online model, and does the admin allow it?"""
+    return GuideSwitchView(set_up=request.app.state.guide.set_up(), on=services.guide_is_on())
+
+
+@router.put("/api/v1/insight/guide", response_model=GuideSwitchView, responses=_ERRORS)
+def set_guide(
+    body: GuideSwitchBody, request: Request, user: AdminDep, services: ServicesDep
+) -> GuideSwitchView:
+    """Switch the online answers on or off for everybody."""
+    services.set_guide(user, body.on)
+    return GuideSwitchView(set_up=request.app.state.guide.set_up(), on=body.on)
 
 
 @router.get("/api/v1/insight/cases/{case_id}/plan", response_model=PlanView, responses=_ERRORS)

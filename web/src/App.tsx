@@ -125,7 +125,7 @@ export function App() {
         </Routes>
       </main>
       <HealthFooter />
-      {session && !onSignIn && <Helper client={client} />}
+      {session && !onSignIn && <Helper client={client} admin={session.user.role === "admin"} />}
     </>
   );
 }

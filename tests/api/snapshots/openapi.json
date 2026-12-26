@@ -174,6 +174,12 @@
       "AnswerView": {
         "additionalProperties": false,
         "properties": {
+          "about": {
+            "default": "",
+            "description": "Send it back as `after` with the next question",
+            "title": "About",
+            "type": "string"
+          },
           "dropped": {
             "default": 0,
             "title": "Dropped",
@@ -188,6 +194,14 @@
               "$ref": "#/components/schemas/AnswerLineView"
             },
             "title": "Lines",
+            "type": "array"
+          },
+          "next": {
+            "description": "Two questions that this case can answer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Next",
             "type": "array"
           },
           "rows": {
@@ -2300,6 +2314,41 @@
         "title": "FindingView",
         "type": "object"
       },
+      "GuideSwitchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "GuideSwitchBody",
+        "type": "object"
+      },
+      "GuideSwitchView": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "The admin allows it",
+            "title": "On",
+            "type": "boolean"
+          },
+          "set_up": {
+            "description": "An online model is in the settings file",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "set_up",
+          "on"
+        ],
+        "title": "GuideSwitchView",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "description": "Liveness: the process is up. Reveals nothing else.",
@@ -2330,6 +2379,32 @@
               }
             ],
             "title": "Case Id"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "enum": [
+                  "desk",
+                  "cases",
+                  "new",
+                  "case",
+                  "steps",
+                  "upload",
+                  "sanctions",
+                  "audit",
+                  "try",
+                  "engine",
+                  "compare",
+                  "log"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page it was asked on",
+            "title": "Page"
           },
           "question": {
             "maxLength": 400,
@@ -2391,6 +2466,7 @@
             "type": "integer"
           },
           "how": {
+            "description": "ONLINE: a general answer from an online model. STAYS: about a customer, so it was not sent",
             "enum": [
               "CASES",
               "POLICY",
@@ -2398,7 +2474,9 @@
               "CASE",
               "MODEL",
               "NOT_FOUND",
-              "REFUSED"
+              "REFUSED",
+              "ONLINE",
+              "STAYS"
             ],
             "title": "How",
             "type": "string"
@@ -2409,6 +2487,19 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "wider": {
+            "default": "",
+            "description": "Why there is no online answer. Only with NOT_FOUND",
+            "enum": [
+              "",
+              "NOT_SET_UP",
+              "OFF",
+              "LIMIT",
+              "NO_ANSWER"
+            ],
+            "title": "Wider",
+            "type": "string"
           }
         },
         "required": [
@@ -3334,6 +3425,19 @@
       "QuestionBody": {
         "additionalProperties": false,
         "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last answer was about, so that `which date?` can point to it",
+            "title": "After"
+          },
           "question": {
             "maxLength": 400,
             "minLength": 2,
@@ -7973,9 +8077,191 @@
         ]
       }
     },
+    "/api/v1/insight/guide": {
+      "get": {
+        "description": "Can the guide ask an online model, and does the admin allow it?",
+        "operationId": "get_guide_api_v1_insight_guide_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideSwitchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Guide",
+        "tags": [
+          "insight"
+        ]
+      },
+      "put": {
+        "description": "Switch the online answers on or off for everybody.",
+        "operationId": "set_guide_api_v1_insight_guide_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuideSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideSwitchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Guide",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
     "/api/v1/insight/questions": {
       "post": {
-        "description": "One question about the cases, the lending rules or this app.",
+        "description": "One question about the cases, the lending rules or this app. A general one may go to an online model.",
         "operationId": "ask_helper_api_v1_insight_questions_post",
         "requestBody": {
           "content": {

@@ -260,13 +260,23 @@ class Services(Protocol):
         (E-API-008) once anything was decided on the case, or while it is being analysed."""
         ...
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """An answer from what the case holds, or `None` when the case is unknown. A read only."""
         ...
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
-        """An answer about all cases, the lending rules or this app; `case_id` is the page it was asked on. A read."""
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
+        """An answer about all cases, the lending rules or this app; `case_id` and `page`: where it was asked. A read."""
         ...
+
+    def private_names(self) -> list[str]:
+        """Every business and person in the store. Only to keep a question here, never to show or to log."""
+        ...
+
+    def guide_is_on(self) -> bool:
+        """May the guide ask an online model?"""
+        ...
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None: ...
 
     def get_brief(self, case_id: str) -> BriefView | None:
         """What to ask the owner, and companies shared with other cases. A read only."""

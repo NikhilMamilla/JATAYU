@@ -319,3 +319,18 @@ What is behind them:
 | Set A again | 10 | 40, not a score: the chat was changed with it |
 
 What changed in the chat is in decision 102. The questions are in `benchmarks/assistant/questions_25dec_a.json` and `questions_25dec_b.json`.
+
+## 26 December 2026: Hetu and Sarathi
+
+30 new questions (`tests/assistant/thirty_questions.json`), 16 for Hetu and 14 for Sarathi. The expected answer was written down before any code. They were asked **once**, on the live demo with its three made-up businesses, with a stand-in for the online model.
+
+| | Result |
+|---|---|
+| By the words that were written down before | **28 of 30** |
+| Read by a person | 30 of 30 |
+
+The two that miss a word: question 6 expected dates in 2026, but the made-up statements are from 2025. Question 12 says "a ready text" where "message" was expected. The expectations were not changed afterwards.
+
+The old 120 questions: 115 right, as before. The two questions that went to the stand-in model held only the page and the question.
+
+This says how these wordings are answered. It doesn't say how good a real online model is: none was asked.

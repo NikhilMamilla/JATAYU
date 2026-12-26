@@ -802,3 +802,15 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **The settings** are read from a file outside the repository that only its owner can read. If others can read it, it is not used.
     - The audit trail gets `CUSTOMER_MESSAGE_SENT` (CCR-011), without the text and the address, and only for a mail that the server took.
     - Not done: attachments, a reply, a delivery receipt. "Sent" means that the mail server took it, not that somebody read it.
+
+107. **26 December 2026: two helpers with names, and a careful door to an online model.** Owner: Nikhil.
+    - **Hetu, "The reason"**, answers about one case. A "why" has four short parts: what it is, the proof, why it matters, what can be done. After an answer it offers the next questions. A short question such as "on what day was that" is read together with the question before. If it is not clear what is meant, it asks back. The plus and minus of the bank rows in the chat were wrong (always minus) and are right now.
+    - **Sarathi, "Your guide"**, is on every page. It explains the pages, the buttons, words of lending, and how to say something politely. The starting questions fit the page. These texts are fixed. A limit of ours is never written in them; it is read from the policy. About one case it answers as Hetu does, and says so.
+    - **An order is refused first**, before anything else is looked at.
+    - **Wider answers** come from an online model, only when Sarathi has no answer, a key is set up and the admin has not switched it off. Marked: "General answer from an online model. Not from your cases. Check it before you use it."
+    - **What is about a customer stays here.** The server checks the question against all names in the store (also with a typing mistake or with spaces between the letters), amounts, long numbers, codes, addresses and other alphabets. In doubt it stays. So a harmless question with a word like "lakh" gets no wider answer: that is the price.
+    - **Known gap:** a first name of a person who is in no case ("ramesh is angry"), written small and without Mr or Mrs, is not seen as a name and can go out.
+    - **What comes back is checked too:** empty, long or rude answers, a word about approving or rejecting, one of our rules with a number, or a name we know: then our own answer comes instead.
+    - 8 seconds for the first model, then the spare, then our own answer. At most 10 online questions a minute and 80 a day. No question, answer or key is logged.
+    - Hetu, the agents and all checks still work without internet.
+    No change under `contracts/` or `config/`, and no new package.

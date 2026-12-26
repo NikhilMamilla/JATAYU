@@ -220,7 +220,7 @@ export function CaseDetailPage() {
         <StatusChip status={detail.status} />
       </h1>
       <div className="case-actions">
-        <AskCase caseId={detail.case_id} client={client} questions={starters(packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
+        <AskCase caseId={detail.case_id} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
         {detail.current_run_no !== null && detail.current_run_no !== undefined && (
           <p className="steps-link">
             <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}/steps`}>

@@ -28,7 +28,7 @@ Trick = Literal["", "NO_TLS", "REFUSE_DATA", "HANG", "DROP_AFTER_DATA"]
 def make_certificate(folder: Path) -> tuple[str, str]:
     """(certificate, private key) for 127.0.0.1, signed by itself."""
     key = ec.generate_private_key(ec.SECP256R1())
-    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "stand-in mail server")])
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, f"stand-in server {folder.name}")])
     now = dt.datetime.now(dt.UTC)
     cert = (
         x509.CertificateBuilder()

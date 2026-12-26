@@ -29,6 +29,7 @@ from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, Toke
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
+from saakshya.api.guide_online import Guide
 from saakshya.api.mailer import Mailer
 from saakshya.api.routers import (
     audit,
@@ -252,6 +253,7 @@ def create_app(
     )
 
     app.state.mailer = Mailer.from_env()
+    app.state.guide = Guide.from_env()
 
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware, settings=settings)
