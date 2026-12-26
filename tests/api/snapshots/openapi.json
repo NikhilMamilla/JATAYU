@@ -3157,11 +3157,29 @@
       "ReuseView": {
         "additionalProperties": false,
         "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The masked PAN, or the last four digits of the account",
+            "title": "Detail"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocType",
+            "description": "The paper of this case that matches"
+          },
           "how": {
-            "description": "SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file",
+            "description": "SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known",
             "enum": [
               "SAME_FILE",
-              "SAVED_AGAIN"
+              "SAVED_AGAIN",
+              "SAME_PAN",
+              "SAME_ACCOUNT"
             ],
             "title": "How",
             "type": "string"
@@ -3175,6 +3193,12 @@
             "title": "Other Name",
             "type": "string",
             "x-untrusted": true
+          },
+          "same_business": {
+            "default": false,
+            "description": "The same name and PAN: the business applies again. No warning",
+            "title": "Same Business",
+            "type": "boolean"
           },
           "statement_ev_id": {
             "anyOf": [
@@ -3192,6 +3216,7 @@
         "required": [
           "other_case_id",
           "other_name",
+          "doc_type",
           "how",
           "statement_ev_id"
         ],

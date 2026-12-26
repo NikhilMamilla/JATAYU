@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import calendar
+import hashlib
 import itertools
 import random
 import re
@@ -142,6 +143,9 @@ def ordinary(r: random.Random, months: int = 12, sales: int = MONTHLY) -> list[R
     return rows
 
 
+ACCOUNT_END = bank_styles.ACCOUNT[-4:]
+
+
 def _statement(r: random.Random, rows: list[Row], holder: str, extra: int = 0) -> tuple[bytes, str]:
     style = r.choice(bank_styles.STYLES[:5])
     swap = {
@@ -153,6 +157,9 @@ def _statement(r: random.Random, rows: list[Row], holder: str, extra: int = 0) -
     before = tuple(
         re.sub("|".join(map(re.escape, swap)), lambda m: swap[m[0]], line) for line in style.before
     )
+    # the end of the account number belongs to the business: every style prints the same number otherwise
+    end = f"{int.from_bytes(hashlib.sha256(holder.upper().encode()).digest()[8:12]) % 10_000:04d}"
+    before = tuple(re.sub(rf"{ACCOUNT_END}\b", end, line) for line in before)
     before = (f"Account Name : {holder.upper()}", *before)
     lines = [
         bank_styles.Txn(d, t, str(700000 + i), p)

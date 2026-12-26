@@ -5,7 +5,7 @@ import { afterEach, expect, it, vi } from "vitest";
 
 import { findingSentence } from "../lib/words";
 import { ChainTrial } from "./AuditPage";
-import { ToolsTab, WhatIf } from "./case/ToolsTab";
+import { ReuseNote, ToolsTab, WhatIf } from "./case/ToolsTab";
 import { Compare } from "./ComparePage";
 import { Log, replayWait } from "./LogPage";
 
@@ -63,14 +63,30 @@ it("shows the questions, the shared company and a letter that can be changed", a
   expect((screen.getByLabelText("The letter") as HTMLTextAreaElement).value).toBe("Dear Talari, hello");
 });
 
-it("warns, naming the other case, when a bank statement was used before, and says that it blocks nothing", () => {
-  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", statement_ev_id: null }, { other_case_id: "C3", other_name: "Hari", how: "SAVED_AGAIN", statement_ev_id: null }] };
+it("warns, naming the other case, when a paper was used before, and says that it blocks nothing", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [
+    { other_case_id: "C2", other_name: "Ganga", doc_type: "UDYAM", how: "SAME_FILE", detail: null, same_business: false, statement_ev_id: null },
+    { other_case_id: "C3", other_name: "Hari", doc_type: "BANK_STATEMENT", how: "SAVED_AGAIN", detail: null, same_business: false, statement_ev_id: null },
+    { other_case_id: "C4", other_name: "Indu", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: false, statement_ev_id: null },
+    { other_case_id: "C5", other_name: "Jaya", doc_type: "BANK_STATEMENT", how: "SAME_ACCOUNT", detail: "4417", same_business: false, statement_ev_id: null },
+  ] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
-  expect(screen.getByRole("alert").textContent).toMatch(/used in another case/);
+  const text = screen.getByRole("alert").textContent;
+  expect(text).toContain("Seen in another case");
+  expect(text).toContain("The Udyam certificate is the very same file as in Ganga.");
+  expect(text).toContain("The PAN XXXXXX201X on the KYC record also belongs to the applicant of Indu. Two businesses, one PAN.");
+  expect(text).toContain("The same account may be used here and in Jaya: same bank, same branch, last four digits 4417. The full number is not stored, so check it.");
   expect(screen.getByRole("button", { name: "Ganga" })).toBeTruthy();
   expect(screen.getByText(/very same file/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Hari" })).toBeTruthy();
   expect(screen.getByText(/blocks nothing/)).toBeTruthy();
+});
+
+it("says calmly that the same business has another case", () => {
+  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: true, statement_ev_id: null }] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText(/This business has another case here/).textContent).toContain("Ganga");
 });
 
 it("shows no warning when no other case used the statement", () => {
@@ -104,4 +120,14 @@ it("plays a finished log again from the first line", async () => {
 it("says a gap between bank and GST in percent and months", () => {
   expect(findingSentence("GST against bank for FY2025-26-Q1: 1863 bp apart, tolerance 1000 bp (BANK_ABOVE_GST).")).toBe("GST against bank for April to June 2025: 18.63% apart, and only 10% is allowed. The bank shows more than the GST return.");
   expect(findingSentence("Money came back.")).toBe("Money came back.");
+});
+
+it("all papers of another case are said in one line for each case", async () => {
+  const same = (other_case_id: string, doc_type: string) => ({ other_case_id, other_name: "Ganga", doc_type, how: "SAME_FILE", detail: null, same_business: false, statement_ev_id: null });
+  const reuse = ["BANK_STATEMENT", "GST_RETURN_3B", "KYC"].map((d) => same("C2", d)).concat(same("C3", "KYC")) as never;
+  render(<MemoryRouter><ReuseNote reuse={reuse} /></MemoryRouter>);
+  expect(screen.getAllByRole("listitem").map((x) => x.textContent)).toEqual([
+    "3 papers are the very same files as in Ganga: the bank statement, the GST return and the KYC record.",
+    "The KYC record is the very same file as in Ganga.",
+  ]);
 });

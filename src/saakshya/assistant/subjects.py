@@ -360,10 +360,11 @@ AGENTS_TALK: Final = (
     "holds with 10% less free cash. The questions and the answers are stored, and no agent changes the work of another."
 )
 BETWEEN_CASES: Final = (
-    "Two things are compared between cases: the same bank statement, also when it was saved again as another file, and "
-    "a company of a money circle that also appears in another case. The Tools tab of the case then shows a warning; it "
-    "blocks nothing. A PAN, a phone number or an address is not compared between cases, so the system does not tell "
-    "you about those. Inside one case, the PAN and the names of the papers are compared."
+    "These things are compared between cases: the same file for every kind of paper; the same bank statement, Udyam "
+    "certificate, GST return or financial statements saved again; the PAN of the applicant; the branch and last four "
+    "digits of an account; and a company of a money circle that also appears in another case. The Tools tab of the case "
+    "then shows a warning; it blocks nothing. A phone number or an address is not compared between cases, so the system "
+    "does not tell you about those. Inside one case, the PAN and the names of the papers are compared."
 )
 _ROLE = r"(?:managers?|seniors?|boss|admins?|heads?|directors?|officers?|any ?(?:one|body)|some ?(?:one|body)|who|ceo|higher|authority|roles?|i|we|you|be|branch)"  # fmt: skip
 _PAST_IT = r"(?:over ?rid\w*|over ?rul\w*|unblock\w*|by ?pass\w*|ignore\w*|exceptions?|waive\w*|lift\w*|remove\w*|approve\w*|pass)"  # fmt: skip

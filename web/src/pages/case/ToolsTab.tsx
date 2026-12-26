@@ -97,18 +97,44 @@ function SalesFall({ sales }: { sales: NonNullable<PlanView["sales"]> }) {
   );
 }
 
-export function ReuseNote({ reuse }: { reuse: BriefView["reuse"] }) {
+type Reuse = BriefView["reuse"][number];
+/** Words before and after the name of the other case. */
+function reuseWords({ how, doc_type, detail }: Reuse): [before: string, after: string] {
+  const paper = PAPER_IN_A_SENTENCE[doc_type] ?? "paper";
+  if (how === "SAME_FILE") return [`The ${paper} is the very same file as in `, "."];
+  if (how === "SAME_PAN") return [`The PAN ${detail} on the ${paper} also belongs to the applicant of `, ". Two businesses, one PAN."];
+  if (how === "SAME_ACCOUNT") return ["The same account may be used here and in ", `: same bank, same branch, last four digits ${detail}. The full number is not stored, so check it.`];
+  if (doc_type === "BANK_STATEMENT") return ["The bank statement matches the one in ", ": same bank, last four digits, period, and first and last rows, saved as another file."];
+  if (doc_type === "UDYAM") return ["The Udyam certificate has the same number as the one in ", "."];
+  if (doc_type === "FINANCIAL_STATEMENTS") return ["The financial statements show the same company, year and figures as those in ", "."];
+  return [`The ${paper} is for the same company and the same months as the one in `, "."];
+}
+const PAPER_IN_A_SENTENCE: Partial<Record<Reuse["doc_type"], string>> = {
+  BANK_STATEMENT: "bank statement", GST_RETURN_3B: "GST return", GST_RETURN_1: "GST return", ITR: "income tax return", FINANCIAL_STATEMENTS: "paper with the financial statements",
+  KYC: "KYC record", UDYAM: "Udyam certificate", BUREAU_REPORT: "credit report", LOAN_APPLICATION: "loan application",
+};
+
+const listed = (words: string[]) => `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+
+export function ReuseNote({ reuse }: { reuse: Reuse[] }) {
   const navigate = useNavigate();
+  const name = (r: Reuse) => <button type="button" className="linklike" onClick={() => navigate(`/cases/${encodeURIComponent(r.other_case_id)}`)}>{r.other_name}</button>;
+  const warn = reuse.filter((r) => !r.same_business);
+  /** The papers that are the same file in this one other case. Two or more are said in one line. */
+  const files = (r: Reuse) => (r.how === "SAME_FILE" ? warn.filter((x) => x.how === "SAME_FILE" && x.other_case_id === r.other_case_id) : [r]);
+  const lines = warn.filter((r) => files(r)[0] === r);
+  const again = reuse.filter((r) => r.same_business);
   return (
-    <ul className="tools-links">
-      {reuse.map((r) => (
-        <li key={`${r.other_case_id}-${r.how}`}>
-          {r.how === "SAME_FILE" ? "This bank statement is the very same file that was used in " : "This bank statement matches one that was used in "}
-          <button type="button" className="linklike" onClick={() => navigate(`/cases/${encodeURIComponent(r.other_case_id)}`)}>{r.other_name}</button>
-          {r.how === "SAME_FILE" ? "." : ": same bank, last four digits, period, and first and last rows, saved as another file."}
-        </li>
-      ))}
-    </ul>
+    <>
+      {warn.length > 0 && (
+        <section className="box" role="alert" aria-labelledby="reuse-title">
+          <h2 id="reuse-title" className="box-title">Seen in another case</h2>
+          <ul className="tools-links">{lines.map((r) => <li key={`${r.other_case_id}-${r.doc_type}-${r.how}`}>{files(r).length > 1 ? <>{files(r).length} papers are the very same files as in {name(r)}: {listed(files(r).map((x) => `the ${PAPER_IN_A_SENTENCE[x.doc_type] ?? "paper"}`))}.</> : <>{reuseWords(r)[0]}{name(r)}{reuseWords(r)[1]}</>}</li>)}</ul>
+          <p className="muted">Ask the owner why. This is a warning: it changes no grade and blocks nothing.</p>
+        </section>
+      )}
+      {again.map((r) => <p key={r.other_case_id} className="muted">This business has another case here: {name(r)}. Same name, same PAN.</p>)}
+    </>
   );
 }
 
@@ -155,7 +181,7 @@ export function ToolsTab({ caseId, packet, client, onEvidence, brief, showWay = 
       {packet && <WhatIf caseId={caseId} packet={packet} client={client} onEvidence={onEvidence} />}
       {brief === null ? <p className="muted">The questions could not be read. Reload the page.</p> : (
         <>
-          {brief.reuse.length > 0 && <section className="box" role="alert" aria-labelledby="reuse-title"><h2 id="reuse-title" className="box-title">Warning: this bank statement was used in another case</h2><ReuseNote reuse={brief.reuse} /><p className="muted">Ask the owner why. This is a warning only: it changes no grade and blocks nothing. A person decides.</p></section>}
+          <ReuseNote reuse={brief.reuse} />
           {brief.links.length > 0 && <section className="box"><h2 className="box-title">Also seen in another case</h2><LinkNote links={brief.links} /><p className="muted">A shared company is a reason to look. It proves nothing, and it changes no grade.</p></section>}
           {brief.asks.length > 0 && (
             <section className="box" aria-labelledby="asks-title">

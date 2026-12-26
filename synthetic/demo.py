@@ -1,7 +1,7 @@
 """The data of the live demo: scenarios A and B with figures that agree with each other, business names, and sample PDFs.
 
 Synthetic data only: every business here is made up. The scenarios themselves stay as they are (the tests, the labels
-and the accuracy runs use them); this module works on a copy of a bundle. It changes three things and nothing else:
+and the accuracy runs use them); this module works on a copy of a bundle. It changes four things and nothing else:
 
 1. Money in the bank statements and the GST return is multiplied by `SCALE`. The scenario's financial statements and
    income tax return say 50 lakh of sales a year, but its bank rows and GST return were five times smaller. Now all four
@@ -9,6 +9,8 @@ and the accuracy runs use them); this module works on a copy of a bundle. It cha
 2. Placeholder names become business names, in every document at once, so names still match or differ as they did. The
    planted circle's rows lose their label "SYN-CYCLE LEG n": the Fraud agent never reads it, and a viewer should see that.
 3. The evidence ids of bank rows count from 1 on a page, as they do for an uploaded statement.
+4. The PAN, the GSTIN and the Udyam number are made from the business name, so two businesses never share one by
+   accident (the scenarios give every business of one seed the same). They stay visibly made up: `SYN…`, district 00.
 
 `sample_pdfs` draws each document of a bundle, so an officer can open what the prepared case is made of. They are drawn
 from the same data the agents read. They were not uploaded and not parsed, and the screen says so.
@@ -18,6 +20,7 @@ Owner: Nikhil. Allowed imports: contracts, `synthetic.*`, reportlab.
 
 from __future__ import annotations
 
+import hashlib
 import io
 import re
 from collections.abc import Callable
@@ -32,6 +35,7 @@ from saakshya.contracts.evidence import Evidence
 from saakshya.contracts.parsed import BankStatement, ItrReturn
 from saakshya.contracts.transactions import Transaction
 from synthetic.generator.bundle import CaseBundle
+from synthetic.generator.party import GSTIN_STATE_CODE, _never_valid_check_char
 from synthetic.renderers.bank_statement import inr, render_bank_statement
 from synthetic.renderers.bureau_report import render_bureau_report
 from synthetic.renderers.financial_statements import render_financial_statements
@@ -57,6 +61,20 @@ def _names(name: str) -> tuple[tuple[re.Pattern[str], str], ...]:
         (re.compile(r"SYN-PARTY-B_circular-B"), PARTY_B),
         (re.compile(r"SYN-PARTY-B_circular-C"), PARTY_C),
     )
+
+
+def _numbers(bundle: CaseBundle, name: str) -> dict[str, str]:
+    """The scenario's PAN, GSTIN and Udyam number -> those of the business with this name."""
+    drawn = int.from_bytes(hashlib.sha256(name.encode()).digest()[:8])
+    pan = f"SYNCS{drawn % 10_000:04d}{chr(65 + drawn // 10_000 % 26)}"
+    body = f"{GSTIN_STATE_CODE}{pan}1Z"
+    old = bundle.loan_applications[0]
+    out = {u.registration_number: f"UDYAM-TS-00-{drawn % 10_000_000:07d}" for u in bundle.udyam_records if u.registration_number}  # fmt: skip
+    if old.gstin:
+        out[old.gstin] = body + _never_valid_check_char(body, old.gstin[-1])
+    if old.pan:
+        out[old.pan] = pan  # after the GSTIN, which holds the PAN
+    return out
 
 
 def _walk(value: Any, text: Callable[[str], str], scale: int) -> Any:
@@ -90,9 +108,11 @@ def _narration(txn: Transaction) -> str:
 
 def demo_bundle(bundle: CaseBundle, name: str) -> CaseBundle:
     """`bundle` (a fresh scenario A or B) as the demo shows it. It is changed in place and returned."""
-    names = _names(name.upper())
+    names, numbers = _names(name.upper()), _numbers(bundle, name.upper())
 
     def text(value: str) -> str:
+        for number, own in numbers.items():
+            value = value.replace(number, own)
         for pattern, new in names:
             value = pattern.sub(new, value)
         value = value.replace(

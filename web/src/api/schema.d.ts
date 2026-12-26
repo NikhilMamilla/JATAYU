@@ -1782,15 +1782,28 @@ export interface components {
         /** ReuseView */
         ReuseView: {
             /**
+             * Detail
+             * @description The masked PAN, or the last four digits of the account
+             */
+            detail?: string | null;
+            /** @description The paper of this case that matches */
+            doc_type: components["schemas"]["DocType"];
+            /**
              * How
-             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file
+             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known
              * @enum {string}
              */
-            how: "SAME_FILE" | "SAVED_AGAIN";
+            how: "SAME_FILE" | "SAVED_AGAIN" | "SAME_PAN" | "SAME_ACCOUNT";
             /** Other Case Id */
             other_case_id: string;
             /** Other Name */
             other_name: string;
+            /**
+             * Same Business
+             * @description The same name and PAN: the business applies again. No warning
+             * @default false
+             */
+            same_business: boolean;
             /**
              * Statement Ev Id
              * @description The statement of this case that matches, for the evidence link; none before it was read
