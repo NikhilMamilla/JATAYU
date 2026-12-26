@@ -32,7 +32,7 @@ import { LinkNote, ToolsTab } from "./case/ToolsTab";
 import { ReadAloud } from "./case/ReadAloud";
 import type { CaseTab } from "./case/types";
 import { CAPS } from "./engine/scoreWords";
-import { PrintMemo } from "./memo/PrintMemo";
+import { MemoLink } from "./memo/PrintMemo";
 import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
 import { AskButton, AskPanel, starters } from "./AskPanel";
 import { EvidencePanel, holdersOf } from "./EvidencePanel";
@@ -336,7 +336,7 @@ export function CaseDetailPage() {
                 <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
               <CasePanel id="memo" active={tab}>
-                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<PrintMemo caseId={detail.case_id} client={client} />} />
+                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} />
               </CasePanel>
               <CasePanel id="objections" active={tab}>
                 <ObjectionsTab

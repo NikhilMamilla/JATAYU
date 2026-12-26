@@ -9,7 +9,6 @@
 .decided dt { color: var(--muted); }
 .decided dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 .decided-next { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
-.decided-next .print-memo { margin: 0; }
 .decided-next :is(button, .btn) { box-sizing: border-box; justify-content: center; width: 100%; min-height: 48px; margin: 0; font-weight: 600; font-size: 16px; text-decoration: none; }
 
 /* Eight tabs, on a decided case, still fit in one row next to the card. */

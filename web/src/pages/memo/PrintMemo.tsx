@@ -1,15 +1,19 @@
-// "Print or save as PDF": the credit memo as a clean paper (A4), printed by the browser. The paper is put beside the app
-// in the page (styles/print.css hides the app while it prints), and only after every source has arrived. A read only.
+// The credit memo as a clean paper (/cases/:caseId/memo), printed by the browser on A4. The paper is shown and can be
+// printed only after every source has arrived; styles/print.css hides the rest of the app while it prints. A read only.
 import { useEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { Link, useParams } from "react-router-dom";
 
 import type { ApiClient } from "../../api/client";
 import type { CaseDetail, CaseStatus, EvidenceView, ReviewPacket, WorkflowRisk } from "../../api/types";
-import { ErrorNotice } from "../../components/common";
+import { useAuth } from "../../auth/AuthContext";
+import { BackLink } from "../../components/BackLink";
+import { CaseError } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
 import { whoText } from "../../lib/decision";
 import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { formatWhen } from "../../lib/when";
+import { Icon, Loader, Logo } from "../../ui";
+import { CAPS } from "../engine/scoreWords";
 import { objectionSentence, ruleValue, ruleWords } from "../../lib/words";
 import { coverAfterLoan, coverLimit, twoDecimalsDown } from "../case/DecisionBanner";
 import { sectionWords } from "../case/MemoTab";
@@ -45,15 +49,26 @@ const tidy = (text: string) => text.replace(/(₹[\d,]*\d)\.00(?!\d)/g, "$1");
 /** A cover of 1.4433 is 1.44 here, rounded down, as in the box at the top. */
 const shortValue = (value: string) => (/^-?\d+\.\d{3,}$/.test(value) ? twoDecimalsDown(value) : tidy(value));
 
-/** The answer in one line, as the case page gives it. */
-function answer(detail: CaseDetail, packet: ReviewPacket): string {
+type Tone = "pass" | "stop" | "warn";
+
+/** The answer in one line, as the case page gives it, and its colour. */
+function answer(detail: CaseDetail, packet: ReviewPacket): [text: string, tone: Tone] {
   const decided = DECIDED[detail.status];
-  if (decided) return `${decided} by an officer.`;
+  if (decided) return [`${decided} by an officer.`, detail.status === "APPROVED" ? "pass" : detail.status === "REJECTED" ? "stop" : "warn"];
   const hard = packet.policy_results.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
-  if (hard.length > 0) return `Blocked: ${hard.length === 1 ? "a hard rule" : `${hard.length} hard rules`} did not pass.`;
-  if (packet.blocking.open_hard > 0) return "Blocked: a hard objection is open.";
-  if (packet.objections.some((o) => o.status === "OPEN")) return "Not yet: the officer has to answer the objections first.";
-  return "Can be approved. An officer decides.";
+  if (hard.length > 0) return [`Blocked: ${hard.length === 1 ? "a hard rule" : `${hard.length} hard rules`} did not pass.`, "stop"];
+  if (packet.blocking.open_hard > 0) return ["Blocked: a hard objection is open.", "stop"];
+  if (packet.objections.some((o) => o.status === "OPEN")) return ["Not yet: the officer has to answer the objections first.", "warn"];
+  return ["Can be approved. An officer decides.", "pass"];
+}
+
+/** "A, 97 of 100 points", or why good points still give a low grade. */
+function gradeText(grade: string, risk: WorkflowRisk | null): string {
+  if (grade === "INCONCLUSIVE") return "Not graded";
+  if (!risk) return grade;
+  const points = `${risk.score_points} of ${risk.max_points} points`;
+  const cap = risk.caps.find((c) => c.capped_at === risk.grade);
+  return cap && grade === risk.grade ? `${grade} (${points}, held at ${grade} by ${CAPS[cap.cap_code] ?? "a finding"})` : `${grade}, ${points}`;
 }
 
 export function Paper({ data }: { data: PaperData }) {
@@ -65,6 +80,7 @@ export function Paper({ data }: { data: PaperData }) {
   const limit = coverLimit(packet);
   const kept = cam.sentences.filter((s) => s.status === "OK");
   const sections = [...new Set(kept.map((s) => s.section))];
+  const [say, tone] = answer(detail, packet);
   const done = DECIDED[detail.status] ? detail.last_decision : null;
   const facts: [string, string][] = [
     ["Asked for", detail.requested_amount_paise === null || detail.requested_amount_paise === undefined ? "Not known" : rupees(detail.requested_amount_paise)],
@@ -72,13 +88,14 @@ export function Paper({ data }: { data: PaperData }) {
     ["Time", noLoan ? "None" : `${proposal.tenure_months} months`],
     ["Rate", noLoan ? "None" : rateText(proposal.rate_bp)],
     ["Monthly payment (EMI)", noLoan ? "None" : rupees(proposal.emi_paise)],
-    ["Risk grade", proposal.risk_grade === "INCONCLUSIVE" ? "Not graded" : `${proposal.risk_grade}${risk ? `, ${risk.score_points} of ${risk.max_points} points` : ""}`],
+    ["Risk grade", gradeText(proposal.risk_grade, risk)],
     ["Cover after this loan", cover === null ? "Not known" : `${cover}${limit ? `, needs ${limit}` : ""}`],
   ];
   return (
     <article className="printout" lang="en">
       <header>
-        <h1>Credit appraisal memo</h1>
+        <p className="printout-logo"><Logo size={34} /> <strong>Saakshya<span>.</span></strong></p>
+        <h2 className="printout-title">Credit appraisal memo</h2>
         <p className="printout-name">{detail.applicant_label ?? detail.case_id}</p>
         <p>Case {detail.case_id}, version {packet.case_version}, run {packet.run_no}. Printed on {formatWhen(data.printedAt)}.</p>
         <p><strong>Made-up data, for a demonstration.</strong></p>
@@ -86,7 +103,7 @@ export function Paper({ data }: { data: PaperData }) {
       <dl className="printout-facts">
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
-      <p className="printout-answer">{answer(detail, packet)}</p>
+      <p className={`printout-answer printout-answer-${tone}`}>{say}</p>
       <h2>The memo</h2>
       {saysMore(kept.map((s) => s.text), packet.objections, detail.status) && <p className="printout-small">{MEMO_LATER}</p>}
       {sections.map((section) => (
@@ -155,31 +172,43 @@ export function numbersText(numbers: readonly number[]): string {
   return `[${parts.join(", ")}]`;
 }
 
-export function PrintMemo({ caseId, client, label = "Print or save as PDF" }: { caseId: string; client: PrintClient; label?: string }) {
-  const [state, setState] = useState<"idle" | "loading" | "none">("idle");
+/** The way to the paper, from the memo of a case, its decision and the register. */
+export function MemoLink({ caseId, children = "Print or save as PDF" }: { caseId: string; children?: string }) {
+  return <Link className="btn" to={`/cases/${encodeURIComponent(caseId)}/memo`}>{children}</Link>;
+}
+
+export function MemoPage() {
+  const { caseId = "" } = useParams();
+  const { client } = useAuth();
+  return <PrintedMemo key={caseId} caseId={caseId} client={client} />;
+}
+
+export function PrintedMemo({ caseId, client }: { caseId: string; client: PrintClient }) {
   const [error, setError] = useState<ApiError | null>(null);
   const [data, setData] = useState<PaperData | null>(null);
+  useEffect(() => {
+    let active = true;
+    loadPaper(client, caseId).then((next) => active && setData(next), (e: unknown) => active && setError(toApiError(e)));
+    return () => { active = false; };
+  }, [client, caseId]);
   useEffect(() => {
     if (data === null) return;
     const title = document.title;
     document.title = `Credit memo, ${data.detail.applicant_label ?? data.detail.case_id}`; // the name the browser gives the file
-    const timer = window.setTimeout(() => { window.print(); document.title = title; setState("idle"); }, 50);
-    return () => { window.clearTimeout(timer); document.title = title; };
+    return () => { document.title = title; };
   }, [data]);
-  const print = () => {
-    setState("loading");
-    setError(null);
-    loadPaper(client, caseId).then(
-      (next) => (next.packet.cam.sentences.some((s) => s.status === "OK") ? setData(next) : setState("none")),
-      (e: unknown) => { setError(toApiError(e)); setState("idle"); },
-    );
-  };
+  const empty = data !== null && !data.packet.cam.sentences.some((s) => s.status === "OK");
   return (
-    <div className="print-memo">
-      <button type="button" disabled={state === "loading"} onClick={print}>{state === "loading" ? "Preparing the paper…" : label}</button>
-      {state === "none" && <p className="muted" role="status">This case has no memo yet, so there is nothing to print.</p>}
-      {error && <ErrorNotice error={error} />}
-      {data && createPortal(<Paper data={data} />, document.body)}
-    </div>
+    <section className="memo-page" aria-labelledby="memo-title">
+      <div className="memo-bar">
+        <BackLink to={`/cases/${encodeURIComponent(caseId)}`}>{data?.detail.applicant_label ?? "Back to case"}</BackLink>
+        <h1 id="memo-title">Printed memo</h1>
+        <button type="button" className="btn-main" disabled={data === null || empty} onClick={() => window.print()}><Icon name="file-text" /> Print or save as PDF</button>
+      </div>
+      {data === null && error === null && <Loader>Preparing the paper…</Loader>}
+      {empty && <p className="muted" role="status">This case has no memo yet, so there is nothing to print.</p>}
+      {error && (error.code === "E-API-008" ? <p className="muted" role="status">This case has no memo yet, so there is nothing to print.</p> : <CaseError error={error} />)}
+      {data && !empty && <Paper data={data} />}
+    </section>
   );
 }

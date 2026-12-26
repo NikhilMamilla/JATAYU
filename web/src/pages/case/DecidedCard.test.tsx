@@ -39,7 +39,8 @@ it.each([["REJECTED", "Rejected"], ["SENT_BACK", "Sent back"]])("%s: no loan, no
 
 it("nothing on the card can approve, reject or delete", () => {
   show("REJECTED");
-  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Tell the customer", "Print the credit memo"]);
+  expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Tell the customer"]);
+  expect(screen.getByRole("link", { name: "Print the credit memo" }).getAttribute("href")).toMatch(/^\/cases\/[^/]+\/memo$/);
 });
 
 it("an open case is not a decided one, not even with an old decision", () => {
