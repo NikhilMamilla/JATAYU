@@ -683,6 +683,15 @@ def _sums(
 
 
 _THIS = re.compile(r"\b(?:this|it|its|they|their)\b", re.I)
+_THIS_CASE = re.compile(r"^\W*(?:please )?(?:can you |could you )?(?:tell (?:me )?(?:more )?about|summari[sz]e|(?:what is )?(?:the |a )?(?:summary|status|overview) of|what about|explain) (?:this|the open) (?:case|loan|application|business|company|file)(?: please)?\W*$", re.I)  # fmt: skip
+"""The whole question is "tell me about this case": the open one answers. With anything more it is another question."""
+
+
+def _this_case(row: CaseRow, ask_case: Callable[[str, str], Answer | None]) -> DeskAnswer:
+    """The business, where its case stands and why, all from what is stored."""
+    more = ask_case(row.case_id, "Summarise this case")
+    lines = more.lines if more is not None and more.how != "NOT_FOUND" else ()
+    return DeskAnswer((DeskLine(_why(row)), *(DeskLine(x.text) for x in lines)), "CASE", row.case_id, sure=True)  # fmt: skip
 
 
 def _nothing() -> DeskAnswer:
@@ -792,6 +801,7 @@ def _answer(
     now: datetime | None = None,
     page: str = "",
     approved: tuple[int, int] | None = None,
+    changed: int = 0,
     first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on. `ask_case` answers from one case."""
@@ -801,13 +811,15 @@ def _answer(
     if ORDER.search(text) or SECRET.search(text) or ORDER.search(fixed) or SECRET.search(fixed):
         return DeskAnswer(
             (
-    changed: int = 0,
                 DeskLine(
                     "I guide, and you decide. I can't approve, reject, send, change or delete anything; a person does that on the case page. I never show passwords or keys."
                 ),
             ),
             "REFUSED",
         )
+    open_case = next((r for r in rows if r.case_id == here), None)
+    if open_case is not None and _THIS_CASE.search(text):
+        return _this_case(open_case, ask_case)
     if (own := _own_help(text, rows, engine, page, here)) is not None:
         return own
     text = fixed
@@ -830,7 +842,9 @@ def _answer(
     named = named_case(text, rows)
     if named is not None and re.search(r"\bwhich (?:case|company|one)\b", text, re.I):
         named = None
-    target = named or next((r for r in rows if r.case_id == here), None)
+    if named is not None and open_case is not None and named.name == open_case.name:
+        named = open_case  # two cases of one business: the open one is meant
+    target = named or open_case
     low = text.lower()
     if (told := subjects.explained(text)) is not None and (named is None or told[0] != subjects.HARD_AND_SOFT):  # fmt: skip
         return DeskAnswer((DeskLine(*told),), "HELP")
@@ -941,6 +955,7 @@ def ask_desk(
     now: datetime | None = None,
     page: str = "",
     approved: tuple[int, int] | None = None,
+    changed: int = 0,
     first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on, `page`: the name of any page. `ask_case` answers from one case.
@@ -955,5 +970,4 @@ def ask_desk(
     return done
 
 
-    changed: int = 0,
 __all__ = ["CaseRow", "DeskAnswer", "DeskLine", "ask_desk", "help_cards", "policy_cards"]
