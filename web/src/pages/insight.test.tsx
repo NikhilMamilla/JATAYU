@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -17,8 +17,41 @@ it("shows the what-if figures and says that a blocked case stays blocked", async
   const getPlan = vi.fn(async () => plan);
   render(<WhatIf caseId="C1" packet={packet(200000000, "A") as never} client={{ getPlan } as never} onEvidence={() => {}} />);
   expect(await screen.findByText("1.44 times")).toBeTruthy();
-  expect(getPlan).toHaveBeenCalledWith("C1", 200000000, 36);
+  expect(getPlan).toHaveBeenCalledWith("C1", 200000000, 36, 0);
   expect(screen.getByText(/stays blocked whatever the amount is/)).toBeTruthy();
+});
+
+const sales = { pct: 0, month_paise: 100000000, months: 12, lost_paise: 0, cover_text: "2.24", holds: true, holds_until_pct: 14 };
+const showFall = (over: object | null) => {
+  const getPlan = vi.fn(async (_c: string, _a: number, _m: number, pct: number) => ({ ...plan, sales: over && { ...sales, pct, ...over } }));
+  render(<WhatIf caseId="C1" packet={packet(200000000, "A") as never} client={{ getPlan } as never} onEvidence={() => {}} />);
+  return getPlan;
+};
+
+it("falling sales: starts at 0, says where the loan breaks, and asks again when the slider moves", async () => {
+  const getPlan = showFall({});
+  expect(await screen.findByText("This loan holds until sales fall by about 14%.")).toBeTruthy();
+  expect(screen.getByText("The loan still holds")).toBeTruthy();
+  expect(screen.getByText(/Careful view: the costs stay the same, so every lost rupee is missing/)).toBeTruthy();
+  const slider = screen.getByRole("slider", { name: /Sales fall by/ }) as HTMLInputElement;
+  expect([slider.value, slider.min, slider.max, slider.step]).toEqual(["0", "0", "50", "5"]);
+  fireEvent.change(slider, { target: { value: "15" } });
+  await waitFor(() => expect(getPlan).toHaveBeenLastCalledWith("C1", 200000000, 36, 15));
+});
+
+it.each([
+  [{ holds_until_pct: 50 }, "It holds even if half of the sales are gone."],
+  [{ holds: false, holds_until_pct: null }, "It does not hold today, so there is nothing to test."],
+  [{ holds_until_pct: 0 }, "This loan breaks as soon as sales fall by 1%."],
+])("falling sales: %o", async (over, text) => {
+  showFall(over);
+  expect(await screen.findByText(text)).toBeTruthy();
+});
+
+it("shows no slider for falling sales when the sales are not known", async () => {
+  showFall(null);
+  expect(await screen.findByText(/sales of an average month are not known/)).toBeTruthy();
+  expect(screen.queryByRole("slider", { name: /Sales fall by/ })).toBeNull();
 });
 
 it("shows the questions, the shared company and a letter that can be changed", async () => {

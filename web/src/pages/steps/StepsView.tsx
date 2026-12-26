@@ -107,6 +107,7 @@ export function StepsView({ workflow, packet, detail, onEvidence, client, code, 
         </div>
         {code && (
           <div className="step-view" role="group" aria-label="What to show">
+            <span className="muted">For the admin</span>
             <button type="button" aria-pressed={!showCode} onClick={() => setShowCode(false)}>Result</button>
             <button type="button" aria-pressed={showCode} onClick={() => setShowCode(true)}>Idea and code</button>
           </div>

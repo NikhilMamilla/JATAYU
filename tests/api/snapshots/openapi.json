@@ -1017,12 +1017,20 @@
       "CodeIdeaView": {
         "additionalProperties": false,
         "properties": {
+          "comes_out": {
+            "title": "Comes Out",
+            "type": "string"
+          },
           "first_line": {
             "title": "First Line",
             "type": "integer"
           },
           "function": {
             "title": "Function",
+            "type": "string"
+          },
+          "goes_in": {
+            "title": "Goes In",
             "type": "string"
           },
           "idea_id": {
@@ -1044,6 +1052,13 @@
             "title": "Mark To",
             "type": "integer"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeNoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -1059,6 +1074,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -1071,9 +1090,37 @@
           "lines",
           "mark_from",
           "mark_to",
-          "sha256"
+          "sha256",
+          "notes",
+          "goes_in",
+          "comes_out",
+          "why"
         ],
         "title": "CodeIdeaView",
+        "type": "object"
+      },
+      "CodeNoteView": {
+        "additionalProperties": false,
+        "properties": {
+          "from_line": {
+            "title": "From Line",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to_line": {
+            "title": "To Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "from_line",
+          "to_line"
+        ],
+        "title": "CodeNoteView",
         "type": "object"
       },
       "CodeView": {
@@ -2920,6 +2967,17 @@
             "title": "Rate Bps",
             "type": "integer"
           },
+          "sales": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesFallView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the sales of an average month are not known"
+          },
           "tenures_months": {
             "items": {
               "type": "integer"
@@ -3243,6 +3301,198 @@
           "case_version"
         ],
         "title": "RunStarted",
+        "type": "object"
+      },
+      "SalesFallView": {
+        "additionalProperties": false,
+        "description": "The careful view: the costs stay the same, so every lost rupee of sales is missing.",
+        "properties": {
+          "cover_text": {
+            "title": "Cover Text",
+            "type": "string"
+          },
+          "holds": {
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "holds_until_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last whole percent that still holds; null: not even today",
+            "title": "Holds Until Pct"
+          },
+          "lost_paise": {
+            "description": "The sales that are missing in a year",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Lost Paise",
+            "type": "integer"
+          },
+          "month_paise": {
+            "description": "Average sales of a month, without suspicious money",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Month Paise",
+            "type": "integer"
+          },
+          "months": {
+            "description": "The full months that the average comes from",
+            "title": "Months",
+            "type": "integer"
+          },
+          "pct": {
+            "title": "Pct",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "pct",
+          "month_paise",
+          "months",
+          "lost_paise",
+          "cover_text",
+          "holds"
+        ],
+        "title": "SalesFallView",
+        "type": "object"
+      },
+      "SanctionView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "fits": {
+            "description": "the memo and the proposal of the case still give the two numbers the officer approved",
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "memo_hash": {
+            "title": "Memo Hash",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "proposal_hash": {
+            "title": "Proposal Hash",
+            "type": "string"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "run_no": {
+            "minimum": 1.0,
+            "title": "Run No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_id",
+          "case_id",
+          "run_no",
+          "business",
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade",
+          "approved_by",
+          "approved_at",
+          "reason",
+          "memo_hash",
+          "proposal_hash",
+          "fits"
+        ],
+        "title": "SanctionView",
+        "type": "object"
+      },
+      "SanctionsView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SanctionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_paise"
+        ],
+        "title": "SanctionsView",
         "type": "object"
       },
       "Severity": {
@@ -4956,7 +5206,7 @@
     },
     "/api/v1/cases/{case_id}/activity": {
       "get": {
-        "description": "Who wrote what in the current run, and when. Readable while the run is going.",
+        "description": "Who wrote what in the current run, and when, for the admin. Readable while the run is going.",
         "operationId": "get_activity_api_v1_cases__case_id__activity_get",
         "parameters": [
           {
@@ -6577,7 +6827,7 @@
     },
     "/api/v1/insight/cases/{case_id}/plan": {
       "get": {
-        "description": "The EMI and the cover for another amount or time. The proposal of the case does not change.",
+        "description": "The EMI and the cover for another amount or time, and how far the sales may fall before the\nloan no longer holds. The proposal of the case does not change.",
         "operationId": "get_plan_api_v1_insight_cases__case_id__plan_get",
         "parameters": [
           {
@@ -6609,6 +6859,18 @@
               "maximum": 120,
               "minimum": 1,
               "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sales_fall_pct",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 50,
+              "minimum": 0,
+              "title": "Sales Fall Pct",
               "type": "integer"
             }
           }
@@ -6888,6 +7150,63 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/sanctions": {
+      "get": {
+        "description": "The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.",
+        "operationId": "list_sanctions_api_v1_sanctions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Sanctions",
+        "tags": [
+          "sanctions"
         ]
       }
     },

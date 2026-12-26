@@ -29,7 +29,8 @@ export async function loadSteps(
 
 export function StepsPage() {
   const { caseId = "" } = useParams();
-  const { client } = useAuth();
+  const { client, session } = useAuth();
+  const admin = session?.user.role === "admin";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
@@ -74,11 +75,11 @@ export function StepsPage() {
           {detail.applicant_label ?? detail.case_id}, {live ? "the agents at work" : "step by step"}
         </h1>
         <StatusChip status={detail.status} />
-        <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>
+        {admin && <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>}
         <AskCase caseId={detail.case_id} client={client} questions={starters(packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
       </div>
       {error !== null && <ErrorNotice error={error} />}
-      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} code={client} keys={evidenceIds.length === 0} />
+      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} {...(admin ? { code: client } : {})} keys={evidenceIds.length === 0} />
       {evidenceIds.length > 0 && (
         <EvidencePanel
           key={evidenceIds.join(" ")}

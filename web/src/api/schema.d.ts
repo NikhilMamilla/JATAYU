@@ -147,7 +147,7 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Who wrote what in the current run, and when. Readable while the run is going.
+         * @description Who wrote what in the current run, and when, for the admin. Readable while the run is going.
          */
         get: operations["get_activity_api_v1_cases__case_id__activity_get"];
         put?: never;
@@ -460,7 +460,8 @@ export interface paths {
         };
         /**
          * Get Plan
-         * @description The EMI and the cover for another amount or time. The proposal of the case does not change.
+         * @description The EMI and the cover for another amount or time, and how far the sales may fall before the
+         *     loan no longer holds. The proposal of the case does not change.
          */
         get: operations["get_plan_api_v1_insight_cases__case_id__plan_get"];
         put?: never;
@@ -520,6 +521,26 @@ export interface paths {
          * @description The services the API needs answer. 503 E-SYS-002 when none are configured or they are not ready.
          */
         get: operations["ready_api_v1_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sanctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sanctions
+         * @description The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.
+         */
+        get: operations["list_sanctions_api_v1_sanctions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -986,10 +1007,14 @@ export interface components {
         };
         /** CodeIdeaView */
         CodeIdeaView: {
+            /** Comes Out */
+            comes_out: string;
             /** First Line */
             first_line: number;
             /** Function */
             function: string;
+            /** Goes In */
+            goes_in: string;
             /** Idea Id */
             idea_id: string;
             /** Lines */
@@ -998,6 +1023,8 @@ export interface components {
             mark_from: number;
             /** Mark To */
             mark_to: number;
+            /** Notes */
+            notes: components["schemas"]["CodeNoteView"][];
             /** Path */
             path: string;
             /** Plain */
@@ -1006,6 +1033,17 @@ export interface components {
             sha256: string;
             /** Title */
             title: string;
+            /** Why */
+            why: string;
+        };
+        /** CodeNoteView */
+        CodeNoteView: {
+            /** From Line */
+            from_line: number;
+            /** Text */
+            text: string;
+            /** To Line */
+            to_line: number;
         };
         /** CodeView */
         CodeView: {
@@ -1650,6 +1688,8 @@ export interface components {
             offered_tenure: boolean;
             /** Rate Bps */
             rate_bps: number;
+            /** @description null: the sales of an average month are not known */
+            sales?: components["schemas"]["SalesFallView"] | null;
             /** Tenures Months */
             tenures_months: number[];
         };
@@ -1763,6 +1803,84 @@ export interface components {
             /** Run No */
             run_no: number;
             status: components["schemas"]["CaseStatus"];
+        };
+        /**
+         * SalesFallView
+         * @description The careful view: the costs stay the same, so every lost rupee of sales is missing.
+         */
+        SalesFallView: {
+            /** Cover Text */
+            cover_text: string;
+            /** Holds */
+            holds: boolean;
+            /**
+             * Holds Until Pct
+             * @description The last whole percent that still holds; null: not even today
+             */
+            holds_until_pct?: number | null;
+            /**
+             * Lost Paise
+             * @description The sales that are missing in a year
+             */
+            lost_paise: number;
+            /**
+             * Month Paise
+             * @description Average sales of a month, without suspicious money
+             */
+            month_paise: number;
+            /**
+             * Months
+             * @description The full months that the average comes from
+             */
+            months: number;
+            /** Pct */
+            pct: number;
+        };
+        /** SanctionView */
+        SanctionView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Business */
+            business: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Entry Id */
+            entry_id: string;
+            /**
+             * Fits
+             * @description the memo and the proposal of the case still give the two numbers the officer approved
+             */
+            fits: boolean;
+            /** Grade */
+            grade: string;
+            /** Memo Hash */
+            memo_hash: string;
+            /** Months */
+            months: number;
+            /** Proposal Hash */
+            proposal_hash: string;
+            /** Rate Bp */
+            rate_bp: number;
+            /** Reason */
+            reason: string;
+            /** Run No */
+            run_no: number;
+        };
+        /** SanctionsView */
+        SanctionsView: {
+            /** Items */
+            items: components["schemas"]["SanctionView"][];
+            /** Total Paise */
+            total_paise: number;
         };
         /**
          * Severity
@@ -3934,6 +4052,7 @@ export interface operations {
             query: {
                 amount_paise: number;
                 months: number;
+                sales_fall_pct?: number;
             };
             header?: never;
             path: {
@@ -4153,6 +4272,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_sanctions_api_v1_sanctions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SanctionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Service Unavailable */

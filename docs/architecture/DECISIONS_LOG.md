@@ -767,3 +767,10 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     (h) Everybody who can open the cases gets the same answers: the name of the person who decided is already on the case page for every role. No question, name or amount goes into a log line.
     (i) It stays a word search with patterns, not a model. New wordings can still miss. The scores are in `docs/results/chat_questions.md`.
     No change under `contracts/`, `config/` or `web/`, and no new package.
+
+103. **26 December 2026: a register of approved loans, a memo to print, the case of falling sales, and more code for the admin.** Owner: Nikhil.
+    - **Technical pages are for the admin only.** Officers and analysts do not see them, and the server refuses them too.
+    - **The register** (page "Sanctions") lists every approved loan with the fingerprint of the memo that was signed. Each time it is opened, the fingerprint is worked out again and compared. It is a list and moves no money. A case with a decision cannot be hidden from the case list, so an approved loan can always be opened from the register.
+    - **The printed memo** says on page 1 whether a person has decided. Sources are numbered. A long row of sources is joined to one line per paper, except for a fraud finding: there every row is named.
+    - **Falling sales:** the officer sees by how much sales may fall before the cover goes below 1.25. The average month is taken from sales without the money that Fraud named. An average over fewer than 12 months is allowed, and the screen says so. The answer is rounded down to full percent and is a calculation, not a forecast: costs are held at today's level, so every rupee of lost sales counts as a lost rupee of free cash. That is the strict reading.
+    - **"Idea and code"** now has 72 pieces: 7 or 8 for each of the eight agents, 7 for the officer's step, 8 for the system. The code is read from the running modules. A test finds the lines of every note, and another works out every example with the real function.

@@ -29,7 +29,7 @@ from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, Toke
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
-from saakshya.api.routers import audit, cases, decisions, engine, health, insight
+from saakshya.api.routers import audit, cases, decisions, engine, health, insight, sanctions
 from saakshya.api.routers import auth as auth_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
 
@@ -243,7 +243,16 @@ def create_app(
 
     register_exception_handlers(app)
     app.add_middleware(RequestContextMiddleware, settings=settings)
-    for router_module in (health, auth_router, cases, decisions, audit, engine, insight):
+    for router_module in (
+        health,
+        auth_router,
+        cases,
+        decisions,
+        audit,
+        engine,
+        insight,
+        sanctions,
+    ):
         app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
     if settings.env == "dev" and importlib.util.find_spec("synthetic") is not None:

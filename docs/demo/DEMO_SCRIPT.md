@@ -121,7 +121,7 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 - **Palmora Agro**: open the case, click **Add the missing document** and add `8-palmora-bank-statement.pdf` from the `FILES=` folder. Account details: Applicant, Current, Palmora Agro, SYNT0000001. Click **Upload** and wait until the bank statement says "Uploaded". Then click **Start analysis**; the agents finish the case.
 - **Audit trail as `admin1`**: only an admin has the button **Verify the hash chain**, which checks the real trail. Use a private (incognito) window for this.
 - **How it works**: each agent, what it checks and what it does when something is missing.
-- In **step by step**, the button **Idea and code** shows the code that runs, and **Behind the screen** shows every message and check in order.
+- **For technical questions, as `admin1`**: the officer's screens show no code. Open a private (incognito) window, sign in as `admin1`, open a case and click **See it step by step**. The button **Idea and code** shows the code that runs, and **Behind the screen** shows every message and check in order.
 
 ## Questions they may ask
 

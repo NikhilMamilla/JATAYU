@@ -1,0 +1,86 @@
+"""The register and the falling-sales sum on the demo businesses, analysed by the real worker. Synthetic data."""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pytest
+from synthetic.scenarios import build_scenario_a, build_scenario_b
+from tests.api.test_lifecycle_services import (
+    CASES,
+    StoreHarness,
+    _decision_body,
+    _simulate_worker,
+    h,  # noqa: F401
+)
+from tests.api.test_real_worker import _complete_with_the_real_worker
+
+pytestmark = pytest.mark.unit
+
+
+def _get(h: StoreHarness, path: str) -> Any:  # noqa: F811
+    return h.client.get(path, headers=h.headers("officer1"))
+
+
+def _plan(h: StoreHarness, case_id: str, amount: int, fall: int) -> dict[str, Any]:  # noqa: F811
+    path = f"/api/v1/insight/cases/{case_id}/plan"
+    resp = _get(h, f"{path}?amount_paise={amount}&months=36&sales_fall_pct={fall}")
+    assert resp.status_code == 200, resp.text
+    body: dict[str, Any] = resp.json()
+    return body
+
+
+def test_an_approved_loan_is_the_only_entry_and_the_seals_fit(h: StoreHarness) -> None:  # noqa: F811
+    good = _complete_with_the_real_worker(h, build_scenario_a, "A")
+    bad = _complete_with_the_real_worker(h, build_scenario_b, "B")
+    packets = {c: _get(h, f"{CASES}/{c}/review").json() for c in (good, bad)}
+    for case_id, kind in ((good, "APPROVE"), (bad, "REJECT")):
+        done = h.client.post(
+            f"{CASES}/{case_id}/decision",
+            json=_decision_body(packets[case_id], kind, "SYNTHETIC reason"),
+            headers=h.headers("officer1"),
+        )
+        assert done.status_code == 200, done.text
+    (entry,) = _get(h, "/api/v1/sanctions").json()["items"]
+    loan = packets[good]["proposal"]
+    assert entry["case_id"] == good and entry["fits"] is True
+    assert (entry["amount_paise"], entry["emi_paise"], entry["rate_bp"], entry["months"]) == (
+        loan["amount_paise"],
+        loan["emi_paise"],
+        loan["rate_bp"],
+        loan["tenure_months"],
+    )
+
+
+def test_the_breaking_point_of_a_healthy_business(h: StoreHarness) -> None:  # noqa: F811
+    case_id = _complete_with_the_real_worker(h, build_scenario_a, "A")
+    packet = _get(h, f"{CASES}/{case_id}/review").json()
+    amount = packet["proposal"]["amount_paise"]
+    today = _plan(h, case_id, amount, 0)
+    until = today["sales"]["holds_until_pct"]
+    assert today["sales"]["lost_paise"] == 0 and today["sales"]["holds"] is True
+    assert _plan(h, case_id, amount, until)["sales"]["holds"] is True
+    assert _plan(h, case_id, amount, until + 1)["sales"]["holds"] is False
+    assert _plan(h, case_id, amount // 2, 0)["sales"]["holds_until_pct"] > until
+
+
+def test_money_in_a_circle_is_not_sales(h: StoreHarness) -> None:  # noqa: F811
+    case_id = _complete_with_the_real_worker(h, build_scenario_b, "B")
+    packet = _get(h, f"{CASES}/{case_id}/review").json()
+    stored = {m["code"]: m["value_text"] for m in packet["metrics"]}
+    sales = _plan(h, case_id, 20_00_000_00, 10)["sales"]
+    assert sales["month_paise"] < int(stored["AVG_MONTHLY_TURNOVER"])
+
+
+def test_without_the_yearly_cash_there_is_nothing_to_test(h: StoreHarness) -> None:  # noqa: F811
+    case_id = h.create_case()
+    h.start_run(case_id)
+    _simulate_worker(h, case_id)  # this stand-in stores no yearly free cash
+    resp = _get(h, f"/api/v1/insight/cases/{case_id}/plan?amount_paise=100000000&months=36")
+    assert resp.status_code == 409
+
+
+@pytest.mark.parametrize("fall", [-5, 51])
+def test_the_fall_stays_between_zero_and_half(h: StoreHarness, fall: int) -> None:  # noqa: F811
+    path = f"/api/v1/insight/cases/ANY/plan?amount_paise=100000000&months=36&sales_fall_pct={fall}"
+    assert _get(h, path).status_code == 422

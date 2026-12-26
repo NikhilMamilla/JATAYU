@@ -28,6 +28,7 @@ import type {
   ObjectionView,
   ReviewPacket,
   RunStarted,
+  SanctionsView,
   TokenResponse,
   UploadChunkAck,
   UploadSession,
@@ -212,6 +213,11 @@ export class ApiClient {
     return this.request("GET", "/api/v1/engine/desk");
   }
 
+  /** The approved loans, newest first: draft entries of a practice ledger. */
+  listSanctions(): Promise<SanctionsView> {
+    return this.request("GET", "/api/v1/sanctions");
+  }
+
   /** The code behind each step, read from the modules this server is running. No case data. */
   getCode(): Promise<CodeView> {
     return this.request("GET", "/api/v1/engine/code");
@@ -242,9 +248,9 @@ export class ApiClient {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
   }
 
-  /** The EMI and the cover for another amount or time. Nothing is saved. */
-  getPlan(caseId: string, amountPaise: number, months: number): Promise<PlanView> {
-    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months } });
+  /** The EMI and the cover for another amount or time, and when sales fall. Nothing is saved. */
+  getPlan(caseId: string, amountPaise: number, months: number, salesFallPct = 0): Promise<PlanView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months, sales_fall_pct: salesFallPct } });
   }
 
   /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */

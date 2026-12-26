@@ -12,7 +12,7 @@ from fastapi import APIRouter, Path, Query, Response, status
 from pydantic import StringConstraints
 
 from saakshya.api.activity_view import ActivityView
-from saakshya.api.auth import AnyRoleDep, DeciderDep
+from saakshya.api.auth import AdminDep, AnyRoleDep, DeciderDep
 from saakshya.api.deps import (
     IdempotencyKeyDep,
     IdempotencyStoreDep,
@@ -105,8 +105,8 @@ def get_workflow(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -
 
 
 @router.get("/{case_id}/activity", response_model=ActivityView, responses=_ERRORS)
-def get_activity(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> ActivityView:
-    """Who wrote what in the current run, and when. Readable while the run is going."""
+def get_activity(case_id: CaseIdPath, user: AdminDep, services: ServicesDep) -> ActivityView:
+    """Who wrote what in the current run, and when, for the admin. Readable while the run is going."""
     view = services.get_activity(case_id)
     if view is None:
         raise ApiError("E-API-005")

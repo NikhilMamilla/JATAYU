@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
 from typing import Any
 
 from saakshya.assistant.cards import money
@@ -302,6 +302,21 @@ def _largest(cover: Callable[[int], Cover | None], cap_paise: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class SalesFall:
+    """The careful view of falling sales: the costs stay, so every lost rupee is missing."""
+
+    month_paise: int
+    months: int
+    lost_paise: int
+    cover_text: str
+    holds: bool
+    holds_until_pct: int | None  # the last whole percent that still holds; None: not even today
+
+
+MAX_FALL_PCT = 50
+
+
+@dataclass(frozen=True, slots=True)
 class Plan:
     emi_paise: int
     cover_text: str
@@ -311,6 +326,50 @@ class Plan:
     largest_paise: int
     rate_bps: int
     ev_ids: tuple[str, ...]
+    sales: SalesFall | None  # None: the sales of a month are not known
+
+
+def _monthly_sales(metrics: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
+    """The average month, and the full months it comes from. Money that Fraud took out does not
+    count as sales."""
+    found = {m["code"]: m for m in metrics}
+
+    def value(code: str) -> int | None:
+        m = found.get(code)
+        usable = m is not None and m["status"] != "INCONCLUSIVE" and m["value_text"]
+        return int(m["value_text"]) if m and usable else None
+
+    average, months = value("AVG_MONTHLY_TURNOVER"), value("MONTHS_COVERED")
+    if average is None or not months:
+        return None
+    if "TOTAL_INFLOW_ADJ" not in found:
+        return average, months
+    clean = value("TOTAL_INFLOW_ADJ")
+    return None if clean is None else (min(average, clean // months), months)
+
+
+def _sales_fall(
+    cover: Callable[[int], Cover | None], free: int, sales: tuple[int, int], fall_pct: int
+) -> SalesFall | None:
+    """`cover`: the cover for another yearly free cash. Whole paise, a lost paisa is rounded up."""
+
+    def lost(pct: int) -> int:
+        return -(-sales[0] * 12 * pct // 100)
+
+    def at(pct: int) -> Cover | None:
+        return cover(free - lost(pct))
+
+    now = at(fall_pct)
+    if now is None:
+        return None
+    until = None
+    for pct in range(MAX_FALL_PCT + 1):
+        r = at(pct)
+        if r is None or not r[2]:
+            break
+        until = pct
+    shown = Decimal(now[1]).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    return SalesFall(*sales, lost(fall_pct), str(shown), now[2], until)
 
 
 def plan(
@@ -322,6 +381,7 @@ def plan(
     tenures: Sequence[int],
     floor_text: str,
     cap_paise: int,
+    sales_fall_pct: int = 0,
 ) -> Plan | None:
     """The what-if slider: the same sums as `what_if`, as figures. None when the yearly cash is not known."""
     proposal = review.get("proposal")
@@ -343,6 +403,7 @@ def plan(
     if done is None:
         return None
     shown = Decimal(done[1]).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    sales = _monthly_sales(review.get("metrics", []))
     return Plan(
         emi_paise=done[0],
         cover_text=str(shown),
@@ -352,6 +413,14 @@ def plan(
         largest_paise=_largest(cover, cap_paise) * 10_000_00,
         rate_bps=rate,
         ev_ids=tuple(dict.fromkeys(e for m in figures.values() for e in m["ev_ids"])),
+        sales=None
+        if sales is None
+        else _sales_fall(
+            lambda cash: _cover(cash, debt, amount_paise, rate, months, floor_text),
+            free,
+            sales,
+            sales_fall_pct,
+        ),
     )
 
 
