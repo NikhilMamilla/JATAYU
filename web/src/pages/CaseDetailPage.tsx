@@ -17,7 +17,7 @@ import { type ApiError, toApiError } from "../errors";
 import { isLoadedData } from "../lib/documents";
 import { whoText } from "../lib/decision";
 import { formatWhen } from "../lib/when";
-import { Icon, panelId, tabId, Tabs, Loader } from "../ui";
+import { Icon, panelId, tabId, Tabs, Loader, type IconName } from "../ui";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { DeleteCase } from "./case/DeleteCase";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
@@ -414,14 +414,14 @@ const DECIDED: ReadonlyMap<CaseStatus, string> = new Map<CaseStatus, string>([
 
 type CaseTab = "summary" | "rules" | "memo" | "objections" | "documents" | "tools" | "history";
 
-const CASE_TABS: { id: CaseTab; label: string }[] = [
-  { id: "summary", label: "Summary" },
-  { id: "rules", label: "Rules" },
-  { id: "memo", label: "Memo" },
-  { id: "objections", label: "Objections" },
-  { id: "documents", label: "Documents" },
-  { id: "tools", label: "Tools" },
-  { id: "history", label: "History" },
+const CASE_TABS: { id: CaseTab; label: string; icon: IconName }[] = [
+  { id: "summary", icon: "layout-grid", label: "Summary" },
+  { id: "rules", icon: "list-checks", label: "Rules" },
+  { id: "memo", icon: "file-text", label: "Memo" },
+  { id: "objections", icon: "triangle-alert", label: "Objections" },
+  { id: "documents", icon: "folder", label: "Documents" },
+  { id: "tools", icon: "sliders", label: "Tools" },
+  { id: "history", icon: "history", label: "History" },
 ];
 
 /** Every panel stays mounted; a closed one only gets the hidden attribute. */

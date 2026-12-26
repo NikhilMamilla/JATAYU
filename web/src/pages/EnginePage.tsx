@@ -4,12 +4,11 @@ import { type ReactNode, useEffect, useState } from "react";
 
 import type { EngineCard, EngineView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
-import { BackLink } from "../components/BackLink";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { ruleValue, ruleWords } from "../lib/words";
-import { Chip, Icon, panelId, tabId, Tabs, Loader } from "../ui";
+import { Chip, Icon, panelId, tabId, Tabs, Loader, type TabItem } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
 import { rateText } from "./case/SummaryTab";
 import { AgentBody } from "./engine/AgentBody";
@@ -248,11 +247,11 @@ function Words() {
   );
 }
 
-const TABS = [
-  { id: "agents", label: "The eight agents" },
-  { id: "documents", label: "The documents", count: REQUIRED_KINDS.length + OPTIONAL_KINDS.length },
-  { id: "outcomes", label: "Every way a case can go", count: OUTCOMES.length },
-  { id: "words", label: "Words" },
+const TABS: TabItem[] = [
+  { id: "agents", icon: "network", label: "The eight agents" },
+  { id: "documents", icon: "file-text", label: "The documents", count: REQUIRED_KINDS.length + OPTIONAL_KINDS.length },
+  { id: "outcomes", icon: "branch", label: "Every way a case can go", count: OUTCOMES.length },
+  { id: "words", icon: "book", label: "Words" },
 ];
 
 export function EnginePage() {
@@ -276,8 +275,7 @@ export function EnginePage() {
   const panels: Record<string, ReactNode> = { agents: <Agents engine={engine} />, documents: <Documents />, outcomes: <Outcomes />, words: <Words /> };
   return (
     <section aria-labelledby="engine-title" className="engine">
-      <BackLink />
-      <h1 id="engine-title">How it works</h1>
+      <div className="page-head"><h1 id="engine-title">How it works</h1></div>
       <p className="engine-lead">
         Eight agents work in order, and each figure keeps its source. What cannot be checked is reported, never guessed.
       </p>

@@ -150,8 +150,8 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
 
   return (
     <section className="audit" aria-labelledby="audit-title">
-      <BackLink to={caseId ? `/cases/${encodeURIComponent(caseId)}` : "/cases"}>{caseId ?? "All cases"}</BackLink>
-      <h1 id="audit-title">Audit trail{caseId ? ` for ${caseId}` : ""}</h1>
+      {caseId && <BackLink to={`/cases/${encodeURIComponent(caseId)}`}>{caseId}</BackLink>}
+      <div className="page-head"><h1 id="audit-title">Audit trail{caseId ? ` for ${caseId}` : ""}</h1></div>
       <p className="muted audit-intro">
         Every sign-in, analysis, answer and decision, newest first. Each line carries a code made from the line before it, so
         if anyone changes an old line, the chain breaks{isAdmin ? " and the check below shows where" : ""}.

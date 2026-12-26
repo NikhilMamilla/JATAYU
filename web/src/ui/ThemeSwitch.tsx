@@ -1,25 +1,16 @@
-// Light / Dark switch for the header (guide page 13).
+// One round button for light and dark. The picture is what a press gives: a moon on the light screen, a sun on the dark one.
 import { useState } from "react";
 
 import { Icon } from "./Icon";
 import { readTheme, saveTheme, type Theme } from "./theme";
 
-export function ThemeSwitch() {
+export function ThemeSwitch({ className = "round" }: { className?: string }) {
   const [theme, setTheme] = useState<Theme>(readTheme);
-  function choose(next: Theme) {
-    saveTheme(next);
-    setTheme(next);
-  }
+  const next: Theme = theme === "dark" ? "light" : "dark";
+  const label = `Switch to ${next}`;
   return (
-    <div className="theme-switch" role="group" aria-label="Colour theme">
-      <button type="button" aria-pressed={theme === "light"} onClick={() => choose("light")}>
-        <Icon name="sun" size={14} />
-        Light
-      </button>
-      <button type="button" aria-pressed={theme === "dark"} onClick={() => choose("dark")}>
-        <Icon name="moon" size={14} />
-        Dark
-      </button>
-    </div>
+    <button type="button" className={className} aria-label={label} title={label} onClick={() => { saveTheme(next); setTheme(next); }}>
+      <Icon key={theme} name={theme === "dark" ? "sun" : "moon"} size={20} />
+    </button>
   );
 }

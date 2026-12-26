@@ -32,6 +32,6 @@ describe("top bar", () => {
     auth.session = { token: crypto.randomUUID(), user: { username: "u1", role: "officer" } };
     const { container } = open("/cases");
     expect(container.querySelector("header")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your account" })).toBeTruthy();
   });
 });

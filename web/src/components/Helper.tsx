@@ -126,8 +126,8 @@ export function Helper({ client, admin }: { client: Pick<ApiClient, "askHelper" 
 
   if (!open) {
     return (
-      <button type="button" className={path === "/desk" ? "helper-open helper-named" : "helper-open"} onClick={() => setOpen(true)}>
-        <Icon name="circle-help" size={24} /> <span>Sarathi</span>
+      <button type="button" className="helper-open" aria-label="Sarathi" title="Sarathi" onClick={() => setOpen(true)}>
+        <Icon name="circle-help" size={24} />
       </button>
     );
   }

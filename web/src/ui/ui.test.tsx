@@ -49,8 +49,8 @@ describe("tokens and fonts", () => {
 });
 
 describe("Icon", () => {
-  it("draws all 27 page 9 icons as hidden inline SVG, 16px by default", () => {
-    expect(Object.keys(ICON_NODES)).toHaveLength(27);
+  it("draws the 27 page 9 icons and the seven of the tabs as hidden inline SVG, 16px by default", () => {
+    expect(Object.keys(ICON_NODES)).toHaveLength(34);
     const { container } = render(<Icon name="check" />);
     const svg = container.querySelector("svg")!;
     expect(svg.getAttribute("aria-hidden")).toBe("true");
@@ -157,11 +157,13 @@ describe("ThemeSwitch", () => {
 
   it("starts light, sets data-theme on <html> and remembers the choice", () => {
     render(<ThemeSwitch />);
-    expect(screen.getByRole("button", { name: "Light" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     expect(window.localStorage.getItem(THEME_KEY)).toBe("dark");
     expect(readTheme()).toBe("dark");
+    fireEvent.click(screen.getByRole("button", { name: "Switch to light" }));
+    expect(document.documentElement.getAttribute("data-theme")).toBe("light");
+    expect(readTheme()).toBe("light");
   });
 
   it("still works when storage throws", () => {
@@ -173,7 +175,7 @@ describe("ThemeSwitch", () => {
     });
     expect(readTheme()).toBe("light");
     render(<ThemeSwitch />);
-    fireEvent.click(screen.getByRole("button", { name: "Dark" }));
+    fireEvent.click(screen.getByRole("button", { name: "Switch to dark" }));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
   });
 });

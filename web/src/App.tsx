@@ -1,10 +1,11 @@
-import { Link, Navigate, NavLink, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Route, Routes, useLocation } from "react-router-dom";
 
 import { AdminOnly } from "./auth/AdminOnly";
 import { useAuth } from "./auth/AuthContext";
 import { ProtectedRoute } from "./auth/ProtectedRoute";
 import { Helper } from "./components/Helper";
-import { HealthFooter, SeededDocumentsNote } from "./components/common";
+import { SeededDocumentsNote } from "./components/common";
+import { Header } from "./components/Header";
 import { AuditPage } from "./pages/AuditPage";
 import { CaseDetailPage } from "./pages/CaseDetailPage";
 import { CaseListPage } from "./pages/CaseListPage";
@@ -18,49 +19,6 @@ import { NewCasePage } from "./pages/NewCasePage";
 import { SanctionsPage } from "./pages/SanctionsPage";
 import { StepsPage } from "./pages/StepsPage";
 import { UploadPage } from "./pages/UploadPage";
-import { ThemeSwitch } from "./ui";
-
-/** Header (UI guide v2 page 13): logo, nav, theme switch, user, sign out. */
-function Header() {
-  const { session, logout } = useAuth();
-  return (
-    <header className="header">
-      <div className="header-inner">
-        <Link to="/cases" className="brand" aria-label="Saakshya, credit officer desk">
-          <span className="brand-name">
-            Saakshya<span className="brand-dot">.</span>
-          </span>
-          <span className="brand-mark" lang="sa">
-            साक्ष्य
-          </span>
-        </Link>
-        {session && (
-          <nav className="nav" aria-label="Main">
-            <NavLink to="/desk">Desk</NavLink>
-            <NavLink to="/cases">Cases</NavLink>
-            <NavLink to="/sanctions">Sanctions</NavLink>
-            {session.user.role !== "analyst" && <NavLink to="/try">Try to fool us</NavLink>}
-            <NavLink to="/engine">How it works</NavLink>
-            {session.user.role !== "analyst" && <NavLink to="/audit">Audit trail</NavLink>}
-          </nav>
-        )}
-        <div className="header-end">
-          <ThemeSwitch />
-          {session && (
-            <>
-              <span className="user">
-                {session.user.username} ({session.user.role})
-              </span>
-              <button type="button" className="linklike" onClick={() => void logout()}>
-                Sign out
-              </button>
-            </>
-          )}
-        </div>
-      </div>
-    </header>
-  );
-}
 
 export function App() {
   const { session, client } = useAuth();
@@ -124,7 +82,6 @@ export function App() {
           <Route path="*" element={<Navigate to="/cases" replace />} />
         </Routes>
       </main>
-      <HealthFooter />
       {session && !onSignIn && <Helper client={client} admin={session.user.role === "admin"} />}
     </>
   );

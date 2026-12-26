@@ -70,6 +70,6 @@
   --space-5: 32px;
   --space-6: 40px;
   --radius: 2px;
-  --content: 1240px;
-  --header: 64px;
+  --content: 1550px;
+  --onaccent: #151515; /* on the orange, in both themes */
 }

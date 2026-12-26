@@ -1,4 +1,4 @@
-// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9.
+// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, and seven for the tabs.
 // Each icon is Lucide's list of SVG elements on a 24 x 24 grid.
 
 export const ICON_NODES = {
@@ -28,6 +28,13 @@ export const ICON_NODES = {
   "info": [["circle", {"cx": "12", "cy": "12", "r": "10"}], ["path", {"d": "M12 16v-4"}], ["path", {"d": "M12 8h.01"}]],
   "chevron-right": [["path", {"d": "m9 18 6-6-6-6"}]],
   "chevron-down": [["path", {"d": "m6 9 6 6 6-6"}]],
+  "layout-grid": [["rect", {"width": "7", "height": "7", "x": "3", "y": "3", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "14", "y": "3", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "14", "y": "14", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "3", "y": "14", "rx": "1"}]],
+  "list-checks": [["path", {"d": "m3 17 2 2 4-4"}], ["path", {"d": "m3 7 2 2 4-4"}], ["path", {"d": "M13 6h8"}], ["path", {"d": "M13 12h8"}], ["path", {"d": "M13 18h8"}]],
+  "folder": [["path", {"d": "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"}]],
+  "sliders": [["path", {"d": "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2M16 4v4M10 10v4M16 16v4"}]],
+  "network": [["circle", {"cx": "5", "cy": "12", "r": "2.5"}], ["circle", {"cx": "19", "cy": "5", "r": "2.5"}], ["circle", {"cx": "19", "cy": "19", "r": "2.5"}], ["path", {"d": "m7 11 10-5M7 13l10 5"}]],
+  "branch": [["path", {"d": "M6 3v12M6 15a6 6 0 0 0 6 6h6M6 9h12"}]],
+  "book": [["path", {"d": "M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"}]],
   "arrow-left": [["path", {"d": "m12 19-7-7 7-7"}], ["path", {"d": "M19 12H5"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 

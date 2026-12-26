@@ -1,5 +1,4 @@
 /* How it works (pages/EnginePage.tsx) and "How this agent works" inside a step. Colour token names only. */
-.engine h1 { margin: 0; font: 800 28px/34px var(--font-display); }
 .engine-lead { margin: 0 0 var(--space-1); max-width: none; font: 400 18px/27px var(--font-serif); }
 .engine-panel { margin-top: var(--space-3); }
 .engine-question { margin: 0 0 var(--space-3); font: 400 21px/29px var(--font-serif); }
