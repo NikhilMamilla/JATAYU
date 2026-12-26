@@ -439,10 +439,13 @@ def _if_sales_fall(text: str, known: Known) -> Answer | None:
     if done is None or done.sales is None:
         return Answer((Line("I can't work that out: the sales or the yearly cash are not known in this case.", ()),), "CALCULATED")  # fmt: skip
     s, need = done.sales, known.policy["floor_text"]
-    until = "It does not hold even with the sales of today." if s.holds_until_pct is None else f"It holds until the sales fall by about {s.holds_until_pct}%."  # fmt: skip
+    until = "It does not hold even with the sales of today."
+    if s.holds_until_pct is not None:
+        until = f"If the costs fall with the sales, it holds until the sales fall by about {s.holds_until_pct}%."
+        until += " If no cost falls at all, " + ("I can't say: the bank shows less sales in a year than the free cash on paper." if s.strict_until_pct is None else f"only until about {s.strict_until_pct}%. The truth lies between the two.")  # fmt: skip
     return Answer(
         (
-            Line(f"If sales fall by {pct}% and the costs stay the same, the cash covers the debts {s.cover_text} times. {need} is needed, so the loan would {'still hold' if s.holds else 'not hold'}.", done.ev_ids),
+            Line(f"If sales fall by {pct}% and the costs fall with them, the cash covers the debts {s.cover_text} times. {need} is needed, so the loan would {'still hold' if s.holds else 'not hold'}.", done.ev_ids),
             Line(f"{until} This is a sum, not a forecast.", ()),
         ),
         "CALCULATED",

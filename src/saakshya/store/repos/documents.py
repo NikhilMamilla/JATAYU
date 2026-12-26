@@ -37,7 +37,7 @@ def insert_document(conn: sqlite3.Connection, document: Document, *, at: datetim
 
 def list_documents(conn: sqlite3.Connection, case_id: CaseId) -> tuple[Document, ...]:
     rows = conn.execute(
-        "SELECT * FROM documents WHERE case_id = ? ORDER BY created_at", (case_id,)
+        "SELECT * FROM documents WHERE case_id = ? ORDER BY created_at, rowid", (case_id,)
     ).fetchall()
     return tuple(_row_to_document(row) for row in rows)
 

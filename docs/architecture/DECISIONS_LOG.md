@@ -809,7 +809,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **An order is refused first**, before anything else is looked at.
     - **Wider answers** come from an online model, only when Sarathi has no answer, a key is set up and the admin has not switched it off. Marked: "General answer from an online model. Not from your cases. Check it before you use it."
     - **What is about a customer stays here.** The server checks the question against all names in the store (also with a typing mistake or with spaces between the letters), amounts, long numbers, codes, addresses and other alphabets. In doubt it stays. So a harmless question with a word like "lakh" gets no wider answer: that is the price.
-    - **Known gap:** a first name of a person who is in no case ("ramesh is angry"), written small and without Mr or Mrs, is not seen as a name and can go out.
+    - **Known gap:** a first name of a person who is in no case ("ramesh is angry"), written small and without Mr or Mrs, is not seen as a name and can go out. (Mostly closed by decision 111.)
     - **What comes back is checked too:** empty, long or rude answers, a word about approving or rejecting, one of our rules with a number, or a name we know: then our own answer comes instead.
     - 8 seconds for the first model, then the spare, then our own answer. At most 10 online questions a minute and 80 a day. No question, answer or key is logged.
     - Hetu, the agents and all checks still work without internet.
@@ -821,4 +821,22 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **A problem is the same when its kind is the same.** A new file gives its rows new numbers, so rows are compared by day, name and amount.
     - **"Gone" is said only when the check could be made again.** A paper that is missing now, a statement about other days or another account, or a part of the analysis that did not finish: then it says "Not checked". That is no improvement.
     - **Found on the way, older than this part:** a bank statement was stored once for each case, not for each run (`bank_statements`, key without the run). When a case was sent back for any other paper and the statement stayed the same, the second run found no statement and asked for papers. No case could be finished that way. Repaired in the store (migration 0011).
+    No change under `contracts/` or `config/`, and no new package.
+
+109. **26 December 2026: two views of falling sales, in place of the strict one in decision 103.** Owner: Nikhil.
+    - **The main view: the costs fall with the sales.** Free cash then falls by the same percent as the sales. The slider, the cover and the bar use this view, and the Challenger asks the same question: at 10% both give the same cover.
+    - **The strict view stands below it, always:** no cost falls at all, so every lost rupee of sales is missing. The truth lies between the two, and the screen says so.
+    - The strict view alone said "breaks at 4%" for a healthy business. That frightens an officer for no reason.
+    - Money that Fraud named stays out of the sales. If the bank shows less sales in a year than the free cash on paper, there is no strict number, and the screen says why.
+
+110. **26 December 2026: the document number never decides which of two bank statements is read.** Owner: Nikhil.
+    - Decision 100 (c) said which of two statements for the same account and period is read when one has a changed row. When both or neither had one, the lower document id won. The id holds the random case number, so it was a coin toss: a new statement could lose to the old one by chance. Found by a check on GitHub that failed once and passed before.
+    - Now the order of the uploads decides. If both have a row that does not add up, the one uploaded last is read. If both are fine, the one uploaded first stays and the second is refused (decision 61). One with such a row still goes last, so a changed copy can't push out a good one. The other file is refused and named, as before.
+
+111. **26 December 2026: Sarathi knows its own app, and keeps more names at home.** Owner: Nikhil.
+    - **Answers of our own, without the internet:** how to send a letter, print the memo or reject politely, where the data goes, what happens without the internet, whom to call first (the first line of the Desk), who made the app. "How many loans did we approve" gives the number and the sum of the register; "total amount asked by all" gives the sum of the Desk.
+    - **More questions stay on this computer:** one that holds a common Indian first name or surname (a list of about 700 in `assistant/names.py`, no new package), and one with an unknown word after "my customer", "our client" or "the borrower". This closes most of the gap in decision 107.
+    - **Known gap, smaller now:** a rare name that stands alone, or an unusual spelling, can still be missed and go out. Names that are everyday English words, such as Rose or Joy, are left out of the list on purpose. The price of the list: a harmless question with a famous name in it gets no wider answer.
+    - **An analyst sees no button that the server would refuse:** no decision, no answer to an objection, no new case on the Desk, no trick page. It says "An officer decides this case." The server refuses as before.
+    - **The printed memo:** sources in three columns, no text under 8 pt, covers with two digits rounded down, money without empty paise.
     No change under `contracts/` or `config/`, and no new package.

@@ -16,6 +16,7 @@ from saakshya.api.deps import Services
 from saakshya.api.insight_view import nobody_can_approve
 from saakshya.api.schemas import ApiModel, CaseStatus, CaseSummary, Paise, ReviewPacket
 from saakshya.assistant.cards import MANDATORY
+from saakshya.assistant.desk import DeskLine
 
 MAX_CASES: Final = 200
 RESULTS: Final = Path("docs/results/tricks.json")
@@ -142,6 +143,24 @@ def _waiting(
         amount_paise=item.requested_amount_paise,
         grade=str(packet.proposal.risk_grade) if packet else None,
     )
+
+
+def call_first(services: Services, now: datetime) -> DeskLine | None:
+    """The first line of the Desk in words, for the question whom to call first."""
+    waiting = desk_view(services, now).waiting
+    if not waiting:
+        return None
+    c = waiting[0]
+    n = len(c.missing)
+    state = {
+        "STOPPED": "the analysis stopped",
+        "MISSING": f"{n} paper{' is' if n == 1 else 's are'} missing",
+        "NOT_STARTED": "all papers are in, but the analysis has not started",
+    }.get(c.why) or {
+        "READY": "ready for a decision",
+        "ANSWERS": "an objection needs an answer first",
+    }.get(c.group, "nobody can approve it as it is")
+    return DeskLine(f"Call {c.name} first. It is the first line of your Desk: {state}, {c.waited}.", f"/cases/{c.case_id}")  # fmt: skip
 
 
 def desk_view(services: Services, now: datetime) -> DeskView:

@@ -81,11 +81,12 @@ function Bars({ rows, of }: { rows: [string, number][]; of: number }) {
 }
 
 export function DeskPage() {
-  const { client } = useAuth();
-  return <Desk client={client} />;
+  const { client, session } = useAuth();
+  return <Desk client={client} reads={session?.user.role === "analyst"} />;
 }
 
-export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
+/** `reads`: this user decides nothing, so nothing on the page asks for it. */
+export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDesk">; reads?: boolean }) {
   const [desk, setDesk] = useState<DeskView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const grid = useRef<HTMLDivElement>(null);
@@ -106,8 +107,8 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
   return (
     <section className="desk" aria-labelledby="desk-title">
       <div className="page-head">
-        <h1 id="desk-title">{desk.waiting.length === 0 ? "Nothing waits for you" : `${desk.waiting.length} ${desk.waiting.length === 1 ? "case waits" : "cases wait"} for you`}</h1>
-        <Link className="btn btn-main" to="/cases/new"><Icon name="plus" /> New case</Link>
+        <h1 id="desk-title">{desk.waiting.length === 0 ? `Nothing waits for ${reads ? "a decision" : "you"}` : `${desk.waiting.length} ${desk.waiting.length === 1 ? "case waits" : "cases wait"} for ${reads ? "an officer" : "you"}`}</h1>
+        {!reads && <Link className="btn btn-main" to="/cases/new"><Icon name="plus" /> New case</Link>}
       </div>
       <dl className="desk-top">
         <div><dt>Asked for in all cases</dt><dd>{shortMoney(desk.asked_paise)}</dd></div>
@@ -116,7 +117,7 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
       </dl>
       <div className="desk-grid" ref={grid}>
         <section className="box desk-wait">
-          <h2 className="box-title">Your decision</h2>
+          <h2 className="box-title">{reads ? "Waiting for a decision" : "Your decision"}</h2>
           {desk.waiting.length === 0 ? <p className="muted">Every finished case has a decision.</p> : (
             GROUPS.map(([group, title]) => ({ group, title, lines: desk.waiting.filter((c) => c.group === group) })).filter((g) => g.lines.length > 0).map((g) => (
               <div key={g.group}>
@@ -153,7 +154,7 @@ export function Desk({ client }: { client: Pick<ApiClient, "getDesk"> }) {
                 <ul className="desk-tricks">{measured.tricks.map((t) => <li key={t.trick}><span>{TRICK[t.trick] ?? t.trick}</span><span>{t.right} of {t.tried}</span></li>)}</ul>
                 <p>{measured.note} Measured on {measured.measured_on}.</p>
               </details>
-              <Link to="/try">Try to fool it yourself</Link>
+              {!reads && <Link to="/try">Try to fool it yourself</Link>}
             </section>
           )}
         </div>

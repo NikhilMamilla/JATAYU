@@ -37,7 +37,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 
 - **The first page** lists the cases that need a person: stuck, ready, needs answers, blocked. The one that waits longest is first.
 - **"What would make this a yes?"** (Tools tab) says what stands in the way, what would settle it and who has to act. It is only for the person who decides, never for the customer.
-- **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds. It is a calculation, not a forecast.
+- **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds: once if the costs fall with the sales, once if no cost falls. The truth lies between the two. It is a calculation, not a forecast.
 - **"What changed since run 1"** comes first when a case ran again: is the problem gone, still there, or could it not be checked?
 - **Sanctions** lists the approved loans and checks each memo against its fingerprint. The memo can be printed.
 - **Tell the customer** drafts an e-mail in English, Telugu or Hindi. The officer reads it, may change it, and sends it. It says nothing about fraud, grades or rules. A native speaker has not read the Telugu and the Hindi yet.
@@ -48,7 +48,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 All eight agents, all checks, the rules, Hetu and the pages work without internet. Two things need it, and both are off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
 
 - **sending an e-mail** to the customer, only to addresses on a list;
-- **Sarathi's wider answers**, when a general question has no answer in the app. A question about a customer is not sent: the server checks it first. The admin can switch this off for everybody.
+- **Sarathi's wider answers**, when a general question has no answer in the app. A question in which the server recognises a customer is not sent. A rare name can still be missed. The admin can switch this off for everybody.
 
 ## Start the demo
 
@@ -86,7 +86,7 @@ Always in the container, never with the Python of your own computer.
 - The points, limits and interest rates are our own choices. A real lender has to set them.
 - The income tax return and GSTR-1 can be stored, but they are not read yet.
 - The e-mail and the online model were only tried with stand-ins on our own computer, never with a real mail account or a real key.
-- Sarathi does not see a first name as a name when that person is in no case and it is written small, without Mr or Mrs. Such a question can go to the online model.
+- Sarathi keeps a question on this computer when it holds a common Indian name, or an unknown word after "my customer". A rare name that stands alone, or an unusual spelling, can still be missed. Such a question can then go to the online model.
 - It runs on one computer with one database file.
 
 ## Where things are

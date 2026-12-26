@@ -152,6 +152,21 @@ _OFTEN: Final[tuple[tuple[str, str, str], ...]] = (
     (r"\bwh(?:ich|at) tricks\b", "The page offers six tricks: money that goes in a circle, a friend who is paid and pays back, a smaller number for GST, another company's paper, a changed number in the bank statement, and a hidden sentence. You can also stay honest, or bring your own PDF.", "/try"),
 )  # fmt: skip
 
+# The app itself. Where the data goes must stay true: change it together with what the app sends.
+_PERSON = r"(?:customers?|clients?|borrowers?|applicants?|owners?)"
+_NET = r"(?:internet|wi-?fi|network|connection)"
+_OWN_APP: Final[tuple[tuple[str, str, str], ...]] = (
+    (rf"\b(?:how|where|can i)\b.*\b(?:send|write|e-?mail|mail|post)\b.*\b{_PERSON}\b(?!.*\b(?:missing|papers?|documents?|polite\w*|why)\b)", 'Open the case. After a decision, or when papers are missing, the box "Tell the customer" is on its page. Choose English, Telugu or Hindi, read the text and change what you like. Then press Send and "Yes, send it". Only an officer or an admin can send.', "/cases"),
+    (r"^(?!.*\bwhat (?:is|does)\b).*\b(?:print\w*|pdf|paper copy|hard ?copy|on paper|download|save)\b.*\b(?:memo|report)\b|^(?!.*\bwhat (?:is|does)\b).*\b(?:memo|report)\b.*\b(?:print\w*|pdf|paper copy|hard ?copy|on paper|download|save)\b", 'Open the case, choose the Memo tab and press "Print or save as PDF". In the print window you choose your printer, or a PDF file.', "/cases"),
+    (rf"^(?!.*\b{_PERSON}\b)(?=.*\b(?:polite\w*|nice\w*|kind|kindly|friendly|gentl\w+|respectful\w*)\b).*\b(?:reject\w*|refus\w*|declin\w*|turn\w* down|say(?:ing)? no)\b", 'Press Reject on the page of the case and write your reason: only your bank reads it. Then the box "Tell the customer" shows a ready and polite letter in English, Telugu and Hindi, with one honest reason. You can change every word, and nothing is sent before you say yes.', "/cases"),
+    (rf"\b(?:data|information|details|papers|documents|files|anything|everything|cases?|questions?)\b.*\b(?:sen[dt]|go(?:es|ing)?|leav\w+|shar\w+|upload\w*|stor\w+|kept|stay\w*)\b.*\b(?:servers?|{_NET}|cloud|outside|online|(?:this|the|my|our) (?:computer|laptop|machine|bank|building)|third part\w+|another company)\b"
+     rf"|\b(?:send|share|upload|store)\b.*\b(?:data|information|details|papers|documents|files|anything|cases?)\b.*\b(?:servers?|{_NET}|cloud|outside|online)\b"
+     r"|\bwhere\b.*\b(?:data|information)\b.*\b(?:go(?:es)?|stored|kept|saved|sent)\b|\b(?:is|are|how)\b.*\b(?:data|information)\b.*\b(?:safe|private|secure|protected|secret)\b",
+     "Your data stays on this computer: all checks and Hetu work here. An e-mail goes out only when an officer sends it. Only a general question to Sarathi can go to an online model, never one in which we recognise a customer, and the admin can switch it off. When you press Speak, the screen tells you first where the sound goes.", ""),
+    (rf"\b(?:no|without|if|when|lose|lost)\b.*\b{_NET}\b|\b{_NET}\b.*\b(?:stops?|down|off|gone|goes|fails?|breaks?|slow|needed|necessary)\b|\b(?:works?|run|runs|use|need)\b.*\b(?:offline|{_NET})\b", "Your work goes on. The eight agents, all checks, Hetu and my own answers work without the internet. Only an e-mail to a customer and a wider answer from the online model need it. In some browsers Speak needs it too. If an e-mail did not go out, the screen says so.", ""),
+    (r"^\W*who(?:'s| is| are| has| have)? ?(?:the )?(?:made|built|created|developed|designed|programmed|makers?|developers?|creators?|behind)(?: (?:of|by))?(?: (?:this|the|it|you|sarathi|hetu|saakshya))?(?: (?:app|website|site|software|system|program|tool|project))?\W*$|\bwh(?:ich|at) team\b.*\b(?:made|built|created|developed)\b", "Team Abhyudaya from B V Raju Institute of Technology made this app.", ""),
+)  # fmt: skip
+
 _STORE: Final = 'On the page of a case the box "Tell the customer" writes such a text for you, also in Telugu and Hindi.'  # fmt: skip
 _POLITE: Final[tuple[tuple[str, str], ...]] = (
     (r"\b(?:missing|papers?|documents?|statement|certificate|upload|files?)\b", f'You can say: "Thank you for your papers. One of them is still missing. Could you please bring it or upload it this week? If you don\'t have it, please tell us why." {_STORE}'),
@@ -246,10 +261,15 @@ def asked_often(question: str, *, in_a_case: bool) -> tuple[str, str] | None:
     )
 
 
+def about_this_app(question: str) -> tuple[str, str] | None:
+    """Letters, printing, a polite no, where the data goes, no internet, who made it."""
+    return next(((text, link) for p, text, link in _OWN_APP if re.search(p, question, re.I)), None)
+
+
 def polite_text(question: str) -> str | None:
     if not _WORDING.search(question) or not _TO_THEM.search(question) or _ONE_CASE.search(question):
         return None
     return next((text for p, text in _POLITE if re.search(p, question, re.I)), None)
 
 
-__all__ = ["BUTTONS", "HELLO", "PAGES", "SARATHI", "WORDS", "Word", "asked_often", "button_meant", "friendly", "page_meant", "polite_text", "words_meant"]  # fmt: skip
+__all__ = ["BUTTONS", "HELLO", "PAGES", "SARATHI", "WORDS", "Word", "about_this_app", "asked_often", "button_meant", "friendly", "page_meant", "polite_text", "words_meant"]  # fmt: skip

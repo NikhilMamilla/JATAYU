@@ -21,7 +21,7 @@ it("shows the what-if figures and says that a blocked case stays blocked", async
   expect(screen.getByText(/stays blocked whatever the amount is/)).toBeTruthy();
 });
 
-const sales = { pct: 0, month_paise: 100000000, months: 12, lost_paise: 0, cover_text: "2.24", holds: true, holds_until_pct: 14 };
+const sales = { pct: 0, month_paise: 100000000, months: 12, lost_paise: 0, cover_text: "2.24", holds: true, holds_until_pct: 13, strict_until_pct: 4 };
 const showFall = (over: object | null) => {
   const getPlan = vi.fn(async (_c: string, _a: number, _m: number, pct: number) => ({ ...plan, sales: over && { ...sales, pct, ...over } }));
   render(<WhatIf caseId="C1" packet={packet(200000000, "A") as never} client={{ getPlan } as never} onEvidence={() => {}} />);
@@ -30,9 +30,10 @@ const showFall = (over: object | null) => {
 
 it("falling sales: starts at 0, says where the loan breaks, and asks again when the slider moves", async () => {
   const getPlan = showFall({});
-  expect(await screen.findByText("This loan holds until sales fall by about 14%.")).toBeTruthy();
+  expect(await screen.findByText("If the costs fall with the sales, the loan holds until sales fall by about 13%.")).toBeTruthy();
   expect(screen.getByText("The loan still holds")).toBeTruthy();
-  expect(screen.getByText(/Careful view: the costs stay the same, so every lost rupee is missing/)).toBeTruthy();
+  expect(screen.getByText("If no cost falls at all, only until about 4%. The truth lies between the two.")).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/Challenger/);
   const slider = screen.getByRole("slider", { name: /Sales fall by/ }) as HTMLInputElement;
   expect([slider.value, slider.min, slider.max, slider.step]).toEqual(["0", "0", "50", "5"]);
   fireEvent.change(slider, { target: { value: "15" } });
@@ -40,8 +41,10 @@ it("falling sales: starts at 0, says where the loan breaks, and asks again when 
 });
 
 it.each([
-  [{ holds_until_pct: 50 }, "It holds even if half of the sales are gone."],
-  [{ holds: false, holds_until_pct: null }, "It does not hold today, so there is nothing to test."],
+  [{ holds_until_pct: 50 }, "If the costs fall with the sales, the loan holds even if half of the sales are gone."],
+  [{ strict_until_pct: 0 }, "If no cost falls at all, it breaks as soon as sales fall by 1%. The truth lies between the two."],
+  [{ strict_until_pct: null }, "How it is if no cost falls can't be said: the bank shows less sales in a year than the free cash on paper."],
+  [{ holds: false, holds_until_pct: null, strict_until_pct: null }, "It does not hold today, so there is nothing to test."],
   [{ holds_until_pct: 0 }, "This loan breaks as soon as sales fall by 1%."],
 ])("falling sales: %o", async (over, text) => {
   showFall(over);
