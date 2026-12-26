@@ -37,6 +37,8 @@ export const ICON_NODES = {
   "book": [["path", {"d": "M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"}]],
   "user": [["circle", {"cx": "12", "cy": "8", "r": "4"}], ["path", {"d": "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]],
   "arrow-left": [["path", {"d": "m12 19-7-7 7-7"}], ["path", {"d": "M19 12H5"}]],
+  "arrow-right": [["path", {"d": "M5 12h14"}], ["path", {"d": "m12 5 7 7-7 7"}]],
+  "chevron-left": [["path", {"d": "m15 18-6-6 6-6"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 
 export type IconName = keyof typeof ICON_NODES;

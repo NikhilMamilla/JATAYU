@@ -1,6 +1,6 @@
 // The first page after sign in: what waits for the officer, what the agents found, and how well the checks did when we
 // tested them. Every number is a count of stored results (GET /engine/desk).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import type { ApiClient } from "../api/client";
@@ -8,7 +8,6 @@ import type { DeskView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { useLevel } from "../lib/useLevel";
 import { documentName } from "../lib/documents";
 import { ruleWords } from "../lib/words";
 import { Chip, Icon, Loader } from "../ui";
@@ -47,12 +46,10 @@ export function shortMoney(paise: number): string {
 }
 
 type Line = DeskView["waiting"][number];
-const GROUPS: [Line["group"], string][] = [
-  ["STUCK", "Something is stuck"],
-  ["READY", "Ready for a quick yes or no"],
-  ["ANSWERS", "Needs your answers"],
-  ["BLOCKED", "Blocked: reject or send back"],
-];
+type Choice = "ALL" | Line["group"];
+/** The order of the list and of the buttons above it. */
+const PICKS: [Choice, string][] = [["ALL", "All"], ["STUCK", "Stuck"], ["READY", "Ready"], ["ANSWERS", "Answer first"], ["BLOCKED", "Blocked"]];
+const PER_PAGE = 3;
 const CHIP: Record<Line["group"], [tone: "pass" | "warn" | "solid", text: string]> = {
   STUCK: ["warn", "Stuck"], READY: ["pass", "Ready"], ANSWERS: ["warn", "Answer first"], BLOCKED: ["solid", "Blocked"],
 };
@@ -80,6 +77,52 @@ function Bars({ rows, of }: { rows: [string, number][]; of: number }) {
   );
 }
 
+/** Three cases at a time. The chosen button and page survive the refresh; a page that is gone shows the last one. */
+function Waiting({ lines, title }: { lines: Line[]; title: string }) {
+  const [pick, setPick] = useState<Choice>("ALL");
+  const [wanted, setPage] = useState(0);
+  const of = (p: Choice) => (p === "ALL" ? PICKS.flatMap(([group]) => lines.filter((c) => c.group === group)) : lines.filter((c) => c.group === p));
+  const chosen = of(pick);
+  const pages = Math.max(1, Math.ceil(chosen.length / PER_PAGE));
+  const page = Math.min(wanted, pages - 1);
+  const first = page * PER_PAGE;
+  const shown = chosen.slice(first, first + PER_PAGE);
+  return (
+    <section className="box desk-wait" aria-labelledby="desk-wait-title">
+      <div className="card-head">
+        <h2 id="desk-wait-title">{title}</h2>
+        <div className="picks" role="group" aria-label="Show which cases">
+          {PICKS.filter(([p]) => p !== "ANSWERS" || pick === p || of(p).length > 0).map(([p, word]) => (
+            <button key={p} type="button" className="pick" aria-pressed={pick === p} onClick={() => { setPick(p); setPage(0); }}>{word} {of(p).length}</button>
+          ))}
+        </div>
+      </div>
+      <ul className="desk-rows">
+        {shown.map((c) => (
+          <li key={c.case_id}>
+            <Link to={`/cases/${encodeURIComponent(c.case_id)}`}>
+              <span className="desk-name" title={c.name}>{c.name}</span>
+              <span className="desk-why">{why(c)} · {c.waited}</span>
+              <span className="desk-amount">{c.amount_paise ? shortMoney(c.amount_paise) : ""}</span>
+              <Chip tone={CHIP[c.group][0]}>{CHIP[c.group][1]}</Chip>
+              <Icon name="chevron-right" />
+            </Link>
+          </li>
+        ))}
+        {shown.length === 0 && <li className="muted desk-none">{lines.length === 0 ? "Every finished case has a decision." : "No case of this kind waits."}</li>}
+      </ul>
+      <div className="pager">
+        <span aria-live="polite">{shown.length === 0 ? "No cases here" : `Showing ${first + 1}–${first + shown.length} of ${chosen.length}`}</span>
+        <span className="pager-arrows">
+          <button type="button" className="round" aria-label="Previous cases" disabled={page === 0} onClick={() => setPage(page - 1)}><Icon name="chevron-left" /></button>
+          <span>{page + 1} of {pages}</span>
+          <button type="button" className="round" aria-label="Next cases" disabled={page === pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevron-right" /></button>
+        </span>
+      </div>
+    </section>
+  );
+}
+
 export function DeskPage() {
   const { client, session } = useAuth();
   return <Desk client={client} reads={session?.user.role === "analyst"} />;
@@ -89,8 +132,6 @@ export function DeskPage() {
 export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDesk">; reads?: boolean }) {
   const [desk, setDesk] = useState<DeskView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
-  const grid = useRef<HTMLDivElement>(null);
-  useLevel(grid);
   useEffect(() => {
     let active = true;
     const load = () => client.getDesk().then((d) => active && setDesk(d)).catch((e: unknown) => active && setError(toApiError(e)));
@@ -110,35 +151,13 @@ export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDe
         <h1 id="desk-title">{desk.waiting.length === 0 ? `Nothing waits for ${reads ? "a decision" : "you"}` : `${desk.waiting.length} ${desk.waiting.length === 1 ? "case waits" : "cases wait"} for ${reads ? "an officer" : "you"}`}</h1>
         {!reads && <Link className="btn btn-main" to="/cases/new"><Icon name="plus" /> New case</Link>}
       </div>
-      <dl className="desk-top">
+      <dl className="stats">
         <div><dt>Asked for in all cases</dt><dd>{shortMoney(desk.asked_paise)}</dd></div>
-        <div className="desk-stop"><dt>Stopped, nobody can approve it</dt><dd>{shortMoney(desk.blocked_paise)}</dd></div>
+        <div className="stat-stop"><dt>Stopped, nobody can approve it</dt><dd>{shortMoney(desk.blocked_paise)}</dd></div>
         <div><dt>Decided by a person</dt><dd>{desk.decided} of {desk.cases}</dd></div>
       </dl>
-      <div className="desk-grid" ref={grid}>
-        <section className="box desk-wait">
-          <h2 className="box-title">{reads ? "Waiting for a decision" : "Your decision"}</h2>
-          {desk.waiting.length === 0 ? <p className="muted">Every finished case has a decision.</p> : (
-            GROUPS.map(([group, title]) => ({ group, title, lines: desk.waiting.filter((c) => c.group === group) })).filter((g) => g.lines.length > 0).map((g) => (
-              <div key={g.group}>
-                <h3 className="desk-group">{g.title}</h3>
-                <ul>
-                  {g.lines.map((c) => (
-                    <li key={c.case_id}>
-                      <Link to={`/cases/${encodeURIComponent(c.case_id)}`}>
-                        <span className="desk-name">{c.name}</span>
-                        <span className="desk-why">{why(c)} · {c.waited}</span>
-                        <span className="desk-amount">{c.amount_paise ? shortMoney(c.amount_paise) : ""}</span>
-                        <Chip tone={CHIP[g.group][0]}>{CHIP[g.group][1]}</Chip>
-                        <Icon name="chevron-right" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))
-          )}
-        </section>
+      <div className="desk-grid">
+        <Waiting lines={desk.waiting} title={reads ? "Waiting for a decision" : "Your decision"} />
         <div className="desk-side">
           <section className="box">
             <h2 className="box-title">What the agents found</h2>
