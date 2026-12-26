@@ -268,20 +268,23 @@ class IngestionService:
         data = {d.doc_id: self._original(d) for d in documents}
         # Side by side only when each read has its own process: the PDF library is not safe in two threads of one.
         jobs = self._jobs(documents, data) if self._base is run_in_child else []
+        results: dict[str, _Result] = {}
         ahead = Ahead(self._base, jobs, self._limits, self._workers)
         self._runner = ahead
         try:
             # always in the same order, so "the second" is the same one on every run
             for document in self._best_statement_first(documents, uploaded, data):
-                result = self._ingest_document(
+                results[document.doc_id] = self._ingest_document(
                     document, run_no, writer, accounts, data[document.doc_id]
                 )
-                profiles.append(result.profile)
-                quality.extend(result.issues)
-                signals.extend(result.signals)
         finally:
             self._runner = self._base
             ahead.close()
+        for document in documents:  # the report stays in document id order
+            result = results[document.doc_id]
+            profiles.append(result.profile)
+            quality.extend(result.issues)
+            signals.extend(result.signals)
         return IngestionReport(
             case_id=case_id,
             run_no=run_no,
@@ -297,14 +300,18 @@ class IngestionService:
         data: dict[str, bytes | None],
     ) -> list[Document]:
         """Of two statements for the same account and period the first one read stays. A statement with a row that does
-        not add up goes last, so a fresh one takes its place, whichever was uploaded first. Otherwise the one that was
-        uploaded last is read: never the one with the lower id, which holds the random case number."""
+        not add up goes last, so a fresh one takes its place, whichever was uploaded first. Of two that are both
+        fine the first upload stays; of two that are both changed the last one is read. The document id never decides:
+        it holds the random case number."""
         banks = [d for d in documents if d.doc_type is DocType.BANK_STATEMENT]
         if len(banks) < 2:
             return documents
         changed = {d.doc_id for d in banks if self._breaks_on_a_row(data[d.doc_id])}
-        newest = {d.doc_id: -n for n, d in enumerate(uploaded)}
-        return sorted(documents, key=lambda d: (d.doc_id in changed, newest[d.doc_id]))
+        place = {d.doc_id: n for n, d in enumerate(uploaded)}
+        return sorted(
+            documents,
+            key=lambda d: (1, -place[d.doc_id]) if d.doc_id in changed else (0, place[d.doc_id]),
+        )
 
     def _breaks_on_a_row(self, content: bytes | None) -> bool:
         if content is None:

@@ -829,9 +829,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - The strict view alone said "breaks at 4%" for a healthy business. That frightens an officer for no reason.
     - Money that Fraud named stays out of the sales. If the bank shows less sales in a year than the free cash on paper, there is no strict number, and the screen says why.
 
-110. **26 December 2026: a new bank statement always takes the place of the old one.** Owner: Nikhil.
-    - Decision 100 (c) said which of two statements for the same account and period is read when one has a changed row. When both or neither had one, the lower document id won. The id holds the random case number, so it was a coin toss: a new statement could lose to the old one. Found by a check on GitHub that failed once and passed before.
-    - Now the statement that was uploaded last is read. One with a row that does not add up still goes last, so a changed copy can't push out a good one. The other file is refused and named, as before.
+110. **26 December 2026: the document number never decides which of two bank statements is read.** Owner: Nikhil.
+    - Decision 100 (c) said which of two statements for the same account and period is read when one has a changed row. When both or neither had one, the lower document id won. The id holds the random case number, so it was a coin toss: a new statement could lose to the old one by chance. Found by a check on GitHub that failed once and passed before.
+    - Now the order of the uploads decides. If both have a row that does not add up, the one uploaded last is read. If both are fine, the one uploaded first stays and the second is refused (decision 61). One with such a row still goes last, so a changed copy can't push out a good one. The other file is refused and named, as before.
 
 111. **26 December 2026: Sarathi knows its own app, and keeps more names at home.** Owner: Nikhil.
     - **Answers of our own, without the internet:** how to send a letter, print the memo or reject politely, where the data goes, what happens without the internet, whom to call first (the first line of the Desk), who made the app. "How many loans did we approve" gives the number and the sum of the register; "total amount asked by all" gives the sum of the Desk.

@@ -386,17 +386,20 @@ def test_svc_30_a_fresh_statement_takes_the_place_of_one_with_a_changed_row(
 
 
 @pytest.mark.parametrize("ids", [("DOC-A-001", "DOC-A-002"), ("DOC-A-002", "DOC-A-001")])
-@pytest.mark.parametrize("rows", [(7, 9), (None, None)], ids=["both-changed", "both-fine"])
-def test_svc_31_of_two_equal_statements_the_one_sent_last_is_read(
-    ids: tuple[str, str], rows: tuple[int | None, int | None]
-) -> None:
+def test_svc_31_of_two_changed_statements_the_one_sent_last_is_read(ids: tuple[str, str]) -> None:
     """A document id holds the random case number. It must not decide whether a new statement counts."""
-    if rows[0] is None:
-        old, new = statement_pdf(), statement_pdf() + b"\n% printed again\n"
-    else:
-        old, new = (statement_pdf(variant=Variant.TAMPERED, row=r) for r in rows)
+    old, new = (statement_pdf(variant=Variant.TAMPERED, row=r) for r in (7, 9))
     assert old != new
-    rig = Rig([bank(ids[0], old), bank(ids[1], new)])
-    report = rig.run()
+    report = Rig([bank(ids[0], old), bank(ids[1], new)]).run()
     assert {p.doc_id: p.parse_status for p in report.documents}[ids[1]] != "FAILED"
     assert {p.doc_id: p.error_code for p in report.documents}[ids[0]] == "E-ING-012"
+
+
+@pytest.mark.parametrize("ids", [("DOC-A-001", "DOC-A-002"), ("DOC-A-002", "DOC-A-001")])
+def test_svc_32_of_two_sound_statements_the_one_sent_first_stays(ids: tuple[str, str]) -> None:
+    """Decision 61: the second statement for the same period is refused. "Second" is the upload, never the id."""
+    report = Rig(
+        [bank(ids[0], statement_pdf()), bank(ids[1], statement_pdf() + b"\n% printed again\n")]
+    ).run()
+    assert {p.doc_id: p.parse_status for p in report.documents}[ids[0]] != "FAILED"
+    assert {p.doc_id: p.error_code for p in report.documents}[ids[1]] == "E-ING-012"
