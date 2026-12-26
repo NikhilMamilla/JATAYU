@@ -38,6 +38,7 @@ from saakshya.api.deps import (
     Clock,
     UserRecord,
 )
+from saakshya.api.desk_view import call_first
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.engine_view import engine_view
 from saakshya.api.errors import ApiError
@@ -318,6 +319,7 @@ class LifecycleServices:
     def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
         rows = [self._desk_row(c) for c in items]
+        register = self.list_sanctions()
         done = ask_desk(
             question,
             rows,
@@ -327,6 +329,8 @@ class LifecycleServices:
             writer=self._writer,
             now=self._clock.now(),
             page=page,
+            approved=(len(register.items), register.total_paise),
+            first=lambda: call_first(self, self._clock.now()),
         )
         return HelperView(
             how=done.how,  # type: ignore[arg-type]

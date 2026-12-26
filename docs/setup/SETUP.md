@@ -138,7 +138,7 @@ nano ~/.saakshya/secrets.env
 Never put this file into the repository or a chat. If other users of the computer can read it, the app says so and does not use it (`chmod 600` repairs it).
 
 ### 7d. Give Sarathi wider answers (optional)
-Without this step Sarathi answers from the app's own help, the cases and the rules. With it, a **general** question ("how do I calm an angry customer?") goes to an online model. A question about a customer never goes out.
+Without this step Sarathi answers from the app's own help, the cases and the rules. With it, a **general** question ("how do I calm an angry customer?") goes to an online model. A question in which the app recognises a customer never goes out: a name from the cases, a common Indian name, an amount, a long number, or an unknown word after "my customer". A rare name can still be missed, so don't write a person's name in a general question.
 1. Make a free account at one of the two providers below and create a key there. Both can be used: the second one is the spare.
 2. Put the lines into the same file as in 7c (`~/.saakshya/secrets.env`, `chmod 600`):
 

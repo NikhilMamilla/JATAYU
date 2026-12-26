@@ -624,6 +624,30 @@ def over_all(text: str, rows: Sequence[CaseRow], now: datetime | None) -> DeskAn
     return None
 
 
+_CALL_FIRST = re.compile(r"\b(?:whom?|which (?:customer|client|business|company|case|one))\b.*\b(?:call|phone|ring|contact|talk to|speak (?:to|with))\b.*\b(?:first|today|now|next)\b", re.I)  # fmt: skip
+_ALL_APPROVED = re.compile(r"^(?!.*\bask)(?=.*\b(?:how (?:many|much)|number|count|total|sum|altogether|in all)\b)(?=.*\b(?:loans?|cases?|applications?|money|amount|we)\b).*\b(?:approved?|sanctioned)\b", re.I)  # fmt: skip
+_NOT_ALL = re.compile(r"\b(?:can|could|may|allowed|limit|agents?|officers?|admin|who|by (?!all|every)|today|yesterday|days?|weeks?|months?|years?|since|grade|average|above|below|over|under|more|less|than|largest|smallest|reject\w*|declin\w*|waiting|why|not|percent)(?:\b|(?<= ))", re.I)  # fmt: skip
+_ALL_ASKED = re.compile(r"^(?!.*\b(?:approved|blocked|pending|refused|sanctioned)\b)(?=.*\b(?:total|sum|how much|altogether|in all|together)\b)(?=.*\b(?:all|every\w*|together|altogether)\b).*\b(?:ask(?:s|ed|ing)?|request\w*|want(?:s|ed)?|appl(?:y|ied))\b", re.I)  # fmt: skip
+
+
+def _sums(
+    text: str, rows: Sequence[CaseRow], approved: tuple[int, int] | None
+) -> tuple[DeskLine, ...] | None:
+    """How many loans were approved and for how much, as on Sanctions; what all ask for, as on the Desk."""
+    if _NOT_ALL.search(text):
+        return None
+    if _ALL_APPROVED.search(text) and approved is not None:
+        done = [r for r in rows if r.status == "APPROVED"]
+        head = f"{_count(approved[0], 'loan')} approved, {money(approved[1])} in all."
+        if not approved[0]:
+            return (DeskLine("No loan is approved yet.", "/sanctions"),)
+        return (DeskLine(head, "/sanctions"), *(DeskLine(_about(r), _link(r)) for r in done[:SHOWN]))  # fmt: skip
+    if _ALL_ASKED.search(text):
+        asked = sum(r.amount_paise or 0 for r in rows)
+        return (DeskLine(f"All cases together ask for {money(asked)}.", "/desk"),)
+    return None
+
+
 _THIS = re.compile(r"\b(?:this|it|its|they|their)\b", re.I)
 
 
@@ -734,6 +758,8 @@ def _answer(
     writer: Writer | None = None,
     now: datetime | None = None,
     page: str = "",
+    approved: tuple[int, int] | None = None,
+    first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on. `ask_case` answers from one case."""
     text = " ".join(question.split())[:MAX_QUESTION]
@@ -751,6 +777,11 @@ def _answer(
     if (own := _own_help(text, rows, engine, page, here)) is not None:
         return own
     text = fixed
+    if _CALL_FIRST.search(text):
+        line = first() or DeskLine("Nobody waits for you. Every finished case has a decision.", "/desk")  # fmt: skip
+        return DeskAnswer((line,), "CASES", sure=True)
+    if named_case(text, rows) is None and (sums := _sums(text, rows, approved)) is not None:
+        return DeskAnswer(sums, "CASES", sure=True)
     if (moved := subjects.effect_on_grade(text, engine)) is not None:
         return DeskAnswer((DeskLine(moved, "/engine"),), "POLICY")
     if subjects.asks_how_long(text):
@@ -836,6 +867,8 @@ def _own_help(
             for w, x in zip(meant, limits, strict=True)
         ]
         return DeskAnswer(tuple(lines), "POLICY" if any(limits) else "HELP", sure=True)
+    if (ours := guide.about_this_app(text)) is not None:
+        return DeskAnswer((DeskLine(ours[0], ours[1] or None),), "HELP", sure=True)
     if (button := guide.button_meant(text)) is not None:
         return DeskAnswer((DeskLine(button.text, button.link or None),), "HELP", sure=True)
     if (shown := guide.page_meant(text, page)) is not None:
@@ -866,10 +899,13 @@ def ask_desk(
     writer: Writer | None = None,
     now: datetime | None = None,
     page: str = "",
+    approved: tuple[int, int] | None = None,
+    first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on, `page`: the name of any page. `ask_case` answers from one case.
+    `approved`: how many loans the register holds and their sum. `first`: the first line of the Desk.
     An answer about something else than the question is not given."""
-    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page)
+    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page, approved=approved, first=first)  # fmt: skip
     if done.sure or done.how in ("REFUSED", "NOT_FOUND") or done.lines[0].text in subjects.FIXED:
         return done
     text = normalised(" ".join(question.split())[:MAX_QUESTION], {w for r in rows for w in re.findall(r"[a-z0-9]+", r.name.lower())})  # fmt: skip

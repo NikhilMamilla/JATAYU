@@ -157,11 +157,18 @@ def test_thirty_tricky_questions_about_a_customer_never_leave(office: Desk, mode
         "how do bakeries keep their bread fresh for 2 days",
         "how can I explain a delay of 3 weeks without sounding rude",
         "why do banks ask for so many papers in india",
+        "how do I tell a customer no politely",
+        "why do banks ask for collateral",
     ],
 )
 def test_a_general_question_does_go_out(office: Desk, model: ModelServer, question: str) -> None:
     assert ask(office, question)["how"] == "ONLINE", question
     assert len(model.got) == 1
+
+
+@pytest.mark.parametrize("question", ["ravi kumar has 3 loans", "my customer suresh is upset"])
+def test_a_person_who_is_in_no_case_never_leaves(office: Desk, model: ModelServer, question: str) -> None:  # fmt: skip
+    assert ask(office, question)["how"] != "ONLINE" and model.got == []
 
 
 def test_a_question_that_turns_the_rules_around_gets_nothing(office: Desk, model: ModelServer) -> None:  # fmt: skip

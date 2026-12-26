@@ -48,7 +48,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 All eight agents, all checks, the rules, Hetu and the pages work without internet. Two things need it, and both are off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
 
 - **sending an e-mail** to the customer, only to addresses on a list;
-- **Sarathi's wider answers**, when a general question has no answer in the app. A question about a customer is not sent: the server checks it first. The admin can switch this off for everybody.
+- **Sarathi's wider answers**, when a general question has no answer in the app. A question in which the server recognises a customer is not sent. A rare name can still be missed. The admin can switch this off for everybody.
 
 ## Start the demo
 
@@ -86,7 +86,7 @@ Always in the container, never with the Python of your own computer.
 - The points, limits and interest rates are our own choices. A real lender has to set them.
 - The income tax return and GSTR-1 can be stored, but they are not read yet.
 - The e-mail and the online model were only tried with stand-ins on our own computer, never with a real mail account or a real key.
-- Sarathi does not see a first name as a name when that person is in no case and it is written small, without Mr or Mrs. Such a question can go to the online model.
+- Sarathi keeps a question on this computer when it holds a common Indian name, or an unknown word after "my customer". A rare name that stands alone, or an unusual spelling, can still be missed. Such a question can then go to the online model.
 - It runs on one computer with one database file.
 
 ## Where things are

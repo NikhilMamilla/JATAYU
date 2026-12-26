@@ -16,6 +16,8 @@ from tests.api.test_lifecycle_services import (
 )
 from tests.api.test_real_worker import _complete_with_the_real_worker
 
+from saakshya.assistant.cards import money
+
 pytestmark = pytest.mark.unit
 
 
@@ -93,3 +95,21 @@ def test_without_the_yearly_cash_there_is_nothing_to_test(h: StoreHarness) -> No
 def test_the_fall_stays_between_zero_and_half(h: StoreHarness, fall: int) -> None:  # noqa: F811
     path = f"/api/v1/insight/cases/ANY/plan?amount_paise=100000000&months=36&sales_fall_pct={fall}"
     assert _get(h, path).status_code == 422
+
+
+def test_sarathi_reads_the_desk_and_the_register(h: StoreHarness) -> None:  # noqa: F811
+    _complete_with_the_real_worker(h, build_scenario_a, "A")
+    desk = _get(h, "/api/v1/engine/desk").json()
+
+    def ask(question: str) -> dict[str, Any]:
+        resp = h.client.post("/api/v1/insight/questions", json={"question": question}, headers=h.headers("officer1"))  # fmt: skip
+        assert resp.status_code == 200, resp.text
+        line: dict[str, Any] = resp.json()["lines"][0]
+        return line
+
+    first = desk["waiting"][0]
+    told = ask("who should I call first today")
+    assert told["link"] == f"/cases/{first['case_id']}"
+    assert told["text"].startswith(f"Call {first['name']} first.") and first["waited"] in told["text"]  # fmt: skip
+    assert money(desk["asked_paise"]) in ask("total amount asked by all")["text"]
+    assert ask("how many loans did we approve")["text"] == "No loan is approved yet."
