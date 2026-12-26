@@ -137,6 +137,27 @@ nano ~/.saakshya/secrets.env
 
 Never put this file into the repository or a chat. If other users of the computer can read it, the app says so and does not use it (`chmod 600` repairs it).
 
+### 7d. Give Sarathi wider answers (optional)
+Without this step Sarathi answers from the app's own help, the cases and the rules. With it, a **general** question ("how do I calm an angry customer?") goes to an online model. A question about a customer never goes out.
+1. Make a free account at one of the two providers below and create a key there. Both can be used: the second one is the spare.
+2. Put the lines into the same file as in 7c (`~/.saakshya/secrets.env`, `chmod 600`):
+
+| | First, for example Groq | Spare (`_2`), for example NVIDIA |
+|---|---|---|
+| `SAAKSHYA_GUIDE_URL` | `https://api.groq.com/openai/v1` | `https://integrate.api.nvidia.com/v1` |
+| `SAAKSHYA_GUIDE_MODEL` | `openai/gpt-oss-20b` | `meta/llama-3.1-8b-instruct` |
+| `SAAKSHYA_GUIDE_KEY` | from console.groq.com/keys | from build.nvidia.com |
+
+3. Start the demo again. Open Sarathi, press the small **?**: it says whether the wider answers are on. The admin can switch them off there.
+
+What we read in the providers' own documents on **26 December 2026** (check them again, they change):
+- Groq, model `openai/gpt-oss-20b`: 10 questions a minute, 100 a day, 8,000 tokens a minute, 200,000 a day. The page of your account shows the exact limits. `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` were switched off on 16 August 2026, although older guides still name them.
+- Groq writes that it does not keep the questions by default. It may keep some for up to 30 days to look into errors or misuse, and there is a setting to keep nothing. We found no sentence about training.
+- NVIDIA: the address and the form of the model names are from its documents. **We did not find** its free limits or what it does with the questions. Read its terms before you use it.
+- The app asks at most 10 questions a minute and 80 a day, so that it stays below these limits. The counter starts again when the API starts again.
+
+**Not tried with a real key yet.** The tests use a stand-in model on this computer.
+
 ## 8. Commands without `make`
 Every make target forwards to Docker; the long form is:
 ```bash

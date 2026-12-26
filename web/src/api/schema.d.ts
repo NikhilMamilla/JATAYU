@@ -537,6 +537,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Guide
+         * @description Can the guide ask an online model, and does the admin allow it?
+         */
+        get: operations["get_guide_api_v1_insight_guide_get"];
+        /**
+         * Set Guide
+         * @description Switch the online answers on or off for everybody.
+         */
+        put: operations["set_guide_api_v1_insight_guide_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/questions": {
         parameters: {
             query?: never;
@@ -548,7 +572,7 @@ export interface paths {
         put?: never;
         /**
          * Ask Helper
-         * @description One question about the cases, the lending rules or this app.
+         * @description One question about the cases, the lending rules or this app. A general one may go to an online model.
          */
         post: operations["ask_helper_api_v1_insight_questions_post"];
         delete?: never;
@@ -1531,6 +1555,24 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** GuideSwitchBody */
+        GuideSwitchBody: {
+            /** On */
+            on: boolean;
+        };
+        /** GuideSwitchView */
+        GuideSwitchView: {
+            /**
+             * On
+             * @description The admin allows it
+             */
+            on: boolean;
+            /**
+             * Set Up
+             * @description An online model is in the settings file
+             */
+            set_up: boolean;
+        };
         /**
          * HealthResponse
          * @description Liveness: the process is up. Reveals nothing else.
@@ -1546,6 +1588,11 @@ export interface components {
         HelperBody: {
             /** Case Id */
             case_id?: string | null;
+            /**
+             * Page
+             * @description The page it was asked on
+             */
+            page?: ("desk" | "cases" | "new" | "case" | "steps" | "upload" | "sanctions" | "audit" | "try" | "engine" | "compare" | "log") | null;
             /** Question */
             question: string;
         };
@@ -1567,11 +1614,19 @@ export interface components {
             dropped: number;
             /**
              * How
+             * @description ONLINE: a general answer from an online model. STAYS: about a customer, so it was not sent
              * @enum {string}
              */
-            how: "CASES" | "POLICY" | "HELP" | "CASE" | "MODEL" | "NOT_FOUND" | "REFUSED";
+            how: "CASES" | "POLICY" | "HELP" | "CASE" | "MODEL" | "NOT_FOUND" | "REFUSED" | "ONLINE" | "STAYS";
             /** Lines */
             lines: components["schemas"]["HelperLineView"][];
+            /**
+             * Wider
+             * @description Why there is no online answer. Only with NOT_FOUND
+             * @default
+             * @enum {string}
+             */
+            wider: "" | "NOT_SET_UP" | "OFF" | "LIMIT" | "NO_ANSWER";
         };
         /** IdentifiedView */
         IdentifiedView: {
@@ -4693,6 +4748,158 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WayView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_guide_api_v1_insight_guide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSwitchView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_guide_api_v1_insight_guide_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuideSwitchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSwitchView"];
                 };
             };
             /** @description Unauthorized */

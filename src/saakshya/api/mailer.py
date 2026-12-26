@@ -10,7 +10,6 @@ import os
 import re
 import smtplib
 import ssl
-import stat
 import time
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -20,8 +19,8 @@ from email.utils import formatdate, make_msgid
 from typing import Final, Literal
 
 from saakshya.api.schemas import EMAIL
+from saakshya.api.secrets_file import Problem, read_secrets
 
-Problem = Literal["NOT_SET_UP", "FILE_OPEN"]
 Outcome = Literal["SENT", "NOT_SENT", "UNSURE", "ACCOUNT", "SERVER", "NOT_ALLOWED", "NOT_SET_UP", "FILE_OPEN"]  # fmt: skip
 _PREFIX: Final = "SAAKSHYA_MAIL_"
 _LINE_BREAK: Final = re.compile(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029\0]")
@@ -47,18 +46,9 @@ class Mailer:
         return cls((os.environ if environ is None else environ).get("SAAKSHYA_SECRETS_FILE"))
 
     def _read(self) -> _Settings | Problem:
-        """Read again for each use, so a corrected file works at once."""
-        if not self._path:
-            return "NOT_SET_UP"
-        try:
-            with open(self._path, encoding="utf-8") as file:
-                if stat.S_IMODE(os.fstat(file.fileno()).st_mode) & 0o077:
-                    return "FILE_OPEN"
-                lines = file.read().splitlines()
-        except (OSError, UnicodeDecodeError):
-            return "NOT_SET_UP"
-        pairs = (line.partition("=") for line in lines if not line.lstrip().startswith("#"))
-        found = {k.strip(): v.strip().strip("\"'") for k, _, v in pairs}
+        found = read_secrets(self._path)
+        if isinstance(found, str):
+            return found
         host, port, user, password, sender = (
             found.get(_PREFIX + name, "") for name in ("HOST", "PORT", "USER", "PASSWORD", "FROM")
         )

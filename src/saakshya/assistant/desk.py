@@ -17,7 +17,7 @@ from typing import Any, Final
 
 from saakshya.agents.cam_writer.words import RULES, rule_values
 from saakshya.agents.cash_flow.agent import CashFlowConfig
-from saakshya.assistant import subjects
+from saakshya.assistant import guide, subjects
 from saakshya.assistant.answer import (
     FUTURE,
     MAX_QUESTION,
@@ -87,6 +87,8 @@ class DeskAnswer:
     """CASES (stored results), POLICY, HELP, CASE (one case), MODEL, NOT_FOUND or REFUSED."""
     case_id: str | None = None
     dropped: int = 0
+    sure: bool = False
+    """Our own help, matched as a whole: it need not repeat the words of the question."""
 
 
 HELP: Final[tuple[tuple[str, str, str], ...]] = (
@@ -300,7 +302,6 @@ _CASES = re.compile(
     r"\b(cases?|loans?|business(?:es)?|compan(?:y|ies|ys)|firms?|files?|any ?(?:one|body)|some ?(?:one|body)|no ?(?:one|body)|applications?|customers?|borrowers?|which|who(?:m|se)?|desk|where|check first|look first|today|waiting|pending|my work|next|how many)\b",
     re.I,
 )
-GREETING: Final = re.compile(r"^\s*(hi|hello|hey|namaste|good (?:morning|afternoon|evening)|what can you do|help)\b[\s!.?]*$", re.I)  # fmt: skip
 TELL: Final = re.compile(
     r"\b(tell (?:me )?about|about tell|what about|status of|summary of|how is)\b", re.I
 )
@@ -732,6 +733,7 @@ def _answer(
     here: str | None = None,
     writer: Writer | None = None,
     now: datetime | None = None,
+    page: str = "",
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on. `ask_case` answers from one case."""
     text = " ".join(question.split())[:MAX_QUESTION]
@@ -741,18 +743,18 @@ def _answer(
         return DeskAnswer(
             (
                 DeskLine(
-                    "I can only answer questions. I can't approve, change or delete anything; a person does that on the case page. I never show passwords."
+                    "I guide, and you decide. I can't approve, reject, send, change or delete anything; a person does that on the case page. I never show passwords or keys."
                 ),
             ),
             "REFUSED",
         )
+    if (own := _own_help(text, rows, engine, page, here)) is not None:
+        return own
     text = fixed
     if (moved := subjects.effect_on_grade(text, engine)) is not None:
         return DeskAnswer((DeskLine(moved, "/engine"),), "POLICY")
     if subjects.asks_how_long(text):
         return DeskAnswer((DeskLine(subjects.how_long([r.run_ms for r in rows]), "/cases"),), "HELP")  # fmt: skip
-    if GREETING.search(text):
-        return DeskAnswer((DeskLine("Hello. Ask me about your cases, a lending rule, or how to use this app. For example: which case is the riskiest?"),), "HELP")  # fmt: skip
     if FUTURE.search(text):
         return DeskAnswer((DeskLine(f"I don't predict the future. I can only show what the documents say today. {OFFER_DESK}"),), "NOT_FOUND")  # fmt: skip
     if (both := compared(text, rows)) is not None:
@@ -818,6 +820,33 @@ def _answer(
     return look_up(text, engine, writer)
 
 
+def _own_help(
+    text: str, rows: Sequence[CaseRow], engine: Mapping[str, Any], page: str, here: str | None
+) -> DeskAnswer | None:
+    """A hello, a word, a page, a button or a polite text: our own help, only when nothing else is asked."""
+    if (kind := guide.friendly(text)) is not None:
+        return DeskAnswer((DeskLine(kind),), "HELP", sure=True)
+    if named_case(text, rows) is not None:
+        return None
+    if meant := guide.words_meant(text, in_a_case=here is not None):
+        cards = [c.text for c in policy_cards(engine)]
+        limits = [next((x for x in cards if w.rule and f"({w.rule}," in x), "") for w in meant]
+        lines = [
+            DeskLine(f"{w.text} {x}".strip(), "/engine" if x else None)
+            for w, x in zip(meant, limits, strict=True)
+        ]
+        return DeskAnswer(tuple(lines), "POLICY" if any(limits) else "HELP", sure=True)
+    if (button := guide.button_meant(text)) is not None:
+        return DeskAnswer((DeskLine(button.text, button.link or None),), "HELP", sure=True)
+    if (shown := guide.page_meant(text, page)) is not None:
+        return DeskAnswer((DeskLine(shown.text, shown.link or None),), "HELP", sure=True)
+    if (often := guide.asked_often(text, in_a_case=here is not None)) is not None:
+        return DeskAnswer((DeskLine(*often),), "HELP", sure=True)
+    if (polite := guide.polite_text(text)) is not None:
+        return DeskAnswer((DeskLine(polite),), "HELP", sure=True)
+    return None
+
+
 def _general(text: str, row: CaseRow) -> bool:
     """Only the name, or the name and a word like "status" or "safe": then the state of the case is the answer."""
     rest = set(words(_without_name(text, row)))
@@ -836,11 +865,12 @@ def ask_desk(
     here: str | None = None,
     writer: Writer | None = None,
     now: datetime | None = None,
+    page: str = "",
 ) -> DeskAnswer:
-    """`here`: the case page the question was asked on. `ask_case` answers from one case. An answer about something
-    else than the question is not given."""
-    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now)
-    if done.how in ("REFUSED", "NOT_FOUND") or done.lines[0].text in subjects.FIXED:
+    """`here`: the case page the question was asked on, `page`: the name of any page. `ask_case` answers from one case.
+    An answer about something else than the question is not given."""
+    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page)
+    if done.sure or done.how in ("REFUSED", "NOT_FOUND") or done.lines[0].text in subjects.FIXED:
         return done
     text = normalised(" ".join(question.split())[:MAX_QUESTION], {w for r in rows for w in re.findall(r"[a-z0-9]+", r.name.lower())})  # fmt: skip
     if subjects.strays(text, " ".join(x.text for x in done.lines)):

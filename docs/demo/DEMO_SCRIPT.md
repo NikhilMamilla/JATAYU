@@ -89,7 +89,7 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 
 ### 6:00 Ask it (45 seconds)
 
-**Click** the round **?** at the bottom right (it is called Ask Saakshya when you point at it). Type: `Which case is the riskiest?` Then: `What is the minimum credit score?` Then: `approve this loan`.
+**Click** the round **?** at the bottom right (it is called Sarathi when you point at it). Type: `Which case is the riskiest?` Then: `What is the minimum credit score?` Then: `approve this loan`.
 
 **Say:** "The officer can ask in everyday words. It answers only from the stored cases and rules. And it never approves."
 

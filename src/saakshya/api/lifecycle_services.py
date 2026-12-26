@@ -113,6 +113,7 @@ from saakshya.store.repos import (
     audit_log,
     bank_statements,
     cam_versions,
+    guide_switch,
     parsed_docs,
     proposals,
     users,
@@ -313,7 +314,7 @@ class LifecycleServices:
         record = lifecycle.get_status(conn, case_id)
         return None if record is None else activity_view(conn, record)
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
         rows = [self._desk_row(c) for c in items]
         done = ask_desk(
@@ -324,6 +325,7 @@ class LifecycleServices:
             here=case_id,
             writer=self._writer,
             now=self._clock.now(),
+            page=page,
         )
         return HelperView(
             how=done.how,  # type: ignore[arg-type]
@@ -331,6 +333,17 @@ class LifecycleServices:
             case_id=done.case_id,
             dropped=done.dropped,
         )
+
+    def private_names(self) -> list[str]:
+        return guide_switch.private_names(self._conn())
+
+    def guide_is_on(self) -> bool:
+        return guide_switch.is_on(self._conn())
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None:
+        conn = self._conn()
+        with db.transaction(conn):
+            guide_switch.put(conn, on, by=actor.user_id, at=self._clock.now().isoformat())
 
     def _desk_row(self, case: CaseSummary) -> CaseRow:
         """One case for the helper: only what the case page shows to the same roles."""

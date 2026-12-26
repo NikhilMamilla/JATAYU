@@ -10,7 +10,9 @@
 .helper-open:where(:not(:disabled)):hover { background: var(--muted); }
 .helper { position: fixed; right: 20px; bottom: 20px; z-index: 25; display: flex; flex-direction: column; width: min(560px, calc(100vw - 24px)); height: 75vh; border: 1px solid var(--text); background: var(--card); }
 .helper-head { display: flex; align-items: center; gap: var(--space-3); padding: 12px 14px 12px 20px; border-bottom: 1px solid var(--rule); }
-.helper-head h2 { margin: 0 auto 0 0; font: 800 20px/26px var(--font-display); white-space: nowrap; }
+.helper-head > div { margin-right: auto; }
+.helper-head small { display: block; color: var(--muted); font: 400 13px/16px var(--font-sans); }
+.helper-head h2 { margin: 0; font: 800 20px/26px var(--font-display); white-space: nowrap; }
 .helper-head label { display: flex; align-items: center; gap: 6px; margin: 0; font: 400 13px/18px var(--font-sans); }
 .helper-head input { width: 16px; min-height: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .helper-head button { min-height: 32px; padding: 4px 8px; }
@@ -24,6 +26,10 @@
 .helper-model { border-color: var(--model); }
 .helper-refused, .helper-not_found { border-style: dashed; }
 .helper-talk .helper-by { margin: 0; color: var(--muted); font: 400 12px/17px var(--font-sans); }
+.helper-about { margin: 0 0 14px; padding: 12px 13px 6px; border: 1px solid var(--rule); background: var(--page); }
+.helper-about label { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font: 500 14px/20px var(--font-sans); }
+.helper-about input { width: 16px; min-height: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.helper-online { border-color: var(--model); }
 .helper-voice { padding: 12px 13px; border: 1px solid var(--accent); }
 .helper-hear { display: flex; align-items: center; gap: 10px; }
 .helper-hear span { width: 12px; height: 12px; border-radius: 50%; background: var(--stop); }
