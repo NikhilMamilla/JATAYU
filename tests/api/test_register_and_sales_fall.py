@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import pytest
@@ -62,6 +63,9 @@ def test_the_breaking_point_of_a_healthy_business(h: StoreHarness) -> None:  # n
     assert _plan(h, case_id, amount, until)["sales"]["holds"] is True
     assert _plan(h, case_id, amount, until + 1)["sales"]["holds"] is False
     assert _plan(h, case_id, amount // 2, 0)["sales"]["holds_until_pct"] > until
+    assert (
+        today["sales"]["strict_until_pct"] is None
+    )  # this made-up bank shows less sales than free cash
 
 
 def test_money_in_a_circle_is_not_sales(h: StoreHarness) -> None:  # noqa: F811
@@ -70,6 +74,11 @@ def test_money_in_a_circle_is_not_sales(h: StoreHarness) -> None:  # noqa: F811
     stored = {m["code"]: m["value_text"] for m in packet["metrics"]}
     sales = _plan(h, case_id, 20_00_000_00, 10)["sales"]
     assert sales["month_paise"] < int(stored["AVG_MONTHLY_TURNOVER"])
+    assert sales["holds_until_pct"] == 5
+    # the Challenger asks for 10% less free cash: the slider at 10% gives the very same cover
+    said = [json.loads(r[0]) for r in h.conn.execute("SELECT payload_json FROM messages WHERE case_id = ?", (case_id,))]  # fmt: skip
+    (told,) = (m["text"] for m in said if m["code"] == "STRESS_COVER_ANSWER")
+    assert f"after this loan is {sales['cover_text']}." in told
 
 
 def test_without_the_yearly_cash_there_is_nothing_to_test(h: StoreHarness) -> None:  # noqa: F811

@@ -822,3 +822,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **"Gone" is said only when the check could be made again.** A paper that is missing now, a statement about other days or another account, or a part of the analysis that did not finish: then it says "Not checked". That is no improvement.
     - **Found on the way, older than this part:** a bank statement was stored once for each case, not for each run (`bank_statements`, key without the run). When a case was sent back for any other paper and the statement stayed the same, the second run found no statement and asked for papers. No case could be finished that way. Repaired in the store (migration 0011).
     No change under `contracts/` or `config/`, and no new package.
+
+109. **26 December 2026: two views of falling sales, in place of the strict one in decision 103.** Owner: Nikhil.
+    - **The main view: the costs fall with the sales.** Free cash then falls by the same percent as the sales. The slider, the cover and the bar use this view, and the Challenger asks the same question: at 10% both give the same cover.
+    - **The strict view stands below it, always:** no cost falls at all, so every lost rupee of sales is missing. The truth lies between the two, and the screen says so.
+    - The strict view alone said "breaks at 4%" for a healthy business. That frightens an officer for no reason.
+    - Money that Fraud named stays out of the sales. If the bank shows less sales in a year than the free cash on paper, there is no strict number, and the screen says why.

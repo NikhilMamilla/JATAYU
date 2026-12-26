@@ -37,7 +37,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 
 - **The first page** lists the cases that need a person: stuck, ready, needs answers, blocked. The one that waits longest is first.
 - **"What would make this a yes?"** (Tools tab) says what stands in the way, what would settle it and who has to act. It is only for the person who decides, never for the customer.
-- **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds. It is a calculation, not a forecast.
+- **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds: once if the costs fall with the sales, once if no cost falls. The truth lies between the two. It is a calculation, not a forecast.
 - **"What changed since run 1"** comes first when a case ran again: is the problem gone, still there, or could it not be checked?
 - **Sanctions** lists the approved loans and checks each memo against its fingerprint. The memo can be printed.
 - **Tell the customer** drafts an e-mail in English, Telugu or Hindi. The officer reads it, may change it, and sends it. It says nothing about fraud, grades or rules. A native speaker has not read the Telugu and the Hindi yet.

@@ -303,7 +303,8 @@ def _largest(cover: Callable[[int], Cover | None], cap_paise: int) -> int:
 
 @dataclass(frozen=True, slots=True)
 class SalesFall:
-    """The careful view of falling sales: the costs stay, so every lost rupee is missing."""
+    """Falling sales. The main view: the costs fall with the sales, so the free cash falls by the same percent. The
+    strict view: no cost falls at all, so every lost rupee of sales is missing. The truth lies between the two."""
 
     month_paise: int
     months: int
@@ -311,6 +312,9 @@ class SalesFall:
     cover_text: str
     holds: bool
     holds_until_pct: int | None  # the last whole percent that still holds; None: not even today
+    strict_until_pct: (
+        int | None
+    )  # the same, when no cost falls; None: the bank shows less sales than free cash
 
 
 MAX_FALL_PCT = 50
@@ -351,25 +355,30 @@ def _monthly_sales(metrics: Sequence[Mapping[str, Any]]) -> tuple[int, int] | No
 def _sales_fall(
     cover: Callable[[int], Cover | None], free: int, sales: tuple[int, int], fall_pct: int
 ) -> SalesFall | None:
-    """`cover`: the cover for another yearly free cash. Whole paise, a lost paisa is rounded up."""
+    """`cover`: the cover for another yearly free cash. The free cash that is left is rounded down to whole paise, as
+    in the stress question of the Challenger."""
 
-    def lost(pct: int) -> int:
-        return -(-sales[0] * 12 * pct // 100)
+    def with_costs(pct: int) -> int:
+        return free * (100 - pct) // 100
 
-    def at(pct: int) -> Cover | None:
-        return cover(free - lost(pct))
+    def until(left: Callable[[int], int]) -> int | None:
+        last = None
+        for pct in range(MAX_FALL_PCT + 1):
+            r = cover(left(pct))
+            if r is None or not r[2]:
+                break
+            last = pct
+        return last
 
-    now = at(fall_pct)
+    now = cover(with_costs(fall_pct))
     if now is None:
         return None
-    until = None
-    for pct in range(MAX_FALL_PCT + 1):
-        r = at(pct)
-        if r is None or not r[2]:
-            break
-        until = pct
     shown = Decimal(now[1]).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
-    return SalesFall(*sales, lost(fall_pct), str(shown), now[2], until)
+    year = sales[0] * 12
+    strict = until(lambda pct: free - -(-year * pct // 100)) if year >= free else None
+    return SalesFall(
+        *sales, free - with_costs(fall_pct), str(shown), now[2], until(with_costs), strict
+    )
 
 
 def plan(

@@ -71,9 +71,16 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
 
 function holdsUntil(until: number | null | undefined): string {
   if (until === null || until === undefined) return "It does not hold today, so there is nothing to test.";
-  if (until >= 50) return "It holds even if half of the sales are gone.";
+  if (until >= 50) return "If the costs fall with the sales, the loan holds even if half of the sales are gone.";
   if (until === 0) return "This loan breaks as soon as sales fall by 1%.";
-  return `This loan holds until sales fall by about ${until}%.`;
+  return `If the costs fall with the sales, the loan holds until sales fall by about ${until}%.`;
+}
+
+/** The strict view: every lost rupee is missing. Always shown below the main one. */
+function strictUntil(until: number | null | undefined): string {
+  if (until === null || until === undefined) return "How it is if no cost falls can't be said: the bank shows less sales in a year than the free cash on paper.";
+  if (until >= 50) return "If no cost falls at all, it holds even then.";
+  return `If no cost falls at all, ${until === 0 ? "it breaks as soon as sales fall by 1%" : `only until about ${until}%`}. The truth lies between the two.`;
 }
 
 function SalesFall({ sales }: { sales: NonNullable<PlanView["sales"]> }) {
@@ -82,6 +89,7 @@ function SalesFall({ sales }: { sales: NonNullable<PlanView["sales"]> }) {
     <div className="tools-fall">
       <h3>What if sales fall?</h3>
       <p className="tools-fall-point">{holdsUntil(sales.holds_until_pct)}</p>
+      {Boolean(sales.holds_until_pct) && <p>{strictUntil(sales.strict_until_pct)}</p>}
       <div className="tools-fall-bar" role="img" aria-label={`Now at ${sales.pct}% less sales. The loan holds up to ${until}%.`}>
         <span className="tools-fall-ok" style={{ width: `${until * 2}%` }} />
         <span className="tools-fall-now" style={{ left: `${sales.pct * 2}%` }} />
@@ -90,9 +98,9 @@ function SalesFall({ sales }: { sales: NonNullable<PlanView["sales"]> }) {
       <p>
         With {sales.pct}% less sales the cash covers the debt {sales.cover_text} times.{" "}
         <strong className={sales.holds ? "tools-ok" : "tools-no"}>{sales.holds ? "The loan still holds" : "The loan no longer holds"}</strong>
-        {sales.pct > 0 && `: ${rupeesText(sales.lost_paise)} a year would be missing.`}
+        {sales.pct > 0 && `: ${rupeesText(sales.lost_paise)} of free cash a year would be missing.`}
       </p>
-      <p className="muted">Careful view: the costs stay the same, so every lost rupee is missing. The sales are {rupeesText(sales.month_paise)} in an average month, without suspicious money{sales.months < 12 ? `. The papers show only ${sales.months} full months, so read this as a rough guide` : ""}. The Challenger asks a milder question, 10% less free cash, so its answer is another number.</p>
+      <p className="muted">This is a calculation, not a forecast. The sales are {rupeesText(sales.month_paise)} in an average month, without suspicious money{sales.months < 12 ? `. The papers show only ${sales.months} full months, so read this as a rough guide` : ""}.</p>
     </div>
   );
 }

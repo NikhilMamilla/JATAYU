@@ -249,6 +249,7 @@ def test_falling_sales_are_calculated_not_foretold(question: str, pct: str) -> N
     text = " ".join(x.text for x in done.answer.lines)
     assert done.answer.how == "CALCULATED" and f"If sales fall by {pct}" in text
     assert "1.25 is needed" in text and "not a forecast" in text
+    assert "If the costs fall with the sales" in text and "If no cost falls at all" in text
     assert told("meruva", "will sales fall next year").answer.how == "NOT_FOUND"
 
 

@@ -79,16 +79,19 @@ class BriefView(ApiModel):
 
 
 class SalesFallView(ApiModel):
-    """The careful view: the costs stay the same, so every lost rupee of sales is missing."""
+    """The costs fall with the sales, so the free cash falls by the same percent. `strict_until_pct`: no cost falls."""
 
     pct: int
     month_paise: Paise = Field(description="Average sales of a month, without suspicious money")
     months: int = Field(description="The full months that the average comes from")
-    lost_paise: Paise = Field(description="The sales that are missing in a year")
+    lost_paise: Paise = Field(description="The free cash that is missing in a year")
     cover_text: str
     holds: bool
     holds_until_pct: int | None = Field(
         default=None, description="The last whole percent that still holds; null: not even today"
+    )
+    strict_until_pct: int | None = Field(
+        default=None, description="The same, when no cost falls at all"
     )
 
 
@@ -195,6 +198,7 @@ def plan_view(
             cover_text=done.sales.cover_text,
             holds=done.sales.holds,
             holds_until_pct=done.sales.holds_until_pct,
+            strict_until_pct=done.sales.strict_until_pct,
         ),
     )
 

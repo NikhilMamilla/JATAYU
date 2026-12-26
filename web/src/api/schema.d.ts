@@ -2110,7 +2110,7 @@ export interface components {
         };
         /**
          * SalesFallView
-         * @description The careful view: the costs stay the same, so every lost rupee of sales is missing.
+         * @description The costs fall with the sales, so the free cash falls by the same percent. `strict_until_pct`: no cost falls.
          */
         SalesFallView: {
             /** Cover Text */
@@ -2124,7 +2124,7 @@ export interface components {
             holds_until_pct?: number | null;
             /**
              * Lost Paise
-             * @description The sales that are missing in a year
+             * @description The free cash that is missing in a year
              */
             lost_paise: number;
             /**
@@ -2139,6 +2139,11 @@ export interface components {
             months: number;
             /** Pct */
             pct: number;
+            /**
+             * Strict Until Pct
+             * @description The same, when no cost falls at all
+             */
+            strict_until_pct?: number | null;
         };
         /** SanctionView */
         SanctionView: {
