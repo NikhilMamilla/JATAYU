@@ -38,7 +38,7 @@ STATUS: see docs/architecture/ingestion/STATUS.md.
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Literal, Protocol
@@ -251,7 +251,8 @@ class IngestionService:
         self._holders: frozenset[str] = frozenset()
 
     def ingest_case(self, case_id: CaseId, run_no: int) -> IngestionReport:
-        documents = sorted(self._readers(case_id).documents(), key=lambda d: d.doc_id)
+        uploaded = self._readers(case_id).documents()  # the oldest upload first
+        documents = sorted(uploaded, key=lambda d: d.doc_id)
         writer = self._writers(case_id, run_no)
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
@@ -270,8 +271,8 @@ class IngestionService:
         ahead = Ahead(self._base, jobs, self._limits, self._workers)
         self._runner = ahead
         try:
-            # in document id order, so "the second" is the same one on every run
-            for document in self._changed_last(documents, data):
+            # always in the same order, so "the second" is the same one on every run
+            for document in self._best_statement_first(documents, uploaded, data):
                 result = self._ingest_document(
                     document, run_no, writer, accounts, data[document.doc_id]
                 )
@@ -289,16 +290,21 @@ class IngestionService:
             quality=tuple(quality),
         )
 
-    def _changed_last(
-        self, documents: list[Document], data: dict[str, bytes | None]
+    def _best_statement_first(
+        self,
+        documents: list[Document],
+        uploaded: Sequence[Document],
+        data: dict[str, bytes | None],
     ) -> list[Document]:
         """Of two statements for the same account and period the first one read stays. A statement with a row that does
-        not add up goes last, so a fresh one takes its place, whichever was uploaded first."""
+        not add up goes last, so a fresh one takes its place, whichever was uploaded first. Otherwise the one that was
+        uploaded last is read: never the one with the lower id, which holds the random case number."""
         banks = [d for d in documents if d.doc_type is DocType.BANK_STATEMENT]
         if len(banks) < 2:
             return documents
         changed = {d.doc_id for d in banks if self._breaks_on_a_row(data[d.doc_id])}
-        return sorted(documents, key=lambda d: (d.doc_id in changed, d.doc_id))
+        newest = {d.doc_id: -n for n, d in enumerate(uploaded)}
+        return sorted(documents, key=lambda d: (d.doc_id in changed, newest[d.doc_id]))
 
     def _breaks_on_a_row(self, content: bytes | None) -> bool:
         if content is None:
