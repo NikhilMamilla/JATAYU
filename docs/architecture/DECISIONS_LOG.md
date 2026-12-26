@@ -848,3 +848,10 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **An analyst may create a case and start a run.** The API design says so (section on roles). The screen hides "New case" from an analyst; the server allows it. Looked at again and left as it is.
     - **A GST return or KYC record that is sent twice:** looked at, not changed. See `docs/results/known_misses.md`.
     No change under `contracts/` or `config/`, and no new package.
+113. **26 December 2026: an analyst can only look, and a case with two papers of one kind says so.** Owner: Nikhil.
+    - **Analyst:** the server refuses an analyst who creates a case or starts a run (`403 E-AUTH-003`). Uploading, answering, deciding, deleting and writing to the customer were refused before. An analyst still reads every case and asks questions. This replaces the point about the analyst in decision 112 and closes question 6 of `api_design.md`.
+    - One test reads the list of addresses from the app itself, so a new action that forgets the rule makes it fail.
+    - **Two KYC records, or two GST returns for the same months:** the app uses neither, as before, and the case stays blocked. The case page now says this in one sentence and asks for a new case. Both papers stay visible.
+    - **Not built:** replacing a paper. It would say whose identity counts, so it stays a decision of its own.
+    - **Upload questions in the chat:** "where do I upload the GST return" now says how to upload. Before, the chat listed cases with a GST problem.
+    - One new field in the review answer, `two_papers`. No change under `contracts/` or `config/`, and no new package.

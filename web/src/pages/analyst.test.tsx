@@ -14,12 +14,12 @@ afterEach(cleanup);
 
 const objection = { objection_id: "O1", code: "CHK_NEAR_LIMIT", text: "Close to the limit.", severity: "MEDIUM", blocker_class: "OVERRIDABLE", status: "OPEN", ev_ids: [], answer_text: null };
 
-async function openCase(role: string, blocked: boolean) {
+async function openCase(role: string, blocked: boolean, extra: object = {}) {
   auth.session.user.role = role;
   const status = "AWAITING_APPROVAL";
   auth.client = {
     getCase: async () => ({ case_id: "C1", applicant_label: "SYNTHETIC A", requested_amount_paise: 100, status, case_version: 4, run_no: 1, updated_at: "2026-12-21T05:00:00Z", created_at: "2026-12-21T04:00:00Z", created_by: "u", synthetic: true, status_history: [] }),
-    getReview: async () => ({ case_id: "C1", case_version: 4, run_no: 1, status, proposal_hash: "a".repeat(64), cam_hash: "b".repeat(64), proposal: { amount_paise: 100, tenure_months: 12, emi_paise: 10, risk_grade: "B" }, blocking: { blocked, open_objections: blocked ? 1 : 0, open_hard: 0, open_critical: 0, reasons: [] }, cam: { sentences: [], limitations: [], deleted_count: 0 }, objections: blocked ? [objection] : [], policy_results: [], findings: [] }),
+    getReview: async () => ({ case_id: "C1", case_version: 4, run_no: 1, status, proposal_hash: "a".repeat(64), cam_hash: "b".repeat(64), proposal: { amount_paise: 100, tenure_months: 12, emi_paise: 10, risk_grade: "B" }, blocking: { blocked, open_objections: blocked ? 1 : 0, open_hard: 0, open_critical: 0, reasons: [] }, cam: { sentences: [], limitations: [], deleted_count: 0 }, objections: blocked ? [objection] : [], policy_results: [], findings: [], ...extra }),
     getPlan: () => new Promise(() => {}), listCases: async () => ({ items: [] }),
   };
   render(<MemoryRouter initialEntries={["/cases/C1"]}><Routes><Route path="/cases/:caseId" element={<CaseDetailPage />} /></Routes></MemoryRouter>);
@@ -72,4 +72,23 @@ it("the analyst who types the address of the trick page gets a friendly sentence
   render(<MemoryRouter><FoolUsPage /></MemoryRouter>);
   expect(screen.getByRole("alert").textContent).toBe("Only officers and admins can make papers with a trick.");
   expect(screen.queryByRole("button")).toBeNull();
+});
+
+it.each([["analyst", false], ["officer", true]])("run the analysis again: only for who may start one (%s)", async (role, shown) => {
+  auth.session.user.role = role;
+  auth.client = {
+    getCase: async () => ({ case_id: "C1", applicant_label: "SYNTHETIC A", requested_amount_paise: 100, status: "INTERRUPTED", case_version: 4, run_no: 1, current_run_no: 1, updated_at: "2026-12-21T05:00:00Z", created_at: "2026-12-21T04:00:00Z", created_by: "u", synthetic: true, status_history: [] }),
+    getReview: async () => [],
+    startRun: vi.fn(), listCases: async () => ({ items: [] }),
+  };
+  render(<MemoryRouter initialEntries={["/cases/C1"]}><Routes><Route path="/cases/:caseId" element={<CaseDetailPage />} /></Routes></MemoryRouter>);
+  await screen.findByText("SYNTHETIC A");
+  expect(screen.queryByRole("button", { name: /run .*again|start/i }) !== null).toBe(shown);
+});
+
+const TWO = "This case has two KYC records and the app can't know which one is right, so please start a new case with only the right one.";
+
+it.each(["officer", "analyst"])("a case with two papers of one kind says it in one sentence (%s)", async (role) => {
+  await openCase(role, true, { two_papers: TWO });
+  expect(screen.getByText(TWO)).toBeTruthy();
 });

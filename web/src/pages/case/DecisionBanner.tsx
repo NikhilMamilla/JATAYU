@@ -130,6 +130,7 @@ export function DecisionBanner({
         <p className="label">Decision</p>
         <p className="banner-word">{word}</p>
         <p className="banner-line">{line}</p>
+        {canDecide && packet.two_papers && <p className="banner-detail">{packet.two_papers}</p>}
         {openWords && <p className="banner-detail">{openWords}</p>}
       </div>
       <dl className="banner-facts">

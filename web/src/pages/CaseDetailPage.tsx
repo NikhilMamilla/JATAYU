@@ -236,7 +236,7 @@ export function CaseDetailPage() {
           </p>
         )}
         {packet !== null && <ReadAloud caseId={detail.case_id} client={client} />}
-        <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />
+        {canUpload && <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />}
         {canUpload && <DeleteCase detail={detail} client={client} onDeleted={() => navigate("/cases")} />}
       </div>
       {live && (

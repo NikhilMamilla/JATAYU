@@ -91,6 +91,7 @@ from saakshya.api.schemas import (
     StatusChange,
     WorkflowView,
 )
+from saakshya.api.two_papers import two_papers
 from saakshya.api.workflow_view import workflow_view
 from saakshya.assistant.answer import Answer
 from saakshya.assistant.brief import build_brief
@@ -261,7 +262,12 @@ class LifecycleServices:
         packet = lifecycle.get_review_packet(conn, case_id)
         if packet is None:
             return None
-        return _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
+        view = _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
+        if not view.blocking.blocked:
+            return view
+        compared = any(m.code == "BANK_TO_GST_RATIO" and m.value_text for m in view.metrics)
+        doubled = two_papers(conn, case_id, packet.run_no, gst_compared=compared)
+        return view.model_copy(update={"two_papers": doubled})
 
     def review_packet_missing(self, case_id: str) -> list[str]:
         """The same two reads `store.lifecycle.get_review_packet` makes, so the API can name what is missing

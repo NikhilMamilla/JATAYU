@@ -589,6 +589,10 @@ class ReviewPacket(ApiModel):
     metrics: list[MetricView]
     findings: list[FindingView]
     blocking: BlockingSummary
+    two_papers: str | None = Field(
+        default=None,
+        description="Set only on a blocked case that holds two papers of one kind: what to do, for the officer",
+    )
     synthetic: bool
 
 

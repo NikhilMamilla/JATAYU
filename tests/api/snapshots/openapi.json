@@ -3751,6 +3751,18 @@
           "synthetic": {
             "title": "Synthetic",
             "type": "boolean"
+          },
+          "two_papers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only on a blocked case that holds two papers of one kind: what to do, for the officer",
+            "title": "Two Papers"
           }
         },
         "required": [
@@ -5671,6 +5683,7 @@
         ]
       },
       "post": {
+        "description": "Officers and admins. An analyst can only look (decision 113).",
         "operationId": "create_case_api_v1_cases_post",
         "parameters": [
           {
@@ -7367,6 +7380,7 @@
     },
     "/api/v1/cases/{case_id}/runs": {
       "post": {
+        "description": "Officers and admins. An analyst can only look (decision 113).",
         "operationId": "start_run_api_v1_cases__case_id__runs_post",
         "parameters": [
           {

@@ -108,7 +108,10 @@ export interface paths {
         /** List Cases */
         get: operations["list_cases_api_v1_cases_get"];
         put?: never;
-        /** Create Case */
+        /**
+         * Create Case
+         * @description Officers and admins. An analyst can only look (decision 113).
+         */
         post: operations["create_case_api_v1_cases_post"];
         delete?: never;
         options?: never;
@@ -357,7 +360,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start Run */
+        /**
+         * Start Run
+         * @description Officers and admins. An analyst can only look (decision 113).
+         */
         post: operations["start_run_api_v1_cases__case_id__runs_post"];
         delete?: never;
         options?: never;
@@ -2091,6 +2097,11 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
             /** Synthetic */
             synthetic: boolean;
+            /**
+             * Two Papers
+             * @description Set only on a blocked case that holds two papers of one kind: what to do, for the officer
+             */
+            two_papers?: string | null;
         };
         /**
          * Role

@@ -345,7 +345,7 @@ The question was whether a help card may answer (decision 112). Two lists were w
 | 20 new general questions (right: no card of ours) | 16 | 20 |
 | 20 new questions about the app | 13 | 20 |
 
-The rule was changed until these were right, so they say little about new wordings. **40 more questions, asked once after that: 17 of 20 general and 17 of 20 about the app.** Two of the six misses were repaired afterwards. The others are still there: "how do I check if a coin is fake" gets the fraud rule, "how do I teach a new person my work" gets the list of waiting cases, and "where can I add a missing document" and "who changed what in a case" get a list of cases.
+The rule was changed until these were right, so they say little about new wordings. **40 more questions, asked once after that: 17 of 20 general and 17 of 20 about the app.** Two of the six misses were repaired afterwards. The others are still there: "how do I check if a coin is fake" gets the fraud rule, "how do I teach a new person my work" gets the list of waiting cases, and "where can I add a missing document" and "who changed what in a case" get a list of cases. Repaired later the same day (decision 113): "where can I add a missing document", and with it "where do I upload the GST return" and "where do I upload the KYC record", which also got a list of cases. All five old sets were asked again with the old and the new code: not one of the 489 answers changed.
 
 ### The old questions, same office, old and new code
 

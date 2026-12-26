@@ -32,8 +32,8 @@ Roles: O = officer, A = analyst, D = admin. "Idem" = `Idempotency-Key` header re
 | GET | `/cases/{case_id}` | O A D | - | `CaseDetail` | - | E-API-005 | built (dev services) |
 | GET | `/cases/{case_id}/review` | O A D | - | `ReviewPacket` | - | E-API-005, E-API-008 | built (dev services) |
 | GET | `/cases/{case_id}/evidence/{ev_id}` | O A D | - | `EvidenceView` | - | E-API-002, E-API-005 | built (store and dev services); read only; an unknown id or another case's id is 404, never a cross-case read |
-| POST | `/cases` | O A D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
-| POST | `/cases/{case_id}/runs` | O A D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
+| POST | `/cases` | O D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
+| POST | `/cases/{case_id}/runs` | O D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
 | POST | `/cases/{case_id}/objections/{objection_id}/answer` | O D | `AnswerObjectionRequest` | `ObjectionView` | yes | E-DEC-005, E-API-005/008 | stub-backed |
 | POST | `/cases/{case_id}/decision` | O D | `DecisionRequestBody` | `DecisionView` | yes | E-DEC-001/002/003/004, E-API-008 | stub-backed |
 | GET | `/audit?case_id=&action=&page=&page_size=` | O D | - | `AuditListResponse` | - | E-AUTH-003 | built (dev chain) |
@@ -66,7 +66,8 @@ The **decision body** has no user field: the decider is the authenticated caller
 - **Role re-check on every request**: the user is re-read from the users store for every authenticated request; a demoted or
   disabled user cannot act with an old token (`403 E-AUTH-006` for disabled). The token's role claim is informational only.
 - **Logout**: revokes the token's `jti` in memory until its expiry and writes `AUTH_LOGOUT`. Refresh tokens: PLANNED (not Week 1).
-- **Roles**: officer and admin may answer objections and decide; analyst may view, create cases and start runs; only admin may verify
+- **Roles**: officer and admin may create cases, upload papers, start runs, answer objections, write to the customer and decide. An
+  analyst can only look and ask questions; every action that changes something refuses one (decision 113). Only admin may verify
   the audit chain; officers and admins may read the audit trail. Wrong role -> `403 E-AUTH-003` (the store's own check is `E-DEC-003`).
 - **Token storage in the browser**: decided in the web design note (in memory with a `sessionStorage` mirror).
 
@@ -188,7 +189,7 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 16 | Secret missing outside dev | startup check | process refuses to start | - | T-AUTH-22 |
 | 17 | Secret too short | settings validator | refuses to start | - | T-AUTH-21 |
 | 18 | Demo data enabled outside dev | settings validator | refuses to start | - | T-API-19 |
-| 19 | Analyst tries to decide or answer | require_role | 403 E-AUTH-003 | - | T-API-52 |
+| 19 | Analyst tries to create, upload, start, answer, decide or change anything else | require_role | 403 E-AUTH-003 | - | T-API-52, `tests/api/test_analyst_only_looks.py` (reads every address from the app itself) |
 | 20 | Body names a different decider | extra="forbid" | 422 E-API-002 | - | T-API-51 |
 | 21 | Officer approves on a stale screen (any of 4 binding values) | services compare | 409 E-DEC-001 + field names | DECISION_REFUSED | T-API-53 |
 | 22 | Approve with any OPEN objection | blocking summary | 409 E-DEC-002 + counts | DECISION_REFUSED | T-API-54, T-API-56, T-API-65 |
@@ -240,4 +241,5 @@ repositories; everything else goes through HTTP and `store.lifecycle`.
    (`--use-aliases` so the web container can reach it as `api`; `docs/setup/SETUP.md` section 7).
 7. Review note R-1: 5 failures lock a (username, IP) pair for 15 minutes; documented with the dev recovery (restart the API) in
    SETUP and DEMO_SCRIPT. Should the store-backed limiter (Stage 3) offer an admin unlock instead?
-6. Should `start_run` be allowed for analysts (assumed yes: they prepare cases) or only officers?
+6. Should `start_run` be allowed for analysts or only officers? **ANSWERED 26 Dec 2026 (decision 113): only officers and admins.
+   An analyst can only look.** The same holds for creating a case.

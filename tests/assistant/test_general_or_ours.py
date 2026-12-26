@@ -93,3 +93,27 @@ def test_a_question_about_the_app_still_gets_its_answer(question: str, holds: st
     done = desk(question)
     text = " ".join(x.text for x in done.lines)
     assert holds.lower() in text.lower(), (done.how, text)
+
+
+UPLOADS = [
+    "where do I upload the GST return",
+    "where do I upload the bank statement",
+    "where do I upload the KYC record",
+    "how can I add a GST return",
+    "where can I add a missing document",
+    "how do I upload the bank statement of Kaveri Looms",
+]
+
+
+@pytest.mark.parametrize("question", UPLOADS)
+@pytest.mark.parametrize("here", [None, "H2"])
+def test_how_to_upload_a_paper_is_never_a_list_of_cases(question: str, here: str | None) -> None:
+    done = ask_desk(question, ROWS, ENGINE, _case, here=here)
+    assert done.how == "HELP" and "Upload documents" in done.lines[0].text, done
+
+
+@pytest.mark.parametrize(
+    "question", ["which company has a GST problem", "who uploaded the GST return"]
+)
+def test_a_question_about_the_cases_is_still_that(question: str) -> None:
+    assert "Upload documents" not in desk(question).lines[0].text
