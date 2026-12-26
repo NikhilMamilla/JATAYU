@@ -8,6 +8,7 @@ import type { CaseDetail, CaseStatus, EvidenceView, ReviewPacket, WorkflowRisk }
 import { ErrorNotice } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
 import { whoText } from "../../lib/decision";
+import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { formatWhen } from "../../lib/when";
 import { objectionSentence, ruleValue, ruleWords } from "../../lib/words";
 import { coverAfterLoan, coverLimit, twoDecimalsDown } from "../case/DecisionBanner";
@@ -87,12 +88,13 @@ export function Paper({ data }: { data: PaperData }) {
       </dl>
       <p className="printout-answer">{answer(detail, packet)}</p>
       <h2>The memo</h2>
+      {saysMore(kept.map((s) => s.text), packet.objections, detail.status) && <p className="printout-small">{MEMO_LATER}</p>}
       {sections.map((section) => (
         <section key={section}>
           <h3>{sectionWords(section)}</h3>
           {kept.filter((s) => s.section === section).map((s) => (
             <p key={s.sentence_id}>
-              {tidy(s.text.replace(", which can be opened here.", "."))}{" "}
+              {tidy(memoLine(s.text, packet.objections, detail.status).replace(", which can be opened here.", "."))}{" "}
               {s.ev_ids.length > 0 ? <sup>{numbersText(src.numbers(s.ev_ids, s.text.startsWith("The fraud checks found")))}</sup> : <span className="printout-small">(no source)</span>}
             </p>
           ))}

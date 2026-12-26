@@ -4,6 +4,7 @@
 import type { ReactNode } from "react";
 
 import type { CamSentenceView } from "../../api/types";
+import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import type { CaseTabProps } from "./types";
@@ -39,18 +40,20 @@ function bySection(sentences: readonly CamSentenceView[]): [string, CamSentenceV
   return [...groups.entries()];
 }
 
-export function MemoTab({ packet, onEvidence, print }: CaseTabProps & { print?: ReactNode }) {
+export function MemoTab({ packet, detail, onEvidence, print }: CaseTabProps & { print?: ReactNode }) {
   const { cam } = packet;
+  const now = (s: CamSentenceView) => memoLine(s.text, packet.objections ?? [], detail.status);
   return (
     <div className="memo">
       <h2>Credit appraisal memo (summary)</h2>
       {cam.sentences.some((s) => s.status === "OK") ? print : <p className="muted">There is no memo yet, so there is nothing to print.</p>}
+      {saysMore(cam.sentences.map((s) => s.text), packet.objections ?? [], detail.status) && <p className="muted">{MEMO_LATER}</p>}
       {bySection(cam.sentences).map(([section, sentences]) => (
         <section key={section} className="memo-section" aria-label={sectionWords(section)}>
           <h3>{sectionWords(section)}</h3>
           <ul className="list">
             {sentences.map((sentence) => (
-              <MemoSentence key={sentence.sentence_id} sentence={sentence} onEvidence={onEvidence} />
+              <MemoSentence key={sentence.sentence_id} sentence={sentence} text={now(sentence)} onEvidence={onEvidence} />
             ))}
           </ul>
         </section>
@@ -72,7 +75,7 @@ export function MemoTab({ packet, onEvidence, print }: CaseTabProps & { print?: 
   );
 }
 
-function MemoSentence({ sentence, onEvidence }: { sentence: CamSentenceView; onEvidence: (evIds: string[]) => void }) {
+function MemoSentence({ sentence, text, onEvidence }: { sentence: CamSentenceView; text: string; onEvidence: (evIds: string[]) => void }) {
   if (sentence.status === "DELETED_INSUFFICIENT_EVIDENCE") {
     return (
       <li className="memo-deleted muted">
@@ -82,7 +85,7 @@ function MemoSentence({ sentence, onEvidence }: { sentence: CamSentenceView; onE
   }
   return (
     <li>
-      <span className="memo-text">{sentence.text}</span>{" "}
+      <span className="memo-text">{text}</span>{" "}
       {sentence.ev_ids.length === 0 ? (
         <span className="tag">No evidence cited</span>
       ) : (

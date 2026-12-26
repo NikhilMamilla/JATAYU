@@ -66,6 +66,22 @@ describe("MemoTab", () => {
     expect(screen.getByText("GSTIN checksum validation is a production item.")).toBeTruthy();
   });
 
+  it("says still open only while it is: waiting, answered, approved and rejected", () => {
+    const line = sentence("S8", "objections", "Still open for the officer: records disagree.");
+    const page = (status: string, objection: object) => {
+      const packet = { cam: { sentences: [line], limitations: [], deleted_count: 0 }, objections: [{ code: "CHK_CONTRADICTION", blocker_class: "OVERRIDABLE", status: "OPEN", ...objection }] } as unknown as ReviewPacket;
+      const view = render(<MemoTab packet={packet} detail={{ status } as CaseDetail} onEvidence={vi.fn()} />);
+      const text = view.container.textContent ?? "";
+      view.unmount();
+      return text;
+    };
+    const answer = { status: "CLEARED", answer_text: "A letter was shown." };
+    expect(page("AWAITING_APPROVAL", {})).toContain("Still open for the officer: records disagree.");
+    for (const status of ["AWAITING_APPROVAL", "APPROVED"]) expect(page(status, answer)).toContain("Answered in writing by the officer: records disagree.");
+    expect(page("REJECTED", {})).toContain("Not answered when the case was rejected: records disagree.");
+    for (const text of [page("APPROVED", answer), page("REJECTED", {})]) expect(text.toLowerCase()).not.toContain("still open");
+  });
+
   it("T-UI-166: sentence text from documents stays plain text, never HTML", () => {
     const hostile = sentence("S9", "applicant", "<img src=x onerror=alert(1)> fine", ["ev:A1:F:p001:r001"]);
     const { container } = show({ sentences: [hostile] });

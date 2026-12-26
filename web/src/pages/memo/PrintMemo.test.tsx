@@ -86,6 +86,15 @@ describe("the printed memo", () => {
     expect(paper().textContent).toContain("It rests on 6 rows. [1]");
     expect(paper().textContent).toContain("[1] KYC record, Name");
   });
+  it("an approved paper never says that an objection is still open", async () => {
+    const base = packet();
+    const line = { ...base.cam.sentences[0]!, section: "objections", text: "Still open for the officer: records disagree." };
+    show({ ...base, cam: { ...base.cam, sentences: [line] }, objections: [{ ...base.objections[0]!, code: "CHK_CONTRADICTION" }] }, detail({ status: "APPROVED" }));
+    await userEvent.click(screen.getByRole("button"));
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(paper().textContent).toContain("Answered in writing by the officer: records disagree.");
+    expect(paper().textContent).not.toContain("Still open");
+  });
   it("opens the print window only after the sources have arrived", async () => {
     let arrive: (v: unknown) => void = () => undefined;
     show(packet(), detail(), () => new Promise((r) => { arrive = r; }));
