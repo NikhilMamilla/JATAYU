@@ -36,7 +36,9 @@ class SanctionView(ApiModel):
 
 class SanctionsView(ApiModel):
     items: list[SanctionView]
-    total_paise: Paise
+    total_paise: Paise = Field(
+        description="the sum of the entries that still fit; one that was changed after the approval is not in it"
+    )
 
 
 def _fits(conn: sqlite3.Connection, entry: Sanction) -> bool:
@@ -73,4 +75,4 @@ def sanctions_view(conn: sqlite3.Connection) -> SanctionsView:
         )
         for e in ledger_drafts.list_sanctions(conn)
     ]
-    return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items))
+    return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items if i.fits))

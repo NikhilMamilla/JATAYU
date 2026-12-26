@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatWhen } from "../lib/when";
-import { Message } from "../ui";
+import { Chip, Message } from "../ui";
 import { rateText } from "./case/SummaryTab";
 import { rupees } from "./EvidencePanel";
 import { type PrintClient, PrintMemo } from "./memo/PrintMemo";
@@ -30,6 +30,7 @@ export function Sanctions({ client }: { client: Pick<ApiClient, "listSanctions">
     client.listSanctions().then((v) => active && setView(v)).catch((e: unknown) => active && setError(toApiError(e)));
     return () => { active = false; };
   }, [client]);
+  const changed = view?.items.filter((e) => !e.fits).length ?? 0;
   return (
     <section aria-labelledby="sanctions-title">
       <div className="page-head"><h1 id="sanctions-title">Sanctions</h1></div>
@@ -39,6 +40,7 @@ export function Sanctions({ client }: { client: Pick<ApiClient, "listSanctions">
       {view && view.items.length > 0 && (
         <>
           <p className="sanctions-sum">{view.items.length === 1 ? "1 loan" : `${view.items.length} loans`} approved, {rupees(view.total_paise)} in all</p>
+          {changed > 0 && <p className="sanctions-changed">{changed === 1 ? "1 loan was" : `${changed} loans were`} changed after the approval and {changed === 1 ? "is" : "are"} not in this sum.</p>}
           <p className="muted">This is a practice ledger. Each entry is a draft. No money moves from here.</p>
           <div className="case-table sanctions">
             <table>
@@ -58,7 +60,7 @@ export function Sanctions({ client }: { client: Pick<ApiClient, "listSanctions">
                 {view.items.map((e) => (
                   <Fragment key={e.entry_id}>
                     <tr>
-                      <td className="business"><button type="button" className="linklike" aria-expanded={open === e.entry_id} onClick={() => setOpen(open === e.entry_id ? null : e.entry_id)}>{e.business ?? e.case_id}</button></td>
+                      <td className="business"><button type="button" className="linklike" aria-expanded={open === e.entry_id} onClick={() => setOpen(open === e.entry_id ? null : e.entry_id)}>{e.business ?? e.case_id}</button>{!e.fits && <> <Chip tone="stop" icon="triangle-alert">Changed after approval</Chip></>}</td>
                       <td className="num">{rupees(e.amount_paise)}</td>
                       <td>{e.months} months</td>
                       <td>{rateText(e.rate_bp)}</td>

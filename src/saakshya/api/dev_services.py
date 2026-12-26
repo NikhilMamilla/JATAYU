@@ -336,7 +336,9 @@ class DevServices:
                         fits=True,
                     )
                 )
-            return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items))
+            return SanctionsView(
+                items=items, total_paise=sum(i.amount_paise for i in items if i.fits)
+            )
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         """No agent runs in dev mode, so there is nothing to show."""

@@ -11,7 +11,7 @@ const entry = (n: number, over = {}): SanctionsView["items"][number] => ({
   approved_by: "officer1", approved_at: "2026-12-26T05:50:00Z", reason: "All papers fit.", memo_hash: "3f9a".padEnd(64, "0"), proposal_hash: "81c2".padEnd(64, "0"), fits: true, ...over,
 });
 const show = (items: SanctionsView["items"]) =>
-  render(<MemoryRouter><Sanctions client={{ listSanctions: async () => ({ items, total_paise: items.reduce((n, i) => n + i.amount_paise, 0) }) } as never} /></MemoryRouter>);
+  render(<MemoryRouter><Sanctions client={{ listSanctions: async () => ({ items, total_paise: items.reduce((n, i) => n + (i.fits ? i.amount_paise : 0), 0) }) } as never} /></MemoryRouter>);
 afterEach(cleanup);
 
 describe("the register of approved loans", () => {
@@ -37,6 +37,14 @@ describe("the register of approved loans", () => {
     expect(screen.getByText("Checked just now: both still fit.")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open the case" }).getAttribute("href")).toBe("/cases/CASE-1");
     expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual(["Meruva Textiles", "Print the credit memo"]);
+  });
+  it("marks a changed entry in the closed list and says that the sum leaves it out", async () => {
+    show([entry(2, { fits: false }), entry(1)]);
+    expect(await screen.findByText("2 loans approved, ₹10,00,000 in all")).toBeTruthy();
+    expect(screen.getByText("1 loan was changed after the approval and is not in this sum.")).toBeTruthy();
+    const [, bad, good] = screen.getAllByRole("row") as HTMLElement[];
+    expect(within(bad!).getByText("Changed after approval")).toBeTruthy();
+    expect(within(good!).queryByText("Changed after approval")).toBeNull();
   });
   it("warns when a memo or a proposal was changed afterwards", async () => {
     show([entry(1, { fits: false })]);

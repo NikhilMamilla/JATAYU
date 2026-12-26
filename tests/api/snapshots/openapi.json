@@ -4015,6 +4015,7 @@
             "type": "array"
           },
           "total_paise": {
+            "description": "the sum of the entries that still fit; one that was changed after the approval is not in it",
             "maximum": 1000000000000000.0,
             "minimum": 0.0,
             "title": "Total Paise",

@@ -2199,7 +2199,10 @@ export interface components {
         SanctionsView: {
             /** Items */
             items: components["schemas"]["SanctionView"][];
-            /** Total Paise */
+            /**
+             * Total Paise
+             * @description the sum of the entries that still fit; one that was changed after the approval is not in it
+             */
             total_paise: number;
         };
         /** SendBody */

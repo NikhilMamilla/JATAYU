@@ -336,6 +336,7 @@ class LifecycleServices:
             now=self._clock.now(),
             page=page,
             approved=(len(register.items), register.total_paise),
+            changed=sum(not i.fits for i in register.items),
             first=lambda: call_first(self, self._clock.now()),
         )
         return HelperView(

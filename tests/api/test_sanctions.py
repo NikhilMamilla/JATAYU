@@ -105,6 +105,31 @@ def test_a_memo_that_was_changed_afterwards_no_longer_fits(h: StoreHarness) -> N
     assert item["fits"] is False
 
 
+def test_an_entry_that_was_changed_afterwards_is_not_in_the_sum(h: StoreHarness) -> None:  # noqa: F811
+    good, _ = _decide(h, "APPROVE")
+    changed, _ = _decide(h, "APPROVE")
+
+    def said() -> str:
+        body = {"question": "How many loans are approved?"}
+        done = h.client.post("/api/v1/insight/questions", json=body, headers=h.headers("officer1"))
+        assert done.status_code == 200, done.text
+        return str(done.json()["lines"][0]["text"])
+
+    before = h.client.get(PATH, headers=h.headers("officer1")).json()
+    assert "2 loans approved" in said() and "changed" not in said()
+    h.conn.execute(
+        "UPDATE cam_versions SET payload_json = replace(payload_json, 'SYNTHETIC', 'CHANGED') WHERE case_id = ?",
+        (changed,),
+    )
+    h.conn.commit()
+    body = h.client.get(PATH, headers=h.headers("officer1")).json()
+    fits = {i["case_id"]: i["fits"] for i in body["items"]}
+    assert fits == {good: True, changed: False}  # it stays in the list, marked
+    left = next(i["amount_paise"] for i in body["items"] if i["case_id"] == good)
+    assert 0 < body["total_paise"] == left < before["total_paise"]
+    assert "1 of them was changed after the approval and is not in this sum." in said()
+
+
 @pytest.mark.parametrize("user", ["officer1", "admin1", "analyst1"])
 def test_every_role_may_look_and_nobody_can_change_an_entry(h: StoreHarness, user: str) -> None:  # noqa: F811
     headers = h.headers(user)

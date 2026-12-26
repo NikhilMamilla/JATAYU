@@ -663,7 +663,7 @@ _ALL_ASKED = re.compile(r"^(?!.*\b(?:approved|blocked|pending|refused|sanctioned
 
 
 def _sums(
-    text: str, rows: Sequence[CaseRow], approved: tuple[int, int] | None
+    text: str, rows: Sequence[CaseRow], approved: tuple[int, int] | None, changed: int = 0
 ) -> tuple[DeskLine, ...] | None:
     """How many loans were approved and for how much, as on Sanctions; what all ask for, as on the Desk."""
     if _NOT_ALL.search(text):
@@ -673,6 +673,8 @@ def _sums(
         head = f"{_count(approved[0], 'loan')} approved, {money(approved[1])} in all."
         if not approved[0]:
             return (DeskLine("No loan is approved yet.", "/sanctions"),)
+        if changed:
+            head += f" {changed} of them {'was' if changed == 1 else 'were'} changed after the approval and {'is' if changed == 1 else 'are'} not in this sum."
         return (DeskLine(head, "/sanctions"), *(DeskLine(_about(r), _link(r)) for r in done[:SHOWN]))  # fmt: skip
     if _ALL_ASKED.search(text):
         asked = sum(r.amount_paise or 0 for r in rows)
@@ -799,6 +801,7 @@ def _answer(
     if ORDER.search(text) or SECRET.search(text) or ORDER.search(fixed) or SECRET.search(fixed):
         return DeskAnswer(
             (
+    changed: int = 0,
                 DeskLine(
                     "I guide, and you decide. I can't approve, reject, send, change or delete anything; a person does that on the case page. I never show passwords or keys."
                 ),
@@ -811,7 +814,10 @@ def _answer(
     if _CALL_FIRST.search(text):
         line = first() or DeskLine("Nobody waits for you. Every finished case has a decision.", "/desk")  # fmt: skip
         return DeskAnswer((line,), "CASES", sure=True)
-    if named_case(text, rows) is None and (sums := _sums(text, rows, approved)) is not None:
+    if (
+        named_case(text, rows) is None
+        and (sums := _sums(text, rows, approved, changed)) is not None
+    ):
         return DeskAnswer(sums, "CASES", sure=True)
     if (moved := subjects.effect_on_grade(text, engine)) is not None:
         return DeskAnswer((DeskLine(moved, "/engine"),), "POLICY")
@@ -938,9 +944,9 @@ def ask_desk(
     first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on, `page`: the name of any page. `ask_case` answers from one case.
-    `approved`: how many loans the register holds and their sum. `first`: the first line of the Desk.
+    `approved`: how many loans the register holds and their sum, `changed`: how many of them the sum leaves out. `first`: the first line of the Desk.
     An answer about something else than the question is not given."""
-    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page, approved=approved, first=first)  # fmt: skip
+    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page, approved=approved, changed=changed, first=first)  # fmt: skip
     if done.sure or done.how in ("REFUSED", "NOT_FOUND") or done.lines[0].text in subjects.FIXED:
         return done
     text = normalised(" ".join(question.split())[:MAX_QUESTION], {w for r in rows for w in re.findall(r"[a-z0-9]+", r.name.lower())})  # fmt: skip
@@ -949,4 +955,5 @@ def ask_desk(
     return done
 
 
+    changed: int = 0,
 __all__ = ["CaseRow", "DeskAnswer", "DeskLine", "ask_desk", "help_cards", "policy_cards"]
