@@ -1,5 +1,5 @@
-// "Ask about this case": a question in everyday words, answered from what this case holds. Every line can carry its
-// evidence, and the screen says who wrote it. The answer is text from the server and is rendered as text only.
+// Hetu, "The reason": a question in everyday words about this case, answered from what this case holds. Every line can
+// carry its evidence, and the screen says who wrote it. The answer is text from the server and is rendered as text only.
 import { useEffect, useRef, useState } from "react";
 
 import type { ApiClient } from "../api/client";
@@ -21,17 +21,24 @@ interface Turn {
 
 export const WRITTEN_BY: Readonly<Record<string, string>> = {
   FACTS: "From this case's stored results",
+  ASKS: "A question back to you",
   MODEL: "Worded by the model on this computer, numbers checked against the case",
   CALCULATED: "Calculated now from this case's figures",
   NOT_FOUND: "Nothing in this case answers it",
   REFUSED: "Questions only",
 };
 
-export function starters(blocked: boolean, hasPacket: boolean): string[] {
-  if (!hasPacket) return ["What documents are missing?", "Why is there no grade?"];
-  return blocked
-    ? ["Why is it blocked?", "Who is in the money circle?", "What if the loan is 5 lakh?", "Show payments to Kavya Agencies"]
-    : ["Summarise this case", "Who are the biggest customers?", "What if the loan is 40 lakh for 5 years?", "Can the free cash cover the EMI?"];
+/** The first four questions for each state of a case. The server has the same four, and a test keeps them alike. */
+const STARTERS = {
+  blocked: ["Why is it blocked?", "Why is the grade what it is?", "Did any page look edited?", "What should I tell the customer now?"],
+  ready: ["Summarise this in 2 lines", "Why is the grade what it is?", "Can they repay if sales fall by 10%?", "Who are the biggest customers?"],
+  papers: ["What stops this loan?", "Which papers are missing?", "How much did they ask for?", "What should I tell the customer now?"],
+  decided: ["Why was it decided this way?", "Summarise this in 2 lines", "What should I tell the customer now?", "Why is the grade what it is?"],
+};
+
+export function starters(status: string, blocked: boolean, hasPacket: boolean): string[] {
+  if (["APPROVED", "REJECTED", "SENT_BACK"].includes(status)) return STARTERS.decided;
+  return !hasPacket ? STARTERS.papers : blocked ? STARTERS.blocked : STARTERS.ready;
 }
 
 const day = (iso: string) => iso.split("-").reverse().join("-");
@@ -56,7 +63,8 @@ export function AskPanel({ caseId, client, questions, onEvidence, onClose }: { c
     setBusy(true);
     setText("");
     setTurns((t) => [...t, { id, question: asked }]);
-    const done = await client.askCase(caseId, asked).then((answer) => ({ answer }), (e: unknown) => ({ error: toApiError(e) }));
+    const about = turns.at(-1)?.answer?.about; // what "which date?" or "why is that?" points to
+    const done = await (about ? client.askCase(caseId, asked, about) : client.askCase(caseId, asked)).then((answer) => ({ answer }), (e: unknown) => ({ error: toApiError(e) }));
     setTurns((t) => t.map((x) => (x.id === id ? { ...x, ...done } : x)));
     setBusy(false);
     input.current?.focus();
@@ -65,13 +73,14 @@ export function AskPanel({ caseId, client, questions, onEvidence, onClose }: { c
   return (
     <section className="ask" role="dialog" aria-labelledby="ask-title">
       <div className="ask-head">
-        <h2 id="ask-title">Ask about this case</h2>
+        <h2 id="ask-title">Hetu <small>The reason</small></h2>
         <button type="button" onClick={onClose}>Close</button>
       </div>
       <div className="ask-talk" aria-live="polite">
         {turns.length === 0 && (
           <div className="ask-start">
-            <p>Ask in your own words. It answers only from this case and shows where each answer comes from. It can't approve or change anything.</p>
+            <p>I explain this case. Ask me why.</p>
+            <p className="ask-by">I answer only from this case, and I never use the internet. I can't approve or change anything.</p>
             {questions.map((q) => (
               <button key={q} type="button" onClick={() => void ask(q)}>{q}</button>
             ))}
@@ -96,7 +105,7 @@ export function AskPanel({ caseId, client, questions, onEvidence, onClose }: { c
                         <tr key={r.ev_id}>
                           <td>{day(r.date)}</td>
                           <td><button type="button" className="ask-row" title={r.text} onClick={() => onEvidence([r.ev_id])}>{r.party}</button></td>
-                          <td className="mono">{r.way === "CR" ? "+" : "−"}{rupeesText(r.paise)}</td>
+                          <td className="mono">{r.way === "in" ? "+" : "−"}{rupeesText(r.paise)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -104,6 +113,9 @@ export function AskPanel({ caseId, client, questions, onEvidence, onClose }: { c
                 )}
                 <p className="ask-by">{WRITTEN_BY[t.answer.how] ?? t.answer.how}{t.answer.dropped > 0 && `. ${t.answer.dropped} sentence of the model was thrown away by the check`}</p>
               </div>
+            )}
+            {t.id === turns.length - 1 && (t.answer?.next ?? []).length > 0 && (
+              <div className="ask-next">{(t.answer?.next ?? []).map((q) => <button key={q} type="button" disabled={busy} onClick={() => void ask(q)}>{q}</button>)}</div>
             )}
           </div>
         ))}

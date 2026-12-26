@@ -268,8 +268,8 @@ export class ApiClient {
   }
 
   /** One question about one case. It changes nothing on the server. */
-  askCase(caseId: string, question: string): Promise<AnswerView> {
-    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question }, timeoutMs: 45_000 });
+  askCase(caseId: string, question: string, after?: string): Promise<AnswerView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question, after: after || null }, timeoutMs: 45_000 });
   }
 
   /** One page of a document, drawn by the server. The file itself is never sent to the browser. */

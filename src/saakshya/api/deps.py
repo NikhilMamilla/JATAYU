@@ -260,7 +260,7 @@ class Services(Protocol):
         (E-API-008) once anything was decided on the case, or while it is being analysed."""
         ...
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """An answer from what the case holds, or `None` when the case is unknown. A read only."""
         ...
 

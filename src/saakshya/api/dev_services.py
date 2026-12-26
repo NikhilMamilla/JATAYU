@@ -380,7 +380,7 @@ class DevServices:
         """The stand-in's log lives in memory only, so there is no copy to try on."""
         return None
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """The stand-in holds no documents: it says so instead of making up an answer."""
         if self.get_case(case_id) is None:
             return None

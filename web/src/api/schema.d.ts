@@ -782,6 +782,12 @@ export interface components {
         /** AnswerView */
         AnswerView: {
             /**
+             * About
+             * @description Send it back as `after` with the next question
+             * @default
+             */
+            about: string;
+            /**
              * Dropped
              * @default 0
              */
@@ -790,6 +796,11 @@ export interface components {
             how: string;
             /** Lines */
             lines: components["schemas"]["AnswerLineView"][];
+            /**
+             * Next
+             * @description Two questions that this case can answer
+             */
+            next?: string[];
             /** Rows */
             rows?: components["schemas"]["AnswerRowView"][];
         };
@@ -1876,6 +1887,11 @@ export interface components {
         };
         /** QuestionBody */
         QuestionBody: {
+            /**
+             * After
+             * @description What the last answer was about, so that `which date?` can point to it
+             */
+            after?: string | null;
             /** Question */
             question: string;
         };
