@@ -59,10 +59,10 @@ describe("EvidencePanel", () => {
     const { container } = render(<EvidencePanel client={client} caseId="CASE-A001" evIds={[EV]} onClose={() => {}} />);
 
     expect(getEvidence).toHaveBeenCalledWith("CASE-A001", EV);
-    expect(screen.getByText("Loading evidence…")).toBeTruthy();
+    expect(await screen.findByText("Loading evidence…")).toBeTruthy();
 
     await act(async () => pending.resolve(evidence()));
-    expect(screen.queryByText("Loading evidence…")).toBeNull();
+    expect(document.querySelector(".loader")).toBeNull();
     expect(screen.getByText("CASE-A001-DOC-1")).toBeTruthy();
     expect(screen.getByText("Page 2 · Row 14")).toBeTruthy();
     expect(screen.getByText("Transaction")).toBeTruthy();

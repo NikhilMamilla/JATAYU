@@ -17,7 +17,7 @@ import { type ApiError, toApiError } from "../errors";
 import { isLoadedData } from "../lib/documents";
 import { whoText } from "../lib/decision";
 import { formatWhen } from "../lib/when";
-import { Icon, panelId, tabId, Tabs } from "../ui";
+import { Icon, panelId, tabId, Tabs, Loader } from "../ui";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { DeleteCase } from "./case/DeleteCase";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
@@ -199,7 +199,7 @@ export function CaseDetailPage() {
     };
   }, [live, client, caseId, state]);
 
-  if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
+  if (state.kind === "loading") return <Loader kind="page">Opening the case…</Loader>;
   if (state.kind === "error") {
     return (
       <section>

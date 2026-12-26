@@ -24,7 +24,7 @@ async function open(status: string, documents: object[]) {
       </Routes>
     </MemoryRouter>,
   );
-  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
 }
 
 const doc = (doc_type: string, file: string | null = "UPLOADED") => ({ doc_id: doc_type, doc_type, file });

@@ -9,7 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { formatWhen } from "../lib/when";
-import { Chip, Message } from "../ui";
+import { Chip, Message, Loader } from "../ui";
 import { rateText } from "./case/SummaryTab";
 import { rupees } from "./EvidencePanel";
 import { type PrintClient, PrintMemo } from "./memo/PrintMemo";
@@ -35,7 +35,7 @@ export function Sanctions({ client }: { client: Pick<ApiClient, "listSanctions">
     <section aria-labelledby="sanctions-title">
       <div className="page-head"><h1 id="sanctions-title">Sanctions</h1></div>
       {error && <ErrorNotice error={error} />}
-      {!view && !error && <p aria-live="polite">Reading the register…</p>}
+      {!view && !error && <Loader>Reading the register…</Loader>}
       {view && view.items.length === 0 && <Message tone="note">No loan has been approved yet. When an officer approves one, the entry appears here.</Message>}
       {view && view.items.length > 0 && (
         <>

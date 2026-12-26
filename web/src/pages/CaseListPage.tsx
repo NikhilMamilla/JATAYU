@@ -8,7 +8,7 @@ import { type ApiError, toApiError } from "../errors";
 import { formatInrOrDash } from "../lib/formatInr";
 import { formatWhen } from "../lib/when";
 import { NO_LOAN, type Outcome, packetOutcome, statusOutcome } from "../lib/outcome";
-import { Chip, Icon, Message } from "../ui";
+import { Chip, Icon, Message, Loader } from "../ui";
 
 type State = { kind: "loading" } | { kind: "error"; error: ApiError } | { kind: "ready"; data: CaseListResponse };
 
@@ -76,7 +76,7 @@ export function CaseListView({ client, canCreate = false }: { client: CaseListCl
         )}
       </div>
       <div aria-live="polite">
-        {state.kind === "loading" && <p>Loading cases…</p>}
+        {state.kind === "loading" && <Loader>Loading cases…</Loader>}
         {state.kind === "error" && <ErrorNotice error={state.error} />}
         {state.kind === "ready" && state.data.items.length === 0 && <Message tone="note">No cases yet.</Message>}
       </div>

@@ -9,7 +9,7 @@ import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { ruleValue, ruleWords } from "../lib/words";
-import { Chip, Icon, panelId, tabId, Tabs } from "../ui";
+import { Chip, Icon, panelId, tabId, Tabs, Loader } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
 import { rateText } from "./case/SummaryTab";
 import { AgentBody } from "./engine/AgentBody";
@@ -272,7 +272,7 @@ export function EnginePage() {
   }, [client]);
 
   if (error !== null) return <ErrorNotice error={error} />;
-  if (engine === null) return <p aria-live="polite">Loading…</p>;
+  if (engine === null) return <Loader kind="page">Reading the rules…</Loader>;
   const panels: Record<string, ReactNode> = { agents: <Agents engine={engine} />, documents: <Documents />, outcomes: <Outcomes />, words: <Words /> };
   return (
     <section aria-labelledby="engine-title" className="engine">

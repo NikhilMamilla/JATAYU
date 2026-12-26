@@ -13,7 +13,7 @@ import { ErrorNotice, NO_CASE } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { DOCUMENT_KINDS, isLoadedData, missingKinds, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
-import { Chip, Message } from "../ui";
+import { Chip, Message, Loader } from "../ui";
 import { UPLOAD_FROM } from "./CaseDetailPage";
 import {
   ACCOUNT_TYPE_LABELS,
@@ -148,7 +148,7 @@ export function UploadPage({ uploadClient, runClient }: { uploadClient?: UploadC
       {!canUpload ? (
         <p className="muted">{ANALYST_NOTE}</p>
       ) : here === null ? (
-        <p aria-live="polite">Loading the documents…</p>
+        <Loader>Loading the documents…</Loader>
       ) : closed !== null ? (
         <Message tone="note">{closed}</Message>
       ) : (

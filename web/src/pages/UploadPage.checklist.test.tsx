@@ -44,7 +44,7 @@ async function renderPage(client: UploadClient) {
     </MemoryRouter>,
   );
   // The form comes once the screen knows what the case already has.
-  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
   return view;
 }
 
@@ -163,7 +163,7 @@ describe("start analysis", () => {
         </Routes>
       </MemoryRouter>,
     );
-    await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
     await userEvent.selectOptions(screen.getByLabelText("Document"), "KYC");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -224,7 +224,7 @@ describe("one Start analysis, in the Uploaded box (T-UI-99..)", () => {
         </Routes>
       </MemoryRouter>,
     );
-    await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+    await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
   }
   const starts = () => screen.queryAllByRole("button", { name: "Start analysis" });
 

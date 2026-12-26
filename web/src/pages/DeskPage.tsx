@@ -11,7 +11,7 @@ import { type ApiError, toApiError } from "../errors";
 import { useLevel } from "../lib/useLevel";
 import { documentName } from "../lib/documents";
 import { ruleWords } from "../lib/words";
-import { Chip, Icon } from "../ui";
+import { Chip, Icon, Loader } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
 import { AGENT_INFO } from "./engine/agents";
 
@@ -99,7 +99,7 @@ export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDe
     return () => { active = false; window.clearInterval(timer); };
   }, [client]);
   if (error && !desk) return <ErrorNotice error={error} />;
-  if (!desk) return <p aria-live="polite">Loading the desk…</p>;
+  if (!desk) return <Loader kind="page">Loading the desk…</Loader>;
   const measured = desk.measured;
   const tricks = (measured?.tricks ?? []).filter((t) => t.trick !== "none");
   const honest = measured?.tricks.find((t) => t.trick === "none");

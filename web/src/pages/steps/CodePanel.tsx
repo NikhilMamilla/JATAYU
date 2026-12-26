@@ -8,6 +8,7 @@ import type { CodeIdea, CodeView, ReviewPacket, WorkflowView } from "../../api/t
 import { ErrorNotice } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
 import { thisCase } from "./thisCase";
+import { Loader } from "../../ui";
 
 export type CodeClient = Pick<ApiClient, "getCode">;
 
@@ -68,7 +69,7 @@ export function CodePanel({ client, agent, workflow, packet }: { client: CodeCli
     };
   }, [client]);
   if (error) return <ErrorNotice error={error} />;
-  if (!view) return <p aria-live="polite">Reading the code…</p>;
+  if (!view) return <Loader>Reading the code…</Loader>;
   const ideas = view.agents.find((a) => a.agent === (system ? "system" : agent))?.ideas ?? [];
   const idea = ideas[at];
   const go = (n: number) => { setAt(n); setWhole(false); setNote(0); };

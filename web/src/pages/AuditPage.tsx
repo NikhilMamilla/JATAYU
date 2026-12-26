@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { BackLink } from "../components/BackLink";
 import { ErrorNotice, shortHash, STATUS_LABELS } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { Loader } from "../ui";
 
 /** What the screen needs from the API client (a fake in the tests). */
 export interface AuditClient {
@@ -177,7 +178,7 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
       {client.tryAudit && !caseId && <ChainTrial client={{ tryAudit: (seq) => client.tryAudit!(seq) }} />}
 
       <div aria-live="polite">
-        {list.kind === "loading" && <p>Loading the audit trail…</p>}
+        {list.kind === "loading" && <Loader>Loading the audit trail…</Loader>}
         {list.kind === "error" && <ErrorNotice error={list.error} />}
         {data && data.items.length === 0 && <p>No audit events yet.</p>}
       </div>

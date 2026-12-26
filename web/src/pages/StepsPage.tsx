@@ -13,6 +13,7 @@ import { LIVE_STATUSES, loadCase } from "./CaseDetailPage";
 import { AskCase, starters } from "./AskPanel";
 import { EvidencePanel } from "./EvidencePanel";
 import { StepsView } from "./steps/StepsView";
+import { Loader } from "../ui";
 
 export const STEPS_POLL_MS = 1500;
 
@@ -65,7 +66,7 @@ export function StepsPage() {
       </section>
     );
   }
-  if (loaded === null) return <p aria-live="polite">Loading the steps…</p>;
+  if (loaded === null) return <Loader kind="page">Loading the steps…</Loader>;
   const { detail, packet, workflow } = loaded;
   return (
     <section aria-labelledby="steps-title" className="steps-page">

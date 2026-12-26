@@ -16,7 +16,7 @@ import { type PageClient, PageViewer, type Viewed } from "../components/PageView
 import { ApiError, toApiError } from "../errors";
 import { DOCUMENT_KINDS } from "../lib/documents";
 import { formatInr } from "../lib/formatInr";
-import { Icon } from "../ui";
+import { Icon, Loader } from "../ui";
 
 export interface EvidenceClient {
   getEvidence(caseId: string, evId: string): Promise<EvidenceView>;
@@ -335,7 +335,7 @@ function fromList(list: ListState, evId: string): EvidenceState {
 }
 
 function EvidenceBody({ state, onRetry }: { state: EvidenceState; onRetry: () => void }) {
-  if (state.kind === "loading") return <p aria-live="polite">Loading evidence…</p>;
+  if (state.kind === "loading") return <Loader>Loading evidence…</Loader>;
   if (state.kind === "error") {
     if (state.error.code === "E-API-005") {
       return (

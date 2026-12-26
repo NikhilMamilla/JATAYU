@@ -11,6 +11,7 @@ import { CaseError } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { documentName } from "../lib/documents";
 import { AGENT_INFO } from "./engine/agents";
+import { Loader } from "../ui";
 
 type Line = ActivityView["lines"][number];
 const LIVE = new Set(["QUEUED", "RUNNING"]);
@@ -73,7 +74,7 @@ export function Log({ caseId, client }: { caseId: string; client: Pick<ApiClient
     return () => window.clearTimeout(timer);
   }, [shown, total, view]);
   if (error && !view) return <section><BackLink /><CaseError error={error} /></section>;
-  if (!view) return <p aria-live="polite">Reading the log…</p>;
+  if (!view) return <Loader kind="page">Reading the log…</Loader>;
   const talk = view.lines.filter((l) => l.kind === "MESSAGE").length;
   const agents = new Set(view.lines.map((l) => l.agent)).size;
   return (

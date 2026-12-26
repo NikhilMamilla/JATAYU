@@ -13,6 +13,7 @@ import { findingSentence, ruleWords } from "../lib/words";
 import { rupeesText } from "./case/MoneyCircle";
 import { rateText } from "./case/SummaryTab";
 import { loadCase } from "./CaseDetailPage";
+import { Loader } from "../ui";
 
 type Loaded = Awaited<ReturnType<typeof loadCase>>;
 const NONE = "Not known";
@@ -60,7 +61,7 @@ export function Compare({ left, right, client }: { left: string; right: string; 
     return () => { active = false; };
   }, [client, left, right]);
   if (error) return <section><BackLink /><ErrorNotice error={error} /></section>;
-  if (!both) return <p aria-live="polite">Loading both cases…</p>;
+  if (!both) return <Loader kind="page">Loading both cases…</Loader>;
   const [a, b] = both.map(rowsOf) as [[string, string][], [string, string][]];
   return (
     <section className="compare" aria-labelledby="compare-title">

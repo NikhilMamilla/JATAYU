@@ -35,7 +35,7 @@ async function renderPage(uploadClient?: UploadClient) {
     </MemoryRouter>,
   );
   // The form comes once the screen knows what the case already has.
-  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
   return view;
 }
 
