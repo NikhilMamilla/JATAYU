@@ -42,10 +42,14 @@ start)
     $python spikes/rishith/demo_live_files.py "$files" < /dev/null > "$files.txt"
     # The state file is written before anything starts, so stop can always find what was started.
     printf 'db=%s\noriginals=%s\nfiles=%s\napi=\nworker=\nweb=0\n' "$db" "$originals" "$files" > "$state"
+    # The mail settings, if the owner made the file: only its path is passed on, never what is in it.
+    secrets="${SAAKSHYA_SECRETS_FILE:-$HOME/.saakshya/secrets.env}"
+    private=()
+    [ -f "$secrets" ] && private=(-v "$secrets:/run/saakshya/secrets.env:ro" -e SAAKSHYA_SECRETS_FILE=/run/saakshya/secrets.env)
     api=$($compose --profile app run -d --rm --use-aliases --service-ports -e SAAKSHYA_SERVICES=store \
         -e SAAKSHYA_DB_PATH="$db" -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" \
         -e SAAKSHYA_SAMPLES_DIR="/workspace/$samples" -e SAAKSHYA_ASSISTANT_MODEL="${SAAKSHYA_ASSISTANT_MODEL:-}" \
-        -e SAAKSHYA_OLLAMA_URL="${SAAKSHYA_OLLAMA_URL:-http://ollama:11434}" \
+        -e SAAKSHYA_OLLAMA_URL="${SAAKSHYA_OLLAMA_URL:-http://ollama:11434}" "${private[@]}" \
         api < /dev/null 2> /dev/null | tail -1)
     sed -i "s/^api=.*/api=$api/" "$state"
     # The question box may use the local model: the API joins the closed network of the Ollama container, if it runs.

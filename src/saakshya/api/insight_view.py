@@ -22,6 +22,7 @@ from saakshya.api.schemas import (
 from saakshya.assistant.brief import Brief
 from saakshya.assistant.cards import MANDATORY, plain
 from saakshya.assistant.desk import CaseRow
+from saakshya.assistant.letters.en import PAPERS
 from saakshya.assistant.tools import plan
 from saakshya.contracts.enums import CaseStatus
 from saakshya.store.chain_trial import ChainTrial
@@ -55,9 +56,6 @@ class AskOwnerView(ApiModel):
 class BriefView(ApiModel):
     asks: list[AskOwnerView]
     papers: list[str]
-    letter: str = Field(
-        description="A draft. It is never sent, and it never says that a check found something"
-    )
     links: list[LinkView]
     reuse: list[ReuseView] = Field(
         description="Other cases that used this case's bank statement. A warning only: no grade changes, nothing blocks"
@@ -258,8 +256,7 @@ def brief_view(
         asks=[
             AskOwnerView(question=a.question, why=a.why, ev_ids=list(a.ev_ids)) for a in brief.asks
         ],
-        papers=list(brief.papers),
-        letter=brief.letter,
+        papers=[PAPERS[p] for p in brief.papers],
         links=list(links),
         reuse=list(reuse),
     )

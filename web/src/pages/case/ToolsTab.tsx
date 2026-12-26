@@ -1,5 +1,5 @@
-// Officer tools: the what-if sliders, what to ask the owner, a draft letter, companies shared with other cases, and a way
-// to put two cases side by side. Reads only. Nothing here changes the case, and the letter is never sent.
+// Officer tools: the what-if sliders, what to ask the owner, companies shared with other cases, and a way
+// to put two cases side by side. Reads only. Nothing here changes the case. A message to the customer is in MessageBox.tsx.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
@@ -153,20 +153,6 @@ export function LinkNote({ links }: { links: BriefView["links"] }) {
   );
 }
 
-function Letter({ letter }: { letter: string }) {
-  const [text, setText] = useState(letter);
-  const [copied, setCopied] = useState(false);
-  return (
-    <section className="box" aria-labelledby="letter-title">
-      <h2 id="letter-title" className="box-title">Letter to the customer, a draft</h2>
-      <p className="muted">It asks for papers only. It never says that a check found something, because that would warn a cheat. Read it, change it, and send it yourself.</p>
-      <label className="sr-only" htmlFor="letter-text">The letter</label>
-      <textarea id="letter-text" rows={Math.min(20, text.split("\n").length + 2)} value={text} onChange={(e) => { setText(e.target.value); setCopied(false); }} />
-      <p><button type="button" onClick={() => void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => setCopied(false))}>Copy the letter</button> <span role="status" className="muted">{copied ? "Copied" : ""}</span></p>
-    </section>
-  );
-}
-
 export function ToolsTab({ caseId, packet, client, onEvidence, brief, showWay = false }: { caseId: string; packet: ReviewPacket | null; client: ToolsClient; onEvidence: (ids: string[]) => void; brief: BriefView | null; showWay?: boolean }) {
   const [others, setOthers] = useState<CaseSummary[]>([]);
   const navigate = useNavigate();
@@ -191,7 +177,6 @@ export function ToolsTab({ caseId, packet, client, onEvidence, brief, showWay = 
               </ol>
             </section>
           )}
-          {brief.letter && <Letter key={brief.letter} letter={brief.letter} />}
         </>
       )}
       {packet && others.length > 0 && (

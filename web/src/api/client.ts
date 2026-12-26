@@ -39,6 +39,9 @@ import type {
   HelperView,
   BriefView,
   WayView,
+  MessageBoxView,
+  SendBody,
+  SendResult,
   PlanView,
   ChainTrialView,
 } from "./types";
@@ -244,7 +247,7 @@ export class ApiClient {
     return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null }, timeoutMs: 45_000 });
   }
 
-  /** What to ask the owner, a draft letter, and companies this case shares with others. */
+  /** What to ask the owner, and companies this case shares with others. */
   getBrief(caseId: string): Promise<BriefView> {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
   }
@@ -340,8 +343,22 @@ export class ApiClient {
    * Creates a draft case (201). The applicant label is sent exactly as given, as the only body field: the server
    * checks 1 to 120 characters. The requested amount is not part of creation (it comes from the loan application).
    */
-  createCase(applicantLabel: string, idempotencyKey: string): Promise<CaseDetail> {
-    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel }, idempotencyKey });
+  createCase(applicantLabel: string, idempotencyKey: string, email?: string): Promise<CaseDetail> {
+    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel, ...(email ? { email } : {}) }, idempotencyKey });
+  }
+
+  /** The address of the business, drafts in three languages, and what was sent. An analyst gets only what was sent. */
+  getMessageBox(caseId: string): Promise<MessageBoxView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/message`);
+  }
+
+  setContact(caseId: string, email: string): Promise<{ email?: string | null }> {
+    return this.request("PUT", `/api/v1/cases/${encodeURIComponent(caseId)}/contact`, { body: { email } });
+  }
+
+  /** One mail. The same key never sends twice. The mail server may take half a minute. */
+  sendMessage(caseId: string, body: SendBody, idempotencyKey: string): Promise<SendResult> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/message`, { body, idempotencyKey, timeoutMs: 60_000 });
   }
 
   /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */

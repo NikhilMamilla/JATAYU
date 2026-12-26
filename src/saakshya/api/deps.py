@@ -44,6 +44,8 @@ from saakshya.api.schemas import (
     RunStarted,
     WorkflowView,
 )
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 if TYPE_CHECKING:
     from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
@@ -267,7 +269,15 @@ class Services(Protocol):
         ...
 
     def get_brief(self, case_id: str) -> BriefView | None:
-        """What to ask the owner, a draft letter and companies shared with other cases. A read only."""
+        """What to ask the owner, and companies shared with other cases. A read only."""
+        ...
+
+    def get_email(self, case_id: str) -> str | None:
+        """The address of the business. A contact detail: never in a log, a chat answer or the audit trail."""
+        ...
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        """The messages to the customer, newest first. A read only."""
         ...
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
@@ -290,6 +300,20 @@ class Services(Protocol):
     def create_case(
         self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
     ) -> CaseDetail: ...
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None: ...
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        """Store a message as "sending" before the mail server is called. False: it was stored before, send nothing."""
+        ...
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        """Close a message once. A sent one is written to the audit trail in the same transaction."""
+        ...
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted: ...
 

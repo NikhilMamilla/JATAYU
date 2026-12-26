@@ -22,6 +22,7 @@ import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { DeleteCase } from "./case/DeleteCase";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
+import { MessageBox } from "./case/MessageBox";
 import { NextStep } from "./case/NextStep";
 import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
 import { RulesTab } from "./case/RulesTab";
@@ -276,7 +277,8 @@ export function CaseDetailPage() {
                   <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />
                 </section>
               )}
-              {finished && brief !== null && brief.letter !== "" && <ToolsTab caseId={detail.case_id} packet={null} client={client} onEvidence={onEvidence} brief={brief} />}
+              {finished && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
+              {finished && brief !== null && brief.asks.length + brief.reuse.length + brief.links.length > 0 && <ToolsTab caseId={detail.case_id} packet={null} client={client} onEvidence={onEvidence} brief={brief} />}
               <StatusHistory detail={detail} />
             </div>
           </div>
@@ -292,6 +294,7 @@ export function CaseDetailPage() {
           />
           <Columns className="case-layout">
             <div className="case-main">
+              {finished && !canDecide && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
               <Tabs
                 label="Case sections"
                 tabs={CASE_TABS.map((t) =>

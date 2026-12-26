@@ -54,17 +54,16 @@ it("shows no slider for falling sales when the sales are not known", async () =>
   expect(screen.queryByRole("slider", { name: /Sales fall by/ })).toBeNull();
 });
 
-it("shows the questions, the shared company and a letter that can be changed", async () => {
-  const brief = { asks: [{ question: "Who owns Kavya?", why: "Money came back.", ev_ids: [] }], papers: ["x"], letter: "Dear Talari,", links: [{ party: "KAVYA AGENCIES", other_case_id: "C2", other_name: "Ganga", also_circle_here: false, payments: 2, paise: 50000000, ev_ids: [] }], reuse: [] };
+it("shows the questions and the shared company; the letter has moved to the message box", async () => {
+  const brief = { asks: [{ question: "Who owns Kavya?", why: "Money came back.", ev_ids: [] }], papers: ["x"], links: [{ party: "KAVYA AGENCIES", other_case_id: "C2", other_name: "Ganga", also_circle_here: false, payments: 2, paise: 50000000, ev_ids: [] }], reuse: [] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
   expect(screen.getByText("Who owns Kavya?")).toBeTruthy();
   expect(screen.getByText(/2 payments/)).toBeTruthy();
-  await userEvent.type(screen.getByLabelText("The letter"), " hello");
-  expect((screen.getByLabelText("The letter") as HTMLTextAreaElement).value).toBe("Dear Talari, hello");
+  expect(screen.queryByRole("textbox")).toBeNull();
 });
 
 it("warns, naming the other case, when a paper was used before, and says that it blocks nothing", () => {
-  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [
+  const brief = { asks: [], papers: [], links: [], reuse: [
     { other_case_id: "C2", other_name: "Ganga", doc_type: "UDYAM", how: "SAME_FILE", detail: null, same_business: false, statement_ev_id: null },
     { other_case_id: "C3", other_name: "Hari", doc_type: "BANK_STATEMENT", how: "SAVED_AGAIN", detail: null, same_business: false, statement_ev_id: null },
     { other_case_id: "C4", other_name: "Indu", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: false, statement_ev_id: null },
@@ -83,14 +82,14 @@ it("warns, naming the other case, when a paper was used before, and says that it
 });
 
 it("says calmly that the same business has another case", () => {
-  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: true, statement_ev_id: null }] };
+  const brief = { asks: [], papers: [], links: [], reuse: [{ other_case_id: "C2", other_name: "Ganga", doc_type: "KYC", how: "SAME_PAN", detail: "XXXXXX201X", same_business: true, statement_ev_id: null }] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
   expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getByText(/This business has another case here/).textContent).toContain("Ganga");
 });
 
 it("shows no warning when no other case used the statement", () => {
-  const brief = { asks: [], papers: [], letter: "", links: [], reuse: [] };
+  const brief = { asks: [], papers: [], links: [], reuse: [] };
   render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
   expect(screen.queryByRole("alert")).toBeNull();
 });

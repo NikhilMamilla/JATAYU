@@ -259,6 +259,7 @@
           "DOCUMENT_INGESTED",
           "USER_CREATED",
           "POLICY_RESULTS_REPLACED",
+          "CUSTOMER_MESSAGE_SENT",
           "RECORD_REPLACED"
         ],
         "title": "AuditAction",
@@ -497,11 +498,6 @@
             "title": "Asks",
             "type": "array"
           },
-          "letter": {
-            "description": "A draft. It is never sent, and it never says that a check found something",
-            "title": "Letter",
-            "type": "string"
-          },
           "links": {
             "items": {
               "$ref": "#/components/schemas/LinkView"
@@ -528,7 +524,6 @@
         "required": [
           "asks",
           "papers",
-          "letter",
           "links",
           "reuse"
         ],
@@ -1140,6 +1135,53 @@
         "title": "CodeView",
         "type": "object"
       },
+      "ContactBody": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null takes the address away",
+            "title": "Email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ContactBody",
+        "type": "object"
+      },
+      "ContactView": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ContactView",
+        "type": "object"
+      },
       "CreateCaseRequest": {
         "additionalProperties": false,
         "description": "The requested amount is not part of case creation: it comes from the parsed loan application\n(`store.lifecycle.create_case` takes the applicant name only).",
@@ -1149,6 +1191,20 @@
             "minLength": 1,
             "title": "Applicant Label",
             "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used only to tell the business the decision",
+            "title": "Email"
           }
         },
         "required": [
@@ -1522,6 +1578,50 @@
           "size_bytes"
         ],
         "title": "Document",
+        "type": "object"
+      },
+      "DraftView": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The key of the main reason, in a rejection",
+            "title": "Reason"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "language",
+          "reason",
+          "subject",
+          "text"
+        ],
+        "title": "DraftView",
         "type": "object"
       },
       "EngineBandView": {
@@ -2687,6 +2787,115 @@
         "title": "MeasuredView",
         "type": "object"
       },
+      "MessageBoxView": {
+        "additionalProperties": false,
+        "properties": {
+          "can_send": {
+            "description": "An officer or admin",
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftView"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "REJECTED",
+                  "SENT_BACK",
+                  "PAPERS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the case can tell the customer now, or null",
+            "title": "Kind"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SentView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no mail can be sent from here at all",
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason that fits what blocked the case",
+            "title": "Reason"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "warn_words": {
+            "description": "Words that may warn a dishonest customer, and the other companies of the case",
+            "items": {
+              "maxLength": 2000,
+              "type": "string",
+              "x-untrusted": true
+            },
+            "title": "Warn Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "can_send",
+          "email",
+          "note",
+          "drafts",
+          "reasons",
+          "reason",
+          "warn_words",
+          "messages"
+        ],
+        "title": "MessageBoxView",
+        "type": "object"
+      },
       "MetricView": {
         "additionalProperties": false,
         "properties": {
@@ -3154,6 +3363,25 @@
         "title": "ReadyResponse",
         "type": "object"
       },
+      "ReasonView": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "ReasonView",
+        "type": "object"
+      },
       "ReuseView": {
         "additionalProperties": false,
         "properties": {
@@ -3544,6 +3772,171 @@
           "total_paise"
         ],
         "title": "SanctionsView",
+        "type": "object"
+      },
+      "SendBody": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]*$",
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "description": "The address on the officer's screen. It must be the stored one",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "language",
+          "subject",
+          "text"
+        ],
+        "title": "SendBody",
+        "type": "object"
+      },
+      "SendResult": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent",
+          "note",
+          "message"
+        ],
+        "title": "SendResult",
+        "type": "object"
+      },
+      "SentView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was not sent, for the officer",
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "SENT",
+              "SENDING",
+              "FAILED",
+              "UNSURE"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 2000,
+            "title": "Subject",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "to": {
+            "maxLength": 2000,
+            "title": "To",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "message_id",
+          "state",
+          "note",
+          "language",
+          "to",
+          "subject",
+          "text",
+          "by_name",
+          "at"
+        ],
+        "title": "SentView",
         "type": "object"
       },
       "Severity": {
@@ -5475,6 +5868,125 @@
         ]
       }
     },
+    "/api/v1/cases/{case_id}/contact": {
+      "put": {
+        "description": "Store, change or take away the e-mail address of the business.",
+        "operationId": "set_contact_api_v1_cases__case_id__contact_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Contact",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/api/v1/cases/{case_id}/decision": {
       "post": {
         "description": "APPROVE (for sanction, draft only), REJECT or SEND_BACK. The services layer audits accept and refuse.",
@@ -5993,6 +6505,248 @@
         "summary": "Get Evidence",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/message": {
+      "get": {
+        "description": "Drafts and the address for an officer; for an analyst only what was sent.",
+        "operationId": "get_message_box_api_v1_cases__case_id__message_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBoxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Message Box",
+        "tags": [
+          "messages"
+        ]
+      },
+      "post": {
+        "description": "Send one mail. The store keeps the message as \"sending\" first, so a second click, a reload or a crash can't\nsend it twice. A refusal comes back as a sentence for the officer, never as a text of the mail server.",
+        "operationId": "send_message_api_v1_cases__case_id__message_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message",
+        "tags": [
+          "messages"
         ]
       }
     },

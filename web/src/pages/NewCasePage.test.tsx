@@ -26,10 +26,11 @@ const create = (value: string) => userEvent.type(screen.getByLabelText("Business
 const submit = () => screen.getByRole("button", { name: "Create and upload documents" }) as HTMLButtonElement;
 
 describe("new case", () => {
-  it("T-UI-83 asks for the business name only, and says the amount is not typed here", () => {
+  it("T-UI-83 asks for the business name and an e-mail that is not required, and says the amount is not typed here", () => {
     show({ createCase: vi.fn() });
     expect(screen.getByRole("heading", { name: "New case" })).toBeTruthy();
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    expect(screen.getAllByRole("textbox")).toHaveLength(2);
+    expect(screen.getByText("Not required. We use it only to tell them the decision.")).toBeTruthy();
     expect(screen.getByText(/The amount is read from the loan application\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: /All cases/ }).getAttribute("href")).toBe("/cases");
   });
@@ -59,6 +60,20 @@ describe("new case", () => {
     const [label, key] = createCase.mock.calls[0] as [string, string];
     expect(label).toBe("Meruva Textiles");
     expect(key.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it("a wrong e-mail address is said at the field, a right one goes along", async () => {
+    const createCase = vi.fn().mockResolvedValue(created);
+    show({ createCase });
+    await create("Meruva Textiles");
+    const field = screen.getByLabelText("E-mail of the business");
+    await userEvent.type(field, "accounts@meruva");
+    await userEvent.click(submit());
+    expect(screen.getByText(/This is not an e-mail address/)).toBeTruthy();
+    expect(createCase).not.toHaveBeenCalled();
+    await userEvent.type(field, ".example");
+    await userEvent.click(submit());
+    expect((createCase.mock.calls[0] as string[])[2]).toBe("accounts@meruva.example");
   });
 
   it("T-UI-86 a double click sends one request", async () => {

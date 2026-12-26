@@ -12,6 +12,7 @@ import pytest
 
 from saakshya.api.insight_view import policy_numbers
 from saakshya.assistant.brief import build_brief
+from saakshya.assistant.letters import draft
 from saakshya.assistant.way import FINDINGS, GENERAL, OBJECTIONS, RULES, Way, way_to_yes
 from saakshya.contracts.codes import OBJECTION_CODES, RULE_CODES
 from saakshya.orchestrator.scorecard_wiring import load_scorecard
@@ -152,7 +153,8 @@ def test_an_unknown_rule_gets_the_general_sentence() -> None:
 def test_nothing_of_it_is_in_the_letter_to_the_customer(name: str) -> None:
     case = TEN[name]
     work = {"documents": [{"doc_type": d} for d in case["papers"]]}
-    letter = build_brief(case["case"], work, case.get("review") or {}).letter
+    papers = build_brief(case["case"], work, case.get("review") or {}).papers
+    letter = draft("SENT_BACK", "en", "Talari", papers=papers)[1]
     way = _way(case)
     for text in (way.headline, way.then or "", *way.moved, *(s.text for s in way.steps)):
         assert not text or text not in letter

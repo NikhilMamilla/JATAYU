@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -51,6 +51,11 @@ class ApiModel(BaseModel):
     """Base for every API model: immutable and strict about unknown fields."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+EMAIL: Final = r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63}){1,8}$"
+"""One plain address. No spaces, commas, quotes or line breaks, so it can't name a second receiver."""
+Email = Annotated[str, StringConstraints(max_length=254, pattern=EMAIL)]
 
 
 # ---------------------------------------------------------------- enums: the contract's own (contracts 0.2.2)
@@ -243,6 +248,9 @@ class CreateCaseRequest(ApiModel):
     (`store.lifecycle.create_case` takes the applicant name only)."""
 
     applicant_label: str = Field(min_length=1, max_length=120)
+    email: Email | None = Field(
+        default=None, description="Used only to tell the business the decision"
+    )
 
 
 class RunStarted(ApiModel):

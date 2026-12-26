@@ -13,6 +13,7 @@ from synthetic.lab import make as lab
 from tests.api.test_lifecycle_services import CASES, StoreHarness, _decision_body, _err
 
 from saakshya.assistant.brief import build_brief
+from saakshya.assistant.letters import draft
 from saakshya.contracts.enums import DocType
 from saakshya.ingestion.slots import BankSlot
 from saakshya.orchestrator import ingestion_wiring, main
@@ -120,9 +121,10 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     assert "It is not a recommendation" in memo and "hard rule did not pass" not in memo
     assert "bank statement" in memo and "CHK_" not in memo and "STATEMENT_" not in memo
     brief = build_brief(desk.get(case_id, ""), desk.get(case_id, "/workflow"), packet)
-    assert "Your bank statement again" in brief.letter
+    letter = draft("SENT_BACK", "en", BUSINESS, papers=brief.papers)[1]
+    assert "Your bank statement again" in letter
     for word in ("add up", "change", "wrong", "found", "check", "fraud", "edit"):
-        assert not re.search(rf"\b{word}", brief.letter.lower()), word
+        assert not re.search(rf"\b{word}", letter.lower()), word
 
     # the first page and the chat give the same reason
     seen = desk.h.client.get("/api/v1/engine/desk", headers=desk.h.headers("officer1")).json()
@@ -137,7 +139,7 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     ).json()
     assert way["verdict"] == "PAPERS" and "does not add up" in way["steps"][0]["text"]
     assert way["then"].endswith("the grade is A and the full ₹20,00,000 fits.")
-    assert not any(s["text"] in brief.letter or s["todo"] in brief.letter for s in way["steps"])
+    assert not any(s["text"] in letter or s["todo"] in letter for s in way["steps"])
 
     # sent back, a fresh statement, a new run
     back = _decision_body(packet, "SEND_BACK", "Please send a fresh statement from the bank.")

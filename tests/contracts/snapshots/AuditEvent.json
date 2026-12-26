@@ -34,6 +34,7 @@
         "DOCUMENT_INGESTED",
         "USER_CREATED",
         "POLICY_RESULTS_REPLACED",
+        "CUSTOMER_MESSAGE_SENT",
         "RECORD_REPLACED"
       ],
       "title": "AuditAction",

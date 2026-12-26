@@ -103,7 +103,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import db, lifecycle
+from saakshya.store import customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
@@ -115,9 +115,12 @@ from saakshya.store.repos import (
     proposals,
     users,
 )
+from saakshya.store.repos import customer_messages as customer_messages_repo
 from saakshya.store.repos import decisions as decisions_repo
 from saakshya.store.repos import documents as documents_repo
 from saakshya.store.repos import evidence as evidence_repo
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 _DESK_CASES: Final = 200
 """Cases the helper on every page looks at: the newest ones."""
@@ -455,7 +458,48 @@ class LifecycleServices:
             synthetic=self._synthetic_cases,
             request_id=request_id,
         )
+        if request.email is not None:
+            self.set_email(actor, record.case_id, request.email)
         return self._detail(conn, record)
+
+    # ------------------------------------------------------------ messages to the customer
+    def get_email(self, case_id: str) -> str | None:
+        return customer_messages_repo.get_email(self._conn(), case_id)
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        return customer_messages_repo.list_for_case(self._conn(), case_id)
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None:
+        try:
+            customer_messages.set_email(self._conn(), self._clock, case_id, email, by=actor.user_id)
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        try:
+            return customer_messages.begin(
+                self._conn(), self._clock, case_id,
+                language=language, to=to, subject=subject, body=text, key=key, by=actor.user_id,
+            )  # fmt: skip
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+        except customer_messages.MayNotSendError as exc:
+            raise ApiError("E-AUTH-003") from exc
+        except customer_messages.NothingToTellError as exc:
+            raise ApiError("E-API-008", {"status": str(exc)}) from exc
+        except customer_messages.AddressChangedError as exc:
+            raise ApiError("E-API-002", {"fields": "body.to"}) from exc
+        except customer_messages.KeyReusedError as exc:
+            raise ApiError("E-API-003") from exc
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        customer_messages.finish(
+            self._conn(), self._clock, message, status, problem, request_id=request_id
+        )
 
     def remove_case(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> None:
         conn = self._conn()
