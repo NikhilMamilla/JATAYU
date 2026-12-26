@@ -3,7 +3,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CaseDetail, ReviewPacket } from "../../api/types";
 import { CaseDetailPage } from "../CaseDetailPage";
@@ -53,8 +53,8 @@ const packet = {
   ],
 } as unknown as ReviewPacket;
 
-async function openCase() {
-  api.getCase.mockResolvedValue(detail);
+async function openCase(over: object = {}) {
+  api.getCase.mockResolvedValue({ ...detail, ...over });
   api.getReview.mockResolvedValue(packet);
   render(
     <MemoryRouter initialEntries={["/cases/CASE-C001"]}>
@@ -134,5 +134,36 @@ describe("decision banner on the page", () => {
     expect(await screen.findByText("Answer: Checked: not evidence at all.")).toBeTruthy();
     expect(document.querySelector(".decision-banner .banner-word")?.textContent).toBe("Can be approved");
     expect(screen.getByRole("tab", { name: "Objections 0" })).toBeTruthy();
+  });
+});
+
+describe("a decided case", () => {
+  const last_decision = { kind: "REJECT", reason_text: "Too risky.", decided_by_name: "officer1", decided_by_role: "officer", decided_at: "2026-12-26T05:50:00Z", run_no: 1 };
+  const box = { kind: "REJECTED", can_send: true, email: "a@b.example", note: null, reasons: [], reason: null, warn_words: [], messages: [], drafts: [{ language: "en", reason: null, subject: "S", text: "Dear customer" }] };
+  const withMessages = (value: object) => { (api as Record<string, unknown>).getMessageBox = vi.fn().mockResolvedValue(value); };
+  afterEach(() => { delete (api as Record<string, unknown>).getMessageBox; });
+
+  it("has Tell customer as its last tab, opens on Summary, and the card opens the tab", async () => {
+    withMessages(box);
+    await openCase({ status: "REJECTED", last_decision });
+    expect(screen.getAllByRole("tab").at(-1)?.textContent).toBe("Tell customer");
+    expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("button", { name: /Delete/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Tell the customer" }));
+    expect(screen.getByRole("tab", { name: "Tell customer" }).getAttribute("aria-selected")).toBe("true");
+    expect(((await screen.findByLabelText("The message")) as HTMLTextAreaElement).value).toBe("Dear customer");
+  });
+
+  it("an open case has no such tab", async () => {
+    withMessages({ ...box, kind: null, drafts: [] });
+    await openCase();
+    expect(screen.queryByRole("tab", { name: "Tell customer" })).toBeNull();
+  });
+
+  it("the tab is never empty when nothing was sent and nothing can be", async () => {
+    withMessages({ ...box, can_send: false, drafts: [] });
+    await openCase({ status: "REJECTED", last_decision });
+    await userEvent.click(screen.getByRole("tab", { name: "Tell customer" }));
+    expect(await screen.findByText("Nothing was sent to the customer.")).toBeTruthy();
   });
 });

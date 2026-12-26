@@ -27,6 +27,7 @@ import "./styles/case.css";
 import "./styles/proof.css";
 import "./styles/newcase.css";
 import "./styles/agents.css";
+import "./styles/after.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 

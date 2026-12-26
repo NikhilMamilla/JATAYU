@@ -10,7 +10,7 @@ import { StatusChip } from "../components/common";
 import { ApiError } from "../errors";
 import styles from "../styles.css?raw";
 import { CaseDetailPage } from "./CaseDetailPage";
-import { RUN_AGAIN_FROM, canRunAgain } from "./RunStart";
+import { RUN_AGAIN_FROM, RunGoing, canRunAgain } from "./RunStart";
 
 const api = vi.hoisted(() => ({ getCase: vi.fn(), getReview: vi.fn(), startRun: vi.fn() }));
 const auth = vi.hoisted(() => ({ client: {} as unknown, session: { user: { username: "u1", role: "officer" } } }));
@@ -161,5 +161,15 @@ describe("Interrupted state", () => {
   it("T-UI-58: the check above can fail: a case awaiting approval does show Approve", async () => {
     await openCase("AWAITING_APPROVAL", packet("AWAITING_APPROVAL"));
     expect(screen.getByRole("button", { name: /approve/i })).toBeTruthy();
+  });
+
+  it("a run that is going shows its seven parts as the server told them, and the way to watch it", () => {
+    const step = (agent: string, state: string) => ({ agent, state }) as never;
+    const steps = [step("intake", "DONE"), step("cash_flow", "WORKING"), step("fraud", "WAITING"), step("credit_risk", "WAITING"), step("policy", "WAITING"), step("structuring", "WAITING"), step("challenger", "DONE"), step("cam_writer", "WAITING")];
+    render(<MemoryRouter><RunGoing caseId="CASE-A001" line="Run 2" steps={steps} every={3} /></MemoryRouter>);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "1Reading the papersDone", "2Money in and outWorking", "3Looking for fraudWaiting", "4GradeWaiting", "5The rulesWaiting", "6Loan sizeWaiting", "7Objections and memoWorking",
+    ]);
+    expect(screen.getByRole("link", { name: "Watch the agents work" }).getAttribute("href")).toBe("/cases/CASE-A001/steps");
   });
 });

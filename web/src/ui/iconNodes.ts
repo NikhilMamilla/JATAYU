@@ -1,4 +1,4 @@
-// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, seven for the tabs and one for the sign-in page.
+// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, eight for the tabs and one for the sign-in page.
 // Each icon is Lucide's list of SVG elements on a 24 x 24 grid.
 
 export const ICON_NODES = {
@@ -39,6 +39,7 @@ export const ICON_NODES = {
   "arrow-left": [["path", {"d": "m12 19-7-7 7-7"}], ["path", {"d": "M19 12H5"}]],
   "arrow-right": [["path", {"d": "M5 12h14"}], ["path", {"d": "m12 5 7 7-7 7"}]],
   "chevron-left": [["path", {"d": "m15 18-6-6 6-6"}]],
+  "mail": [["path", {"d": "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"}], ["rect", {"x": "2", "y": "4", "width": "20", "height": "16", "rx": "2"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 
 export type IconName = keyof typeof ICON_NODES;

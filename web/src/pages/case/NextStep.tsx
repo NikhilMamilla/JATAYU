@@ -5,6 +5,7 @@ import type { CaseDetail, WorkflowView } from "../../api/types";
 import { DocumentList } from "../../components/DocumentList";
 import type { PageClient } from "../../components/PageViewer";
 import { missingKinds, REQUIRED_KINDS } from "../../lib/documents";
+import { canRunAgain } from "../RunStart";
 
 export function nextWords(status: CaseDetail["status"], workflow: WorkflowView): { title: string; text: string; button: string } {
   const missing = missingKinds(workflow.documents.map((d) => d.doc_type));
@@ -16,6 +17,9 @@ export function nextWords(status: CaseDetail["status"], workflow: WorkflowView):
       text: `Nothing is uploaded yet. ${REQUIRED_KINDS.length} documents are mandatory: ${names}.`,
       button: "Upload documents",
     };
+  }
+  if (canRunAgain(status)) {
+    return { title: "The documents of this case", text: names ? `Still missing: ${names}.` : "All mandatory documents are here.", button: "Add a document" };
   }
   if (status === "NEEDS_DOCS" && !missing.some((k) => k.type === "BANK_STATEMENT")) {
     return {
@@ -54,7 +58,7 @@ export function NextStep({
           <p>{words.text}</p>
         </div>
         {canUpload ? (
-          <Link className="btn btn-main" to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>
+          <Link className={canRunAgain(detail.status) ? "btn" : "btn btn-main"} to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>
             {words.button}
           </Link>
         ) : (

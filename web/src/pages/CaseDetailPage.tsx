@@ -17,6 +17,7 @@ import { isLoadedData } from "../lib/documents";
 import { whoText } from "../lib/decision";
 import { formatWhen } from "../lib/when";
 import { Icon, panelId, tabId, Tabs, Loader, type IconName } from "../ui";
+import { DecidedCard, isDecided } from "./case/DecidedCard";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { canDelete, DeleteCase, DeleteQuestion } from "./case/DeleteCase";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
@@ -35,7 +36,7 @@ import { PrintMemo } from "./memo/PrintMemo";
 import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
 import { AskButton, AskPanel, starters } from "./AskPanel";
 import { EvidencePanel, holdersOf } from "./EvidencePanel";
-import { RunStart } from "./RunStart";
+import { RunGoing, RunStart } from "./RunStart";
 import { useDecision } from "./useDecision";
 
 export type CaseDetailState =
@@ -73,6 +74,7 @@ function hasBank(workflow: WorkflowView | null): boolean {
 export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false): string {
   if (status === "NEEDS_DOCS") return bankIsHere ? BANK_ADDED_MESSAGE : NEEDS_DOCS_MESSAGE;
   if (status !== undefined && LIVE_STATUSES.has(status)) return "The agents are working on this case. The result comes by itself.";
+  if (status === "INTERRUPTED" || status === "AGENT_FAILED") return "The last run did not finish, so there is no loan to look at yet.";
   if (missing.includes("RUN")) return "No agent has worked on this case yet. Add the documents, then start the analysis.";
   if (missing.length === 0) return "The agents have not finished this case yet.";
   return "The agents could not work out a loan from these documents, so there is nothing to approve.";
@@ -231,6 +233,8 @@ export function CaseDetailPage() {
     <div className="notice case-links" role="note"><strong>Seen in another case.</strong> <LinkNote links={brief.links.slice(0, 3)} /></div>
   ) : null;
   const proof = evidenceIds.length > 0;
+  const decided = isDecided(detail);
+  const messages = "getMessageBox" in client;
   // Hetu and the proof take the place of the page. The page stays behind them, hidden: nothing typed is lost.
   return (
     <>
@@ -243,9 +247,9 @@ export function CaseDetailPage() {
         </h1>
         <div className="case-actions">
           <AskButton onOpen={() => setAsking(true)} />
-          {detail.current_run_no !== null && detail.current_run_no !== undefined && (
+          {!live && detail.current_run_no !== null && detail.current_run_no !== undefined && (
             <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}/steps`}>
-              {LIVE_STATUSES.has(detail.status) ? "Watch the agents work" : <span>See what each agent did<span className="case-wide">, step by step</span></span>}{" "}
+              <span>See what each agent did<span className="case-wide">, step by step</span></span>{" "}
               <Icon name="chevron-right" />
             </Link>
           )}
@@ -256,21 +260,20 @@ export function CaseDetailPage() {
           {canUpload && <DeleteCase detail={detail} asking={deleting} onAsk={() => setDeleting(true)} />}
         </div>
       </div>
-      {canUpload && <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />}
+      {canUpload && <RunStart caseId={detail.case_id} status={detail.status} runNo={detail.current_run_no} client={client} onStarted={onStarted} />}
       {live && (
-        <p className="muted case-live" role="status">
-          The analysis has not finished yet. This page updates itself every {POLL_MS / 1000} seconds.
-        </p>
+        <RunGoing
+          caseId={detail.case_id}
+          line={lastRun ? `Run ${lastRun.run_no} is queued for analysis.` : detail.status === "QUEUED" ? "Queued for analysis" : `Run ${workflow?.run_no ?? detail.current_run_no ?? 1}`}
+          queued={detail.status === "QUEUED"}
+          steps={workflow?.steps ?? []}
+          every={POLL_MS / 1000}
+        />
       )}
       {refreshError && (
         <div className="case-live">
           <p className="muted">The page stopped updating itself. Reload the page to see the latest state.</p>
           <ErrorNotice error={refreshError} />
-        </div>
-      )}
-      {lastRun && (
-        <div className="ok" role="status">
-          Run {lastRun.run_no} is queued for analysis.
         </div>
       )}
       {lastDecision && (
@@ -294,7 +297,7 @@ export function CaseDetailPage() {
                   <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />
                 </section>
               )}
-              {finished && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
+              {finished && messages && <MessageBox caseId={detail.case_id} client={client} />}
               {finished && brief !== null && brief.asks.length + brief.reuse.length + brief.links.length > 0 && <ToolsTab caseId={detail.case_id} packet={null} client={client} onEvidence={onEvidence} brief={brief} />}
               <StatusHistory detail={detail} />
             </div>
@@ -314,10 +317,10 @@ export function CaseDetailPage() {
                 mayDecide={canUpload}
                 held={cap ? (CAPS[cap.cap_code] ?? "a finding") : null}
               />
-              {finished && !canDecide && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
+              {finished && !canDecide && !decided && messages && <MessageBox caseId={detail.case_id} client={client} />}
               <Tabs
                 label="Case sections"
-                tabs={CASE_TABS.map((t) =>
+                tabs={(decided && messages ? [...CASE_TABS, TELL_TAB] : CASE_TABS).map((t) =>
                   t.id === "objections"
                     ? { ...t, count: openCount(canDecide ? decision.objections : packet.objections) }
                     : t,
@@ -357,6 +360,11 @@ export function CaseDetailPage() {
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
+              {decided && messages && (
+                <CasePanel id="tell" active={tab}>
+                  <MessageBox caseId={detail.case_id} client={client} none="Nothing was sent to the customer." />
+                </CasePanel>
+              )}
             </div>
             {canDecide && canUpload ? (
               <DecisionPanel packet={packet} decision={decision} name={name} onTab={openTab} question={deleteQuestion} />
@@ -370,8 +378,12 @@ export function CaseDetailPage() {
                 <h2 id="view-title">The decision</h2>
                 <p className="muted">An officer decides this case.</p>
               </section>
+            ) : decided ? (
+              <DecidedCard detail={detail} packet={packet} client={client} tell={messages ? { label: canUpload ? "Tell the customer" : "What the customer was told", open: () => openTab("tell") } : null} />
             ) : (
-              <DecidedPanel detail={detail} />
+              <div className="decision-panel decision-panel-none">
+                <p className="muted">A decision is possible once the agents have finished.</p>
+              </div>
             )}
           </div>
         </>
@@ -407,42 +419,6 @@ export const UPLOAD_FROM: ReadonlySet<CaseStatus> = new Set<CaseStatus>([
   "INTERRUPTED",
 ]);
 
-/** The right side once nothing can be decided: the recorded decision with its reason, or why there is none yet. */
-function DecidedPanel({ detail }: { detail: CaseDetail }) {
-  const decided = detail.last_decision;
-  if (!decided || !DECIDED.has(detail.status)) {
-    return (
-      <div className="decision-panel decision-panel-none">
-        <p className="muted">A decision is possible once the agents have finished.</p>
-      </div>
-    );
-  }
-  return (
-    <section className="decision-panel" aria-labelledby="decided-title">
-      <h2 id="decided-title">{DECIDED.get(detail.status)}</h2>
-      <dl className="facts">
-        <dt>By</dt>
-        <dd>{whoText(decided)}</dd>
-        <dt>When</dt>
-        <dd>{formatWhen(decided.decided_at)}</dd>
-      </dl>
-      <h3>Reason</h3>
-      {decided.reason_text.trim() === "" ? (
-        <p className="muted">None was written. An approval with nothing to answer does not need one.</p>
-      ) : (
-        <blockquote className="decided-reason">{decided.reason_text}</blockquote>
-      )}
-      <p className="muted">A decision is final. It is also in the audit trail.</p>
-    </section>
-  );
-}
-
-const DECIDED: ReadonlyMap<CaseStatus, string> = new Map<CaseStatus, string>([
-  ["APPROVED", "Approved"],
-  ["REJECTED", "Rejected"],
-  ["SENT_BACK", "Sent back"],
-]);
-
 const CASE_TABS: { id: CaseTab; label: string; icon: IconName }[] = [
   { id: "summary", icon: "layout-grid", label: "Summary" },
   { id: "rules", icon: "list-checks", label: "Rules" },
@@ -452,6 +428,8 @@ const CASE_TABS: { id: CaseTab; label: string; icon: IconName }[] = [
   { id: "tools", icon: "sliders", label: "Tools" },
   { id: "history", icon: "history", label: "History" },
 ];
+/** Only on a decided case, and never the tab that opens first. */
+const TELL_TAB: (typeof CASE_TABS)[number] = { id: "tell", icon: "mail", label: "Tell customer" };
 
 /** Every panel stays mounted; a closed one only gets the hidden attribute. */
 function CasePanel({ id, active, children }: { id: CaseTab; active: CaseTab; children: ReactNode }) {

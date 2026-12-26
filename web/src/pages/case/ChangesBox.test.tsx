@@ -30,9 +30,9 @@ test("says first what became of the problem, then why the case ran again, then t
   expect(screen.getByText(/no longer there/)).toBeTruthy();
   expect(screen.getByText(/Sent back by officer1 on 26 December/)).toBeTruthy();
   const rows = within(screen.getByRole("table")).getAllByRole("row").map((r) => r.textContent);
-  expect(rows[0]).toBe("WhatBefore (run 1)Now (run 2)");
-  expect(rows[1]).toBe("Bank statementThe earlier fileA new file");
-  expect(rows[2]).toBe("A row does not add upGoneRow 41Not found");
+  expect(rows[0]).toBe("WhatBefore (run 1)Now (run 2)Change");
+  expect(rows[1]).toBe("Bank statementThe earlier fileA new fileChanged");
+  expect(rows[2]).toBe("A row does not add upRow 41Not foundGone");
   expect(rows[3]).toContain("Not checked");
 });
 

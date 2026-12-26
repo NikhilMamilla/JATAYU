@@ -1,0 +1,98 @@
+/* A decided case (pages/case/DecidedCard.tsx, MessageBox.tsx), a run that stopped or is going (pages/RunStart.tsx) and
+   what changed since the last run (ChangesBox.tsx). Colour token names only, never a hex value. */
+.decision-panel.decided { height: auto; min-height: 0; max-height: none; }
+.decision-panel .stamp { display: flex; align-items: center; gap: 14px; margin: 4px 0 14px; padding: 12px 16px; border: 2px solid currentColor; font: 800 30px/36px var(--font-display); }
+.stamp-pass { color: var(--pass); }
+.stamp-stop { color: var(--stop); }
+.stamp-warn { color: var(--warn); }
+.decided dl { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px 12px; margin: 0 0 10px; font-size: 15px; line-height: 22px; }
+.decided dt { color: var(--muted); }
+.decided dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.decided-next { display: flex; flex-direction: column; gap: 12px; margin-top: 8px; }
+.decided-next .print-memo { margin: 0; }
+.decided-next :is(button, .btn) { box-sizing: border-box; justify-content: center; width: 100%; min-height: 48px; margin: 0; font-weight: 600; font-size: 16px; text-decoration: none; }
+
+/* Eight tabs, on a decided case, still fit in one row next to the card. */
+.case-main > .tabs:has(> :nth-child(8)) { gap: 3px; }
+.tabs:has(> :nth-child(8)) > .tab { gap: 5px; padding: 0 7px; font-size: 14px; }
+
+.message-box { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; padding: 22px 24px; border: 1px solid var(--text); }
+.message-box > * { margin: 0; }
+.message-head { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.message-head > * { margin: 0; }
+.message-box .box-title { margin: 0; font: 800 24px/30px var(--font-display); }
+.message-write { display: flex; flex-direction: column; gap: 14px; }
+.message-write > * { margin: 0; }
+.message-row { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 16px; align-items: center; }
+.message-row p { max-width: none; margin: 0; font-size: 17px; overflow-wrap: anywhere; }
+.message-row p .linklike { margin-left: 14px; font-size: 15px; }
+.message-row-tall { align-items: start; }
+.message-row-tall > .message-label { padding-top: 11px; }
+.message-label { margin: 0; font: 700 15px/22px var(--font-sans); }
+.message-row :is(input, select, textarea) { box-sizing: border-box; width: 100%; max-width: none; min-height: 48px; margin: 0; padding: 10px 14px; border: 1px solid var(--edge); font: 400 16px/26px var(--font-sans); }
+.message-row select { padding-right: 48px; }
+.message-row textarea { resize: vertical; }
+.message-address { display: flex; gap: 10px; }
+.message-address input { max-width: 420px; }
+.message-address button { min-height: 48px; margin: 0; }
+.message-langs { display: flex; width: max-content; max-width: 100%; border: 1px solid var(--text); }
+.message-langs button { min-width: 120px; min-height: 44px; margin: 0; justify-content: center; border: 0; border-radius: 0; font: 600 16px/22px var(--font-sans); }
+.message-langs button + button { border-left: 1px solid var(--text); }
+.message-langs button[aria-pressed="true"] { background: var(--btn); color: var(--onbtn); box-shadow: inset 0 -4px 0 var(--accent); }
+.message-write > :is(.warn, .error, .actions, .confirm) { margin-left: 146px; }
+.message-write > .confirm { width: auto; max-width: 640px; }
+.message-write > .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.message-write > .actions button { min-height: 48px; margin: 0; padding: 0 28px; font-weight: 600; font-size: 16px; }
+.message-told { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 0 16px; align-items: center; padding: 16px 18px; border: 1.5px solid var(--pass); background: var(--passbg); }
+.message-told > p { max-width: none; margin: 0; padding-right: 210px; }
+.message-told > p strong, .message-told > p .muted { display: block; }
+.message-tick { display: grid; place-items: center; width: 44px; height: 44px; background: var(--pass); color: var(--card); }
+.message-told details { grid-column: 1 / -1; }
+.message-told summary { position: absolute; top: 14px; right: 18px; box-sizing: border-box; display: flex; align-items: center; min-height: 48px; padding: 0 20px; border: 1.5px solid var(--text); background: var(--card); color: var(--text); font: 600 15px/20px var(--font-sans); cursor: pointer; list-style: none; }
+.message-told summary::-webkit-details-marker { display: none; }
+.message-told summary:hover { background: var(--sunk); }
+.message-told details[open] { margin-top: 16px; padding: 16px 20px; border: 1px solid var(--edge); background: var(--card); }
+.message-told details p { max-width: none; margin: 0; }
+.message-subject { font-weight: 700; }
+.message-told details .message-text { margin-top: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.run-card { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 22px 26px; border: 1.5px solid var(--text); border-left: 10px solid var(--edge); background: var(--card); }
+.run-card-pass { border-left-color: var(--pass); }
+.run-card-stop { border-left-color: var(--stop); }
+.run-card-warn { border-left-color: var(--accent); }
+.run-card p { max-width: 100ch; margin: 0; font-size: 17px; line-height: 26px; }
+.run-card .run-card-small { margin: 0; color: var(--muted); font: 600 12px/18px var(--font-mono); letter-spacing: 0.08em; text-transform: uppercase; }
+.run-card .run-card-title { margin: 4px 0; font: 800 28px/34px var(--font-display); }
+.run-card > :is(button, .btn) { box-sizing: border-box; flex: none; min-height: 48px; margin: 0; padding: 0 20px; font-weight: 600; font-size: 16px; text-decoration: none; }
+.run-again, .run-going { margin: 0 0 18px; }
+.run-card-wait { box-sizing: border-box; min-height: 144px; color: var(--muted); }
+.run-parts { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 18px 0 0; padding: 0; }
+.run-parts li { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 0; padding: 16px 8px; border: 1.5px solid var(--rule); background: var(--card); text-align: center; }
+.run-parts strong { font: 800 24px/28px var(--font-display); }
+.run-parts span { min-height: 42px; font-weight: 600; font-size: 15px; line-height: 21px; }
+.run-parts small { color: var(--muted); font: 600 12px/16px var(--font-mono); }
+.run-parts .run-part-working { border-color: var(--accent); }
+.run-parts .run-part-working small { color: var(--atext); }
+.run-parts .run-part-done { border-color: var(--text); }
+.run-parts .run-part-done small { color: var(--pass); }
+
+.changes table { width: 100%; margin: 16px 0 0; border-collapse: collapse; border: 1.5px solid var(--text); background: var(--card); }
+.changes th, .changes td { padding: 11px 16px; border: 1px solid var(--rule); text-align: left; vertical-align: middle; font: 400 16px/22px var(--font-sans); text-transform: none; letter-spacing: 0; overflow-wrap: anywhere; }
+.changes thead th { border-color: var(--text); background: var(--sunk); font: 700 14px/20px var(--font-sans); }
+.changes { margin: 0 0 16px; }
+.changes tbody th { width: 22%; color: var(--text); font-weight: 700; }
+.changes :is(th, td):last-child { width: 140px; text-align: center; }
+.changes > .muted { margin: 10px 0 0; }
+.changes-state { display: inline-block; box-sizing: border-box; min-width: 108px; padding: 4px 10px; border: 1.5px solid var(--text); font: 700 14px/19px var(--font-sans); white-space: nowrap; }
+.changes-gone { border-color: var(--pass); color: var(--pass); }
+.changes-new, .changes-same { border-color: var(--stop); color: var(--stop); }
+.changes-unchecked { border-color: var(--warn); color: var(--warn); }
+@media (max-width: 900px) {
+  .run-card { flex-direction: column; align-items: stretch; }
+  .run-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .message-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .message-row-tall > .message-label { padding-top: 0; }
+  .message-write > :is(.warn, .error, .actions, .confirm) { margin-left: 0; }
+  .message-told > p { padding-right: 0; }
+  .message-told summary { position: static; margin-top: 12px; width: max-content; }
+}

@@ -45,6 +45,7 @@ describe("no review packet", () => {
     expect(noPacketMessage(["CAM_VERSION"])).toBe(noLoan);
     expect(noPacketMessage(["RUN"])).toMatch(/^No agent has worked on this case yet\./);
     expect(noPacketMessage([])).toBe("The agents have not finished this case yet.");
+    expect(noPacketMessage(["LOAN_PROPOSAL"], "INTERRUPTED")).toMatch(/did not finish/); // not the fault of the documents
     expect(noPacketMessage(["RUN"], "RUNNING")).toMatch(/^The agents are working/);
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS")).toMatch(/bank statement is missing/);
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true)).toMatch(/It has been added since/);
