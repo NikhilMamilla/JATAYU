@@ -472,6 +472,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/cases/{case_id}/way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Way
+         * @description What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides.
+         */
+        get: operations["get_way_api_v1_insight_cases__case_id__way_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/questions": {
         parameters: {
             query?: never;
@@ -1122,8 +1142,24 @@ export interface components {
             case_id: string;
             /** Grade */
             grade?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "STUCK" | "READY" | "ANSWERS" | "BLOCKED";
+            /**
+             * Missing
+             * @description Kinds of papers that are not there yet
+             * @default []
+             */
+            missing: string[];
             /** Name */
             name: string;
+            /**
+             * Waited
+             * @description In words, for example "waiting for 2 days"
+             */
+            waited: string;
             /** Why */
             why: string;
         };
@@ -2050,6 +2086,51 @@ export interface components {
             user_id: string;
             /** Username */
             username: string;
+        };
+        /** WayStepView */
+        WayStepView: {
+            /** Ev Ids */
+            ev_ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "PAPER" | "STUCK" | "ANSWER" | "LOAN" | "NICE";
+            /** Text */
+            text: string;
+            /** Todo */
+            todo: string;
+            /**
+             * Who
+             * @description Who has to act
+             * @enum {string}
+             */
+            who: "you" | "customer";
+        };
+        /**
+         * WayView
+         * @description A calculation, not a promise. Never for a letter, a printed memo or the analyst.
+         */
+        WayView: {
+            /** Headline */
+            headline: string;
+            /**
+             * Moved
+             * @description What moved the grade
+             */
+            moved: string[];
+            /** Steps */
+            steps: components["schemas"]["WayStepView"][];
+            /**
+             * Then
+             * @description The grade and the loan once the papers are settled
+             */
+            then: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "CLEAR" | "ANSWERS" | "LOAN" | "PAPERS" | "STUCK" | "WAIT";
         };
         /** WorkflowCapView */
         WorkflowCapView: {
@@ -4069,6 +4150,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_way_api_v1_insight_cases__case_id__way_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WayView"];
                 };
             };
             /** @description Unauthorized */

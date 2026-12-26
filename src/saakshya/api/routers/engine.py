@@ -7,7 +7,7 @@ from fastapi import APIRouter
 
 from saakshya.api.auth import AdminDep, AnyRoleDep
 from saakshya.api.code_view import CodeView, code_view
-from saakshya.api.deps import ServicesDep
+from saakshya.api.deps import ClockDep, ServicesDep
 from saakshya.api.desk_view import DeskView, desk_view
 from saakshya.api.engine_view import engine_view
 from saakshya.api.errors import error_responses
@@ -27,5 +27,5 @@ def get_code(user: AdminDep) -> CodeView:
 
 
 @router.get("/desk", response_model=DeskView, responses=error_responses(401, 403, 503))
-def get_desk(user: AnyRoleDep, services: ServicesDep) -> DeskView:
-    return desk_view(services)
+def get_desk(user: AnyRoleDep, services: ServicesDep, clock: ClockDep) -> DeskView:
+    return desk_view(services, clock.now())

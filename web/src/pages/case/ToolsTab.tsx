@@ -11,8 +11,9 @@ import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { rupeesText } from "./MoneyCircle";
 import { rateText } from "./SummaryTab";
+import { WayBox } from "./WayBox";
 
-export type ToolsClient = Pick<ApiClient, "getBrief" | "getPlan" | "listCases">;
+export type ToolsClient = Pick<ApiClient, "getBrief" | "getPlan" | "getWay" | "listCases">;
 const LAKH = 1_00_000_00;
 
 export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string; packet: ReviewPacket; client: Pick<ApiClient, "getPlan">; onEvidence: (ids: string[]) => void }) {
@@ -140,7 +141,7 @@ function Letter({ letter }: { letter: string }) {
   );
 }
 
-export function ToolsTab({ caseId, packet, client, onEvidence, brief }: { caseId: string; packet: ReviewPacket | null; client: ToolsClient; onEvidence: (ids: string[]) => void; brief: BriefView | null }) {
+export function ToolsTab({ caseId, packet, client, onEvidence, brief, showWay = false }: { caseId: string; packet: ReviewPacket | null; client: ToolsClient; onEvidence: (ids: string[]) => void; brief: BriefView | null; showWay?: boolean }) {
   const [others, setOthers] = useState<CaseSummary[]>([]);
   const navigate = useNavigate();
   useEffect(() => {
@@ -150,6 +151,7 @@ export function ToolsTab({ caseId, packet, client, onEvidence, brief }: { caseId
   }, [client, caseId]);
   return (
     <div className="tools">
+      {showWay && <WayBox caseId={caseId} client={client} onEvidence={onEvidence} />}
       {packet && <WhatIf caseId={caseId} packet={packet} client={client} onEvidence={onEvidence} />}
       {brief === null ? <p className="muted">The questions could not be read. Reload the page.</p> : (
         <>

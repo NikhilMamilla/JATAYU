@@ -7,7 +7,7 @@ import { Desk, shortMoney } from "./DeskPage";
 
 afterEach(cleanup);
 const desk = (over: Partial<DeskView> = {}): DeskView => ({
-  waiting: [{ case_id: "C1", name: "Talari Traders", blocked: true, why: "CIRCLE", amount_paise: 20_00_000_00, grade: "E" }],
+  waiting: [{ case_id: "C1", name: "Talari Traders", group: "BLOCKED", missing: [], waited: "waiting for 2 days", blocked: true, why: "CIRCLE", amount_paise: 20_00_000_00, grade: "E" }],
   cases: 3, decided: 1, asked_paise: 1_20_00_000_00, blocked_paise: 20_00_000_00,
   found: [{ code: "CIRCULAR_TRADING", cases: 1 }], agents: [{ code: "fraud", cases: 1 }], measured: null, ...over,
 });
@@ -19,6 +19,17 @@ describe("the desk", () => {
     expect(await screen.findByText("1 case waits for you")).toBeTruthy();
     expect(screen.getByRole("link", { name: /Talari Traders/ }).getAttribute("href")).toBe("/cases/C1");
     expect(screen.getByText("₹1.2 crore")).toBeTruthy();
+  });
+  it("puts the groups under their own headings and says what is missing and how long it waits", async () => {
+    const line = desk().waiting[0]!;
+    show(desk({ waiting: [
+      { ...line, case_id: "C2", name: "Palmora", group: "STUCK", blocked: false, why: "MISSING", missing: ["BANK_STATEMENT"], waited: "waiting for 5 minutes", grade: null },
+      { ...line, case_id: "C3", name: "Meruva", group: "READY", blocked: false, why: "CLEAR" },
+      line,
+    ] }));
+    expect(await screen.findByText("3 cases wait for you")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Something is stuck", "Ready for a quick yes or no", "Blocked: reject or send back"]);
+    expect(screen.getByRole("link", { name: /Palmora/ }).textContent).toContain("Missing: Bank statement · waiting for 5 minutes");
   });
   it("shows no test result when nothing was measured", async () => {
     show(desk({ waiting: [] }));

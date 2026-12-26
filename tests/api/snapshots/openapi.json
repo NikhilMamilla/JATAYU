@@ -1315,8 +1315,32 @@
             ],
             "title": "Grade"
           },
+          "group": {
+            "enum": [
+              "STUCK",
+              "READY",
+              "ANSWERS",
+              "BLOCKED"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "description": "Kinds of papers that are not there yet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "waited": {
+            "description": "In words, for example \"waiting for 2 days\"",
+            "title": "Waited",
             "type": "string"
           },
           "why": {
@@ -1327,8 +1351,10 @@
         "required": [
           "case_id",
           "name",
+          "group",
           "blocked",
-          "why"
+          "why",
+          "waited"
         ],
         "title": "DeskCaseView",
         "type": "object"
@@ -3831,6 +3857,117 @@
           "role"
         ],
         "title": "UserView",
+        "type": "object"
+      },
+      "WayStepView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "PAPER",
+              "STUCK",
+              "ANSWER",
+              "LOAN",
+              "NICE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "todo": {
+            "title": "Todo",
+            "type": "string"
+          },
+          "who": {
+            "description": "Who has to act",
+            "enum": [
+              "you",
+              "customer"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "todo",
+          "who",
+          "ev_ids"
+        ],
+        "title": "WayStepView",
+        "type": "object"
+      },
+      "WayView": {
+        "additionalProperties": false,
+        "description": "A calculation, not a promise. Never for a letter, a printed memo or the analyst.",
+        "properties": {
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "moved": {
+            "description": "What moved the grade",
+            "items": {
+              "maxLength": 2000,
+              "type": "string",
+              "x-untrusted": true
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WayStepView"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "then": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grade and the loan once the papers are settled",
+            "title": "Then"
+          },
+          "verdict": {
+            "enum": [
+              "CLEAR",
+              "ANSWERS",
+              "LOAN",
+              "PAPERS",
+              "STUCK",
+              "WAIT"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "headline",
+          "steps",
+          "then",
+          "moved"
+        ],
+        "title": "WayView",
         "type": "object"
       },
       "WorkflowCapView": {
@@ -6953,6 +7090,105 @@
           }
         ],
         "summary": "Get Plan",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/way": {
+      "get": {
+        "description": "What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides.",
+        "operationId": "get_way_api_v1_insight_cases__case_id__way_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Way",
         "tags": [
           "insight"
         ]

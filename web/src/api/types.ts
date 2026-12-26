@@ -49,6 +49,7 @@ export type ActivityView = Schemas["ActivityView"];
 export type IdentifiedView = Schemas["IdentifiedView"];
 export type HelperView = Schemas["HelperView"];
 export type BriefView = Schemas["BriefView"];
+export type WayView = Schemas["WayView"];
 export type PlanView = Schemas["PlanView"];
 export type ChainTrialView = Schemas["ChainTrialView"];
 export type SanctionsView = Schemas["SanctionsView"];

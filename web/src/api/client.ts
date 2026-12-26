@@ -38,6 +38,7 @@ import type {
   IdentifiedView,
   HelperView,
   BriefView,
+  WayView,
   PlanView,
   ChainTrialView,
 } from "./types";
@@ -246,6 +247,11 @@ export class ApiClient {
   /** What to ask the owner, a draft letter, and companies this case shares with others. */
   getBrief(caseId: string): Promise<BriefView> {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
+  }
+
+  /** What stands in the way of a yes, and what moved the grade. Officer and admin only. */
+  getWay(caseId: string): Promise<WayView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/way`);
   }
 
   /** The EMI and the cover for another amount or time, and when sales fall. Nothing is saved. */
