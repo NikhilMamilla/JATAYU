@@ -49,7 +49,7 @@ def _decide(h: StoreHarness, kind: str) -> tuple[str, dict[str, Any]]:  # noqa: 
     done = h.client.post(
         f"{CASES}/{case_id}/decision",
         json=_decision_body(packet, kind, "SYNTHETIC reason"),
-        headers=h.headers("officer1"),
+        headers=h.headers("officer2" if kind == "APPROVE" else "officer1"),  # officer1 opened it
     )
     assert done.status_code == 200, done.text
     return case_id, packet
@@ -77,7 +77,7 @@ def test_an_approval_shows_the_terms_that_were_approved(h: StoreHarness) -> None
     assert (item["amount_paise"], item["emi_paise"], item["rate_bp"], item["months"]) == (
         loan["amount_paise"], loan["emi_paise"], loan["rate_bp"], loan["tenure_months"],
     )  # fmt: skip
-    assert item["grade"] == loan["risk_grade"] and item["approved_by"] == "officer1"
+    assert item["grade"] == loan["risk_grade"] and item["approved_by"] == "officer2"
     assert item["reason"] == "SYNTHETIC reason" and item["entry_id"].startswith("LEDGER-")
     assert (item["proposal_hash"], item["memo_hash"]) == (
         packet["proposal_hash"],

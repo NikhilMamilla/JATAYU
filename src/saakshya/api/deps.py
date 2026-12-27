@@ -28,6 +28,7 @@ from saakshya.api.sanctions_view import SanctionsView
 from saakshya.api.schemas import (
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     CaseDetail,
@@ -361,6 +362,8 @@ class Services(Protocol):
     ) -> tuple[list[AuditEventView], int]: ...
 
     def verify_audit_chain(self) -> AuditVerifyResponse: ...
+
+    def audit_checkpoint(self) -> AuditCheckpointView: ...
 
 
 # ---------------------------------------------------------------- dependencies

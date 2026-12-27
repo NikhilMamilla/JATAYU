@@ -71,9 +71,9 @@ class Desk:
         body: dict[str, Any] = resp.json()
         return body
 
-    def post(self, case_id: str, tail: str, body: dict[str, Any]) -> Any:
+    def post(self, case_id: str, tail: str, body: dict[str, Any], who: str = "officer1") -> Any:
         return self.h.client.post(
-            f"{CASES}/{case_id}{tail}", json=body, headers=self.h.headers("officer1")
+            f"{CASES}/{case_id}{tail}", json=body, headers=self.h.headers(who)
         )
 
 
@@ -112,7 +112,7 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     answer = {"answer_text": "The owner says it is a printing mistake."}
     refused = desk.post(case_id, f"/objections/{hard['objection_id']}/answer", answer)
     assert refused.status_code == 409 and _err(refused) == "E-DEC-005", refused.text
-    refused = desk.post(case_id, "/decision", _decision_body(packet))
+    refused = desk.post(case_id, "/decision", _decision_body(packet), "officer2")
     assert refused.status_code == 409 and _err(refused) == "E-DEC-002"
     assert desk.h.count("decisions", case_id) == 0
 

@@ -67,10 +67,16 @@ _SHA = "d" * 64
 _EV = make_ev_id(_SHA, "T", 1, 1)
 _PASSWORDS = {  # test only
     "officer1": "officer1-test-only-pw",
+    "officer2": "officer2-test-only-pw",
     "analyst1": "analyst1-test-only-pw",
     "admin1": "admin1-test-only-pw",
 }
-_ROLES = {"officer1": Role.OFFICER, "analyst1": Role.ANALYST, "admin1": Role.ADMIN}
+_ROLES = {
+    "officer1": Role.OFFICER,
+    "officer2": Role.OFFICER,
+    "analyst1": Role.ANALYST,
+    "admin1": Role.ADMIN,
+}
 
 
 class StoreHarness:
@@ -82,7 +88,12 @@ class StoreHarness:
         self.services = LifecycleServices(self.db_path, self.clock)
         hasher = PasswordHasher(4)
         self.user_ids: dict[str, str] = {}
-        for username in ("admin1", "officer1", "analyst1"):  # admin1 is the bootstrap user
+        for username in (
+            "admin1",
+            "officer1",
+            "officer2",
+            "analyst1",
+        ):  # admin1 is the bootstrap user
             self.user_ids[username] = self.services.create_user(
                 username=username,
                 role=_ROLES[username],
@@ -561,7 +572,7 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
     case_id, packet = _ready_case(h, objections=(_objection(objection_id),))
     officer = h.headers("officer1")
     blocked = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=officer
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert blocked.status_code == 409
     assert _err(blocked) == "E-DEC-002"
@@ -579,13 +590,13 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
 
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=officer).json()
     no_reason = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert _err(no_reason) == "E-DEC-007"
     approved = h.client.post(
         f"{CASES}/{case_id}/decision",
         json=_decision_body(packet, reason="Sweep transfers explained; within policy."),
-        headers=h.headers("officer1"),
+        headers=h.headers("officer2"),
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["resulting_status"] == "APPROVED"
@@ -691,14 +702,14 @@ def test_t_api_100_ledger_entry_appears_only_through_finalize_decision(h: StoreH
     assert h.count("ledger_drafts", case_id) == 0  # no ledger row before a decision
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1")).json()
     refused = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert _err(refused) == "E-DEC-007"
     assert h.count("ledger_drafts", case_id) == 0  # a refusal writes no ledger row
     ok = h.client.post(
         f"{CASES}/{case_id}/decision",
         json=_decision_body(packet, reason="SYNTHETIC: approved for sanction."),
-        headers=h.headers("officer1"),
+        headers=h.headers("officer2"),
     )
     assert ok.status_code == 200, ok.text
     rows = h.conn.execute(
@@ -710,7 +721,7 @@ def test_t_api_100_ledger_entry_appears_only_through_finalize_decision(h: StoreH
 def test_t_api_101_audit_chain_verifies_after_the_whole_flow(h: StoreHarness) -> None:
     case_id, packet = _ready_case(h)
     h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     admin = h.headers("admin1")
     verify = h.client.get("/api/v1/audit/verify", headers=admin).json()
@@ -791,16 +802,17 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
     create_app(settings=settings)
     shown = capsys.readouterr().err
     assert "DEV ONLY - dev users created in the store database" in shown
-    assert all(name in shown for name in ("officer1", "analyst1", "admin1"))
+    assert all(name in shown for name in ("officer1", "officer2", "analyst1", "admin1"))
     services = LifecycleServices(str(tmp_path / "dev.db"), FakeClock())
     assert (
         seed_dev_users(services, PasswordHasher(4)) == {}
     )  # already there: nothing new, nothing shown
     user = services.get_user_by_username("OFFICER1")
+    second = services.get_user_by_username("officer2")
     analyst = services.get_user_by_username("analyst1")
     admin = services.get_user_by_username("admin1")
-    assert user is not None and analyst is not None and admin is not None
-    assert user.role == Role.OFFICER
+    assert user is not None and analyst is not None and admin is not None and second is not None
+    assert user.role == second.role == Role.OFFICER
     created = {  # admin1 is the bootstrap user (SYSTEM), then the creator of the others
         e.subject_ref: e.actor_user_id
         for e in audit_log.list_recent(db.connect(str(tmp_path / "dev.db")))
@@ -809,6 +821,7 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
     assert created == {
         admin.user_id: None,
         user.user_id: admin.user_id,
+        second.user_id: admin.user_id,
         analyst.user_id: admin.user_id,
     }
 
@@ -841,14 +854,14 @@ def test_t_api_109_create_user_refusals_map_to_api_codes(h: StoreHarness) -> Non
     assert (taken.value.code, taken.value.details) == ("E-API-009", {})  # request #8, 0.2.5
     with pytest.raises(ApiError) as no_creator:
         h.services.create_user(
-            username="officer2",
+            username="officer3",
             role=Role.OFFICER,
             password_hash=hasher.hash("another-test-only-pw"),
             created_by=None,  # only the very first user may have no creator
             request_id="req-no-creator",
         )
     assert no_creator.value.code == "E-SYS-001"
-    assert h.services.get_user_by_username("officer2") is None
+    assert h.services.get_user_by_username("officer3") is None
 
 
 def test_t_api_107_one_connection_per_thread(h: StoreHarness) -> None:

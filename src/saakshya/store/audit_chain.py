@@ -13,8 +13,12 @@ treats as `""` by its own documented algorithm — there is no separate genesis 
 
 from __future__ import annotations
 
+import json
+import re
 import sqlite3
+from dataclasses import dataclass
 from datetime import datetime
+from typing import Final, Literal
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent, compute_audit_hash
 from saakshya.contracts.ids import CaseId
@@ -128,21 +132,104 @@ def verify_chain(conn: sqlite3.Connection) -> int | None:
     earlier row's `prev_hash` link was)."""
     prev_hash: str | None = None
     for row in all_rows_in_order(conn):
-        fields = _event_fields(
-            seq=row["seq"],
-            action=AuditAction(row["action"]),
-            actor_kind=ActorKind(row["actor_kind"]),
-            actor_user_id=row["actor_user_id"],
-            case_id=row["case_id"],
-            run_no=row["run_no"],
-            subject_ref=row["subject_ref"],
-            error_code=row["error_code"],
-            request_id=row["request_id"],
-            client_ip=row["client_ip"],
-            at=datetime.fromisoformat(row["at"]),
-        )
+        try:
+            fields = _event_fields(
+                seq=row["seq"],
+                action=AuditAction(row["action"]),
+                actor_kind=ActorKind(row["actor_kind"]),
+                actor_user_id=row["actor_user_id"],
+                case_id=row["case_id"],
+                run_no=row["run_no"],
+                subject_ref=row["subject_ref"],
+                error_code=row["error_code"],
+                request_id=row["request_id"],
+                client_ip=row["client_ip"],
+                at=datetime.fromisoformat(row["at"]),
+            )
+        except (TypeError, ValueError):  # no action, actor or time that we ever write
+            return int(row["seq"])
         expected = compute_audit_hash(prev_hash, fields)
         if expected != row["hash"] or row["prev_hash"] != prev_hash:
             return int(row["seq"])
         prev_hash = row["hash"]
     return None
+
+
+CHECKPOINT_FORMAT: Final = "saakshya-audit-checkpoint-1"
+
+
+@dataclass(frozen=True, slots=True)
+class Checkpoint:
+    """The last line of the log at one moment. Kept outside the database, it shows later that lines were cut off the
+    end or that the whole log was sealed again. The chain alone cannot show that. It protects only what was written
+    before it was taken."""
+
+    seq: int
+    hash: str
+    count: int
+    taken_at: datetime
+
+    def to_json(self) -> str:
+        return json.dumps(
+            {
+                "format": CHECKPOINT_FORMAT,
+                "seq": self.seq,
+                "hash": self.hash,
+                "count": self.count,
+                "taken_at": self.taken_at.isoformat(),
+            },
+            indent=2,
+        )
+
+    @classmethod
+    def from_json(cls, text: str) -> Checkpoint:
+        """Read a file that a person kept. ValueError when it is not a checkpoint."""
+        data = json.loads(text)
+        if not isinstance(data, dict) or data.get("format") != CHECKPOINT_FORMAT:
+            raise ValueError("not a checkpoint of the audit trail")
+        seq, count, hash_, at = (data.get(k) for k in ("seq", "count", "hash", "taken_at"))
+        if type(seq) is not int or type(count) is not int or seq < 0 or count < 0:
+            raise ValueError("the checkpoint has no valid line number or count")
+        empty = (seq, count, hash_) == (0, 0, "")
+        if not isinstance(hash_, str) or not (
+            empty or (seq > 0 and count > 0 and re.fullmatch(r"[0-9a-f]{64}", hash_))
+        ):
+            raise ValueError("the checkpoint has no valid seal")
+        if not isinstance(at, str):
+            raise ValueError("the checkpoint has no time")
+        return cls(seq=seq, hash=hash_, count=count, taken_at=datetime.fromisoformat(at))
+
+
+@dataclass(frozen=True, slots=True)
+class CheckpointResult:
+    status: Literal["OK", "TRUNCATED", "CHANGED", "BROKEN"]
+    seq: int | None = None
+    """BROKEN: the first line that does not fit. TRUNCATED: the last line there is. CHANGED: the checkpoint's line."""
+
+
+def checkpoint(conn: sqlite3.Connection, at: datetime) -> Checkpoint:
+    """One statement, so the count and the last line are of the same moment while others write."""
+    row = conn.execute(
+        "SELECT seq, hash, (SELECT COUNT(*) FROM audit_log) AS n FROM audit_log ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
+    if row is None:
+        return Checkpoint(seq=0, hash="", count=0, taken_at=at)
+    return Checkpoint(seq=row["seq"], hash=row["hash"], count=row["n"], taken_at=at)
+
+
+def check_against(conn: sqlite3.Connection, taken: Checkpoint) -> CheckpointResult:
+    """Is every line that the checkpoint covers still there and the same? Later lines are fine."""
+    broken = verify_chain(conn)
+    if broken is not None:
+        return CheckpointResult("BROKEN", broken)
+    last = last_row(conn)
+    last_seq = 0 if last is None else int(last["seq"])
+    if last_seq < taken.seq:
+        return CheckpointResult("TRUNCATED", last_seq)
+    row = conn.execute(
+        "SELECT (SELECT hash FROM audit_log WHERE seq = ?) AS hash, COUNT(*) AS n FROM audit_log WHERE seq <= ?",
+        (taken.seq, taken.seq),
+    ).fetchone()
+    if (row["hash"] or "") != taken.hash or row["n"] != taken.count:
+        return CheckpointResult("CHANGED", taken.seq)
+    return CheckpointResult("OK")
