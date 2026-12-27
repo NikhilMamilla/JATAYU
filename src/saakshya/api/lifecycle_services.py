@@ -104,6 +104,7 @@ from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
+from saakshya.contracts.enums import DecisionKind
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
@@ -122,6 +123,7 @@ from saakshya.store.repos import (
     guide_switch,
     parsed_docs,
     proposals,
+    upload_sessions,
     users,
 )
 from saakshya.store.repos import customer_messages as customer_messages_repo
@@ -669,10 +671,42 @@ class LifecycleServices:
             )
         except ValidationError as exc:
             raise ApiError("E-API-002", {"fields": "body.reason_text"}) from exc
+        if request.kind is DecisionKind.APPROVE:
+            self._papers_unchanged(conn, actor, request, request_id)
         decision = lifecycle.submit_decision(
             conn, self._clock, request, actor.user_id, request_id=request_id
         )
         return _decision_view(decision)
+
+    def _papers_unchanged(
+        self,
+        conn: sqlite3.Connection,
+        actor: AuthenticatedUser,
+        request: DecisionRequest,
+        request_id: str,
+    ) -> None:
+        """Nobody approves a loan on a paper that is not the uploaded one any more. The refusal goes to the audit
+        trail. Reject and Send back need no paper."""
+        if self._files is None:
+            return
+        uploaded = upload_sessions.uploaded_documents(conn, request.case_id)
+        for document in documents_repo.list_documents(conn, request.case_id):
+            if not self._files.changed(document, uploaded=document.doc_id in uploaded):
+                continue
+            with db.transaction(conn):
+                audit_chain.append_event(
+                    conn,
+                    action=AuditAction.DECISION_REFUSED,
+                    actor_kind=ActorKind.USER,
+                    actor_user_id=actor.user_id,
+                    case_id=request.case_id,
+                    run_no=request.run_no,
+                    subject_ref=document.doc_id,
+                    error_code="E-UPL-006",
+                    request_id=request_id,
+                    at=self._clock.now(),
+                )
+            raise ApiError("E-UPL-006", {"doc_type": document.doc_type.value})
 
     # ------------------------------------------------------------ audit
     def list_audit(

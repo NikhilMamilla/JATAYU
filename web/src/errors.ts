@@ -45,7 +45,7 @@ export const ERROR_MESSAGES: Record<AnyErrorCode, string> = {
   "E-UPL-003": "This PDF is password-protected and the password is missing or wrong.",
   "E-UPL-004": "This file is damaged and could not be read. Upload a fresh copy.",
   "E-UPL-005": "This file is too large.",
-  "E-UPL-006": "The file did not arrive as sent. Upload it again.",
+  "E-UPL-006": "This file is not the same as the one that was sent. Upload it again.",
   "E-UPL-007": "This file is empty.",
   "E-UPL-008": "Part of this upload was sent twice with different content. Start the upload again.",
   "E-UPL-009": "Too many wrong passwords for this file. Wait and try again later.",
