@@ -37,7 +37,7 @@ const START: Record<PageKey, string[]> = {
   desk: ["What should I do next?", "Which case is the riskiest?", "What is this page?", "What does cover mean?"],
   cases: ["Which case is the riskiest?", "How do I create a case?", "What does the grade mean?", "What does blocked mean?"],
   new: ["Which papers do I need?", "What happens after I upload?", "What is this page?", "What is the maximum loan amount?"],
-  case: ["Tell me about this case", "What does sent back mean?", "What does the Ask Hetu button do?", "How do I tell a customer that a paper is missing?"],
+  case: ["Tell me about this case", "What does sent back mean?", "What does the Ask about this case button do?", "How do I tell a customer that a paper is missing?"],
   steps: ["What is this page?", "What does an agent do?", "What is an objection?", "Tell me about this case"],
   upload: ["Which papers do I need?", "What is a GST return?", "What is a bureau report?", "What happens after I upload?"],
   sanctions: ["What is this list?", "What is a practice ledger?", "What does EMI mean?", "How many cases are approved?"],
