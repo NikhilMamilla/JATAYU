@@ -72,7 +72,8 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revokes this token (in memory, until it would have expired) and audits the logout.
+         * @description Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and
+         *     audits the logout.
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
