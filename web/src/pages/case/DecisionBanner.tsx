@@ -47,6 +47,7 @@ export function bannerWord(
   decision: Pick<Decision, "hardBlocks" | "blocked">,
   status: CaseStatus,
   mayDecide = true,
+  own = false,
 ): BannerWord {
   if (canDecide && decision.hardBlocks.length > 0)
     return {
@@ -57,7 +58,7 @@ export function bannerWord(
   if (canDecide && decision.blocked)
     return { word: "Blocked", line: "An open objection blocks approval. See the Objections tab.", tone: "solid" };
   if (canDecide)
-    return { word: "Can be approved", line: `No open blocking objections. ${mayDecide ? "The decision is yours." : "An officer can approve it."}`, tone: "pass" };
+    return { word: "Can be approved", line: `No open blocking objections. ${own && mayDecide ? "Another officer has to approve it." : mayDecide ? "The decision is yours." : "An officer can approve it."}`, tone: "pass" };
   return { word: STATUS_LABELS[status], line: statusLine(status), tone: STATUS_TONES[status] ?? "neutral" };
 }
 
@@ -112,9 +113,10 @@ export function DecisionBanner({
   decision,
   canDecide,
   mayDecide = true,
+  own = false,
   held = null,
-}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean; held?: string | null }) {
-  const banner = bannerWord(canDecide, decision, detail.status, mayDecide);
+}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean; own?: boolean; held?: string | null }) {
+  const banner = bannerWord(canDecide, decision, detail.status, mayDecide, own);
   const { word, tone } = banner;
   const line = !canDecide && detail.last_decision && DECIDED.has(detail.status) ? decidedText(detail.last_decision) : banner.line;
   const { proposal } = packet;
