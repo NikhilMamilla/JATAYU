@@ -106,10 +106,6 @@ MISSING_DOCUMENT_CODES: frozenset[str] = frozenset({"APPLICANT_BANK_STATEMENT"})
 ingestion.md: if a required document type is missing, the case goes to `NEEDS_DOCS`). Codes,
 never text. Other gaps (`DOCUMENT_NOT_READ:<id>`, `INGESTION_NOT_WIRED`, `UNHANDLED_ISSUE:...`)
 stay visible to the officer and do not stop the run."""
-NO_LOAN_APPLICATION = "MISSING_SOURCE:LOAN_APPLICATION"
-"""Structuring's code for a case with no loan application it can read. Such a run leaves no loan and no memo,
-so at the human gate an officer could neither approve, reject nor send back. It ends at `NEEDS_DOCS`
-instead, where the paper can be added and the analysis started again."""
 
 _DEFAULT_AGENT_TIMEOUT_S = 30
 """Fallback when `config/app.yaml`'s `agents_timeout_s` has no entry for an agent (it is
@@ -334,10 +330,7 @@ def _human_gate_node(
     conn: sqlite3.Connection, clock: Clock, *, case_id: str, run_no: int, correlation_id: str
 ) -> Callable[[GraphState], dict[str, Any]]:
     def _node(state: GraphState) -> dict[str, Any]:
-        structuring = state.get("agent_status", {}).get(AgentName.STRUCTURING.value)
-        if structuring is not None and NO_LOAN_APPLICATION in structuring["missing"]:
-            lifecycle.stop_for_documents(conn, clock, case_id, run_no, request_id=correlation_id)
-            return {"terminal_node": NODE_NEEDS_DOCS}
+        del state
         lifecycle.reach_human_gate(conn, clock, case_id, run_no, request_id=correlation_id)
         return {"terminal_node": NODE_HUMAN_GATE}
 

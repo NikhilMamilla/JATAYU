@@ -34,7 +34,7 @@ function intake({ workflow }: Input): Brief {
   const looked = isPrepared(workflow)
     ? `${files}. This demo case was loaded as data; the files show that data.`
     : `${files}. Each one is opened in its own process, with a time and memory limit, and searched for hidden text.`;
-  if (workflow.status === "NEEDS_DOCS" && !types.has("BANK_STATEMENT")) {
+  if (workflow.status === "NEEDS_DOCS") {
     return {
       looked,
       found: "The business's own bank statement is missing. Without it nobody can check the money, so the case stopped here.",

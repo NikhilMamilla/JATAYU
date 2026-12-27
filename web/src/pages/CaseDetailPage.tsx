@@ -63,21 +63,16 @@ const NEEDS_DOCS_MESSAGE =
   "The business's own bank statement is missing. Without it no agent can check the money, so the case stopped at Intake. " +
   "Nothing can be approved until it is added.";
 
-const NO_APPLICATION_MESSAGE =
-  "There is no loan application that the agents could read, so they could not work out a loan. " +
-  "Nothing can be decided until it is added and the analysis runs again.";
+const BANK_ADDED_MESSAGE =
+  "The case stopped at Intake because the bank statement was missing. It has been added since, so the agents can start again.";
 
-const PAPER_ADDED_MESSAGE =
-  "The case stopped because a needed paper was missing. It has been added since, so the agents can start again.";
-
-/** The papers without which there is nothing to decide, as far as they are here and not refused by the reader. */
-function hasPaper(workflow: WorkflowView | null, type: string): boolean {
-  return (workflow?.documents ?? []).some((d) => d.doc_type === type && d.read_status !== "FAILED" && d.read_status !== "REJECTED");
+function hasBank(workflow: WorkflowView | null): boolean {
+  return (workflow?.documents ?? []).some((d) => d.doc_type === "BANK_STATEMENT");
 }
 
 /** The line shown instead of the packet. There is nothing to approve, so no Sign and approve button is ever shown with it. */
-export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false, applicationIsHere = true): string {
-  if (status === "NEEDS_DOCS") return !bankIsHere ? NEEDS_DOCS_MESSAGE : applicationIsHere ? PAPER_ADDED_MESSAGE : NO_APPLICATION_MESSAGE;
+export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false): string {
+  if (status === "NEEDS_DOCS") return bankIsHere ? BANK_ADDED_MESSAGE : NEEDS_DOCS_MESSAGE;
   if (status !== undefined && LIVE_STATUSES.has(status)) return "The agents are working on this case. The result comes by itself.";
   if (status === "INTERRUPTED" || status === "AGENT_FAILED") return "The last run did not finish, so there is no loan to look at yet.";
   if (missing.includes("RUN")) return "No agent has worked on this case yet. Add the documents, then start the analysis.";
@@ -302,7 +297,7 @@ export function CaseDetailPage() {
         <>
           {deleteQuestion}
           {seen}
-          <NoPacketBanner detail={detail} message={noPacketMessage(missing, detail.status, hasPaper(workflow, "BANK_STATEMENT"), hasPaper(workflow, "LOAN_APPLICATION"))} />
+          <NoPacketBanner detail={detail} message={noPacketMessage(missing, detail.status, hasBank(workflow))} />
           <div className="case-layout case-layout-single">
             <div className="case-main">
               {workflow !== null && open && <NextStep detail={detail} workflow={workflow} canUpload={canUpload} client={client} />}
