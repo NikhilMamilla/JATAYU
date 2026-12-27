@@ -4437,6 +4437,189 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "StressRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "fails_today": {
+            "description": "True: the rule fails already without any stress",
+            "title": "Fails Today",
+            "type": "boolean"
+          },
+          "needed": {
+            "description": "What the rule asks, as the policy writes it",
+            "title": "Needed",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "reason",
+          "needed",
+          "fails_today"
+        ],
+        "title": "StressRuleView",
+        "type": "object"
+      },
+      "StressSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "cover_text": {
+            "title": "Cover Text",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "fits_cover": {
+            "title": "Fits Cover",
+            "type": "boolean"
+          },
+          "free_paise": {
+            "description": "The yearly free cash used; can be below zero",
+            "title": "Free Paise",
+            "type": "integer"
+          },
+          "largest_paise": {
+            "description": "The largest loan for these months, in whole Rs 10,000",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Largest Paise",
+            "type": "integer"
+          },
+          "rate_bps": {
+            "minimum": 0.0,
+            "title": "Rate Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate_bps",
+          "free_paise",
+          "emi_paise",
+          "cover_text",
+          "fits_cover",
+          "largest_paise"
+        ],
+        "title": "StressSideView",
+        "type": "object"
+      },
+      "StressView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "blocked": {
+            "description": "A hard rule stopped the case, whatever the stress is",
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "cost_rise_pct": {
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Cost Rise Pct",
+            "type": "integer"
+          },
+          "costs_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the sales are not known, so no cost rise was applied",
+            "title": "Costs Paise"
+          },
+          "cover_needed": {
+            "title": "Cover Needed",
+            "type": "string"
+          },
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "extra_cost_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Extra Cost Paise",
+            "type": "integer"
+          },
+          "failing": {
+            "description": "The rules this sum can check that would fail under stress",
+            "items": {
+              "$ref": "#/components/schemas/StressRuleView"
+            },
+            "title": "Failing",
+            "type": "array"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "note": {
+            "default": "A sum on the side. It does not change the proposal, the decision or any finding.",
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_change_bps": {
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Rate Change Bps",
+            "type": "integer"
+          },
+          "stressed": {
+            "$ref": "#/components/schemas/StressSideView"
+          },
+          "today": {
+            "$ref": "#/components/schemas/StressSideView"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_change_bps",
+          "cost_rise_pct",
+          "today",
+          "stressed",
+          "cover_needed",
+          "extra_cost_paise",
+          "failing",
+          "blocked",
+          "assumptions",
+          "ev_ids"
+        ],
+        "title": "StressView",
+        "type": "object"
+      },
       "TokenResponse": {
         "additionalProperties": false,
         "properties": {
@@ -8694,6 +8877,151 @@
           }
         ],
         "summary": "Get Plan",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/stress": {
+      "get": {
+        "description": "The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules\nthat would fail. A sum on the side: the proposal and the decision do not change.",
+        "operationId": "get_stress_api_v1_insight_cases__case_id__stress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amount_paise",
+            "required": true,
+            "schema": {
+              "maximum": 100000000000,
+              "minimum": 1000000,
+              "title": "Amount Paise",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "months",
+            "required": true,
+            "schema": {
+              "maximum": 120,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rate_change_bps",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Rate Change Bps",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_rise_pct",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Cost Rise Pct",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Stress",
         "tags": [
           "insight"
         ]

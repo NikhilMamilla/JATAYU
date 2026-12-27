@@ -64,3 +64,4 @@ export type PlanView = Schemas["PlanView"];
 export type ChainTrialView = Schemas["ChainTrialView"];
 export type SanctionsView = Schemas["SanctionsView"];
 export type TradeContextView = Schemas["TradeContextView"];
+export type StressView = Schemas["StressView"];

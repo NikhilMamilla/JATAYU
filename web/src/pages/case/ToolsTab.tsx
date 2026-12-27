@@ -10,13 +10,14 @@ import { type ApiError, toApiError } from "../../errors";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { rupeesText } from "./MoneyCircle";
+import { StressTest } from "./StressTest";
 import { rateText } from "./SummaryTab";
 import { WayBox } from "./WayBox";
 
 export type ToolsClient = Pick<ApiClient, "getBrief" | "getPlan" | "getWay" | "listCases">;
 const LAKH = 1_00_000_00;
 
-export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string; packet: ReviewPacket; client: Pick<ApiClient, "getPlan">; onEvidence: (ids: string[]) => void }) {
+export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string; packet: ReviewPacket; client: Pick<ApiClient, "getPlan"> & Partial<Pick<ApiClient, "getStress">>; onEvidence: (ids: string[]) => void }) {
   const start = packet.proposal.amount_paise > 0 ? packet.proposal.amount_paise : 20 * LAKH;
   const [amount, setAmount] = useState(Math.max(1, Math.round((start / LAKH) * 2) / 2));
   const [months, setMonths] = useState(packet.proposal.tenure_months || 36);
@@ -60,6 +61,7 @@ export function WhatIf({ caseId, packet, client, onEvidence }: { caseId: string;
                 {plan.blocked && " The case stays blocked whatever the amount is."}
               </p>
               {plan.sales ? <SalesFall sales={plan.sales} /> : <p className="muted">The sales of an average month are not known, so falling sales can&apos;t be tested.</p>}
+              {client.getStress && <StressTest caseId={caseId} amountPaise={Math.round(amount * LAKH)} months={months} capPaise={plan.cap_paise} client={client as Pick<ApiClient, "getStress">} onEvidence={onEvidence} />}
               <p className="muted">This is a sum on the side. The proposal of the case does not change. {plan.ev_ids.length > 0 && <SourceChip evIds={plan.ev_ids} noun={evidenceWord(plan.ev_ids)} onOpen={onEvidence} />}</p>
             </div>
           )}

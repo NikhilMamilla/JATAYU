@@ -10,3 +10,13 @@
 .tc-table tbody th { width: 32%; font-weight: 700; }
 .tc-table td:last-child { width: 150px; text-align: center; }
 .tc-party > .muted { margin: 0; }
+
+/* The stress test inside the what-if box (pages/case/StressTest.tsx): today and under stress in one table. */
+.tc-stress { margin: 20px 0 0; padding: 16px 0 0; border-top: 1px solid var(--rule); }
+.tc-stress h3 { margin: 0 0 10px; color: var(--text); font: 700 17px/24px var(--font-sans); }
+.tc-stress-table { margin: 12px 0 10px; }
+.tc-stress-table thead th { font-weight: 700; background: var(--card); }
+.tc-stress-table tbody th { width: 40%; }
+.tc-stress-table td, .tc-stress-table td:last-child { width: auto; text-align: right; font-variant-numeric: tabular-nums; }
+.tc-stress-rules, .tc-stress-assumptions { margin: 8px 0; padding-left: 20px; }
+.tc-stress-rules li, .tc-stress-assumptions li { margin: 4px 0; font: 400 15px/21px var(--font-sans); }

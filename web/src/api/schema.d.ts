@@ -543,6 +543,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/cases/{case_id}/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stress
+         * @description The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules
+         *     that would fail. A sum on the side: the proposal and the decision do not change.
+         */
+        get: operations["get_stress_api_v1_insight_cases__case_id__stress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/cases/{case_id}/trade-context": {
         parameters: {
             query?: never;
@@ -2414,6 +2435,85 @@ export interface components {
              */
             at: string;
             status: components["schemas"]["CaseStatus"];
+        };
+        /** StressRuleView */
+        StressRuleView: {
+            /**
+             * Fails Today
+             * @description True: the rule fails already without any stress
+             */
+            fails_today: boolean;
+            /**
+             * Needed
+             * @description What the rule asks, as the policy writes it
+             */
+            needed: string;
+            /** Reason */
+            reason: string;
+            /** Rule Id */
+            rule_id: string;
+        };
+        /** StressSideView */
+        StressSideView: {
+            /** Cover Text */
+            cover_text: string;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Fits Cover */
+            fits_cover: boolean;
+            /**
+             * Free Paise
+             * @description The yearly free cash used; can be below zero
+             */
+            free_paise: number;
+            /**
+             * Largest Paise
+             * @description The largest loan for these months, in whole Rs 10,000
+             */
+            largest_paise: number;
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /** StressView */
+        StressView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Assumptions */
+            assumptions: string[];
+            /**
+             * Blocked
+             * @description A hard rule stopped the case, whatever the stress is
+             */
+            blocked: boolean;
+            /** Cost Rise Pct */
+            cost_rise_pct: number;
+            /**
+             * Costs Paise
+             * @description null: the sales are not known, so no cost rise was applied
+             */
+            costs_paise?: number | null;
+            /** Cover Needed */
+            cover_needed: string;
+            /** Ev Ids */
+            ev_ids: string[];
+            /** Extra Cost Paise */
+            extra_cost_paise: number;
+            /**
+             * Failing
+             * @description The rules this sum can check that would fail under stress
+             */
+            failing: components["schemas"]["StressRuleView"][];
+            /** Months */
+            months: number;
+            /**
+             * Note
+             * @default A sum on the side. It does not change the proposal, the decision or any finding.
+             */
+            note: string;
+            /** Rate Change Bps */
+            rate_change_bps: number;
+            stressed: components["schemas"]["StressSideView"];
+            today: components["schemas"]["StressSideView"];
         };
         /** TokenResponse */
         TokenResponse: {
@@ -5063,6 +5163,87 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_stress_api_v1_insight_cases__case_id__stress_get: {
+        parameters: {
+            query: {
+                amount_paise: number;
+                months: number;
+                rate_change_bps?: number;
+                cost_rise_pct?: number;
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressView"];
                 };
             };
             /** @description Unauthorized */
