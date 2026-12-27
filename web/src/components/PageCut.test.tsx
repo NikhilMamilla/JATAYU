@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { render } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 
-import { cutBands } from "./PageCut";
+import { ApiClient } from "../api/client";
+import { cutBands, PageCut } from "./PageCut";
 
 const WIDTH = 100;
 /** A white page with lines of ink: [from, to, share of the width], and an optional mark. */
@@ -30,4 +32,14 @@ describe("the cut around the marked row", () => {
   it("is nothing when no row is marked, so the whole page is shown", () => {
     expect(page(300, [[100, 110, 0.3]])).toBeNull();
   });
+});
+
+it("T-UI-189: leaving the screen stops its picture, so the next page does not wait for a free connection", () => {
+  const fetchImpl = vi.fn((_url: string, _init: RequestInit) => new Promise<Response>(() => undefined));
+  const client = new ApiClient({ getToken: () => "tok", onUnauthorized: () => undefined, fetchImpl: fetchImpl as unknown as typeof fetch });
+  const { unmount } = render(<PageCut client={client} caseId="C1" docId="D1" page={1} evId="ev:1" title="Bank statement" whole={false} onCut={vi.fn()} />);
+  const signal = fetchImpl.mock.calls[0]?.[1].signal;
+  expect(signal?.aborted).toBe(false);
+  unmount();
+  expect(signal?.aborted).toBe(true);
 });

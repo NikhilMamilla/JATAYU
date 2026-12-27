@@ -101,11 +101,12 @@ export function PageCut({
   const [state, setState] = useState<State>({ kind: "loading" });
   useEffect(() => {
     let active = true;
+    const left = new AbortController();
     let url: string | null = null;
     setState({ kind: "loading" });
     onCut(false);
     client
-      .getDocumentPage(caseId, docId, page, evId)
+      .getDocumentPage(caseId, docId, page, evId, left.signal)
       .then(async (picture) => {
         const cut = picture.marked ? await readCut(picture.blob) : null;
         if (!active) return;
@@ -120,6 +121,7 @@ export function PageCut({
       });
     return () => {
       active = false;
+      left.abort();
       if (url !== null) URL.revokeObjectURL(url);
     };
   }, [client, caseId, docId, page, evId, onCut]);

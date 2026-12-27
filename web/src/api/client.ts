@@ -77,6 +77,8 @@ interface RequestOptions {
   /** For the few calls that may take longer than the client's normal limit. */
   timeoutMs?: number;
   /** The answer is a picture, not JSON (errors still are JSON). */
+  /** Stops the request, for a screen that was left: a browser keeps only six open to one server. */
+  signal?: AbortSignal;
   picture?: boolean;
 }
 
@@ -132,6 +134,7 @@ export class ApiClient {
     const url = queryString ? `${path}?${queryString}` : path;
 
     const controller = new AbortController();
+    options.signal?.addEventListener("abort", () => controller.abort(), { once: true });
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -309,9 +312,9 @@ export class ApiClient {
   }
 
   /** One page of a document, drawn by the server. The file itself is never sent to the browser. */
-  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string): Promise<PagePicture> {
+  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string, signal?: AbortSignal): Promise<PagePicture> {
     const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}/pages/${page}`;
-    return this.request("GET", path, { query: { ev_id: evId }, picture: true, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+    return this.request("GET", path, { query: { ev_id: evId }, picture: true, signal, timeoutMs: FILE_CHECK_TIMEOUT_MS });
   }
 
   /** Take a case off the list. The server refuses it once anything was decided; the audit trail keeps a record. */

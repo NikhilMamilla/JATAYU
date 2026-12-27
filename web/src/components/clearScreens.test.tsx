@@ -61,7 +61,7 @@ describe("the documents of a case", () => {
     render(<DocumentList caseId="C1" documents={[doc("KYC", { file: "SAMPLE" })]} client={{ getDocumentPage }} />);
     await userEvent.click(screen.getByRole("button", { name: "View KYC record" }));
     expect(await screen.findByRole("img", { name: "KYC record, page 1" })).toBeTruthy();
-    expect(getDocumentPage).toHaveBeenCalledWith("C1", "D-KYC-", 1, undefined);
+    expect(getDocumentPage).toHaveBeenCalledWith("C1", "D-KYC-", 1, undefined, expect.any(AbortSignal));
     expect(screen.getByRole("dialog").textContent).toContain("Made by us from the demo data");
     outer.mockClear();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -84,7 +84,7 @@ describe("the page viewer", () => {
     expect(await screen.findByText(/The row behind this figure is marked\./)).toBeTruthy();
     getDocumentPage.mockResolvedValue({ blob: new Blob(["png"]), marked: false });
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(getDocumentPage).toHaveBeenLastCalledWith("C1", "D1", 2, undefined));
+    await waitFor(() => expect(getDocumentPage).toHaveBeenLastCalledWith("C1", "D1", 2, undefined, expect.any(AbortSignal)));
     expect(screen.queryByText(/is marked/)).toBeNull();
   });
 
