@@ -885,3 +885,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - Docker starts them again after a crash, five times at most, and never after a stop. A test killed both during an analysis and during an approval: no case looked finished too early and there was one decision.
     - The case list reads only its page. The Desk waits for its turn, because ten at once were 20 times slower than ten in a row.
     - Measured on one laptop with 1, 10, 25 and 50 users. The numbers and what they do not show are in `docs/results/load_test.md`.
+
+119. **28 December 2026: the papers and the answers of a case cannot change unseen.** Owner: Nikhil.
+    - A paper that arrives after an analysis was started is refused (`E-API-008`), also when the analysis starts while the file is still being checked.
+    - An objection is answered once. Of two answers at the same moment the first one stays, and a decided case takes no answer.
+    - Before an approval the server compares every uploaded file with its fingerprint. A changed or missing file stops the approval (`E-UPL-006`), and the refusal is in the audit trail. Reject and Send back stay possible. Demo cases that were loaded without files are not affected.
+    - A crash writes only the type of the error and the place in the code to the log. Before, it could also write names, amounts and passwords that were in use at that moment.
