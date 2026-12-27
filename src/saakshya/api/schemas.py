@@ -702,3 +702,13 @@ class AuditVerifyResponse(ApiModel):
     ok: bool
     events_checked: int = Field(ge=0)
     first_broken_seq: int | None = None
+
+
+class AuditCheckpointView(ApiModel):
+    """The last line of the audit trail, to keep outside this computer. `scripts/audit_checkpoint.py` reads it back."""
+
+    format: Literal["saakshya-audit-checkpoint-1"] = "saakshya-audit-checkpoint-1"
+    seq: int = Field(ge=0)
+    hash: str
+    count: int = Field(ge=0)
+    taken_at: datetime

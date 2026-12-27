@@ -40,6 +40,7 @@ from saakshya.api.schemas import (
     DECISION_ACTIONS,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -265,6 +266,16 @@ class DevServices:
                 )
             prev = record.view.event_hash
         return AuditVerifyResponse(ok=True, events_checked=len(records))
+
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        with self._lock:
+            last = self.audit[-1].view if self.audit else None
+            return AuditCheckpointView(
+                seq=last.seq if last else 0,
+                hash=last.event_hash if last else "",
+                count=len(self.audit),
+                taken_at=self.clock.now(),
+            )
 
     # ------------------------------------------------------------ Services protocol: cases
     def list_cases(

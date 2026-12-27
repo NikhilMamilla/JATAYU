@@ -1,0 +1,6 @@
+/* Who may approve, and the proof that nothing was removed (pages/AuditCheckpoint.tsx). Colour token names only. */
+.gov-checkpoint { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; margin: 0 0 20px; }
+.gov-checkpoint p { max-width: none; margin: 0; color: var(--muted); font-size: 15px; line-height: 22px; }
+.gov-checkpoint p[role="status"] { color: var(--pass); font-weight: 600; }
+.gov-checkpoint p:empty { display: none; }
+.gov-checkpoint button { min-height: 48px; margin: 0; padding: 0 20px; border: 1.5px solid var(--text); font: 600 15px/22px var(--font-sans); }

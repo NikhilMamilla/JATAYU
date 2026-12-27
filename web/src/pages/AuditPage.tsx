@@ -4,18 +4,20 @@
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
-import type { AuditAction, AuditEventView, AuditListResponse, AuditVerifyResponse, ChainTrialView } from "../api/types";
+import type { AuditAction, AuditCheckpointView, AuditEventView, AuditListResponse, AuditVerifyResponse, ChainTrialView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BackLink } from "../components/BackLink";
 import { ErrorNotice, shortHash, STATUS_LABELS } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { Icon, Loader } from "../ui";
+import { AuditCheckpoint } from "./AuditCheckpoint";
 
 /** What the screen needs from the API client (a fake in the tests). */
 export interface AuditClient {
   listAudit(filter: { page?: number; pageSize?: number; caseId?: string; decisions?: boolean }): Promise<AuditListResponse>;
   verifyAudit(): Promise<AuditVerifyResponse>;
   tryAudit?(seq?: number): Promise<ChainTrialView>;
+  auditCheckpoint?(): Promise<AuditCheckpointView>;
 }
 
 export const PAGE_SIZE = 50;
@@ -199,6 +201,7 @@ export function AuditView({ client, isAdmin, caseId }: { client: AuditClient; is
           {trial && <ChainTrial client={{ tryAudit: trial }} />}
         </div>
       )}
+      {client.auditCheckpoint && !caseId && <AuditCheckpoint load={client.auditCheckpoint.bind(client)} />}
 
       <div aria-live="polite">
         {!data && !error && <Loader>Loading the audit trail…</Loader>}

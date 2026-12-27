@@ -63,6 +63,7 @@ from saakshya.api.schemas import (
     AnswerRowView,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -109,7 +110,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import customer_messages, db, lifecycle
+from saakshya.store import audit_chain, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
@@ -735,6 +736,12 @@ class LifecycleServices:
         if broken is not None:
             return AuditVerifyResponse(ok=False, events_checked=broken, first_broken_seq=broken)
         return AuditVerifyResponse(ok=True, events_checked=len(audit_log.all_rows_in_order(conn)))
+
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        taken = audit_chain.checkpoint(self._conn(), self._clock.now())
+        return AuditCheckpointView(
+            seq=taken.seq, hash=taken.hash, count=taken.count, taken_at=taken.taken_at
+        )
 
     # ------------------------------------------------------------ view building
     @staticmethod

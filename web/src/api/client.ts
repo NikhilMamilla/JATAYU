@@ -12,6 +12,7 @@ import type {
   AuditListResponse,
   CodeView,
   AuditVerifyResponse,
+  AuditCheckpointView,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
@@ -431,5 +432,10 @@ export class ApiClient {
 
   verifyAudit(): Promise<AuditVerifyResponse> {
     return this.request("GET", "/api/v1/audit/verify");
+  }
+
+  /** The last line of the audit trail, to keep outside this computer. */
+  auditCheckpoint(): Promise<AuditCheckpointView> {
+    return this.request("GET", "/api/v1/audit/checkpoint");
   }
 }

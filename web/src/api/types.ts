@@ -27,6 +27,7 @@ export type AuditAction = Schemas["AuditAction"];
 export type AuditEventView = Schemas["AuditEventView"];
 export type AuditListResponse = Schemas["AuditListResponse"];
 export type AuditVerifyResponse = Schemas["AuditVerifyResponse"];
+export type AuditCheckpointView = Schemas["AuditCheckpointView"];
 export type DocType = Schemas["DocType"];
 export type DocumentView = Schemas["Document"];
 export type UploadSession = Schemas["UploadSession"];
