@@ -1,10 +1,9 @@
 /* Rishith's night build: the grade on hold (case banner) and the Test results page. Class prefix res-. */
 
-/* "On hold" stands where the big letter stood: as heavy, smaller, so the word fits the column. */
-.res-hold { font: 800 26px/30px var(--font-display); white-space: nowrap; }
+/* "On hold" stands where the big letter stood, as heavy but smaller. The cell keeps its one-letter width so the money
+   columns beside it get no narrower; if the word ever needs to, it wraps at the space. */
+.res-hold { font: 800 22px/26px var(--font-display); }
 .res-hold-line { max-width: 22ch; }
-/* The grade cell is sized for one letter (100px); "On hold" and its line need more, or the word runs into "Asked for". */
-.banner-facts > div.res-hold-cell { flex: 0 1 158px; min-width: 132px; }
 
 /* Test results (/results): one column per set, never a total. Square corners, 1px rules, as the engine tables. */
 .res-page .message { margin: 0 0 var(--space-4); }
