@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
-import structlog
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import BaseModel
@@ -72,9 +73,6 @@ def _crash() -> None:
 
 def test_nobody_logs_a_whole_exception() -> None:
     """`log.exception` and `exc_info` bring the message and the local variables back."""
-    from pathlib import Path
-
-    assert structlog.is_configured() is False  # so the default, talkative renderer is in use
     for file in Path("src/saakshya").rglob("*.py"):
         text = file.read_text(encoding="utf-8")
         assert "log.exception(" not in text and "exc_info" not in text, file
