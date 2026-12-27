@@ -86,7 +86,8 @@ def logout(
     services: ServicesDep,
     request_id: RequestIdDep,
 ) -> Response:
-    """Revokes this token (in memory, until it would have expired) and audits the logout."""
+    """Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and
+    audits the logout."""
     auth.tokens.revoke(claims)
     services.record_audit(AuditEntry(AuditAction.AUTH_LOGOUT, request_id, user.user_id))
     return Response(status_code=status.HTTP_204_NO_CONTENT)
