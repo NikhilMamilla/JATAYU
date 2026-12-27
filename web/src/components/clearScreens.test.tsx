@@ -157,7 +157,7 @@ describe("delete a case", () => {
 describe("plain answers and words", () => {
   const packet = (over: object) => ({ policy_results: [], findings: [], proposal: { risk_grade: "A" }, blocking: { blocked: false }, ...over }) as unknown as ReviewPacket;
   it("the case list says what happened and why", () => {
-    expect(statusOutcome("NEEDS_DOCS")?.why).toContain("bank statement");
+    expect(statusOutcome("NEEDS_DOCS")?.why).toContain("needed paper");
     expect(statusOutcome("AWAITING_APPROVAL")).toBeNull();
     expect(packetOutcome(packet({ policy_results: [{ rule_id: "POL-AMT-001", rule_kind: "HARD", outcome: "PASS" }] })).why).toBe("1 of 1 rules passed, grade A. An officer decides.");
     const fraud = packet({ blocking: { blocked: true }, findings: [{ code: "CIRCULAR_TRADING", money_circle: { amount_paise: 25000000 } }] });
