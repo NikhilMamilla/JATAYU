@@ -4,11 +4,11 @@ import { useEffect, useRef, useState } from "react";
 
 import type { PagePicture } from "../api/client";
 import { type ApiError, toApiError } from "../errors";
-import { Icon } from "../ui";
+import { Icon, Loader } from "../ui";
 import { ErrorNotice } from "./common";
 
 export interface PageClient {
-  getDocumentPage(caseId: string, docId: string, page: number, evId?: string): Promise<PagePicture>;
+  getDocumentPage(caseId: string, docId: string, page: number, evId?: string, signal?: AbortSignal): Promise<PagePicture>;
 }
 
 export interface Viewed {
@@ -40,10 +40,11 @@ export function PageViewer({ client, caseId, doc, onClose }: { client: PageClien
 
   useEffect(() => {
     let active = true;
+    const left = new AbortController();
     let url: string | null = null;
     setState({ kind: "loading" });
     client
-      .getDocumentPage(caseId, doc.docId, page, page === first ? doc.evId : undefined)
+      .getDocumentPage(caseId, doc.docId, page, page === first ? doc.evId : undefined, left.signal)
       .then((picture) => {
         if (!active) return;
         url = URL.createObjectURL(picture.blob);
@@ -56,6 +57,7 @@ export function PageViewer({ client, caseId, doc, onClose }: { client: PageClien
       });
     return () => {
       active = false;
+      left.abort();
       if (url !== null) URL.revokeObjectURL(url);
     };
   }, [client, caseId, doc, page, first]);
@@ -101,7 +103,7 @@ export function PageViewer({ client, caseId, doc, onClose }: { client: PageClien
           </button>
         </div>
         <div className="viewer-page" tabIndex={0} aria-label="The page">
-          {state.kind === "loading" && <p aria-live="polite">Opening the page…</p>}
+          {state.kind === "loading" && <Loader size={96}>Opening the page…</Loader>}
           {state.kind === "none" && <p role="alert">There is no page to show for this document.</p>}
           {state.kind === "error" && <ErrorNotice error={state.error} />}
           {state.kind === "ready" && <img src={state.url} alt={`${doc.title}, page ${page}`} />}

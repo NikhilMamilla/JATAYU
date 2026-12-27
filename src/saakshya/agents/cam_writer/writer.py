@@ -43,7 +43,7 @@ INFLOW_METRIC_CODE: Final = "INFLOW_CONCENTRATION"
 INFLOW_RULE_ID: Final = "POL-CON-001"
 INFLOW_LIMITATION: Final = (
     "The share of the largest payer can be too low when one payer appears under several names. "
-    "An uploaded statement gives no payer names yet, so there this share stays unknown."
+    "Where no payer name can be read from a statement, this share stays unknown."
 )
 """Added after `LIMITATIONS` only when the case has the metric or the rule result (it would be
 noise on a case the check never touched). Display only: no figure and no evidence id."""

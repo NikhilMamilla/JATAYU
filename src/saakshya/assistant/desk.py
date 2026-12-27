@@ -123,7 +123,7 @@ HELP: Final[tuple[tuple[str, str, str], ...]] = (
         "explain agent step code show how result made work",
     ),
     (
-        "Every action is in the audit trail, newest first. Each line is locked to the line before it, so a changed line is found.",
+        "Every decision is written to the audit trail. The newest line is first. Each line is locked to the line before it, so a changed line is found.",
         "/audit",
         "audit trail history log who did record hash chain tamper",
     ),
@@ -663,7 +663,7 @@ _ALL_ASKED = re.compile(r"^(?!.*\b(?:approved|blocked|pending|refused|sanctioned
 
 
 def _sums(
-    text: str, rows: Sequence[CaseRow], approved: tuple[int, int] | None
+    text: str, rows: Sequence[CaseRow], approved: tuple[int, int] | None, changed: int = 0
 ) -> tuple[DeskLine, ...] | None:
     """How many loans were approved and for how much, as on Sanctions; what all ask for, as on the Desk."""
     if _NOT_ALL.search(text):
@@ -673,6 +673,8 @@ def _sums(
         head = f"{_count(approved[0], 'loan')} approved, {money(approved[1])} in all."
         if not approved[0]:
             return (DeskLine("No loan is approved yet.", "/sanctions"),)
+        if changed:
+            head += f" {changed} of them {'was' if changed == 1 else 'were'} changed after the approval and {'is' if changed == 1 else 'are'} not in this sum."
         return (DeskLine(head, "/sanctions"), *(DeskLine(_about(r), _link(r)) for r in done[:SHOWN]))  # fmt: skip
     if _ALL_ASKED.search(text):
         asked = sum(r.amount_paise or 0 for r in rows)
@@ -681,6 +683,15 @@ def _sums(
 
 
 _THIS = re.compile(r"\b(?:this|it|its|they|their)\b", re.I)
+_THIS_CASE = re.compile(r"^\W*(?:please )?(?:can you |could you )?(?:tell (?:me )?(?:more )?about|summari[sz]e|(?:what is )?(?:the |a )?(?:summary|status|overview) of|what about|explain) (?:this|the open) (?:case|loan|application|business|company|file)(?: please)?\W*$", re.I)  # fmt: skip
+"""The whole question is "tell me about this case": the open one answers. With anything more it is another question."""
+
+
+def _this_case(row: CaseRow, ask_case: Callable[[str, str], Answer | None]) -> DeskAnswer:
+    """The business, where its case stands and why, all from what is stored."""
+    more = ask_case(row.case_id, "Summarise this case")
+    lines = more.lines if more is not None and more.how != "NOT_FOUND" else ()
+    return DeskAnswer((DeskLine(_why(row)), *(DeskLine(x.text) for x in lines)), "CASE", row.case_id, sure=True)  # fmt: skip
 
 
 def _nothing() -> DeskAnswer:
@@ -790,6 +801,7 @@ def _answer(
     now: datetime | None = None,
     page: str = "",
     approved: tuple[int, int] | None = None,
+    changed: int = 0,
     first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on. `ask_case` answers from one case."""
@@ -805,13 +817,19 @@ def _answer(
             ),
             "REFUSED",
         )
+    open_case = next((r for r in rows if r.case_id == here), None)
+    if open_case is not None and _THIS_CASE.search(text):
+        return _this_case(open_case, ask_case)
     if (own := _own_help(text, rows, engine, page, here)) is not None:
         return own
     text = fixed
     if _CALL_FIRST.search(text):
         line = first() or DeskLine("Nobody waits for you. Every finished case has a decision.", "/desk")  # fmt: skip
         return DeskAnswer((line,), "CASES", sure=True)
-    if named_case(text, rows) is None and (sums := _sums(text, rows, approved)) is not None:
+    if (
+        named_case(text, rows) is None
+        and (sums := _sums(text, rows, approved, changed)) is not None
+    ):
         return DeskAnswer(sums, "CASES", sure=True)
     if (moved := subjects.effect_on_grade(text, engine)) is not None:
         return DeskAnswer((DeskLine(moved, "/engine"),), "POLICY")
@@ -824,7 +842,9 @@ def _answer(
     named = named_case(text, rows)
     if named is not None and re.search(r"\bwhich (?:case|company|one)\b", text, re.I):
         named = None
-    target = named or next((r for r in rows if r.case_id == here), None)
+    if named is not None and open_case is not None and named.name == open_case.name:
+        named = open_case  # two cases of one business: the open one is meant
+    target = named or open_case
     low = text.lower()
     if (told := subjects.explained(text)) is not None and (named is None or told[0] != subjects.HARD_AND_SOFT):  # fmt: skip
         return DeskAnswer((DeskLine(*told),), "HELP")
@@ -935,12 +955,13 @@ def ask_desk(
     now: datetime | None = None,
     page: str = "",
     approved: tuple[int, int] | None = None,
+    changed: int = 0,
     first: Callable[[], DeskLine | None] = lambda: None,
 ) -> DeskAnswer:
     """`here`: the case page the question was asked on, `page`: the name of any page. `ask_case` answers from one case.
-    `approved`: how many loans the register holds and their sum. `first`: the first line of the Desk.
+    `approved`: how many loans the register holds and their sum, `changed`: how many of them the sum leaves out. `first`: the first line of the Desk.
     An answer about something else than the question is not given."""
-    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page, approved=approved, first=first)  # fmt: skip
+    done = _answer(question, rows, engine, ask_case, here=here, writer=writer, now=now, page=page, approved=approved, changed=changed, first=first)  # fmt: skip
     if done.sure or done.how in ("REFUSED", "NOT_FOUND") or done.lines[0].text in subjects.FIXED:
         return done
     text = normalised(" ".join(question.split())[:MAX_QUESTION], {w for r in rows for w in re.findall(r"[a-z0-9]+", r.name.lower())})  # fmt: skip

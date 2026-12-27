@@ -3,7 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import type { CaseDetail, ReviewPacket } from "../../api/types";
-import styles from "../../styles.css?raw";
+import styles from "../../styles/case.css?raw";
 import { DecisionPanel } from "../DecisionPanel";
 import type { Decision } from "../useDecision";
 import {
@@ -120,8 +120,8 @@ describe("cover after loan", () => {
     expect(container.textContent).toContain("Blocked");
     expect(within(container).getByText("Cover after this loan").nextElementSibling?.textContent).toBe("—");
     // the proposed amount differs from the amount asked for: both are shown
-    expect(container.textContent).toContain("₹25,00,000.00");
-    expect(container.textContent).toContain("₹20,00,000.00");
+    expect(container.textContent).toContain("₹25,00,000");
+    expect(container.textContent).toContain("₹20,00,000");
     expect(screen.getByText("Proposed")).toBeTruthy();
   });
 });
@@ -159,7 +159,7 @@ describe("banner when the analysis could not conclude", () => {
     expect(within(container).getByText("EMI").nextElementSibling?.textContent).toBe("—");
     expect(container.textContent).not.toContain("₹0.00");
     expect(container.textContent).not.toContain("36 months"); // no tenure for a loan that does not exist
-    expect(container.textContent).toContain("₹20,00,000.00"); // the amount asked for stays
+    expect(container.textContent).toContain("₹20,00,000"); // the amount asked for stays
     expect(container.textContent).toContain("Blocked");
   });
 
@@ -181,8 +181,8 @@ describe("decision panel", () => {
     ] as unknown as Decision["objections"];
     const { container } = render(<DecisionPanel packet={packet()} decision={decision({ objections })} />);
     expect(screen.getByRole("heading", { name: "Your decision" }).id).toBe("decision-title");
-    expect(screen.getByText("1 blocks the loan")).toBeTruthy();
-    expect(screen.getByText("1 needs an answer")).toBeTruthy();
+    const rows = within(screen.getByRole("group", { name: "Open objections" })).getAllByRole("button");
+    expect(rows.map((r) => r.textContent)).toEqual(["1 blocks the loan No answer can change that", "1 needs your answer Open Objections to answer"]);
     const tech = container.querySelector("details.tech")!;
     expect(tech.hasAttribute("open")).toBe(false);
     expect(tech.textContent).toContain("aaaaaaaa…aaaa");
@@ -193,15 +193,16 @@ describe("decision panel", () => {
     expect(visible.textContent).toContain("Run");
   });
 
-  it("keeps version and run on one line above the buttons and puts Technical details below them", () => {
+  it("keeps version and run on one line in view under the buttons, then Technical details folded", () => {
     const { container } = render(<DecisionPanel packet={packet()} decision={decision()} />);
     const line = within(screen.getByLabelText("Binding values")).getByText("Case version").closest("dl")!;
     expect(line.classList.contains("binding-line")).toBe(true);
     const actions = container.querySelector(".decision-panel .actions")!;
     const tech = container.querySelector(".decision-panel details.tech")!;
-    // DOCUMENT_POSITION_FOLLOWING: the line comes before the buttons, the fold after them.
-    expect(line.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(actions.compareDocumentPosition(tech) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // DOCUMENT_POSITION_FOLLOWING: the buttons, then the line, then the fold; the line itself is never folded away.
+    expect(actions.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(tech) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.closest("details")).toBeNull();
   });
 });
 

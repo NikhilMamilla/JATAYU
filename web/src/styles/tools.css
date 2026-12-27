@@ -22,25 +22,6 @@
 .tools-links { margin: 0 0 var(--space-2); padding-left: 20px; }
 .tools select { display: block; margin: 4px 0 0; min-width: min(320px, 100%); }
 .tools textarea { display: block; width: 100%; max-width: none; min-height: 220px; resize: vertical; font: 400 15px/23px var(--font-sans); }
-.compare table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-.compare th, .compare td { padding: 10px 14px; border-top: 1px solid var(--rule); text-align: left; vertical-align: top; overflow-wrap: anywhere; font: 400 15px/22px var(--font-sans); }
-.compare thead th { border-top: 0; font: 800 22px/28px var(--font-display); }
-.compare tbody th { width: 24%; color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
-.compare thead th { text-transform: none; letter-spacing: 0; }
-.compare thead th:first-child { width: 24%; }
-.compare .compare-differs td { background: var(--warnbg); }
-.changes-box { margin-bottom: var(--space-4); }
-.compare.changes-box thead th { font: 600 15px/22px var(--font-sans); }
-.compare.changes-box th, .compare.changes-box td { padding-left: 0; border-bottom: 0; }
-.changes-box .changes-state { display: block; color: var(--text); }
-.audit-trial { display: block; margin-top: var(--space-3); }
-.audit-trial ol { margin: var(--space-3) 0 var(--space-2); padding-left: 22px; }
-.audit-trial li { margin: 0 0 8px; }
-.log-replay { display: flex; align-items: center; gap: var(--space-3); margin: 0 0 var(--space-3); }
-.log-replay progress { flex: 1; max-width: 420px; height: 8px; appearance: none; border: 0; background: var(--sunk); }
-.log-replay progress::-webkit-progress-bar { background: var(--sunk); }
-.log-replay progress::-webkit-progress-value { background: var(--accent); }
-.log-replay progress::-moz-progress-bar { background: var(--accent); }
 .tools-fall { margin: var(--space-3) 0; padding-top: var(--space-3); border-top: 1px solid var(--rule); }
 .tools-fall h3 { margin: 0; }
 .tools-fall-point { margin: 4px 0 var(--space-2); font: 800 22px/28px var(--font-display); }
@@ -50,12 +31,3 @@
 .tools-fall-scale { display: flex; justify-content: space-between; max-width: none; margin: 4px 0 var(--space-2); font: 400 13px/18px var(--font-sans); color: var(--muted); }
 .tools-way-head { font: 700 20px/28px var(--font-display); }
 .tools-way .tools-asks strong span { font-weight: 400; }
-.message-box { margin-bottom: var(--space-4); }
-.message-write { display: grid; gap: var(--space-3); }
-.message-write > * { margin: 0; }
-.message-write select, .message-write input[type="text"], .message-write input[type="email"] { width: 100%; max-width: 40rem; }
-.message-write form .actions { flex-wrap: nowrap; margin: 0; }
-.message-write textarea { max-width: none; resize: vertical; font: 400 15px/24px var(--font-sans); }
-.message-write button[aria-pressed="true"] { border-color: var(--accent); color: var(--atext); font-weight: 700; }
-.message-subject { font-weight: 700; }
-.message-text { white-space: pre-wrap; overflow-wrap: anywhere; }

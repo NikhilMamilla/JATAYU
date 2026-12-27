@@ -14,6 +14,14 @@ from saakshya.store.repos import cam_versions, ledger_drafts, proposals
 from saakshya.store.repos.ledger_drafts import Sanction
 
 
+class ApprovedTerms(ApiModel):
+    amount_paise: Paise
+    months: int
+    rate_bp: int
+    emi_paise: Paise
+    grade: str
+
+
 class SanctionView(ApiModel):
     entry_id: str
     case_id: str
@@ -32,11 +40,18 @@ class SanctionView(ApiModel):
     fits: bool = Field(
         description="the memo and the proposal of the case still give the two numbers the officer approved"
     )
+    approved: ApprovedTerms | None = Field(
+        default=None,
+        description="only for an entry that no longer fits: the terms the officer approved, when a stored copy of the "
+        "loan still gives the approved number; null when no copy does, so they cannot be shown",
+    )
 
 
 class SanctionsView(ApiModel):
     items: list[SanctionView]
-    total_paise: Paise
+    total_paise: Paise = Field(
+        description="the sum of the entries that still fit; one that was changed after the approval is not in it"
+    )
 
 
 def _fits(conn: sqlite3.Connection, entry: Sanction) -> bool:
@@ -52,7 +67,23 @@ def _fits(conn: sqlite3.Connection, entry: Sanction) -> bool:
     )
 
 
+def _approved(conn: sqlite3.Connection, entry: Sanction) -> ApprovedTerms | None:
+    """The approved terms from a copy that is proved to be the approved one, never from one that was changed."""
+    d = entry.decision
+    for loan in (entry.loan, proposals.latest_proposal(conn, d.case_id, d.run_no)):
+        if loan is not None and compute_proposal_hash(loan) == d.proposal_hash:
+            return ApprovedTerms(
+                amount_paise=loan.amount_paise,
+                months=loan.tenure_months,
+                rate_bp=loan.rate_bps,
+                emi_paise=loan.emi_paise,
+                grade=loan.risk_grade.value,
+            )
+    return None
+
+
 def sanctions_view(conn: sqlite3.Connection) -> SanctionsView:
+    entries = [(e, _fits(conn, e)) for e in ledger_drafts.list_sanctions(conn)]
     items = [
         SanctionView(
             entry_id=e.draft_id,
@@ -69,8 +100,9 @@ def sanctions_view(conn: sqlite3.Connection) -> SanctionsView:
             reason=e.decision.reason_text or "",
             memo_hash=e.decision.cam_hash,
             proposal_hash=e.decision.proposal_hash,
-            fits=_fits(conn, e),
+            fits=fits,
+            approved=None if fits else _approved(conn, e),
         )
-        for e in ledger_drafts.list_sanctions(conn)
+        for e, fits in entries
     ]
-    return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items))
+    return SanctionsView(items=items, total_paise=sum(i.amount_paise for i in items if i.fits))

@@ -1,6 +1,6 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { DeskView } from "../api/types";
 import { Desk, shortMoney } from "./DeskPage";
@@ -20,16 +20,56 @@ describe("the desk", () => {
     expect(screen.getByRole("link", { name: /Talari Traders/ }).getAttribute("href")).toBe("/cases/C1");
     expect(screen.getByText("₹1.2 crore")).toBeTruthy();
   });
-  it("puts the groups under their own headings and says what is missing and how long it waits", async () => {
-    const line = desk().waiting[0]!;
+  const line = desk().waiting[0]!;
+  const waiting = (n: number, group: DeskView["waiting"][number]["group"], name: string) =>
+    Array.from({ length: n }, (_, i) => ({ ...line, case_id: `${name}${i}`, name: `${name} ${i + 1}`, group }));
+  const names = () => screen.getAllByRole("link").map((l) => l.querySelector(".desk-name")?.textContent).filter(Boolean);
+
+  it("lists stuck, then ready, then blocked cases, and says what is missing and how long it waits", async () => {
     show(desk({ waiting: [
-      { ...line, case_id: "C2", name: "Palmora", group: "STUCK", blocked: false, why: "MISSING", missing: ["BANK_STATEMENT"], waited: "waiting for 5 minutes", grade: null },
-      { ...line, case_id: "C3", name: "Meruva", group: "READY", blocked: false, why: "CLEAR" },
       line,
+      { ...line, case_id: "C3", name: "Meruva", group: "READY", blocked: false, why: "CLEAR" },
+      { ...line, case_id: "C2", name: "Palmora", group: "STUCK", blocked: false, why: "MISSING", missing: ["BANK_STATEMENT"], waited: "waiting for 5 minutes", grade: null },
     ] }));
     expect(await screen.findByText("3 cases wait for you")).toBeTruthy();
-    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Something is stuck", "Ready for a quick yes or no", "Blocked: reject or send back"]);
+    expect(names()).toEqual(["Palmora", "Meruva", "Talari Traders"]);
     expect(screen.getByRole("link", { name: /Palmora/ }).textContent).toContain("Missing: Bank statement · waiting for 5 minutes");
+    expect(within(screen.getByRole("group", { name: "Show which cases" })).getAllByRole("button").map((b) => b.textContent)).toEqual(["All 3", "Stuck 1", "Ready 1", "Blocked 1"]);
+  });
+  it.each([[0, "No cases here", "1 of 1"], [1, "Showing 1–1 of 1", "1 of 1"], [3, "Showing 1–3 of 3", "1 of 1"], [4, "Showing 1–3 of 4", "1 of 2"], [20, "Showing 1–3 of 20", "1 of 7"]])("shows three at a time with %i cases waiting", async (n, range, page) => {
+    show(desk({ waiting: waiting(n, "READY", "Case") }));
+    expect(await screen.findByText(range)).toBeTruthy();
+    expect(screen.getByText(page)).toBeTruthy();
+    expect(names().length).toBe(Math.min(n, 3));
+  });
+  it("goes to the next and the last page, and a button above the list starts at its first page", async () => {
+    show(desk({ waiting: [...waiting(4, "READY", "Good"), ...waiting(2, "ANSWERS", "Asked")] }));
+    const next = await screen.findByRole("button", { name: "Next cases" }) as HTMLButtonElement;
+    expect((screen.getByRole("button", { name: "Previous cases" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(next);
+    expect(names()).toEqual(["Good 4", "Asked 1", "Asked 2"]);
+    expect(next.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Answer first 2" }));
+    expect(names()).toEqual(["Asked 1", "Asked 2"]);
+    expect(screen.getByText("Showing 1–2 of 2")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Stuck 0" }));
+    expect(screen.getByText("No case of this kind waits.")).toBeTruthy();
+  });
+  it("keeps the chosen button and page when the desk refreshes, also when that page is gone", async () => {
+    vi.useFakeTimers();
+    let now = desk({ waiting: [...waiting(7, "READY", "Good"), ...waiting(1, "STUCK", "Late")] });
+    render(<MemoryRouter><Desk client={{ getDesk: async () => now }} /></MemoryRouter>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+    fireEvent.click(screen.getByRole("button", { name: "Ready 7" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next cases" }));
+    fireEvent.click(screen.getByRole("button", { name: "Next cases" }));
+    expect(names()).toEqual(["Good 7"]);
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(names()).toEqual(["Good 7"]);
+    now = desk({ waiting: waiting(5, "READY", "Good") });
+    await act(async () => { await vi.advanceTimersByTimeAsync(5001); });
+    expect(screen.getByText("Showing 4–5 of 5")).toBeTruthy();
+    vi.useRealTimers();
   });
   it("names what was found in words, never with a code", async () => {
     show(desk({ found: [{ code: "EXTRACTION_FAILED", cases: 2 }, { code: "SOMETHING_NEW", cases: 1 }] }));
@@ -40,6 +80,7 @@ describe("the desk", () => {
   it("shows no test result when nothing was measured", async () => {
     show(desk({ waiting: [] }));
     expect(await screen.findByText("Nothing waits for you")).toBeTruthy();
+    expect(screen.getByText("Every finished case has a decision.")).toBeTruthy();
     expect(screen.queryByText("How well does it catch?")).toBeNull();
   });
   it("shows the misses of a measurement too", async () => {

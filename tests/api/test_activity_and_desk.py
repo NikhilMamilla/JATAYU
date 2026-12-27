@@ -41,6 +41,11 @@ def test_rows_of_one_kind_become_one_line_and_findings_stay_apart(
         ("cash_flow", "FIGURE", 2, 1000), ("fraud", "FINDING", 1, 2000), ("fraud", "FINDING", 1, 2000),
     ]  # fmt: skip
     assert view.lines[1].text == "Money that went in a circle (critical)" and view.total_ms == 3000
+    assert [x.codes for x in view.lines] == [
+        ["ABB", "DSCR"],
+        ["CIRCULAR_TRADING"],
+        ["ROUND_TRIPPING"],
+    ]
 
 
 def test_a_case_with_no_run_has_an_empty_log(tmp_path: Path) -> None:

@@ -98,7 +98,7 @@ describe("quiet refresh while the analysis runs", () => {
     expect(api.getCase).toHaveBeenCalledTimes(1); // not before 3 seconds
     await wait(1);
     expect(api.getCase).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText("Loading case…")).toBeNull();
+    expect(document.querySelector(".loader")).toBeNull();
     expect(screen.getByRole("heading", { level: 1 })).toBe(title); // the same element: the page did not jump
     expect(screen.getAllByText("Analysing").length).toBeGreaterThan(0);
 

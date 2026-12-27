@@ -1,10 +1,11 @@
 // The printed memo: a clean paper beside the app, printed only after every source has arrived.
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { CaseDetail, ReviewPacket, WorkflowView } from "../../api/types";
-import { PrintMemo } from "./PrintMemo";
+import { PrintedMemo } from "./PrintMemo";
 
 const EV = "ev:AAAAAA:F:p001:r001";
 const packet = (over: Partial<ReviewPacket> = {}): ReviewPacket => ({
@@ -24,11 +25,13 @@ const view = { ev_id: EV, case_id: "C1", doc_id: "D", page: 1, row: 1, kind: "F"
 
 function show(p = packet(), d = detail(), sources: () => Promise<unknown> = async () => ({ case_id: "C1", items: [view], missing: [] })) {
   const client = { getCase: async () => d, getReview: async () => p, getWorkflow: async () => workflow, getEvidenceList: vi.fn(sources) };
-  render(<PrintMemo caseId="C1" client={client as never} />);
+  render(<MemoryRouter><PrintedMemo caseId="C1" client={client as never} /></MemoryRouter>);
   return client;
 }
-const paper = () => document.querySelector("body > .printout") as HTMLElement;
+const paper = () => document.querySelector(".printout") as HTMLElement;
 const print = vi.fn();
+/** The button waits until every source is on the paper. */
+const press = async () => { await screen.findByRole("article"); await userEvent.click(screen.getByRole("button", { name: "Print or save as PDF" })); };
 beforeEach(() => { print.mockClear(); vi.stubGlobal("print", print); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -41,7 +44,7 @@ describe("the printed memo", () => {
   });
   it("prints a paper with every part, in this order, with numbered sources", async () => {
     show();
-    await userEvent.click(screen.getByRole("button", { name: "Print or save as PDF" }));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
     const text = paper().textContent ?? "";
     const order = ["Credit appraisal memo", "Meruva Textiles", "Made-up data, for a demonstration", "95 of 100 points", "Can be approved. An officer decides.", "The applicant is <b>Meruva</b>.", "The rules", "The objections", "A contract for five years was shown.", "The decision", "No decision yet", "The sources", "KYC record, Name"];
@@ -61,7 +64,7 @@ describe("the printed memo", () => {
       cam: { ...base.cam, limitations: ["Cash of ₹5,000.00 was not explained."], sentences: [{ ...base.cam.sentences[0]!, text: "The loan is ₹20,00,000.00 and the EMI is ₹65,477.44, not ₹1.005." }] },
       objections: [{ ...base.objections[0]!, text: "₹3,00,000.00 came back." }],
     });
-    await userEvent.click(screen.getByRole("button"));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalled());
     const text = paper().textContent ?? "";
     expect(text).toContain("The loan is ₹20,00,000 and the EMI is ₹65,477.44, not ₹1.005.");
@@ -81,46 +84,91 @@ describe("the printed memo", () => {
   it("does not say 'opened here' on paper", async () => {
     const base = packet();
     show({ ...base, cam: { ...base.cam, sentences: [{ ...base.cam.sentences[0]!, section: "fraud", text: "The fraud checks found money that went in a circle. It rests on 6 rows, which can be opened here." }] } });
-    await userEvent.click(screen.getByRole("button"));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalled());
     expect(paper().textContent).toContain("It rests on 6 rows. [1]");
     expect(paper().textContent).toContain("[1] KYC record, Name");
   });
+  it("an approved paper never says that an objection is still open", async () => {
+    const base = packet();
+    const line = { ...base.cam.sentences[0]!, section: "objections", text: "Still open for the officer: records disagree." };
+    show({ ...base, cam: { ...base.cam, sentences: [line] }, objections: [{ ...base.objections[0]!, code: "CHK_CONTRADICTION" }] }, detail({ status: "APPROVED" }));
+    await press();
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    expect(paper().textContent).toContain("Answered in writing by the officer: records disagree.");
+    expect(paper().textContent).not.toContain("Still open");
+  });
   it("opens the print window only after the sources have arrived", async () => {
     let arrive: (v: unknown) => void = () => undefined;
     show(packet(), detail(), () => new Promise((r) => { arrive = r; }));
+    expect(await screen.findByText("Preparing the paper…")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Print or save as PDF" }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(screen.getByRole("button", { name: "Print or save as PDF" }));
-    expect(screen.getByRole("button", { name: "Preparing the paper…" })).toBeTruthy();
     expect(print).not.toHaveBeenCalled();
+    expect(document.querySelector(".printout")).toBeNull();
     arrive({ case_id: "C1", items: [view], missing: [] });
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalledTimes(1));
   });
   it("asks for the sources in groups of 50", async () => {
     const ids = Array.from({ length: 120 }, (_, i) => `ev:AAAAAA:F:p00${Math.floor(i / 100)}:r${String(i % 100).padStart(3, "0")}`);
     const base = packet();
     const client = show({ ...base, cam: { ...base.cam, sentences: [{ ...base.cam.sentences[0]!, ev_ids: ids }] } });
-    await userEvent.click(screen.getByRole("button"));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalled());
     expect(client.getEvidenceList.mock.calls.map((c) => (c as unknown as [string, string[]])[1].length)).toEqual([50, 50, 20]);
   });
   it("shows a blocked case and a recorded decision as what they are", async () => {
     show(packet({ policy_results: [{ rule_id: "POL-FRD-001", rule_kind: "HARD", outcome: "FAIL", observed_text: "1", threshold_text: "== 0", ev_ids: [] }] }));
-    await userEvent.click(screen.getByRole("button"));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalled());
     expect(paper().textContent).toContain("Blocked: a hard rule did not pass.");
     cleanup();
     show(packet({ status: "REJECTED" }), detail({ status: "REJECTED", last_decision: { kind: "REJECT", reason_text: "The money went in a circle.", decided_by_name: "officer1", decided_by_role: "officer", decided_at: "2026-12-26T05:00:00Z", run_no: 1 } }));
-    await userEvent.click(screen.getByRole("button"));
+    await press();
     await waitFor(() => expect(print).toHaveBeenCalledTimes(2));
     expect(paper().textContent).toContain("Rejected");
     expect(paper().textContent).toContain("The money went in a circle.");
     expect(paper().textContent).not.toContain("No decision yet");
   });
+  it("T-UI-181: only an approved paper is signed, with the stored name, role and time, and the code of its own memo", async () => {
+    const last = { kind: "APPROVE", reason_text: "", decided_by_name: "officer1", decided_by_role: "officer", decided_at: "2026-12-26T05:00:00Z", run_no: 1 } as const;
+    const sign = async (d: Partial<CaseDetail>, p = packet()) => {
+      cleanup();
+      show(p, detail(d));
+      await screen.findByRole("article");
+      return paper().querySelector(".printout-signed")?.textContent ?? null;
+    };
+    const signed = await sign({ status: "APPROVED", last_decision: last });
+    expect(signed).toMatch(/^officer1Signed in Saakshya, credit officer, .*2026.*Memo code bbbbbbbb$/);
+    expect(paper().textContent).not.toContain("Name, date and signature");
+    expect(paper().textContent).not.toMatch(/e-?sign|digital(ly)? sign|legal/i);
+    expect(await sign({ status: "APPROVED", last_decision: { ...last, run_no: 2 } })).not.toContain("Memo code"); // the memo of another run
+    expect(await sign({ status: "APPROVED", last_decision: { ...last, decided_by_name: null } })).toBeNull();
+    expect(await sign({ status: "REJECTED", last_decision: { ...last, kind: "REJECT" } })).toBeNull();
+    expect(await sign({ status: "SENT_BACK", last_decision: { ...last, kind: "SEND_BACK" } })).toBeNull();
+    expect(await sign({})).toBeNull();
+    expect(paper().textContent).toContain("Name, date and signature");
+  });
   it("says why there is nothing to print", async () => {
     const base = packet();
     show({ ...base, cam: { ...base.cam, sentences: [] } });
-    await userEvent.click(screen.getByRole("button"));
     expect(await screen.findByText("This case has no memo yet, so there is nothing to print.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Print or save as PDF" }) as HTMLButtonElement).disabled).toBe(true);
     expect(print).not.toHaveBeenCalled();
+  });
+  it("says why good points still give a low grade", async () => {
+    workflow.risk!.caps = [{ cap_code: "CAP_CRITICAL_FRAUD", capped_at: "A" }] as never;
+    show();
+    await screen.findByRole("article");
+    expect(paper().textContent).toMatch(/A \(95 of 100 points, held at A by [a-z ]+\)/);
+    workflow.risk!.caps = [];
+  });
+  it("the answer is green when it can be approved, red when it is blocked", async () => {
+    show();
+    expect((await screen.findByText("Can be approved. An officer decides.")).className).toContain("answer-pass");
+    cleanup();
+    show(packet({ policy_results: [{ rule_id: "POL-FRD-001", rule_kind: "HARD", outcome: "FAIL", observed_text: "1", threshold_text: "== 0", ev_ids: [] }] }));
+    expect((await screen.findByText("Blocked: a hard rule did not pass.")).className).toContain("answer-stop");
   });
 });

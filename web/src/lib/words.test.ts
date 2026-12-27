@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PolicyResultView } from "../api/types";
-import { checkWords, ruleValue, ruleWords } from "./words";
+import { checkWords, objectionSentence, ruleValue, ruleWords } from "./words";
 
 // Page 19, word for word. The 15 rule ids are those of config/policy/lending_policy_v1.yaml.
 const RULES: [string, string][] = [
@@ -122,5 +122,17 @@ describe("ruleValue", () => {
     expect(ruleValue(result("POL-BNC-001", "0", "<= 3")).limit).toBe("3 or less");
     expect(ruleValue(result("POL-NEW-009", "5", "GT 3"))).toEqual({ value: "5", limit: "more than 3" });
     expect(ruleValue(result("POL-NEW-009", "true", "IS_FALSE"))).toEqual({ value: "Yes", limit: "No" });
+  });
+});
+
+describe("objections about papers", () => {
+  it("T-UI-184: shows the officer words, never a finding code", () => {
+    expect(objectionSentence("A document scan found HIDDEN_TEXT; an officer must review the document before approval.")).toBe(
+      "The file check found text that a reader can't see. Look at the document, then write what you found.",
+    );
+    expect(objectionSentence("Finding KYC_IDENTITY_MISMATCH contradicts a document or another figure.")).toBe("Two records disagree: the identity papers do not match.");
+    for (const code of ["HIDDEN_TEXT", "TAMPER_METADATA", "ACTIVE_CONTENT", "INJECTION_PHRASE"])
+      expect(objectionSentence(`A document scan found ${code}; an officer must review the document before approval.`)).not.toContain(code);
+    expect(objectionSentence("Finding SOMETHING_NEW contradicts a document or another figure.")).toContain("SOMETHING_NEW"); // unknown stays as it is
   });
 });

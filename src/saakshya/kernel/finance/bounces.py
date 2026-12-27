@@ -8,8 +8,9 @@ Definitions
 - A return leg is a transaction whose narration matches ``narration.is_return``.
 - Legs of one returned instrument form ONE event: grouped by (statement, instrument_ref) when the
   reference is printed, else by (statement, date, amount); a charges leg without a reference
-  ("RETURN CHGS 590") joins an event of the same statement and date, or is an event of its own
-  (a bank only charges for a return that happened).
+  ("RETURN CHGS 590"), or with a reference no return leg has (many banks number every row), joins
+  an event of the same statement and date, or is an event of its own (a bank only charges for a
+  return that happened).
 - Kind: RECEIVED_CHEQUE if any leg says so explicitly (O/W RTN, DEP RET: a cheque the applicant
   deposited bounced, the payer's problem); otherwise OWN_PAYMENT (the applicant's own cheque or
   mandate). An event with no explicit wording either way is counted as OWN_PAYMENT (conservative)
@@ -72,10 +73,12 @@ def _kind(legs: list[Transaction]) -> tuple[ReturnKind, bool]:
 def bounce_events(txns: Iterable[Transaction]) -> tuple[BounceEvent, ...]:
     """Group return legs into events, in date order. Pure; input order never matters."""
     legs = [t for t in canonical_order(txns) if narration.is_return(narration_text(t))]
+    returned = {(t.statement_id, t.instrument_ref) for t in legs if not _is_charge(t)}
     groups: dict[tuple[str, ...], list[Transaction]] = {}
     loose_charges: list[Transaction] = []
     for leg in legs:
-        if leg.instrument_ref:
+        own_event = not _is_charge(leg) or (leg.statement_id, leg.instrument_ref) in returned
+        if leg.instrument_ref and own_event:
             groups.setdefault(("REF", leg.statement_id, leg.instrument_ref), []).append(leg)
         elif _is_charge(leg):
             loose_charges.append(leg)
@@ -92,7 +95,8 @@ def bounce_events(txns: Iterable[Transaction]) -> tuple[BounceEvent, ...]:
         if same_day:
             same_day[0].append(charge)
         else:
-            groups[("CHG", charge.statement_id, charge.ev_id)] = [charge]
+            own = ("CHG", charge.statement_id, charge.instrument_ref or charge.ev_id)
+            groups.setdefault(own, []).append(charge)
     events = []
     for members in groups.values():
         kind, explicit = _kind(members)

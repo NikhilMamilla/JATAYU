@@ -23,7 +23,7 @@ _ONE_LINE: Final = r"^[^\x00-\x1f\x7f\x85\u2028\u2029]*$"
 SAYS: Final[dict[str, str]] = {
     "NOT_SET_UP": "E-mail is not set up on this computer. You can copy the text.",
     "FILE_OPEN": "Other people on this computer can read the file with the mail password, so it is not used. Tell the admin.",
-    "NOT_ALLOWED": "This demo sends only to its own test addresses.",
+    "NOT_ALLOWED": "This address is not on the list of addresses that may get a mail. Tell the admin.",
     "NOT_SENT": "Not sent. Try again.",
     "ACCOUNT": "The mail account did not accept us. Tell the admin.",
     "SERVER": "The connection to the mail server is not safe, so nothing was sent. Tell the admin.",
@@ -39,6 +39,7 @@ class ContactBody(ApiModel):
 
 class ContactView(ApiModel):
     email: UntrustedText | None
+    added_line: str | None = Field(description="What a mail to this address ends with, or null")
 
 
 class SendBody(ApiModel):
@@ -77,6 +78,7 @@ class MessageBoxView(ApiModel):
     can_send: bool = Field(description="An officer or admin")
     email: UntrustedText | None
     note: str | None = Field(description="Why no mail can be sent from here at all")
+    added_line: str | None = Field(description="What a mail to this address ends with, or null")
     drafts: list[DraftView]
     reasons: list[ReasonView]
     reason: str | None = Field(description="The reason that fits what blocked the case")
@@ -130,6 +132,7 @@ def message_box(
             can_send=False,
             email=None,
             note=None,
+            added_line=None,
             drafts=[],
             reasons=[],
             reason=None,
@@ -138,12 +141,14 @@ def message_box(
         )  # fmt: skip
     packet = services.get_review_packet(case_id)
     problem = mailer.problem()
+    email = services.get_email(case_id)
     reason = main_reason(packet.model_dump(mode="json")) if kind == "REJECTED" and packet else None
     return MessageBoxView(
         kind=kind,
         can_send=True,
-        email=services.get_email(case_id),
+        email=email,
         note=SAYS[problem] if problem else None,
+        added_line=mailer.added_line(email) if email else None,
         drafts=_drafts(services, case_id, kind, packet) if kind else [],
         reasons=[ReasonView(key=k, text=v[0]) for k, v in REASONS.items()] if kind == "REJECTED" else [],
         reason=reason or ("OTHER" if kind == "REJECTED" else None),

@@ -1,4 +1,4 @@
-// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9.
+// Generated from lucide-static 1.95.0 (ISC licence, ui/LUCIDE_LICENSE.txt): the 27 icons of UI guide v2, page 9, eight for the tabs and one for the sign-in page.
 // Each icon is Lucide's list of SVG elements on a 24 x 24 grid.
 
 export const ICON_NODES = {
@@ -28,7 +28,25 @@ export const ICON_NODES = {
   "info": [["circle", {"cx": "12", "cy": "12", "r": "10"}], ["path", {"d": "M12 16v-4"}], ["path", {"d": "M12 8h.01"}]],
   "chevron-right": [["path", {"d": "m9 18 6-6-6-6"}]],
   "chevron-down": [["path", {"d": "m6 9 6 6 6-6"}]],
+  "layout-grid": [["rect", {"width": "7", "height": "7", "x": "3", "y": "3", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "14", "y": "3", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "14", "y": "14", "rx": "1"}], ["rect", {"width": "7", "height": "7", "x": "3", "y": "14", "rx": "1"}]],
+  "list-checks": [["path", {"d": "m3 17 2 2 4-4"}], ["path", {"d": "m3 7 2 2 4-4"}], ["path", {"d": "M13 6h8"}], ["path", {"d": "M13 12h8"}], ["path", {"d": "M13 18h8"}]],
+  "folder": [["path", {"d": "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"}]],
+  "sliders": [["path", {"d": "M4 6h10M18 6h2M4 12h4M12 12h8M4 18h10M18 18h2M16 4v4M10 10v4M16 16v4"}]],
+  "network": [["circle", {"cx": "5", "cy": "12", "r": "2.5"}], ["circle", {"cx": "19", "cy": "5", "r": "2.5"}], ["circle", {"cx": "19", "cy": "19", "r": "2.5"}], ["path", {"d": "m7 11 10-5M7 13l10 5"}]],
+  "branch": [["path", {"d": "M6 3v12M6 15a6 6 0 0 0 6 6h6M6 9h12"}]],
+  "book": [["path", {"d": "M4 5a2 2 0 0 1 2-2h14v18H6a2 2 0 0 1-2-2zM4 19a2 2 0 0 1 2-2h14"}]],
+  "user": [["circle", {"cx": "12", "cy": "8", "r": "4"}], ["path", {"d": "M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"}]],
   "arrow-left": [["path", {"d": "m12 19-7-7 7-7"}], ["path", {"d": "M19 12H5"}]],
+  "list": [["path", {"d": "M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"}]],
+  "search": [["circle", {"cx": "11", "cy": "11", "r": "7"}], ["path", {"d": "m21 21-4.3-4.3"}]],
+  "arrow-right": [["path", {"d": "M5 12h14"}], ["path", {"d": "m12 5 7 7-7 7"}]],
+  "chevron-left": [["path", {"d": "m15 18-6-6 6-6"}]],
+  "mail": [["path", {"d": "m22 7-8.991 5.727a2 2 0 0 1-2.009 0L2 7"}], ["rect", {"x": "2", "y": "4", "width": "20", "height": "16", "rx": "2"}]],
+  "bars": [["path", {"d": "M4 20V10M10 20V4M16 20v-7M22 20H2"}]],
+  "robot": [["rect", {"x": "4", "y": "8", "width": "16", "height": "11"}], ["path", {"d": "M12 4v4M9 13h.1M15 13h.1"}]],
+  "bubble": [["path", {"d": "M21 12a8 8 0 0 1-11.5 7.2L4 20l1-4.5A8 8 0 1 1 21 12z"}]],
+  "page": [["path", {"d": "M7 3h10v18H7zM10 8h4M10 12h4"}]],
+  "pulse": [["path", {"d": "M3 12h4l2-6 4 12 2-6h6"}]],
 } as const satisfies Record<string, ReadonlyArray<readonly [string, Record<string, string>]>>;
 
 export type IconName = keyof typeof ICON_NODES;

@@ -1,6 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useParams } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { findingSentence } from "../lib/words";
@@ -98,24 +98,44 @@ it("shows no warning when no other case used the statement", () => {
 });
 
 it("marks only the rows that differ", async () => {
-  const client = { getCase: async (id: string) => ({ case_id: id, applicant_label: id, status: "AWAITING_APPROVAL" }), getReview: async (id: string) => packet(200000000, id === "A" ? "A" : "E") };
+  const client = { listCases: async () => { throw new Error("no list"); }, getCase: async (id: string) => ({ case_id: id, applicant_label: id, status: "AWAITING_APPROVAL" }), getReview: async (id: string) => packet(200000000, id === "A" ? "A" : "E") };
   render(<MemoryRouter><Compare left="A" right="B" client={client as never} /></MemoryRouter>);
-  expect((await screen.findByRole("row", { name: "Risk grade A E" })).className).toBe("compare-differs");
-  expect(screen.getByRole("row", { name: /^EMI/ }).className).toBe("");
+  expect((await screen.findByRole("row", { name: /^Risk grade ?Differs A E$/ })).className).toBe("compare-differs");
+  expect(screen.getByRole("row", { name: /^EMI ?Same/ }).className).toBe("");
+  expect(screen.getByRole("columnheader", { name: /row differs/ }).textContent).toBe("1row differs");
+  await userEvent.click(screen.getByRole("button", { name: "Only differences" }));
+  expect(screen.queryByRole("row", { name: /^EMI/ })).toBeNull();
+  expect(screen.queryByText("The loan")).toBeNull(); // a group without a difference has no heading either
+  expect(screen.getByRole("row", { name: /^Risk grade/ })).toBeTruthy();
+});
+
+it("compares with another case that is chosen here, and never offers the case itself", async () => {
+  const client = {
+    getCase: async (id: string) => ({ case_id: id, applicant_label: id, status: "AWAITING_APPROVAL" }),
+    getReview: async () => packet(200000000, "A"),
+    listCases: async () => ({ items: ["A", "B", "C"].map((id) => ({ case_id: id, applicant_label: id })), page: 1, page_size: 100, total: 3, synthetic: true }),
+  };
+  const Routed = () => { const { left = "", right = "" } = useParams(); return <Compare left={left} right={right} client={client as never} />; };
+  render(<MemoryRouter initialEntries={["/compare/A/B"]}><Routes><Route path="/compare/:left/:right" element={<Routed />} /></Routes></MemoryRouter>);
+  const choose = await screen.findByRole("combobox", { name: "Compare with" });
+  await waitFor(() => expect(within(choose).getAllByRole("option").map((o) => (o as HTMLOptionElement).value)).toEqual(["B", "C"]));
+  await userEvent.selectOptions(choose, "C");
+  expect(await screen.findByRole("link", { name: "C" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: "B" })).toBeNull();
 });
 
 it("tells where the audit check stopped, and that the last line is the weak one", async () => {
   render(<ChainTrial client={{ tryAudit: async () => ({ events: 9, changed_seq: 9, action: "CASE_CREATED", before: null, after: "x", found_at: 9, found_at_with_new_code: null }) }} />);
-  await userEvent.click(screen.getByRole("button", { name: "Change it in a copy" }));
-  expect(await screen.findByText("The check found it at line #9.")).toBeTruthy();
-  expect(screen.getByText(/because it is the last line/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "Show me" }));
+  expect(await screen.findByText("Caught at line 9. Its seal no longer matches.")).toBeTruthy();
+  expect(screen.getByText(/it is the last line/)).toBeTruthy();
 });
 
 it("plays a finished log again from the first line", async () => {
   const lines = [0, 10, 20].map((after_ms) => ({ after_ms, agent: "intake", kind: "GRADE", count: 1, text: "", to: null }));
   render(<MemoryRouter><Log caseId="C1" client={{ getActivity: async () => ({ run_no: 1, status: "AWAITING_APPROVAL", total_ms: 20, lines }) } as never} /></MemoryRouter>);
   await userEvent.click(await screen.findByRole("button", { name: "Watch it again" }));
-  expect(screen.getAllByRole("listitem").length).toBeLessThan(3);
+  expect(screen.getAllByText("Gave the risk grade").length).toBeLessThan(3);
   expect(replayWait(lines as never, 1)).toBeLessThanOrEqual(1200);
 });
 

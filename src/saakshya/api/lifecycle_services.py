@@ -21,7 +21,7 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from datetime import datetime
 from typing import Final
 
@@ -58,6 +58,7 @@ from saakshya.api.money_circle import money_circle_view
 from saakshya.api.reuse_view import reuse_view
 from saakshya.api.sanctions_view import SanctionsView, sanctions_view
 from saakshya.api.schemas import (
+    DECISION_ACTIONS,
     AnswerLineView,
     AnswerRowView,
     AnswerView,
@@ -336,6 +337,7 @@ class LifecycleServices:
             now=self._clock.now(),
             page=page,
             approved=(len(register.items), register.total_paise),
+            changed=sum(not i.fits for i in register.items),
             first=lambda: call_first(self, self._clock.now()),
         )
         return HelperView(
@@ -672,32 +674,55 @@ class LifecycleServices:
 
     # ------------------------------------------------------------ audit
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]:
         """Newest first. The store has no action filter, offset or count, so the adapter filters the newest
         `_AUDIT_SCAN_MAX` events itself (request #5)."""
         conn = self._conn()
         events = lifecycle.list_audit(conn, case_id, limit=_AUDIT_SCAN_MAX)
-        matching = [e for e in events if action is None or e.action == action]
-        return [self._audit_view(conn, e) for e in matching[offset : offset + limit]], len(matching)
+        matching = [
+            e
+            for e in events
+            if (action is None or e.action == action)
+            and (not decisions_only or e.action in DECISION_ACTIONS)
+        ]
+        shown = matching[offset : offset + limit]
+        names = {r.case_id: r.applicant_name for r in self._all_cases(conn)}
+        people = {i: users.get_by_id(conn, i) for i in {e.actor_user_id for e in shown} if i}
+        return [self._audit_view(conn, e, names, people) for e in shown], len(matching)
 
     @staticmethod
     def _name_of(conn: sqlite3.Connection, user_id: str | None) -> str | None:
         user = None if user_id is None else users.get_by_id(conn, user_id)
         return None if user is None else user.username
 
-    def _audit_view(self, conn: sqlite3.Connection, e: AuditEvent) -> AuditEventView:
+    def _audit_view(
+        self,
+        conn: sqlite3.Connection,
+        e: AuditEvent,
+        names: Mapping[str, str | None],
+        people: Mapping[str, users.StoredUser | None],
+    ) -> AuditEventView:
         decision = None
         if e.action == AuditAction.DECISION_ACCEPTED and e.case_id and e.run_no is not None:
             decision = decisions_repo.get_for_run(conn, e.case_id, e.run_no)
+        person = people.get(e.actor_user_id) if e.actor_user_id else None
         return AuditEventView(
             seq=e.seq,
             at=e.at,
             action=e.action,
             actor_user_id=e.actor_user_id,
-            actor_name=self._name_of(conn, e.actor_user_id),
+            actor_name=None if person is None else person.username,
+            actor_role=None if person is None else person.role,
             decision=None if decision is None else decision.kind,
             case_id=e.case_id,
+            business=names.get(e.case_id) if e.case_id else None,
             subject_ref=e.subject_ref,
             error_code=e.error_code,
             request_id=e.request_id,

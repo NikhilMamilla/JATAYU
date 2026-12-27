@@ -136,11 +136,14 @@ describe("new case", () => {
     expect((createCase.mock.calls[0] as [string])[0]).toBe("<b>Bold</b> & Sons");
   });
 
-  it("T-UI-105 the form is the centre of the page: it takes the free space on every side", () => {
+  it("T-UI-105 the first of four steps is open, and the documents to keep ready are named beside the form", () => {
     show({ createCase: vi.fn() });
-    const section = document.querySelector(".new-case") as HTMLElement;
-    const form = section.querySelector(".new-case-form") as HTMLElement;
-    expect(form).toBeTruthy();
-    expect(section.querySelector("a")?.textContent).toContain("All cases");
+    expect(document.querySelector("[aria-current=step]")?.textContent).toContain("Name the business");
+    expect(document.querySelectorAll(".case-steps li")).toHaveLength(4);
+    const ready = screen.getByRole("region", { name: "Keep these ready for the next step" });
+    expect(ready.textContent).toContain("6 needed");
+    expect(ready.textContent).toContain("3 optional");
+    expect(ready.querySelectorAll("li")).toHaveLength(9);
+    expect(ready.textContent).toContain("Income tax returnStored, not read yet");
   });
 });

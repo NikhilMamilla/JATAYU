@@ -10,16 +10,16 @@ import type { ApiClient } from "../api/client";
 import type { BriefView, CaseDetail, CaseStatus, DecisionView, ReviewPacket, RunStarted, WorkflowView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BackLink } from "../components/BackLink";
-import { CaseError, ErrorNotice, StatusChip } from "../components/common";
-import { Columns } from "../components/Columns";
+import { CaseError, ErrorNotice } from "../components/common";
 import { DocumentList } from "../components/DocumentList";
 import { type ApiError, toApiError } from "../errors";
-import { isLoadedData } from "../lib/documents";
+import { isLoadedData, NO_APPLICATION } from "../lib/documents";
 import { whoText } from "../lib/decision";
 import { formatWhen } from "../lib/when";
-import { Icon, panelId, tabId, Tabs } from "../ui";
+import { Icon, panelId, tabId, Tabs, Loader, type IconName } from "../ui";
+import { DecidedCard, isDecided } from "./case/DecidedCard";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
-import { DeleteCase } from "./case/DeleteCase";
+import { canDelete, DeleteCase, DeleteQuestion } from "./case/DeleteCase";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
 import { MessageBox } from "./case/MessageBox";
@@ -30,11 +30,13 @@ import { ChangesBox } from "./case/ChangesBox";
 import { SummaryTab } from "./case/SummaryTab";
 import { LinkNote, ToolsTab } from "./case/ToolsTab";
 import { ReadAloud } from "./case/ReadAloud";
-import { PrintMemo } from "./memo/PrintMemo";
+import type { CaseTab } from "./case/types";
+import { CAPS } from "./engine/scoreWords";
+import { MemoLink } from "./memo/PrintMemo";
 import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
-import { AskCase, starters } from "./AskPanel";
-import { EvidencePanel } from "./EvidencePanel";
-import { RunStart } from "./RunStart";
+import { AskButton, AskPanel, starters } from "./AskPanel";
+import { EvidencePanel, holdersOf } from "./EvidencePanel";
+import { RunGoing, RunStart } from "./RunStart";
 import { useDecision } from "./useDecision";
 
 export type CaseDetailState =
@@ -64,14 +66,24 @@ const NEEDS_DOCS_MESSAGE =
 const BANK_ADDED_MESSAGE =
   "The case stopped at Intake because the bank statement was missing. It has been added since, so the agents can start again.";
 
-function hasBank(workflow: WorkflowView | null): boolean {
-  return (workflow?.documents ?? []).some((d) => d.doc_type === "BANK_STATEMENT");
+const NO_LOAN_TO_DECIDE =
+  "This case has no loan application that the agents could read, so there is no loan to decide on. " +
+  "Make a new case with the loan application.";
+
+function has(workflow: WorkflowView, type: string): boolean {
+  return workflow.documents.some((d) => d.doc_type === type);
 }
 
-/** The line shown instead of the packet. There is nothing to approve, so no Approve button is ever shown with it. */
-export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false): string {
-  if (status === "NEEDS_DOCS") return bankIsHere ? BANK_ADDED_MESSAGE : NEEDS_DOCS_MESSAGE;
+/** The agents finished without a loan application: nothing can be decided, and no document can be added any more. */
+function isStuck(status: CaseStatus, workflow: WorkflowView | null): boolean {
+  return status === "AWAITING_APPROVAL" && workflow !== null && !workflow.documents.some((d) => d.doc_type === "LOAN_APPLICATION" && d.read_status !== "FAILED" && d.read_status !== "REJECTED");
+}
+
+/** The line shown instead of the packet. There is nothing to approve, so no Sign and approve button is ever shown with it. */
+export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false, applicationIsHere = true): string {
+  if (status === "NEEDS_DOCS") return !bankIsHere ? NEEDS_DOCS_MESSAGE : applicationIsHere ? BANK_ADDED_MESSAGE : NO_APPLICATION;
   if (status !== undefined && LIVE_STATUSES.has(status)) return "The agents are working on this case. The result comes by itself.";
+  if (status === "INTERRUPTED" || status === "AGENT_FAILED") return "The last run did not finish, so there is no loan to look at yet.";
   if (missing.includes("RUN")) return "No agent has worked on this case yet. Add the documents, then start the analysis.";
   if (missing.length === 0) return "The agents have not finished this case yet.";
   return "The agents could not work out a loan from these documents, so there is nothing to approve.";
@@ -96,12 +108,18 @@ export async function loadCase(
   caseId: string,
   documents = false,
 ): Promise<ReadyState> {
+  const asked = client.getCase(caseId);
   const [detail, review, workflow] = await Promise.all([
-    client.getCase(caseId),
-    client.getReview(caseId).catch((err: unknown) => {
-      const error = toApiError(err);
-      if (error.code === "E-API-008") return missingParts(error);
-      throw error;
+    asked,
+    asked.then(({ status }) => {
+      // These two never have a packet: asking only puts an error into the browser's console.
+      if (status === "DRAFT") return ["RUN"];
+      if (status === "NEEDS_DOCS") return [];
+      return client.getReview(caseId).catch((err: unknown) => {
+        const error = toApiError(err);
+        if (error.code === "E-API-008") return missingParts(error);
+        throw error;
+      });
     }),
     documents && client.getWorkflow ? client.getWorkflow(caseId).catch(() => null) : null,
   ]);
@@ -121,12 +139,16 @@ export function CaseDetailPage() {
   const [lastDecision, setLastDecision] = useState<DecisionView | null>(null);
   const [lastRun, setLastRun] = useState<RunStarted | null>(null);
   const [tab, setTab] = useState<CaseTab>("summary");
+  const [deleting, setDeleting] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [brief, setBrief] = useState<BriefView | null>(null);
   const [refreshError, setRefreshError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let active = true;
     setState({ kind: "loading" });
+    setDeleting(false);
+    setAsking(false);
     setRefreshError(null);
     loadCase(client, caseId, true)
       .then((next) => active && setState(next))
@@ -146,7 +168,11 @@ export function CaseDetailPage() {
   }, [client, caseId, finished, reloads]);
 
   const onPacket = useCallback(
-    (packet: ReviewPacket) => setState((prev) => withFreshPacket(prev, packet)),
+    (packet: ReviewPacket) => {
+      // A colleague decided in the meantime: load the whole case, so the page shows that decision.
+      if (packet.status !== "AWAITING_APPROVAL") setReloads((n) => n + 1);
+      else setState((prev) => withFreshPacket(prev, packet));
+    },
     [],
   );
   const onDecided = useCallback((decision: DecisionView) => {
@@ -158,8 +184,13 @@ export function CaseDetailPage() {
     setLastRun(run);
     setReloads((n) => n + 1);
   }, []);
-  /** A chip hands over its evidence ids; the viewer lists them all and shows the chosen one (guide v2 page 18). */
+  /** A chip hands over its evidence ids; the proof viewer takes the place of the page. */
   const onEvidence = useCallback((ids: string[]) => setEvidenceIds(ids), []);
+  /** A button elsewhere on the page opens a tab: the tab gets the focus, so it is also in view. */
+  const openTab = useCallback((id: CaseTab) => {
+    setTab(id);
+    document.getElementById(tabId(id))?.focus();
+  }, []);
 
   const ready = state.kind === "ready" ? state : null;
   // Both must say so: the case and its packet are two requests, and an interrupted case is never approvable.
@@ -199,7 +230,7 @@ export function CaseDetailPage() {
     };
   }, [live, client, caseId, state]);
 
-  if (state.kind === "loading") return <p aria-live="polite">Loading case…</p>;
+  if (state.kind === "loading") return <Loader kind="page">Opening the case…</Loader>;
   if (state.kind === "error") {
     return (
       <section>
@@ -212,47 +243,56 @@ export function CaseDetailPage() {
   const { detail, packet, missing = [], workflow = null } = state;
   const open = UPLOAD_FROM.has(detail.status) && !isLoadedData(workflow?.documents ?? []);
   const name = detail.applicant_label ?? detail.case_id;
+  const risk = workflow?.risk;
+  const cap = risk?.caps.find((c) => c.capped_at === risk.grade);
+  const deleteQuestion = deleting && canUpload && canDelete(detail) ? (
+    <DeleteQuestion detail={detail} client={client} onDeleted={() => navigate("/cases")} onNo={() => setDeleting(false)} />
+  ) : null;
+  const seen = brief !== null && brief.links.length > 0 ? (
+    <div className="notice case-links" role="note"><strong>Seen in another case.</strong> <LinkNote links={brief.links.slice(0, 3)} /></div>
+  ) : null;
+  const proof = evidenceIds.length > 0;
+  const decided = isDecided(detail);
+  const messages = "getMessageBox" in client;
+  // Hetu and the proof take the place of the page. The page stays behind them, hidden: nothing typed is lost.
   return (
-    <section aria-labelledby="case-title" className="case-page">
-      <BackLink />
-      {/* Page title (guide v2 page 15): the case id small above the business name; both inside #case-title. */}
-      <h1 id="case-title" className="case-title">
-        <span className="case-id">{detail.case_id}</span> <span className="case-name">{detail.applicant_label ?? "—"}</span>{" "}
-        <StatusChip status={detail.status} />
-      </h1>
-      <div className="case-actions">
-        <AskCase caseId={detail.case_id} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
-        {detail.current_run_no !== null && detail.current_run_no !== undefined && (
-          <p className="steps-link">
+    <>
+    <section aria-labelledby="case-title" className="case-page" hidden={asking || proof}>
+      <div className="case-head">
+        <BackLink />
+        <h1 id="case-title" className="case-title">
+          <span className="case-id">{detail.case_id}</span>{" "}
+          <span className="case-name" title={detail.applicant_label ?? undefined}>{detail.applicant_label ?? "—"}</span>
+        </h1>
+        <div className="case-actions">
+          <AskButton onOpen={() => setAsking(true)} />
+          {!live && detail.current_run_no !== null && detail.current_run_no !== undefined && (
             <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}/steps`}>
-              {LIVE_STATUSES.has(detail.status) ? "Watch the agents work" : "See what each agent did, step by step"}{" "}
+              <span>See what each agent did<span className="case-wide">, step by step</span></span>{" "}
               <Icon name="chevron-right" />
             </Link>
-          </p>
-        )}
-        {canUpload && open && (packet !== null || workflow === null) && (
-          <p>
-            <Link to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
-          </p>
-        )}
-        {packet !== null && <ReadAloud caseId={detail.case_id} client={client} />}
-        {canUpload && <RunStart caseId={detail.case_id} status={detail.status} client={client} onStarted={onStarted} />}
-        {canUpload && <DeleteCase detail={detail} client={client} onDeleted={() => navigate("/cases")} />}
+          )}
+          {canUpload && open && (packet !== null || workflow === null) && (
+            <Link className="btn" to={`/cases/${encodeURIComponent(detail.case_id)}/upload`}>Upload documents</Link>
+          )}
+          {packet !== null && <ReadAloud caseId={detail.case_id} client={client} />}
+          {canUpload && <DeleteCase detail={detail} asking={deleting} onAsk={() => setDeleting(true)} />}
+        </div>
       </div>
+      {canUpload && <RunStart caseId={detail.case_id} status={detail.status} runNo={detail.current_run_no} application={workflow && has(workflow, "LOAN_APPLICATION")} client={client} onStarted={onStarted} />}
       {live && (
-        <p className="muted case-live" role="status">
-          The analysis has not finished yet. This page updates itself every {POLL_MS / 1000} seconds.
-        </p>
+        <RunGoing
+          caseId={detail.case_id}
+          line={lastRun ? `Run ${lastRun.run_no} is queued for analysis.` : detail.status === "QUEUED" ? "Queued for analysis" : `Run ${workflow?.run_no ?? detail.current_run_no ?? 1}`}
+          queued={detail.status === "QUEUED"}
+          steps={workflow?.steps ?? []}
+          every={POLL_MS / 1000}
+        />
       )}
       {refreshError && (
         <div className="case-live">
           <p className="muted">The page stopped updating itself. Reload the page to see the latest state.</p>
           <ErrorNotice error={refreshError} />
-        </div>
-      )}
-      {lastRun && (
-        <div className="ok" role="status">
-          Run {lastRun.run_no} is queued for analysis.
         </div>
       )}
       {lastDecision && (
@@ -262,13 +302,11 @@ export function CaseDetailPage() {
         </div>
       )}
 
-      {brief !== null && brief.links.length > 0 && (
-        <div className="notice case-links" role="note"><strong>Seen in another case.</strong> <LinkNote links={brief.links.slice(0, 3)} /></div>
-      )}
-
       {packet === null ? (
         <>
-          <NoPacketBanner detail={detail} message={noPacketMessage(missing, detail.status, hasBank(workflow))} />
+          {deleteQuestion}
+          {seen}
+          <NoPacketBanner detail={detail} message={isStuck(detail.status, workflow) ? NO_LOAN_TO_DECIDE : noPacketMessage(missing, detail.status, workflow !== null && has(workflow, "BANK_STATEMENT"), workflow === null || has(workflow, "LOAN_APPLICATION"))} />
           <div className="case-layout case-layout-single">
             <div className="case-main">
               {workflow !== null && open && <NextStep detail={detail} workflow={workflow} canUpload={canUpload} client={client} />}
@@ -278,7 +316,7 @@ export function CaseDetailPage() {
                   <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />
                 </section>
               )}
-              {finished && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
+              {finished && messages && <MessageBox caseId={detail.case_id} client={client} />}
               {finished && brief !== null && brief.asks.length + brief.reuse.length + brief.links.length > 0 && <ToolsTab caseId={detail.case_id} packet={null} client={client} onEvidence={onEvidence} brief={brief} />}
               <StatusHistory detail={detail} />
             </div>
@@ -286,20 +324,22 @@ export function CaseDetailPage() {
         </>
       ) : (
         <>
-          <DecisionBanner
-            packet={packet}
-            detail={detail}
-            onEvidence={onEvidence}
-            decision={decision}
-            canDecide={canDecide}
-            mayDecide={canUpload}
-          />
-          <Columns className="case-layout">
+          <div className="case-layout">
             <div className="case-main">
-              {finished && !canDecide && "getMessageBox" in client && <MessageBox caseId={detail.case_id} client={client} />}
+              {seen}
+              <DecisionBanner
+                packet={packet}
+                detail={detail}
+                onEvidence={onEvidence}
+                decision={decision}
+                canDecide={canDecide}
+                mayDecide={canUpload}
+                held={cap ? (CAPS[cap.cap_code] ?? "a finding") : null}
+              />
+              {finished && !canDecide && !decided && messages && <MessageBox caseId={detail.case_id} client={client} />}
               <Tabs
                 label="Case sections"
-                tabs={CASE_TABS.map((t) =>
+                tabs={(decided && messages ? [...CASE_TABS, TELL_TAB] : CASE_TABS).map((t) =>
                   t.id === "objections"
                     ? { ...t, count: openCount(canDecide ? decision.objections : packet.objections) }
                     : t,
@@ -309,13 +349,13 @@ export function CaseDetailPage() {
               />
               <CasePanel id="summary" active={tab}>
                 {(detail.current_run_no ?? 0) > 1 && "getChanges" in client && <ChangesBox caseId={detail.case_id} runNo={detail.current_run_no!} client={client} />}
-                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} />
               </CasePanel>
               <CasePanel id="rules" active={tab}>
                 <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
               <CasePanel id="memo" active={tab}>
-                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<PrintMemo caseId={detail.case_id} client={client} />} />
+                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} />
               </CasePanel>
               <CasePanel id="objections" active={tab}>
                 <ObjectionsTab
@@ -338,31 +378,54 @@ export function CaseDetailPage() {
               </CasePanel>
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+                {canUpload && <p><Link className="btn" to={`/audit?case=${encodeURIComponent(detail.case_id)}`}>See who did what, and when <Icon name="chevron-right" /></Link></p>}
               </CasePanel>
+              {decided && messages && (
+                <CasePanel id="tell" active={tab}>
+                  <MessageBox caseId={detail.case_id} client={client} none="Nothing was sent to the customer." />
+                </CasePanel>
+              )}
             </div>
             {canDecide && canUpload ? (
-              <DecisionPanel packet={packet} decision={decision} name={name} />
+              <DecisionPanel packet={packet} decision={decision} name={name} onTab={openTab} question={deleteQuestion} />
+            ) : deleteQuestion ? (
+              <section className="decision-panel" aria-labelledby="decision-title">
+                <h2 id="decision-title">Are you sure?</h2>
+                {deleteQuestion}
+              </section>
             ) : canDecide ? (
-              <div className="decision-panel decision-panel-none">
+              <section className="decision-panel decision-panel-none" aria-labelledby="view-title">
+                <h2 id="view-title">The decision</h2>
                 <p className="muted">An officer decides this case.</p>
-              </div>
+              </section>
+            ) : decided ? (
+              <DecidedCard detail={detail} packet={packet} client={client} tell={messages ? { label: canUpload ? "Tell the customer" : "What the customer was told", open: () => openTab("tell") } : null} />
             ) : (
-              <DecidedPanel detail={detail} />
+              <div className="decision-panel decision-panel-none">
+                <p className="muted">A decision is possible once the agents have finished.</p>
+              </div>
             )}
-          </Columns>
+          </div>
         </>
       )}
 
-      {evidenceIds.length > 0 && (
-        <EvidencePanel
-          key={evidenceIds.join(" ")}
-          client={client}
-          caseId={detail.case_id}
-          evIds={evidenceIds}
-          onClose={() => setEvidenceIds([])}
-        />
-      )}
     </section>
+    {asking && (
+      <AskPanel detail={detail} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} onClose={() => setAsking(false)} hidden={proof} />
+    )}
+    {proof && (
+      <EvidencePanel
+        key={evidenceIds.join(" ")}
+        client={client}
+        caseId={detail.case_id}
+        evIds={evidenceIds}
+        onClose={() => setEvidenceIds([])}
+        backTo={name}
+        findings={packet?.findings ?? []}
+        holders={holdersOf(workflow?.documents)}
+      />
+    )}
+    </>
   );
 }
 
@@ -376,53 +439,17 @@ export const UPLOAD_FROM: ReadonlySet<CaseStatus> = new Set<CaseStatus>([
   "INTERRUPTED",
 ]);
 
-/** The right side once nothing can be decided: the recorded decision with its reason, or why there is none yet. */
-function DecidedPanel({ detail }: { detail: CaseDetail }) {
-  const decided = detail.last_decision;
-  if (!decided || !DECIDED.has(detail.status)) {
-    return (
-      <div className="decision-panel decision-panel-none">
-        <p className="muted">A decision is possible once the agents have finished.</p>
-      </div>
-    );
-  }
-  return (
-    <section className="card decision-panel" aria-labelledby="decided-title">
-      <h2 id="decided-title">{DECIDED.get(detail.status)}</h2>
-      <dl className="facts">
-        <dt>By</dt>
-        <dd>{whoText(decided)}</dd>
-        <dt>When</dt>
-        <dd>{formatWhen(decided.decided_at)}</dd>
-      </dl>
-      <h3>Reason</h3>
-      {decided.reason_text.trim() === "" ? (
-        <p className="muted">None was written. An approval with nothing to answer does not need one.</p>
-      ) : (
-        <blockquote className="decided-reason">{decided.reason_text}</blockquote>
-      )}
-      <p className="muted">A decision is final. It is also in the audit trail.</p>
-    </section>
-  );
-}
-
-const DECIDED: ReadonlyMap<CaseStatus, string> = new Map<CaseStatus, string>([
-  ["APPROVED", "Approved"],
-  ["REJECTED", "Rejected"],
-  ["SENT_BACK", "Sent back"],
-]);
-
-type CaseTab = "summary" | "rules" | "memo" | "objections" | "documents" | "tools" | "history";
-
-const CASE_TABS: { id: CaseTab; label: string }[] = [
-  { id: "summary", label: "Summary" },
-  { id: "rules", label: "Rules" },
-  { id: "memo", label: "Memo" },
-  { id: "objections", label: "Objections" },
-  { id: "documents", label: "Documents" },
-  { id: "tools", label: "Tools" },
-  { id: "history", label: "History" },
+const CASE_TABS: { id: CaseTab; label: string; icon: IconName }[] = [
+  { id: "summary", icon: "layout-grid", label: "Summary" },
+  { id: "rules", icon: "list-checks", label: "Rules" },
+  { id: "memo", icon: "file-text", label: "Memo" },
+  { id: "objections", icon: "triangle-alert", label: "Objections" },
+  { id: "documents", icon: "folder", label: "Documents" },
+  { id: "tools", icon: "sliders", label: "Tools" },
+  { id: "history", icon: "history", label: "History" },
 ];
+/** Only on a decided case, and never the tab that opens first. */
+const TELL_TAB: (typeof CASE_TABS)[number] = { id: "tell", icon: "mail", label: "Tell customer" };
 
 /** Every panel stays mounted; a closed one only gets the hidden attribute. */
 function CasePanel({ id, active, children }: { id: CaseTab; active: CaseTab; children: ReactNode }) {

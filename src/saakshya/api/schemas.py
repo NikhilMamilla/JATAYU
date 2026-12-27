@@ -663,6 +663,10 @@ class DecisionView(ApiModel):
 
 
 # ---------------------------------------------------------------- audit
+DECISION_ACTIONS: Final = frozenset({AuditAction.DECISION_ACCEPTED, AuditAction.DECISION_REFUSED})
+"""What "only the decisions" means in the audit trail: made, or refused by the system."""
+
+
 class AuditEventView(ApiModel):
     seq: int = Field(ge=0)
     at: datetime
@@ -671,10 +675,16 @@ class AuditEventView(ApiModel):
     actor_name: str | None = Field(
         default=None, description="the username of actor_user_id; null for the system"
     )
+    actor_role: Role | None = Field(
+        default=None, description="the role of actor_user_id today; null for the system"
+    )
     decision: DecisionKind | None = Field(
         default=None, description="which decision a DECISION_ACCEPTED event records"
     )
     case_id: str | None
+    business: UntrustedText | None = Field(
+        default=None, description="the business of case_id; null once the case was deleted"
+    )
     subject_ref: str | None
     error_code: str | None
     request_id: str

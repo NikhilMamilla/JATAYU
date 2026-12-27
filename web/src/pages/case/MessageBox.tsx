@@ -4,12 +4,13 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ApiClient } from "../../api/client";
-import type { MessageBoxView } from "../../api/types";
+import type { ContactView, MessageBoxView } from "../../api/types";
 import { ErrorNotice } from "../../components/common";
 import { ConfirmBox } from "../../components/ConfirmBox";
 import { type ApiError, toApiError } from "../../errors";
 import { isEmail, WRONG_EMAIL } from "../../lib/email";
 import { useIdempotencyKey } from "../../lib/idempotency";
+import { Icon } from "../../ui";
 
 export type MessageClient = Pick<ApiClient, "getMessageBox" | "setContact" | "sendMessage">;
 type Lang = MessageBoxView["drafts"][number]["language"];
@@ -38,7 +39,8 @@ export function wordsThatWarn(text: string, list: readonly string[]): string[] {
   });
 }
 
-export function MessageBox({ caseId, client }: { caseId: string; client: MessageClient }) {
+/** `none`: what to say when there is nothing to show, where an empty place would look broken. */
+export function MessageBox({ caseId, client, none }: { caseId: string; client: MessageClient; none?: string }) {
   const [box, setBox] = useState<MessageBoxView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [again, setAgain] = useState(false);
@@ -53,12 +55,15 @@ export function MessageBox({ caseId, client }: { caseId: string; client: Message
   const shown = box.messages.filter((m) => m.state !== "FAILED"); // a failed one says so when it fails
   const told = shown.some((m) => m.state === "SENT");
   const canWrite = box.can_send && box.kind !== null && box.drafts.length > 0;
-  if (!canWrite && shown.length === 0) return null;
+  if (!canWrite && shown.length === 0) return none ? <p className="muted">{none}</p> : null;
   return (
     <section className="box message-box" aria-labelledby="message-title">
-      <h2 id="message-title" className="box-title">Tell the customer</h2>
+      <div className="message-head">
+        <h2 id="message-title" className="box-title">Tell the customer</h2>
+        {canWrite && <p className="muted">{box.kind === "PAPERS" || box.kind === "SENT_BACK" ? "This asks for papers. It is not a decision." : "This tells them the decision."}</p>}
+      </div>
       {shown.map((m) => <Told key={m.message_id} message={m} />)}
-      {canWrite && (!told || again) && <Write box={box} caseId={caseId} client={client} onDone={async (ok) => { if (ok) setAgain(false); await load().catch(() => undefined); }} onAddress={(email) => setBox({ ...box, email })} />}
+      {canWrite && (!told || again) && <Write box={box} caseId={caseId} client={client} onDone={async (ok) => { if (ok) setAgain(false); await load().catch(() => undefined); }} onAddress={(saved) => setBox({ ...box, ...saved })} />}
       {canWrite && told && !again && <p><button type="button" className="linklike" onClick={() => setAgain(true)}>Write another message</button></p>}
     </section>
   );
@@ -68,6 +73,7 @@ function Told({ message: m }: { message: Sent }) {
   if (m.state !== "SENT") return <p className="warn" role="note">{m.note} <span className="muted">Written on {whenText(m.at)} by {m.by_name ?? "a user"}, in {nameOf(m.language)}.</span></p>;
   return (
     <div className="message-told">
+      <span className="message-tick" aria-hidden="true"><Icon name="check" size={24} /></span>
       <p><strong>Sent on {whenText(m.at)} by {m.by_name ?? "a user"}, in {nameOf(m.language)}</strong> <span className="muted">to {m.to}</span></p>
       <details>
         <summary>Read what was sent</summary>
@@ -78,7 +84,7 @@ function Told({ message: m }: { message: Sent }) {
   );
 }
 
-function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView; caseId: string; client: MessageClient; onDone: (sent: boolean) => Promise<void>; onAddress: (email: string) => void }) {
+function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView; caseId: string; client: MessageClient; onDone: (sent: boolean) => Promise<void>; onAddress: (saved: ContactView) => void }) {
   const { key, reset } = useIdempotencyKey();
   const [lang, setLang] = useState<Lang>("en");
   const [reason, setReason] = useState(box.reason ?? null);
@@ -120,26 +126,28 @@ function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView
 
   return (
     <div className="message-write">
-      <p className="muted">{box.kind === "PAPERS" || box.kind === "SENT_BACK" ? "This asks for papers. It is not a decision." : "This tells them the decision."} Nothing is sent before you say yes.</p>
       <Address email={email} caseId={caseId} client={client} onSaved={(saved) => { other(); onAddress(saved); }} />
-      <div className="actions" role="group" aria-label="Language">
-        {LANGS.map((l) => <button key={l.id} type="button" lang={l.id} aria-pressed={lang === l.id} onClick={() => { setLang(l.id); other(); }}>{l.button}</button>)}
+      <div className="message-row">
+        <span className="message-label">Language</span>
+        <div className="message-langs" role="group" aria-label="Language">
+          {LANGS.map((l) => <button key={l.id} type="button" lang={l.id} aria-pressed={lang === l.id} onClick={() => { setLang(l.id); other(); }}>{l.button}</button>)}
+        </div>
       </div>
       {box.reasons.length > 0 && (
-        <div className="field">
-          <label htmlFor="message-reason">Main reason</label>
+        <div className="message-row">
+          <label className="message-label" htmlFor="message-reason">Main reason</label>
           <select id="message-reason" value={reason ?? ""} onChange={(e) => { setReason(e.target.value); other(); }}>
             {box.reasons.map((r) => <option key={r.key} value={r.key}>{r.text}</option>)}
           </select>
         </div>
       )}
-      <div className="field">
-        <label htmlFor="message-subject">Subject</label>
+      <div className="message-row">
+        <label className="message-label" htmlFor="message-subject">Subject</label>
         <input id="message-subject" type="text" maxLength={150} lang={lang} value={now.subject} onChange={(e) => change({ subject: e.target.value })} />
       </div>
-      <div className="field">
-        <label htmlFor="message-text">The message</label>
-        <textarea id="message-text" lang={lang} maxLength={5000} rows={Math.min(22, now.text.split("\n").length + 3)} value={now.text} onChange={(e) => change({ text: e.target.value })} />
+      <div className="message-row message-row-tall">
+        <span className="message-label" aria-hidden="true">Message</span>
+        <textarea id="message-text" aria-label="The message" lang={lang} maxLength={5000} rows={Math.min(22, now.text.split("\n").length + 3)} value={now.text} onChange={(e) => change({ text: e.target.value })} />
       </div>
       {warns.length > 0 && <p className="warn" role="note">This may warn a dishonest customer: {warns.join(", ")}. You decide.</p>}
       {box.note && <p className="warn" role="note">{box.note}</p>}
@@ -148,34 +156,35 @@ function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView
       {asking && email !== null ? (
         <ConfirmBox title={`Send this to ${email}?`} yes="Yes, send it" onYes={send} onNo={() => setAsking(false)}>
           <p>It goes out once, in {nameOf(lang)}. The audit trail records that you told the customer.</p>
+          {box.added_line && <p>This line is added at the end: “{box.added_line}”</p>}
         </ConfirmBox>
       ) : (
         <div className="actions">
           <button type="button" className="btn-main" disabled={email === null || Boolean(box.note) || !now.text.trim() || !now.subject.trim()} onClick={() => { setNote(null); setAsking(true); }}>Send</button>
           <button type="button" onClick={() => void navigator.clipboard?.writeText(now.text).then(() => setCopied(true), () => setCopied(false))}>Copy the text</button>
-          <span role="status" className="muted">{copied ? "Copied" : ""}</span>
+          <span role="status" className="muted">{copied ? "Copied" : "Nothing is sent before you say yes."}</span>
         </div>
       )}
     </div>
   );
 }
 
-function Address({ email, caseId, client, onSaved }: { email: string | null; caseId: string; client: MessageClient; onSaved: (email: string) => void }) {
+function Address({ email, caseId, client, onSaved }: { email: string | null; caseId: string; client: MessageClient; onSaved: (saved: ContactView) => void }) {
   const [open, setOpen] = useState(email === null);
   const [value, setValue] = useState(email ?? "");
   const [wrong, setWrong] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [busy, setBusy] = useState(false);
-  if (!open && email !== null) return <p>To: <strong>{email}</strong> <button type="button" className="linklike" onClick={() => { setValue(email); setOpen(true); }}>Change</button></p>;
+  if (!open && email !== null) return <div className="message-row"><span className="message-label">To</span><p><strong>{email}</strong> <button type="button" className="linklike" onClick={() => { setValue(email); setOpen(true); }}>Change</button></p></div>;
   async function save() {
     const next = value.trim();
     if (!isEmail(next)) return setWrong(true);
     setBusy(true);
     setError(null);
     try {
-      await client.setContact(caseId, next);
+      const saved = await client.setContact(caseId, next);
       setOpen(false);
-      onSaved(next);
+      onSaved(saved);
     } catch (err: unknown) {
       setError(toApiError(err));
     } finally {
@@ -183,15 +192,17 @@ function Address({ email, caseId, client, onSaved }: { email: string | null; cas
     }
   }
   return (
-    <form className={`field${wrong ? " field-invalid" : ""}`} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label htmlFor="message-email">E-mail of the business</label>
-      <div className="actions">
+    <form className={`message-row message-row-tall${wrong ? " field-invalid" : ""}`} noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <label className="message-label" htmlFor="message-email">E-mail of the business</label>
+      <div>
+      <div className="message-address">
         <input id="message-email" type="email" autoComplete="off" maxLength={254} value={value} aria-invalid={wrong} aria-describedby="message-email-help" onChange={(e) => { setValue(e.target.value); setWrong(false); }} />
         <button type="submit" disabled={busy || value.trim() === ""}>Save</button>
       </div>
       <span id="message-email-help" className="field-help">We use it only to tell them the decision.</span>
       {wrong && <span className="field-error" role="alert">{WRONG_EMAIL}</span>}
       {error && <ErrorNotice error={error} />}
+      </div>
     </form>
   );
 }

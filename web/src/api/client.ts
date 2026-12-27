@@ -37,11 +37,15 @@ import type {
   WorkflowView,
   IdentifiedView,
   GuideSwitchView,
+  LimitsView,
+  MailStatusView,
+  ReadyResponse,
   HelperView,
   PageKey,
   BriefView,
   ChangesView,
   WayView,
+  ContactView,
   MessageBoxView,
   SendBody,
   SendResult,
@@ -74,6 +78,8 @@ interface RequestOptions {
   /** For the few calls that may take longer than the client's normal limit. */
   timeoutMs?: number;
   /** The answer is a picture, not JSON (errors still are JSON). */
+  /** Stops the request, for a screen that was left: a browser keeps only six open to one server. */
+  signal?: AbortSignal;
   picture?: boolean;
 }
 
@@ -129,6 +135,7 @@ export class ApiClient {
     const url = queryString ? `${path}?${queryString}` : path;
 
     const controller = new AbortController();
+    options.signal?.addEventListener("abort", () => controller.abort(), { once: true });
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -182,6 +189,21 @@ export class ApiClient {
 
   health(): Promise<HealthResponse> {
     return this.request("GET", "/api/v1/health");
+  }
+
+  /** Does the database answer? 503 when it does not. */
+  ready(): Promise<ReadyResponse> {
+    return this.request("GET", "/api/v1/ready");
+  }
+
+  /** Admin only: is a mail server set up? Yes or no, nothing else. */
+  getMailStatus(): Promise<MailStatusView> {
+    return this.request("GET", "/api/v1/settings/mail");
+  }
+
+  /** Admin only: which cases would newly fail if a limit were stricter. Saves nothing. */
+  getLimits(): Promise<LimitsView> {
+    return this.request("GET", "/api/v1/settings/limits");
   }
 
   login(username: string, password: string): Promise<TokenResponse> {
@@ -291,9 +313,9 @@ export class ApiClient {
   }
 
   /** One page of a document, drawn by the server. The file itself is never sent to the browser. */
-  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string): Promise<PagePicture> {
+  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string, signal?: AbortSignal): Promise<PagePicture> {
     const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}/pages/${page}`;
-    return this.request("GET", path, { query: { ev_id: evId }, picture: true, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+    return this.request("GET", path, { query: { ev_id: evId }, picture: true, signal, timeoutMs: FILE_CHECK_TIMEOUT_MS });
   }
 
   /** Take a case off the list. The server refuses it once anything was decided; the audit trail keeps a record. */
@@ -370,7 +392,7 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/message`);
   }
 
-  setContact(caseId: string, email: string): Promise<{ email?: string | null }> {
+  setContact(caseId: string, email: string): Promise<ContactView> {
     return this.request("PUT", `/api/v1/cases/${encodeURIComponent(caseId)}/contact`, { body: { email } });
   }
 
@@ -401,9 +423,9 @@ export class ApiClient {
     });
   }
 
-  listAudit(filter: { page?: number; pageSize?: number; caseId?: string } = {}): Promise<AuditListResponse> {
+  listAudit(filter: { page?: number; pageSize?: number; caseId?: string; decisions?: boolean } = {}): Promise<AuditListResponse> {
     return this.request("GET", "/api/v1/audit", {
-      query: { case_id: filter.caseId, page: filter.page, page_size: filter.pageSize },
+      query: { case_id: filter.caseId, decisions: filter.decisions ? "true" : undefined, page: filter.page, page_size: filter.pageSize },
     });
   }
 

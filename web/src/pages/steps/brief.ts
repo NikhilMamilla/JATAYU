@@ -33,7 +33,7 @@ function intake({ workflow }: Input): Brief {
   const failed = workflow.documents.filter((d) => d.read_status === "FAILED" || d.read_status === "REJECTED").length;
   const looked = isPrepared(workflow)
     ? `${files}. This demo case was loaded as data; the files show that data.`
-    : `${files}. Each one is opened in its own locked process and searched for hidden text.`;
+    : `${files}. Each one is opened in its own process, with a time and memory limit, and searched for hidden text.`;
   if (workflow.status === "NEEDS_DOCS") {
     return {
       looked,

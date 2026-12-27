@@ -1,0 +1,69 @@
+/* The audit trail (pages/AuditPage.tsx). Colour token names only, never a hex value. */
+.audit-head { justify-content: flex-start; align-items: baseline; gap: 4px 18px; margin-bottom: 14px; }
+.audit-head > p { max-width: none; margin: 0; color: var(--muted); font: 400 17px/26px var(--font-serif); }
+.audit-tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: stretch; margin: 0 0 20px; }
+.audit-tools-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.audit-box { display: flex; flex-direction: column; padding: 18px 20px; border: 1px solid var(--text); background: var(--card); }
+.audit-box h2 { margin: 0 0 4px; font: 800 21px/28px var(--font-display); }
+.audit-box > p, .audit-box form p { max-width: none; min-height: 34px; margin: 0 0 10px; color: var(--muted); font-size: 16px; line-height: 34px; }
+.audit-box form { display: block; }
+.audit-box label { margin-left: 12px; white-space: nowrap; }
+.audit-box label input { width: 84px; min-height: 34px; margin-left: 6px; padding: 0 8px; }
+.audit-box .btn-main { justify-content: center; width: 100%; min-height: 50px; margin: 0; font: 700 17px/24px var(--font-sans); }
+.audit-answer { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; min-height: 130px; margin-top: 14px; padding: 14px 20px; border: 2px dashed var(--edge); color: var(--muted); text-align: center; }
+.audit-answer strong { font: 800 30px/36px var(--font-display); }
+.audit-answer span { font-size: 16px; line-height: 24px; }
+.audit-answer-ok { border: 2px solid var(--pass); }
+.audit-answer-ok strong { color: var(--pass); }
+.audit-answer-bad { border: 2px solid var(--stop); }
+.audit-answer-bad strong { color: var(--stop); }
+.audit-story { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
+.audit-story li { display: flex; flex-direction: column; align-items: center; gap: 8px; box-sizing: border-box; min-height: 162px; margin: 0; padding: 14px 10px; border: 1px dashed var(--edge); text-align: center; }
+.audit-story i { display: grid; place-items: center; box-sizing: border-box; width: 32px; height: 32px; border: 1.5px solid var(--muted); border-radius: 50%; color: var(--muted); font: 700 14px/20px var(--font-sans); }
+.audit-story strong { font: 700 15px/20px var(--font-sans); }
+.audit-story span { color: var(--muted); font-size: 14px; line-height: 20px; }
+.audit-story-on li { border: 1px solid var(--text); }
+.audit-story-on i { border-color: var(--accent); background: var(--accent); color: var(--onaccent); }
+.audit-story-on span { color: var(--text); font-weight: 600; }
+.audit-box > .audit-limit { min-height: 0; margin: 12px 0 0; font-size: 13px; line-height: 19px; }
+
+.audit-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; margin: 0 0 10px; scroll-margin-top: 10px; }
+.audit-bar p { margin: 0; color: var(--muted); font-size: 15px; }
+.audit-right { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+.audit-foot { justify-content: space-between; margin: 12px 0 0; }
+.audit-pick { display: flex; gap: 4px; padding: 4px; border: 1px solid var(--text); background: var(--card); }
+.audit-pick button { min-height: 38px; margin: 0; padding: 0 20px; border: 0; border-radius: 0; background: none; color: var(--muted); font: 600 15px/22px var(--font-sans); }
+.audit-pick button[aria-pressed="true"], .audit-pick button[aria-pressed="true"]:hover { background: var(--text); color: var(--page); box-shadow: inset 0 -3px 0 var(--accent); }
+.audit-pager { display: flex; gap: 10px; }
+.audit-pager button, .audit-right > button { min-height: 48px; margin: 0; padding: 0 20px; border: 1.5px solid var(--text); font: 600 15px/22px var(--font-sans); }
+.audit-right > button { min-width: 210px; justify-content: center; }
+.audit-pager button:disabled { opacity: 0.35; }
+
+.main .audit-table table { width: 100%; table-layout: fixed; border: solid var(--text); border-width: 1px 0 0 1px; border-collapse: separate; border-spacing: 0; }
+.main .audit-table :is(th, td) { padding: 12px 18px; border: solid var(--edge); border-width: 0 1px 1px 0; text-align: left; vertical-align: middle; font: 400 16px/23px var(--font-sans); overflow-wrap: anywhere; }
+.main .audit-table tr > :last-child { border-right-color: var(--text); }
+.main .audit-table th { position: sticky; top: 0; z-index: 2; font: 600 12px/18px var(--font-mono); }
+.main .audit-table th:nth-child(1) { width: 130px; }
+.main .audit-table th:nth-child(2) { width: 150px; }
+.main .audit-table th:nth-child(4) { width: 300px; }
+.main .audit-table th:nth-child(5) { width: 230px; }
+.main .audit-table .audit-day td { padding: 8px 18px; background: var(--text); color: var(--page); font: 700 15px/22px var(--font-sans); }
+.main .audit-table .audit-when { color: var(--muted); }
+.audit-who { display: inline-block; box-sizing: border-box; min-width: 92px; padding: 3px 10px; border: 1px solid var(--edge); font-weight: 600; font-size: 14px; text-align: center; white-space: nowrap; }
+.audit-who-officer { background: var(--sunk); }
+.audit-who-system { border-style: dashed; color: var(--muted); }
+.main .audit-ok .audit-what { color: var(--pass); font-weight: 700; }
+.main .audit-no .audit-what { color: var(--stop); font-weight: 700; }
+.main .audit-back .audit-what { color: var(--warn); font-weight: 700; }
+.audit-business a { display: block; width: fit-content; max-width: 100%; color: var(--text); font-weight: 600; }
+.audit-business .audit-id { color: var(--muted); font: 400 12px/17px var(--font-mono); text-decoration: none; }
+.audit-business .audit-id:hover { text-decoration: underline; }
+.main .audit-table .audit-seal { font: 500 14px/20px var(--font-mono); }
+.audit-seal small { display: block; color: var(--muted); font: 400 12px/16px var(--font-mono); }
+@container page (max-width: 1200px) { .audit-tools-two { grid-template-columns: minmax(0, 1fr); } }
+@container page (max-width: 900px) {
+  .main .audit-table { overflow-x: auto; }
+  .main .audit-table table { min-width: 860px; }
+  .audit-story { grid-template-columns: minmax(0, 1fr); }
+  .audit-story li { min-height: 0; }
+}

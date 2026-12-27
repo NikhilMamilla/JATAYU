@@ -24,18 +24,19 @@ async function open(status: string, documents: object[]) {
       </Routes>
     </MemoryRouter>,
   );
-  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
 }
 
 const doc = (doc_type: string, file: string | null = "UPLOADED") => ({ doc_id: doc_type, doc_type, file });
-const slot = () => (document.getElementById("slot") as HTMLSelectElement | null)?.value;
+const slot = () => document.querySelector(".checklist [aria-current]")?.id.replace("slot-", "");
 
 describe("what the case already has", () => {
   it("is ticked, counted, and the first missing mandatory document is chosen", async () => {
     await open("NEEDS_DOCS", [doc("KYC"), doc("UDYAM"), doc("BUREAU_REPORT")]);
     expect(screen.getByRole("heading", { name: "Upload documents for Palmora Agro" })).toBeTruthy();
     expect(screen.getAllByText("Uploaded")).toHaveLength(3);
-    expect(screen.getByText("2 of 6")).toBeTruthy();
+    expect(screen.getAllByText("2 of 6")).toHaveLength(2); // in the list and beside Start analysis
+    expect((screen.getByRole("progressbar") as HTMLProgressElement).value).toBe(2);
     expect(screen.getByText("1 of 3")).toBeTruthy();
     expect(slot()).toBe("BANK_STATEMENT");
     expect(screen.getByText(/Without the bank statement the agents stop at the first step/)).toBeTruthy();
@@ -43,8 +44,25 @@ describe("what the case already has", () => {
 
   it("keeps Start analysis after a refresh, and names what is still missing", async () => {
     await open("DRAFT", ["BANK_STATEMENT", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "LOAN_APPLICATION"].map((t) => doc(t)));
-    expect(screen.getByRole("button", { name: "Start analysis" })).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Start analysis" }).disabled).toBe(false);
     expect(screen.getByText(/Still missing: GST return \(GSTR-3B\)\. You can start now, but without it the case cannot be approved\./)).toBeTruthy();
+  });
+});
+
+describe("Start analysis waits for the loan application", () => {
+  const start = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start analysis" });
+
+  it("T-UI-190 with every other document it stays off and says why; no word invites to start", async () => {
+    await open("DRAFT", ["BANK_STATEMENT", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "GST_RETURN_3B"].map((t) => doc(t)));
+    expect(start().disabled).toBe(true);
+    const help = document.getElementById(start().getAttribute("aria-describedby") ?? "")?.textContent;
+    expect(help).toBe("Still missing: Loan application. Upload the loan application first. Without it there is no loan to work out.");
+  });
+
+  it("T-UI-190 with only the loan application it is on, as before for the others", async () => {
+    await open("DRAFT", [doc("LOAN_APPLICATION")]);
+    expect(start().disabled).toBe(false);
+    expect(screen.getByText(/Without the bank statement the agents stop at the first step, so add it first/)).toBeTruthy();
   });
 });
 

@@ -1,7 +1,8 @@
 """Sends one plain mail over an encrypted connection with a checked certificate. Python's standard library only.
 
 The settings come from a file outside the repository (`SAAKSHYA_SECRETS_FILE`) that only its owner may read. Only the
-test addresses in `SAAKSHYA_MAIL_ALLOWED` get a mail. Nothing here logs an address, a text or the password, and no error
+addresses in `SAAKSHYA_MAIL_ALLOWED` get a mail. A `*` in that list means any valid address; a mail to an address that is
+not in the list by name then ends with `DEMO_LINE`. Nothing here logs an address, a text or the password, and no error
 text of a mail server leaves this module: the caller gets one word."""
 
 from __future__ import annotations
@@ -22,6 +23,8 @@ from saakshya.api.schemas import EMAIL
 from saakshya.api.secrets_file import Problem, read_secrets
 
 Outcome = Literal["SENT", "NOT_SENT", "UNSURE", "ACCOUNT", "SERVER", "NOT_ALLOWED", "NOT_SET_UP", "FILE_OPEN"]  # fmt: skip
+DEMO_LINE: Final = "This is a student demo with made-up data. It is not a real loan decision."
+_ANYONE: Final = "*"
 _PREFIX: Final = "SAAKSHYA_MAIL_"
 _LINE_BREAK: Final = re.compile(r"[\r\n\v\f\x1c-\x1e\x85\u2028\u2029\0]")
 
@@ -34,6 +37,15 @@ class _Settings:
     password: str = field(repr=False)
     sender: str
     allowed: frozenset[str] = field(repr=False)
+
+    def named(self, to: str) -> bool:
+        return to.casefold() in self.allowed
+
+    def may_get(self, to: str) -> bool:
+        return re.fullmatch(EMAIL, to) is not None and (self.named(to) or _ANYONE in self.allowed)
+
+    def full_text(self, to: str, text: str) -> str:
+        return text if self.named(to) else f"{text.rstrip()}\n\n{DEMO_LINE}"
 
 
 class Mailer:
@@ -65,7 +77,19 @@ class Mailer:
 
     def may_send_to(self, to: str) -> bool:
         done = self._read()
-        return not isinstance(done, str) and to.casefold() in done.allowed
+        return not isinstance(done, str) and done.may_get(to)
+
+    def added_line(self, to: str) -> str | None:
+        """What a mail to this address ends with, whatever the officer wrote."""
+        done = self._read()
+        return (
+            None if isinstance(done, str) or done.named(to) or not done.may_get(to) else DEMO_LINE
+        )
+
+    def full_text(self, to: str, text: str) -> str:
+        """The text as it goes out."""
+        done = self._read()
+        return text if isinstance(done, str) else done.full_text(to, text)
 
     def send(self, to: str, subject: str, text: str) -> Outcome:
         if _LINE_BREAK.search(to) or _LINE_BREAK.search(subject):
@@ -73,13 +97,13 @@ class Mailer:
         settings = self._read()
         if isinstance(settings, str):
             return settings
-        if to.casefold() not in settings.allowed or not re.fullmatch(EMAIL, to):
+        if not settings.may_get(to):
             return "NOT_ALLOWED"
         mail = EmailMessage(policy=SMTP)
         mail["From"], mail["To"], mail["Subject"] = settings.sender, to, subject
         mail["Date"] = formatdate()
         mail["Message-ID"] = make_msgid(domain=settings.sender.partition("@")[2])
-        mail.set_content(text)
+        mail.set_content(settings.full_text(to, text))
         try:
             return self._deliver(settings, to, mail.as_bytes())
         except smtplib.SMTPAuthenticationError:
@@ -130,4 +154,4 @@ class Mailer:
         server.sock.settimeout(left)
 
 
-__all__ = ["Mailer", "Outcome", "Problem"]
+__all__ = ["DEMO_LINE", "Mailer", "Outcome", "Problem"]

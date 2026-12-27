@@ -21,7 +21,7 @@ from fastapi import APIRouter, Depends, Header, Path, Request, status
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, ValidationError
 
 from saakshya.api.auth import DeciderDep
-from saakshya.api.deps import RequestIdDep
+from saakshya.api.deps import RUN_STARTABLE, RequestIdDep, Services, ServicesDep
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.contracts.documents import Document
 from saakshya.contracts.enums import DocType
@@ -99,6 +99,14 @@ async def _call[R](function: Any, *args: Any, **kwargs: Any) -> R:
     return result
 
 
+async def _takes_papers(services: Services, case_id: str) -> None:
+    """A paper may be added only while a run may still start: what the officer decided on, or is reading now, stays
+    the set of papers that was analysed."""
+    case = await to_thread.run_sync(services.get_case, case_id)
+    if case is not None and case.status not in RUN_STARTABLE:
+        raise ApiError("E-API-008", {"status": case.status.value})
+
+
 async def _read_capped(request: Request, limit: int) -> bytes | None:
     """The request body, or None as soon as it is longer than `limit`."""
     declared = request.headers.get("content-length")
@@ -126,8 +134,11 @@ async def _json_body[T: BaseModel](request: Request, model: type[T]) -> T:
 @router.post(
     "", response_model=UploadSession, status_code=status.HTTP_201_CREATED, responses=_ERRORS
 )
-async def create_upload(request: Request, user: DeciderDep, service: ServiceDep) -> UploadSession:
+async def create_upload(
+    request: Request, user: DeciderDep, service: ServiceDep, services: ServicesDep
+) -> UploadSession:
     body = await _json_body(request, CreateUploadRequest)
+    await _takes_papers(services, body.case_id)
     bank_slot: BankSlot | None = None
     if body.bank_slot is not None:
         try:
@@ -181,8 +192,14 @@ async def put_chunk(
 
 @router.post("/{session_id}/finalise", response_model=FinalisedView, responses=_ERRORS)
 async def finalise_upload(
-    session_id: SessionIdPath, user: DeciderDep, service: ServiceDep, request_id: RequestIdDep
+    session_id: SessionIdPath,
+    user: DeciderDep,
+    service: ServiceDep,
+    services: ServicesDep,
+    request_id: RequestIdDep,
 ) -> FinalisedView:
+    session: UploadSession = await _call(service.get_session, session_id)
+    await _takes_papers(services, session.case_id)
     done: Finalised = await _call(
         service.finalise, session_id, actor_user_id=user.user_id, request_id=request_id
     )
@@ -195,9 +212,12 @@ async def submit_password(
     request: Request,
     user: DeciderDep,
     service: ServiceDep,
+    services: ServicesDep,
     request_id: RequestIdDep,
 ) -> FinalisedView:
     body = await _json_body(request, PasswordRequest)
+    session: UploadSession = await _call(service.get_session, session_id)
+    await _takes_papers(services, session.case_id)
     done: Finalised = await _call(
         service.submit_password,
         session_id,

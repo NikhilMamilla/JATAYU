@@ -2,9 +2,11 @@
 // case list's plain answer, delete with a question first, and the words for codes.
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import clearCss from "../styles/clear.css?raw";
 import type { AuditEventView, CaseDetail, ReviewPacket, WorkflowView } from "../api/types";
 import { ApiError } from "../errors";
 import { decidedText } from "../lib/decision";
@@ -12,7 +14,7 @@ import { titleName } from "../lib/names";
 import { packetOutcome, statusOutcome } from "../lib/outcome";
 import { objectionSentence } from "../lib/words";
 import { eventWords, shortRef, whoWords } from "../pages/AuditPage";
-import { canDelete, DeleteCase } from "../pages/case/DeleteCase";
+import { canDelete, DeleteCase, DeleteQuestion } from "../pages/case/DeleteCase";
 import { nextWords } from "../pages/case/NextStep";
 import { type CaseDocument, DocumentList } from "./DocumentList";
 import { PageViewer } from "./PageViewer";
@@ -59,7 +61,7 @@ describe("the documents of a case", () => {
     render(<DocumentList caseId="C1" documents={[doc("KYC", { file: "SAMPLE" })]} client={{ getDocumentPage }} />);
     await userEvent.click(screen.getByRole("button", { name: "View KYC record" }));
     expect(await screen.findByRole("img", { name: "KYC record, page 1" })).toBeTruthy();
-    expect(getDocumentPage).toHaveBeenCalledWith("C1", "D-KYC-", 1, undefined);
+    expect(getDocumentPage).toHaveBeenCalledWith("C1", "D-KYC-", 1, undefined, expect.any(AbortSignal));
     expect(screen.getByRole("dialog").textContent).toContain("Made by us from the demo data");
     outer.mockClear();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -82,8 +84,17 @@ describe("the page viewer", () => {
     expect(await screen.findByText(/The row behind this figure is marked\./)).toBeTruthy();
     getDocumentPage.mockResolvedValue({ blob: new Blob(["png"]), marked: false });
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
-    await waitFor(() => expect(getDocumentPage).toHaveBeenLastCalledWith("C1", "D1", 2, undefined));
+    await waitFor(() => expect(getDocumentPage).toHaveBeenLastCalledWith("C1", "D1", 2, undefined, expect.any(AbortSignal)));
     expect(screen.queryByText(/is marked/)).toBeNull();
+  });
+
+  it("T-UI-179: while the page is awaited the loader is big, and centred in the page area", async () => {
+    render(<PageViewer client={{ getDocumentPage: () => new Promise(() => {}) }} caseId="C1" doc={{ docId: "D1", title: "The page" }} onClose={() => {}} />);
+    await screen.findByText("Opening the page…");
+    const loader = document.querySelector(".viewer-page > .loader");
+    expect(loader?.querySelector("svg")?.getAttribute("width")).toBe("96");
+    expect(clearCss).toMatch(/\.viewer-page:has\(> \.loader\) \{ display: flex; \}/);
+    expect(clearCss).toMatch(/\.viewer-page > \.loader \{ flex: 1; \}/);
   });
 
   it("says so when there is no page", async () => {
@@ -101,6 +112,8 @@ describe("the next step of an unfinished case", () => {
     expect(words("NEEDS_DOCS", "KYC").title).toBe("Next: add what is missing");
     expect(words("NEEDS_DOCS", ...five).title).toBe("Next: start the analysis again");
     expect(words("NEEDS_DOCS", ...five).text).toContain("Still missing: GST return (GSTR-3B)");
+    expect(words("NEEDS_DOCS", ...five.filter((t) => t !== "LOAN_APPLICATION"))).toMatchObject({ title: "Next: add what is missing", text: expect.stringContaining("Upload the loan application first.") });
+    expect(words("INTERRUPTED", ...five, "GST_RETURN_3B")).toEqual({ title: "The documents of this case", text: "All mandatory documents are here.", button: "Add a document" }); // "Run the analysis again" is the next thing to do
     expect(words("DRAFT", ...five, "GST_RETURN_3B").title).toBe("Next: start the analysis");
   });
 });
@@ -117,9 +130,22 @@ describe("delete a case", () => {
   it("asks first, and a refusal stays on the page", async () => {
     const removeCase = vi.fn().mockRejectedValueOnce(new ApiError("E-API-008", 409, false, null)).mockResolvedValueOnce(undefined);
     const onDeleted = vi.fn();
-    render(<DeleteCase detail={detail()} client={{ removeCase }} onDeleted={onDeleted} />);
+    const Host = () => {
+      const [asking, setAsking] = useState(false);
+      return (
+        <>
+          <DeleteCase detail={detail()} asking={asking} onAsk={() => setAsking(true)} />
+          {asking && <DeleteQuestion detail={detail()} client={{ removeCase }} onDeleted={onDeleted} onNo={() => setAsking(false)} />}
+        </>
+      );
+    };
+    render(<Host />);
     await userEvent.click(screen.getByRole("button", { name: "Delete case" }));
     expect(removeCase).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Keep it" }));
+    expect(removeCase).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: "Yes, delete it" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Delete case" }));
     await userEvent.click(screen.getByRole("button", { name: "Yes, delete it" }));
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(onDeleted).not.toHaveBeenCalled();
@@ -152,10 +178,10 @@ describe("plain answers and words", () => {
 
   it("the audit trail says who and what", () => {
     const event = (over: Partial<AuditEventView>) => ({ action: "DECISION_ACCEPTED", decision: null, actor_name: null, actor_user_id: null, subject_ref: null, ...over }) as AuditEventView;
-    expect(eventWords(event({ decision: "REJECT" }))).toBe("Rejected by a person");
-    expect(eventWords(event({ action: "CASE_STATUS_CHANGED", subject_ref: "REMOVED" }))).toBe("Case deleted from the list");
+    expect(eventWords(event({ decision: "REJECT" }))).toBe("Rejected the loan");
+    expect(eventWords(event({ action: "CASE_STATUS_CHANGED", subject_ref: "REMOVED" }))).toBe("Deleted the case from the list");
     expect(whoWords(event({ actor_name: "officer1", actor_user_id: "USER-1" }))).toBe("officer1");
-    expect(whoWords(event({}))).toBe("the system");
+    expect(whoWords(event({}))).toBe("The system");
     expect(shortRef(`findings:FND-${"a".repeat(64)}`)).toBe("findings:FND-aaaaaaaa…aaaa");
   });
 

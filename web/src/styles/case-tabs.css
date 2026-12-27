@@ -80,16 +80,25 @@
   white-space: nowrap;
 }
 
-/* Memo tab: a heading per section, the sentences in the serif face, one source chip after each sentence. */
+/* Memo tab: the section on the left, its sentences on the right in the serif face, one source chip after each. */
 .memo-section {
-  margin: var(--space-4) 0;
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--rule);
+  display: grid;
+  grid-template-columns: 170px minmax(0, 1fr);
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  background: var(--card);
+}
+
+.memo-section:last-of-type {
+  border-bottom: 1px solid var(--rule);
 }
 
 .memo-section h3 {
-  margin: 0 0 var(--space-2);
-  font: 500 12px/17px var(--font-mono);
+  margin: 0;
+  padding: 14px;
+  border-right: 1px solid var(--rule);
+  background: var(--sunk);
+  font: 500 12px/18px var(--font-mono);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--atext);
@@ -97,12 +106,17 @@
 
 .memo .list {
   margin: 0;
-  padding: 0;
+  padding: 6px 16px;
   list-style: none;
 }
 
 .memo .list li {
-  margin-bottom: var(--space-3);
+  margin: 0;
+  padding: 6px 0;
+}
+
+.memo .list li + li {
+  border-top: 1px dashed var(--rule);
 }
 
 .memo-text {
@@ -112,12 +126,6 @@
 
 .memo-deleted del {
   color: var(--muted);
-}
-
-.memo-limits {
-  margin-top: var(--space-4);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--rule);
 }
 
 /* Objections tab: one card per objection or group; type, severity and status first, the code small at the end. */
@@ -130,9 +138,9 @@
 
 .objection,
 .objection-group {
-  margin-bottom: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--rule);
+  margin-bottom: 12px;
+  padding: 16px 20px;
+  border: 1px solid var(--edge);
   background: var(--card);
 }
 
@@ -200,3 +208,4 @@
     transition: none;
   }
 }
+@container page (max-width: 676px) { .memo-section { grid-template-columns: minmax(0, 1fr); } .memo-section h3 { border-right: 0; } }

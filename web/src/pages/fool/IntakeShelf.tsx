@@ -36,16 +36,17 @@ function Kind({ p }: { p: Paper }) {
   );
 }
 
-export function IntakeShelf({ papers, onRole, onIfsc, onRemove }: { papers: readonly Paper[]; onRole?: (id: number, role: Role) => void; onIfsc?: (id: number, ifsc: string) => void; onRemove?: (id: number) => void }) {
+/** `form`: the form the IFSC boxes belong to, so that they are checked when it is sent. */
+export function IntakeShelf({ papers, form, onRole, onIfsc, onRemove }: { papers: readonly Paper[]; form?: string; onRole?: (id: number, role: Role) => void; onIfsc?: (id: number, ifsc: string) => void; onRemove?: (id: number) => void }) {
   if (papers.length === 0) return null;
   const read = papers.filter((p) => p.found).length;
   return (
-    <section className="shelf" aria-labelledby="shelf-title">
+    <section className="fool-box shelf" aria-labelledby="shelf-title">
       <h2 id="shelf-title">Intake: {read} of {papers.length} files read</h2>
       <p className="muted">Nobody told it what these files are. It reads each one and decides.</p>
       <ul>
         {papers.map((p) => (
-          <li key={p.id} className={`paper paper-${p.state.replace(" ", "-")}${p.found && !usable(p) ? " paper-unsure" : ""}`}>
+          <li key={p.id} className={`paper paper-${p.state.replace(" ", "-")}${p.found && !usable(p) ? " paper-unsure" : ""}${p.found?.warnings.length ? " paper-warned" : ""}`}>
             <p className="paper-file"><Icon name="file-text" /> <span>{p.fileName}</span></p>
             <Kind p={p} />
             {p.error && <ErrorNotice error={p.error} />}
@@ -57,7 +58,7 @@ export function IntakeShelf({ papers, onRole, onIfsc, onRemove }: { papers: read
               </label>
             )}
             {onIfsc && p.found?.doc_type === "BANK_STATEMENT" && usable(p) && !p.found.ifsc && (
-              <label>Bank IFSC, if you know it<input value={p.ifsc ?? ""} maxLength={11} placeholder="HDFC0001234" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="Four letters, a zero, then six letters or digits" onChange={(e) => onIfsc(p.id, e.target.value)} /></label>
+              <label>Bank IFSC, if you know it<input form={form} value={p.ifsc ?? ""} maxLength={11} placeholder="HDFC0001234" pattern="[A-Za-z]{4}0[A-Za-z0-9]{6}" title="Four letters, a zero, then six letters or digits" onChange={(e) => onIfsc(p.id, e.target.value)} /></label>
             )}
             <p className="paper-state">
               {(p.state === "reading" || p.state === "sending") && <Icon name="loader-circle" />} {p.found && !usable(p) && p.state === "read" ? "Will be left out" : STATE[p.state]}

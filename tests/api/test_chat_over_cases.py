@@ -53,6 +53,14 @@ def test_answers_over_all_cases_come_from_what_is_stored(tmp_path: Path) -> None
     assert "No case" in _said(desk, "any case where cibil is below 300")
     assert "rejected by officer1" in _said(desk, "who rejected this and why", case_id=done)
 
+    # "this case" is the open one, also when another case has the same business name
+    twin = desk.h.create_case("Sampurna Foods")
+    about = {c: _said(desk, "Tell me about this case", case_id=c) for c in (done, waits, twin)}
+    assert "Sampurna Foods: " in about[done] and "rejected" in about[done]
+    assert "The owner did not answer." in about[done]
+    assert "Tungabhadra Oils: " in about[waits] and "bank statement" in about[waits].lower()
+    assert "Sampurna Foods: " in about[twin] and "rejected" not in about[twin]
+
     # an analyst reads the same cases as an officer, and gets the same answers: nothing more and nothing less
     for question in ("who rejected which case and when", "which documents are missing most often", "how long does the analysis take"):  # fmt: skip
         assert _said(desk, question, "analyst1") == _said(desk, question)

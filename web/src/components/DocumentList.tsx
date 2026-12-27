@@ -64,20 +64,21 @@ export function DocumentList({
           {holder && <span className="doc-holder"> · {holder}</span>}
           {problem && <span className="doc-problem">{problem}</span>}
         </span>
-        {canView && d.file ? (
-          <button
-            type="button"
-            className="doc-view"
-            aria-label={`View ${title}`}
-            onClick={() => setViewed({ docId: d.doc_id, title, note: SOURCE_NOTE[d.file as keyof typeof SOURCE_NOTE], pages: d.page_count })}
-          >
-            <Icon name="eye" /> View
-          </button>
-        ) : (
+        <span className="doc-end">
           <span className="doc-here">
             <Icon name="check" /> Here
           </span>
-        )}
+          {canView && d.file && (
+            <button
+              type="button"
+              className="doc-view"
+              aria-label={`View ${title}`}
+              onClick={() => setViewed({ docId: d.doc_id, title, note: SOURCE_NOTE[d.file as keyof typeof SOURCE_NOTE], pages: d.page_count })}
+            >
+              <Icon name="eye" /> View
+            </button>
+          )}
+        </span>
       </li>
     );
   };

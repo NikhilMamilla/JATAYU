@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from tests.api.mail_server import USER, WORD, MailServer, Trick, make_certificate, words
 
-from saakshya.api.mailer import Mailer
+from saakshya.api.mailer import DEMO_LINE, Mailer
 from saakshya.assistant.letters import draft
 
 pytestmark = pytest.mark.unit
@@ -60,6 +60,41 @@ def test_only_a_test_address_gets_a_mail(server: MailServer, tmp_path: Path) -> 
 def test_an_empty_list_of_test_addresses_allows_nobody(server: MailServer, tmp_path: Path) -> None:
     assert Mailer(secrets(tmp_path, server.port, ALLOWED="")).send(TO, "S", "T") == "NOT_ALLOWED"
     assert server.calls == 0
+
+
+@pytest.mark.parametrize("allowed", ["*", f"{TO}, *", "*,second@test.example"])
+def test_a_star_lets_any_valid_address_get_a_mail_that_says_it_is_a_demo(
+    server: MailServer, tmp_path: Path, allowed: str
+) -> None:
+    mailer = Mailer(secrets(tmp_path, server.port, ALLOWED=allowed))
+    other = "Owner@Real-Business.example"
+    assert mailer.may_send_to(other) and mailer.added_line(other) == DEMO_LINE
+    assert mailer.send(other, "S", "Dear Meruva,\n\nThank you.\n") == "SENT"
+    assert server.receivers == [[other]]
+    assert words(server.mails[0]) == f"Dear Meruva,\n\nThank you.\n\n{DEMO_LINE}"
+    assert DEMO_LINE == "This is a student demo with made-up data. It is not a real loan decision."
+    for wrong in ("*", "nobody", "a@b", "a b@c.example", "x@c.example, y@c.example", "é@c.example"):
+        assert not mailer.may_send_to(wrong) and mailer.send(wrong, "S", "T") == "NOT_ALLOWED"
+    with pytest.raises(ValueError, match="line break"):
+        mailer.send(f"{other}\nBcc: x@evil.example", "S", "T")
+    assert server.calls == 1
+
+
+def test_an_address_listed_by_name_gets_the_text_as_it_is(
+    server: MailServer, tmp_path: Path
+) -> None:
+    mailer = Mailer(secrets(tmp_path, server.port, ALLOWED=f"*, {TO}"))
+    assert mailer.added_line(TO.upper()) is None and mailer.send(TO.upper(), "S", "T") == "SENT"
+    assert words(server.mails[0]) == "T"
+
+
+@pytest.mark.parametrize("allowed", ["*@real-business.example", "**", "a*", "", " , "])
+def test_only_a_star_of_its_own_opens_the_list(
+    server: MailServer, tmp_path: Path, allowed: str
+) -> None:
+    mailer = Mailer(secrets(tmp_path, server.port, ALLOWED=allowed))
+    assert mailer.send("owner@real-business.example", "S", "T") == "NOT_ALLOWED"
+    assert mailer.added_line("owner@real-business.example") is None and server.calls == 0
 
 
 def test_not_set_up(tmp_path: Path) -> None:

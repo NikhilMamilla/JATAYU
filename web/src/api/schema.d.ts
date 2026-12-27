@@ -664,6 +664,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Limits
+         * @description Which cases would newly fail if one limit were stricter. Nothing is saved.
+         */
+        get: operations["get_limits_api_v1_settings_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mail Status */
+        get: operations["get_mail_status_api_v1_settings_mail_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/uploads": {
         parameters: {
             query?: never;
@@ -782,6 +819,11 @@ export interface components {
             after_ms: number;
             /** Agent */
             agent: string;
+            /**
+             * Codes
+             * @description What the rows of this line are, each once: metric, rule, finding or objection codes, document ids
+             */
+            codes?: string[];
             /** Count */
             count: number;
             /** Kind */
@@ -854,6 +896,19 @@ export interface components {
             /** Rows */
             rows?: components["schemas"]["AnswerRowView"][];
         };
+        /** ApprovedTerms */
+        ApprovedTerms: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Grade */
+            grade: string;
+            /** Months */
+            months: number;
+            /** Rate Bp */
+            rate_bp: number;
+        };
         /** AskOwnerView */
         AskOwnerView: {
             /** Ev Ids */
@@ -877,6 +932,8 @@ export interface components {
              * @description the username of actor_user_id; null for the system
              */
             actor_name?: string | null;
+            /** @description the role of actor_user_id today; null for the system */
+            actor_role?: components["schemas"]["Role"] | null;
             /** Actor User Id */
             actor_user_id: string | null;
             /**
@@ -884,6 +941,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Business
+             * @description the business of case_id; null once the case was deleted
+             */
+            business?: string | null;
             /** Case Id */
             case_id: string | null;
             /** @description which decision a DECISION_ACCEPTED event records */
@@ -1213,6 +1275,11 @@ export interface components {
         };
         /** ContactView */
         ContactView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
             /** Email */
             email: string | null;
         };
@@ -1750,6 +1817,43 @@ export interface components {
             /** Planted */
             planted: string;
         };
+        /** LimitCaseView */
+        LimitCaseView: {
+            /** Case Id */
+            case_id: string;
+            /** Name */
+            name: string;
+        };
+        /** LimitRuleView */
+        LimitRuleView: {
+            /**
+             * Cases
+             * @description Cases that have a figure for this rule
+             */
+            cases: number;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Tries
+             * @description The limit in use first, then stricter ones
+             */
+            tries: components["schemas"]["LimitTryView"][];
+        };
+        /** LimitTryView */
+        LimitTryView: {
+            /**
+             * Newly Failing
+             * @description Cases that pass the limit in use and would fail this one
+             */
+            newly_failing: components["schemas"]["LimitCaseView"][];
+            /** Threshold Text */
+            threshold_text: string;
+        };
+        /** LimitsView */
+        LimitsView: {
+            /** Rules */
+            rules: components["schemas"]["LimitRuleView"][];
+        };
         /** LinkView */
         LinkView: {
             /**
@@ -1804,6 +1908,14 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** MailStatusView */
+        MailStatusView: {
+            /**
+             * Set Up
+             * @description A mail server is set up. No address and no reason is sent.
+             */
+            set_up: boolean;
+        };
         /** MeasuredView */
         MeasuredView: {
             /** Measured On */
@@ -1815,6 +1927,11 @@ export interface components {
         };
         /** MessageBoxView */
         MessageBoxView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
             /**
              * Can Send
              * @description An officer or admin
@@ -2160,6 +2277,8 @@ export interface components {
         SanctionView: {
             /** Amount Paise */
             amount_paise: number;
+            /** @description only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown */
+            approved?: components["schemas"]["ApprovedTerms"] | null;
             /**
              * Approved At
              * Format: date-time
@@ -2199,7 +2318,10 @@ export interface components {
         SanctionsView: {
             /** Items */
             items: components["schemas"]["SanctionView"][];
-            /** Total Paise */
+            /**
+             * Total Paise
+             * @description the sum of the entries that still fit; one that was changed after the approval is not in it
+             */
             total_paise: number;
         };
         /** SendBody */
@@ -2634,6 +2756,8 @@ export interface operations {
             query?: {
                 case_id?: string | null;
                 action?: components["schemas"]["AuditAction"] | null;
+                /** @description only the decisions, and the refused ones */
+                decisions?: boolean;
                 page?: number;
                 page_size?: number | null;
             };
@@ -5290,6 +5414,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SanctionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_settings_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_mail_status_api_v1_settings_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatusView"];
                 };
             };
             /** @description Unauthorized */

@@ -43,9 +43,7 @@ for name, pdf in FILES:
 
 print(f"{len(FILES)} PDF files written (synthetic)")
 print("New case: Business name   Vemora Prints")
-print(
-    "Upload: files 1 to 7 in this order (choose Credit bureau report by hand for file 7), then Start analysis (file 8 is for Palmora Agro)"
-)
+print("Upload: files 1 to 7 in this order, then Start analysis (file 8 is for Palmora Agro)")
 print("Bank statement, account details:")
 print("          Whose account   Applicant")
 print("          Account type    Current")

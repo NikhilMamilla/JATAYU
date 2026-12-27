@@ -49,7 +49,7 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 2. List **every objection** with its class (HARD / OVERRIDABLE), severity and status, as words (colour is never the only signal).
 3. For each **OPEN OVERRIDABLE** objection show a required text box (at least 10 characters) and an "Answer objection" button.
    HARD objections show no answer box and the text "Can only lead to reject or send back".
-4. **Disable "Approve for sanction" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
+4. **Disable "Sign and approve" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
    its error is shown (E-DEC-002 with the counts). Exception, added after the browser run on 7 Dec: once an objection has been
    answered on this screen and no objection on it is still OPEN, Approve is enabled. "Blocked" means an OPEN rule objection
    (API `BlockingSummary`), and the answers are the server's own replies. The screen still carries the old binding values,
@@ -62,7 +62,7 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 8. Reject and Send back require a written reason (the server also enforces it). **Approve also requires a reason when
    any OVERRIDABLE objection on the case was answered** (contracts 0.2.2, E-DEC-007); a failing or unknown HARD policy
    rule makes approval impossible (E-DEC-006), so the screen offers only Reject / Send back and says why.
-9. Wording: "Approve for sanction", "Reject", "Send back", and "Sanction (draft)" for the result. **Never** any word that suggests
+9. Wording: "Sign and approve", "Reject", "Send back", and "Sanction (draft)" for the result. **Never** any word that suggests
    moving money (a web test scans `web/src` for it, T-UI-14).
 10. **Provenance:** every CAM sentence shows its evidence chips (`ev:...`); clicking opens the evidence panel (W3-RS-02,
     read from the case's own evidence route, ruled Tue 15 Dec). Sentences deleted for insufficient evidence are shown as such, not hidden.
@@ -72,9 +72,14 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
     (decisions 63 and 94; T-UI-59). The upload screen says which uploaded files the analysis reads (T-UI-60, T-UI-71).
 
 14. **Approve asks once more** (decision 94): the button opens a question with the business, the amount and the time; only
-    "Yes, approve it" sends the request. Delete case asks the same way. The safe answer has the focus and Escape means no.
+    "Yes, sign and approve" sends the request. Delete case asks the same way. The safe answer has the focus and Escape means no.
 15. The chips say what a class means for the officer: HARD is "Blocks the loan", OVERRIDABLE is "Needs an answer". Rule and
     finding codes are shown as words; the code stays small beside them or in the Rules tab.
+
+16. **The name on the printed memo** comes from the stored decision only: username, role and time, and the first 8 characters
+    of the memo hash when the packet belongs to the decided run. It is a record inside this app, not a legal signature.
+17. **Ready reasons** fill the reason box on a click and never by themselves. An Approve sentence is offered only when the
+    packet shows that it is true (`web/src/lib/readyReasons.ts`).
 
 **Built (W2-RS-03, Week 2):** `web/src/pages/DecisionPanel.tsx`, shown on the case page while the case awaits approval;
 vitest T-UI-20..31 (`DecisionPanel.test.tsx`, one or more per rule). Browser run of the dev cases A, B, C: NOT RUN yet.

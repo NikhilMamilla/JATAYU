@@ -796,7 +796,7 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **One place for letters.** The box "Tell the customer" is on the case page after a decision, and also when a case waits for papers. The draft letter of the Tools tab moved into it. The list of papers no longer names the other companies of a money circle: the officer still asks about them by name, the customer does not read them.
     - **Fixed sentences** in English, Telugu and Hindi (`assistant/letters/`). No model writes them. A draft never says fraud, circle, a grade, a rule or how something was found; one test for each language and decision runs over all finding and rule codes. A native speaker has not read the Telugu and the Hindi yet.
     - **The reason of a rejection** is one of 11 sentences, picked from what blocked the case. The officer's own reason is never copied into it. The officer may pick another one and may change every word.
-    - **Nothing is sent by itself.** Send, then "Yes, send it". Only to addresses in `SAAKSHYA_MAIL_ALLOWED`; an empty list means nobody.
+    - **Nothing is sent by itself.** Send, then "Yes, send it". Only to addresses in `SAAKSHYA_MAIL_ALLOWED`; an empty list means nobody. (Widened by decision 114.)
     - **Once.** The message is stored as "sending" before the mail server is called. A double click, a reload or a crash sends nothing twice. When the line breaks after the text was handed over, the screen says that nobody knows; we never claim a mail that we can't prove.
     - **The address** is in a table of its own. It is not in a contract, a log, the audit trail or a chat answer. An analyst reads what was sent, with a masked address, and can't send; the server refuses it too.
     - **The settings** are read from a file outside the repository that only its owner can read. If others can read it, it is not used.
@@ -855,3 +855,17 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - **Not built:** replacing a paper. It would say whose identity counts, so it stays a decision of its own.
     - **Upload questions in the chat:** "where do I upload the GST return" now says how to upload. Before, the chat listed cases with a GST problem.
     - One new field in the review answer, `two_papers`. No change under `contracts/` or `config/`, and no new package.
+
+114. **27 December 2026: a mail can go to any address, when the settings file says so.** Owner: Nikhil (widens decision 106).
+    - `SAAKSHYA_MAIL_ALLOWED=*`, alone or in the list, means any valid address. Without the `*` only the listed addresses get a mail, as before, and an empty list means nobody. A pattern such as `*@business.example` means nothing.
+    - **The mail says what it is.** To an address that is not in the list by name, the last line is "This is a student demo with made-up data. It is not a real loan decision." The server adds it, so the officer can't leave it out. The box shows it before the second yes, and the stored message holds it too. It is in English in every language.
+    - **Kept as it was:** only an officer or admin sends, only after a decision or when papers are missing, after a second yes, once, with a line in the audit trail that holds no address. A line break in the address or the subject is refused.
+    - **The price:** with the `*` a typing mistake can reach a stranger. The officer sees the address in the question before the mail goes out.
+    - Tried with a stand-in mail server only.
+    - Two answers of the API have a new field, `added_line`. No change under `contracts/` or `config/`, and no new package.
+
+115. **27 December 2026: the screen starts no analysis without a loan application.** Owner: Nikhil.
+    - The agreement of 8 December (R-RS-04) stays: the worker does not hold a case without a loan. Such a case ended at an officer who could do nothing with it. Now the screen prevents it.
+    - Start analysis on the upload page, "Run the analysis again" on the case page, and "Start the agents" for your own files on the page "Try to fool us" stay off until a loan application is there, and say why. Other missing papers behave as before.
+    - A case that is already stuck says to make a new case with the loan application.
+    - Only the screen changed. A request sent to the server by hand still starts such a run.

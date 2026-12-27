@@ -105,6 +105,62 @@ def test_a_memo_that_was_changed_afterwards_no_longer_fits(h: StoreHarness) -> N
     assert item["fits"] is False
 
 
+def test_an_entry_that_was_changed_afterwards_is_not_in_the_sum(h: StoreHarness) -> None:  # noqa: F811
+    good, _ = _decide(h, "APPROVE")
+    changed, _ = _decide(h, "APPROVE")
+
+    def said() -> str:
+        body = {"question": "How many loans are approved?"}
+        done = h.client.post("/api/v1/insight/questions", json=body, headers=h.headers("officer1"))
+        assert done.status_code == 200, done.text
+        return str(done.json()["lines"][0]["text"])
+
+    before = h.client.get(PATH, headers=h.headers("officer1")).json()
+    assert "2 loans approved" in said() and "changed" not in said()
+    h.conn.execute(
+        "UPDATE cam_versions SET payload_json = replace(payload_json, 'SYNTHETIC', 'CHANGED') WHERE case_id = ?",
+        (changed,),
+    )
+    h.conn.commit()
+    body = h.client.get(PATH, headers=h.headers("officer1")).json()
+    fits = {i["case_id"]: i["fits"] for i in body["items"]}
+    assert fits == {good: True, changed: False}  # it stays in the list, marked
+    left = next(i["amount_paise"] for i in body["items"] if i["case_id"] == good)
+    assert 0 < body["total_paise"] == left < before["total_paise"]
+    assert "1 of them was changed after the approval and is not in this sum." in said()
+
+
+def test_a_changed_entry_shows_what_was_approved_only_when_a_copy_proves_it(
+    h: StoreHarness,  # noqa: F811
+) -> None:
+    case_id, packet = _decide(h, "APPROVE")
+
+    def entry() -> dict[str, Any]:
+        items = h.client.get(PATH, headers=h.headers("officer1")).json()["items"]
+        return dict(items[0])
+
+    assert entry()["approved"] is None  # it fits: there is nothing to compare
+    loan = packet["proposal"]
+    raised = loan["amount_paise"] + 30_00_000_00
+    sql = (
+        "UPDATE {} SET payload_json = json_set(payload_json, '$.amount_paise', ?) WHERE case_id = ?"
+    )
+    h.conn.execute(sql.format("ledger_drafts"), (raised, case_id))
+    h.conn.commit()
+    changed = entry()
+    assert changed["fits"] is False and changed["amount_paise"] == raised
+    assert changed["approved"] == {
+        "amount_paise": loan["amount_paise"],
+        "months": loan["tenure_months"],
+        "rate_bp": loan["rate_bp"],
+        "emi_paise": loan["emi_paise"],
+        "grade": loan["risk_grade"],
+    }
+    h.conn.execute(sql.format("proposals"), (raised, case_id))  # the other copy is changed too
+    h.conn.commit()
+    assert entry()["fits"] is False and entry()["approved"] is None
+
+
 @pytest.mark.parametrize("user", ["officer1", "admin1", "analyst1"])
 def test_every_role_may_look_and_nobody_can_change_an_entry(h: StoreHarness, user: str) -> None:  # noqa: F811
     headers = h.headers(user)

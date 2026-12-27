@@ -10,14 +10,14 @@ import { MessageBox } from "./MessageBox";
 const TO = "accounts@meruva.example";
 const draft = (language: "en" | "te" | "hi", text: string, reason: string | null = null) => ({ language, reason, subject: `Subject ${language}`, text });
 const base: MessageBoxView = {
-  kind: "APPROVED", can_send: true, email: TO, note: null, reasons: [], reason: null, warn_words: ["fraud", "KAVYA AGENCIES"], messages: [],
+  kind: "APPROVED", can_send: true, email: TO, note: null, added_line: null, reasons: [], reason: null, warn_words: ["fraud", "KAVYA AGENCIES"], messages: [],
   drafts: [draft("en", "Dear Meruva, approved."), draft("te", "మెరువా గారికి"), draft("hi", "प्रिय मेरुवा")],
 };
 const sent = { message_id: "MSG-1", state: "SENT" as const, note: null, language: "te" as const, to: TO, subject: "S", text: "మెరువా గారికి", by_name: "officer1", at: "2026-12-26T05:50:00Z" };
 
 let client: { getMessageBox: ReturnType<typeof vi.fn>; setContact: ReturnType<typeof vi.fn>; sendMessage: ReturnType<typeof vi.fn> };
 beforeEach(() => {
-  client = { getMessageBox: vi.fn().mockResolvedValue(base), setContact: vi.fn().mockResolvedValue({ email: TO }), sendMessage: vi.fn().mockResolvedValue({ sent: true, note: null, message: sent }) };
+  client = { getMessageBox: vi.fn().mockResolvedValue(base), setContact: vi.fn().mockResolvedValue({ email: TO, added_line: null }), sendMessage: vi.fn().mockResolvedValue({ sent: true, note: null, message: sent }) };
 });
 const show = (box: Partial<MessageBoxView> = {}) => {
   client.getMessageBox.mockResolvedValue({ ...base, ...box });
@@ -96,6 +96,24 @@ it.each(["E-mail is not set up on this computer. You can copy the text."])("no m
   expect(await screen.findByText(note)).toBeTruthy();
   expect(button("Send").disabled).toBe(true);
   expect(button("Copy the text").disabled).toBe(false);
+});
+
+it("says before the second yes which line is added for an address that is not listed", async () => {
+  const added_line = "This is a student demo with made-up data. It is not a real loan decision.";
+  show({ email: null });
+  client.setContact.mockResolvedValue({ email: "owner@shop.example", added_line });
+  await userEvent.type(await screen.findByLabelText("E-mail of the business"), "owner@shop.example");
+  await userEvent.click(button("Save"));
+  await userEvent.click(button("Send"));
+  expect(screen.getByText(`This line is added at the end: “${added_line}”`)).toBeTruthy();
+  await userEvent.click(button("Not yet"));
+  client.setContact.mockResolvedValue({ email: TO, added_line: null });
+  await userEvent.click(button("Change"));
+  await userEvent.clear(screen.getByLabelText("E-mail of the business"));
+  await userEvent.type(screen.getByLabelText("E-mail of the business"), TO);
+  await userEvent.click(button("Save"));
+  await userEvent.click(button("Send"));
+  expect(screen.queryByText(/This line is added/)).toBeNull();
 });
 
 it("shows why it was not sent, and a second try has a new key", async () => {

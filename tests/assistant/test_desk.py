@@ -85,6 +85,30 @@ def test_the_named_case_or_the_open_page_answers() -> None:
     assert ask("what is the maximum tenure", here="C2").how == "POLICY"
 
 
+@pytest.mark.parametrize("question", ["Tell me about this case", "tell me about this case?", "Summarise this case", "what is the status of this case"])  # fmt: skip
+@pytest.mark.parametrize("row", ROWS)
+def test_the_open_case_tells_about_itself(question: str, row: CaseRow) -> None:
+    done = ask(question, here=row.case_id)
+    assert (done.how, done.case_id) == ("CASE", row.case_id)
+    assert done.lines[0].text.startswith(f"{row.name}: ")
+    assert done.lines[1].text == f"{row.case_id}: Summarise this case"
+
+
+def test_the_open_case_says_what_the_officer_wrote_and_answers_without_a_case_chat() -> None:
+    row = CaseRow("C9", "Ganga Mills", "REJECTED", 1_000_000_00, False, "A", reason="The owner did not answer.")  # fmt: skip
+    done = ask_desk("Tell me about this case", [row], ENGINE, lambda c, q: None, here="C9")
+    assert [x.text for x in done.lines] == ['Ganga Mills: ₹10,00,000, grade A, rejected. The officer wrote: "The owner did not answer."']  # fmt: skip
+
+
+def test_of_two_cases_with_one_name_the_open_one_answers_and_a_named_business_still_wins() -> None:
+    rows = [*ROWS, CaseRow("C5", "Talari Traders", "NEEDS_DOCS")]
+    for case_id in ("C2", "C5"):
+        for question in ("Tell me about this case", "tell me about Talari Traders"):
+            assert ask_desk(question, rows, ENGINE, _case, here=case_id).case_id == case_id
+    assert ask("Tell me about Ganga Mills", here="C2").case_id == "C3"
+    assert ask("Tell me about this case").how != "CASE"  # no case is open
+
+
 def test_what_it_does_not_know_it_says() -> None:
     assert ask("what is the weather today").how == "NOT_FOUND"
     assert ask("who won the cricket match").how == "NOT_FOUND"

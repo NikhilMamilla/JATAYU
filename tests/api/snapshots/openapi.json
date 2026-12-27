@@ -12,6 +12,14 @@
             "title": "Agent",
             "type": "string"
           },
+          "codes": {
+            "description": "What the rows of this line are, each once: metric, rule, finding or objection codes, document ids",
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
           "count": {
             "title": "Count",
             "type": "integer"
@@ -219,6 +227,44 @@
         "title": "AnswerView",
         "type": "object"
       },
+      "ApprovedTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade"
+        ],
+        "title": "ApprovedTerms",
+        "type": "object"
+      },
       "AskOwnerView": {
         "additionalProperties": false,
         "properties": {
@@ -297,6 +343,17 @@
             "description": "the username of actor_user_id; null for the system",
             "title": "Actor Name"
           },
+          "actor_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the role of actor_user_id today; null for the system"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -312,6 +369,20 @@
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the business of case_id; null once the case was deleted",
+            "title": "Business"
           },
           "case_id": {
             "anyOf": [
@@ -1262,6 +1333,18 @@
       "ContactView": {
         "additionalProperties": false,
         "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
           "email": {
             "anyOf": [
               {
@@ -1277,7 +1360,8 @@
           }
         },
         "required": [
-          "email"
+          "email",
+          "added_line"
         ],
         "title": "ContactView",
         "type": "object"
@@ -2823,6 +2907,95 @@
         "title": "LabView",
         "type": "object"
       },
+      "LimitCaseView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "name"
+        ],
+        "title": "LimitCaseView",
+        "type": "object"
+      },
+      "LimitRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "description": "Cases that have a figure for this rule",
+            "minimum": 0.0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "tries": {
+            "description": "The limit in use first, then stricter ones",
+            "items": {
+              "$ref": "#/components/schemas/LimitTryView"
+            },
+            "title": "Tries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_id",
+          "cases",
+          "tries"
+        ],
+        "title": "LimitRuleView",
+        "type": "object"
+      },
+      "LimitTryView": {
+        "additionalProperties": false,
+        "properties": {
+          "newly_failing": {
+            "description": "Cases that pass the limit in use and would fail this one",
+            "items": {
+              "$ref": "#/components/schemas/LimitCaseView"
+            },
+            "title": "Newly Failing",
+            "type": "array"
+          },
+          "threshold_text": {
+            "title": "Threshold Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threshold_text",
+          "newly_failing"
+        ],
+        "title": "LimitTryView",
+        "type": "object"
+      },
+      "LimitsView": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LimitRuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "LimitsView",
+        "type": "object"
+      },
       "LinkView": {
         "additionalProperties": false,
         "properties": {
@@ -2977,6 +3150,21 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MailStatusView": {
+        "additionalProperties": false,
+        "properties": {
+          "set_up": {
+            "description": "A mail server is set up. No address and no reason is sent.",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "set_up"
+        ],
+        "title": "MailStatusView",
+        "type": "object"
+      },
       "MeasuredView": {
         "additionalProperties": false,
         "properties": {
@@ -3007,6 +3195,18 @@
       "MessageBoxView": {
         "additionalProperties": false,
         "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
           "can_send": {
             "description": "An officer or admin",
             "title": "Can Send",
@@ -3104,6 +3304,7 @@
           "can_send",
           "email",
           "note",
+          "added_line",
           "drafts",
           "reasons",
           "reason",
@@ -3904,6 +4105,17 @@
             "title": "Amount Paise",
             "type": "integer"
           },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedTerms"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown"
+          },
           "approved_at": {
             "format": "date-time",
             "title": "Approved At",
@@ -4015,6 +4227,7 @@
             "type": "array"
           },
           "total_paise": {
+            "description": "the sum of the entries that still fit; one that was changed after the approval is not in it",
             "maximum": 1000000000000000.0,
             "minimum": 0.0,
             "title": "Total Paise",
@@ -5151,6 +5364,18 @@
                 }
               ],
               "title": "Action"
+            }
+          },
+          {
+            "description": "only the decisions, and the refused ones",
+            "in": "query",
+            "name": "decisions",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "only the decisions, and the refused ones",
+              "title": "Decisions",
+              "type": "boolean"
             }
           },
           {
@@ -8759,6 +8984,119 @@
         "summary": "List Sanctions",
         "tags": [
           "sanctions"
+        ]
+      }
+    },
+    "/api/v1/settings/limits": {
+      "get": {
+        "description": "Which cases would newly fail if one limit were stricter. Nothing is saved.",
+        "operationId": "get_limits_api_v1_settings_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Limits",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/mail": {
+      "get": {
+        "operationId": "get_mail_status_api_v1_settings_mail_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Mail Status",
+        "tags": [
+          "settings"
         ]
       }
     },

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -67,13 +67,22 @@ it("leaves out a file Intake can't name", async () => {
 
 it("takes somebody's own files, guesses the business, and shows what was found", async () => {
   const client = fake({ doc_type: "KYC", sure: true, points: 85, next_points: 0, name: "GANGA MILLS", warnings: [] });
+  const start = () => screen.getByRole<HTMLButtonElement>("button", { name: "Start the agents" });
   render(<MemoryRouter><FoolUs client={client} /></MemoryRouter>);
   await userEvent.click(screen.getByRole("button", { name: "Your own PDFs" }));
   await userEvent.upload(screen.getByLabelText(/Drop PDF files here/), new File(["%PDF-1.4"], "scan1.pdf", { type: "application/pdf" }));
   expect(await screen.findByText("KYC record")).toBeTruthy();
   expect((screen.getByLabelText("Name of the business") as HTMLInputElement).value).toBe("Ganga Mills");
-  await userEvent.click(screen.getByRole("button", { name: "Start the agents" }));
+  // T-UI-193: without a loan application there is no loan to work out
+  expect(start().disabled).toBe(true);
+  expect(screen.getByText("Upload the loan application first. Without it there is no loan to work out.")).toBeTruthy();
+  (client.identifyFile as ReturnType<typeof vi.fn>).mockResolvedValue({ doc_type: "LOAN_APPLICATION", sure: true, points: 85, next_points: 0, name: "GANGA MILLS", warnings: [] });
+  await userEvent.upload(screen.getByLabelText(/Drop PDF files here/), new File(["%PDF-1.4"], "scan2.pdf", { type: "application/pdf" }));
+  await waitFor(() => expect(start().disabled).toBe(false));
+  expect(screen.queryByText(/Upload the loan application first/)).toBeNull();
+  await userEvent.click(start());
   expect(await screen.findByText("Papers are missing")).toBeTruthy();
+  expect(screen.getByText("2 files were read and put into one case.")).toBeTruthy();
   expect((client.createCase as ReturnType<typeof vi.fn>).mock.calls[0]?.[0]).toBe("Ganga Mills");
 });
 

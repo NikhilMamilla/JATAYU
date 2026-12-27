@@ -47,11 +47,16 @@ def get_message_box(
 
 @router.put("/{case_id}/contact", response_model=ContactView, responses=_ERRORS)
 def set_contact(
-    case_id: CaseIdPath, body: ContactBody, user: DeciderDep, services: ServicesDep
+    case_id: CaseIdPath,
+    body: ContactBody,
+    user: DeciderDep,
+    services: ServicesDep,
+    request: Request,
 ) -> ContactView:
     """Store, change or take away the e-mail address of the business."""
     services.set_email(user, case_id, body.email)
-    return ContactView(email=body.email)
+    line = _mailer(request).added_line(body.email) if body.email else None
+    return ContactView(email=body.email, added_line=line)
 
 
 @router.post("/{case_id}/message", response_model=SendResult, responses=_ERRORS)
@@ -73,8 +78,9 @@ def send_message(
         return SendResult(sent=False, note=SAYS[problem], message=None)
     if not mailer.may_send_to(body.to):
         return SendResult(sent=False, note=SAYS["NOT_ALLOWED"], message=None)
+    text = mailer.full_text(body.to, body.text)  # what is kept is what goes out
     message, new = services.begin_message(
-        user, case_id, key, language=body.language, to=body.to, subject=body.subject, text=body.text
+        user, case_id, key, language=body.language, to=body.to, subject=body.subject, text=text
     )
     if new:
         outcome = mailer.send(body.to, body.subject, body.text)

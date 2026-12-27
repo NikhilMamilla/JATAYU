@@ -190,13 +190,15 @@ export interface Outcome {
   when: string;
   then: string;
   tone: "good" | "bad" | "warn";
+  /** When the usual word of the tone does not fit. */
+  outcome?: string;
   example?: string;
 }
 
 /** Every way a case can go, and what the system does. Examples are the prepared demo cases. */
 export const OUTCOMES: Outcome[] = [
   { when: "Everything adds up", then: "The officer may approve. The system never approves by itself.", tone: "good", example: "Meruva Textiles" },
-  { when: "Critical fraud is found", then: "Grade E and a failed hard rule. There is no Approve button.", tone: "bad", example: "Talari Traders" },
+  { when: "Critical fraud is found", then: "Grade E and a failed hard rule. There is no Sign and approve button.", tone: "bad", example: "Talari Traders" },
   { when: "The bank statement is missing", then: "Intake stops the case and says what is missing.", tone: "warn", example: "Palmora Agro" },
   { when: "A fact for a hard rule is missing", then: "The rule counts as failed, so the case is blocked.", tone: "bad", example: "A case without a GST return" },
   { when: "A file cannot be read", then: "It is named, and nothing is guessed from it.", tone: "warn" },
@@ -206,7 +208,7 @@ export const OUTCOMES: Outcome[] = [
   { when: "The computer stops in the middle", then: "The work is picked up again. After the last try it is marked Interrupted, never approved.", tone: "warn" },
   { when: "The case changed while the officer was reading", then: "The approval is refused, and the officer sees the new version.", tone: "bad" },
   { when: "Someone sends an approval by hand", then: "The server applies the same rules and refuses it.", tone: "bad" },
-  { when: "Someone edits the audit trail", then: "The chain check shows that an entry was changed.", tone: "bad" },
+  { when: "Someone edits the audit trail", then: "The chain check shows that an entry was changed.", tone: "bad", outcome: "Caught" },
 ];
 
 /** The words a first-time reader asks about. */
@@ -225,5 +227,5 @@ export const WORDS: [string, string][] = [
   ["GSTR-3B", "The monthly GST return. It shows the sales the business told the tax office."],
   ["Bureau report", "The record of how somebody repaid earlier loans."],
   ["Sanction (draft)", "What an approval creates: a record that a loan was agreed. It moves no money."],
-  ["Audit trail", "Every action, in order. Each line is tied to the one before it, so a change to an old line shows."],
+  ["Audit trail", "The record of who did what, in order. Every decision is written to it. Each line is tied to the one before it, so a change to an old line shows."],
 ];

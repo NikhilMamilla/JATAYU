@@ -10,8 +10,10 @@ const DID: Record<LastDecision["kind"], string> = {
   SEND_BACK: "sent this case back",
 };
 
+export const roleText = (d: LastDecision): string => (d.decided_by_role === "officer" ? "credit officer" : d.decided_by_role);
+
 export function whoText(d: LastDecision): string {
-  const role = d.decided_by_role === "officer" ? "credit officer" : d.decided_by_role;
+  const role = roleText(d);
   return d.decided_by_name ? `${d.decided_by_name} (${role})` : `The ${role}`;
 }
 
