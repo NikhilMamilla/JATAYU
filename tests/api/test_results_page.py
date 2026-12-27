@@ -51,7 +51,11 @@ SUMMARY: dict[str, Any] = {
     ],
     "misses": [
         {"set": "synthetic_lab_280", "what": "Bank statement not read in 120 seconds", "count": 4},
-        {"set": "team_handmade", "what": "A circle where a company keeps more than 20%", "count": 3},
+        {
+            "set": "team_handmade",
+            "what": "A circle where a company keeps more than 20%",
+            "count": 3,
+        },
     ],
 }
 

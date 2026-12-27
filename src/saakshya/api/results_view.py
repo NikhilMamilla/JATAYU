@@ -104,11 +104,13 @@ class ResultMissView(ApiModel):
 
 class ResultsView(ApiModel):
     available: bool
-    problem: str | None = Field(default=None, description='Why there is nothing to show ("No results yet: ...")')
+    problem: str | None = Field(
+        default=None, description='Why there is nothing to show ("No results yet: ...")'
+    )
     generated_on: date | None = None
     commit: str | None = None
-    sets: list[ResultSetView] = []
-    misses: list[ResultMissView] = []
+    sets: list[ResultSetView] = Field(default=[])
+    misses: list[ResultMissView] = Field(default=[])
 
 
 def share_bp(part: int, whole: int) -> int | None:
@@ -146,7 +148,10 @@ def results_view(path: Path | None = None) -> ResultsView:
         if len(raw) > MAX_BYTES:
             raise ValueError("results file too large")
         summary = _SummaryFile.model_validate(json.loads(raw.decode("utf-8")))
-    except (ValueError, ValidationError) as exc:  # JSONDecodeError and UnicodeDecodeError are ValueErrors
+    except (
+        ValueError,
+        ValidationError,
+    ) as exc:  # JSONDecodeError and UnicodeDecodeError are ValueErrors
         log.warning("results_file_bad_shape", error=type(exc).__name__)
         return ResultsView(available=False, problem=BAD_FILE)
     titles = {s.id: s.title for s in summary.sets}
