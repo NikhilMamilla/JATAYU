@@ -21,6 +21,7 @@ describe("ready reasons", () => {
   });
   it("two payers with a similar name say nothing about the papers", () => {
     expect(approve(packet({ findings: [{ code: "POSSIBLE_SAME_PARTY", severity: "LOW" }] }))).toContain(MATCH);
+    expect(approve(packet({ findings: undefined }))).not.toContain(MATCH); // no list of findings proves nothing
   });
   it("a case that cannot be approved gets none, and keeps Reject and Send back", () => {
     expect(approve(packet(), [], false)).toEqual([]);

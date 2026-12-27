@@ -32,10 +32,10 @@ export function readyReasons(packet: ReviewPacket, objections: readonly Objectio
   const rule = (id: string) => packet.policy_results.find((r) => r.rule_id === id);
   const passed = (id: string) => rule(id)?.outcome === "PASS";
   const cover = rule("POL-DSCR-001");
-  const signs = [...packet.findings, ...objections];
+  const signs = packet.findings && [...packet.findings, ...objections];
   const approve: Reason[] = [];
   if (canApprove && passed("POL-DSCR-001")) approve.push(["Rules and income", "All hard rules passed and income covers the payment."]);
-  if (canApprove && !packet.two_papers && passed("POL-KYC-001") && passed("POL-REC-001") && !signs.some((s) => SERIOUS.has(s.severity) || DOUBT.test(s.code)))
+  if (canApprove && !packet.two_papers && passed("POL-KYC-001") && passed("POL-REC-001") && signs && !signs.some((s) => SERIOUS.has(s.severity) || DOUBT.test(s.code)))
     approve.push(["Papers match", "The papers match and no serious flag was found."]);
   if (canApprove && objections.some((o) => o.answer_text) && objections.every((o) => o.status !== "OPEN"))
     approve.push(["Points answered", "Open points were checked and answered with proof."]);
