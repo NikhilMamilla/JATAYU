@@ -11,8 +11,42 @@
       "caught": 236,
       "honest": 40,
       "false_alarms": 0,
-      "notes": ["The four misses were files not read within the time limit on a slow laptop."]
+      "notes": [
+        "The four misses were files not read within the time limit on a slow laptop."
+      ]
+    },
+    {
+      "id": "independent_14",
+      "title": "Constructed documents drawn by separate code, built by the same team",
+      "made_by": "benchmarks/independent/documents.py (imports nothing from our generator)",
+      "cases": 14,
+      "tricks": 7,
+      "caught": 5,
+      "honest": 5,
+      "false_alarms": 0,
+      "notes": [
+        "Run 1 on commit 1fb73e5. Expected results were committed first (3c5ca15). Full report: docs/results/independent_benchmark.md.",
+        "Not counted as tricks: S1 (unsupported layout, refused as expected) and S2 (pending another change, not scored).",
+        "One honest case (H4) raised no fraud finding but ended in AGENT_FAILED: a Policy agent bug, see the report's notes.",
+        "14 constructed cases is a small sample; this is not real-world accuracy."
+      ]
     }
   ],
-  "misses": [{"set": "synthetic_lab_280", "what": "Bank statement not read in 120 seconds", "count": 4}]
+  "misses": [
+    {
+      "set": "synthetic_lab_280",
+      "what": "Bank statement not read in 120 seconds",
+      "count": 4
+    },
+    {
+      "set": "independent_14",
+      "what": "Deleted bank row: statement refused (E-ING-004), not flagged as changed",
+      "count": 1
+    },
+    {
+      "set": "independent_14",
+      "what": "Raised credit with every later balance recomputed (expected miss)",
+      "count": 1
+    }
+  ]
 }
