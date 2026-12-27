@@ -327,7 +327,7 @@ export function UploadForm({
   return (
     <>
       <CaseSteps now={2} to={`/cases/${encodeURIComponent(caseId)}`} back="Back to case" />
-      <StartAnalysis caseId={caseId} client={runClient} title={title} uploaded={uploaded} />
+      <StartAnalysis caseId={caseId} client={runClient} title={title} uploaded={uploaded} sending={busy} />
       <div className="case-two upload-two">
         <Checklist uploaded={uploaded} current={slot} bankNeedsDetails={!slotIsComplete(bank)} onPick={pick} disabled={busy} />
         <form
@@ -418,7 +418,7 @@ function DropBox({ file, disabled, onFile }: { file: File | null; disabled: bool
 /** The head of the page: what is still missing, how many of the needed documents are here, and Start analysis. It queues
  * the run (the server refuses a state that cannot start, E-API-008) and goes to the agents at work. The run may start with
  * documents missing; the case then cannot be approved. It only starts the reading: a person makes every decision. */
-export function StartAnalysis({ caseId, client, title, uploaded }: { caseId: string; client?: RunClient; title: string; uploaded: ReadonlySet<DocType> }) {
+export function StartAnalysis({ caseId, client, title, uploaded, sending = false }: { caseId: string; client?: RunClient; title: string; uploaded: ReadonlySet<DocType>; sending?: boolean }) {
   const navigate = useNavigate();
   const { key, reset } = useIdempotencyKey();
   const [busy, setBusy] = useState(false);
@@ -466,7 +466,7 @@ export function StartAnalysis({ caseId, client, title, uploaded }: { caseId: str
       <div className="start-go">
         <progress max={REQUIRED_KINDS.length} value={here} aria-label="Needed documents that are here" />
         <strong>{here} of {REQUIRED_KINDS.length}</strong>
-        <button type="button" className={bank ? "btn-main" : undefined} disabled={busy || !client || uploaded.size === 0} onClick={() => void start()}>
+        <button type="button" className={bank ? "btn-main" : undefined} disabled={busy || sending || !client || uploaded.size === 0} onClick={() => void start()}>
           Start analysis
         </button>
       </div>

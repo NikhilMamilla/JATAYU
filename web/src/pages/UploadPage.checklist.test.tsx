@@ -247,6 +247,16 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
     expect(document.querySelector(".upload-two")?.contains(starts()[0] as HTMLElement)).toBe(false);
   });
 
+  it("T-UI-188 while a file is on its way the analysis cannot start without it", async () => {
+    const client = fakeClient(view("KYC"));
+    await open(client, run());
+    await upload(client, run());
+    client.finaliseUpload = vi.fn().mockReturnValue(new Promise(() => undefined));
+    await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    await waitFor(() => expect((starts()[0] as HTMLButtonElement).disabled).toBe(true));
+  });
+
   it("T-UI-100 after an upload the form is open and empty again, and says in green what was uploaded", async () => {
     const r = run();
     await open(fakeClient(view("KYC")), r);
