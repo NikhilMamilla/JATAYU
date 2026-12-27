@@ -6,6 +6,7 @@ import { useState } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import clearCss from "../styles/clear.css?raw";
 import type { AuditEventView, CaseDetail, ReviewPacket, WorkflowView } from "../api/types";
 import { ApiError } from "../errors";
 import { decidedText } from "../lib/decision";
@@ -85,6 +86,15 @@ describe("the page viewer", () => {
     await userEvent.click(screen.getByRole("button", { name: "Next page" }));
     await waitFor(() => expect(getDocumentPage).toHaveBeenLastCalledWith("C1", "D1", 2, undefined));
     expect(screen.queryByText(/is marked/)).toBeNull();
+  });
+
+  it("T-UI-179: while the page is awaited the loader is big, and centred in the page area", async () => {
+    render(<PageViewer client={{ getDocumentPage: () => new Promise(() => {}) }} caseId="C1" doc={{ docId: "D1", title: "The page" }} onClose={() => {}} />);
+    await screen.findByText("Opening the page…");
+    const loader = document.querySelector(".viewer-page > .loader");
+    expect(loader?.querySelector("svg")?.getAttribute("width")).toBe("96");
+    expect(clearCss).toMatch(/\.viewer-page:has\(> \.loader\) \{ display: flex; \}/);
+    expect(clearCss).toMatch(/\.viewer-page > \.loader \{ flex: 1; \}/);
   });
 
   it("says so when there is no page", async () => {

@@ -124,7 +124,7 @@ export function PageCut({
     };
   }, [client, caseId, docId, page, evId, onCut]);
 
-  if (state.kind === "loading") return <div className="proof-paper proof-paper-wait"><Loader>Opening the page…</Loader></div>;
+  if (state.kind === "loading") return <div className="proof-paper proof-paper-wait"><Loader size={96}>Opening the page…</Loader></div>;
   if (state.kind === "none") return <p className="proof-text" role="alert">There is no page to show for this document.</p>;
   if (state.kind === "error") return <div className="proof-text"><ErrorNotice error={state.error} /></div>;
   const { cut, url } = state;
