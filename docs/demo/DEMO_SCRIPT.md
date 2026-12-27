@@ -29,7 +29,8 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 | Talari Traders | money that goes in a circle, grade E, blocked |
 | Palmora Agro | the bank statement is missing, so the agents stopped |
 
-5. Open **Try to fool us** and send in one trick as a test. Then you know how long it takes on this laptop. This test stays in the list as a fourth case.
+5. Open Talari Traders, then **6 transactions**, and wait until the page of each step is there. The first drawing can take half a minute on a hot laptop; after that the pictures are kept and come at once.
+6. Open **Try to fool us** and send in one trick as a test. Then you know how long it takes on this laptop. This test stays in the list as a fourth case.
 
 ## The demo
 
