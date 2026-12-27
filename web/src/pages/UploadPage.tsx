@@ -11,7 +11,7 @@ import { CaseSteps } from "../components/CaseSteps";
 import { BackLink } from "../components/BackLink";
 import { ErrorNotice, NO_CASE, StatusChip } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
-import { DOCUMENT_KINDS, isLoadedData, missingKinds, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
+import { DOCUMENT_KINDS, isLoadedData, missingKinds, NO_APPLICATION, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { Chip, Icon, Loader, Message } from "../ui";
 import { UPLOAD_FROM } from "./CaseDetailPage";
@@ -417,7 +417,7 @@ function DropBox({ file, disabled, onFile }: { file: File | null; disabled: bool
 
 /** The head of the page: what is still missing, how many of the needed documents are here, and Start analysis. It queues
  * the run (the server refuses a state that cannot start, E-API-008) and goes to the agents at work. The run may start with
- * documents missing; the case then cannot be approved. It only starts the reading: a person makes every decision. */
+ * other documents missing; the case then cannot be approved. Without a loan application it stays off. It only starts the reading: a person makes every decision. */
 export function StartAnalysis({ caseId, client, title, uploaded, sending = false }: { caseId: string; client?: RunClient; title: string; uploaded: ReadonlySet<DocType>; sending?: boolean }) {
   const navigate = useNavigate();
   const { key, reset } = useIdempotencyKey();
@@ -427,6 +427,7 @@ export function StartAnalysis({ caseId, client, title, uploaded, sending = false
   const missing = missingKinds(uploaded).map((k) => k.name);
   const here = REQUIRED_KINDS.length - missing.length;
   const bank = uploaded.has("BANK_STATEMENT");
+  const application = uploaded.has("LOAN_APPLICATION");
 
   async function start() {
     if (!client || inFlight.current) return;
@@ -451,13 +452,15 @@ export function StartAnalysis({ caseId, client, title, uploaded, sending = false
     <div className="start-analysis">
       <div>
         <h1 id="upload-title" className="upload-title">{title}</h1>
-        <p className="muted">
+        <p className="muted" id="start-help">
           {missing.length === 0
             ? "All needed documents are here. You can start the analysis. A person makes every decision."
             : here === 0
-              ? `Add the ${REQUIRED_KINDS.length} needed documents. Start with the bank statement.`
+              ? `Add the ${REQUIRED_KINDS.length} needed documents. ${NO_APPLICATION}`
               : `Still missing: ${missing.join(", ")}. ${
-                  bank
+                  !application
+                    ? `${NO_APPLICATION}${bank ? "" : " Without the bank statement the agents stop at the first step."}`
+                    : bank
                     ? `You can start now, but without ${missing.length === 1 ? "it" : "them"} the case cannot be approved.`
                     : "Without the bank statement the agents stop at the first step, so add it first."
                 }`}
@@ -466,7 +469,7 @@ export function StartAnalysis({ caseId, client, title, uploaded, sending = false
       <div className="start-go">
         <progress max={REQUIRED_KINDS.length} value={here} aria-label="Needed documents that are here" />
         <strong>{here} of {REQUIRED_KINDS.length}</strong>
-        <button type="button" className={bank ? "btn-main" : undefined} disabled={busy || sending || !client || uploaded.size === 0} onClick={() => void start()}>
+        <button type="button" className={bank && application ? "btn-main" : undefined} aria-describedby="start-help" disabled={busy || sending || !client || !application} onClick={() => void start()}>
           Start analysis
         </button>
       </div>

@@ -171,21 +171,21 @@ describe("start analysis", () => {
       </MemoryRouter>,
     );
     await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
-    await pick("KYC");
+    await pick("LOAN_APPLICATION");
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
     await screen.findByRole("status");
   }
 
-  it("T-UI-94 Start analysis is off until the case has a document", async () => {
+  it("T-UI-94 Start analysis is off on an empty case, and says what to upload first", async () => {
     await renderPage(new StubUploadClient());
     expect((screen.getByRole("button", { name: "Start analysis" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByText("Add the 6 needed documents. Start with the bank statement.")).toBeTruthy();
+    expect(screen.getByText("Add the 6 needed documents. Upload the loan application first. Without it there is no loan to work out.")).toBeTruthy();
   });
 
   it("T-UI-95 after an upload the button queues a run with one key and opens the agents at work", async () => {
     const startRun = vi.fn().mockResolvedValue({ case_id: "CASE-A001", run_no: 1, status: "QUEUED", case_version: 2 });
-    await uploadOne(fakeClient(view("KYC")), { startRun });
+    await uploadOne(fakeClient(view("LOAN_APPLICATION")), { startRun });
     await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
     expect(await screen.findByText("agents at work ?watch=1")).toBeTruthy();
     expect(startRun).toHaveBeenCalledTimes(1);
@@ -197,7 +197,7 @@ describe("start analysis", () => {
   it("T-UI-96 a refused run stays on the page and shows the message with its code", async () => {
     const { ApiError } = await import("../errors");
     const startRun = vi.fn().mockRejectedValue(new ApiError("E-API-008", 409, false, null, {}));
-    await uploadOne(fakeClient(view("KYC")), { startRun });
+    await uploadOne(fakeClient(view("LOAN_APPLICATION")), { startRun });
     await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("E-API-008");
@@ -205,7 +205,7 @@ describe("start analysis", () => {
   });
 
   it("T-UI-97 the words around it never say the case can be approved", async () => {
-    await uploadOne(fakeClient(view("KYC")), { startRun: vi.fn() });
+    await uploadOne(fakeClient(view("LOAN_APPLICATION")), { startRun: vi.fn() });
     const box = screen.getByRole("button", { name: "Start analysis" }).closest(".start-analysis") as HTMLElement;
     expect(box.textContent).not.toMatch(/can be approved|will be approved/i);
   });
@@ -238,19 +238,20 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
 
   it("T-UI-99 there is one Start analysis button, at the top, before and after an upload", async () => {
     const r = run();
-    await open(fakeClient(view("KYC")), r);
+    await open(fakeClient(view("LOAN_APPLICATION")), r);
     expect(starts()).toHaveLength(1);
     expect((starts()[0] as HTMLButtonElement).disabled).toBe(true); // T-UI-101: nothing to read yet
-    await upload(fakeClient(view("KYC")), r);
+    await upload(fakeClient(view("LOAN_APPLICATION")), r, "LOAN_APPLICATION");
     expect(starts()).toHaveLength(1);
     expect((starts()[0] as HTMLButtonElement).disabled).toBe(false);
     expect(document.querySelector(".upload-two")?.contains(starts()[0] as HTMLElement)).toBe(false);
   });
 
   it("T-UI-188 while a file is on its way the analysis cannot start without it", async () => {
-    const client = fakeClient(view("KYC"));
+    const client = fakeClient(view("LOAN_APPLICATION"));
     await open(client, run());
-    await upload(client, run());
+    await upload(client, run(), "LOAN_APPLICATION");
+    expect((starts()[0] as HTMLButtonElement).disabled).toBe(false);
     client.finaliseUpload = vi.fn().mockReturnValue(new Promise(() => undefined));
     await userEvent.upload(screen.getByLabelText("PDF file"), pdf());
     await userEvent.click(screen.getByRole("button", { name: "Upload" }));
@@ -259,10 +260,10 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
 
   it("T-UI-100 after an upload the form is open and empty again, and says in green what was uploaded", async () => {
     const r = run();
-    await open(fakeClient(view("KYC")), r);
-    await upload(fakeClient(view("KYC")), r);
-    expect(screen.getByRole("status").textContent).toContain("Uploaded: KYC record, 2 pages. DOC-1 The next one is open.");
-    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Udyam certificate" }));
+    await open(fakeClient(view("LOAN_APPLICATION")), r);
+    await upload(fakeClient(view("LOAN_APPLICATION")), r, "LOAN_APPLICATION");
+    expect(screen.getByRole("status").textContent).toContain("Uploaded: Loan application, 2 pages. DOC-1 The next one is open.");
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "GST return (GSTR-3B)" }));
     expect((screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(starts()[0] as HTMLElement);
     expect(await screen.findByText("agents at work ?watch=1")).toBeTruthy();

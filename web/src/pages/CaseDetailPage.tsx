@@ -13,7 +13,7 @@ import { BackLink } from "../components/BackLink";
 import { CaseError, ErrorNotice } from "../components/common";
 import { DocumentList } from "../components/DocumentList";
 import { type ApiError, toApiError } from "../errors";
-import { isLoadedData } from "../lib/documents";
+import { isLoadedData, NO_APPLICATION } from "../lib/documents";
 import { whoText } from "../lib/decision";
 import { formatWhen } from "../lib/when";
 import { Icon, panelId, tabId, Tabs, Loader, type IconName } from "../ui";
@@ -66,13 +66,22 @@ const NEEDS_DOCS_MESSAGE =
 const BANK_ADDED_MESSAGE =
   "The case stopped at Intake because the bank statement was missing. It has been added since, so the agents can start again.";
 
-function hasBank(workflow: WorkflowView | null): boolean {
-  return (workflow?.documents ?? []).some((d) => d.doc_type === "BANK_STATEMENT");
+const NO_LOAN_TO_DECIDE =
+  "This case has no loan application that the agents could read, so there is no loan to decide on. " +
+  "Make a new case with the loan application.";
+
+function has(workflow: WorkflowView, type: string): boolean {
+  return workflow.documents.some((d) => d.doc_type === type);
+}
+
+/** The agents finished without a loan application: nothing can be decided, and no document can be added any more. */
+function isStuck(status: CaseStatus, workflow: WorkflowView | null): boolean {
+  return status === "AWAITING_APPROVAL" && workflow !== null && !workflow.documents.some((d) => d.doc_type === "LOAN_APPLICATION" && d.read_status !== "FAILED" && d.read_status !== "REJECTED");
 }
 
 /** The line shown instead of the packet. There is nothing to approve, so no Sign and approve button is ever shown with it. */
-export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false): string {
-  if (status === "NEEDS_DOCS") return bankIsHere ? BANK_ADDED_MESSAGE : NEEDS_DOCS_MESSAGE;
+export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false, applicationIsHere = true): string {
+  if (status === "NEEDS_DOCS") return !bankIsHere ? NEEDS_DOCS_MESSAGE : applicationIsHere ? BANK_ADDED_MESSAGE : NO_APPLICATION;
   if (status !== undefined && LIVE_STATUSES.has(status)) return "The agents are working on this case. The result comes by itself.";
   if (status === "INTERRUPTED" || status === "AGENT_FAILED") return "The last run did not finish, so there is no loan to look at yet.";
   if (missing.includes("RUN")) return "No agent has worked on this case yet. Add the documents, then start the analysis.";
@@ -270,7 +279,7 @@ export function CaseDetailPage() {
           {canUpload && <DeleteCase detail={detail} asking={deleting} onAsk={() => setDeleting(true)} />}
         </div>
       </div>
-      {canUpload && <RunStart caseId={detail.case_id} status={detail.status} runNo={detail.current_run_no} client={client} onStarted={onStarted} />}
+      {canUpload && <RunStart caseId={detail.case_id} status={detail.status} runNo={detail.current_run_no} application={workflow && has(workflow, "LOAN_APPLICATION")} client={client} onStarted={onStarted} />}
       {live && (
         <RunGoing
           caseId={detail.case_id}
@@ -297,7 +306,7 @@ export function CaseDetailPage() {
         <>
           {deleteQuestion}
           {seen}
-          <NoPacketBanner detail={detail} message={noPacketMessage(missing, detail.status, hasBank(workflow))} />
+          <NoPacketBanner detail={detail} message={isStuck(detail.status, workflow) ? NO_LOAN_TO_DECIDE : noPacketMessage(missing, detail.status, workflow !== null && has(workflow, "BANK_STATEMENT"), workflow === null || has(workflow, "LOAN_APPLICATION"))} />
           <div className="case-layout case-layout-single">
             <div className="case-main">
               {workflow !== null && open && <NextStep detail={detail} workflow={workflow} canUpload={canUpload} client={client} />}

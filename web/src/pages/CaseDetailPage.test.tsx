@@ -49,6 +49,7 @@ describe("no review packet", () => {
     expect(noPacketMessage(["RUN"], "RUNNING")).toMatch(/^The agents are working/);
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS")).toMatch(/bank statement is missing/);
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true)).toMatch(/It has been added since/);
+    expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true, false)).toMatch(/^Upload the loan application first\./);
   });
 });
 

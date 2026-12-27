@@ -7,6 +7,7 @@ import { Link } from "react-router-dom";
 import type { CaseStatus, RunStarted, WorkflowStep } from "../api/types";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { NO_APPLICATION } from "../lib/documents";
 import { SubmitOnceButton, useIdempotencyKey } from "../lib/idempotency";
 
 /** Narrower than the server's own list (which also has DRAFT, UPLOADED, NEEDS_DOCS and SENT_BACK): this button is a retry. */
@@ -62,12 +63,14 @@ interface RunStartProps {
   caseId: string;
   status: CaseStatus;
   runNo?: number | null | undefined;
+  /** Is a loan application here? Null when the documents could not be loaded. */
+  application: boolean | null;
   client: { startRun: (caseId: string, idempotencyKey: string) => Promise<RunStarted> };
   /** Called once the server has queued the new run. */
   onStarted: (run: RunStarted) => void;
 }
 
-export function RunStart({ caseId, status, runNo, client, onStarted }: RunStartProps) {
+export function RunStart({ caseId, status, runNo, application, client, onStarted }: RunStartProps) {
   // One key per attempt: kept for a retry after a lost answer, replaced after a success or a refusal.
   const { key, reset } = useIdempotencyKey();
   const [error, setError] = useState<ApiError | null>(null);
@@ -95,8 +98,9 @@ export function RunStart({ caseId, status, runNo, client, onStarted }: RunStartP
           {runNo ? <p className="run-card-small">Run {runNo}</p> : null}
           <h2 id="run-again-title" className="run-card-title">{title}</h2>
           <p>{text}</p>
+          {!application && <p><strong>{application === null ? "The documents of this case did not load. Reload the page." : NO_APPLICATION}</strong></p>}
         </div>
-        <SubmitOnceButton className="btn-main" onSubmit={start}>
+        <SubmitOnceButton className="btn-main" disabled={!application} onSubmit={start}>
           Run the analysis again
         </SubmitOnceButton>
       </div>

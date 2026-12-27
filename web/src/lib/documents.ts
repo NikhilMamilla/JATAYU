@@ -41,6 +41,9 @@ export function documentName(type: string): string {
   return DOCUMENT_KINDS.find((k) => k.type === type)?.name ?? "Unknown document";
 }
 
+/** Said wherever a run could start: the server starts one without this paper, but nobody could decide such a case (R-RS-04). */
+export const NO_APPLICATION = "Upload the loan application first. Without it there is no loan to work out.";
+
 /** The required kinds that are not among `types`. */
 export function missingKinds(types: Iterable<string>): DocumentKind[] {
   const here = new Set(types);

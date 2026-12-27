@@ -8,6 +8,7 @@ import type { LabView, ReviewPacket, TrickBody, WorkflowView } from "../api/type
 import { useAuth } from "../auth/AuthContext";
 import { ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { NO_APPLICATION } from "../lib/documents";
 import { newIdempotencyKey } from "../lib/idempotency";
 import { findingSentence } from "../lib/words";
 import { Icon } from "../ui";
@@ -221,6 +222,7 @@ export function FoolUs({ client }: { client: FoolClient }) {
   const real = tries.filter((t) => t.trick !== "none");
   const busy = doing !== null;
   const isOwn = mode === "own";
+  const application = papers.some((p) => usable(p) && p.found?.doc_type === "LOAN_APPLICATION");
   const turn = (to: typeof mode) => { setMode(to); put([]); setWork(null); setError(null); setOwn(null); setOwnName(""); };
   return (
     <section className="fool" aria-labelledby="fool-title">
@@ -249,7 +251,8 @@ export function FoolUs({ client }: { client: FoolClient }) {
               ? <label className="fool-field">Name of the business<input value={ownName} maxLength={100} required onChange={(e) => setOwnName(e.target.value)} /></label>
               : <p className="muted">Add your files first. Intake reads the business name from them.</p>}
             <p className="muted">The files stay on this computer. They are read, stored in the case and never sent to the internet.</p>
-            <button type="submit" className="btn-main" disabled={busy || own !== null || ownName.trim() === "" || !papers.some(usable)}>{busy ? "Working" : "Start the agents"}</button>
+            {papers.length > 0 && !busy && !application && <p id="fool-own-off"><strong>{NO_APPLICATION}</strong></p>}
+            <button type="submit" className="btn-main" aria-describedby={papers.length > 0 && !busy && !application ? "fool-own-off" : undefined} disabled={busy || own !== null || ownName.trim() === "" || !application}>{busy ? "Working" : "Start the agents"}</button>
           </section>
         </form>
       ) : (
