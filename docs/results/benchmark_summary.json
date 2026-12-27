@@ -1,0 +1,18 @@
+{
+  "generated_on": "2026-12-25",
+  "commit": "dfe750a",
+  "sets": [
+    {
+      "id": "synthetic_lab_280",
+      "title": "Made-up cases from our own generator",
+      "made_by": "our generator",
+      "cases": 280,
+      "tricks": 240,
+      "caught": 236,
+      "honest": 40,
+      "false_alarms": 0,
+      "notes": ["The four misses were files not read within the time limit on a slow laptop."]
+    }
+  ],
+  "misses": [{"set": "synthetic_lab_280", "what": "Bank statement not read in 120 seconds", "count": 4}]
+}
