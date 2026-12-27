@@ -97,7 +97,7 @@ def make_database(path: Path) -> tuple[list[tuple[str, str]], list[str]]:
             clock,
             username=name,
             role=Role.OFFICER if admin else Role.ADMIN,
-            password_hash=hasher.hash(password),
+            password_hash=hasher.hash(password).decode("ascii"),
             created_by=admin,
             request_id=f"req-user-{n}",
         )
@@ -190,6 +190,9 @@ def main() -> int:
     )
     try:
         for _ in range(120):
+            if api.poll() is not None:
+                sys.stderr.write("STOP: the API did not start\n")
+                return 1
             try:
                 if httpx.get(f"{BASE}/api/v1/ready").status_code == 200:
                     break

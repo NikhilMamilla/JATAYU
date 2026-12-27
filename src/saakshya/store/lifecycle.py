@@ -520,9 +520,17 @@ def get_status(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
 
 
 def list_cases(
-    conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
+    conn: sqlite3.Connection,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    status: CaseStatus | None = None,
 ) -> tuple[CaseRecord, ...]:
-    return cases.list_cases(conn, limit=limit, offset=offset)
+    return cases.list_cases(conn, limit=limit, offset=offset, status=status)
+
+
+def count_cases(conn: sqlite3.Connection, *, status: CaseStatus | None = None) -> int:
+    return cases.count_cases(conn, status=status)
 
 
 def get_review_packet(
