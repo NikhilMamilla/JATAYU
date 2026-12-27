@@ -880,3 +880,8 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - The audit trail alone does not show that its last lines were cut off, or that somebody wrote all of it again. A checkpoint (the number of lines, the last hash and the time) that is kept in another place shows both.
     - It protects only what was written before the checkpoint, and only if the checkpoint is kept away from the database.
     - `scripts/backup.py` copies the database and the papers while the app runs, and a restore checks every file, the database and the trail. A copy on the same laptop is not disaster recovery. See `docs/runbooks/backup.md`.
+
+118. **28 December 2026: the API and the worker start again after a crash, and the Desk is read one at a time.** Owner: Nikhil.
+    - Docker starts them again after a crash, five times at most, and never after a stop. A test killed both during an analysis and during an approval: no case looked finished too early and there was one decision.
+    - The case list reads only its page. The Desk waits for its turn, because ten at once were 20 times slower than ten in a row.
+    - Measured on one laptop with 1, 10, 25 and 50 users. The numbers and what they do not show are in `docs/results/load_test.md`.

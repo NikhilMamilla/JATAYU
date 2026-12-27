@@ -177,6 +177,25 @@ def test_list_cases_returns_created_cases(conn: sqlite3.Connection, clock: FakeC
     assert len(lifecycle.list_cases(conn)) == 2
 
 
+def test_the_list_and_the_count_agree_for_every_status(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    made = [
+        lifecycle.create_case(
+            conn, clock, applicant_name="A", created_by="user-1", request_id=f"req-{n}"
+        ).case_id
+        for n in range(5)
+    ]
+    conn.execute("UPDATE cases SET status = 'APPROVED' WHERE case_id IN (?, ?)", made[:2])
+    conn.execute("UPDATE cases SET removed_at = 'x' WHERE case_id = ?", (made[4],))
+    assert lifecycle.count_cases(conn) == len(lifecycle.list_cases(conn)) == 4
+    for status, count in ((CaseStatus.APPROVED, 2), (CaseStatus.DRAFT, 2), (CaseStatus.RUNNING, 0)):
+        listed = lifecycle.list_cases(conn, status=status)
+        assert lifecycle.count_cases(conn, status=status) == len(listed) == count
+        assert all(c.status is status for c in listed)
+    assert len(lifecycle.list_cases(conn, status=CaseStatus.APPROVED, limit=1, offset=1)) == 1
+
+
 def test_get_review_packet_is_none_without_a_proposal(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
