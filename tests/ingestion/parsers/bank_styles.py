@@ -81,6 +81,7 @@ def render(
     *,
     change: Callable[[int, dict[str, str]], None] | None = None,
     opening: int = OPENING,
+    font: str = "Helvetica",
 ) -> bytes:
     """Draw `rows`. `change(row number, cells)` may alter what is printed, to test a tampered file."""
     buffer = io.BytesIO()
@@ -90,7 +91,7 @@ def render(
     y = page[1] - 40
 
     def put(x: float, text: str, right: bool = False) -> None:
-        pdf.setFont("Helvetica", size)
+        pdf.setFont(font, size)
         (pdf.drawRightString if right else pdf.drawString)(x, y, text)
 
     def header() -> None:
