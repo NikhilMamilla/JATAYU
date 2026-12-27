@@ -74,6 +74,11 @@ const FINDING_WORDS: Record<string, string> = {
   ROUND_TRIPPING: "money went out and came back",
   GST_BANK_MISMATCH: "the bank and the GST return do not match",
   KYC_IDENTITY_MISMATCH: "the identity papers do not match",
+  UDYAM_INVALID: "the Udyam certificate does not match the business",
+  HIDDEN_TEXT: "text that a reader can't see",
+  INJECTION_PHRASE: "a sentence that tries to give orders",
+  TAMPER_METADATA: "signs that the file was changed",
+  ACTIVE_CONTENT: "hidden commands in the file",
 };
 
 /** One objection's own sentence with its codes in words. A sentence it does not know comes back unchanged. */
@@ -84,6 +89,10 @@ export function objectionSentence(text: string): string {
   if (m) return `The hard rule “${ruleWords(m[1] ?? "")}” passed, but only just. Is there enough room?`;
   m = /^An open CRITICAL finding ([A-Z_]+) needs an officer's attention\.$/.exec(text);
   if (m) return `A critical finding is open: ${FINDING_WORDS[m[1] ?? ""] ?? m[1]}.`;
+  m = /^Finding ([A-Z_]+) contradicts a document or another figure\.$/.exec(text);
+  if (m && FINDING_WORDS[m[1] ?? ""]) return `Two records disagree: ${FINDING_WORDS[m[1] ?? ""]}.`;
+  m = /^A document scan found ([A-Z_]+); an officer must review the document before approval\.$/.exec(text);
+  if (m && FINDING_WORDS[m[1] ?? ""]) return `The file check found ${FINDING_WORDS[m[1] ?? ""]}. Look at the document, then write what you found.`;
   m = /^Metric ([A-Z_]+) was computed on part of the period only\.$/.exec(text);
   if (m) return `Only part of the year is known for ${FIGURE_WORDS[m[1] ?? ""] ?? m[1]}.`;
   m = /^Mandatory metric ([A-Z_]+) could not be concluded\.$/.exec(text);
