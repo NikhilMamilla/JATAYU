@@ -29,6 +29,7 @@ import { RulesTab } from "./case/RulesTab";
 import { ChangesBox } from "./case/ChangesBox";
 import { SummaryTab } from "./case/SummaryTab";
 import { LinkNote, ToolsTab } from "./case/ToolsTab";
+import { IntegrityPanel } from "./case/IntegrityPanel";
 import { ReadAloud } from "./case/ReadAloud";
 import type { CaseTab } from "./case/types";
 import { CAPS } from "./engine/scoreWords";
@@ -372,6 +373,7 @@ export function CaseDetailPage() {
                 ) : (
                   <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />
                 )}
+                {workflow !== null && "getEvidenceList" in client && <IntegrityPanel caseId={detail.case_id} workflow={workflow} packet={packet} brief={brief} client={client} onEvidence={onEvidence} />}
               </CasePanel>
               <CasePanel id="tools" active={tab}>
                 {tab === "tools" && <ToolsTab caseId={detail.case_id} packet={packet} client={client} onEvidence={onEvidence} brief={brief} showWay={canDecide && canUpload} />}
