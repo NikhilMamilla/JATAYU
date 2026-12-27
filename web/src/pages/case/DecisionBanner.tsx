@@ -137,7 +137,7 @@ export function DecisionBanner({
         {grade.kind === "hold" && <p className="banner-detail">{GRADE_IS_NOT_APPROVAL}</p>}
       </div>
       <dl className="banner-facts">
-        <div>
+        <div className={grade.kind === "hold" ? "res-hold-cell" : undefined}>
           <dt className="label">Risk grade</dt>
           {grade.kind === "none" && <dd className="banner-grade-none">{NOT_GRADED}</dd>}
           {grade.kind === "grade" && <dd className="banner-grade">{grade.grade}</dd>}
