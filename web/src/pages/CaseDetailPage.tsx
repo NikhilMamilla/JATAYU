@@ -158,7 +158,11 @@ export function CaseDetailPage() {
   }, [client, caseId, finished, reloads]);
 
   const onPacket = useCallback(
-    (packet: ReviewPacket) => setState((prev) => withFreshPacket(prev, packet)),
+    (packet: ReviewPacket) => {
+      // A colleague decided in the meantime: load the whole case, so the page shows that decision.
+      if (packet.status !== "AWAITING_APPROVAL") setReloads((n) => n + 1);
+      else setState((prev) => withFreshPacket(prev, packet));
+    },
     [],
   );
   const onDecided = useCallback((decision: DecisionView) => {

@@ -5,10 +5,11 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { ApiError } from "../../errors";
 import type { CaseDetail, ReviewPacket } from "../../api/types";
 import { CaseDetailPage } from "../CaseDetailPage";
 
-const api = vi.hoisted(() => ({ getCase: vi.fn(), getReview: vi.fn(), getEvidence: vi.fn(), startRun: vi.fn() }));
+const api = vi.hoisted(() => ({ getCase: vi.fn(), getReview: vi.fn(), getEvidence: vi.fn(), startRun: vi.fn(), submitDecision: vi.fn() }));
 const auth = vi.hoisted(() => ({ client: {} as unknown, session: { user: { username: "u1", role: "officer" } } }));
 auth.client = api;
 vi.mock("../../auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -122,6 +123,21 @@ describe("case tabs", () => {
 });
 
 describe("decision banner on the page", () => {
+  it("T-UI-185: shows a colleague's decision when they were faster", async () => {
+    await openCase();
+    const user = userEvent.setup();
+    const taken = { ...detail, status: "REJECTED", case_version: 5, last_decision: { kind: "REJECT", decided_by: "admin1", decided_by_role: "admin", decided_at: "2026-12-27T08:00:00Z", reason_text: "Papers do not fit.", run_no: 1 } };
+    api.getCase.mockResolvedValue(taken);
+    api.getReview.mockResolvedValue({ ...packet, status: "REJECTED", case_version: 5 });
+    api.submitDecision.mockRejectedValue(new ApiError("E-DEC-001", 409, false, null));
+    await user.type(screen.getByLabelText(/^Your reason/), "I send this back for a clear copy.");
+    await user.click(screen.getByRole("button", { name: "Send back" }));
+    await user.click(screen.getByRole("button", { name: "Yes, send it back" }));
+    expect(await screen.findByText(/The admin rejected this case/)).toBeTruthy();
+    expect(document.body.textContent).toContain("Rejected");
+    expect(document.body.textContent).not.toMatch(/do not agree|once the agents have finished/);
+  });
+
   it("follows an answer: Blocked becomes Can be approved once the only blocking objection is answered", async () => {
     const answered = { ...packet.objections[0], status: "CLEARED", answer_text: "Checked: not evidence at all." };
     (api as unknown as Record<string, unknown>).answerObjection = vi.fn(async () => answered);
