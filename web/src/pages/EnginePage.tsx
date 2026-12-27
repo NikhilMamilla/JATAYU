@@ -1,6 +1,7 @@
 // How it works (/engine): the eight agents one by one, every way a case can end, and how far each document is from real
 // files. The 15 rules, the score and the rates are read from the server, which loads the files the worker decides with.
 import { type ReactNode, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 
 import type { EngineCard, EngineView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
@@ -285,6 +286,9 @@ export function EnginePage() {
       <div className="page-head fool-head">
         <h1 id="engine-title">How it works</h1>
         <p>Eight agents work in order, and each figure keeps its source. What cannot be checked is reported, never guessed.</p>
+        <p>
+          <Link to="/results">Test results: what our checks caught and what they missed</Link>
+        </p>
       </div>
       <Tabs tabs={TABS} active={tab} onChange={setTab} label="How it works" />
       {TABS.map((t) => (
