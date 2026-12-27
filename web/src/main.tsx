@@ -32,6 +32,7 @@ import "./styles/audit.css";
 import "./styles/compare.css";
 import "./styles/engine-page.css";
 import "./styles/settings.css";
+import "./styles/governance.css";
 import "./styles/integrity.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";

@@ -63,6 +63,7 @@ from saakshya.api.schemas import (
     AnswerRowView,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -109,7 +110,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import customer_messages, db, lifecycle
+from saakshya.store import audit_chain, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
@@ -117,6 +118,7 @@ from saakshya.store.repos import (
     audit_log,
     bank_statements,
     cam_versions,
+    cases,
     guide_switch,
     parsed_docs,
     proposals,
@@ -736,6 +738,12 @@ class LifecycleServices:
             return AuditVerifyResponse(ok=False, events_checked=broken, first_broken_seq=broken)
         return AuditVerifyResponse(ok=True, events_checked=len(audit_log.all_rows_in_order(conn)))
 
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        taken = audit_chain.checkpoint(self._conn(), self._clock.now())
+        return AuditCheckpointView(
+            seq=taken.seq, hash=taken.hash, count=taken.count, taken_at=taken.taken_at
+        )
+
     # ------------------------------------------------------------ view building
     @staticmethod
     def _all_cases(conn: sqlite3.Connection) -> Iterator[CaseRecord]:
@@ -769,10 +777,9 @@ class LifecycleServices:
         )
 
     def _detail(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseDetail:
-        """`created_by` comes from the case's CASE_CREATED audit event. The store keeps no status history
+        """`created_by` is the value the approval rule reads (E-DEC-008). The store keeps no status history
         (request #5): the history shows creation (always DRAFT) and the current status only."""
-        events = lifecycle.list_audit(conn, record.case_id, limit=_AUDIT_SCAN_MAX)
-        created = next((e for e in events if e.action == AuditAction.CASE_CREATED), None)
+        created_by = cases.created_by(conn, record.case_id)
         history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
         if record.status != CaseStatus.DRAFT:
             history.append(StatusChange(status=record.status, at=record.updated_at))
@@ -780,7 +787,8 @@ class LifecycleServices:
         return CaseDetail(
             **self._summary(conn, record).model_dump(),
             created_at=record.created_at,
-            created_by=None if created is None else created.actor_user_id,
+            created_by=created_by,
+            created_by_name=self._name_of(conn, created_by),
             status_history=history,
             last_decision=None
             if decision is None
@@ -967,7 +975,7 @@ def _decision_view(d: Decision) -> DecisionView:
 
 
 def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
-    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
+    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create the `DEV_USERS` that do
     not exist yet, each with a random password. Returns {username: password} for the users created now; users
     that already exist keep the password shown when they were created (delete the dev database to reset).
 

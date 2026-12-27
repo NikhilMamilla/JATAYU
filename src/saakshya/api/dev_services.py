@@ -40,6 +40,7 @@ from saakshya.api.schemas import (
     DECISION_ACTIONS,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -78,6 +79,7 @@ from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
+    ("officer2", Role.OFFICER),  # a case that officer1 opened needs a second officer (CCR-012)
     ("analyst1", Role.ANALYST),
     ("admin1", Role.ADMIN),
 )
@@ -265,6 +267,16 @@ class DevServices:
                 )
             prev = record.view.event_hash
         return AuditVerifyResponse(ok=True, events_checked=len(records))
+
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        with self._lock:
+            last = self.audit[-1].view if self.audit else None
+            return AuditCheckpointView(
+                seq=last.seq if last else 0,
+                hash=last.event_hash if last else "",
+                count=len(self.audit),
+                taken_at=self.clock.now(),
+            )
 
     # ------------------------------------------------------------ Services protocol: cases
     def list_cases(
@@ -646,6 +658,8 @@ class DevServices:
         ):
             raise ApiError("E-API-002", {"fields": "body.reason_text"})
         if body.kind == DecisionKind.APPROVE:
+            if case.created_by == actor.user_id:
+                raise ApiError("E-DEC-008")
             self._approve_blockers(case.packet, body)
         now = self.clock.now()
         decision = DecisionView(
@@ -726,6 +740,9 @@ class DevServices:
             **self._summary(case).model_dump(),
             created_at=case.created_at,
             created_by=case.created_by,
+            created_by_name=next(
+                (u.username for u in self.users.values() if u.user_id == case.created_by), None
+            ),
             status_history=list(case.history),
         )
 
