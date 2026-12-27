@@ -4,6 +4,9 @@ assertion. Where the repo does not show enough to judge a row, that row says so.
 
 # STATUS.md — Week 1
 
+**This is a record of Week 1 and is not updated any more.** What is built today, and what is not, stands in
+`saakshya_architecture.md`, section 2.
+
 Snapshot as of `integration` at `b2172df` (after PR #73), Fri 4 Dec 2026. Contracts 1.0.0 is frozen
 (tag `contracts-v1.0`). On 4 Dec the W1-02, W1-06, W1-10 and W1-11 rows and "Not in the files" were
 brought up to date; the other rows still describe the Thu 3 Dec state and were not re-checked.

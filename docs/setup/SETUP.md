@@ -96,10 +96,10 @@ docker compose -f docker/docker-compose.yml --profile app up --no-deps web
 | http://127.0.0.1:8000/docs | the API documentation (dev only) |
 | http://127.0.0.1:8000/api/v1/health | `{"status":"ok"}` |
 **Wait until terminal 1 prints `Application startup complete`** (about 10 seconds: the API hashes the dev passwords with
-bcrypt cost 13 at start) before signing in; earlier, the UI shows "API: unreachable".
+bcrypt cost 13 at start) before signing in; earlier, the UI says "The server cannot be reached".
 Passwords change at every API start; nothing is stored.
 **Do not mistype a password 5 times**: 5 failures lock that username from your machine for 15 minutes (`E-AUTH-005`).
-Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. The footer of the UI says "API: reachable" when the proxy works.
+Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. When you can sign in, the proxy works.
 Stop with Ctrl+C in both terminals, then `docker compose -f docker/docker-compose.yml --profile app down`.
 If you closed terminal 1 without Ctrl+C, the API container is still running and `down` does not stop it: run `docker ps`, `docker stop <the name containing api-run>`, then `down` again.
 Optional: `cp .env.example .env` sets the same variables without `-e` (the `api` service reads `../.env` if it exists; `.env` is git-ignored).
@@ -113,10 +113,10 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
   -e SAAKSHYA_ORIGINALS_DIR=/workspace/data/dev-originals api
 ```
 - `SAAKSHYA_ORIGINALS_DIR` (an absolute path in the container) switches uploads on. Without it, or in section 7, the upload
-  screen shows "Code E-SYS-002". Uploaded files are stored, but the worker cannot read them yet. Use synthetic files only.
+  screen shows "Code E-SYS-002". Uploaded files are stored; the worker reads them when an analysis starts. Use synthetic files only.
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
-  are no demo cases; a run stays `QUEUED` because nothing starts the worker (`src/saakshya/orchestrator/worker.py` exists, but `docker/docker-compose.yml` has no worker service yet).
-- The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—", because it comes from a parsed loan application and nothing parses documents yet (checked Fri 4 Dec 2026).
+  are no demo cases; a run stays `QUEUED` because nothing here starts the worker (`docker/docker-compose.yml` has no worker service). To analyse cases, use `bash spikes/rishith/demo_live.sh start`, which starts the worker too.
+- The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—" until the worker has read the loan application.
 - In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
   They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
@@ -195,12 +195,12 @@ docker compose -f docker/docker-compose.yml run --rm web bash             # make
 | `make web-check` or the page tests end with `Test timed out in 5000ms` | the computer is slow or busy | close other programs and run it again; the packages are installed, so the app starts all the same |
 | Files created in the container belong to root | `DEV_UID`/`DEV_GID` not set | always use `make` (it sets them) or export `DEV_UID=$(id -u) DEV_GID=$(id -g)` |
 | UI does not reload after edits / everything is slow | repo under `/mnt/c` | clone into `~`; or add `-e VITE_USE_POLLING=1` to the web command |
-| UI footer "API: unreachable (E-NET-002)" | the web container cannot resolve `api` | start the API with `--use-aliases` (section 7) |
+| The UI says "The server cannot be reached" or "The server sent an unexpected answer" | the web container cannot resolve `api` | start the API with `--use-aliases` (section 7) |
 | Sign-in says "Too many failed sign-in attempts" (`E-AUTH-005`) | 5 wrong passwords lock that username from that machine for 15 minutes | wait 15 minutes, or (dev) stop and restart the API: lockouts reset and **new** passwords are printed |
 | A script stops after the first `docker compose run` | `compose run` reads the rest of the script from stdin | add `-T` and `< /dev/null` to `compose run` in scripts |
 | `make check` fails on a Markdown file you edited | ruff also formats ```python blocks inside `.md` | `docker compose -f docker/docker-compose.yml run --rm dev ruff format <file>` |
 | Two clones of the repo interfere (shared `node_modules`, stopping each other's containers) | both use the compose project name `docker` (the compose file's folder) | run one clone's stack at a time, or add `-p <name>` to every compose command in the second clone |
-| UI shows "API: unreachable" right after starting | the API is still starting | wait for `Application startup complete` in terminal 1, reload the page |
+| The UI says "The server cannot be reached" right after starting | the API is still starting | wait for `Application startup complete` in terminal 1, reload the page |
 | The OpenAPI snapshot test fails with "Unprocessable Content" where the snapshot says "Unprocessable Entity" | tests were run with a host Python 3.13, which renamed the 422 reason phrase | run tests only in the dev container (Python 3.12, section 10): `make check` or `docker compose -f docker/docker-compose.yml run --rm dev pytest ...`; never update the snapshot for this |
 | `ModuleNotFoundError` or a different result when running `pytest` on the host | the host has none of the pinned packages, or other versions | same: tests run only in the dev container; never `pip install` on the host to make them pass |
 | GPU not visible to Ollama (Saket, Sathwik) | NVIDIA container toolkit missing | use `docker-compose.gpu.yml` (Nikhil's); fallback: run Ollama natively and set `OLLAMA_BASE_URL=http://host.docker.internal:11434` (architecture 15.6) |

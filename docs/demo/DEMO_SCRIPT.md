@@ -49,7 +49,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 
 **Click** the step **Fraud**. **Say:** "Here it is. The money leaves Talari, goes to a second company, then to a third, and comes back. It looks like sales, but it's the same money going round. These are the real rows of the bank statements."
 
-**Click** **6 transactions**, then **View the page**, to open the page of the statement. Close it again.
+**Click** **6 transactions**. The circle opens step by step, with the marked row of each bank statement. **Click** **Step 3** to show how the money comes back. Go back with the button **Talari Traders** at the top left.
 
 **Click** the step **Policy**. **Say:** "The bank's rules are fixed code. A critical fraud flag breaks a hard rule. So nobody can approve this loan."
 
@@ -95,7 +95,7 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 
 ### 6:45 Nobody can change the past (30 seconds)
 
-**Close** the chat with the **×**; it covers the page. **Click** Audit trail, then **Change it in a copy**.
+**Close** the chat with the **×**; it covers the page. **Click** Audit trail. Under **What if someone tried to cheat?** click **Show me**.
 
 **Say:** "Every decision is written to the audit trail, also the approval I just made. Each line is tied to the one before. If somebody changes an old line, the check finds it."
 
@@ -107,7 +107,7 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 
 | What you see | What to do | What to say |
 |---|---|---|
-| The page doesn't open, or the bottom of the page says "The server does not answer" | In the terminal: `stop`, then `start` again. It makes three new cases and new passwords | "I'll restart it. In the meantime, let me tell you how the agents work." |
+| The page doesn't open, or it says "The server cannot be reached" | In the terminal: `stop`, then `start` again. It makes three new cases and new passwords | "I'll restart it. In the meantime, let me tell you how the agents work." |
 | Too many failed sign-in attempts | Wait 15 minutes, or `stop` and `start` for new passwords | |
 | The trick takes too long | Go on with Meruva Textiles and come back. The case is also in the list under **Cases** | "It's reading real PDF files on this laptop. Let's look at another case." |
 | The trick isn't caught | Open the case and show what the agents did find | "Good, that's one it misses. We write those down." Don't explain it away |
@@ -123,14 +123,14 @@ These steps are extra. They are not in the 8 minutes; take one only if somebody 
 - **What would make this a yes?** Open Talari Traders, tab **Tools**. The first box says what stands in the way and what moved the grade. Say: "Only the person who decides sees this. We never send it to the customer, because it would teach a cheat what to change."
 - **How much may sales fall?** Open Meruva Textiles, tab **Tools**, under **What if sales fall?** Say: "If the costs fall with the sales, this loan holds until sales fall by about 13%. If no cost falls at all, only until about 4%. The truth lies between the two. It's a calculation, not a forecast."
 - **What changed since run 1.** After the trick: open that case, write a reason, click **Send back**, then **Upload documents**, and **Start analysis** without a new file. The case runs again and you watch the agents work. Then click **Open the case** or **Review and decide**: the Summary says "Still the same problem." Say: "With a fresh statement from the bank, this says that the problem is gone. And if a check could not be made again, it says so. That isn't an improvement."
-- **Tell the customer.** After a decision, the box "Tell the customer" on the case page shows a draft. Switch between English, Telugu and Hindi. Say: "It never says why we suspect something, and nothing goes out by itself." Without a mail account the box says that mail is not set up; that is fine for the demo.
+- **Tell the customer.** After a decision, the tab **Tell customer** on the case page shows a draft. Switch between English, Telugu and Hindi. Say: "It never says why we suspect something, and nothing goes out by itself." Without a mail account the box says that mail is not set up; that is fine for the demo.
 - **Sanctions.** After you approved Meruva Textiles, open **Sanctions** and click the name. It says "Checked just now: both still fit." Say: "Each time we open this page, the signed memo is checked again. If somebody changed it, we see it here."
 - **Print the memo.** Open Meruva Textiles, tab **Memo**, and print. After you approved it, the paper carries the name you signed in with, the role and the time. Every figure has a numbered source.
 - **Ask Hetu.** Open Talari Traders, click **Ask about this case**, ask `Why is it blocked?` Then click one of the next questions.
 - **Palmora Agro**: open the case, click **Add the missing document** and add `8-palmora-bank-statement.pdf` from the `FILES=` folder. Account details: Applicant, Current, Palmora Agro, SYNT0000001. Click **Upload** and wait until the bank statement says "Uploaded". Then click **Start analysis**; you see the agents work, and then a replay of the run.
-- **Audit trail as `admin1`**: only an admin has the button **Verify the hash chain**, which checks the real trail. Use a private (incognito) window for this.
+- **Audit trail as `admin1`**: only an admin has the box **Has anyone changed the diary?** Its button **Check now** checks the real trail. Use a private (incognito) window for this.
 - **How it works**: each agent, what it checks and what it does when something is missing.
-- **For technical questions, as `admin1`**: the officer's screens show no code. Open a private (incognito) window, sign in as `admin1`, open a case and click **See it step by step**. The button **Idea and code** shows the code that runs, and **Behind the screen** shows every message and check in order.
+- **For technical questions, as `admin1`**: the officer's screens show no code. Open a private (incognito) window, sign in as `admin1`, open a case and click **See what each agent did, step by step**. The button **Idea and code** shows the code that runs, and **Behind the screen** shows every message and check in order.
 
 ## Questions they may ask
 
