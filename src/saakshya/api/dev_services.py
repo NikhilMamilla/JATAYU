@@ -35,6 +35,7 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError
 from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
+from saakshya.api.report_view import NOT_PROVED, CaseReportView
 from saakshya.api.sanctions_view import SanctionsView, SanctionView
 from saakshya.api.schemas import (
     DECISION_ACTIONS,
@@ -366,6 +367,21 @@ class DevServices:
         if case is None:
             return None
         return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        """The stand-in keeps no run, no file and no fingerprint, so the report has only the case and the trail."""
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return CaseReportView(
+            made_at=self.clock.now(),
+            case=case,
+            papers=[],
+            objections=[],
+            audit=self.verify_audit_chain(),
+            checkpoint=self.audit_checkpoint(),
+            not_proved=list(NOT_PROVED),
+        )
 
     def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         """The stand-in has no stored results to search."""

@@ -5,3 +5,7 @@
 .gov-checkpoint p:empty { display: none; }
 .gov-checkpoint button { min-height: 48px; margin: 0; padding: 0 20px; border: 1.5px solid var(--text); font: 600 15px/22px var(--font-sans); }
 .gov-own { margin: 0 0 10px; padding: 10px 14px; border: 1px solid var(--warn); font-weight: 600; }
+/* The case report (pages/memo/CaseReport.tsx) is a paper: the look of a paper is in print.css. */
+.gov-code { font-family: ui-monospace, monospace; font-size: 0.86em; line-height: 1.2; overflow-wrap: anywhere; }
+.main .gov-report th[scope="row"] { width: 30%; }
+.gov-report-link { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 20px 0 0; }

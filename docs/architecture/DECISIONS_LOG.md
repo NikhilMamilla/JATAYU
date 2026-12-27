@@ -891,3 +891,9 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - An objection is answered once. Of two answers at the same moment the first one stays, and a decided case takes no answer.
     - Before an approval the server compares every uploaded file with its fingerprint. A changed or missing file stops the approval (`E-UPL-006`), and the refusal is in the audit trail. Reject and Send back stay possible. Demo cases that were loaded without files are not affected.
     - A crash writes only the type of the error and the place in the code to the log. Before, it could also write names, amounts and passwords that were in use at that moment.
+
+120. **28 December 2026: a case report that can be printed and kept.** Owner: Nikhil.
+    - One paper with the papers and their fingerprints, the policy, the proposal and memo codes, the objections with their answers, who opened and who decided, and the state of the audit trail. It is made from what is stored and changes nothing.
+    - Only an officer or an admin can open it, because it shows the state of the whole audit trail.
+    - Every report also says what it does not prove.
+    - PLANNED: the report itself is not signed. Somebody can change a printed or saved copy; the codes on it have to be compared with the system.
