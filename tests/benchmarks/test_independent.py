@@ -136,3 +136,12 @@ def test_t_ind_07_indian_grouping() -> None:
     assert documents.inr(99_999_99) == "99,999.99"
     with pytest.raises(ValueError):
         documents.inr(-1)
+
+
+def test_t_ind_08_notes_are_added_after_the_table_and_change_no_count() -> None:
+    plain = run.render({}, "abc1234")
+    noted = run.render({}, "abc1234", "- C2: refused, not flagged.")
+    assert "## Notes written after the run" not in plain
+    assert noted.startswith(plain.rstrip("\n"))
+    assert noted.rstrip("\n").endswith("- C2: refused, not flagged.")
+    assert run.render({}, "abc1234", "  \n") == plain

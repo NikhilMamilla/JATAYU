@@ -38,6 +38,7 @@ HERE: Final = Path(__file__).resolve().parent
 EXPECTED: Final = HERE / "expected.json"
 RESULTS: Final = "results.jsonl"
 REPORT: Final = HERE.parents[1] / "docs" / "results" / "independent_benchmark.md"
+NOTES: Final = HERE / "notes.md"
 ACTOR: Final = "independent-benchmark"
 READ: Final = frozenset({"PARSED", "PARTIAL"})
 REFUSED: Final = frozenset({"FAILED", "REJECTED"})
@@ -185,7 +186,7 @@ def saved(out: Path) -> dict[str, dict[str, Any]]:
 GOT_WORDS: Final = {"right": "Right", "wrong": "Wrong", "pending": "Pending (not scored)"}
 
 
-def render(results: dict[str, dict[str, Any]], commit: str) -> str:
+def render(results: dict[str, dict[str, Any]], commit: str, notes: str = "") -> str:
     cases = expected()
     lines = [
         "# Independent document benchmark (14 cases)",
@@ -243,6 +244,9 @@ def render(results: dict[str, dict[str, Any]], commit: str) -> str:
             f"  - Objections: {', '.join(got['objections']) or 'none'}.",
             f"  - Documents: {docs}.",
         ]
+    if notes.strip():
+        # Written by hand after the run; they explain results and never change a verdict.
+        lines += ["", "## Notes written after the run", "", notes.strip()]
     return "\n".join(lines) + "\n"
 
 
@@ -252,7 +256,8 @@ def main_cli(argv: list[str]) -> int:
         return 0
     if len(argv) >= 2 and argv[0] == "report":
         commit = argv[2] if len(argv) > 2 else "(not given)"
-        REPORT.write_text(render(saved(Path(argv[1])), commit), encoding="utf-8")
+        notes = NOTES.read_text(encoding="utf-8") if NOTES.exists() else ""
+        REPORT.write_text(render(saved(Path(argv[1])), commit, notes), encoding="utf-8")
         return 0
     sys.stderr.write(__doc__ or "")
     return 2
