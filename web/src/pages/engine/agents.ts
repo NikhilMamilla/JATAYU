@@ -198,7 +198,7 @@ export interface Outcome {
 /** Every way a case can go, and what the system does. Examples are the prepared demo cases. */
 export const OUTCOMES: Outcome[] = [
   { when: "Everything adds up", then: "The officer may approve. The system never approves by itself.", tone: "good", example: "Meruva Textiles" },
-  { when: "Critical fraud is found", then: "Grade E and a failed hard rule. There is no Approve button.", tone: "bad", example: "Talari Traders" },
+  { when: "Critical fraud is found", then: "Grade E and a failed hard rule. There is no Sign and approve button.", tone: "bad", example: "Talari Traders" },
   { when: "The bank statement is missing", then: "Intake stops the case and says what is missing.", tone: "warn", example: "Palmora Agro" },
   { when: "A fact for a hard rule is missing", then: "The rule counts as failed, so the case is blocked.", tone: "bad", example: "A case without a GST return" },
   { when: "A file cannot be read", then: "It is named, and nothing is guessed from it.", tone: "warn" },

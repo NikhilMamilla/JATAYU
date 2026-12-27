@@ -10,6 +10,7 @@ import type { ApiClient } from "../api/client";
 import type { DecisionRequestBody, PolicyResultView, ReviewPacket } from "../api/types";
 import { ErrorNotice, shortHash } from "../components/common";
 import { ConfirmBox } from "../components/ConfirmBox";
+import { readyReasons } from "../lib/readyReasons";
 import { ruleWords } from "../lib/words";
 import { Icon } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
@@ -23,7 +24,7 @@ export type DecisionKind = DecisionRequestBody["kind"];
 export const MIN_TEXT = 10;
 
 export const KIND_LABELS: Record<DecisionKind, string> = {
-  APPROVE: "Approve for sanction",
+  APPROVE: "Sign and approve",
   REJECT: "Reject",
   SEND_BACK: "Send back",
 };
@@ -112,9 +113,9 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
   const of = name ? ` for ${name}` : "";
   const ask: Record<DecisionKind, { title: string; yes: string; danger?: boolean; text: string }> = {
     APPROVE: {
-      title: `Approve this loan${of}?`,
-      yes: "Yes, approve it",
-      text: `${rupeesText(packet.proposal.amount_paise)} over ${packet.proposal.tenure_months} months. This cannot be changed afterwards. It saves a draft sanction record, and no money moves.`,
+      title: `Sign and approve this loan${of}?`,
+      yes: "Yes, sign and approve",
+      text: `${rupeesText(packet.proposal.amount_paise)} over ${packet.proposal.tenure_months} months. This cannot be changed afterwards. It puts your name on the memo and saves a draft sanction record. No money moves.`,
     },
     REJECT: {
       title: `Reject this loan${of}?`,
@@ -194,19 +195,19 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
 
           {hardBlocks.length > 0 ? (
             <p role="status">
-              There is no Approve button, because {hardBlocks.length === 1 ? "a hard rule" : `${hardBlocks.length} hard rules`} did not
+              There is no Sign and approve button, because {hardBlocks.length === 1 ? "a hard rule" : `${hardBlocks.length} hard rules`} did not
               pass: {hardNames}. No answer can change that. Reject the case or send it back.
             </p>
           ) : blocked ? (
             <p role="status">
               {openHard > 0
-                ? "Approve is off: an objection that nobody can answer away is open. Reject the case or send it back."
+                ? "Sign and approve is off: an objection that nobody can answer away is open. Reject the case or send it back."
                 : openOverridable === 0
-                  ? `Approve is off: the server counts ${packet.blocking.open_objections} open objections. Reload the page to see them.`
-                  : `Approve is off until ${openOverridable === 1 ? "the open objection has" : `all ${openOverridable} open objections have`} an answer. Answer in the Objections tab.`}
+                  ? `Sign and approve is off: the server counts ${packet.blocking.open_objections} open objections. Reload the page to see them.`
+                  : `Sign and approve is off until ${openOverridable === 1 ? "the open objection has" : `all ${openOverridable} open objections have`} an answer. Answer in the Objections tab.`}
             </p>
           ) : (
-            <p className="muted">Approving creates a draft sanction record. No money moves.</p>
+            <p className="muted">Signing puts your name on the memo and creates a draft sanction record. No money moves.</p>
           )}
 
           {error && (
@@ -231,6 +232,16 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
             </div>
           )}
 
+          <div className="ready">
+            {readyReasons(packet, objections, !blocked && hardBlocks.length === 0).map(({ label, reasons }) => (
+              <div key={label} role="group" aria-label={`Ready reasons: ${label}`}>
+                <span aria-hidden="true">{label}</span>
+                {reasons.map(([short, sentence]) => (
+                  <button key={short} type="button" title={sentence} disabled={locked} onClick={() => setReason(sentence)}>{short}</button>
+                ))}
+              </div>
+            ))}
+          </div>
           <label htmlFor="decision-reason">
             Your reason (needed for Reject and Send back
             {answeredOverridable ? ", and for Approve because an objection on this case was answered" : ""}; at least {MIN_TEXT}{" "}

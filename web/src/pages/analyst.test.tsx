@@ -26,7 +26,7 @@ async function openCase(role: string, blocked: boolean, extra: object = {}) {
   await screen.findByRole("tab", { name: /Objections/ });
 }
 
-const DECIDES = /^(Approve for sanction|Reject|Send back|Answer objection|Delete case)$/;
+const DECIDES = /^(Sign and approve|Reject|Send back|Answer objection|Delete case)$/;
 
 it.each([true, false])("the analyst reads who decides, and has no button for it (open objection: %s)", async (blocked) => {
   await openCase("analyst", blocked);

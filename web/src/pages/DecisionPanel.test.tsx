@@ -137,8 +137,8 @@ function renderPanel(p: ReviewPacket, client = fakeClient()) {
 const button = (name: string) => screen.getByRole("button", { name }) as HTMLButtonElement;
 /** Approve asks first; the request goes out only after the second click. */
 async function approve(user = userEvent.setup()) {
-  await user.click(button("Approve for sanction"));
-  await user.click(button("Yes, approve it"));
+  await user.click(button("Sign and approve"));
+  await user.click(button("Yes, sign and approve"));
 }
 const refusal = (code: string, details: Record<string, string> = {}) => new ApiError(code, 409, false, "req-9", details);
 
@@ -195,8 +195,8 @@ describe("decision screen", () => {
     renderPanel(
       packet({ blocking: { blocked: true, open_objections: 2, open_hard: 1, open_critical: 1, reasons: ["HARD"] } }),
     );
-    expect(button("Approve for sanction").disabled).toBe(true);
-    expect(screen.getByText(/Approve is off: the server counts 2 open objections/)).toBeTruthy();
+    expect(button("Sign and approve").disabled).toBe(true);
+    expect(screen.getByText(/Sign and approve is off: the server counts 2 open objections/)).toBeTruthy();
 
     // the packet can be out of date: the server decides and its E-DEC-002 is shown with the counts
     const client = fakeClient({ submitDecision: vi.fn(async () => Promise.reject(refusal("E-DEC-002"))) });
@@ -204,8 +204,8 @@ describe("decision screen", () => {
       packet({ blocking: { blocked: false, open_objections: 1, open_hard: 0, open_critical: 1, reasons: [] } }),
       client,
     );
-    await userEvent.setup().click(within(second.container).getByRole("button", { name: "Approve for sanction" }));
-    await userEvent.setup().click(within(second.container).getByRole("button", { name: "Yes, approve it" }));
+    await userEvent.setup().click(within(second.container).getByRole("button", { name: "Sign and approve" }));
+    await userEvent.setup().click(within(second.container).getByRole("button", { name: "Yes, sign and approve" }));
     expect(within(second.container).getByRole("alert").textContent).toContain("There is an open objection");
     expect(within(second.container).getByText(/Open objections: 1/)).toBeTruthy();
   });
@@ -217,13 +217,13 @@ describe("decision screen", () => {
     const submitDecision = vi.fn(async () => Promise.reject(refusal("E-DEC-001")));
     const client = fakeClient({ submitDecision, getReview: vi.fn(async () => packet({ case_version: 4 })) });
     renderPanel(packet({ blocking, objections: [objection()] }), client);
-    expect(button("Approve for sanction").disabled).toBe(true);
+    expect(button("Sign and approve").disabled).toBe(true);
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: the hidden text is not evidence.");
     await user.click(button("Answer objection"));
     expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
-    expect(screen.queryByText(/Approve is off/)).toBeNull();
-    expect(button("Approve for sanction").disabled).toBe(false);
+    expect(screen.queryByText(/Sign and approve is off/)).toBeNull();
+    expect(button("Sign and approve").disabled).toBe(false);
     await approve(user);
     // the screen still carries version 3, so the server refuses the stale values and the packet is reloaded
     expect((submitDecision.mock.calls[0] as unknown as unknown[])[1]).toMatchObject({ case_version: 3 });
@@ -238,7 +238,7 @@ describe("decision screen", () => {
     await user.type(screen.getByLabelText(/Answer \(at least 10/), "Checked: the hidden text is not evidence.");
     await user.click(button("Answer objection"));
     expect(await screen.findByText("Answer: Checked: the hidden text is not evidence.")).toBeTruthy();
-    expect(button("Approve for sanction").disabled).toBe(true);
+    expect(button("Sign and approve").disabled).toBe(true);
     expect(screen.getByText(/an objection that nobody can answer away is open/)).toBeTruthy();
   });
 
@@ -265,13 +265,13 @@ describe("decision screen", () => {
   it("Approve asks first: the amount is named, nothing is sent, and Not yet or Escape goes back", async () => {
     const { client } = renderPanel(packet());
     const user = userEvent.setup();
-    await user.click(button("Approve for sanction"));
+    await user.click(button("Sign and approve"));
     const question = screen.getByRole("alertdialog");
     expect(question.textContent).toMatch(/₹[\d,]+ over \d+ months\. This cannot be changed afterwards\./);
     expect(document.activeElement).toBe(button("Not yet"));
     await user.click(button("Not yet"));
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    await user.click(button("Approve for sanction"));
+    await user.click(button("Sign and approve"));
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(client.submitDecision).not.toHaveBeenCalled();
@@ -282,8 +282,8 @@ describe("decision screen", () => {
     const submitDecision = vi.fn(() => new Promise<DecisionView>((resolve) => (finish = resolve)));
     renderPanel(packet(), fakeClient({ submitDecision }));
     const user = userEvent.setup();
-    await user.click(button("Approve for sanction"));
-    await user.dblClick(button("Yes, approve it"));
+    await user.click(button("Sign and approve"));
+    await user.dblClick(button("Yes, sign and approve"));
     expect(submitDecision).toHaveBeenCalledTimes(1);
     await act(async () => finish(decision("APPROVE")));
   });
@@ -302,7 +302,7 @@ describe("decision screen", () => {
     expect(submitDecision).toHaveBeenCalledTimes(1); // never resubmitted automatically
     rerender(<DecisionScreen packet={fresh} client={client} onPacket={onPacket} onDecided={() => undefined} />);
     expect(screen.getByText(/Changed: case version 3 to 4/)).toBeTruthy();
-    expect(button("Approve for sanction").disabled).toBe(true);
+    expect(button("Sign and approve").disabled).toBe(true);
     await user.click(button("I have reviewed version 4"));
     await approve(user);
     const [first, second] = submitDecision.mock.calls as unknown as [unknown[], unknown[]];
@@ -332,8 +332,8 @@ describe("decision screen", () => {
     });
     expect(hardPolicyBlocks(failing)).toHaveLength(1);
     const second = renderPanel(failing);
-    expect(within(second.container).queryByRole("button", { name: "Approve for sanction" })).toBeNull();
-    expect(within(second.container).getByText(/There is no Approve button, because a hard rule did not pass: Cover after the loan/)).toBeTruthy();
+    expect(within(second.container).queryByRole("button", { name: "Sign and approve" })).toBeNull();
+    expect(within(second.container).getByText(/There is no Sign and approve button, because a hard rule did not pass: Cover after the loan/)).toBeTruthy();
   });
 
   it("R8 (T-UI-28): an answered overridable objection makes the reason required for Approve too", () => {
@@ -342,7 +342,7 @@ describe("decision screen", () => {
   });
 
   it.each([
-    ["APPROVE", "Approve for sanction", "Yes, approve it"],
+    ["APPROVE", "Sign and approve", "Yes, sign and approve"],
     ["REJECT", "Reject", "Yes, reject it"],
     ["SEND_BACK", "Send back", "Yes, send it back"],
   ] as const)("%s asks first: No and Escape send nothing and keep the reason, Yes sends it once", async (kind, name, yes) => {
@@ -366,11 +366,26 @@ describe("decision screen", () => {
     expect(client.submitDecision.mock.calls[0]?.[1]).toMatchObject({ kind, reason_text: reason });
   });
 
-  it("R9 (T-UI-29): the wording is Approve for sanction / Reject / Send back and the result says Sanction (draft)", async () => {
+  it("T-UI-182: a ready reason fills the box on a click, replaces what is there, and can be changed", async () => {
+    const { client } = renderPanel(packet());
+    const user = userEvent.setup();
+    const box = () => screen.getByLabelText(/Your reason/) as HTMLTextAreaElement;
+    expect(box().value).toBe(""); // nothing is filled by itself
+    await user.click(button("Paper missing"));
+    expect(box().value).toBe("A required document is missing.");
+    await user.click(button("Income too low"));
+    expect(box().value).toBe("Income does not cover the monthly payment.");
+    await user.type(box(), " Checked twice.");
+    await user.click(button("Reject"));
+    await user.click(button("Yes, reject it"));
+    expect(client.submitDecision.mock.calls[0]?.[1]).toMatchObject({ reason_text: "Income does not cover the monthly payment. Checked twice." });
+  });
+
+  it("R9 (T-UI-29): the wording is Sign and approve / Reject / Send back and the result says Sanction (draft)", async () => {
     const { onDecided } = renderPanel(packet());
     const actions = document.querySelector<HTMLElement>(".decision-panel .actions")!;
     expect(within(actions).getAllByRole("button").map((b) => b.textContent)).toEqual([
-      "Approve for sanction",
+      "Sign and approve",
       "Reject",
       "Send back",
     ]);

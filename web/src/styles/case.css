@@ -64,6 +64,11 @@
 .decision-panel .error, .decision-panel .ok { margin: 8px 0; padding: 8px 12px; }
 .decision-panel label { margin: 8px 0 4px; font-size: 13px; line-height: 18px; }
 .decision-panel textarea { flex: 1 1 56px; min-height: 56px; max-width: none; margin: 0; resize: none; }
+.ready > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 5px; }
+.ready span { margin-right: 4px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.decision-panel .ready button { min-height: 26px; margin: 0; padding: 2px 8px; font-size: 12px; font-weight: 500; line-height: 16px; }
+/* The card may scroll on a low screen; its decision buttons do not. */
+.decision-panel > .actions { position: sticky; bottom: -14px; z-index: 1; padding: 4px 0; background: var(--card); }
 .decision-panel .actions { gap: 8px; margin: 10px 0; }
 .decision-panel .actions button { flex: 1; }
 .decision-panel > .actions .btn-main { flex: 1 0 100%; }
@@ -169,6 +174,7 @@
 @container page (max-width: 899px) {
   .case-layout { grid-template-columns: minmax(0, 1fr); }
   .decision-panel { position: static; order: -1; height: auto; max-height: none; }
+  .decision-panel > .actions { position: static; }
   .decision-banner { grid-template-columns: minmax(0, 1fr); }
   .banner-facts { flex-wrap: wrap; border-top: 1px solid var(--rule); }
   .banner-facts > div:first-child { border-left: 0; }

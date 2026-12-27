@@ -138,7 +138,7 @@ describe("StepsView", () => {
     show(workflow(), { ...packet, policy_results: passed, blocking: { blocked: true, open_hard: 1 } } as unknown as ReviewPacket);
     await userEvent.click(screen.getByRole("button", { name: /^The officer/ }));
     expect(screen.getByText("A hard rule or a hard objection blocks this case, so nobody can approve it.")).toBeTruthy();
-    expect(screen.queryByText(/no Approve button/)).toBeNull();
+    expect(screen.queryByText(/no (Sign and )?approve button/i)).toBeNull();
   });
 
   it("asks for answers when only objections that the officer can answer are open", async () => {

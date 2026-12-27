@@ -70,7 +70,7 @@ function hasBank(workflow: WorkflowView | null): boolean {
   return (workflow?.documents ?? []).some((d) => d.doc_type === "BANK_STATEMENT");
 }
 
-/** The line shown instead of the packet. There is nothing to approve, so no Approve button is ever shown with it. */
+/** The line shown instead of the packet. There is nothing to approve, so no Sign and approve button is ever shown with it. */
 export function noPacketMessage(missing: readonly string[], status?: CaseStatus, bankIsHere = false): string {
   if (status === "NEEDS_DOCS") return bankIsHere ? BANK_ADDED_MESSAGE : NEEDS_DOCS_MESSAGE;
   if (status !== undefined && LIVE_STATUSES.has(status)) return "The agents are working on this case. The result comes by itself.";

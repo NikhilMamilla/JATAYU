@@ -121,7 +121,7 @@ PAGES: Final[Mapping[str, Page]] = {
 BUTTONS: Final[tuple[Button, ...]] = (
     Button("Start analysis", "Start analysis lets the eight agents read the papers of the case. It works when the six needed papers are in, and usually takes about a minute.", "/cases", r"run analysis|start the analysis"),
     Button("Upload documents", "Upload documents opens the page where you add the papers of a case as PDF files.", "/cases", r"upload"),
-    Button("Approve", "Approve stores your yes with your name, the time and your reason, and writes a draft sanction record. It is off while a hard rule fails or an objection is open. It can't be undone.", "/desk", r"approve loan"),
+    Button("Sign and approve", "Sign and approve stores your yes with your name, the time and your reason, puts your name on the memo, and writes a draft sanction record. It is off while a hard rule fails or an objection is open. It can't be undone.", "/desk", r"approve|approve loan"),
     Button("Reject", "Reject stores your no with your name, the time and your reason. It is final. After it you can tell the customer.", "/desk"),
     Button("Send back", "Send back returns the case, because a paper is missing or has to be replaced. After a new paper and a new analysis it comes back for a decision.", "/desk", r"sent back"),
     Button("Tell the customer", "The box Tell the customer holds a ready text in English, Telugu and Hindi. You can change every word. Nothing is sent before you say yes.", "/cases", r"send|send message"),
