@@ -8,7 +8,9 @@ Status: REAL (`IS_STUB = False`, Mon 7 Dec 2026). No LLM: `ctx.llm` is never rea
 
 What it does, in order:
 1. If `ctx.ingest` is wired, it runs `ingest_case(case_id, run_no)` and turns the report into findings:
-   - every `BALANCE_BREAK` issue: basis CONTRADICTION, severity HIGH, citing the row (kind T);
+   - every `BALANCE_BREAK` issue: basis CONTRADICTION, severity HIGH, citing the row (kind T). A `CARRY_FORWARD`
+     break (a statement that does not start where the one before it of the same account ended, H1) is one of them;
+   - every `PERIOD_GAP` issue (days missing between two statements of one account): basis MISSING, severity MEDIUM;
    - every `EXTRACTION_FAILED` issue: basis MISSING, severity HIGH, with `stage`, `error_code` (an
      `ERROR_CATALOGUE` key, never free text) and `no_txn_reason`;
    - scan signals, grouped per document and signal kind: `HIDDEN_TEXT`, `TAMPER_METADATA`,
@@ -31,8 +33,7 @@ Status: `inconclusive` if anything is missing, `failed` if ingestion or a write 
 never raises. Finding ids are deterministic (a replay writes the same ids, so the store makes it a no-op).
 Summaries are fixed sentences; no document text ever goes into a finding.
 
-Not built yet (PLANNED): `PERIOD_GAP` (needs statements over several periods; board 7.1 rule kept),
-`DOC_TYPE_UNCERTAIN` (needs the classifier, W3-HK-03), `DOC_DUPLICATE` (needs the upload service,
+Not built yet (PLANNED): `DOC_TYPE_UNCERTAIN` (needs the classifier, W3-HK-03), `DOC_DUPLICATE` (needs the upload service,
 W3-HK-02). The scanner that produces signals is W3-HK-01; until then `signals` is empty.
 STATUS: see docs/architecture/ingestion/STATUS.md.
 """
@@ -124,6 +125,20 @@ def _summary(code: str, params: dict[str, FindingParamValue]) -> str:
             f"At the marked row the statement prints a balance of {format_inr(stated)}, but its own "
             f"amounts give {format_inr(computed)}. A number was changed or misprinted."
         )
+    if (
+        params.get("break_kind") == "CARRY_FORWARD"
+        and isinstance(stated, int)
+        and isinstance(computed, int)
+    ):
+        return (
+            f"This statement opens with a balance of {format_inr(stated)}, but the statement before it of the same "
+            f"account closes at {format_inr(computed)}. The two do not follow each other."
+        )
+    if code == "PERIOD_GAP":
+        return (
+            f"No bank statement of this account covers {params.get('from_label')} to "
+            f"{params.get('to_label')}, between two statements that were sent."
+        )
     return SUMMARY[code]
 
 
@@ -166,6 +181,18 @@ def _issue_findings(
                     key,
                     Severity.HIGH,
                     FactBasis.CONTRADICTION,
+                    {**issue.params, "doc_id": issue.doc_id},
+                    issue.ev_ids,
+                )
+            )
+        elif issue.code == "PERIOD_GAP":
+            out.append(
+                _finding(
+                    inp,
+                    "PERIOD_GAP",
+                    key,
+                    Severity.MEDIUM,
+                    FactBasis.MISSING,
                     {**issue.params, "doc_id": issue.doc_id},
                     issue.ev_ids,
                 )

@@ -334,6 +334,7 @@ export function CaseDetailPage() {
                 decision={decision}
                 canDecide={canDecide}
                 mayDecide={canUpload}
+                own={Boolean(detail.created_by) && detail.created_by === session?.user.user_id}
                 held={cap ? (CAPS[cap.cap_code] ?? "a finding") : null}
               />
               {finished && !canDecide && !decided && messages && <MessageBox caseId={detail.case_id} client={client} />}
