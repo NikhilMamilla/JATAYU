@@ -28,6 +28,7 @@ import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
 import { RulesTab } from "./case/RulesTab";
 import { ChangesBox } from "./case/ChangesBox";
 import { SummaryTab } from "./case/SummaryTab";
+import { TradeContext } from "./case/TradeContext";
 import { LinkNote, ToolsTab } from "./case/ToolsTab";
 import { ReadAloud } from "./case/ReadAloud";
 import type { CaseTab } from "./case/types";
@@ -350,6 +351,7 @@ export function CaseDetailPage() {
               <CasePanel id="summary" active={tab}>
                 {(detail.current_run_no ?? 0) > 1 && "getChanges" in client && <ChangesBox caseId={detail.case_id} runNo={detail.current_run_no!} client={client} />}
                 <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} />
+                {"getTradeContext" in client && <TradeContext caseId={detail.case_id} findings={packet.findings} client={client} onEvidence={onEvidence} />}
               </CasePanel>
               <CasePanel id="rules" active={tab}>
                 <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
