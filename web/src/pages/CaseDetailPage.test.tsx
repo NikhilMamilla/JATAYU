@@ -1,10 +1,10 @@
 // T-UI-34: after a stale refusal the reloaded packet also updates the page header's case version (W2-RS-03 browser
 // run, Mon 7 Dec: the header said "version 4" while the packet and the binding values said 5).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { CaseDetail, ReviewPacket } from "../api/types";
 import { ApiError } from "../errors";
-import { type CaseDetailState, missingParts, noPacketMessage, withFreshPacket } from "./CaseDetailPage";
+import { type CaseDetailState, loadCase, missingParts, noPacketMessage, withFreshPacket } from "./CaseDetailPage";
 
 const detail = { case_id: "CASE-C001", case_version: 4, status: "AWAITING_APPROVAL" } as unknown as CaseDetail;
 const oldPacket = { case_id: "CASE-C001", case_version: 4, run_no: 1 } as unknown as ReviewPacket;
@@ -51,4 +51,11 @@ describe("no review packet", () => {
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true)).toMatch(/It has been added since/);
     expect(noPacketMessage(["LOAN_PROPOSAL"], "NEEDS_DOCS", true, false)).toMatch(/no loan application that the agents could read/);
   });
+});
+
+it.each(["DRAFT", "NEEDS_DOCS"])("T-UI-186: a case in %s is not asked for a packet it cannot have", async (status) => {
+  const getReview = vi.fn();
+  const got = await loadCase({ getCase: vi.fn().mockResolvedValue({ status }), getReview } as unknown as Parameters<typeof loadCase>[0], "CASE-C001");
+  expect(getReview).not.toHaveBeenCalled();
+  expect(got.packet).toBeNull();
 });

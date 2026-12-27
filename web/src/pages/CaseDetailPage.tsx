@@ -104,12 +104,18 @@ export async function loadCase(
   caseId: string,
   documents = false,
 ): Promise<ReadyState> {
+  const asked = client.getCase(caseId);
   const [detail, review, workflow] = await Promise.all([
-    client.getCase(caseId),
-    client.getReview(caseId).catch((err: unknown) => {
-      const error = toApiError(err);
-      if (error.code === "E-API-008") return missingParts(error);
-      throw error;
+    asked,
+    asked.then(({ status }) => {
+      // These two never have a packet: asking only puts an error into the browser's console.
+      if (status === "DRAFT") return ["RUN"];
+      if (status === "NEEDS_DOCS") return [];
+      return client.getReview(caseId).catch((err: unknown) => {
+        const error = toApiError(err);
+        if (error.code === "E-API-008") return missingParts(error);
+        throw error;
+      });
     }),
     documents && client.getWorkflow ? client.getWorkflow(caseId).catch(() => null) : null,
   ]);
