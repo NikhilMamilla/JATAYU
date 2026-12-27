@@ -15,7 +15,7 @@ const DONE = ["intake", "credit_risk", "fraud"].map((agent) => ({ agent, state: 
 const workflow = (documents: ReturnType<typeof doc>[]) => ({ documents, steps: DONE }) as never;
 const finding = (code: string, ev: string[], severity = "HIGH", text = `${code} text`) => ({ finding_id: code, code, agent: "intake", severity, text, ev_ids: ev }) as never;
 const reused = (statement_ev_id: string | null, over: object = {}) => ({ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", doc_type: "BANK_STATEMENT", same_business: false, statement_ev_id, ...over }) as never;
-const packet = (findings: never[]) => ({ findings }) as never;
+const packet = (findings: never[], metrics: unknown[] = []) => ({ findings, metrics }) as never;
 const brief = (reuse: unknown[] = []) => ({ reuse }) as never;
 const lookup = vi.fn(async () => ({ case_id: "C1", missing: [], items: [{ ev_id: BANK, doc_id: "D-BANK" }, { ev_id: KYC_FIELD, doc_id: "D-KYC" }] }));
 
@@ -133,4 +133,34 @@ test("Not checked: never Passed for a check that did not run", () => {
 test("a part that could not be read stops hidden text and editing from passing", () => {
   const got = checksFor(bank("PARTIAL"), facts({ findings: [finding("EXTRACTION_FAILED", [BANK_PAGE])] }));
   expect([got.read.word, got.hidden.word, got.edited.word, got.balance.word]).toEqual(["Look at this", "Could not tell", "Could not tell", "Could not tell"]);
+});
+
+test("the shape of the PAN and of the Udyam number, read from what the credit step cites", async () => {
+  const PAN_EV = "ev:CCCCCC:F:p001:r002";
+  const UDYAM_EV = "ev:DDDDDD:F:p001:r001";
+  const items = [
+    { ev_id: PAN_EV, doc_id: "D-KYC", doc_type: "KYC", field_name: "pan", text_excerpt: "SYNPS6770Q" },
+    { ev_id: "ev:CCCCCC:F:p001:r001", doc_id: "D-KYC", doc_type: "KYC", field_name: "name", text_excerpt: "GANGA FOODS PRIVATE LIMITED" },
+    { ev_id: UDYAM_EV, doc_id: "D-UDYAM", doc_type: "UDYAM", field_name: "registration_number", text_excerpt: "UDYAM-TS-00-6746770" },
+  ];
+  const getEvidenceList = vi.fn(async (_case: string, ids: readonly string[]) => ({ case_id: "C1", missing: [], items: items.filter((i) => ids.includes(i.ev_id)) }));
+  const metrics = [{ code: "KYC_MATCH", ev_ids: [PAN_EV, "ev:CCCCCC:F:p001:r001"] }, { code: "UDYAM_VALID", ev_ids: [UDYAM_EV] }];
+  const onEvidence = show({ packet: packet([], metrics), client: { getEvidenceList } as never });
+  const pan = await screen.findByRole("button", { name: /^Look at this: Shape of the PAN\. The 4th letter of the PAN is P, the letter of a person\./ });
+  expect(screen.getByRole("button", { name: /^Passed: Shape of the Udyam number\./ })).toBeTruthy();
+  expect(screen.getByText("Only the shape of each number is looked at here, not any government record.")).toBeTruthy();
+  await userEvent.click(pan);
+  expect(onEvidence).toHaveBeenCalledWith([PAN_EV, "ev:CCCCCC:F:p001:r001"]);
+  expect(getEvidenceList).toHaveBeenCalledWith("C1", [PAN_EV, "ev:CCCCCC:F:p001:r001", UDYAM_EV]);
+});
+
+test("when the numbers can't be read the table above stays, and nothing about them passes", async () => {
+  const getEvidenceList = vi.fn(async (_case: string, ids: readonly string[]) => {
+    if (ids.includes("ev:CCCCCC:F:p001:r002")) throw new ApiError("E-NET-002", 0, false, null);
+    return { case_id: "C1", missing: [], items: [] };
+  });
+  show({ packet: packet([], [{ code: "KYC_MATCH", ev_ids: ["ev:CCCCCC:F:p001:r002"] }]), client: { getEvidenceList } as never });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByRole("table")).toBeTruthy();
+  expect(screen.queryByText(/Shape of the PAN/)).toBeNull();
 });
