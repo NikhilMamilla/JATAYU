@@ -351,6 +351,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report
+         * @description Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report.
+         */
+        get: operations["get_report_api_v1_cases__case_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/review": {
         parameters: {
             query?: never;
@@ -1178,6 +1198,29 @@ export interface components {
             synthetic: boolean;
             /** Total */
             total: number;
+        };
+        /** CaseReportView */
+        CaseReportView: {
+            audit: components["schemas"]["AuditVerifyResponse"];
+            case: components["schemas"]["CaseDetail"];
+            checkpoint: components["schemas"]["AuditCheckpointView"];
+            /**
+             * Decided On This
+             * @description did the officer decide on exactly this run, proposal and memo? null: no decision yet
+             */
+            decided_on_this?: boolean | null;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Not Proved */
+            not_proved: string[];
+            /** Objections */
+            objections: components["schemas"]["ReportObjectionView"][];
+            /** Papers */
+            papers: components["schemas"]["ReportPaperView"][];
+            run?: components["schemas"]["ReportRunView"] | null;
         };
         /**
          * CaseStatus
@@ -2204,6 +2247,71 @@ export interface components {
             key: string;
             /** Text */
             text: string;
+        };
+        /** ReportObjectionView */
+        ReportObjectionView: {
+            /** Answer Text */
+            answer_text?: string | null;
+            /** Answered At */
+            answered_at?: string | null;
+            /** Answered By Name */
+            answered_by_name?: string | null;
+            /** Blocker Class */
+            blocker_class: string;
+            /** Code */
+            code: string;
+            /** Objection Id */
+            objection_id: string;
+            status: components["schemas"]["ObjectionStatus"];
+            /** Text */
+            text: string;
+        };
+        /** ReportPaperView */
+        ReportPaperView: {
+            /** Doc Id */
+            doc_id: string;
+            doc_type: components["schemas"]["DocType"];
+            /**
+             * File
+             * @description the stored file against its fingerprint; NOT_KEPT: a demo case that was loaded without files
+             * @enum {string}
+             */
+            file: "SAME" | "CHANGED" | "NOT_KEPT";
+            /** Page Count */
+            page_count: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** ReportRunView */
+        ReportRunView: {
+            /** Cam Hash */
+            cam_hash?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Policy Hash */
+            policy_hash?: string | null;
+            /**
+             * Policy Name
+             * @description null when the run used another policy than the one in use now
+             */
+            policy_name?: string | null;
+            /** Policy Version */
+            policy_version?: number | null;
+            /** Proposal Hash */
+            proposal_hash?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Run No */
+            run_no: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
         };
         /** ReuseView */
         ReuseView: {
@@ -4332,6 +4440,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_cases__case_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReportView"];
                 };
             };
             /** @description Unauthorized */

@@ -55,6 +55,7 @@ from saakshya.api.insight_view import (
 )
 from saakshya.api.links_view import links_view
 from saakshya.api.money_circle import money_circle_view
+from saakshya.api.report_view import CaseReportView, report_view
 from saakshya.api.reuse_view import reuse_view
 from saakshya.api.sanctions_view import SanctionsView, sanctions_view
 from saakshya.api.schemas import (
@@ -326,6 +327,19 @@ class LifecycleServices:
         conn = self._conn()
         record = lifecycle.get_status(conn, case_id)
         return None if record is None else activity_view(conn, record)
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return report_view(
+            self._conn(),
+            case,
+            self._files,
+            self.verify_audit_chain(),
+            self.audit_checkpoint(),
+            self._clock.now(),
+        )
 
     def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)

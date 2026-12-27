@@ -8,6 +8,7 @@ import { ApiError } from "../errors";
 import type { BankSlot } from "../upload/bankSlot";
 import type {
   ActivityView,
+  CaseReportView,
   AnswerView,
   AuditListResponse,
   CodeView,
@@ -259,6 +260,11 @@ export class ApiClient {
   }
 
   /** Who wrote what in the current run, and at which millisecond. */
+  /** Papers, policy, hashes, decision and the state of the audit trail, for a printed report. */
+  getCaseReport(caseId: string): Promise<CaseReportView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/report`);
+  }
+
   getActivity(caseId: string): Promise<ActivityView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/activity`);
   }

@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.errors import ApiError
+from saakshya.api.report_view import CaseReportView
 from saakshya.api.sanctions_view import SanctionsView
 from saakshya.api.schemas import (
     AnswerView,
@@ -306,6 +307,10 @@ class Services(Protocol):
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         """Who wrote what in the current run, and when, or `None` when the case is unknown. A read only."""
+        ...
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        """The report of a case for printing, or `None` when the case is unknown. A read only."""
         ...
 
     def get_workflow(self, case_id: str) -> WorkflowView | None:
