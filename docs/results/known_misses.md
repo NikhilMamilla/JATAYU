@@ -14,6 +14,7 @@ Tried on Thu 24 Dec 2026, one made-up business for each line, real PDF files, al
 | Small circle of 30,000 rupees | caught, grade E | |
 | GST return 8% too low | not reported | the policy allows 10% |
 | GST return 12% too low | reported, grade A | the soft rule fails; the officer must answer |
+| A returned cheque whose charge is booked on a later day, without the number of the cheque | counted twice | a charge is joined to its return by the number or by the day (checked on 27 December 2026) |
 | Bank credit made bigger, every later balance corrected too | **missed**, grade A | the paper adds up. Only a statement that comes straight from the bank settles it |
 
 ## The long measurement of 25 December 2026
