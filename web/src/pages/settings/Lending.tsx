@@ -15,7 +15,7 @@ const LOCKS = [
   "A person approves every loan.",
   "No money is ever sent.",
   "A failed hard rule blocks the loan.",
-  "Every action is written to the audit trail.",
+  "Every decision is written to the audit trail.",
   "Every fraud flag names its transaction rows.",
 ];
 

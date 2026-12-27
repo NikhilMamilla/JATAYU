@@ -31,7 +31,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 - The officer has to answer the other objections in writing before approving.
 - If the same paper, the same PAN or the same bank account was already used in another case, the Tools tab of the case shows it. It blocks nothing: the officer asks why.
 - An approval saves a draft sanction record. No money moves.
-- Every action goes into an audit trail. Each line is tied to the one before it, so a changed line is found.
+- Every decision is written to the audit trail. Each line is tied to the one before it, so a changed line is found.
 
 ## What helps the officer
 

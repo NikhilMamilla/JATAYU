@@ -97,7 +97,7 @@ It takes about half a minute when the laptop is cool, and a minute or more when 
 
 **Close** the chat with the **×**; it covers the page. **Click** Audit trail, then **Change it in a copy**.
 
-**Say:** "Every action is written down, also the approval I just made. Each line is tied to the one before. If somebody changes an old line, the check finds it."
+**Say:** "Every decision is written to the audit trail, also the approval I just made. Each line is tied to the one before. If somebody changes an old line, the check finds it."
 
 ### 7:15 The end (15 seconds)
 

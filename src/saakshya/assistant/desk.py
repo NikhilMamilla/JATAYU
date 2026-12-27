@@ -123,7 +123,7 @@ HELP: Final[tuple[tuple[str, str, str], ...]] = (
         "explain agent step code show how result made work",
     ),
     (
-        "Every action is in the audit trail, newest first. Each line is locked to the line before it, so a changed line is found.",
+        "Every decision is written to the audit trail. The newest line is first. Each line is locked to the line before it, so a changed line is found.",
         "/audit",
         "audit trail history log who did record hash chain tamper",
     ),

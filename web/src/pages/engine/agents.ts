@@ -227,5 +227,5 @@ export const WORDS: [string, string][] = [
   ["GSTR-3B", "The monthly GST return. It shows the sales the business told the tax office."],
   ["Bureau report", "The record of how somebody repaid earlier loans."],
   ["Sanction (draft)", "What an approval creates: a record that a loan was agreed. It moves no money."],
-  ["Audit trail", "Every action, in order. Each line is tied to the one before it, so a change to an old line shows."],
+  ["Audit trail", "The record of who did what, in order. Every decision is written to it. Each line is tied to the one before it, so a change to an old line shows."],
 ];
