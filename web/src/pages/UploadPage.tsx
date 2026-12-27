@@ -38,9 +38,10 @@ import {
 export const SLOT_LABELS = Object.fromEntries(DOCUMENT_KINDS.map((k) => [k.type, k.name])) as Readonly<
   Record<Exclude<DocType, "UNKNOWN">, string>
 >;
-const SLOTS = DOCUMENT_KINDS.map((k) => k.type);
+/** The order on the screen: the needed documents first. */
+const SLOTS = [...REQUIRED_KINDS, ...OPTIONAL_KINDS].map((k) => k.type);
 
-/** The next document type, after `current` in list order and wrapping round, that has not been uploaded in this visit:
+/** The next document type, after `current` in that order and wrapping round, that has not been uploaded in this visit:
  * first one that an approval needs, then an optional one. If every type is uploaded the current one stays. The officer can still choose any type by hand. */
 export function nextSlot(
   current: Exclude<DocType, "UNKNOWN">,
@@ -415,7 +416,7 @@ function DropBox({ file, disabled, onFile }: { file: File | null; disabled: bool
 }
 
 /** The head of the page: what is still missing, how many of the needed documents are here, and Start analysis. It queues
- * the run (the server refuses a state that cannot start, E-API-008) and goes to the case page. The run may start with
+ * the run (the server refuses a state that cannot start, E-API-008) and goes to the agents at work. The run may start with
  * documents missing; the case then cannot be approved. It only starts the reading: a person makes every decision. */
 export function StartAnalysis({ caseId, client, title, uploaded }: { caseId: string; client?: RunClient; title: string; uploaded: ReadonlySet<DocType> }) {
   const navigate = useNavigate();
@@ -435,7 +436,7 @@ export function StartAnalysis({ caseId, client, title, uploaded }: { caseId: str
     try {
       await client.startRun(caseId, key);
       reset();
-      navigate(`/cases/${encodeURIComponent(caseId)}`);
+      navigate(`/cases/${encodeURIComponent(caseId)}/steps?watch=1`); // live now, and played once when it has ended
     } catch (err: unknown) {
       const apiError = toApiError(err);
       if (!apiError.retryable) reset();

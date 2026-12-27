@@ -2,12 +2,12 @@
 // screen knows: what the case has. It never says a document was read or verified.
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { FinalisedView } from "../api/types";
 import { StubUploadClient, type UploadClient } from "../upload/uploadClient";
-import { UploadPage } from "./UploadPage";
+import { nextSlot, UploadPage } from "./UploadPage";
 
 const auth = vi.hoisted(() => ({ bearer: crypto.randomUUID() }));
 vi.mock("../auth/AuthContext", () => ({
@@ -47,6 +47,8 @@ async function renderPage(client: UploadClient) {
   await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
   return view;
 }
+
+const Steps = () => <p>agents at work {useLocation().search}</p>;
 
 function rowFor(name: string): HTMLElement {
   return screen.getByText(name, { selector: ".checklist-name" }).closest("li") as HTMLElement;
@@ -164,7 +166,7 @@ describe("start analysis", () => {
             path="/cases/:caseId/upload"
             element={<UploadPage uploadClient={client} runClient={runClient as never} />}
           />
-          <Route path="/cases/:caseId" element={<p>case page</p>} />
+          <Route path="/cases/:caseId/steps" element={<Steps />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -181,11 +183,11 @@ describe("start analysis", () => {
     expect(screen.getByText("Add the 6 needed documents. Start with the bank statement.")).toBeTruthy();
   });
 
-  it("T-UI-95 after an upload the button queues a run with one key and goes to the case page", async () => {
+  it("T-UI-95 after an upload the button queues a run with one key and opens the agents at work", async () => {
     const startRun = vi.fn().mockResolvedValue({ case_id: "CASE-A001", run_no: 1, status: "QUEUED", case_version: 2 });
     await uploadOne(fakeClient(view("KYC")), { startRun });
     await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
-    expect(await screen.findByText("case page")).toBeTruthy();
+    expect(await screen.findByText("agents at work ?watch=1")).toBeTruthy();
     expect(startRun).toHaveBeenCalledTimes(1);
     const [caseId, key] = startRun.mock.calls[0] as [string, string];
     expect(caseId).toBe("CASE-A001");
@@ -199,7 +201,7 @@ describe("start analysis", () => {
     await userEvent.click(screen.getByRole("button", { name: "Start analysis" }));
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("E-API-008");
-    expect(screen.queryByText("case page")).toBeNull();
+    expect(screen.queryByText(/agents at work/)).toBeNull();
   });
 
   it("T-UI-97 the words around it never say the case can be approved", async () => {
@@ -226,7 +228,7 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
       <MemoryRouter initialEntries={["/cases/CASE-A001/upload"]}>
         <Routes>
           <Route path="/cases/:caseId/upload" element={<UploadPage uploadClient={client} runClient={runClient as never} />} />
-          <Route path="/cases/:caseId" element={<p>case page</p>} />
+          <Route path="/cases/:caseId/steps" element={<Steps />} />
         </Routes>
       </MemoryRouter>,
     );
@@ -253,7 +255,7 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Udyam certificate" }));
     expect((screen.getByRole("button", { name: "Upload" }) as HTMLButtonElement).disabled).toBe(true);
     await userEvent.click(starts()[0] as HTMLElement);
-    expect(await screen.findByText("case page")).toBeTruthy();
+    expect(await screen.findByText("agents at work ?watch=1")).toBeTruthy();
   });
 
   it("T-UI-102 an upload opens the next document type that is not uploaded yet", async () => {
@@ -268,6 +270,14 @@ describe("one Start analysis, and the next document (T-UI-99..)", () => {
     await open(fakeClient(view("GST_RETURN_1")), r);
     await upload(fakeClient(view("GST_RETURN_1")), r, "GST_RETURN_1");
     expect(chosen()).toBe("BANK_STATEMENT");
+  });
+
+  it("T-UI-178 the needed documents come first, then the bureau report, the tax return and GSTR-1, as on the screen", () => {
+    const seen = new Set<Parameters<typeof nextSlot>[0]>();
+    const order: string[] = [];
+    let at: Parameters<typeof nextSlot>[0] = "BANK_STATEMENT";
+    while (!seen.has(at)) { seen.add(at); order.push(at); at = nextSlot(at, seen); }
+    expect(order).toEqual(["BANK_STATEMENT", "FINANCIAL_STATEMENTS", "KYC", "UDYAM", "LOAN_APPLICATION", "GST_RETURN_3B", "BUREAU_REPORT", "ITR", "GST_RETURN_1"]);
   });
 
   it("T-UI-104 the officer can still choose any type by hand afterwards", async () => {
