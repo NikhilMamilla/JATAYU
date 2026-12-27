@@ -48,6 +48,14 @@ test("shows one row for each document, one word for each check, and the footer",
   expect(screen.getByText(FOOTER)).toBeTruthy();
 });
 
+test("bank statements of different holders are told apart, as in the list above", async () => {
+  const own = { ...doc("D-BANK", "BANK_STATEMENT", "PARSED"), holder_role: "APPLICANT", holder_label: null };
+  const other = { ...doc("D-BANK2", "BANK_STATEMENT", "PARSED"), holder_role: "RELATED_ENTITY", holder_label: "KAVYA AGENCIES" };
+  show({ workflow: workflow([own, other] as never) });
+  await screen.findByText("Kavya Agencies");
+  expect(screen.getAllByRole("rowheader").map((h) => h.textContent)).toEqual(["Bank statement the business's own", "Bank statement Kavya Agencies"]);
+});
+
 test("a click on a check opens its evidence with the page's own handler", async () => {
   const onEvidence = show();
   await userEvent.click(await screen.findByRole("button", { name: /^Look at this: Balances add up/ }));

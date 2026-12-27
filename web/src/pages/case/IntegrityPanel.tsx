@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import type { ApiClient } from "../../api/client";
 import type { BriefView, ReviewPacket, WorkflowView } from "../../api/types";
 import { ErrorNotice } from "../../components/common";
+import { holderText } from "../../components/DocumentList";
 import { type ApiError, toApiError } from "../../errors";
 import { documentName } from "../../lib/documents";
 import { Chip, type ChipTone, Loader } from "../../ui";
@@ -81,10 +82,15 @@ export function IntegrityPanel({
           <tbody>
             {workflow.documents.map((doc) => {
               const cells = checksFor(doc, facts);
-              const name = documentName(doc.doc_type);
+              const kind = documentName(doc.doc_type);
+              const holder = holderText(doc);
+              const name = holder ? `${kind}: ${holder}` : kind;
               return (
                 <tr key={doc.doc_id}>
-                  <th scope="row">{name}</th>
+                  <th scope="row">
+                    {kind}
+                    {holder && <span className="ig-holder muted"> {holder}</span>}
+                  </th>
                   {CHECKS.map((c) => <td key={c.id}><Check cell={cells[c.id]} label={`${c.name}, ${name}`} onEvidence={onEvidence} /></td>)}
                 </tr>
               );
