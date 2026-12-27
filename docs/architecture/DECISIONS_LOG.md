@@ -890,4 +890,4 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - A paper that arrives after an analysis was started is refused (`E-API-008`), also when the analysis starts while the file is still being checked.
     - An objection is answered once. Of two answers at the same moment the first one stays, and a decided case takes no answer.
     - Before an approval the server compares every uploaded file with its fingerprint. A changed or missing file stops the approval (`E-UPL-006`), and the refusal is in the audit trail. Reject and Send back stay possible. Demo cases that were loaded without files are not affected.
-    - A crash writes only the type of the error and the place in the code to the log. Before, it also wrote names, amounts and passwords that were in use at that moment.
+    - A crash writes only the type of the error and the place in the code to the log. Before, it could also write names, amounts and passwords that were in use at that moment.
