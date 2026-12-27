@@ -16,6 +16,7 @@ from synthetic.scenarios import build_scenario_a
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.orchestrator.scripted import Call, all_ok
 
+from saakshya.agents.structuring.agent import MISSING_LOAN_APPLICATION
 from saakshya.contracts.agent_io import AgentContext, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, CaseStatus
 from saakshya.contracts.ports import AgentFn
@@ -79,6 +80,35 @@ def test_a_missing_applicant_statement_stops_the_run_at_needs_docs(
     actions = [(e.action.value, e.subject_ref) for e in lifecycle.list_audit(conn, case_id)]
     assert ("RUN_COMPLETED", "NEEDS_DOCS") in actions
     assert "RUN_FAILED" not in [a for a, _ in actions]
+
+
+def test_a_run_without_a_readable_loan_application_ends_at_needs_docs_not_at_the_gate(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Without a loan application there is no loan and no memo: at the gate the officer could do nothing with
+    the case. The agents still finish, and the paper can be added afterwards."""
+    assert graph.NO_LOAN_APPLICATION == MISSING_LOAN_APPLICATION
+    case_id = seed_case_from_bundle(conn, clock, build_scenario_a(1)[0])
+    lifecycle.start_run(conn, clock, case_id, request_id="req-1")
+    calls: list[Call] = []
+    agents = all_ok(calls)
+    done = agents[AgentName.STRUCTURING]
+    agents[AgentName.STRUCTURING] = lambda ctx, inp: done(ctx, inp).model_copy(
+        update={"status": AgentStatus.INCONCLUSIVE, "missing": (MISSING_LOAN_APPLICATION,)}
+    )
+    state = graph.run_once(
+        conn,
+        clock,
+        case_id=case_id,
+        run_no=1,
+        run_id=f"RUN-{case_id}-0001",
+        correlation_id="corr-1",
+        agents=agents,
+    )
+    assert state.status == CaseStatus.NEEDS_DOCS
+    assert state.current_node == graph.NODE_NEEDS_DOCS
+    assert AgentName.CAM_WRITER in [agent for agent, _ in calls]
+    lifecycle.start_run(conn, clock, case_id, request_id="req-2")  # and it can start again
 
 
 def test_the_stopped_case_can_start_a_new_run_once_the_document_is_there(

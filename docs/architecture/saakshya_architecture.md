@@ -145,7 +145,7 @@ Two of these are loops. The recheck between Fraud and Cash flow runs at most twi
 1 Upload in pieces, each with a hash -> `documents` (one file once per case). The file kind is suggested from its content; the officer can correct it.
 2 The officer starts the analysis -> a job row, one active job for a case and run.
 3 The worker reads the documents: scan for hidden text, scripts and orders, then parse and normalise -> evidence, transactions, parsed records and findings. The balance of every bank row is checked.
-4 Intake -> what is here and what is missing. With no bank statement of the applicant the run stops, status `NEEDS_DOCS`.
+4 Intake -> what is here and what is missing. With no bank statement of the applicant the run stops, status `NEEDS_DOCS`. With no loan application the agents finish, but there is no loan to decide on, so the case ends at `NEEDS_DOCS` too.
 5 Cash flow -> metrics (`kernel/finance`).
 6 Fraud -> findings with the ids of the bank rows (`kernel/recon`). A suspicious total sends REQUEST_RECHECK to Cash flow, and Cash flow answers (5.8).
 7 Credit risk -> grade and points of each factor.

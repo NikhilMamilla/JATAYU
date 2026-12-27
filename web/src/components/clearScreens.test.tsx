@@ -112,6 +112,7 @@ describe("the next step of an unfinished case", () => {
     expect(words("NEEDS_DOCS", "KYC").title).toBe("Next: add what is missing");
     expect(words("NEEDS_DOCS", ...five).title).toBe("Next: start the analysis again");
     expect(words("NEEDS_DOCS", ...five).text).toContain("Still missing: GST return (GSTR-3B)");
+    expect(words("NEEDS_DOCS", ...five.slice(0, 4)).title).toBe("Next: add what is missing"); // without a loan application a new run finds no loan again
     expect(words("INTERRUPTED", ...five, "GST_RETURN_3B")).toEqual({ title: "The documents of this case", text: "All mandatory documents are here.", button: "Add a document" }); // "Run the analysis again" is the next thing to do
     expect(words("DRAFT", ...five, "GST_RETURN_3B").title).toBe("Next: start the analysis");
   });
