@@ -387,7 +387,7 @@ export function CaseDetailPage() {
               )}
             </div>
             {canDecide && canUpload ? (
-              <DecisionPanel packet={packet} decision={decision} name={name} onTab={openTab} question={deleteQuestion} />
+              <DecisionPanel packet={packet} decision={decision} own={Boolean(detail.created_by) && detail.created_by === session?.user.user_id} name={name} onTab={openTab} question={deleteQuestion} />
             ) : deleteQuestion ? (
               <section className="decision-panel" aria-labelledby="decision-title">
                 <h2 id="decision-title">Are you sure?</h2>

@@ -60,6 +60,8 @@ ERROR_CATALOGUE: dict[str, ErrorSpec] = {
         _spec("E-DEC-005", 409, False, "decision.objection_not_answerable"),
         _spec("E-DEC-006", 409, False, "decision.policy_blocked"),
         _spec("E-DEC-007", 409, False, "decision.reason_text_required"),
+        # E-DEC-008 (contracts 1.7.0, CCR-012): APPROVE by the person who opened the case.
+        _spec("E-DEC-008", 403, False, "decision.creator_cannot_approve"),
         _spec("E-AUTH-001", 401, False, "auth.bad_credentials"),
         _spec("E-AUTH-002", 401, False, "auth.token_expired"),
         _spec("E-AUTH-003", 403, False, "auth.role_not_allowed"),

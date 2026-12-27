@@ -41,7 +41,8 @@ export function DecidedCard({ detail, packet, client, tell }: { detail: CaseDeta
       <h2 id="decided-title">Decision recorded</h2>
       <p className={`stamp stamp-${tone}`}><Icon name={icon} size={28} /> {words}</p>
       <dl>
-        <dt>By</dt><dd>{whoText(decided)}</dd>
+        {detail.created_by_name && (<><dt>Opened by</dt><dd>{detail.created_by_name}</dd></>)}
+        <dt>{approved ? "Approved by" : "By"}</dt><dd>{whoText(decided)}</dd>
         <dt>When</dt><dd>{formatWhen(decided.decided_at)}</dd>
         <dt>Case</dt><dd>{detail.case_id}, run {decided.run_no}</dd>
         {approved && (

@@ -79,6 +79,7 @@ from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
+    ("officer2", Role.OFFICER),  # a case that officer1 opened needs a second officer (CCR-012)
     ("analyst1", Role.ANALYST),
     ("admin1", Role.ADMIN),
 )
@@ -657,6 +658,8 @@ class DevServices:
         ):
             raise ApiError("E-API-002", {"fields": "body.reason_text"})
         if body.kind == DecisionKind.APPROVE:
+            if case.created_by == actor.user_id:
+                raise ApiError("E-DEC-008")
             self._approve_blockers(case.packet, body)
         now = self.clock.now()
         decision = DecisionView(
@@ -737,6 +740,9 @@ class DevServices:
             **self._summary(case).model_dump(),
             created_at=case.created_at,
             created_by=case.created_by,
+            created_by_name=next(
+                (u.username for u in self.users.values() if u.user_id == case.created_by), None
+            ),
             status_history=list(case.history),
         )
 

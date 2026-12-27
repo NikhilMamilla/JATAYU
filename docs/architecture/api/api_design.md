@@ -106,6 +106,7 @@ The **decision body** has no user field: the decider is the authenticated caller
 | E-DEC-005 | 409 | no | objection cannot be answered (HARD, or not OPEN) (accepted into the catalogue) |
 | E-DEC-006 | 409 | no | a FAIL or UNKNOWN HARD policy result blocks APPROVE (contracts 0.2.2) |
 | E-DEC-007 | 409 | no | APPROVE after a cleared OVERRIDABLE objection requires `reason_text` (contracts 0.2.2) |
+| E-DEC-008 | 403 | no | APPROVE by the person who opened the case (contracts 1.7.0, CCR-012) |
 Since contracts 0.2.2 this table **mirrors** `contracts.errors.ERROR_CATALOGUE` (same codes, statuses, retryable flags;
 test T-API-29). Store refusals (`store.decisions.*Error`) are mapped to these codes in the decision router
 (`STORE_DECISION_ERRORS`, T-API-80/81); the API never re-implements the store's checks.

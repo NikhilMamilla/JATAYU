@@ -31,6 +31,7 @@ from saakshya.api.schemas import (
     ObjectionView,
 )
 from saakshya.store.decisions import (
+    CreatorCannotApproveError,
     IdempotencyConflictError,
     OpenCriticalObjectionError,
     PolicyBlockedError,
@@ -46,6 +47,7 @@ STORE_DECISION_ERRORS: Final[dict[type[Exception], str]] = {
     IdempotencyConflictError: "E-DEC-004",
     PolicyBlockedError: "E-DEC-006",
     ReasonTextRequiredError: "E-DEC-007",
+    CreatorCannotApproveError: "E-DEC-008",
 }
 """`store.decisions` refusal type -> catalogue code (same mapping as the store's own `_ERROR_TYPES`)."""
 

@@ -110,6 +110,7 @@ ErrorCode = Literal[
     "E-DEC-005",
     "E-DEC-006",
     "E-DEC-007",
+    "E-DEC-008",
     "E-SYS-001",
     "E-SYS-002",
     "E-SYS-003",
@@ -239,6 +240,9 @@ class CaseDecisionView(ApiModel):
 class CaseDetail(CaseSummary):
     created_at: datetime
     created_by: str | None = None
+    created_by_name: str | None = Field(
+        default=None, description="the username; null for a ready-made case"
+    )
     status_history: list[StatusChange]
     last_decision: CaseDecisionView | None = None
 

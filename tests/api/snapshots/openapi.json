@@ -843,6 +843,18 @@
             ],
             "title": "Created By"
           },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the username; null for a ready-made case",
+            "title": "Created By Name"
+          },
           "current_run_no": {
             "anyOf": [
               {
@@ -2196,6 +2208,7 @@
               "E-DEC-005",
               "E-DEC-006",
               "E-DEC-007",
+              "E-DEC-008",
               "E-SYS-001",
               "E-SYS-002",
               "E-SYS-003",

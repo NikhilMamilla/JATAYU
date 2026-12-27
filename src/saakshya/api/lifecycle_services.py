@@ -118,6 +118,7 @@ from saakshya.store.repos import (
     audit_log,
     bank_statements,
     cam_versions,
+    cases,
     guide_switch,
     parsed_docs,
     proposals,
@@ -776,10 +777,9 @@ class LifecycleServices:
         )
 
     def _detail(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseDetail:
-        """`created_by` comes from the case's CASE_CREATED audit event. The store keeps no status history
+        """`created_by` is the value the approval rule reads (E-DEC-008). The store keeps no status history
         (request #5): the history shows creation (always DRAFT) and the current status only."""
-        events = lifecycle.list_audit(conn, record.case_id, limit=_AUDIT_SCAN_MAX)
-        created = next((e for e in events if e.action == AuditAction.CASE_CREATED), None)
+        created_by = cases.created_by(conn, record.case_id)
         history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
         if record.status != CaseStatus.DRAFT:
             history.append(StatusChange(status=record.status, at=record.updated_at))
@@ -787,7 +787,8 @@ class LifecycleServices:
         return CaseDetail(
             **self._summary(conn, record).model_dump(),
             created_at=record.created_at,
-            created_by=None if created is None else created.actor_user_id,
+            created_by=created_by,
+            created_by_name=self._name_of(conn, created_by),
             status_history=history,
             last_decision=None
             if decision is None
@@ -974,7 +975,7 @@ def _decision_view(d: Decision) -> DecisionView:
 
 
 def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
-    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
+    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create the `DEV_USERS` that do
     not exist yet, each with a random password. Returns {username: password} for the users created now; users
     that already exist keep the password shown when they were created (delete the dev database to reset).
 

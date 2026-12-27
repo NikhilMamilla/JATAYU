@@ -1,7 +1,7 @@
 # CCR-012: the person who opened a case cannot approve it
 Requested by: Nikhil   Date: Sun 27 Dec 2026   Needed by: Mon 28 Dec 2026
 
-Status: **PROPOSED.** Nothing under `contracts/` changes before Nikhil accepts it.
+Status: **ACCEPTED by Nikhil on 27 Dec 2026**, for this one code only.
 
 ## What changes in contracts
 One new entry in `ERROR_CATALOGUE` (`src/saakshya/contracts/errors.py`):
@@ -32,7 +32,7 @@ Today one officer can open a case and approve it alone. A bank does not allow th
 - One person who has two accounts is not found.
 
 ## Tests
-`tests/store/test_decisions.py` and `tests/api/`: the person who opened the case is refused and one refusal is recorded; another officer can approve; an admin who opened the case is refused; the same person can reject and send back; a new idempotency key does not get around it.
+`tests/store/test_maker_checker.py` and `tests/api/test_maker_checker.py`: the person who opened the case is refused and one refusal is recorded; another officer can approve; an admin who opened the case is refused; the same person can reject and send back; a new idempotency key does not get around it.
 
 ## Nikhil's decision (accepted / changed / rejected) and date
-Open.
+Accepted on Sun 27 Dec 2026, as proposed.

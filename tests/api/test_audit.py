@@ -72,9 +72,9 @@ def test_only_the_decisions_with_the_business_and_the_role_across_pages(
     found = [p["items"][0] for p in pages]
     assert [e["case_id"] for e in found] == made[::-1]
     assert [e["decision"] for e in found] == kinds[::-1]
-    assert {(e["business"], e["actor_role"], e["actor_name"]) for e in found} == {
-        ("SYNTHETIC STORE CO", "officer", "officer1")
-    }
+    assert [(e["business"], e["actor_role"], e["actor_name"]) for e in found] == [
+        ("SYNTHETIC STORE CO", "officer", who) for who in ("officer1", "officer1", "officer2")
+    ]  # newest first; officer1 opened the cases, so officer2 approved
     every = store_h.client.get(AUDIT, headers=headers).json()
     assert every["total"] > 3
     signed_in = next(e for e in every["items"] if e["action"] == "AUTH_LOGIN_SUCCEEDED")

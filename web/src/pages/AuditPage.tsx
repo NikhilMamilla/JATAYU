@@ -68,6 +68,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   "E-DEC-005": "a hard objection cannot be answered away",
   "E-DEC-006": "a hard rule did not pass",
   "E-DEC-007": "a reason was missing",
+  "E-DEC-008": "the person who opened a case cannot approve it",
 };
 
 const REMOVED = "REMOVED";

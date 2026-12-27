@@ -33,6 +33,7 @@ export const ERROR_MESSAGES: Record<AnyErrorCode, string> = {
   "E-DEC-005": "This objection cannot be answered. Hard objections can only lead to reject or send back.",
   "E-DEC-006": "A hard policy rule failed or could not be checked. The case cannot be approved; reject or send it back.",
   "E-DEC-007": "An objection was answered on this case. Write a reason before approving.",
+  "E-DEC-008": "The officer who opened this case cannot approve it. Another officer must approve it.",
   "E-SYS-001": "Something went wrong on the server. Try again; if it repeats, report the request id.",
   "E-SYS-002": "The service is starting or unavailable. Try again shortly.",
   "E-SYS-003": "Stored data for this case could not be read under the current schema. Report the request id.",
