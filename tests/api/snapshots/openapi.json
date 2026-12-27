@@ -6789,7 +6789,7 @@
     },
     "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}": {
       "get": {
-        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page.",
+        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture\nshows the full PAN and account number, and a picture cannot be masked (masking.py).",
         "operationId": "get_document_page_api_v1_cases__case_id__documents__doc_id__pages__page__get",
         "parameters": [
           {

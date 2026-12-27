@@ -211,7 +211,8 @@ export interface paths {
         /**
          * Get Document Page
          * @description A picture of one page of one of this case's documents, for the View button. The file itself is never sent.
-         *     With `ev_id`, the bank row it cites is marked when it can be found on the page.
+         *     With `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture
+         *     shows the full PAN and account number, and a picture cannot be masked (masking.py).
          */
         get: operations["get_document_page_api_v1_cases__case_id__documents__doc_id__pages__page__get"];
         put?: never;

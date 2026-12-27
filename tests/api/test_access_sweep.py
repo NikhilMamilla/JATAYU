@@ -46,7 +46,8 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     ("GET", "/api/v1/cases/{case_id}/workflow"): "any",
     ("GET", "/api/v1/cases/{case_id}/evidence"): "any",
     ("GET", "/api/v1/cases/{case_id}/evidence/{ev_id}"): "any",
-    ("GET", "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}"): "any",
+    # a page picture shows the full PAN and cannot be masked, so it is for deciders only
+    ("GET", "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}"): "decider",
     ("GET", "/api/v1/cases/{case_id}/activity"): "admin",
     ("POST", "/api/v1/cases/{case_id}/runs"): "decider",
     ("POST", "/api/v1/cases/{case_id}/decision"): "decider",
@@ -231,13 +232,18 @@ def test_t_acc_06_documents_and_page_pictures_of_case_b_through_case_a_are_not_f
 ) -> None:
     case_a, case_b = h.create_case("SYNTHETIC A"), h.create_case("SYNTHETIC B")
     doc_b = _upload(h, case_b, _bank_pdf(), tmp_path)
-    for user in ("analyst1", "officer1", "admin1"):
+    for user in ("officer1", "admin1"):
         headers = h.headers(user)
         own = h.client.get(f"{CASES}/{case_b}/documents/{doc_b}/pages/1", headers=headers)
         assert own.status_code == 200, user
         other = h.client.get(f"{CASES}/{case_a}/documents/{doc_b}/pages/1", headers=headers)
         assert other.status_code == 404, user
         assert not other.content.startswith(b"\x89PNG")
+    # an analyst gets no page picture at all (it shows the full PAN): test_analyst_masking.py
+    analyst = h.headers("analyst1")
+    for case_id in (case_a, case_b):
+        refused = h.client.get(f"{CASES}/{case_id}/documents/{doc_b}/pages/1", headers=analyst)
+        assert refused.status_code == 403 and not refused.content.startswith(b"\x89PNG")
     review = h.client.get(f"{CASES}/{case_a}", headers=h.headers("officer1"))
     assert doc_b not in review.text
 
