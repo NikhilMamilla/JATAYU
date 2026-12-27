@@ -49,6 +49,23 @@ describe("the replay", () => {
     expect(screen.getByText("Nothing had to be asked in this run.")).toBeTruthy(); // no challenge was stored
   });
 
+  it("T-UI-180: a clean run says that nothing had to be asked as soon as the replay has passed the agent", () => {
+    show({ workflow: workflow({ messages: [] }) });
+    const talk = (name: string) => screen.getByRole("region", { name }).textContent ?? "";
+    const seen: string[] = [];
+    for (let i = 0; i < 400 && !document.body.textContent?.includes("All agents are done"); i++) {
+      const now = document.querySelector(".orchestrator-say")?.textContent ?? "";
+      for (const [title, agent] of [["The recount", "Fraud"], ["The challenge", "Challenger"]] as const) {
+        const over = talk(title).includes("Nothing had to be asked in this run.");
+        expect(talk(title).includes("So there was nothing to answer.")).toBe(over); // both lines change together
+        expect(talk(title).includes("Not said yet.")).toBe(!over);
+        if (over && !seen.includes(title)) { seen.push(title); expect(now).toMatch(new RegExp(`^${agent}: `)); }
+      }
+      pass(100);
+    }
+    expect(seen).toEqual(["The recount", "The challenge"]);
+  });
+
   it("waits on Pause and while a proof covers it, and Skip to end ends it", () => {
     const { again } = show();
     const say = () => document.querySelector(".orchestrator-say")?.textContent;
@@ -104,6 +121,8 @@ describe("the replay", () => {
     expect(screen.getByText("The run stopped here")).toBeTruthy();
     expect(screen.getByText("The run stopped before the end")).toBeTruthy();
     expect(screen.getByText("2 of 8 agents")).toBeTruthy();
+    expect(screen.getAllByText("The run stopped before this.")).toHaveLength(2); // neither agent ran
+    expect(screen.queryByText("Nothing had to be asked in this run.")).toBeNull();
   });
 });
 

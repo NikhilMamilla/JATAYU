@@ -83,6 +83,8 @@ export function AgentsAtWork({ workflow, packet, detail, live, covered, admin, c
 
   const talks = talksOf(workflow.messages);
   const said = (m: Message) => live || ended || beats.slice(0, at + 1).some((b) => b.kind === "message" && b.message === m);
+  const passed = (agent: string) => ended || beats.slice(0, at + 1).some((b) => b.kind === "done" && b.agent === agent);
+  const ran = (agent: string) => steps.some((s) => s.id === agent && s.state === "DONE");
   const isChallenge = ([m]: [Message, Message | null]) => m.frm === "challenger" && m.kind === "OBJECTION";
   const verdict = verdictOf(detail, packet);
   const waiting = detail.status === "AWAITING_APPROVAL";
@@ -160,8 +162,8 @@ export function AgentsAtWork({ workflow, packet, detail, live, covered, admin, c
         </section>
       ) : (
         <div className="talks">
-          <Talks title="The recount" who="Fraud and Cash flow" asks={["Fraud asks Cash flow", "Cash flow answers"]} talks={talks.filter((t) => !isChallenge(t))} said={said} over={ended} onEvidence={onEvidence} />
-          <Talks title="The challenge" who="Challenger and Structuring" asks={["Challenger asks Structuring", "Structuring answers"]} talks={talks.filter(isChallenge)} said={said} over={ended} onEvidence={onEvidence} />
+          <Talks title="The recount" who="Fraud and Cash flow" asks={["Fraud asks Cash flow", "Cash flow answers"]} talks={talks.filter((t) => !isChallenge(t))} said={said} over={ended} silent={passed("fraud")} ran={ran("fraud")} onEvidence={onEvidence} />
+          <Talks title="The challenge" who="Challenger and Structuring" asks={["Challenger asks Structuring", "Structuring answers"]} talks={talks.filter(isChallenge)} said={said} over={ended} silent={passed("challenger")} ran={ran("challenger")} onEvidence={onEvidence} />
         </div>
       )}
 
@@ -176,7 +178,8 @@ export function AgentsAtWork({ workflow, packet, detail, live, covered, admin, c
 }
 
 /** One conversation of two agents: the question and the answer, both always there, so the card never changes its height. */
-function Talks({ title, who, asks, talks, said, over, onEvidence }: { title: string; who: string; asks: [string, string]; talks: [Message, Message | null][]; said: (m: Message) => boolean; over: boolean; onEvidence: (ids: string[]) => void }) {
+function Talks({ title, who, asks, talks, said, over: ended, silent, ran, onEvidence }: { title: string; who: string; asks: [string, string]; talks: [Message, Message | null][]; said: (m: Message) => boolean; over: boolean; silent: boolean; ran: boolean; onEvidence: (ids: string[]) => void }) {
+  const over = talks.length === 0 ? silent : ended; // a talk that never comes is over as soon as its agent is done
   const [picked, setPicked] = useState<number | null>(null);
   const reached = talks.reduce((last, [m], i) => (said(m) ? i : last), 0);
   const at = picked === null ? reached : Math.min(picked, talks.length - 1);
@@ -207,7 +210,7 @@ function Talks({ title, who, asks, talks, said, over, onEvidence }: { title: str
           )}
         </span>
       </h2>
-      {line(question, asks[0], "Nothing had to be asked in this run.")}
+      {line(question, asks[0], ran ? "Nothing had to be asked in this run." : "The run stopped before this.")}
       {line(answer, other ? "Answer" : asks[1], question ? (other ? "No answer was needed." : "No answer is stored.") : "So there was nothing to answer.")}
     </section>
   );
