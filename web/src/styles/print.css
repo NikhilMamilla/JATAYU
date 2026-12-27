@@ -37,6 +37,9 @@
 .printout .printout-sources { columns: 3; column-gap: 18px; list-style: none; padding: 0; font: 400 11px/15px var(--font-sans); }
 .printout .printout-sources li { margin: 0 0 2px; padding-left: 26px; text-indent: -26px; break-inside: avoid; }
 .printout .printout-sign { margin-top: 42px; padding-top: 4px; border-top: 1px solid var(--ink); width: 60%; }
+.printout .printout-signed { margin-top: 18px; break-inside: avoid; }
+.printout .printout-signed p { margin: 2px 0; }
+.printout .printout-signed .printout-signature { width: 60%; margin: 0 0 4px; padding: 0 0 2px; border-bottom: 1px solid var(--ink); font: 400 30px/42px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive; overflow-wrap: anywhere; }
 /* A sheet of paper is narrow too, so these are for the screen only. */
 @media screen {
 @container page (max-width: 676px) {

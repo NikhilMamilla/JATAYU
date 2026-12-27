@@ -131,6 +131,25 @@ describe("the printed memo", () => {
     expect(paper().textContent).toContain("The money went in a circle.");
     expect(paper().textContent).not.toContain("No decision yet");
   });
+  it("T-UI-181: only an approved paper is signed, with the stored name, role and time, and the code of its own memo", async () => {
+    const last = { kind: "APPROVE", reason_text: "", decided_by_name: "officer1", decided_by_role: "officer", decided_at: "2026-12-26T05:00:00Z", run_no: 1 } as const;
+    const sign = async (d: Partial<CaseDetail>, p = packet()) => {
+      cleanup();
+      show(p, detail(d));
+      await screen.findByRole("article");
+      return paper().querySelector(".printout-signed")?.textContent ?? null;
+    };
+    const signed = await sign({ status: "APPROVED", last_decision: last });
+    expect(signed).toMatch(/^officer1Signed in Saakshya, credit officer, .*2026.*Memo code bbbbbbbb$/);
+    expect(paper().textContent).not.toContain("Name, date and signature");
+    expect(paper().textContent).not.toMatch(/e-?sign|digital(ly)? sign|legal/i);
+    expect(await sign({ status: "APPROVED", last_decision: { ...last, run_no: 2 } })).not.toContain("Memo code"); // the memo of another run
+    expect(await sign({ status: "APPROVED", last_decision: { ...last, decided_by_name: null } })).toBeNull();
+    expect(await sign({ status: "REJECTED", last_decision: { ...last, kind: "REJECT" } })).toBeNull();
+    expect(await sign({ status: "SENT_BACK", last_decision: { ...last, kind: "SEND_BACK" } })).toBeNull();
+    expect(await sign({})).toBeNull();
+    expect(paper().textContent).toContain("Name, date and signature");
+  });
   it("says why there is nothing to print", async () => {
     const base = packet();
     show({ ...base, cam: { ...base.cam, sentences: [] } });

@@ -9,7 +9,7 @@ import { useAuth } from "../../auth/AuthContext";
 import { BackLink } from "../../components/BackLink";
 import { CaseError } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
-import { whoText } from "../../lib/decision";
+import { roleText, whoText } from "../../lib/decision";
 import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { formatWhen } from "../../lib/when";
 import { Icon, Loader, Logo } from "../../ui";
@@ -82,6 +82,7 @@ export function Paper({ data }: { data: PaperData }) {
   const sections = [...new Set(kept.map((s) => s.section))];
   const [say, tone] = answer(detail, packet);
   const done = DECIDED[detail.status] ? detail.last_decision : null;
+  const signed = detail.status === "APPROVED" && done?.kind === "APPROVE" && done.decided_by_name ? done : null;
   const facts: [string, string][] = [
     ["Asked for", detail.requested_amount_paise === null || detail.requested_amount_paise === undefined ? "Not known" : rupees(detail.requested_amount_paise)],
     ["Proposed loan", noLoan ? "No loan fits" : rupees(proposal.amount_paise)],
@@ -145,6 +146,14 @@ export function Paper({ data }: { data: PaperData }) {
           <>
             <p><strong>{DECIDED[detail.status]}</strong> by {whoText(done)} on {formatWhen(done.decided_at)}.</p>
             {done.reason_text.trim() !== "" && <p>Reason: {done.reason_text}</p>}
+            {signed && (
+              <div className="printout-signed">
+                <p className="printout-signature">{signed.decided_by_name}</p>
+                <p>Signed in Saakshya, {roleText(signed)}, {formatWhen(signed.decided_at)}</p>
+                {/* Only the memo of the run that was decided: the hash on the page belongs to packet.run_no. */}
+                {signed.run_no === packet.run_no && <p>Memo code <code>{packet.cam_hash.slice(0, 8)}</code></p>}
+              </div>
+            )}
           </>
         ) : (
           <>
