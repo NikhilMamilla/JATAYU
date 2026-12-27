@@ -16,7 +16,7 @@ export interface Outcome {
 export function statusOutcome(status: CaseSummary["status"]): Outcome | null {
   switch (status) {
     case "NEEDS_DOCS":
-      return { word: "Needs documents", why: "A needed paper is missing, so there is no result yet.", tone: "warn", icon: "triangle-alert" };
+      return { word: "Needs documents", why: "The bank statement is missing, so the agents stopped.", tone: "warn", icon: "triangle-alert" };
     case "QUEUED":
     case "RUNNING":
       return { word: "Agents working", why: "The result comes in about half a minute.", tone: "neutral", icon: "loader-circle" };
