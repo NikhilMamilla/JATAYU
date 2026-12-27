@@ -47,7 +47,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 
 All eight agents, all checks, the rules, Hetu and the pages work without internet. Two things need it, and both are off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
 
-- **sending an e-mail** to the customer, only to addresses on a list;
+- **sending an e-mail** to the customer, only to addresses on a list, or to any address when the list holds a `*`;
 - **Sarathi's wider answers**, when a general question has no answer in the app. A question in which the server recognises a customer is not sent. A rare name can still be missed. The admin can switch this off for everybody.
 
 ## Start the demo

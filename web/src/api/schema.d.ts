@@ -1275,6 +1275,11 @@ export interface components {
         };
         /** ContactView */
         ContactView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
             /** Email */
             email: string | null;
         };
@@ -1922,6 +1927,11 @@ export interface components {
         };
         /** MessageBoxView */
         MessageBoxView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
             /**
              * Can Send
              * @description An officer or admin

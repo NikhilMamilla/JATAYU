@@ -132,7 +132,9 @@ mkdir -p ~/.saakshya && chmod 700 ~/.saakshya
 cp docs/setup/secrets.env.example ~/.saakshya/secrets.env && chmod 600 ~/.saakshya/secrets.env
 nano ~/.saakshya/secrets.env
 ```
-4. Fill in: `SAAKSHYA_MAIL_HOST=smtp.gmail.com`, `SAAKSHYA_MAIL_PORT=465`, `SAAKSHYA_MAIL_USER` and `SAAKSHYA_MAIL_FROM` = the address of that account, `SAAKSHYA_MAIL_PASSWORD` = the 16 letters without spaces, `SAAKSHYA_MAIL_ALLOWED` = your own test addresses with commas between them. **Only these addresses can get a mail.** Empty means nobody.
+4. Fill in: `SAAKSHYA_MAIL_HOST=smtp.gmail.com`, `SAAKSHYA_MAIL_PORT=465`, `SAAKSHYA_MAIL_USER` and `SAAKSHYA_MAIL_FROM` = the address of that account, `SAAKSHYA_MAIL_PASSWORD` = the 16 letters without spaces, `SAAKSHYA_MAIL_ALLOWED` = who can get a mail:
+   - addresses with commas between them: only these. Empty means nobody.
+   - `*`, alone or in the list: **any valid address that the officer types**. Such a mail goes to a real person, so check the address before you say yes. When the address is not in the list by name, the mail ends with "This is a student demo with made-up data. It is not a real loan decision." The box shows this line before you confirm.
 5. Start the demo again: `demo_live.sh` passes the file to the API container. It never prints it.
 
 Never put this file into the repository or a chat. If other users of the computer can read it, the app says so and does not use it (`chmod 600` repairs it).

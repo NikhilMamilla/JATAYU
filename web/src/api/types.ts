@@ -57,6 +57,7 @@ export type BriefView = Schemas["BriefView"];
 export type WayView = Schemas["WayView"];
 export type ChangesView = Schemas["ChangesView"];
 export type MessageBoxView = Schemas["MessageBoxView"];
+export type ContactView = Schemas["ContactView"];
 export type SendBody = Schemas["SendBody"];
 export type SendResult = Schemas["SendResult"];
 export type PlanView = Schemas["PlanView"];

@@ -1333,6 +1333,18 @@
       "ContactView": {
         "additionalProperties": false,
         "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
           "email": {
             "anyOf": [
               {
@@ -1348,7 +1360,8 @@
           }
         },
         "required": [
-          "email"
+          "email",
+          "added_line"
         ],
         "title": "ContactView",
         "type": "object"
@@ -3182,6 +3195,18 @@
       "MessageBoxView": {
         "additionalProperties": false,
         "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
           "can_send": {
             "description": "An officer or admin",
             "title": "Can Send",
@@ -3279,6 +3304,7 @@
           "can_send",
           "email",
           "note",
+          "added_line",
           "drafts",
           "reasons",
           "reason",

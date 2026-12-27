@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import type { ApiClient } from "../../api/client";
-import type { MessageBoxView } from "../../api/types";
+import type { ContactView, MessageBoxView } from "../../api/types";
 import { ErrorNotice } from "../../components/common";
 import { ConfirmBox } from "../../components/ConfirmBox";
 import { type ApiError, toApiError } from "../../errors";
@@ -63,7 +63,7 @@ export function MessageBox({ caseId, client, none }: { caseId: string; client: M
         {canWrite && <p className="muted">{box.kind === "PAPERS" || box.kind === "SENT_BACK" ? "This asks for papers. It is not a decision." : "This tells them the decision."}</p>}
       </div>
       {shown.map((m) => <Told key={m.message_id} message={m} />)}
-      {canWrite && (!told || again) && <Write box={box} caseId={caseId} client={client} onDone={async (ok) => { if (ok) setAgain(false); await load().catch(() => undefined); }} onAddress={(email) => setBox({ ...box, email })} />}
+      {canWrite && (!told || again) && <Write box={box} caseId={caseId} client={client} onDone={async (ok) => { if (ok) setAgain(false); await load().catch(() => undefined); }} onAddress={(saved) => setBox({ ...box, ...saved })} />}
       {canWrite && told && !again && <p><button type="button" className="linklike" onClick={() => setAgain(true)}>Write another message</button></p>}
     </section>
   );
@@ -84,7 +84,7 @@ function Told({ message: m }: { message: Sent }) {
   );
 }
 
-function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView; caseId: string; client: MessageClient; onDone: (sent: boolean) => Promise<void>; onAddress: (email: string) => void }) {
+function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView; caseId: string; client: MessageClient; onDone: (sent: boolean) => Promise<void>; onAddress: (saved: ContactView) => void }) {
   const { key, reset } = useIdempotencyKey();
   const [lang, setLang] = useState<Lang>("en");
   const [reason, setReason] = useState(box.reason ?? null);
@@ -156,6 +156,7 @@ function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView
       {asking && email !== null ? (
         <ConfirmBox title={`Send this to ${email}?`} yes="Yes, send it" onYes={send} onNo={() => setAsking(false)}>
           <p>It goes out once, in {nameOf(lang)}. The audit trail records that you told the customer.</p>
+          {box.added_line && <p>This line is added at the end: “{box.added_line}”</p>}
         </ConfirmBox>
       ) : (
         <div className="actions">
@@ -168,7 +169,7 @@ function Write({ box, caseId, client, onDone, onAddress }: { box: MessageBoxView
   );
 }
 
-function Address({ email, caseId, client, onSaved }: { email: string | null; caseId: string; client: MessageClient; onSaved: (email: string) => void }) {
+function Address({ email, caseId, client, onSaved }: { email: string | null; caseId: string; client: MessageClient; onSaved: (saved: ContactView) => void }) {
   const [open, setOpen] = useState(email === null);
   const [value, setValue] = useState(email ?? "");
   const [wrong, setWrong] = useState(false);
@@ -181,9 +182,9 @@ function Address({ email, caseId, client, onSaved }: { email: string | null; cas
     setBusy(true);
     setError(null);
     try {
-      await client.setContact(caseId, next);
+      const saved = await client.setContact(caseId, next);
       setOpen(false);
-      onSaved(next);
+      onSaved(saved);
     } catch (err: unknown) {
       setError(toApiError(err));
     } finally {

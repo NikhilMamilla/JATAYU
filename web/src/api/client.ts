@@ -45,6 +45,7 @@ import type {
   BriefView,
   ChangesView,
   WayView,
+  ContactView,
   MessageBoxView,
   SendBody,
   SendResult,
@@ -391,7 +392,7 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/message`);
   }
 
-  setContact(caseId: string, email: string): Promise<{ email?: string | null }> {
+  setContact(caseId: string, email: string): Promise<ContactView> {
     return this.request("PUT", `/api/v1/cases/${encodeURIComponent(caseId)}/contact`, { body: { email } });
   }
 

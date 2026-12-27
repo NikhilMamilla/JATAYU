@@ -20,7 +20,7 @@ from tests.api.test_lifecycle_services import (
 from tests.api.test_mailer import TO, secrets
 from tests.api.test_real_worker import _complete_with_the_real_worker
 
-from saakshya.api.mailer import Mailer
+from saakshya.api.mailer import DEMO_LINE, Mailer
 from saakshya.store import customer_messages
 
 pytestmark = pytest.mark.unit
@@ -95,7 +95,7 @@ def test_an_approval_is_sent_once_and_recorded(office: Office) -> None:
     assert [d["language"] for d in box["drafts"]] == ["en", "te", "hi"]
     p = office.call("GET", "/review").json()["proposal"]
     assert f"over {p['tenure_months']} months" in box["drafts"][0]["text"]
-    assert office.call("PUT", "/contact", {"email": TO}).json() == {"email": TO}
+    assert office.call("PUT", "/contact", {"email": TO}).json() == {"email": TO, "added_line": None}
 
     telugu = box["drafts"][1]
     body = {"to": TO, "language": "te", "subject": telugu["subject"], "text": telugu["text"]}
@@ -207,7 +207,7 @@ def test_each_failure_is_one_plain_sentence(office: Office) -> None:
     port = office.server.port
     assert note(None) == "E-mail is not set up on this computer. You can copy the text."
     assert "the file with the mail password" in note(secrets(office.folder, port, 0o644))
-    assert note(secrets(office.folder, port, ALLOWED="x@y.example")) == "This demo sends only to its own test addresses."  # fmt: skip
+    assert note(secrets(office.folder, port, ALLOWED="x@y.example")) == "This address is not on the list of addresses that may get a mail. Tell the admin."  # fmt: skip
     assert office.box()["messages"] == []  # nothing was tried, so nothing is stored
     assert note(secrets(office.folder, port, PASSWORD="wrong")) == "The mail account did not accept us. Tell the admin."  # fmt: skip
     office.server.trick = "HANG"
@@ -219,6 +219,29 @@ def test_each_failure_is_one_plain_sentence(office: Office) -> None:
     office.use(secrets(office.folder, port))
     assert office.call("POST", "/message", body).json()["sent"] is True
     assert len(office.server.mails) == 1 and len(office.events()) == 1
+
+
+@pytest.mark.parametrize("kind", ["APPROVE", "REJECT", "SEND_BACK"])
+def test_with_a_star_any_address_gets_it_once_and_the_page_keeps_the_added_line(
+    office: Office, kind: str
+) -> None:
+    other = "owner@real-business.example"
+    office.use(secrets(office.folder, office.server.port, ALLOWED="*"))
+    before = office.call("POST", "/message", {"to": other, "language": "en", "subject": "S", "text": "T"})  # fmt: skip
+    assert before.status_code == 409 and office.server.calls == 0  # no decision yet
+    body = {**office.ready(kind), "to": other}
+    assert office.call("POST", "/message", body).status_code == 422  # not the stored address
+    saved = office.call("PUT", "/contact", {"email": other}).json()
+    assert saved == {"email": other, "added_line": DEMO_LINE}
+    assert office.box()["added_line"] == DEMO_LINE and office.box("analyst1")["added_line"] is None
+    assert office.call("POST", "/message", body, user="analyst1").status_code == 403
+    for _ in range(2):  # a second click
+        assert office.call("POST", "/message", body).json()["sent"] is True
+    (mail,), (sent,), (event,) = office.server.mails, office.box()["messages"], office.events()
+    assert mail["To"] == other and words(mail) == sent["text"]
+    assert sent["text"].splitlines()[-1] == DEMO_LINE
+    assert sent["text"].startswith(str(body["text"]).rstrip())
+    assert event["actor_name"] == "officer1" and other not in json.dumps(event)
 
 
 def test_a_line_that_breaks_after_the_text_is_not_called_sent(office: Office) -> None:
