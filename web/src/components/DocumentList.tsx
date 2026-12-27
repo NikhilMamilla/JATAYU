@@ -4,6 +4,7 @@
 import { useState } from "react";
 
 import type { WorkflowView } from "../api/types";
+import { PAGES_REFUSED, usePagePictures } from "../auth/pagePictures";
 import { DOCUMENT_KINDS, type DocumentKind, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { titleName } from "../lib/names";
 import { Icon } from "../ui";
@@ -51,7 +52,8 @@ export function DocumentList({
   const others = documents.filter((d) => !DOCUMENT_KINDS.some((k) => k.type === d.doc_type));
   const banks = documents.filter((d) => d.doc_type === "BANK_STATEMENT");
   const related = banks.filter((d) => d.holder_role && d.holder_role !== "APPLICANT").map((d) => holderText(d) ?? "");
-  const canView = client?.getDocumentPage !== undefined;
+  const pictures = usePagePictures();
+  const canView = pictures && client?.getDocumentPage !== undefined;
 
   const file = (kind: string, d: CaseDocument) => {
     const holder = holderText(d);
@@ -124,6 +126,7 @@ export function DocumentList({
           )}
         </div>
       </div>
+      {!pictures && documents.some((d) => d.file) && <p className="res-no-pictures">{PAGES_REFUSED}</p>}
       {viewed && canView && <PageViewer client={client as PageClient} caseId={caseId} doc={viewed} onClose={() => setViewed(null)} />}
     </div>
   );

@@ -12,6 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { flushSync } from "react-dom";
 
 import type { DocType, EvidenceBatch, EvidenceView } from "../api/types";
+import { PAGES_REFUSED, usePagePictures } from "../auth/pagePictures";
 import { ErrorNotice } from "../components/common";
 import { PageCut } from "../components/PageCut";
 import type { PageClient } from "../components/PageViewer";
@@ -479,6 +480,8 @@ function NotReady({ state, onRetry }: { state: Exclude<EvidenceState, { kind: "r
 function ProofCard({ client, caseId, view, holder, badge, tech }: { client: EvidenceClient; caseId: string; view: EvidenceView; holder: string | undefined; badge: string | undefined; tech: boolean }) {
   const [whole, setWhole] = useState(false);
   const [cut, setCut] = useState(false);
+  const allowed = usePagePictures(); // an analyst gets the text only: a picture shows the full PAN
+  const pictures = allowed && client.getDocumentPage !== undefined;
   const money = view.kind === "T" && view.txn_date && view.direction && view.amount_paise !== null && view.amount_paise !== undefined;
   const paper = (view.doc_type && PAPER_NAMES[view.doc_type]) || "Document";
   const title = holder && view.doc_type === "BANK_STATEMENT" ? `${titleName(holder)}’s statement` : paper;
@@ -501,10 +504,13 @@ function ProofCard({ client, caseId, view, holder, badge, tech }: { client: Evid
         </p>
         {cut && <button type="button" onClick={() => setWhole(!whole)}>{whole ? "Show only the row" : "Show the whole page"}</button>}
       </header>
-      {client.getDocumentPage ? (
+      {pictures ? (
         <PageCut client={client as PageClient} caseId={caseId} docId={view.doc_id} page={Math.max(1, view.page)} evId={view.ev_id} title={title} whole={whole} onCut={setCut} />
       ) : (
-        <div className="proof-text">{text}</div>
+        <div className="proof-text">
+          {text}
+          {!allowed && <p className="muted">{PAGES_REFUSED}</p>}
+        </div>
       )}
       {tech && (
         <div className="proof-tech">
@@ -512,7 +518,7 @@ function ProofCard({ client, caseId, view, holder, badge, tech }: { client: Evid
             Evidence id <span className="evidence-id">{view.ev_id}</span> · Document <code>{view.doc_id}</code> · Kind: {KIND_NAMES[view.kind]} · Read by: {sourceText(view.extraction_source)} · Confidence:{" "}
             {confidenceText(view.confidence_pct)} · Recorded in run {view.created_run_no}
           </p>
-          {client.getDocumentPage && (
+          {pictures && (
             <>
               <h3>Text on the document</h3>
               {text}
