@@ -91,6 +91,8 @@
   .run-parts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .message-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
   .message-row-tall > .message-label { padding-top: 0; }
+  .message-langs { width: 100%; }
+  .message-langs button { flex: 1; min-width: 0; padding-inline: 8px; }
   .message-write > :is(.warn, .error, .actions, .confirm) { margin-left: 0; }
   .message-told > p { padding-right: 0; }
   .message-told summary { position: static; margin-top: 12px; width: max-content; }
