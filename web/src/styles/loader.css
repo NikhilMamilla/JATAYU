@@ -14,6 +14,9 @@
   .loader-page .logo-ess { animation: loader-build-ess 2.4s ease-in-out infinite; }
   .loader-page .logo-foot { animation: loader-build-foot 2.4s ease-in-out infinite; }
   .loader-page .logo-dot { animation: loader-build-dot 2.4s ease-out infinite; }
+  /* It takes over from the still logo of index.html, so it starts where the logo is whole. */
+  .loader-page.loader-started :is(.logo-sheet1, .logo-sheet2, .logo-ess, .logo-foot, .logo-dot) { animation-delay: -1.85s; }
+  .loader-page.loader-started :is(.logo-line1, .logo-line2, .logo-line3) { animation-delay: -1.4s; }
   .loader-part .logo-line1 { animation: loader-light 1.2s linear infinite; }
   .loader-part .logo-line2 { animation: loader-light 1.2s linear 0.2s infinite; }
   .loader-part .logo-line3 { animation: loader-light 1.2s linear 0.4s infinite; }
