@@ -250,6 +250,25 @@ def test_p_bnc_01_shuffle_invariance(seed: int) -> None:
 _design_bounces_fixed = _design_bounces()
 
 
+def test_t_bnc_07_a_charge_row_with_its_own_reference_joins_the_return_it_belongs_to() -> None:
+    """T-BNC-07: most banks print a new reference on every row, so the charge has another one than the
+    returned cheque. One returned cheque with its charge is one event, not two."""
+    day = date(2026, 1, 11)
+    one = [
+        tx(day, "CR", 4_00_000, "I/W CHQ RTN 004514 FUNDS INSUFFICIENT", ref="700101"),
+        tx(day, "DR", 590 * RS, "CHQ RTN CHGS 004514", ref="700102"),
+    ]
+    assert [e.kind for e in bounce_events(one)] == [ReturnKind.OWN_PAYMENT]
+    two = [
+        *one,
+        tx(day, "CR", 5_00_000, "I/W CHQ RTN 004515 FUNDS INSUFFICIENT", ref="700103"),
+        tx(day, "DR", 590 * RS, "CHQ RTN CHGS 004515", ref="700104"),
+    ]
+    assert len(bounce_events(two)) == 2
+    alone = [tx(day, "DR", 590 * RS, "CHQ RTN CHGS 004514", ref="700102")]
+    assert len(bounce_events(alone)) == 1  # a bank only charges for a return that happened
+
+
 # ------------------------------------------------------------------------------ ABB
 
 
