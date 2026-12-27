@@ -99,8 +99,8 @@ export function explain(line: Line, before: readonly Line[], records: Records): 
       const file = workflow.documents.find((d) => d.doc_id === line.codes?.[0]);
       if (!file) return null;
       const pages = file.page_count ? plural(file.page_count, "page") : "The file";
-      if (file.read_status === "PARSED") return `${pages}, opened in a locked process and read.`;
-      if (file.read_status === "PARTIAL") return `${pages}, opened in a locked process. Not all of it could be checked.`;
+      if (file.read_status === "PARSED") return `${pages}, opened in its own limited process and read.`;
+      if (file.read_status === "PARTIAL") return `${pages}, opened in its own limited process. Not all of it could be checked.`;
       return file.read_status === "NEEDS_PASSWORD" ? "The file asks for a password, so it could not be read." : file.read_status ? "The file could not be read." : null;
     }
     case "FIGURE":
