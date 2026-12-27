@@ -251,11 +251,11 @@ class LifecycleServices:
     def list_cases(
         self, status: CaseStatus | None, offset: int, limit: int
     ) -> tuple[list[CaseSummary], int]:
-        """The store lists without a status filter or a total, so the adapter pages through it (request #5)."""
+        """Reads only the rows of the page. Reading them all was the slowest step with many users."""
         conn = self._conn()
-        matching = [r for r in self._all_cases(conn) if status is None or r.status == status]
-        page = matching[offset : offset + limit]
-        return [self._summary(conn, r) for r in page], len(matching)
+        page = lifecycle.list_cases(conn, limit=limit, offset=offset, status=status)
+        total = lifecycle.count_cases(conn, status=status)
+        return [self._summary(conn, r) for r in page], total
 
     def get_case(self, case_id: str) -> CaseDetail | None:
         conn = self._conn()
