@@ -31,6 +31,8 @@ const NAME_ENDINGS: readonly { pattern: RegExp; ending: string; letter: string }
 ];
 
 const PAN_SHAPE = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+/** How the server shows a PAN to an analyst: only the last 4 characters (api/masking.py). */
+const PAN_MASKED = /^X{6}[0-9]{3}[A-Z]$/;
 const UDYAM_SHAPE = /^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$/;
 /** Papers whose evidence text for a PAN is the printed value. */
 const PAN_PAPERS = ["KYC", "LOAN_APPLICATION", "UDYAM", "BUREAU_REPORT"] as const;
@@ -62,6 +64,7 @@ export function panNote(items: readonly Item[]): Note {
   if (!pan) return { id: "pan", name, word: "Not checked", why: "No PAN was read from the papers.", ev: [] };
   const ev = [pan.ev_id];
   const value = canonical(pan.text_excerpt);
+  if (PAN_MASKED.test(value)) return { id: "pan", name, word: "Not checked", why: "Your role sees only the last 4 characters of the PAN, so its shape is not looked at here.", ev };
   if (!PAN_SHAPE.test(value)) return { id: "pan", name, word: "Look at this", why: "The PAN does not have the shape of a PAN: five letters, four digits and one letter.", ev };
   const letter = value.charAt(3);
   const holder = PAN_HOLDER[letter];

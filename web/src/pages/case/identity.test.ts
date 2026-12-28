@@ -40,6 +40,13 @@ test("a PAN of the wrong shape, an unused 4th letter or a look-alike letter is s
   expect(panNote([PAN(" syncs6770q ")]).word).toBe("Could not tell"); // spaces and lower case are only tidied
 });
 
+test("a PAN masked for an analyst is not checked, and never called a wrong shape", () => {
+  const note = panNote([PAN("XXXXXX770Q"), NAME("MERUVA TEXTILES PRIVATE LIMITED")]);
+  expect(note).toMatchObject({ word: "Not checked", ev: ["ev:AAAAAA:F:p001:r002"] });
+  expect(note.why).toBe("Your role sees only the last 4 characters of the PAN, so its shape is not looked at here.");
+  expect(panNote([PAN("XXXXX6770Q")]).why).toBe("The 4th letter of the PAN is X, which no kind of holder has."); // not the masked form
+});
+
 test("no PAN read: not checked; the KYC record's PAN is the one read first", () => {
   expect(panNote([]).word).toBe("Not checked");
   expect(panNote([item("ev:CCCCCC:F:p001:r001", "GST_RETURN_3B", "pan", "GSTR-3B return field pan")]).word).toBe("Not checked");
