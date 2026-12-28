@@ -169,4 +169,33 @@ test("match: when the agents say a comparison could not be made, Could not tell"
   const got = checksFor(kyc, facts({ documents: papers, unsure: new Set(["KYC_MATCH"]) })).match;
   expect(got.word).toBe("Could not tell");
   expect(checksFor(doc("D-FS", "FINANCIAL_STATEMENTS", "PARSED"), facts({ documents: papers })).match.word).toBe("Not checked"); // no agent compares it
+
+test("the shape of the PAN and of the Udyam number, read from what the credit step cites", async () => {
+  const PAN_EV = "ev:CCCCCC:F:p001:r002";
+  const UDYAM_EV = "ev:DDDDDD:F:p001:r001";
+  const items = [
+    { ev_id: PAN_EV, doc_id: "D-KYC", doc_type: "KYC", field_name: "pan", text_excerpt: "SYNPS6770Q" },
+    { ev_id: "ev:CCCCCC:F:p001:r001", doc_id: "D-KYC", doc_type: "KYC", field_name: "name", text_excerpt: "GANGA FOODS PRIVATE LIMITED" },
+    { ev_id: UDYAM_EV, doc_id: "D-UDYAM", doc_type: "UDYAM", field_name: "registration_number", text_excerpt: "UDYAM-TS-00-6746770" },
+  ];
+  const getEvidenceList = vi.fn(async (_case: string, ids: readonly string[]) => ({ case_id: "C1", missing: [], items: items.filter((i) => ids.includes(i.ev_id)) }));
+  const metrics = [{ code: "KYC_MATCH", ev_ids: [PAN_EV, "ev:CCCCCC:F:p001:r001"] }, { code: "UDYAM_VALID", ev_ids: [UDYAM_EV] }];
+  const onEvidence = show({ packet: packet([], metrics), client: { getEvidenceList } as never });
+  const pan = await screen.findByRole("button", { name: /^Look at this: Shape of the PAN\. The 4th letter of the PAN is P, the letter of a person\./ });
+  expect(screen.getByRole("button", { name: /^Passed: Shape of the Udyam number\./ })).toBeTruthy();
+  expect(screen.getByText("Only the shape of each number is looked at here, not any government record.")).toBeTruthy();
+  await userEvent.click(pan);
+  expect(onEvidence).toHaveBeenCalledWith([PAN_EV, "ev:CCCCCC:F:p001:r001"]);
+  expect(getEvidenceList).toHaveBeenCalledWith("C1", [PAN_EV, "ev:CCCCCC:F:p001:r001", UDYAM_EV]);
+});
+
+test("when the numbers can't be read the table above stays, and nothing about them passes", async () => {
+  const getEvidenceList = vi.fn(async (_case: string, ids: readonly string[]) => {
+    if (ids.includes("ev:CCCCCC:F:p001:r002")) throw new ApiError("E-NET-002", 0, false, null);
+    return { case_id: "C1", missing: [], items: [] };
+  });
+  show({ packet: packet([], [{ code: "KYC_MATCH", ev_ids: ["ev:CCCCCC:F:p001:r002"] }]), client: { getEvidenceList } as never });
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.getByRole("table")).toBeTruthy();
+  expect(screen.queryByText(/Shape of the PAN/)).toBeNull();
 });

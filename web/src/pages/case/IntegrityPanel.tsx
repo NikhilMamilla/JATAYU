@@ -9,6 +9,7 @@ import { holderText } from "../../components/DocumentList";
 import { type ApiError, toApiError } from "../../errors";
 import { documentName } from "../../lib/documents";
 import { Chip, type ChipTone, Loader } from "../../ui";
+import { identityIds, type Note, panNote, SHAPE_NOTE, udyamNote } from "./identity";
 import { CHECKS, type Cell, checksFor, fileOf, idsToLookUp, type Word } from "./integrity";
 
 const TONE: Record<Word, ChipTone> = { Passed: "pass", "Look at this": "warn", "Could not tell": "neutral", "Not checked": "muted" };
@@ -72,34 +73,37 @@ export function IntegrityPanel({
       unsure: new Set(packet.metrics.filter((m) => m.status !== "OK").map((m) => m.code)),
     };
     return (
-      <div className="ig-scroll">
-        <table className="ig-table">
-          <caption className="sr-only">Each check for each document</caption>
-          <thead>
-            <tr>
-              <th scope="col">Document</th>
-              {CHECKS.map((c) => <th key={c.id} scope="col">{c.name}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {workflow.documents.map((doc) => {
-              const cells = checksFor(doc, facts);
-              const kind = documentName(doc.doc_type);
-              const holder = holderText(doc);
-              const name = holder ? `${kind}: ${holder}` : kind;
-              return (
-                <tr key={doc.doc_id}>
-                  <th scope="row">
-                    {kind}
-                    {holder && <span className="ig-holder muted"> {holder}</span>}
-                  </th>
-                  {CHECKS.map((c) => <td key={c.id}><Check cell={cells[c.id]} label={`${c.name}, ${name}`} onEvidence={onEvidence} /></td>)}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
+      <>
+        <div className="ig-scroll">
+          <table className="ig-table">
+            <caption className="sr-only">Each check for each document</caption>
+            <thead>
+              <tr>
+                <th scope="col">Document</th>
+                {CHECKS.map((c) => <th key={c.id} scope="col">{c.name}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {workflow.documents.map((doc) => {
+                const cells = checksFor(doc, facts);
+                const kind = documentName(doc.doc_type);
+                const holder = holderText(doc);
+                const name = holder ? `${kind}: ${holder}` : kind;
+                return (
+                  <tr key={doc.doc_id}>
+                    <th scope="row">
+                      {kind}
+                      {holder && <span className="ig-holder muted"> {holder}</span>}
+                    </th>
+                    {CHECKS.map((c) => <td key={c.id}><Check cell={cells[c.id]} label={`${c.name}, ${name}`} onEvidence={onEvidence} /></td>)}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <IdentityNotes caseId={caseId} packet={packet} client={client} onEvidence={onEvidence} />
+      </>
     );
   };
 
@@ -109,6 +113,62 @@ export function IntegrityPanel({
       {body()}
       <p className="muted ig-foot">{FOOTER}</p>
     </section>
+  );
+}
+
+type Notes = { kind: "loading" } | { kind: "ready"; notes: Note[] } | { kind: "error"; error: ApiError };
+
+/** The shape of the PAN and of the Udyam number, from the printed values the credit step cites. Its own read, so a
+ * failure here leaves the table above as it is. */
+function IdentityNotes({
+  caseId,
+  packet,
+  client,
+  onEvidence,
+}: {
+  caseId: string;
+  packet: ReviewPacket;
+  client: Pick<ApiClient, "getEvidenceList">;
+  onEvidence: (ids: string[]) => void;
+}) {
+  const ids = useMemo(() => identityIds(packet.metrics), [packet]);
+  const [state, setState] = useState<Notes>({ kind: "loading" });
+
+  useEffect(() => {
+    let active = true;
+    const done = (items: Parameters<typeof panNote>[0]) => active && setState({ kind: "ready", notes: [panNote(items), udyamNote(items)] });
+    if (ids.length === 0) {
+      done([]);
+      return;
+    }
+    setState({ kind: "loading" });
+    client.getEvidenceList(caseId, ids).then(
+      (batch) => done(batch.items),
+      (err: unknown) => active && setState({ kind: "error", error: toApiError(err) }),
+    );
+    return () => {
+      active = false;
+    };
+  }, [caseId, client, ids]);
+
+  return (
+    <div className="ig-ids">
+      <h3 className="ig-ids-title">Shape of the numbers</h3>
+      {state.kind === "loading" && <Loader>Reading the PAN and the Udyam number</Loader>}
+      {state.kind === "error" && <ErrorNotice error={state.error} />}
+      {state.kind === "ready" && (
+        <ul className="ig-ids-list">
+          {state.notes.map((n) => (
+            <li key={n.id}>
+              <Check cell={n} label={n.name} onEvidence={onEvidence} />
+              <span className="ig-ids-name">{n.name}</span>
+              <span className="muted" aria-hidden="true">{n.why}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="muted">{SHAPE_NOTE}</p>
+    </div>
   );
 }
 
