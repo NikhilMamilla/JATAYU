@@ -398,3 +398,16 @@ In review: two decisions on one case at the same moment (4 tests, 30 rounds each
 PLANNED: a load test of the read pages, a restart test, the printable case report.
 
 Demo grades are unchanged: Meruva A, Talari E, Palmora waits for the bank statement.
+
+### Nikhil, Mon 28 Dec 2026, 12:20 (covers the morning; no 08:00 block was written)
+Merged into `integration`, each with the GitHub check green on the exact head: #438, #434, #439, #440, #441, #446 (migration 0012), #443, #442, #445. Tip `b39fdbc`, green.
+
+In review: #450 holds #435, #436, #437, #444, #447, #448, #449 and #451 together, so that they are checked once. All eight were read and passed review.
+
+WORKING on #450, tried in the running app as officer and analyst (before #451 was added): red flags, count of objections, what the memo points to, document checks, trade context, stress test, and PAN and account numbers masked for the analyst.
+
+Changed number, on purpose (#442): Talari Traders passes 11 of 15 rules (it was 12). 2 did not pass and 2 could not be checked, because its statements cover 3 months and the returned cheques rule needs 6 full months.
+
+Independent set: 12 of 14 constructed cases right. It is a small sample made by the same team, not real-world accuracy.
+
+Not done: consent record (H6, Hansika, due 15:00); the final 280 and 14 case runs (Sathwik, after the last merge). Dropped: R6, the click on an arrow of the money circle.
