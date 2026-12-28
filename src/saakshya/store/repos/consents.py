@@ -44,7 +44,7 @@ def list_for_case(conn: sqlite3.Connection, case_id: str) -> list[Consent]:
     """Oldest first, the order they were recorded in."""
     rows = conn.execute(
         "SELECT consent_id, case_id, basis, purpose, notice_version, recorded_by, recorded_at FROM case_consents "
-        "WHERE case_id = ? ORDER BY recorded_at, consent_id",
+        "WHERE case_id = ? ORDER BY recorded_at, rowid",
         (case_id,),
     ).fetchall()
     return [

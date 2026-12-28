@@ -400,8 +400,6 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
   }
 
-  /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only
-   * listed in `missing`. */
   /** The consent records of a case, oldest first, with the note that is shown with them. */
   getConsent(caseId: string): Promise<ConsentListView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`);
@@ -412,6 +410,8 @@ export class ApiClient {
     return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`, { body });
   }
 
+  /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only
+   * listed in `missing`. */
   getEvidenceList(caseId: string, evIds: readonly string[]): Promise<EvidenceBatch> {
     const query = new URLSearchParams(evIds.map((ev) => ["ids", ev]));
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence?${query.toString()}`);

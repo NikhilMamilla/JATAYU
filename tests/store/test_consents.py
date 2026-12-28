@@ -69,6 +69,14 @@ def test_a_record_is_added_and_read_back_in_order(
     )
 
 
+def test_records_of_the_same_moment_stay_in_the_order_they_were_added(
+    ready: sqlite3.Connection,
+) -> None:
+    # a new clock each time: one same moment
+    added = [_record(ready, FakeClock()) for _ in range(6)]
+    assert repo.list_for_case(ready, CASE) == added
+
+
 def test_an_analyst_may_not_record_and_nothing_is_written(
     ready: sqlite3.Connection, clock: FakeClock
 ) -> None:
