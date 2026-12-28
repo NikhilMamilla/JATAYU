@@ -8,8 +8,10 @@ are refused to the analyst, because a picture cannot be masked. Officers and adm
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import uuid
 from pathlib import Path
 from typing import Final
 
@@ -236,3 +238,66 @@ def test_t_msk_09_the_sweep_reads_every_route_an_analyst_may_read() -> None:
         "/api/v1/ready",
     }  # no case data, no user data
     assert analyst_reads >= SWEPT
+
+
+# ---------------------------------------------------------------- what is never masked: our own ids and hashes
+HASHES: Final = [hashlib.sha256(str(i).encode()).hexdigest() for i in range(200)]
+
+
+def test_t_msk_10_a_hash_or_uuid_is_never_changed() -> None:
+    """About a third of real SHA-256 values hold a run of 9+ digits; masking one would break the value."""
+    assert [h for h in HASHES if mask_text(h) != h] == []
+    for value in (str(uuid.UUID(int=123456789012)), uuid.UUID(int=123456789012).hex):
+        assert mask_text(value) == value
+    assert mask_text(f"sha256 {HASHES[0]} SYNCS1234X") == f"sha256 {HASHES[0]} XXXXXX234X"
+
+
+@pytest.mark.parametrize(
+    "ours",
+    [
+        "CASE-1234567890",
+        "RUN-CASE-1234567890-0001",
+        "DEC-1234567890",
+        "MSG-123456789012",
+        "USER-1234567890",
+        "LEDGER-1234567890",
+        "UPL-" + "1" * 24,
+        "CLAIM-1234567890123456",
+        "OBJ-AGENT-FAILED-CASE-1234567890-1-FRAUD",
+        "DOC-12345678",
+    ],
+)
+def test_t_msk_11_our_own_ids_stay_whole_in_any_text(ours: str) -> None:
+    assert mask_text(ours) == ours
+    assert mask_text(f"NEFT {ACCOUNT} for {ours}") == f"NEFT XXXXXXXX9012 for {ours}"
+
+
+def test_t_msk_12_id_and_hash_fields_are_kept_and_every_other_field_masked() -> None:
+    value = {
+        "case_id": "CASE-1234567890",
+        "proposal_hash": HASHES[1],
+        "doc_sha256": HASHES[2],
+        "ev_ids": ["ev:AAAAAA:F:p001:r001"],
+        "request_id": uuid.UUID(int=123456789012).hex,
+        "note": f"PAN SYNCS1234X, A/c {ACCOUNT}",
+    }
+    assert mask_value(value) == {**value, "note": "PAN XXXXXX234X, A/c XXXXXXXX9012"}
+
+
+def test_t_msk_13_the_analyst_reads_the_same_ids_and_hashes_as_the_officer(
+    case: tuple[StoreHarness, str, set[str], str],
+) -> None:
+    h, case_id, _, _ = case
+
+    def kept(user: str) -> dict[str, object]:
+        review = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers(user)).json()
+        listed = h.client.get(CASES, headers=h.headers(user)).json()
+        return {
+            "hashes": {k: v for k, v in review.items() if k.endswith("_hash")},
+            "case_ids": sorted(c["case_id"] for c in listed["items"]),
+            "ev_ids": sorted(e for s in review["cam"]["sentences"] for e in s["ev_ids"]),
+        }
+
+    officer, analyst = kept("officer1"), kept("analyst1")
+    assert officer["hashes"], "the review packet has no hash: the test would prove nothing"
+    assert analyst == officer

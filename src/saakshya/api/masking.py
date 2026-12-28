@@ -10,6 +10,12 @@ What counts:
 - an account number: a run of 9 to 18 digits inside a text. A value that is only a number ("145010110", "1.4433") is
   a figure, not an account number, and is left alone: no stored field holds a bare account number (the contracts keep
   only a masked form and a hash).
+
+What is never masked, because it is ours and cannot be a PAN or an account number, and masking it would break it:
+- a field whose name ends in `_id`, `_ids`, `_hash` or `sha256` (case_id, ev_ids, proposal_hash, doc_sha256);
+- inside any text: a hash or token of 32+ hex characters, a UUID, and an id we make (CASE-, RUN-, DEC-, MSG-, USER-,
+  LEDGER-, UPL-, CLAIM-, OBJ-, DOC- followed by letters, digits and dashes). About a third of SHA-256 values and a few
+  in a hundred CASE- ids hold a run of 9+ digits, which the account rule would otherwise cut.
 """
 
 from __future__ import annotations
@@ -31,28 +37,50 @@ PAGES_REFUSED: Final = "Your role can read the extracted text, not the page pict
 _PAN: Final = re.compile(r"(?<![A-Za-z])([A-Za-z]{5}[0-9]{4}[A-Za-z])(?![A-Za-z])")
 _ACCOUNT: Final = re.compile(r"(?<![0-9])[0-9]{9,18}(?![0-9])")
 _A_NUMBER: Final = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+_OURS: Final = re.compile(
+    r"(?<![A-Za-z0-9])(?:"
+    r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"  # a UUID
+    r"|[0-9a-fA-F]{32,}"  # a hash or a random token
+    r"|(?:CASE|RUN|DEC|MSG|USER|LEDGER|UPL|CLAIM|OBJ|DOC)-[A-Za-z0-9-]+"  # an id we make
+    r")(?![A-Za-z0-9])"
+)
+_KEPT_FIELDS: Final = ("_id", "_ids", "_hash", "sha256")
 
 
 def _keep_last_four(text: str) -> str:
     return "X" * (len(text) - 4) + text[-4:]
 
 
-def mask_text(text: str) -> str:
-    """The same text with every PAN and account number masked. A bare number is a figure and stays."""
-    if _A_NUMBER.fullmatch(text):
-        return text
+def _mask_free_text(text: str) -> str:
     masked = _PAN.sub(lambda m: _keep_last_four(m.group(1)), text)
     return _ACCOUNT.sub(lambda m: _keep_last_four(m.group(0)), masked)
 
 
-def mask_value(value: Any) -> Any:
-    """Every string in a JSON value, masked; keys, numbers and the shape stay as they are."""
+def mask_text(text: str) -> str:
+    """The same text with every PAN and account number masked. A bare number is a figure and stays; our own ids,
+    hashes and UUIDs stay whole, and only the text between them is masked."""
+    if _A_NUMBER.fullmatch(text):
+        return text
+    parts: list[str] = []
+    end = 0
+    for kept in _OURS.finditer(text):
+        parts += [_mask_free_text(text[end : kept.start()]), kept.group(0)]
+        end = kept.end()
+    parts.append(_mask_free_text(text[end:]))
+    return "".join(parts)
+
+
+def mask_value(value: Any, field: str = "") -> Any:
+    """Every string in a JSON value, masked; keys, numbers and the shape stay as they are, and so does every value of
+    an id or hash field (`field` is the name of the field the value sits in)."""
+    if field.endswith(_KEPT_FIELDS):
+        return value
     if isinstance(value, str):
         return mask_text(value)
     if isinstance(value, list):
-        return [mask_value(v) for v in value]
+        return [mask_value(v, field) for v in value]
     if isinstance(value, dict):
-        return {k: mask_value(v) for k, v in value.items()}
+        return {k: mask_value(v, k) for k, v in value.items()}
     return value
 
 
