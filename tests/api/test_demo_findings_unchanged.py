@@ -85,6 +85,11 @@ EXPECTED: dict[str, list[Row]] = {
         ("fraud", "GST_BANK_MISMATCH", "HIGH", ""),
         ("policy", "POLICY_HARD_FAIL", "CRITICAL", ""),
         ("policy", "POLICY_SOFT_FAIL", "HIGH", ""),
+        # Changed on purpose (K1): Talari has 3 months of bank statements, so "at most 3 returned
+        # cheques in 6 months" (POL-BNC-001, HARD, CRITICAL) can no longer pass on half the
+        # history. It could not be checked, and that is one more finding. The two other cases
+        # (6 months) are unchanged.
+        ("policy", "POLICY_UNKNOWN_FACT", "CRITICAL", ""),
         ("policy", "POLICY_UNKNOWN_FACT", "LOW", ""),
     ],
 }
