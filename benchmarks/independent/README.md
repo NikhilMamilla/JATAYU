@@ -64,3 +64,4 @@ depends on Saket's change and is run and listed but not scored until that change
 |---|---|---|---|
 | 1 | `1fb73e5` | 11 of 13 scored (S2 pending); H4 ended in `AGENT_FAILED` | `docs/results/independent_benchmark.md` |
 | 2 | `integration` `6dc8318` (with #442 and #443), runner from `639f2e3` | 12 of 14; H4 finishes | `docs/results/independent_benchmark_run2.md` |
+| 3, final | `integration` `82e7af9` (after the last merge, #454), the same commit as the final 280 cases | 12 of 14; the same as run 2 | `docs/results/independent_benchmark_run3.md` |
