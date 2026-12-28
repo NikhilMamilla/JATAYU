@@ -35,6 +35,7 @@ import "./styles/settings.css";
 import "./styles/governance.css";
 import "./styles/results.css";
 import "./styles/integrity.css";
+import "./styles/risk-summary.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 
