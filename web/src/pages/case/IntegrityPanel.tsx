@@ -68,6 +68,8 @@ export function IntegrityPanel({
       docOfFile: lookup.docOfFile,
       stepsDone: new Set(workflow.steps.filter((s) => s.state === "DONE").map((s) => s.agent)),
       ofType: workflow.documents.reduce((m, d) => m.set(d.doc_type, (m.get(d.doc_type) ?? 0) + 1), new Map<string, number>()),
+      documents: workflow.documents,
+      unsure: new Set(packet.metrics.filter((m) => m.status !== "OK").map((m) => m.code)),
     };
     return (
       <div className="ig-scroll">

@@ -27,8 +27,21 @@ type Reuse = BriefView["reuse"][number];
 const HIDDEN = new Set(["HIDDEN_TEXT", "INJECTION_PHRASE", "ACTIVE_CONTENT"]);
 const EDITED = new Set(["TAMPER_METADATA"]);
 const MATCH = new Set(["KYC_IDENTITY_MISMATCH", "KYC_IDENTITY_POSSIBLE", "UDYAM_INVALID", "GST_BANK_MISMATCH", "FS_MISMATCH", "ITR_MISMATCH", "GST_1_3B_MISMATCH"]);
-/** The papers whose names or numbers the agents compare with the other papers. */
-const COMPARED = new Set(["KYC", "UDYAM", "GST_RETURN_3B", "FINANCIAL_STATEMENTS", "BANK_STATEMENT"]);
+/** Which papers each paper is compared with, as the agents do it today:
+ * - KYC record: name and PAN against the loan application (credit step, `KYC_MATCH`; the bureau report and the
+ *   application's GSTIN are optional extras of the same check).
+ * - Udyam certificate: name and PAN against the applicant's KYC record (credit step, `UDYAM_VALID`).
+ * - GST return (GSTR-3B): sales against the credits of the business's own bank statements (fraud step, GST against
+ *   bank), and so a bank statement of the business against the GST return.
+ * Financial statements are compared with nothing (no agent raises `FS_MISMATCH`), so they are not in this list. */
+const COMPARED_WITH: Readonly<Record<string, readonly string[]>> = {
+  KYC: ["LOAN_APPLICATION"],
+  UDYAM: ["KYC"],
+  GST_RETURN_3B: ["BANK_STATEMENT"],
+  BANK_STATEMENT: ["GST_RETURN_3B"],
+};
+/** The metric in which the agents say whether the comparison of a paper could be made. */
+const METRIC_OF: Readonly<Record<string, string>> = { KYC: "KYC_MATCH", UDYAM: "UDYAM_VALID", GST_RETURN_3B: "BANK_TO_GST_RATIO", BANK_STATEMENT: "BANK_TO_GST_RATIO" };
 const UNREAD: Record<string, string> = {
   FAILED: "The file could not be read.",
   REJECTED: "The file was refused by the safety check.",
@@ -62,7 +75,14 @@ export interface Facts {
   /** How many documents of each type the case has: a reused paper with no evidence id is placed by its type only when
    * the case has one paper of that type. */
   ofType: ReadonlyMap<string, number>;
+  /** Every document of the run: a paper is compared only with others that are here and were read. */
+  documents: readonly Doc[];
+  /** Metrics the agents could not work out in full (status not OK): a comparison they could not make. */
+  unsure: ReadonlySet<string>;
 }
+
+/** A bank statement of the business itself (not of an owner or another party): only those are set against GST. */
+const ownBank = (d: Doc) => d.doc_type === "BANK_STATEMENT" && (!d.holder_role || d.holder_role === "APPLICANT");
 
 function mine(doc: Doc, facts: Facts, codes: (code: string) => boolean): FindingView[] {
   return (facts.findings ?? []).filter(
@@ -126,10 +146,16 @@ export function checksFor(doc: Doc, facts: Facts): Record<CheckId, Cell> {
   const match = (): Cell => {
     const found = mine(doc, facts, (c) => MATCH.has(c));
     if (found.length > 0) return cell("Look at this", said(found, "It does not agree with another paper."), evOf(found));
-    if (!COMPARED.has(doc.doc_type)) return cell("Not checked", "This paper is not compared with the others.");
+    const partners = COMPARED_WITH[doc.doc_type];
+    if (!partners) return cell("Not checked", "This paper is not compared with the others.");
     if (notRead) return notRead;
     if (!read) return cell("Could not tell", "The file was not read, so it could not be compared.");
+    if (bank && !ownBank(doc)) return cell("Not checked", "Only the business's own bank statements are compared with the GST return.");
     if (!facts.stepsDone.has("credit_risk") || !facts.stepsDone.has("fraud")) return cell("Not checked", "The comparison has not run yet.");
+    const others = facts.documents.filter((d) => d.doc_id !== doc.doc_id && partners.includes(d.doc_type) && (d.doc_type !== "BANK_STATEMENT" || ownBank(d)));
+    if (others.length === 0) return cell("Could not tell", "There was no other paper to compare it with.");
+    if (!others.some((d) => d.read_status === "PARSED" || d.read_status === "PARTIAL")) return cell("Could not tell", "The paper to compare it with could not be read.");
+    if (facts.unsure.has(METRIC_OF[doc.doc_type] ?? "")) return cell("Could not tell", "The agents could not make every comparison for this paper.");
     return cell("Passed", "The names and numbers agree with the other papers.");
   };
 

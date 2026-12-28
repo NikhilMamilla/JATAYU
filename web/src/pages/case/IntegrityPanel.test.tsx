@@ -15,7 +15,7 @@ const DONE = ["intake", "credit_risk", "fraud"].map((agent) => ({ agent, state: 
 const workflow = (documents: ReturnType<typeof doc>[]) => ({ documents, steps: DONE }) as never;
 const finding = (code: string, ev: string[], severity = "HIGH", text = `${code} text`) => ({ finding_id: code, code, agent: "intake", severity, text, ev_ids: ev }) as never;
 const reused = (statement_ev_id: string | null, over: object = {}) => ({ other_case_id: "C2", other_name: "Ganga", how: "SAME_FILE", doc_type: "BANK_STATEMENT", same_business: false, statement_ev_id, ...over }) as never;
-const packet = (findings: never[]) => ({ findings }) as never;
+const packet = (findings: never[], metrics: unknown[] = []) => ({ findings, metrics }) as never;
 const brief = (reuse: unknown[] = []) => ({ reuse }) as never;
 const lookup = vi.fn(async () => ({ case_id: "C1", missing: [], items: [{ ev_id: BANK, doc_id: "D-BANK" }, { ev_id: KYC_FIELD, doc_id: "D-KYC" }] }));
 
@@ -96,7 +96,7 @@ test("an analyst sees the same panel: it is a read, nothing is hidden or asked",
 
 // ---- the rules, one word at a time
 
-const facts = (over: Partial<Facts> = {}): Facts => ({ findings: [], reuse: [], docOfFile: new Map([["AAAAAA", "D-BANK"]]), stepsDone: new Set(["credit_risk", "fraud"]), ofType: new Map([["BANK_STATEMENT", 1]]), ...over });
+const facts = (over: Partial<Facts> = {}): Facts => ({ findings: [], reuse: [], docOfFile: new Map([["AAAAAA", "D-BANK"]]), stepsDone: new Set(["credit_risk", "fraud"]), ofType: new Map([["BANK_STATEMENT", 1]]), documents: [bank(), gst()], unsure: new Set(), ...over });
 const bank = (status: string | null = "PARSED") => doc("D-BANK", "BANK_STATEMENT", status);
 
 test("Passed: a clean statement that was read, looked through and compared", () => {
@@ -133,4 +133,40 @@ test("Not checked: never Passed for a check that did not run", () => {
 test("a part that could not be read stops hidden text and editing from passing", () => {
   const got = checksFor(bank("PARTIAL"), facts({ findings: [finding("EXTRACTION_FAILED", [BANK_PAGE])] }));
   expect([got.read.word, got.hidden.word, got.edited.word, got.balance.word]).toEqual(["Look at this", "Could not tell", "Could not tell", "Could not tell"]);
+});
+
+// "Names and numbers match" is Passed only when a paper it is compared with was read in this run (hansika-2).
+const gst = (status: string | null = "PARSED") => doc("D-GST", "GST_RETURN_3B", status);
+const GST_FIELD = "ev:CCCCCC:F:p001:r005";
+
+test("match: a bank statement with no other paper could not be compared", () => {
+  const got = checksFor(bank(), facts({ documents: [bank()] })).match;
+  expect(got).toEqual({ word: "Could not tell", why: "There was no other paper to compare it with.", ev: [] });
+});
+
+test("match: a bank statement and a GST return, both read, no finding: Passed", () => {
+  const both = facts({ documents: [bank(), gst()] });
+  expect(checksFor(bank(), both).match.word).toBe("Passed");
+  expect(checksFor(gst(), both).match.word).toBe("Passed");
+});
+
+test("match: the GST return could not be read, so the statement could not be compared", () => {
+  const got = checksFor(bank(), facts({ documents: [bank(), gst("FAILED")] })).match;
+  expect(got.word).toBe("Could not tell");
+  expect(got.why).toBe("The paper to compare it with could not be read.");
+});
+
+test("match: a mismatch finding is still something to look at, with its source", () => {
+  const mismatch = finding("GST_BANK_MISMATCH", [BANK, GST_FIELD]);
+  const got = checksFor(bank(), facts({ documents: [bank()], findings: [mismatch] })).match;
+  expect(got).toEqual({ word: "Look at this", why: "GST_BANK_MISMATCH text", ev: [BANK, GST_FIELD] });
+});
+
+test("match: when the agents say a comparison could not be made, Could not tell", () => {
+  const kyc = doc("D-KYC", "KYC", "PARSED");
+  const papers = [kyc, doc("D-APP", "LOAN_APPLICATION", "PARSED")];
+  expect(checksFor(kyc, facts({ documents: papers })).match.word).toBe("Passed");
+  const got = checksFor(kyc, facts({ documents: papers, unsure: new Set(["KYC_MATCH"]) })).match;
+  expect(got.word).toBe("Could not tell");
+  expect(checksFor(doc("D-FS", "FINANCIAL_STATEMENTS", "PARSED"), facts({ documents: papers })).match.word).toBe("Not checked"); // no agent compares it
 });
