@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import sqlite3
 import threading
 from datetime import timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from saakshya.api.deps import ApiSettings
 from saakshya.api.lifecycle_services import LifecycleServices
 from saakshya.api.schemas import Role
 from saakshya.store import db
+from saakshya.store.repos import auth_state
 
 pytestmark = pytest.mark.unit
 
@@ -288,3 +290,61 @@ def test_t_auth_41_the_migration_adds_both_tables() -> None:
     failures = {row["name"] for row in conn.execute("PRAGMA table_info(login_failures)")}
     assert revoked == {"jti", "expires_at"}
     assert failures == {"key_hash", "failures", "locked_until", "updated_at"}
+
+
+def test_t_auth_42_a_new_database_is_at_version_12_with_both_tables_empty(tmp_path: Path) -> None:
+    conn = db.connect_and_migrate(str(tmp_path / "new.db"))
+    assert db._schema_version(conn) == 12
+    for table in ("revoked_tokens", "login_failures"):
+        assert conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"] == 0
+
+
+def test_t_auth_43_a_database_at_0011_is_upgraded_and_keeps_its_rows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    path, steps = str(tmp_path / "old.db"), db._available_migrations()
+    with monkeypatch.context() as patch:
+        patch.setattr(db, "_available_migrations", lambda: steps[:11])
+        old = db.connect_and_migrate(path)
+    assert db._schema_version(old) == 11
+    assert (
+        old.execute("SELECT name FROM sqlite_master WHERE name = 'revoked_tokens'").fetchone()
+        is None
+    )
+    with db.transaction(old):
+        old.execute(
+            "INSERT INTO users (user_id, username, password_hash, role, created_at) "
+            "VALUES ('u-1', 'u-1', 'x', 'OFFICER', '2026-12-28T00:00:00+00:00')"
+        )
+    old.close()
+
+    conn = db.connect_and_migrate(path)
+    assert db._schema_version(conn) == 12
+    assert conn.execute("SELECT username FROM users").fetchone()["username"] == "u-1"
+    with db.transaction(conn):
+        auth_state.revoke(
+            conn,
+            "jti-1",
+            expires_at="2026-12-28T01:00:00.000000+00:00",
+            now="2026-12-28T00:00:00.000000+00:00",
+        )
+        assert auth_state.add_failure(conn, "k" * 64, now="2026-12-28T00:00:00.000000+00:00") == 1
+    assert auth_state.is_revoked(conn, "jti-1")
+
+
+@pytest.mark.parametrize(
+    "sql",
+    [
+        "INSERT INTO revoked_tokens (jti, expires_at) VALUES (NULL, '2026-12-28T01:00:00.000000+00:00')",
+        "INSERT INTO revoked_tokens (jti, expires_at) VALUES ('jti-1', NULL)",
+        "INSERT INTO login_failures (key_hash, failures, updated_at) VALUES (NULL, 1, '2026-12-28T00:00:00.000000+00:00')",
+        "INSERT INTO login_failures (key_hash, failures, updated_at) VALUES ('k', -1, '2026-12-28T00:00:00.000000+00:00')",
+        "INSERT INTO login_failures (key_hash, failures, updated_at) VALUES ('k', NULL, '2026-12-28T00:00:00.000000+00:00')",
+        "INSERT INTO login_failures (key_hash, failures, updated_at) VALUES ('k', 1, NULL)",
+    ],
+)
+def test_t_auth_44_the_tables_refuse_a_row_without_a_key_time_or_count(sql: str) -> None:
+    conn = db.connect(":memory:")
+    db.migrate(conn)
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(sql)

@@ -5,11 +5,11 @@
 -- inside a token (not the token), and `key_hash` is a SHA-256 of the user name and the client address.
 BEGIN IMMEDIATE;
 CREATE TABLE revoked_tokens (
-    jti         TEXT PRIMARY KEY,
+    jti         TEXT NOT NULL PRIMARY KEY,
     expires_at  TEXT NOT NULL
 );
 CREATE TABLE login_failures (
-    key_hash      TEXT PRIMARY KEY,
+    key_hash      TEXT NOT NULL PRIMARY KEY,
     failures      INTEGER NOT NULL CHECK (failures >= 0),
     locked_until  TEXT,
     updated_at    TEXT NOT NULL
