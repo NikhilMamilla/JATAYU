@@ -27,6 +27,7 @@ services:
       SAAKSHYA_IN_DEV_CONTAINER: "1"
       SAAKSHYA_ENV: dev
     command: ["uvicorn", "saakshya.api.app:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "src"]
+    restart: on-failure:5  # again after a crash, never after a stop. `compose run` does not use it.
     ports:
       - "127.0.0.1:8000:8000"
 

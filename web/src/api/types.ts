@@ -47,6 +47,7 @@ export type TrickBody = Schemas["TrickBody"];
 export type LabView = Schemas["LabView"];
 export type DeskView = Schemas["DeskView"];
 export type ActivityView = Schemas["ActivityView"];
+export type CaseReportView = Schemas["CaseReportView"];
 export type IdentifiedView = Schemas["IdentifiedView"];
 export type GuideSwitchView = Schemas["GuideSwitchView"];
 export type LimitsView = Schemas["LimitsView"];

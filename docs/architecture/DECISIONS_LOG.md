@@ -880,3 +880,20 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - The audit trail alone does not show that its last lines were cut off, or that somebody wrote all of it again. A checkpoint (the number of lines, the last hash and the time) that is kept in another place shows both.
     - It protects only what was written before the checkpoint, and only if the checkpoint is kept away from the database.
     - `scripts/backup.py` copies the database and the papers while the app runs, and a restore checks every file, the database and the trail. A copy on the same laptop is not disaster recovery. See `docs/runbooks/backup.md`.
+
+118. **28 December 2026: the API and the worker start again after a crash, and the Desk is read one at a time.** Owner: Nikhil.
+    - Docker starts them again after a crash, five times at most, and never after a stop. A test killed both during an analysis and during an approval: no case looked finished too early and there was one decision.
+    - The case list reads only its page. The Desk waits for its turn, because ten at once were 20 times slower than ten in a row.
+    - Measured on one laptop with 1, 10, 25 and 50 users. The numbers and what they do not show are in `docs/results/load_test.md`.
+
+119. **28 December 2026: the papers and the answers of a case cannot change unseen.** Owner: Nikhil.
+    - A paper that arrives after an analysis was started is refused (`E-API-008`), also when the analysis starts while the file is still being checked.
+    - An objection is answered once. Of two answers at the same moment the first one stays, and a decided case takes no answer.
+    - Before an approval the server compares every uploaded file with its fingerprint. A changed or missing file stops the approval (`E-UPL-006`), and the refusal is in the audit trail. Reject and Send back stay possible. Demo cases that were loaded without files are not affected.
+    - A crash writes only the type of the error and the place in the code to the log. Before, it could also write names, amounts and passwords that were in use at that moment.
+
+120. **28 December 2026: a case report that can be printed and kept.** Owner: Nikhil.
+    - One paper with the papers and their fingerprints, the policy, the proposal and memo codes, the objections with their answers, who opened and who decided, and the state of the audit trail. It is made from what is stored and changes nothing.
+    - Only an officer or an admin can open it, because it shows the state of the whole audit trail.
+    - Every report also says what it does not prove.
+    - PLANNED: the report itself is not signed. Somebody can change a printed or saved copy; the codes on it have to be compared with the system.

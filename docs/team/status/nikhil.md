@@ -382,3 +382,19 @@ Decision 90 and hardening rows 53 to 55 recorded.
 Not verified here: the browser demo check, `checktip.sh` and the chaos suite on the final tip (see the final report).
 
 Tooling used: WSL git worktrees, `gh`, the Docker dev and web images. The task-observer protocol ran at session start; no observation records were written.
+
+### Nikhil, Mon 28 Dec 2026, 00:35 (governance)
+Merged into `integration`, each with the GitHub check green on the exact head: #431 (`a698e81`), #432 (`ce3578f`), #433 (`caedba4`).
+
+WORKING (merged, and tried in the running app):
+- Whoever opened a case cannot approve it (`E-DEC-008`, contracts 1.7.0, CCR-012, decision 116). The demo has a second officer, `officer2`.
+- A checkpoint of the audit trail, to download or from `scripts/audit_checkpoint.py` (decision 117).
+- Backup and restore, `scripts/backup.py`, with `docs/runbooks/backup.md`.
+
+On `5ae9eb4`: 7398 Python tests passed (in parallel parts), 62 contract snapshot tests, 657 web tests; lint, types and import contracts clean.
+
+In review: two decisions on one case at the same moment (4 tests, 30 rounds each), and the banner sentence for the person who opened the case.
+
+PLANNED: a load test of the read pages, a restart test, the printable case report.
+
+Demo grades are unchanged: Meruva A, Talari E, Palmora waits for the bank statement.

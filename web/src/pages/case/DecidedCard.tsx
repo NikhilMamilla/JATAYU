@@ -8,6 +8,7 @@ import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { whoText } from "../../lib/decision";
 import { formatWhen } from "../../lib/when";
 import { Icon, type IconName } from "../../ui";
+import { ReportLink } from "../memo/CaseReport";
 import { MemoLink } from "../memo/PrintMemo";
 import { rupeesText } from "./MoneyCircle";
 import { rateText } from "./SummaryTab";
@@ -22,7 +23,7 @@ export function isDecided(detail: CaseDetail): boolean {
   return detail.status in STAMP && Boolean(detail.last_decision);
 }
 
-export function DecidedCard({ detail, packet, client, tell }: { detail: CaseDetail; packet: ReviewPacket; client: Partial<Pick<ApiClient, "listSanctions">>; tell: { label: string; open: () => void } | null }) {
+export function DecidedCard({ detail, packet, client, tell, report = false }: { detail: CaseDetail; packet: ReviewPacket; client: Partial<Pick<ApiClient, "listSanctions">>; tell: { label: string; open: () => void } | null; report?: boolean }) {
   const [entry, setEntry] = useState<string | null>(null);
   const approved = detail.status === "APPROVED";
   useEffect(() => {
@@ -58,6 +59,7 @@ export function DecidedCard({ detail, packet, client, tell }: { detail: CaseDeta
       <div className="decided-next">
         {tell && <button type="button" className="btn-main" onClick={tell.open}>{tell.label}</button>}
         <MemoLink caseId={detail.case_id}>Print the credit memo</MemoLink>
+        {report && <ReportLink caseId={detail.case_id} />}
         {approved && <Link className="btn" to="/sanctions">See it in Sanctions</Link>}
       </div>
     </section>

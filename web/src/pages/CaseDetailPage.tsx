@@ -33,6 +33,7 @@ import { IntegrityPanel } from "./case/IntegrityPanel";
 import { ReadAloud } from "./case/ReadAloud";
 import type { CaseTab } from "./case/types";
 import { CAPS } from "./engine/scoreWords";
+import { ReportLink } from "./memo/CaseReport";
 import { MemoLink } from "./memo/PrintMemo";
 import { DecisionPanel, KIND_LABELS } from "./DecisionPanel";
 import { AskButton, AskPanel, starters } from "./AskPanel";
@@ -335,6 +336,7 @@ export function CaseDetailPage() {
                 decision={decision}
                 canDecide={canDecide}
                 mayDecide={canUpload}
+                own={Boolean(detail.created_by) && detail.created_by === session?.user.user_id}
                 held={cap ? (CAPS[cap.cap_code] ?? "a finding") : null}
               />
               {finished && !canDecide && !decided && messages && <MessageBox caseId={detail.case_id} client={client} />}
@@ -380,6 +382,7 @@ export function CaseDetailPage() {
               </CasePanel>
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+                {canUpload && <p className="gov-report-link"><ReportLink caseId={detail.case_id} /> Papers, codes, decision and the audit trail on one paper.</p>}
                 {canUpload && <p><Link className="btn" to={`/audit?case=${encodeURIComponent(detail.case_id)}`}>See who did what, and when <Icon name="chevron-right" /></Link></p>}
               </CasePanel>
               {decided && messages && (
@@ -401,7 +404,7 @@ export function CaseDetailPage() {
                 <p className="muted">An officer decides this case.</p>
               </section>
             ) : decided ? (
-              <DecidedCard detail={detail} packet={packet} client={client} tell={messages ? { label: canUpload ? "Tell the customer" : "What the customer was told", open: () => openTab("tell") } : null} />
+              <DecidedCard report={canUpload} detail={detail} packet={packet} client={client} tell={messages ? { label: canUpload ? "Tell the customer" : "What the customer was told", open: () => openTab("tell") } : null} />
             ) : (
               <div className="decision-panel decision-panel-none">
                 <p className="muted">A decision is possible once the agents have finished.</p>
