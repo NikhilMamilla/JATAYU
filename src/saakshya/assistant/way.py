@@ -204,6 +204,10 @@ def _rule_topic(r: Mapping[str, Any], critical: Sequence[Mapping[str, Any]]) -> 
     known = RULES.get(rule_id)
     if known is None:
         return Topic(rule_id, GENERAL.format(rule_id), _LOOK)
+    if r["outcome"] == "UNKNOWN" and rule_id == "POL-BNC-001":
+        # not "failed": nobody counted 6 full months, so the returned cheques could not be checked
+        name = rule_name(rule_id)
+        return Topic("bounces-unknown", f'The rule "{name}" could not be checked, because the bank statements do not cover 6 full months.', "Ask for the bank statements of the last 6 months, with no month missing.", paper=True)  # fmt: skip
     if r["outcome"] == "UNKNOWN":
         name = rule_name(rule_id)
         return Topic(f"unknown-{rule_id}", f'The rule "{name}" could not be checked, because a figure is missing.', "Ask for the paper that shows it.", paper=True)  # fmt: skip

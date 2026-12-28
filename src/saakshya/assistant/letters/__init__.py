@@ -71,6 +71,10 @@ def main_reason(review: Mapping[str, Any]) -> str:
             kind = "HARD" if level == "RULE" else "SOFT"
             for r in review["policy_results"]:
                 if r["rule_kind"] == kind and r["outcome"] != "PASS":
+                    if r["outcome"] == "UNKNOWN" and r["rule_id"] == "POL-BNC-001":
+                        return (
+                            "STATEMENTS"  # asks for 6 months of bank statements, not "some papers"
+                        )
                     return "MISSING" if r["outcome"] == "UNKNOWN" else BY_RULE.get(r["rule_id"], "OTHER")  # fmt: skip
         elif found := next((f for f in findings if f["severity"] == level), None):
             return BY_FINDING.get(found["code"], "OTHER")
