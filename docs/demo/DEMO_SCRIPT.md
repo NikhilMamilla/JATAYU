@@ -26,7 +26,7 @@ One person clicks and speaks. Say the words in your own way; they are here so yo
 | Business | What it shows |
 |---|---|
 | Meruva Textiles | an honest business, grade A, nothing to answer |
-| Talari Traders | money that goes in a circle, grade E, blocked |
+| Talari Traders | money that goes in a circle, on hold (calculated grade E), blocked |
 | Palmora Agro | the bank statement is missing, so the agents stopped |
 
 5. Open Talari Traders, then **6 transactions**, and wait until the page of each step is there. The first drawing can take half a minute on a hot laptop; after that the pictures are kept and come at once.

@@ -25,7 +25,7 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 
 ## Where a person decides
 
-- An officer or an admin approves, rejects or sends back each case, on the case page. An analyst can only look.
+- An officer or an admin approves, rejects or sends back each case, on the case page. The person who opened a case cannot approve it: another officer must. An analyst can only look, and reads PAN and account numbers masked, without the pictures of the pages.
 - If a hard rule fails, nobody can approve. The server refuses it too, also when the request is sent by hand.
 - If a row of the applicant's bank statement does not add up, nobody can approve either, until a fresh statement comes in.
 - The officer has to answer the other objections in writing before approving.
@@ -39,6 +39,9 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 - **"What would make this a yes?"** (Tools tab) says what stands in the way, what would settle it and who has to act. It is only for the person who decides, never for the customer.
 - **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds: once if the costs fall with the sales, once if no cost falls. The truth lies between the two. It is a calculation, not a forecast.
 - **"What changed since run 1"** comes first when a case ran again: is the problem gone, still there, or could it not be checked?
+- **"What if the rate or the costs go up?"** (Tools tab) shows the cover with a higher rate and higher costs. It changes nothing in the case.
+- **Red flags, document checks and the source counts** say on the case what to look at first, how much of the memo points to a source, and how many rules could be checked.
+- **Consent** of the applicant can be recorded on the case. It is a record only: it blocks nothing, and it is not by itself compliance with the data protection law.
 - **Sanctions** lists the approved loans and checks each memo against its fingerprint. The memo can be printed.
 - **Tell the customer** drafts an e-mail in English, Telugu or Hindi. The officer reads it, may change it, and sends it. It says nothing about fraud, grades or rules. A native speaker has not read the Telugu and the Hindi yet.
 - **Hetu** answers questions about one case, with the rows behind the answer. **Sarathi** is the guide on every page: what a button does, what a word means. Neither of them can approve or change anything.
@@ -83,6 +86,7 @@ Always in the container, never with the Python of your own computer.
 - No real bank's file has been tried. Bank statements are read in our own layout and in six common column styles that we drew ourselves. The GST return is read in two layouts, ours and one drawn after the public form. The other papers are read in our own layout only.
 - Scans and photos are not read. A file it can't read is named, and nothing is guessed from it.
 - Some tricks get past it: a circle where a company keeps more than 20%, one where we only have the applicant's statement, and a changed number when every later balance was corrected too. Honest firms that trade in a triangle all year can look guilty. All measured gaps: [docs/results/known_misses.md](docs/results/known_misses.md).
+- Measured on our own made-up cases, not on real ones: 240 of 240 tricks caught and 40 of 40 honest businesses left alone on 280 cases from our own generator, and 12 of 14 right on cases drawn by separate code ([docs/results/final_runs.md](docs/results/final_runs.md)).
 - The points, limits and interest rates are our own choices. A real lender has to set them.
 - The income tax return and GSTR-1 can be stored, but they are not read yet.
 - The e-mail and the online model were only tried with stand-ins on our own computer, never with a real mail account or a real key.
