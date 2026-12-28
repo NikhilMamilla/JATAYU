@@ -420,3 +420,11 @@ Fixed after the walk: the stress box names the rule and its limit in plain words
 Next: Sathwik's final 280-case and 14-case runs on 82e7af9, then the Tuesday checks.
 Risks: "Try to fool us" took 147 seconds, more than its 2 minutes in the plan; the script says to go on with the next part while it works.
 Not verified: the chaos, slow and red-team tests on 82e7af9 (they are not part of the check); the Hindi and Telugu letters by a native reader.
+
+### Nikhil, Mon 28 Dec 2026 16:00 (development closed)
+Development is closed. The code to present is the code of integration at f175f64; after it only documents change, unless a test on Tuesday finds a bug.
+Done: every planned pull request is merged, the last ones today: #450, #454, #455, #456 and #457. Dropped: R6 (Rishith), as decided before. Not built and said so: reading of scans, any check with a government register, the income tax return and GSTR-1.
+Evidence: 8065 unit tests and 821 web tests passed in GitHub's check of #457, whose tree is the one of f175f64; 103 chaos tests and 32 slow, integration and red-team tests passed on 28 Dec on the same server code. Final runs (#456) on 82e7af9: 280 lab cases, 240 of 240 tricks caught and 40 of 40 honest businesses left alone; 14 independent cases, 12 of 14 right. I ran the 14 again on my laptop: the same report. No file under src/, config/ or synthetic/ changed between 82e7af9 and f175f64.
+Next, Tue 29 Dec: fresh setup on Sathwik's laptop, the demo three times, refusal cases, restart, backup and restore.
+Risks: my laptop is short of memory and slow, so the demo should run on Sathwik's; "Try to fool us" can take longer than its part of the demo; the numbers come from made-up cases and are not real-world accuracy.
+Not verified: the Hindi and Telugu letters by a native reader; the demo timed with a real voice; any real bank file.
