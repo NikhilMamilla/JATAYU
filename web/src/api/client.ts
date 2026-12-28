@@ -31,6 +31,7 @@ import type {
   TrickBody,
   HealthResponse,
   ObjectionView,
+  ResultsView,
   ReviewPacket,
   RunStarted,
   SanctionsView,
@@ -255,6 +256,11 @@ export class ApiClient {
   /** The code behind each step, read from the modules this server is running. No case data. */
   getCode(): Promise<CodeView> {
     return this.request("GET", "/api/v1/engine/code");
+  }
+
+  /** Our measured test results, misses included, each set on its own. Made-up documents only. */
+  getResults(): Promise<ResultsView> {
+    return this.request("GET", "/api/v1/engine/results");
   }
 
   /** Real PDF files of a made-up business with one trick in them. Demo servers only (404 elsewhere). */
