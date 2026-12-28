@@ -28,7 +28,7 @@
       "scenario": "A_clean"
     },
     {
-      "key": "c041eb79fb5fb2f14da34907d29233a66e914b5d1f398c547f5cfbc5194c3c50",
+      "key": "3132afba77c22e21a69b51bce51036a6c4b0acf25df463ac1de4e195f4e4c9b9",
       "objection_ids": [
         "OBJ-0c9df5be3b5ff62f",
         "OBJ-fee743695338b46f"
@@ -55,7 +55,7 @@
             }
           ]
         },
-        "prompt_hash": "3d1be83ad7fa095f9951bf3cbdd5e57cbc1d99e8f65be83d23d6fc84df81dff1",
+        "prompt_hash": "d93c7b0bd5a84b65c1c26104a859d00b4f2e79563095e6b7d774ccbb62ddc7a3",
         "schema_version": "0.1.0",
         "text": null,
         "tokens_in": 10,
