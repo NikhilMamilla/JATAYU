@@ -13,6 +13,7 @@ import { Box, Chip, type ChipTone, type IconName, KeyBox, SourceChip } from "../
 import { evidenceWord } from "../EvidencePanel";
 import { twoDecimalsDown } from "./DecisionBanner";
 import { MoneyCircle, rupeesText } from "./MoneyCircle";
+import { Completeness } from "./Completeness";
 import { RedFlags } from "./RedFlags";
 import type { CaseTab, CaseTabProps } from "./types";
 
@@ -329,6 +330,7 @@ export function SummaryTab({ packet, onEvidence, brief = null, workflow = null, 
         <LoanBox proposal={packet.proposal ?? {}} />
       )}
       <RulesBox results={packet.policy_results ?? []} onTab={onTab} />
+      <Completeness results={packet.policy_results ?? []} documents={workflow === null ? null : workflow.documents.map((d) => d.doc_type)} />
       <CashFlow metrics={packet.metrics ?? []} onTab={onTab} />
       {low.length > 0 && <WorthALook findings={low} onEvidence={onEvidence} />}
       {brief !== null && brief.asks.length > 0 && <AskOwner asks={brief.asks} onTab={onTab} />}
