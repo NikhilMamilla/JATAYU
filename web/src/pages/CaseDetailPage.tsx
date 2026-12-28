@@ -29,7 +29,9 @@ import { ObjectionsTab, openCount } from "./case/ObjectionsTab";
 import { RulesTab } from "./case/RulesTab";
 import { ChangesBox } from "./case/ChangesBox";
 import { SummaryTab } from "./case/SummaryTab";
+import { TradeContext } from "./case/TradeContext";
 import { LinkNote, ToolsTab } from "./case/ToolsTab";
+import { IntegrityPanel } from "./case/IntegrityPanel";
 import { ReadAloud } from "./case/ReadAloud";
 import type { CaseTab } from "./case/types";
 import { CAPS } from "./engine/scoreWords";
@@ -353,13 +355,14 @@ export function CaseDetailPage() {
               />
               <CasePanel id="summary" active={tab}>
                 {(detail.current_run_no ?? 0) > 1 && "getChanges" in client && <ChangesBox caseId={detail.case_id} runNo={detail.current_run_no!} client={client} />}
-                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} />
+                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} objections={canDecide ? decision.objections : packet.objections} />
+                {"getTradeContext" in client && <TradeContext caseId={detail.case_id} findings={packet.findings} client={client} onEvidence={onEvidence} />}
               </CasePanel>
               <CasePanel id="rules" active={tab}>
                 <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
               <CasePanel id="memo" active={tab}>
-                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} />
+                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} objections={canDecide ? decision.objections : packet.objections} />
               </CasePanel>
               <CasePanel id="objections" active={tab}>
                 <ObjectionsTab
@@ -376,6 +379,7 @@ export function CaseDetailPage() {
                 ) : (
                   <DocumentList documents={workflow.documents} caseId={detail.case_id} client={client} />
                 )}
+                {workflow !== null && "getEvidenceList" in client && <IntegrityPanel caseId={detail.case_id} workflow={workflow} packet={packet} brief={brief} client={client} onEvidence={onEvidence} />}
               </CasePanel>
               <CasePanel id="tools" active={tab}>
                 {tab === "tools" && <ToolsTab caseId={detail.case_id} packet={packet} client={client} onEvidence={onEvidence} brief={brief} showWay={canDecide && canUpload} />}

@@ -294,7 +294,9 @@ describe("SummaryTab", () => {
       </MemoryRouter>,
     );
     await screen.findByRole("heading", { level: 1 });
-    await userEvent.click(screen.getByRole("button", { name: "6 transactions" }));
+    // The circle is in the key box and, since K3, also a line of the red flags at the top: either chip opens the viewer.
+    expect(screen.getAllByRole("button", { name: "6 transactions" })).toHaveLength(2);
+    await userEvent.click(within(document.querySelector(".keybox") as HTMLElement).getByRole("button", { name: "6 transactions" }));
     const panel = screen.getByRole("region", { name: "Evidence viewer" });
     expect(within(panel).getAllByRole("button", { name: /^Open evidence / })).toHaveLength(6);
     expect(api.getEvidence).toHaveBeenCalledWith("CASE-RW-B", CYCLE_EVS[0]);

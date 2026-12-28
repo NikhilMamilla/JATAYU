@@ -68,6 +68,8 @@ class Style:
     empty: str = ""
     balance_suffix: str = ""
     second_header: tuple[tuple[int, str], ...] = ()
+    header_below: tuple[tuple[str, str], ...] = ()
+    """(role, text): the second line of a header printed on two lines, under that column's own label."""
     newest_first: bool = False
     wrap: int = 34
     right: frozenset[str] = field(default=frozenset({"debit", "credit", "amount", "balance"}))
@@ -79,6 +81,7 @@ def render(
     *,
     change: Callable[[int, dict[str, str]], None] | None = None,
     opening: int = OPENING,
+    font: str = "Helvetica",
 ) -> bytes:
     """Draw `rows`. `change(row number, cells)` may alter what is printed, to test a tampered file."""
     buffer = io.BytesIO()
@@ -88,7 +91,7 @@ def render(
     y = page[1] - 40
 
     def put(x: float, text: str, right: bool = False) -> None:
-        pdf.setFont("Helvetica", size)
+        pdf.setFont(font, size)
         (pdf.drawRightString if right else pdf.drawString)(x, y, text)
 
     def header() -> None:
@@ -96,6 +99,11 @@ def render(
         for role, label, x in style.columns:
             put(x, label, role in style.right)
         y -= 11
+        if style.header_below:
+            for role, label in style.header_below:
+                x = next(x for r, _l, x in style.columns if r == role)
+                put(x, label, role in style.right)
+            y -= 11
         if style.second_header:
             for x, label in style.second_header:
                 put(x, label, True)
@@ -254,5 +262,30 @@ STYLES: tuple[Style, ...] = (
         date_text=lambda d: f"{d:%d-%b-%Y}",
         newest_first=True,
         before=("Account activity", "A/c No XXXXXXXX4321"),
+    ),
+    Style(  # a header printed on two lines: each label is split, the second half under the first
+        name="two-line-header",
+        columns=(
+            ("date", "Txn", 40),
+            ("value_date", "Value", 95),
+            ("narration", "Description", 160),
+            ("ref", "Cheque /", 380),
+            ("debit", "Withdrawal", 560),
+            ("credit", "Deposit", 660),
+            ("balance", "Running", 780),
+        ),
+        header_below=(
+            ("date", "Date"),
+            ("value_date", "Date"),
+            ("ref", "Ref No."),
+            ("debit", "Amount"),
+            ("credit", "Amount"),
+            ("balance", "Balance"),
+        ),
+        date_text=lambda d: f"{d:%d/%m/%Y}",
+        before=(
+            f"Account Number : {ACCOUNT}",
+            "Statement for the period 01/04/2025 to 31/10/2025",
+        ),
     ),
 )

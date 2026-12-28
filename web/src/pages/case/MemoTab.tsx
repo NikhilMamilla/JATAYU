@@ -3,10 +3,12 @@
 // visible as deleted, never hidden. Each sentence keeps its exact text inside ul.list li, as plain text (R11).
 import type { ReactNode } from "react";
 
-import type { CamSentenceView } from "../../api/types";
+import type { CamSentenceView, ObjectionView } from "../../api/types";
 import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
+import { EvidenceCoverage } from "./EvidenceCoverage";
+import { ObjectionCount } from "./ObjectionCount";
 import type { CaseTabProps } from "./types";
 
 /** The memo writer's section keys (agents/cam_writer/claims.py) in words; "Fraud checks" as on page 17. */
@@ -40,7 +42,8 @@ function bySection(sentences: readonly CamSentenceView[]): [string, CamSentenceV
   return [...groups.entries()];
 }
 
-export function MemoTab({ packet, detail, onEvidence, print }: CaseTabProps & { print?: ReactNode }) {
+/** `objections`: the ones on this screen, which can be newer than the packet's while an answer has just been typed. */
+export function MemoTab({ packet, detail, onEvidence, print, objections }: CaseTabProps & { print?: ReactNode; objections?: readonly ObjectionView[] }) {
   const { cam } = packet;
   const now = (s: CamSentenceView) => memoLine(s.text, packet.objections ?? [], detail.status);
   return (
@@ -49,6 +52,8 @@ export function MemoTab({ packet, detail, onEvidence, print }: CaseTabProps & { 
         <h2>Credit appraisal memo (summary)</h2>
         {cam.sentences.some((s) => s.status === "OK") && print}
       </div>
+      <ObjectionCount objections={objections ?? packet.objections ?? []} onEvidence={onEvidence} rules={packet.policy_results} />
+      <EvidenceCoverage sentences={cam.sentences} sectionName={sectionWords} text={(s) => now(s)} />
       {!cam.sentences.some((s) => s.status === "OK") && <p className="muted">There is no memo yet, so there is nothing to print.</p>}
       {saysMore(cam.sentences.map((s) => s.text), packet.objections ?? [], detail.status) && <p className="muted">{MEMO_LATER}</p>}
       {bySection(cam.sentences).map(([section, sentences]) => (

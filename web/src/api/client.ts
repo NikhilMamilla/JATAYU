@@ -57,6 +57,8 @@ import type {
   SendResult,
   PlanView,
   ChainTrialView,
+  TradeContextView,
+  StressView,
 } from "./types";
 
 export interface ClientOptions {
@@ -321,6 +323,16 @@ export class ApiClient {
   /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */
   tryAudit(seq?: number): Promise<ChainTrialView> {
     return this.request("POST", "/api/v1/insight/audit-trial", { query: { seq } });
+  }
+
+  /** For each other party of a money circle, what the applicant's own bank statement shows. Context only. */
+  getTradeContext(caseId: string): Promise<TradeContextView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/trade-context`);
+  }
+
+  /** The what-if loan today and with a higher rate and higher costs, side by side. A sum on the side. */
+  getStress(caseId: string, amountPaise: number, months: number, rateChangeBps = 0, costRisePct = 0): Promise<StressView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/stress`, { query: { amount_paise: amountPaise, months, rate_change_bps: rateChangeBps, cost_rise_pct: costRisePct } });
   }
 
   /** One question about one case. It changes nothing on the server. */
