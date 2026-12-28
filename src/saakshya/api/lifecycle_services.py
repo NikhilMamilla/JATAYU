@@ -28,7 +28,7 @@ from typing import Final
 from pydantic import ValidationError
 
 from saakshya.api.activity_view import ActivityView, activity_view
-from saakshya.api.auth import PasswordHasher
+from saakshya.api.auth import PasswordHasher, StoredAuthState
 from saakshya.api.changes_view import ChangesView, changes_view
 from saakshya.api.deps import (
     DECISION_STATUS,
@@ -188,6 +188,10 @@ class LifecycleServices:
             conn = db.connect(self._path)
             self._local.conn = conn
         return conn
+
+    def auth_state(self) -> StoredAuthState:
+        """Sign-in locks and revoked token ids in this database, on this thread's connection (migration 0012)."""
+        return StoredAuthState(self._conn)
 
     def is_ready(self) -> bool:
         try:

@@ -18,6 +18,7 @@ import { LoginPage } from "./pages/LoginPage";
 import { MemoPage } from "./pages/memo/PrintMemo";
 import { ReportPage } from "./pages/memo/CaseReport";
 import { NewCasePage } from "./pages/NewCasePage";
+import { ResultsPage } from "./pages/ResultsPage";
 import { SanctionsPage } from "./pages/SanctionsPage";
 import { SettingsPage } from "./pages/SettingsPage";
 import { StepsPage } from "./pages/StepsPage";
@@ -44,6 +45,7 @@ export function App() {
             }
           />
           <Route path="/engine" element={<ProtectedRoute><EnginePage /></ProtectedRoute>} />
+          <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
           <Route path="/cases/:caseId/log" element={<AdminOnly><LogPage /></AdminOnly>} />
           <Route path="/cases/:caseId/memo" element={<ProtectedRoute><MemoPage /></ProtectedRoute>} />
           <Route path="/cases/:caseId/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />

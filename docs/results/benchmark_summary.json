@@ -25,26 +25,10 @@
       "honest": 5,
       "false_alarms": 0,
       "notes": [
-        "Run 1 on commit 1fb73e5. Expected results were committed first (3c5ca15). Full report: docs/results/independent_benchmark.md.",
-        "Not counted as tricks: S1 (unsupported layout, refused as expected) and S2 (pending another change, not scored).",
-        "One honest case (H4) raised no fraud finding but ended in AGENT_FAILED: a Policy agent bug, see the report's notes.",
-        "14 constructed cases is a small sample; this is not real-world accuracy."
-      ]
-    },
-    {
-      "id": "independent_14_run2",
-      "title": "Constructed documents drawn by separate code, built by the same team (run 2)",
-      "made_by": "benchmarks/independent/documents.py (imports nothing from our generator)",
-      "cases": 14,
-      "tricks": 7,
-      "caught": 5,
-      "honest": 5,
-      "false_alarms": 0,
-      "notes": [
-        "Run 2 on integration 6dc8318, after #442 and #443, with the runner from 639f2e3. Same documents and expected results as run 1, which is kept. Full report: docs/results/independent_benchmark_run2.md.",
-        "12 of 14 right. H4 now finishes (AWAITING_APPROVAL, grade A, no fraud finding); in run 1 it ended in AGENT_FAILED.",
-        "S2 is scored now that #442 is merged, and is right: POL-BNC-001 gives UNKNOWN on four months, so it does not pass. Not counted as a trick, as in run 1; S1 is refused as expected.",
-        "The same two misses as run 1: C2 (deleted row, refused not flagged) and C3 (expected miss).",
+        "Run 2 on integration 6dc8318, after #442 and #443, with the runner from 639f2e3. Expected results were committed before run 1 (3c5ca15) and are unchanged. Full report: docs/results/independent_benchmark_run2.md.",
+        "12 of 14 right. H4 now finishes (AWAITING_APPROVAL, grade A, no fraud finding).",
+        "S2 is scored now that #442 is merged, and is right: POL-BNC-001 gives UNKNOWN on four months, so it does not pass. Not counted as a trick; S1 is refused as expected and not counted either.",
+        "Run 1, before #442 and #443: 11 of 13 right, one case pending. Report: docs/results/independent_benchmark.md.",
         "14 constructed cases is a small sample; this is not real-world accuracy."
       ]
     }
@@ -62,16 +46,6 @@
     },
     {
       "set": "independent_14",
-      "what": "Raised credit with every later balance recomputed (expected miss)",
-      "count": 1
-    },
-    {
-      "set": "independent_14_run2",
-      "what": "Deleted bank row: statement refused (E-ING-004), not flagged as changed",
-      "count": 1
-    },
-    {
-      "set": "independent_14_run2",
       "what": "Raised credit with every later balance recomputed (expected miss)",
       "count": 1
     }
