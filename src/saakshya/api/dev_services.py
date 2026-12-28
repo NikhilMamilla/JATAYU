@@ -35,11 +35,13 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError
 from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
+from saakshya.api.report_view import NOT_PROVED, CaseReportView
 from saakshya.api.sanctions_view import SanctionsView, SanctionView
 from saakshya.api.schemas import (
     DECISION_ACTIONS,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -78,6 +80,7 @@ from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
+    ("officer2", Role.OFFICER),  # a case that officer1 opened needs a second officer (CCR-012)
     ("analyst1", Role.ANALYST),
     ("admin1", Role.ADMIN),
 )
@@ -266,6 +269,16 @@ class DevServices:
             prev = record.view.event_hash
         return AuditVerifyResponse(ok=True, events_checked=len(records))
 
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        with self._lock:
+            last = self.audit[-1].view if self.audit else None
+            return AuditCheckpointView(
+                seq=last.seq if last else 0,
+                hash=last.event_hash if last else "",
+                count=len(self.audit),
+                taken_at=self.clock.now(),
+            )
+
     # ------------------------------------------------------------ Services protocol: cases
     def list_cases(
         self, status: CaseStatus | None, offset: int, limit: int
@@ -354,6 +367,21 @@ class DevServices:
         if case is None:
             return None
         return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        """The stand-in keeps no run, no file and no fingerprint, so the report has only the case and the trail."""
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return CaseReportView(
+            made_at=self.clock.now(),
+            case=case,
+            papers=[],
+            objections=[],
+            audit=self.verify_audit_chain(),
+            checkpoint=self.audit_checkpoint(),
+            not_proved=list(NOT_PROVED),
+        )
 
     def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         """The stand-in has no stored results to search."""
@@ -646,6 +674,8 @@ class DevServices:
         ):
             raise ApiError("E-API-002", {"fields": "body.reason_text"})
         if body.kind == DecisionKind.APPROVE:
+            if case.created_by == actor.user_id:
+                raise ApiError("E-DEC-008")
             self._approve_blockers(case.packet, body)
         now = self.clock.now()
         decision = DecisionView(
@@ -726,6 +756,9 @@ class DevServices:
             **self._summary(case).model_dump(),
             created_at=case.created_at,
             created_by=case.created_by,
+            created_by_name=next(
+                (u.username for u in self.users.values() if u.user_id == case.created_by), None
+            ),
             status_history=list(case.history),
         )
 

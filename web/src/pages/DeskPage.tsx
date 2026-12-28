@@ -21,7 +21,7 @@ const FOUND: Record<string, string> = {
   GST_BANK_MISMATCH: "Bank and GST don't match",
   KYC_IDENTITY_MISMATCH: "A paper of another company",
   UDYAM_INVALID: "Udyam certificate doesn't match",
-  BALANCE_BREAK: "A number was changed in a statement",
+  BALANCE_BREAK: "A balance in a statement does not add up",
   HIDDEN_TEXT: "Hidden text in a file",
   INJECTION_PHRASE: "A sentence that gives orders",
   ACTIVE_CONTENT: "A script inside a file",

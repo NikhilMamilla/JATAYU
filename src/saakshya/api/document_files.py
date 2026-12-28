@@ -63,6 +63,19 @@ class DocumentFiles:
         path = self._sample(document)
         return None if path is None else ("SAMPLE", path.read_bytes())
 
+    def changed(self, document: Document, *, uploaded: bool) -> bool:
+        """Is the stored file no longer the one that was registered? A paper that was `uploaded` must also be there;
+        a demo case was loaded without files, so for it a missing file is normal."""
+        if self._originals is None:
+            return uploaded
+        try:
+            self._originals.get_original(document.case_id, document.sha256)
+        except KeyError:
+            return uploaded
+        except (ValueError, OSError, OriginalFileCorrupt):
+            return True
+        return False
+
     def kind(self, document: Document) -> FileKind | None:
         """Which file there is. A stored file never changes, so an answer is kept (this is read on every poll)."""
         key = (document.case_id, document.doc_id)

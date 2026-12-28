@@ -31,6 +31,7 @@ from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
 from saakshya.orchestrator import ingestion_wiring, policy_wiring, scorecard_wiring, sweeper, worker
 from saakshya.store import db
 from saakshya.store.clock import SystemClock
+from saakshya.store.crash import crash
 
 log = structlog.get_logger(__name__)
 
@@ -140,8 +141,8 @@ def serve(
                 heartbeat_database=heartbeat_database,
                 ingest=ingest,
             )
-        except Exception:
-            log.exception("worker.job_raised")
+        except Exception as exc:
+            log.error("worker.job_raised", **crash(exc))
             if not until_idle:
                 stop.wait(poll_s)
             continue
