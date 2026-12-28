@@ -51,6 +51,8 @@ MISSING_PROPOSAL_STAGE: Final = "PROPOSAL_STAGE_RULES"
 NO_REASON_UNKNOWN: Final = "FACT_UNKNOWN"
 NO_REASON_NO_EVIDENCE: Final = "RULE_INPUT_HAS_NO_EVIDENCE"
 NO_REASON_NONE_FEASIBLE: Final = "NO_FEASIBLE_STRUCTURE"
+FINDING_EV_IDS_CAP: Final = 60
+"""`Finding.ev_ids` allows at most 60 ids (contracts/findings.py). Fraud and Intake cut theirs the same way."""
 ERROR_INTERNAL: Final = "POLICY_INTERNAL"
 ERROR_HASH_MISMATCH: Final = "POLICY_HASH_MISMATCH"
 ERROR_BAD_STAGE: Final = "POLICY_BAD_STAGE"
@@ -81,6 +83,23 @@ def _finding_id(case_id: str, run_no: int, key: str) -> str:
     """Deterministic: the same case, run and rule (or code) always give the same id."""
     digest = hashlib.sha256(f"{case_id}|{run_no}|{key}".encode()).hexdigest()
     return f"FND-{digest[:16]}"
+
+
+def _finding_ev_ids(ev_ids: tuple[str, ...]) -> tuple[str, ...]:
+    """The ids a finding carries: at most 60, without doubles, in the order they came in. A rule that
+    looks at 800 payments still cites a few of them. Up to 60 ids the list is returned as given. When
+    it must be cut and the first 60 hold no transaction or field id (kind T or F) while a later one
+    does, the last of the 60 gives its place to the first T or F id, because the basis CONTRADICTION
+    depends on one. The stored rule result is not touched: it keeps all its ids."""
+    if len(ev_ids) <= FINDING_EV_IDS_CAP:
+        return ev_ids
+    unique = tuple(dict.fromkeys(ev_ids))
+    kept = unique[:FINDING_EV_IDS_CAP]
+    if not any(parse_ev_id(e).kind in ("T", "F") for e in kept):
+        first = next((e for e in unique if parse_ev_id(e).kind in ("T", "F")), None)
+        if first is not None:
+            kept = (*kept[: FINDING_EV_IDS_CAP - 1], first)
+    return kept
 
 
 def _policy_finding(
@@ -121,7 +140,7 @@ def _policy_finding(
         run_no=run_no,
         summary=summary,
         params=params,
-        ev_ids=ev_ids if basis is not FactBasis.MISSING else (),
+        ev_ids=_finding_ev_ids(ev_ids) if basis is not FactBasis.MISSING else (),
     )
 
 

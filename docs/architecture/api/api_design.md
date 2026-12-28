@@ -27,7 +27,7 @@ Roles: O = officer, A = analyst, D = admin. "Idem" = `Idempotency-Key` header re
 | GET | `/ready` | none | - | `ReadyResponse` | - | E-SYS-002 | built |
 | POST | `/auth/login` | none | `LoginRequest` | `TokenResponse` | - | E-AUTH-001/005, E-API-002 | built |
 | GET | `/auth/me` | O A D | - | `UserView` | - | E-AUTH-002/004/006 | built |
-| POST | `/auth/logout` | O A D | - | 204 | - | E-AUTH-* | built (revokes the token id in memory) |
+| POST | `/auth/logout` | O A D | - | 204 | - | E-AUTH-* | built (revokes the token id in the database; in memory on the dev services) |
 | GET | `/cases?status=&page=&page_size=` | O A D | - | `CaseListResponse` | - | E-API-002 | built (dev services) |
 | GET | `/cases/{case_id}` | O A D | - | `CaseDetail` | - | E-API-005 | built (dev services) |
 | GET | `/cases/{case_id}/review` | O A D | - | `ReviewPacket` | - | E-API-005, E-API-008 | built (dev services) |
@@ -65,7 +65,11 @@ The **decision body** has no user field: the decider is the authenticated caller
   the app refuses to start. Missing in dev -> random 48 bytes at start with a warning (the secret itself is never logged; tokens die on restart).
 - **Role re-check on every request**: the user is re-read from the users store for every authenticated request; a demoted or
   disabled user cannot act with an old token (`403 E-AUTH-006` for disabled). The token's role claim is informational only.
-- **Logout**: revokes the token's `jti` in memory until its expiry and writes `AUTH_LOGOUT`. Refresh tokens: PLANNED (not Week 1).
+- **Logout**: revokes the token's `jti` until its expiry and writes `AUTH_LOGOUT`. On the store the id and the sign-in
+  counters are kept in the database (`revoked_tokens`, `login_failures`, migration 0012), so a restart keeps a logout and a
+  lock; the counter key is a SHA-256 of the user name and the client address, never the name. If those tables cannot be
+  read the request gets 503 E-SYS-002 (fail closed). The DEV ONLY in-memory services keep both in memory. Refresh tokens:
+  PLANNED (not Week 1).
 - **Roles**: officer and admin may create cases, upload papers, start runs, answer objections, write to the customer and decide. An
   analyst can only look and ask questions; every action that changes something refuses one (decision 113). Only admin may verify
   the audit chain; officers and admins may read the audit trail. Wrong role -> `403 E-AUTH-003` (the store's own check is `E-DEC-003`).
@@ -218,7 +222,7 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 41 | API contract drifts silently | OpenAPI snapshot | test fails | - | T-API-26 |
 | 42 | Disbursal wording creeps into the API | OpenAPI scan | test fails | - | T-API-27 |
 | 43 | Two officers decide at once | lock + binding + (store) UNIQUE | second gets E-DEC-001 or E-API-008 | DECISION_REFUSED | covered by T-API-59 path; true race test is Nikhil's (store) |
-| 44 | API restarts | in-memory state lost | tokens of a dev random secret die; lockouts reset; idempotency replay lost | warning at start | documented (Stage 3 items) |
+| 44 | API restarts | in-memory state lost | tokens of a dev random secret die; idempotency replay lost; lockouts and logouts are kept in the database (store only) | warning at start | lockouts and logouts: built (T-AUTH-30..41); the rest documented (Stage 3 items) |
 
 ## 10. Test plan and results (Tue 1 Dec)
 Run: `make test-module M=api` (or `docker compose -f docker/docker-compose.yml run --rm dev pytest tests/api`).
@@ -234,7 +238,7 @@ repositories; everything else goes through HTTP and `store.lifecycle`.
 
 ## 11. Open questions for Nikhil
 1. ANSWERED (2 Dec, store merged): lifecycle functions are synchronous; one `get_review_packet` read.
-2. Users repository: does the store own the lockout counters (Stage 3) or does the API keep them in memory for the PoC?
+2. ANSWERED (night build, 27 Dec): the store keeps the lockout counters and revoked token ids (migration 0012).
 3. ANSWERED (2 Dec): `lifecycle.audit_auth_event` writes login/logout/verify events; the API calls it through `record_audit`.
 4. New codes `E-API-008` (state conflict) and `E-DEC-005` (objection not answerable): accept into the catalogue?
 5. Compose: pass `SAAKSHYA_AUTH_SECRET` and `SAAKSHYA_DEMO_DATA` to the `api` service (REQUESTS_TO_NIKHIL #1). Until then,

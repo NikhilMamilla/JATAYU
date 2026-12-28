@@ -127,8 +127,14 @@ def test_t_str_50_each_scenario_has_a_sanctionable_proposal_and_a_pro_forma_metr
         if r.kind == RuleKind.HARD
     }
     failing = {rule for rule, outcome in hard.items() if outcome != "PASS"}
-    # no HARD rule is UNKNOWN any more: the proposal-stage rules judge the real proposal
-    assert failing == ({"POL-FRD-001"} if name == "B" else set())
+    # The proposal-stage rules judge the real proposal. B and B-single have only 3 months of bank
+    # statements (April to June 2025), so POL-BNC-001 ("at most 3 returned cheques in 6 months")
+    # cannot be checked: it is UNKNOWN, and a HARD rule that is unknown blocks (K1). A and C have 6
+    # full months and still pass it.
+    expected = {"B": {"POL-FRD-001", "POL-BNC-001"}, "B-single": {"POL-BNC-001"}}
+    assert failing == expected.get(name, set())
+    if name in expected:
+        assert hard["POL-BNC-001"] == "UNKNOWN"  # could not be checked, not failed
 
 
 @pytest.mark.parametrize("name", ["A", "C"])
