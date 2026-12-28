@@ -40,6 +40,7 @@ from saakshya.api.mailer import Mailer
 from saakshya.api.routers import (
     audit,
     cases,
+    consent,
     decisions,
     engine,
     health,
@@ -292,6 +293,7 @@ def create_app(
         engine,
         insight,
         messages,
+        consent,
         sanctions,
         settings_router,
     ):

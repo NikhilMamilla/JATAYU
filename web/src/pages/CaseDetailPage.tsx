@@ -20,6 +20,7 @@ import { Icon, panelId, tabId, Tabs, Loader, type IconName } from "../ui";
 import { DecidedCard, isDecided } from "./case/DecidedCard";
 import { DecisionBanner, NoPacketBanner } from "./case/DecisionBanner";
 import { canDelete, DeleteCase, DeleteQuestion } from "./case/DeleteCase";
+import { ConsentBox } from "./case/ConsentBox";
 import { HistoryTab, StatusHistory } from "./case/HistoryTab";
 import { MemoTab } from "./case/MemoTab";
 import { MessageBox } from "./case/MessageBox";
@@ -320,6 +321,7 @@ export function CaseDetailPage() {
               {finished && messages && <MessageBox caseId={detail.case_id} client={client} />}
               {finished && brief !== null && brief.asks.length + brief.reuse.length + brief.links.length > 0 && <ToolsTab caseId={detail.case_id} packet={null} client={client} onEvidence={onEvidence} brief={brief} />}
               <StatusHistory detail={detail} />
+              {"getConsent" in client && <ConsentBox caseId={detail.case_id} client={client} canRecord={canUpload} />}
             </div>
           </div>
         </>
@@ -380,6 +382,7 @@ export function CaseDetailPage() {
               </CasePanel>
               <CasePanel id="history" active={tab}>
                 <HistoryTab packet={packet} detail={detail} onEvidence={onEvidence} />
+                {"getConsent" in client && <ConsentBox caseId={detail.case_id} client={client} canRecord={canUpload} />}
                 {canUpload && <p className="gov-report-link"><ReportLink caseId={detail.case_id} /> Papers, codes, decision and the audit trail on one paper.</p>}
                 {canUpload && <p><Link className="btn" to={`/audit?case=${encodeURIComponent(detail.case_id)}`}>See who did what, and when <Icon name="chevron-right" /></Link></p>}
               </CasePanel>

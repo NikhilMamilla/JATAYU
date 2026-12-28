@@ -4,7 +4,7 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import type { CaseDetail } from "../api/types";
+import type { CaseDetail, ConsentBody, ConsentView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { CaseSteps } from "../components/CaseSteps";
 import { ErrorNotice } from "../components/common";
@@ -13,12 +13,14 @@ import { isEmail, WRONG_EMAIL } from "../lib/email";
 import { type DocumentKind, OPTIONAL_KINDS, REQUIRED_KINDS } from "../lib/documents";
 import { useIdempotencyKey } from "../lib/idempotency";
 import { Icon } from "../ui";
+import { type Basis, ConsentFields, DEFAULT_NOTICE, DEFAULT_PURPOSE, NOTICE_PATTERN } from "./case/ConsentBox";
 
 export const NAME_MAX = 120;
 
 /** What the screen needs from the API client (a test passes a fake). */
 export interface NewCaseClient {
   createCase(applicantLabel: string, idempotencyKey: string, email?: string): Promise<CaseDetail>;
+  recordConsent?(caseId: string, body: ConsentBody): Promise<ConsentView>;
 }
 
 export function NewCasePage() {
@@ -37,8 +39,13 @@ export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canC
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState<ApiError | null>(null);
+  const [consent, setConsent] = useState(false);
+  const [basis, setBasis] = useState<Basis | "">("");
+  const [notice, setNotice] = useState(DEFAULT_NOTICE);
+  const [unrecorded, setUnrecorded] = useState<string | null>(null); // a case made whose consent could not be recorded
   const label = name.trim();
-  const valid = label.length >= 1 && label.length <= NAME_MAX;
+  const consentReady = !consent || (basis !== "" && NOTICE_PATTERN.test(notice));
+  const valid = label.length >= 1 && label.length <= NAME_MAX && consentReady && unrecorded === null;
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -51,6 +58,15 @@ export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canC
     try {
       const created = await (address === "" ? client.createCase(label, key) : client.createCase(label, key, address));
       reset();
+      if (consent && basis !== "" && client.recordConsent) {
+        try {
+          await client.recordConsent(created.case_id, { basis, purpose: DEFAULT_PURPOSE, notice_version: notice });
+        } catch (err: unknown) {
+          setUnrecorded(created.case_id); // the case exists: never make a second one, say what is missing
+          setError(toApiError(err));
+          return;
+        }
+      }
       navigate(`/cases/${encodeURIComponent(created.case_id)}/upload`);
     } catch (err: unknown) {
       const apiError = toApiError(err);
@@ -102,7 +118,23 @@ export function NewCaseView({ client, canCreate }: { client: NewCaseClient; canC
                 {wrongEmail ? WRONG_EMAIL : "Not required. We use it only to tell them the decision."}
               </span>
             </div>
+            {client.recordConsent && (
+              <fieldset className="cn-new">
+                <legend>Consent of the applicant</legend>
+                <label className="cn-check">
+                  <input type="checkbox" checked={consent} disabled={busy || unrecorded !== null} onChange={(e) => setConsent(e.target.checked)} /> Record that the applicant gave consent
+                </label>
+                {consent && <ConsentFields idPrefix="new-cn" basis={basis} notice={notice} disabled={busy || unrecorded !== null} onBasis={setBasis} onNotice={setNotice} />}
+                <p className="muted">This is a record of consent. It is not by itself compliance with the data protection law. It can also be added on the case later.</p>
+              </fieldset>
+            )}
             {error && <ErrorNotice error={error} />}
+            {unrecorded !== null && (
+              <p role="status">
+                The case was made, but the consent was not recorded. Add it on the case page.{" "}
+                <Link to={`/cases/${encodeURIComponent(unrecorded)}/upload`}>Go on to upload documents</Link>
+              </p>
+            )}
             <div className="new-case-actions">
               <button type="submit" className="btn-main" disabled={!valid || busy}>
                 Create and upload documents <Icon name="arrow-right" />

@@ -1430,6 +1430,125 @@
         "title": "CodeView",
         "type": "object"
       },
+      "ConsentBody": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "description": "How the applicant gave consent: a signed form, electronically, or on a call",
+            "enum": [
+              "SIGNED_FORM",
+              "ELECTRONIC",
+              "ON_A_CALL"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "notice_version": {
+            "description": "The version of the notice the applicant was shown",
+            "pattern": "^[A-Za-z0-9._-]{1,20}$",
+            "title": "Notice Version",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What the applicant agreed to, in one line",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]*$",
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "basis",
+          "purpose",
+          "notice_version"
+        ],
+        "title": "ConsentBody",
+        "type": "object"
+      },
+      "ConsentListView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "note": {
+            "description": "Shown with the records, always",
+            "title": "Note",
+            "type": "string"
+          },
+          "records": {
+            "description": "Oldest first. A record is never changed: a correction is a new one",
+            "items": {
+              "$ref": "#/components/schemas/ConsentView"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "records",
+          "note"
+        ],
+        "title": "ConsentListView",
+        "type": "object"
+      },
+      "ConsentView": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "SIGNED_FORM",
+              "ELECTRONIC",
+              "ON_A_CALL"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "consent_id": {
+            "title": "Consent Id",
+            "type": "string"
+          },
+          "notice_version": {
+            "title": "Notice Version",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 2000,
+            "title": "Purpose",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who recorded it; null when that user is not known",
+            "title": "Recorded By Name"
+          }
+        },
+        "required": [
+          "consent_id",
+          "basis",
+          "purpose",
+          "notice_version",
+          "recorded_by_name",
+          "recorded_at"
+        ],
+        "title": "ConsentView",
+        "type": "object"
+      },
       "ContactBody": {
         "additionalProperties": false,
         "properties": {
@@ -6750,6 +6869,172 @@
         "summary": "Get Activity",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/consent": {
+      "get": {
+        "description": "The consent records of the case, oldest first, with the note that must be shown with them.",
+        "operationId": "list_consent_api_v1_cases__case_id__consent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentListView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Consent",
+        "tags": [
+          "consent"
+        ]
+      },
+      "post": {
+        "description": "Add one record. A wrong record is corrected by adding another one: none is changed or deleted.",
+        "operationId": "record_consent_api_v1_cases__case_id__consent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Consent",
+        "tags": [
+          "consent"
         ]
       }
     },

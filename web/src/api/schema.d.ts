@@ -182,6 +182,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent
+         * @description The consent records of the case, oldest first, with the note that must be shown with them.
+         */
+        get: operations["list_consent_api_v1_cases__case_id__consent_get"];
+        put?: never;
+        /**
+         * Record Consent
+         * @description Add one record. A wrong record is corrected by adding another one: none is changed or deleted.
+         */
+        post: operations["record_consent_api_v1_cases__case_id__consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/contact": {
         parameters: {
             query?: never;
@@ -1356,6 +1380,61 @@ export interface components {
         CodeView: {
             /** Agents */
             agents: components["schemas"]["CodeAgentView"][];
+        };
+        /** ConsentBody */
+        ConsentBody: {
+            /**
+             * Basis
+             * @description How the applicant gave consent: a signed form, electronically, or on a call
+             * @enum {string}
+             */
+            basis: "SIGNED_FORM" | "ELECTRONIC" | "ON_A_CALL";
+            /**
+             * Notice Version
+             * @description The version of the notice the applicant was shown
+             */
+            notice_version: string;
+            /**
+             * Purpose
+             * @description What the applicant agreed to, in one line
+             */
+            purpose: string;
+        };
+        /** ConsentListView */
+        ConsentListView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Note
+             * @description Shown with the records, always
+             */
+            note: string;
+            /**
+             * Records
+             * @description Oldest first. A record is never changed: a correction is a new one
+             */
+            records: components["schemas"]["ConsentView"][];
+        };
+        /** ConsentView */
+        ConsentView: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "SIGNED_FORM" | "ELECTRONIC" | "ON_A_CALL";
+            /** Consent Id */
+            consent_id: string;
+            /** Notice Version */
+            notice_version: string;
+            /** Purpose */
+            purpose: string;
+            /** Recorded At */
+            recorded_at: string;
+            /**
+             * Recorded By Name
+             * @description The user who recorded it; null when that user is not known
+             */
+            recorded_by_name: string | null;
         };
         /** ContactBody */
         ContactBody: {
@@ -3700,6 +3779,126 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_consent_api_v1_cases__case_id__consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentListView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    record_consent_api_v1_cases__case_id__consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
