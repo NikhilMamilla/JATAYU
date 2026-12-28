@@ -25,3 +25,6 @@
 @media (max-width: 900px) {
   .res-words { grid-template-columns: 1fr; }
 }
+
+/* The analyst reads the text, not the page pictures (the server refuses them): one quiet line says so. */
+.res-no-pictures { margin: var(--space-2) 0 0; color: var(--muted); font-size: 14px; }

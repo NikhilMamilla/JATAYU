@@ -21,6 +21,7 @@ from saakshya.api.deps import (
     SettingsDep,
 )
 from saakshya.api.errors import ApiError, error_responses
+from saakshya.api.masking import PAGES_REFUSED
 from saakshya.api.report_view import CaseReportView
 from saakshya.api.schemas import (
     AnswerView,
@@ -32,6 +33,7 @@ from saakshya.api.schemas import (
     EvidenceView,
     QuestionBody,
     ReviewPacket,
+    Role,
     RunStarted,
     WorkflowView,
 )
@@ -202,7 +204,10 @@ def get_document_page(
     ] = None,
 ) -> Response:
     """A picture of one page of one of this case's documents, for the View button. The file itself is never sent.
-    With `ev_id`, the bank row it cites is marked when it can be found on the page."""
+    With `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture
+    shows the full PAN and account number, and a picture cannot be masked (masking.py)."""
+    if user.role == Role.ANALYST:
+        raise ApiError("E-AUTH-003", {"reason": PAGES_REFUSED})
     found = services.get_document_page(case_id, doc_id, page, ev_id)
     if found is None:
         raise ApiError("E-API-005")

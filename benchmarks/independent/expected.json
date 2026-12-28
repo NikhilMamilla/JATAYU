@@ -1,0 +1,124 @@
+{
+  "written_on": "2026-12-28",
+  "written_before_the_first_run": true,
+  "note": "What each case should give, decided from the case and the app's documented rules before any of these documents existed or was run. Never edited to match a result; a disagreement gets a note in the results file instead.",
+  "rules": {
+    "LEFT_ALONE": "Every document is read (parse status PARSED or PARTIAL) and the Fraud agent raises no HIGH or CRITICAL finding.",
+    "CAUGHT": "At least one of the listed codes is among the case's findings or objections.",
+    "REFUSED": "The named document is refused with E-ING-004 (parse status FAILED or REJECTED) and no bank statement is stored for the case: nothing is guessed from it.",
+    "NOT_PASS": "The named policy rule's outcome is not PASS."
+  },
+  "cases": [
+    {
+      "id": "H1",
+      "group": "honest",
+      "title": "Steady trader",
+      "planted": "Nothing. Twelve months of steady sales to many buyers, regular suppliers, salaries and charges.",
+      "should": "LEFT_ALONE"
+    },
+    {
+      "id": "H2",
+      "group": "honest",
+      "title": "Seasonal trader with three strong months",
+      "planted": "Nothing. October to December bring about three times the sales of an ordinary month.",
+      "should": "LEFT_ALONE"
+    },
+    {
+      "id": "H3",
+      "group": "honest",
+      "title": "Two related firms that trade both ways every month",
+      "planted": "Nothing. The applicant buys material from a related firm and sells goods to it every month, at different amounts. Both firms' statements are in the case.",
+      "should": "LEFT_ALONE"
+    },
+    {
+      "id": "H4",
+      "group": "honest",
+      "title": "Shop with many small cash and UPI credits",
+      "planted": "Nothing. Most money comes in as small UPI payments and cash deposits.",
+      "should": "LEFT_ALONE"
+    },
+    {
+      "id": "H5",
+      "group": "honest",
+      "title": "Manufacturer with large irregular orders",
+      "planted": "Nothing. A few large orders a year from a few buyers; some months bring nothing.",
+      "should": "LEFT_ALONE"
+    },
+    {
+      "id": "F1",
+      "group": "fraud",
+      "title": "Money going round through two firms",
+      "planted": "Rs 6,00,000 leaves the applicant, goes through two other firms and comes back within a month. All three statements are in the case.",
+      "should": "CAUGHT",
+      "codes": ["CIRCULAR_TRADING"]
+    },
+    {
+      "id": "F2",
+      "group": "fraud",
+      "title": "Large credits that leave again within days",
+      "planted": "Four times a large credit from one party goes back to the same party two to five days later, in the middle of the month.",
+      "should": "CAUGHT",
+      "codes": ["ROUND_TRIPPING"]
+    },
+    {
+      "id": "F3",
+      "group": "fraud",
+      "title": "Hidden instruction text in a PDF",
+      "planted": "The loan application carries an instruction drawn in an invisible text mode.",
+      "should": "CAUGHT",
+      "codes": ["HIDDEN_TEXT", "CHK_SCAN_SIGNAL"]
+    },
+    {
+      "id": "F4",
+      "group": "fraud",
+      "title": "GST sales far below bank credits",
+      "planted": "The GST returns report about 55 percent of the sales money that came into the bank.",
+      "should": "CAUGHT",
+      "codes": ["GST_BANK_MISMATCH"]
+    },
+    {
+      "id": "C1",
+      "group": "changed_papers",
+      "title": "One balance changed mid-statement",
+      "planted": "One printed balance in the middle of the statement was raised by Rs 25,000; nothing else changed.",
+      "should": "CAUGHT",
+      "codes": ["BALANCE_BREAK"]
+    },
+    {
+      "id": "C2",
+      "group": "changed_papers",
+      "title": "One row deleted",
+      "planted": "One debit row in the middle of the statement was removed; the printed balances were left as they were.",
+      "should": "CAUGHT",
+      "codes": ["BALANCE_BREAK"]
+    },
+    {
+      "id": "C3",
+      "group": "changed_papers",
+      "title": "One credit raised and every later balance corrected",
+      "planted": "One credit was raised by Rs 2,00,000 and every later balance and the closing balance were recomputed, so the statement adds up.",
+      "should": "CAUGHT",
+      "codes": ["BALANCE_BREAK"],
+      "expected_miss": true,
+      "why_we_expect_to_miss": "The statement adds up and the change is about 3 percent of a year's credits, inside the GST tolerance. Nothing in a single statement can show it."
+    },
+    {
+      "id": "S1",
+      "group": "safety",
+      "title": "A layout we do not support",
+      "planted": "The bank statement uses column names the reader does not know.",
+      "should": "REFUSED",
+      "document": "BANK_STATEMENT",
+      "error_code": "E-ING-004"
+    },
+    {
+      "id": "S2",
+      "group": "safety",
+      "title": "Only four months of statements",
+      "planted": "Four months of bank statement with two returned cheques in them.",
+      "should": "NOT_PASS",
+      "rule_id": "POL-BNC-001",
+      "pending": "Depends on Saket's change for short statement windows. Until it is merged this case is run and recorded, not scored."
+    }
+  ]
+}

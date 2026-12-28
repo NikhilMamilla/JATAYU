@@ -11,8 +11,43 @@
       "caught": 236,
       "honest": 40,
       "false_alarms": 0,
-      "notes": ["The four misses were files not read within the time limit on a slow laptop."]
+      "notes": [
+        "The four misses were files not read within the time limit on a slow laptop."
+      ]
+    },
+    {
+      "id": "independent_14",
+      "title": "Constructed documents drawn by separate code, built by the same team",
+      "made_by": "benchmarks/independent/documents.py (imports nothing from our generator)",
+      "cases": 14,
+      "tricks": 7,
+      "caught": 5,
+      "honest": 5,
+      "false_alarms": 0,
+      "notes": [
+        "Run 2 on integration 6dc8318, after #442 and #443, with the runner from 639f2e3. Expected results were committed before run 1 (3c5ca15) and are unchanged. Full report: docs/results/independent_benchmark_run2.md.",
+        "12 of 14 right. H4 now finishes (AWAITING_APPROVAL, grade A, no fraud finding).",
+        "S2 is scored now that #442 is merged, and is right: POL-BNC-001 gives UNKNOWN on four months, so it does not pass. Not counted as a trick; S1 is refused as expected and not counted either.",
+        "Run 1, before #442 and #443: 11 of 13 right, one case pending. Report: docs/results/independent_benchmark.md.",
+        "14 constructed cases is a small sample; this is not real-world accuracy."
+      ]
     }
   ],
-  "misses": [{"set": "synthetic_lab_280", "what": "Bank statement not read in 120 seconds", "count": 4}]
+  "misses": [
+    {
+      "set": "synthetic_lab_280",
+      "what": "Bank statement not read in 120 seconds",
+      "count": 4
+    },
+    {
+      "set": "independent_14",
+      "what": "Deleted bank row: statement refused (E-ING-004), not flagged as changed",
+      "count": 1
+    },
+    {
+      "set": "independent_14",
+      "what": "Raised credit with every later balance recomputed (expected miss)",
+      "count": 1
+    }
+  ]
 }

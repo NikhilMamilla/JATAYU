@@ -37,6 +37,7 @@ from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
 from saakshya.api.guide_online import Guide
 from saakshya.api.mailer import Mailer
+from saakshya.api.masking import AnalystMaskMiddleware
 from saakshya.api.routers import (
     audit,
     cases,
@@ -282,6 +283,8 @@ def create_app(
     app.state.guide = Guide.from_env()
 
     register_exception_handlers(app)
+    # inside RequestContextMiddleware: it sees the request state
+    app.add_middleware(AnalystMaskMiddleware)
     app.add_middleware(RequestContextMiddleware, settings=settings)
     for router_module in (
         health,

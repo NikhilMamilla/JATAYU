@@ -30,6 +30,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from saakshya.api.deps import AuthenticatedUser, Clock, ServicesDep
 from saakshya.api.errors import ApiError
+from saakshya.api.masking import MASK_ROLE_KEY
 from saakshya.api.schemas import Role
 from saakshya.store import db
 from saakshya.store.repos import auth_state as auth_rows
@@ -338,14 +339,18 @@ def get_token_claims(
 TokenClaimsDep = Annotated[TokenClaims, Depends(get_token_claims)]
 
 
-def get_current_user(claims: TokenClaimsDep, services: ServicesDep) -> AuthenticatedUser:
+def get_current_user(
+    request: Request, claims: TokenClaimsDep, services: ServicesDep
+) -> AuthenticatedUser:
     """The caller. The role is RE-READ from the users store on every request (a demoted or disabled user
-    cannot act with an old token); the token's role claim is informational only."""
+    cannot act with an old token); the token's role claim is informational only. For an analyst the request is
+    marked, so `masking.AnalystMaskMiddleware` masks every PAN and account number in the answer."""
     user = services.get_user_by_id(claims.user_id)
     if user is None:
         raise ApiError("E-AUTH-004")
     if user.disabled:
         raise ApiError("E-AUTH-006")
+    setattr(request.state, MASK_ROLE_KEY, user.role == Role.ANALYST)
     return AuthenticatedUser(user_id=user.user_id, username=user.username, role=user.role)
 
 

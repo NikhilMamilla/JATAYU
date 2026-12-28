@@ -4960,6 +4960,189 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "StressRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "fails_today": {
+            "description": "True: the rule fails already without any stress",
+            "title": "Fails Today",
+            "type": "boolean"
+          },
+          "needed": {
+            "description": "What the rule asks, as the policy writes it",
+            "title": "Needed",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "reason",
+          "needed",
+          "fails_today"
+        ],
+        "title": "StressRuleView",
+        "type": "object"
+      },
+      "StressSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "cover_text": {
+            "title": "Cover Text",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "fits_cover": {
+            "title": "Fits Cover",
+            "type": "boolean"
+          },
+          "free_paise": {
+            "description": "The yearly free cash used; can be below zero",
+            "title": "Free Paise",
+            "type": "integer"
+          },
+          "largest_paise": {
+            "description": "The largest loan for these months, in whole Rs 10,000",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Largest Paise",
+            "type": "integer"
+          },
+          "rate_bps": {
+            "minimum": 0.0,
+            "title": "Rate Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate_bps",
+          "free_paise",
+          "emi_paise",
+          "cover_text",
+          "fits_cover",
+          "largest_paise"
+        ],
+        "title": "StressSideView",
+        "type": "object"
+      },
+      "StressView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "blocked": {
+            "description": "A hard rule stopped the case, whatever the stress is",
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "cost_rise_pct": {
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Cost Rise Pct",
+            "type": "integer"
+          },
+          "costs_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the sales are not known, so no cost rise was applied",
+            "title": "Costs Paise"
+          },
+          "cover_needed": {
+            "title": "Cover Needed",
+            "type": "string"
+          },
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "extra_cost_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Extra Cost Paise",
+            "type": "integer"
+          },
+          "failing": {
+            "description": "The rules this sum can check that would fail under stress",
+            "items": {
+              "$ref": "#/components/schemas/StressRuleView"
+            },
+            "title": "Failing",
+            "type": "array"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "note": {
+            "default": "A sum on the side. It does not change the proposal, the decision or any finding.",
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_change_bps": {
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Rate Change Bps",
+            "type": "integer"
+          },
+          "stressed": {
+            "$ref": "#/components/schemas/StressSideView"
+          },
+          "today": {
+            "$ref": "#/components/schemas/StressSideView"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_change_bps",
+          "cost_rise_pct",
+          "today",
+          "stressed",
+          "cover_needed",
+          "extra_cost_paise",
+          "failing",
+          "blocked",
+          "assumptions",
+          "ev_ids"
+        ],
+        "title": "StressView",
+        "type": "object"
+      },
       "TokenResponse": {
         "additionalProperties": false,
         "properties": {
@@ -4988,6 +5171,251 @@
           "user"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TradeCircleView": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/TradePartyView"
+            },
+            "title": "Parties",
+            "type": "array"
+          }
+        },
+        "required": [
+          "finding_id",
+          "parties"
+        ],
+        "title": "TradeCircleView",
+        "type": "object"
+      },
+      "TradeContextView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "circles": {
+            "description": "One per money circle finding; empty when there is none",
+            "items": {
+              "$ref": "#/components/schemas/TradeCircleView"
+            },
+            "title": "Circles",
+            "type": "array"
+          },
+          "note": {
+            "default": "Context for the officer. It does not change any finding, objection or grade.",
+            "title": "Note",
+            "type": "string"
+          },
+          "run_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the case has no run yet",
+            "title": "Run No"
+          }
+        },
+        "required": [
+          "case_id",
+          "run_no",
+          "circles"
+        ],
+        "title": "TradeContextView",
+        "type": "object"
+      },
+      "TradeMonthsView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "description": "The rows in those months, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "months": {
+            "description": "Calendar months as YYYY-MM, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "ev_ids"
+        ],
+        "title": "TradeMonthsView",
+        "type": "object"
+      },
+      "TradePartyView": {
+        "additionalProperties": false,
+        "description": "One other party of the circle, from the applicant's statements only. `label` is the party key read from\ndocuments: untrusted text, shown as plain text.",
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the party has no row"
+          },
+          "label": {
+            "maxLength": 2000,
+            "title": "Label",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "largest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower middle payment in amount order: one real payment, never an average"
+          },
+          "months_any": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with any payment either way"
+          },
+          "months_both": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with payments both ways"
+          },
+          "paid_in": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from this party to the applicant"
+          },
+          "paid_out": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from the applicant to this party"
+          },
+          "smallest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "paid_out",
+          "paid_in",
+          "first",
+          "last",
+          "months_any",
+          "months_both",
+          "smallest",
+          "middle",
+          "largest"
+        ],
+        "title": "TradePartyView",
+        "type": "object"
+      },
+      "TradePaymentView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ev_id": {
+            "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+            "title": "Ev Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "date",
+          "ev_id"
+        ],
+        "title": "TradePaymentView",
+        "type": "object"
+      },
+      "TradeSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "ev_ids": {
+            "description": "The rows, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "total_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total_paise",
+          "ev_ids"
+        ],
+        "title": "TradeSideView",
         "type": "object"
       },
       "TrickBody": {
@@ -7194,7 +7622,7 @@
     },
     "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}": {
       "get": {
-        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page.",
+        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture\nshows the full PAN and account number, and a picture cannot be masked (masking.py).",
         "operationId": "get_document_page_api_v1_cases__case_id__documents__doc_id__pages__page__get",
         "parameters": [
           {
@@ -9195,6 +9623,250 @@
           }
         ],
         "summary": "Get Plan",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/stress": {
+      "get": {
+        "description": "The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules\nthat would fail. A sum on the side: the proposal and the decision do not change.",
+        "operationId": "get_stress_api_v1_insight_cases__case_id__stress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amount_paise",
+            "required": true,
+            "schema": {
+              "maximum": 100000000000,
+              "minimum": 1000000,
+              "title": "Amount Paise",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "months",
+            "required": true,
+            "schema": {
+              "maximum": 120,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rate_change_bps",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Rate Change Bps",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_rise_pct",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Cost Rise Pct",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Stress",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/trade-context": {
+      "get": {
+        "description": "For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,\namounts, each with its rows. Context for the officer; it changes no finding, objection or grade.",
+        "operationId": "get_trade_context_api_v1_insight_cases__case_id__trade_context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeContextView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trade Context",
         "tags": [
           "insight"
         ]

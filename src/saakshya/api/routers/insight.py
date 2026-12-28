@@ -25,6 +25,8 @@ from saakshya.api.insight_view import (
     plan_view,
 )
 from saakshya.api.sarathi import ask_sarathi
+from saakshya.api.stress_view import StressView, stress_view
+from saakshya.api.trade_context_view import TradeContextView, trade_context_for
 from saakshya.api.way_view import WayView, way_view
 from saakshya.ingestion.identify import identify
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -106,6 +108,45 @@ def get_way(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> Way
     done = way_view(services, case_id)
     if done is None:
         raise ApiError("E-API-005")
+    return done
+
+
+@router.get(
+    "/api/v1/insight/cases/{case_id}/trade-context",
+    response_model=TradeContextView,
+    responses=_ERRORS,
+)
+def get_trade_context(
+    case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep
+) -> TradeContextView:
+    """For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,
+    amounts, each with its rows. Context for the officer; it changes no finding, objection or grade."""
+    done = trade_context_for(services, case_id)
+    if done is None:
+        raise ApiError("E-API-005")
+    return done
+
+
+@router.get("/api/v1/insight/cases/{case_id}/stress", response_model=StressView, responses=_ERRORS)
+def get_stress(
+    case_id: CaseIdPath,
+    user: AnyRoleDep,
+    services: ServicesDep,
+    amount_paise: Annotated[int, Query(ge=10_000_00, le=10_000_000_00_00)],
+    months: Annotated[int, Query(ge=1, le=120)],
+    rate_change_bps: Annotated[int, Query(ge=0, le=600)] = 0,
+    cost_rise_pct: Annotated[int, Query(ge=0, le=30)] = 0,
+) -> StressView:
+    """The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules
+    that would fail. A sum on the side: the proposal and the decision do not change."""
+    packet = services.get_review_packet(case_id)
+    if packet is None:
+        raise ApiError("E-API-005")
+    done = stress_view(packet, amount_paise, months, rate_change_bps, cost_rise_pct)
+    if (
+        done is None
+    ):  # the yearly cash of the business is not known, so there is nothing to work with
+        raise ApiError("E-API-008", {"missing": "CFADS_ANNUAL"})
     return done
 
 

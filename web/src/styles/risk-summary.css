@@ -1,0 +1,28 @@
+/* K3: the objection count (memo tab) and the red flags (summary tab). Token names only, never a hex value. */
+.rs-count, .rs-flags { margin: 0 0 16px; }
+.rs-count .box, .rs-flags .box { padding: 20px 24px; border-color: var(--edge); }
+.rs-count .box-title, .rs-flags .box-title { margin: 0 0 14px; font: 700 22px/28px var(--font-display); }
+.rs-figures { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rs-subtitle { margin: 18px 0 8px; font: 600 15px/22px var(--font-sans); }
+.rs-list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); }
+.rs-list li { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 10px 14px; background: var(--card); }
+.rs-list li + li { border-top: 1px solid var(--rule); }
+.rs-text { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; font: 400 15px/22px var(--font-sans); }
+.rs-list .chip { flex: 0 0 auto; }
+.rs-none { margin: 14px 0 0; font: 400 15px/22px var(--font-sans); }
+.rs-figures + .rs-none { margin-top: 14px; }
+.rs-note { margin: 10px 0 0; }
+@container page (max-width: 576px) { .rs-list li { flex-wrap: wrap; } }
+
+/* K4: how much of the memo points to a source (pages/case/EvidenceCoverage.tsx). */
+.rs-coverage { margin: 0 0 16px; }
+.rs-coverage .box { padding: 20px 24px; border-color: var(--edge); }
+.rs-coverage .box-title { margin: 0 0 14px; font: 700 22px/28px var(--font-display); }
+.rs-headline { margin: 0; font: 600 18px/26px var(--font-sans); }
+.rs-coverage .rs-subtitle + .rs-list { margin-bottom: 0; }
+
+/* K5: how much of the file could be checked (pages/case/Completeness.tsx). Apart from the grade, on purpose. */
+.rs-complete { margin: 0 0 16px; }
+.rs-complete .box { padding: 20px 24px; border-color: var(--edge); }
+.rs-complete .box-title { margin: 0 0 14px; font: 700 22px/28px var(--font-display); }
+.rs-complete .rs-subtitle { margin: 18px 0 8px; }

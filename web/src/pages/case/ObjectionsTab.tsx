@@ -5,7 +5,7 @@
 // switches tabs or closes a group. Otherwise it lists the objections only.
 import { useState } from "react";
 
-import type { ObjectionView } from "../../api/types";
+import type { ObjectionView, PolicyResultView } from "../../api/types";
 import { ErrorNotice } from "../../components/common";
 import { SubmitOnceButton } from "../../lib/idempotency";
 import { checkWords } from "../../lib/words";
@@ -60,9 +60,9 @@ export function ObjectionsTab({ packet, onEvidence, decision }: CaseTabProps & {
         <ul className="list objections">
           {groupObjections(objections).map((group) =>
             group.items.length === 1 && group.items[0] ? (
-              <Single key={group.key} objection={group.items[0]} decision={decision} onEvidence={onEvidence} />
+              <Single key={group.key} objection={group.items[0]} decision={decision} onEvidence={onEvidence} rules={packet.policy_results} />
             ) : (
-              <Group key={group.key} items={group.items} decision={decision} onEvidence={onEvidence} />
+              <Group key={group.key} items={group.items} decision={decision} onEvidence={onEvidence} rules={packet.policy_results} />
             ),
           )}
         </ul>
@@ -80,15 +80,17 @@ function Single({
   objection,
   decision,
   onEvidence,
+  rules,
 }: {
   objection: ObjectionView;
   decision: Decision | null;
   onEvidence: (evIds: string[]) => void;
+  rules?: readonly PolicyResultView[];
 }) {
   return decision ? (
-    <ObjectionWithAnswer objection={objection} decision={decision} onEvidence={onEvidence} />
+    <ObjectionWithAnswer objection={objection} decision={decision} onEvidence={onEvidence} rules={rules} />
   ) : (
-    <ObjectionItem objection={objection} onEvidence={onEvidence} />
+    <ObjectionItem objection={objection} onEvidence={onEvidence} rules={rules} />
   );
 }
 
@@ -97,10 +99,12 @@ function Group({
   items,
   decision,
   onEvidence,
+  rules,
 }: {
   items: ObjectionView[];
   decision: Decision | null;
   onEvidence: (evIds: string[]) => void;
+  rules?: readonly PolicyResultView[];
 }) {
   const [open, setOpen] = useState(false);
   const first = items[0];
@@ -128,7 +132,7 @@ function Group({
       {open && (
         <ul className="list" id={listId}>
           {items.map((o) => (
-            <Single key={o.objection_id} objection={o} decision={decision} onEvidence={onEvidence} />
+            <Single key={o.objection_id} objection={o} decision={decision} onEvidence={onEvidence} rules={rules} />
           ))}
         </ul>
       )}
@@ -139,13 +143,15 @@ function Group({
 export function ObjectionItem({
   objection,
   onEvidence,
+  rules,
 }: {
   objection: ObjectionView;
   onEvidence: (evIds: string[]) => void;
+  rules?: readonly PolicyResultView[];
 }) {
   return (
     <li className="objection">
-      <ObjectionLine objection={objection} onEvidence={onEvidence} />
+      <ObjectionLine objection={objection} onEvidence={onEvidence} rules={rules} />
     </li>
   );
 }
@@ -154,10 +160,12 @@ function ObjectionWithAnswer({
   objection,
   decision,
   onEvidence,
+  rules,
 }: {
   objection: ObjectionView;
   decision: Decision;
   onEvidence: (evIds: string[]) => void;
+  rules?: readonly PolicyResultView[];
 }) {
   const id = objection.objection_id;
   const text = decision.drafts[id] ?? "";
@@ -166,7 +174,7 @@ function ObjectionWithAnswer({
   const inputId = `answer-${id}`;
   return (
     <li className="objection">
-      <ObjectionLine objection={objection} onEvidence={onEvidence} />
+      <ObjectionLine objection={objection} onEvidence={onEvidence} rules={rules} />
       {objection.blocker_class === "HARD" && objection.status === "OPEN" && (
         <p className="muted objection-hard">Can only lead to reject or send back.</p>
       )}
