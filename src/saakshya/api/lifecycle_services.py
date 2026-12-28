@@ -30,6 +30,8 @@ from pydantic import ValidationError
 from saakshya.api.activity_view import ActivityView, activity_view
 from saakshya.api.auth import PasswordHasher, StoredAuthState
 from saakshya.api.changes_view import ChangesView, changes_view
+from saakshya.api.consent_view import NOTE as CONSENT_NOTE
+from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -112,7 +114,7 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import audit_chain, customer_messages, db, lifecycle
+from saakshya.store import audit_chain, consents, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
@@ -127,6 +129,7 @@ from saakshya.store.repos import (
     upload_sessions,
     users,
 )
+from saakshya.store.repos import consents as consents_repo
 from saakshya.store.repos import customer_messages as customer_messages_repo
 from saakshya.store.repos import decisions as decisions_repo
 from saakshya.store.repos import documents as documents_repo
@@ -539,6 +542,41 @@ class LifecycleServices:
 
     def list_messages(self, case_id: str) -> list[CustomerMessage]:
         return customer_messages_repo.list_for_case(self._conn(), case_id)
+
+    # ------------------------------------------------------------ consent records
+    def _consent_view(self, conn: sqlite3.Connection, c: consents_repo.Consent) -> ConsentView:
+        return ConsentView(
+            consent_id=c.consent_id,
+            basis=c.basis,
+            purpose=c.purpose,
+            notice_version=c.notice_version,
+            recorded_by_name=self._name_of(conn, c.recorded_by),
+            recorded_at=c.recorded_at,
+        )
+
+    def list_consents(self, case_id: str) -> ConsentListView | None:
+        conn = self._conn()
+        if cases.get_case(conn, case_id) is None:
+            return None
+        rows = consents_repo.list_for_case(conn, case_id)
+        return ConsentListView(
+            case_id=case_id, records=[self._consent_view(conn, c) for c in rows], note=CONSENT_NOTE
+        )
+
+    def record_consent(
+        self, actor: AuthenticatedUser, case_id: str, body: ConsentBody
+    ) -> ConsentView:
+        conn = self._conn()
+        try:
+            consent = consents.record(
+                conn, self._clock, case_id,
+                basis=body.basis, purpose=body.purpose, notice_version=body.notice_version, by=actor.user_id,
+            )  # fmt: skip
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+        except consents.MayNotRecordError as exc:
+            raise ApiError("E-AUTH-003") from exc
+        return self._consent_view(conn, consent)
 
     def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None:
         try:

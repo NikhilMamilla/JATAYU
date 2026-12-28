@@ -56,6 +56,8 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     ("POST", "/api/v1/cases/{case_id}/questions"): "any",
     ("GET", "/api/v1/cases/{case_id}/message"): "any",
     ("POST", "/api/v1/cases/{case_id}/message"): "decider",
+    ("GET", "/api/v1/cases/{case_id}/consent"): "any",
+    ("POST", "/api/v1/cases/{case_id}/consent"): "decider",
     ("PUT", "/api/v1/cases/{case_id}/contact"): "decider",
     # uploads: only an officer or admin brings papers
     ("POST", "/api/v1/uploads"): "decider",
