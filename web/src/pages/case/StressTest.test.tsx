@@ -58,8 +58,8 @@ test("names the rule that would fail under stress, and the extra cost", async ()
   const stressed = { ...TODAY, rate_bps: 1700, free_paise: 20 * LAKH, emi_paise: 7130546, cover_text: "1.07", fits_cover: false, largest_paise: 22 * LAKH };
   const failing = [{ rule_id: "POL-DSCR-001", reason: "Cash must cover the debt.", needed: "GTE 1.25", fails_today: false }];
   show(vi.fn().mockResolvedValue(view({ rate_change_bps: 600, cost_rise_pct: 25, stressed, extra_cost_paise: 20 * LAKH, failing })));
-  const rule = await screen.findByText(/POL-DSCR-001 would fail/);
-  expect(rule.closest("li")?.textContent).toBe("POL-DSCR-001 would fail: Cash must cover the debt. It needs GTE 1.25.");
+  const rule = await screen.findByText(/Cover after the loan would fail/);
+  expect(rule.closest("li")?.textContent).toBe("Cover after the loan would fail: Cash must cover the debt. It needs 1.25 or more.");
   expect(screen.getByText("Costs up by 25%: ₹20,00,000 more a year, on costs of ₹80,00,000 a year.")).toBeTruthy();
   const cover = within(screen.getByRole("table")).getAllByRole("row")[4]!;
   expect(cover.textContent).toBe("Cash covers the debt2.24 times1.07 times");

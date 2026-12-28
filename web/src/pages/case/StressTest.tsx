@@ -6,6 +6,7 @@ import type { ApiClient } from "../../api/client";
 import type { StressView } from "../../api/types";
 import { ErrorNotice } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
+import { ruleValue, ruleWords } from "../../lib/words";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { rupeesText } from "./MoneyCircle";
@@ -68,7 +69,7 @@ export function StressTest({ caseId, amountPaise, months, capPaise, client, onEv
             <ul className="tc-stress-rules">
               {view.failing.map((r) => (
                 <li key={r.rule_id} className="tools-no">
-                  <strong>{r.rule_id} would fail</strong>: {r.reason} It needs {r.needed}.{r.fails_today && " It fails today too, without any stress."}
+                  <strong>{ruleWords(r.rule_id)} would fail</strong>: {r.reason} It needs {ruleValue({ rule_id: r.rule_id, observed_text: "", threshold_text: r.needed }).limit}.{r.fails_today && " It fails today too, without any stress."}
                 </li>
               ))}
             </ul>
