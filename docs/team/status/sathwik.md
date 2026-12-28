@@ -1422,3 +1422,22 @@ Risks:
 3. Screenshots depend on a person before 12:00.
 
 Percent: S1 100, S2 100 (run 2 after #443), S3 95 (screenshots), S4 100, S5 0 (runs after the last merge, when Nikhil says), S6 95 (browser try, screenshots).
+
+### Sathwik, Mon 28 Dec 2026 14:10 IST (final runs)
+#436 and #437 are merged (in #450). The final runs are done on `integration` at `82e7af9`, after the last merge (#454).
+
+Done:
+- S5, the 280 lab cases: WORKING. 240 of 240 tricks caught, 40 of 40 honest businesses left alone, no case timed out (25 Dec on `dfe750a`: 236 of 240, four time limits). The same, case by case, as the check on `496c24b` on 27 Dec. Report: `docs/results/final_runs.md`.
+- S2, the 14 independent cases, run 3 on the same commit: 12 of 14 right, the same as run 2 on every case. Misses: C2 (deleted row refused, not flagged) and C3 (expected miss). Report: `docs/results/independent_benchmark_run3.md`.
+- `benchmark_summary.json` shows both sets on `82e7af9`.
+
+Doing: nothing. Reachable until 20:00.
+
+Blocked: nothing.
+
+Risks:
+1. 240 of 240 is on our own generator, which the detectors were built against. It is not real-world accuracy.
+2. A statement with a deleted row is refused, not flagged as changed (C2).
+3. On a loaded or slower laptop, bank statements can again miss the 120-second read limit (the four misses of 25 Dec).
+
+Percent: S1 100, S2 100, S3 100, S4 100, S5 100, S6 100.
