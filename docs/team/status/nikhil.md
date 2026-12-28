@@ -411,3 +411,12 @@ Changed number, on purpose (#442): Talari Traders passes 11 of 15 rules (it was 
 Independent set: 12 of 14 constructed cases right. It is a small sample made by the same team, not real-world accuracy.
 
 Not done: consent record (H6, Hansika, due 15:00); the final 280 and 14 case runs (Sathwik, after the last merge). Dropped: R6, the click on an arrow of the money circle.
+
+### Nikhil, Mon 28 Dec 2026 13:30 (last planned feature merged, demo walked)
+Done: #450 (with #435, #436, #437, #444, #447, #448, #449, #451) and #454 (with #452 and #453, consent record, migration 0013) are merged; integration is 82e7af9. No other PR is open.
+Evidence: GitHub's check on b8e0776, the same tree as 82e7af9: 8065 unit tests, 62 contract snapshot tests and 821 web tests passed. The first check of #454 failed because four older tests named database version 12; they now say 13.
+Demo walk on 82e7af9, by a program: all 24 steps of the demo script worked, no console error. Talari Traders: on hold, calculated grade E, EMI 76,380.91, cover 1.31, no approve button. Meruva Textiles: grade A, 15 of 15 rules, EMI 65,477.44, cover 1.44. Palmora Agro: stopped, bank statement missing. No demo number changed.
+Fixed after the walk: the stress box names the rule and its limit in plain words.
+Next: Sathwik's final 280-case and 14-case runs on 82e7af9, then the Tuesday checks.
+Risks: "Try to fool us" took 147 seconds, more than its 2 minutes in the plan; the script says to go on with the next part while it works.
+Not verified: the chaos, slow and red-team tests on 82e7af9 (they are not part of the check); the Hindi and Telugu letters by a native reader.
