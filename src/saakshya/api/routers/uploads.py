@@ -29,6 +29,7 @@ from saakshya.contracts.ports import UploadChunkAck, UploadSession
 from saakshya.ingestion.slots import BankSlot
 from saakshya.ingestion.upload.errors import UploadError
 from saakshya.ingestion.upload.service import Finalised, UploadService
+from saakshya.store.lifecycle import PapersClosedError
 
 router = APIRouter(prefix="/api/v1/uploads", tags=["uploads"])
 
@@ -96,6 +97,8 @@ async def _call[R](function: Any, *args: Any, **kwargs: Any) -> R:
         result: R = await to_thread.run_sync(lambda: function(*args, **kwargs))
     except UploadError as exc:
         raise ApiError(exc.code, {key: str(value) for key, value in exc.details.items()}) from None
+    except PapersClosedError as exc:  # a run started while the file was being checked
+        raise ApiError("E-API-008", {"status": exc.status.value}) from None
     return result
 
 

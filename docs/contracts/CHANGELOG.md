@@ -294,3 +294,10 @@ under `tests/contracts/snapshots/` are updated.
 server took a message to the customer. `subject_ref` is the message id; the event holds no text and no address. No
 field, code, error or default changes; stored events and their hashes stay valid. The snapshot
 `tests/contracts/snapshots/AuditEvent.json` is updated.
+
+## v1.7.0 (Sun 27 Dec 2026: CCR-012)
+
+`CONTRACT_VERSION = "1.7.0"`. One additive change (CCR-012): `ERROR_CATALOGUE` gains `E-DEC-008`
+(`decision.creator_cannot_approve`, 403, not retryable): the person who opened a case cannot approve it. No field,
+enum, default or existing code changes; stored records and audit hashes stay valid. No model snapshot changes, because
+no model changes.

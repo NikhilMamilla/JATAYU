@@ -39,7 +39,7 @@ STATUS: see docs/architecture/ingestion/STATUS.md.
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal, Protocol
 
@@ -47,7 +47,7 @@ from saakshya.contracts import ERROR_CATALOGUE
 from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import DocType
 from saakshya.contracts.ids import CaseId
-from saakshya.contracts.parsed import AccountType, HolderRole
+from saakshya.contracts.parsed import AccountType, BankStatement, HolderRole
 from saakshya.contracts.ports import (
     CaseReader,
     IngestionIssue,
@@ -62,6 +62,7 @@ from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import BankIngestReport, ClassifyReport, StatementReport
 from saakshya.ingestion.classify.rules import classify_text, decide
 from saakshya.ingestion.families import FAMILIES, Family
+from saakshya.ingestion.normalize.carry_forward import carry_forward_issues
 from saakshya.ingestion.scan.report import ScanReport
 from saakshya.ingestion.scan.signals import to_scan_signals
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -219,6 +220,8 @@ class _Account:
 
     fingerprint: tuple[str, str]
     periods: list[tuple[date, date]]
+    statements: list[tuple[str, BankStatement]] = field(default_factory=list)
+    """(doc id, statement) of every statement read for the hash, for the carry-forward check after all are read."""
 
 
 def _overlap(left: tuple[date, date], right: tuple[date, date]) -> bool:
@@ -280,6 +283,11 @@ class IngestionService:
         finally:
             self._runner = self._base
             ahead.close()
+        # Only now are all statements of an account known: each must start where the one before it ended (H1).
+        read = [s for account in accounts.values() for s in account.statements]
+        for doc_id, extra in carry_forward_issues(read).items():
+            found = results[doc_id]
+            results[doc_id] = replace(found, issues=(*found.issues, *extra))
         for document in documents:  # the report stays in document id order
             result = results[document.doc_id]
             profiles.append(result.profile)
@@ -479,6 +487,7 @@ class IngestionService:
         claimed = accounts.setdefault(context.account_no_hash, _Account(fingerprint, []))
         if period is not None:  # only a document that was read claims a hash and a period
             claimed.periods.append(period)
+        claimed.statements.append((document.doc_id, conversion.statement))
         writer.write_evidence(conversion.evidence)  # rows first ...
         writer.write_bank_statement(conversion.statement)
         return finish(

@@ -109,6 +109,14 @@ def get_chunk(conn: sqlite3.Connection, session_id: str, index: int) -> bytes | 
     return None if row is None else bytes(row["data"])
 
 
+def uploaded_documents(conn: sqlite3.Connection, case_id: str) -> frozenset[str]:
+    """The ids of the documents of a case that came through an upload, so their file must be there."""
+    rows = conn.execute(
+        "SELECT doc_id FROM upload_sessions WHERE case_id = ? AND doc_id IS NOT NULL", (case_id,)
+    )
+    return frozenset(str(r["doc_id"]) for r in rows)
+
+
 def drop_chunks(conn: sqlite3.Connection, session_id: str) -> None:
     conn.execute("DELETE FROM upload_chunks WHERE session_id = ?", (session_id,))
 

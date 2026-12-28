@@ -38,12 +38,14 @@ class _Cases:
 
     def list_cases(self, *_: object) -> tuple[list[Any], int]:
         items = [
-            Obj(case_id=i, applicant_label=i, status=s, requested_amount_paise=100, updated_at=NOW - timedelta(minutes=m))
-            for i, s, m, _, _ in self.rows.values()
+            Obj(case_id=i, applicant_label=i, status=s, requested_amount_paise=100, updated_at=NOW - timedelta(minutes=m),
+                current_run_no=1 if packet else None)
+            for i, s, m, packet, _ in self.rows.values()
         ]  # fmt: skip
         return items, len(items)
 
     def get_review_packet(self, case_id: str) -> Any:
+        assert self.rows[case_id][3], "a case with no run has no packet to read"
         return self.rows[case_id][3]
 
     def get_workflow(self, case_id: str) -> Any:

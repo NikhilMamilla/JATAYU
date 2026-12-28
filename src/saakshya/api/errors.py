@@ -65,6 +65,11 @@ API_ERRORS: Final[Mapping[str, ErrorSpec]] = MappingProxyType(
         "E-DEC-007": ErrorSpec(
             409, False, "Approving after an answered objection requires a written reason."
         ),
+        "E-DEC-008": ErrorSpec(
+            403,
+            False,
+            "The officer who opened this case cannot approve it. Another officer must approve it.",
+        ),
         "E-SYS-001": ErrorSpec(500, True, "Something went wrong on the server."),
         "E-SYS-002": ErrorSpec(503, True, "The service is not ready yet."),
         "E-SYS-003": ErrorSpec(
