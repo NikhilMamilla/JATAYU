@@ -351,13 +351,13 @@ export function CaseDetailPage() {
               />
               <CasePanel id="summary" active={tab}>
                 {(detail.current_run_no ?? 0) > 1 && "getChanges" in client && <ChangesBox caseId={detail.case_id} runNo={detail.current_run_no!} client={client} />}
-                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} />
+                <SummaryTab packet={packet} detail={detail} onEvidence={onEvidence} brief={brief} workflow={workflow} onTab={openTab} objections={canDecide ? decision.objections : packet.objections} />
               </CasePanel>
               <CasePanel id="rules" active={tab}>
                 <RulesTab packet={packet} detail={detail} onEvidence={onEvidence} />
               </CasePanel>
               <CasePanel id="memo" active={tab}>
-                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} />
+                <MemoTab packet={packet} detail={detail} onEvidence={onEvidence} print={<MemoLink caseId={detail.case_id} />} objections={canDecide ? decision.objections : packet.objections} />
               </CasePanel>
               <CasePanel id="objections" active={tab}>
                 <ObjectionsTab

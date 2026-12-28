@@ -5,7 +5,7 @@
 // Finding text is rendered as plain text.
 import type { ReactNode } from "react";
 
-import type { BriefView, FindingView, PolicyResultView, ReviewPacket, WorkflowView } from "../../api/types";
+import type { BriefView, FindingView, ObjectionView, PolicyResultView, ReviewPacket, WorkflowView } from "../../api/types";
 import { Money } from "../../components/Money";
 import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../../lib/documents";
 import { findingSentence, ruleValue, ruleWords } from "../../lib/words";
@@ -13,6 +13,7 @@ import { Box, Chip, type ChipTone, type IconName, KeyBox, SourceChip } from "../
 import { evidenceWord } from "../EvidencePanel";
 import { twoDecimalsDown } from "./DecisionBanner";
 import { MoneyCircle, rupeesText } from "./MoneyCircle";
+import { RedFlags } from "./RedFlags";
 import type { CaseTab, CaseTabProps } from "./types";
 
 /** A finding as the API sends it; a CIRCULAR_TRADING one may carry money_circle (MoneyCircleView). */
@@ -314,13 +315,14 @@ function Papers({ documents, onTab }: { documents: WorkflowView["documents"]; on
   );
 }
 
-export function SummaryTab({ packet, onEvidence, brief = null, workflow = null, onTab }: CaseTabProps & { brief?: BriefView | null; workflow?: WorkflowView | null; onTab?: OpenTab }) {
+export function SummaryTab({ packet, onEvidence, brief = null, workflow = null, onTab, objections }: CaseTabProps & { brief?: BriefView | null; workflow?: WorkflowView | null; onTab?: OpenTab; objections?: readonly ObjectionView[] }) {
   const findings: Finding[] = packet.findings ?? [];
   const circular = findings.filter((f) => f.code === "CIRCULAR_TRADING").sort(bySeverity)[0];
   // Low findings, except the policy agent's: those are already in the rules.
   const low = findings.filter((f) => f.severity === "LOW" && f.agent !== "policy");
   return (
     <div className="summary">
+      <RedFlags policy_results={packet.policy_results ?? []} objections={objections ?? packet.objections ?? []} findings={findings} workflow={workflow} onTab={onTab} onEvidence={onEvidence} />
       {circular ? (
         <CircularBox finding={circular} onEvidence={onEvidence} />
       ) : (

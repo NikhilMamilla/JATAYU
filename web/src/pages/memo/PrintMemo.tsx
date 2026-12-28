@@ -16,6 +16,7 @@ import { Icon, Loader, Logo } from "../../ui";
 import { CAPS } from "../engine/scoreWords";
 import { objectionSentence, ruleValue, ruleWords } from "../../lib/words";
 import { coverAfterLoan, coverLimit, twoDecimalsDown } from "../case/DecisionBanner";
+import { PrintedObjectionCount } from "../case/ObjectionCount";
 import { sectionWords } from "../case/MemoTab";
 import { rulesInOrder } from "../case/RulesTab";
 import { rateText } from "../case/SummaryTab";
@@ -105,6 +106,7 @@ export function Paper({ data }: { data: PaperData }) {
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <p className={`printout-answer printout-answer-${tone}`}>{say}</p>
+      <PrintedObjectionCount objections={packet.objections} />
       <h2>The memo</h2>
       {saysMore(kept.map((s) => s.text), packet.objections, detail.status) && <p className="printout-small">{MEMO_LATER}</p>}
       {sections.map((section) => (
