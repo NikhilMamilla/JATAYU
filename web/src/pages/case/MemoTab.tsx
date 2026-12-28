@@ -51,7 +51,7 @@ export function MemoTab({ packet, detail, onEvidence, print, objections }: CaseT
         <h2>Credit appraisal memo (summary)</h2>
         {cam.sentences.some((s) => s.status === "OK") && print}
       </div>
-      <ObjectionCount objections={objections ?? packet.objections ?? []} onEvidence={onEvidence} />
+      <ObjectionCount objections={objections ?? packet.objections ?? []} onEvidence={onEvidence} rules={packet.policy_results} />
       {!cam.sentences.some((s) => s.status === "OK") && <p className="muted">There is no memo yet, so there is nothing to print.</p>}
       {saysMore(cam.sentences.map((s) => s.text), packet.objections ?? [], detail.status) && <p className="muted">{MEMO_LATER}</p>}
       {bySection(cam.sentences).map(([section, sentences]) => (

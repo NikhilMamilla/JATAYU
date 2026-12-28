@@ -14,6 +14,7 @@ import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
 import { formatWhen } from "../../lib/when";
 import { Icon, Loader, Logo } from "../../ui";
 import { CAPS } from "../engine/scoreWords";
+import { hardStopClause } from "../../lib/ruleOutcome";
 import { objectionSentence, ruleValue, ruleWords } from "../../lib/words";
 import { coverAfterLoan, coverLimit, twoDecimalsDown } from "../case/DecisionBanner";
 import { PrintedObjectionCount } from "../case/ObjectionCount";
@@ -57,7 +58,7 @@ function answer(detail: CaseDetail, packet: ReviewPacket): [text: string, tone: 
   const decided = DECIDED[detail.status];
   if (decided) return [`${decided} by an officer.`, detail.status === "APPROVED" ? "pass" : detail.status === "REJECTED" ? "stop" : "warn"];
   const hard = packet.policy_results.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
-  if (hard.length > 0) return [`Blocked: ${hard.length === 1 ? "a hard rule" : `${hard.length} hard rules`} did not pass.`, "stop"];
+  if (hard.length > 0) return [`Blocked: ${hardStopClause(hard, false)}`, "stop"];
   if (packet.blocking.open_hard > 0) return ["Blocked: a hard objection is open.", "stop"];
   if (packet.objections.some((o) => o.status === "OPEN")) return ["Not yet: the officer has to answer the objections first.", "warn"];
   return ["Can be approved. An officer decides.", "pass"];
@@ -106,7 +107,7 @@ export function Paper({ data }: { data: PaperData }) {
         {facts.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
       </dl>
       <p className={`printout-answer printout-answer-${tone}`}>{say}</p>
-      <PrintedObjectionCount objections={packet.objections} />
+      <PrintedObjectionCount objections={packet.objections} rules={packet.policy_results} />
       <h2>The memo</h2>
       {saysMore(kept.map((s) => s.text), packet.objections, detail.status) && <p className="printout-small">{MEMO_LATER}</p>}
       {sections.map((section) => (
@@ -137,7 +138,7 @@ export function Paper({ data }: { data: PaperData }) {
         <ol className="printout-objections">
           {packet.objections.map((o) => (
             <li key={o.objection_id}>
-              {tidy(objectionSentence(o.text))} <em>{o.answer_text ? "Answered:" : o.blocker_class === "HARD" ? "Blocks the loan." : "Not answered."}</em> {o.answer_text}
+              {tidy(objectionSentence(o.text, packet.policy_results))} <em>{o.answer_text ? "Answered:" : o.blocker_class === "HARD" ? "Blocks the loan." : "Not answered."}</em> {o.answer_text}
             </li>
           ))}
         </ol>

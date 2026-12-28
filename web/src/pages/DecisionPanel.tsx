@@ -11,6 +11,7 @@ import type { DecisionRequestBody, PolicyResultView, ReviewPacket } from "../api
 import { ErrorNotice, shortHash } from "../components/common";
 import { ConfirmBox } from "../components/ConfirmBox";
 import { readyReasons } from "../lib/readyReasons";
+import { hardStopClause } from "../lib/ruleOutcome";
 import { ruleWords } from "../lib/words";
 import { Icon } from "../ui";
 import { rupeesText } from "./case/MoneyCircle";
@@ -197,8 +198,7 @@ export function DecisionPanel({ packet, decision, own = false, name, onTab, ques
 
           {hardBlocks.length > 0 ? (
             <p role="status">
-              There is no Sign and approve button, because {hardBlocks.length === 1 ? "a hard rule" : `${hardBlocks.length} hard rules`} did not
-              pass: {hardNames}. No answer can change that. Reject the case or send it back.
+              There is no Sign and approve button, because {hardStopClause(hardBlocks)} No answer can change that. Reject the case or send it back.
             </p>
           ) : blocked ? (
             <p role="status">

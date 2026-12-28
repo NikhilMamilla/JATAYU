@@ -67,7 +67,7 @@ export function redFlags(input: FlagInput): Flag[] {
   const grouped = new Map<string, Flag>();
   for (const o of input.objections) {
     if (o.status !== "OPEN" || o.blocker_class !== "HARD" || o.code === "CHK_POLICY_HARD") continue;
-    const text = objectionSentence(o.text);
+    const text = objectionSentence(o.text, input.policy_results);
     const key = `objection-${o.code}-${text}`;
     const seen = grouped.get(key);
     if (seen) seen.count = (seen.count ?? 1) + 1;

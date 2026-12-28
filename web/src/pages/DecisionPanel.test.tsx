@@ -333,7 +333,8 @@ describe("decision screen", () => {
     expect(hardPolicyBlocks(failing)).toHaveLength(1);
     const second = renderPanel(failing);
     expect(within(second.container).queryByRole("button", { name: "Sign and approve" })).toBeNull();
-    expect(within(second.container).getByText(/There is no Sign and approve button, because a hard rule did not pass: Cover after the loan/)).toBeTruthy();
+    // This rule's outcome is UNKNOWN: nobody could check it. It used to be said to "not pass", which is not true of it.
+    expect(within(second.container).getByText(/There is no Sign and approve button, because a hard rule could not be checked: Cover after the loan/)).toBeTruthy();
   });
 
   it("R8 (T-UI-28): an answered overridable objection makes the reason required for Approve too", () => {

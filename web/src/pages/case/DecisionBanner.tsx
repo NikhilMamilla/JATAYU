@@ -4,6 +4,7 @@ import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
 import { decidedText } from "../../lib/decision";
 import { Money } from "../../components/Money";
+import { hardStopSentence } from "../../lib/ruleOutcome";
 import { ruleValue, ruleWords } from "../../lib/words";
 import type { Decision } from "../useDecision";
 import type { CaseTabProps } from "./types";
@@ -52,7 +53,7 @@ export function bannerWord(
   if (canDecide && decision.hardBlocks.length > 0)
     return {
       word: "Blocked",
-      line: `${decision.hardBlocks.length === 1 ? "A hard rule" : `${decision.hardBlocks.length} hard rules`} did not pass: ${decision.hardBlocks.map((r) => ruleWords(r.rule_id)).join(", ")}.`,
+      line: hardStopSentence(decision.hardBlocks),
       tone: "solid",
     };
   if (canDecide && decision.blocked)

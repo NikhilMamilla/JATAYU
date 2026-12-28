@@ -172,3 +172,32 @@ describe("the printed memo", () => {
     expect((await screen.findByText("Blocked: a hard rule did not pass.")).className).toContain("answer-stop");
   });
 });
+
+describe("the printed memo, a hard rule that could not be checked", () => {
+  const rule = (rule_id: string, outcome: string) => ({ rule_id, rule_kind: "HARD", outcome, observed_text: "x", threshold_text: "y", ev_ids: [] });
+  const quoted = (rule_id: string) => ({ objection_id: `O-${rule_id}`, code: "CHK_POLICY_HARD", severity: "CRITICAL", blocker_class: "HARD", status: "OPEN", owner_agent: "challenger", text: `HARD policy rule ${rule_id} did not pass.`, ev_ids: [] });
+  const blocked = async (results: unknown[]) => {
+    show(packet({ policy_results: results as never, objections: [quoted("POL-FRD-001"), quoted("POL-BNC-001")] as never, blocking: { blocked: true, open_hard: 2, open_overridable: 0 } as never }));
+    await press();
+    await waitFor(() => expect(print).toHaveBeenCalled());
+    return paper().textContent ?? "";
+  };
+  it("only failed", async () => {
+    const t = await blocked([rule("POL-FRD-001", "FAIL"), rule("POL-BNC-001", "FAIL")]);
+    expect(t).toContain("Blocked: 2 hard rules did not pass.");
+    expect(t).toContain("The hard rule “Cheque bounces” did not pass.");
+    expect(t).not.toContain("could not be checked");
+  });
+  it("only not checked", async () => {
+    const t = await blocked([rule("POL-FRD-001", "UNKNOWN"), rule("POL-BNC-001", "UNKNOWN")]);
+    expect(t).toContain("Blocked: 2 hard rules could not be checked.");
+    expect(t).toContain("The hard rule “Cheque bounces” could not be checked.");
+    expect(t).not.toContain("did not pass");
+  });
+  it("both", async () => {
+    const t = await blocked([rule("POL-FRD-001", "FAIL"), rule("POL-BNC-001", "UNKNOWN")]);
+    expect(t).toContain("Blocked: 1 hard rule did not pass. 1 could not be checked.");
+    expect(t).toContain("The hard rule “Critical fraud flags” did not pass.");
+    expect(t).toContain("The hard rule “Cheque bounces” could not be checked.");
+  });
+});
