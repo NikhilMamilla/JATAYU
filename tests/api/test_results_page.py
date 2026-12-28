@@ -92,6 +92,24 @@ def test_t_res_01_each_set_on_its_own_with_precision_and_recall(
     ]
 
 
+def test_t_res_11_a_set_measured_on_another_day_keeps_its_own_day_and_commit(
+    tmp_path: Path,
+) -> None:
+    """The 14 constructed cases ran days after the 280: one date for both would be wrong for one of them."""
+    own = copy.deepcopy(SUMMARY)
+    own["sets"][1].update(generated_on="2026-12-28", commit="6dc8318")
+    lab, hand = results_view(_write(tmp_path, own)).sets
+    assert (str(lab.generated_on), lab.commit) == ("2026-12-25", "dfe750a")  # the file's
+    assert (str(hand.generated_on), hand.commit) == ("2026-12-28", "6dc8318")
+    for half in (
+        {"generated_on": "2026-12-28"},
+        {"commit": "6dc8318"},
+    ):  # a day without its commit, or the reverse
+        broken = copy.deepcopy(SUMMARY)
+        broken["sets"][1].update(half)
+        assert results_view(_write(tmp_path, broken)).problem == BAD_FILE
+
+
 def test_t_res_02_nothing_to_divide_gives_no_number() -> None:
     assert share_bp(0, 0) is None
     assert share_bp(0, 5) == 0

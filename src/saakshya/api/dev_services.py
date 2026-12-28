@@ -25,6 +25,8 @@ from typing import Literal
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import PasswordHasher
 from saakshya.api.changes_view import NOTHING_TO_COMPARE, ChangesView
+from saakshya.api.consent_view import NOTE as CONSENT_NOTE
+from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -152,6 +154,7 @@ class DevServices:
     cases: dict[str, _Case] = field(default_factory=dict)
     decisions: list[DecisionView] = field(default_factory=list)
     emails: dict[str, str] = field(default_factory=dict)
+    consents: dict[str, list[ConsentView]] = field(default_factory=dict)
     guide_on: bool = True
     audit: list[_AuditRecord] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock)
@@ -417,6 +420,31 @@ class DevServices:
 
     def list_messages(self, case_id: str) -> list[CustomerMessage]:
         return []
+
+    def list_consents(self, case_id: str) -> ConsentListView | None:
+        if self.get_case(case_id) is None:
+            return None
+        return ConsentListView(
+            case_id=case_id, records=list(self.consents.get(case_id, [])), note=CONSENT_NOTE
+        )
+
+    def record_consent(
+        self, actor: AuthenticatedUser, case_id: str, body: ConsentBody
+    ) -> ConsentView:
+        """In memory only, like every other record of the stand-in: added, never changed."""
+        with self._lock:
+            self._case_or_404(case_id)
+            records = self.consents.setdefault(case_id, [])
+            record = ConsentView(
+                consent_id=f"CNS-{len(records) + 1:012d}",
+                basis=body.basis,
+                purpose=body.purpose,
+                notice_version=body.notice_version,
+                recorded_by_name=actor.username,
+                recorded_at=self.clock.now().isoformat(),
+            )
+            records.append(record)
+            return record
 
     def begin_message(
         self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str

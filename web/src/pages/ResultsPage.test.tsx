@@ -9,11 +9,11 @@ import { NOT_REAL, percentText, Results } from "./ResultsPage";
 
 const lab: ResultsView["sets"][number] = {
   id: "synthetic_lab_280", title: "Made-up cases from our own generator", made_by: "our generator", cases: 280, tricks: 240, caught: 236, missed: 4,
-  honest: 40, false_alarms: 0, precision_bp: 10_000, recall_bp: 9_833, notes: ["The four misses were files not read in time."],
+  honest: 40, false_alarms: 0, precision_bp: 10_000, recall_bp: 9_833, notes: ["The four misses were files not read in time."], generated_on: "2026-12-25", commit: "dfe750a",
 };
 const hand: ResultsView["sets"][number] = {
   id: "team_handmade", title: "<b>Hand</b> made", made_by: "a team member", cases: 3, tricks: 0, caught: 0, missed: 0,
-  honest: 3, false_alarms: 0, precision_bp: null, recall_bp: null, notes: [],
+  honest: 3, false_alarms: 0, precision_bp: null, recall_bp: null, notes: [], generated_on: "2026-12-28", commit: "6dc8318",
 };
 const measured = (over: Partial<ResultsView> = {}): ResultsView => ({
   available: true, problem: null, generated_on: "2026-12-25", commit: "dfe750a", sets: [lab, hand],
@@ -37,7 +37,7 @@ describe("the test results page", () => {
     expect(column(table, "False alarms")).toEqual(["0 of 40", "0 of 3"]);
     expect(column(table, "Precision")).toEqual(["100%", "—"]); // nothing to divide: a dash, never 0% or 100%
     expect(column(table, "Recall")).toEqual(["98.33%", "—"]);
-    expect(column(table, "Measured")).toEqual(["25 December 2026, commit dfe750a", "25 December 2026, commit dfe750a"]);
+    expect(column(table, "Measured")).toEqual(["25 December 2026, commit dfe750a", "28 December 2026, commit 6dc8318"]); // each set its own day
     expect(table.textContent).not.toContain("283"); // 280 + 3 is never written
     expect(table.querySelector("b")).toBeNull(); // text from the file stays plain text
   });

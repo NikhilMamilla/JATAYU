@@ -1,6 +1,7 @@
 // "The agents at work": the finished run told again, one beat at a time. Nothing is made up here. The order is the fixed
 // order of the code (orchestrator/graph.py), the results are the stored results, the messages are the stored messages.
 import type { CaseDetail, ReviewPacket, WorkflowView } from "../../api/types";
+import { hardStopClause } from "../../lib/ruleOutcome";
 import { officerTitle } from "./brief";
 import { NAMES, type Step, type Tone } from "./story";
 
@@ -126,10 +127,12 @@ export function verdictOf(detail: CaseDetail, packet: ReviewPacket | null): Verd
       return { words: "Rejected by a person", tone: "bad" };
     case "Sent back":
       return { words: "Sent back by a person", tone: "warn" };
-    case "Blocked":
-      if (packet?.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS")) return { words: "Cannot approve: a hard rule did not pass", tone: "bad" };
+    case "Blocked": {
+      const stopped = packet?.policy_results.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS") ?? [];
+      if (stopped.length > 0) return { words: `Cannot approve: ${hardStopClause(stopped, false).replace(/\.$/, "")}`, tone: "bad" };
       if (packet?.blocking.open_hard) return { words: "Cannot approve: a hard objection stands", tone: "bad" };
       return { words: "The open objections need an answer first", tone: "warn" };
+    }
     case "Your decision":
       return { words: "Nothing blocks this case", tone: "good" };
     case "Nothing to approve":

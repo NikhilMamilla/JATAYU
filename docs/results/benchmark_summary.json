@@ -24,6 +24,8 @@
       "caught": 5,
       "honest": 5,
       "false_alarms": 0,
+      "generated_on": "2026-12-28",
+      "commit": "6dc8318",
       "notes": [
         "Run 2 on integration 6dc8318, after #442 and #443, with the runner from 639f2e3. Expected results were committed before run 1 (3c5ca15) and are unchanged. Full report: docs/results/independent_benchmark_run2.md.",
         "12 of 14 right. H4 now finishes (AWAITING_APPROVAL, grade A, no fraud finding).",

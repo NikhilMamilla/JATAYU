@@ -8,6 +8,9 @@ import { ApiError } from "../errors";
 import type { BankSlot } from "../upload/bankSlot";
 import type {
   ActivityView,
+  ConsentBody,
+  ConsentListView,
+  ConsentView,
   CaseReportView,
   AnswerView,
   AuditListResponse,
@@ -395,6 +398,16 @@ export class ApiClient {
   /** One evidence row of this case (W3-RS-02). An unknown id and another case's id are both 404 E-API-005. */
   getEvidence(caseId: string, evId: string): Promise<EvidenceView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
+  }
+
+  /** The consent records of a case, oldest first, with the note that is shown with them. */
+  getConsent(caseId: string): Promise<ConsentListView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`);
+  }
+
+  /** Add one consent record (officers and admins). A record is never changed: a correction is a new one. */
+  recordConsent(caseId: string, body: ConsentBody): Promise<ConsentView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`, { body });
   }
 
   /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only

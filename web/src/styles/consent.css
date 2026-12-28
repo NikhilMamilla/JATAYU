@@ -1,0 +1,11 @@
+/* Consent of the applicant (ConsentBox, New case). Token names only. Class prefix cn-. */
+.cn-box { margin-top: var(--space-4); }
+.cn-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; }
+.cn-list li { padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
+.cn-who { display: block; }
+.cn-form { display: grid; gap: var(--space-2); max-width: 28rem; margin-top: var(--space-3); }
+.cn-new { margin-top: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.cn-new legend { font-weight: 500; }
+.cn-check { display: flex; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+.new-case-form .cn-check input[type="checkbox"], .cn-check input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.new-case-form .cn-new select { width: 100%; height: 52px; }

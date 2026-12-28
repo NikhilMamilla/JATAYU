@@ -41,6 +41,7 @@ from saakshya.api.masking import AnalystMaskMiddleware
 from saakshya.api.routers import (
     audit,
     cases,
+    consent,
     decisions,
     engine,
     health,
@@ -295,6 +296,7 @@ def create_app(
         engine,
         insight,
         messages,
+        consent,
         sanctions,
         settings_router,
     ):
