@@ -54,6 +54,7 @@ import type {
   SendResult,
   PlanView,
   ChainTrialView,
+  TradeContextView,
 } from "./types";
 
 export interface ClientOptions {
@@ -318,6 +319,11 @@ export class ApiClient {
   /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */
   tryAudit(seq?: number): Promise<ChainTrialView> {
     return this.request("POST", "/api/v1/insight/audit-trial", { query: { seq } });
+  }
+
+  /** For each other party of a money circle, what the applicant's own bank statement shows. Context only. */
+  getTradeContext(caseId: string): Promise<TradeContextView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/trade-context`);
   }
 
   /** One question about one case. It changes nothing on the server. */

@@ -604,6 +604,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/cases/{case_id}/trade-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trade Context
+         * @description For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,
+         *     amounts, each with its rows. Context for the officer; it changes no finding, objection or grade.
+         */
+        get: operations["get_trade_context_api_v1_insight_cases__case_id__trade_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/cases/{case_id}/way": {
         parameters: {
             query?: never;
@@ -2663,6 +2684,94 @@ export interface components {
              */
             token_type: "bearer";
             user: components["schemas"]["UserView"];
+        };
+        /** TradeCircleView */
+        TradeCircleView: {
+            /** Finding Id */
+            finding_id: string;
+            /** Parties */
+            parties: components["schemas"]["TradePartyView"][];
+        };
+        /** TradeContextView */
+        TradeContextView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Circles
+             * @description One per money circle finding; empty when there is none
+             */
+            circles: components["schemas"]["TradeCircleView"][];
+            /**
+             * Note
+             * @default Context for the officer. It does not change any finding, objection or grade.
+             */
+            note: string;
+            /**
+             * Run No
+             * @description Null when the case has no run yet
+             */
+            run_no: number | null;
+        };
+        /** TradeMonthsView */
+        TradeMonthsView: {
+            /**
+             * Ev Ids
+             * @description The rows in those months, in date order
+             */
+            ev_ids: string[];
+            /**
+             * Months
+             * @description Calendar months as YYYY-MM, in order
+             */
+            months: string[];
+        };
+        /**
+         * TradePartyView
+         * @description One other party of the circle, from the applicant's statements only. `label` is the party key read from
+         *     documents: untrusted text, shown as plain text.
+         */
+        TradePartyView: {
+            /** @description Null when the party has no row */
+            first: components["schemas"]["TradePaymentView"] | null;
+            /** Label */
+            label: string;
+            largest: components["schemas"]["TradePaymentView"] | null;
+            last: components["schemas"]["TradePaymentView"] | null;
+            /** @description The lower middle payment in amount order: one real payment, never an average */
+            middle: components["schemas"]["TradePaymentView"] | null;
+            /** @description Months with any payment either way */
+            months_any: components["schemas"]["TradeMonthsView"];
+            /** @description Months with payments both ways */
+            months_both: components["schemas"]["TradeMonthsView"];
+            /** @description Payments from this party to the applicant */
+            paid_in: components["schemas"]["TradeSideView"];
+            /** @description Payments from the applicant to this party */
+            paid_out: components["schemas"]["TradeSideView"];
+            smallest: components["schemas"]["TradePaymentView"] | null;
+        };
+        /** TradePaymentView */
+        TradePaymentView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Ev Id */
+            ev_id: string;
+        };
+        /** TradeSideView */
+        TradeSideView: {
+            /** Count */
+            count: number;
+            /**
+             * Ev Ids
+             * @description The rows, in date order
+             */
+            ev_ids: string[];
+            /** Total Paise */
+            total_paise: number;
         };
         /** TrickBody */
         TrickBody: {
@@ -5387,6 +5496,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_trade_context_api_v1_insight_cases__case_id__trade_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeContextView"];
                 };
             };
             /** @description Unauthorized */

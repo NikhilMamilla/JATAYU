@@ -25,6 +25,7 @@ from saakshya.api.insight_view import (
     plan_view,
 )
 from saakshya.api.sarathi import ask_sarathi
+from saakshya.api.trade_context_view import TradeContextView, trade_context_for
 from saakshya.api.way_view import WayView, way_view
 from saakshya.ingestion.identify import identify
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -104,6 +105,22 @@ def get_changes(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) ->
 def get_way(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> WayView:
     """What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides."""
     done = way_view(services, case_id)
+    if done is None:
+        raise ApiError("E-API-005")
+    return done
+
+
+@router.get(
+    "/api/v1/insight/cases/{case_id}/trade-context",
+    response_model=TradeContextView,
+    responses=_ERRORS,
+)
+def get_trade_context(
+    case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep
+) -> TradeContextView:
+    """For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,
+    amounts, each with its rows. Context for the officer; it changes no finding, objection or grade."""
+    done = trade_context_for(services, case_id)
     if done is None:
         raise ApiError("E-API-005")
     return done

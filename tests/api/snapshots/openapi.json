@@ -4990,6 +4990,251 @@
         "title": "TokenResponse",
         "type": "object"
       },
+      "TradeCircleView": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/TradePartyView"
+            },
+            "title": "Parties",
+            "type": "array"
+          }
+        },
+        "required": [
+          "finding_id",
+          "parties"
+        ],
+        "title": "TradeCircleView",
+        "type": "object"
+      },
+      "TradeContextView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "circles": {
+            "description": "One per money circle finding; empty when there is none",
+            "items": {
+              "$ref": "#/components/schemas/TradeCircleView"
+            },
+            "title": "Circles",
+            "type": "array"
+          },
+          "note": {
+            "default": "Context for the officer. It does not change any finding, objection or grade.",
+            "title": "Note",
+            "type": "string"
+          },
+          "run_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the case has no run yet",
+            "title": "Run No"
+          }
+        },
+        "required": [
+          "case_id",
+          "run_no",
+          "circles"
+        ],
+        "title": "TradeContextView",
+        "type": "object"
+      },
+      "TradeMonthsView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "description": "The rows in those months, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "months": {
+            "description": "Calendar months as YYYY-MM, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "ev_ids"
+        ],
+        "title": "TradeMonthsView",
+        "type": "object"
+      },
+      "TradePartyView": {
+        "additionalProperties": false,
+        "description": "One other party of the circle, from the applicant's statements only. `label` is the party key read from\ndocuments: untrusted text, shown as plain text.",
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the party has no row"
+          },
+          "label": {
+            "maxLength": 2000,
+            "title": "Label",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "largest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower middle payment in amount order: one real payment, never an average"
+          },
+          "months_any": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with any payment either way"
+          },
+          "months_both": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with payments both ways"
+          },
+          "paid_in": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from this party to the applicant"
+          },
+          "paid_out": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from the applicant to this party"
+          },
+          "smallest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "paid_out",
+          "paid_in",
+          "first",
+          "last",
+          "months_any",
+          "months_both",
+          "smallest",
+          "middle",
+          "largest"
+        ],
+        "title": "TradePartyView",
+        "type": "object"
+      },
+      "TradePaymentView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ev_id": {
+            "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+            "title": "Ev Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "date",
+          "ev_id"
+        ],
+        "title": "TradePaymentView",
+        "type": "object"
+      },
+      "TradeSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "ev_ids": {
+            "description": "The rows, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "total_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total_paise",
+          "ev_ids"
+        ],
+        "title": "TradeSideView",
+        "type": "object"
+      },
       "TrickBody": {
         "additionalProperties": false,
         "properties": {
@@ -9195,6 +9440,105 @@
           }
         ],
         "summary": "Get Plan",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/trade-context": {
+      "get": {
+        "description": "For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,\namounts, each with its rows. Context for the officer; it changes no finding, objection or grade.",
+        "operationId": "get_trade_context_api_v1_insight_cases__case_id__trade_context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeContextView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trade Context",
         "tags": [
           "insight"
         ]

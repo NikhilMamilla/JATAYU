@@ -82,6 +82,7 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     ("GET", "/api/v1/insight/cases/{case_id}/changes"): "any",
     ("GET", "/api/v1/insight/cases/{case_id}/plan"): "any",
     ("GET", "/api/v1/insight/cases/{case_id}/way"): "decider",
+    ("GET", "/api/v1/insight/cases/{case_id}/trade-context"): "any",
     # settings are the admin's
     ("GET", "/api/v1/settings/limits"): "admin",
     ("GET", "/api/v1/settings/mail"): "admin",
