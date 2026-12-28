@@ -88,3 +88,16 @@ describe("the printed memo", () => {
     expect(document.body.textContent).toContain("14 objections: 14 open and blocking the loan");
   });
 });
+
+describe("the Memo tab and the evidence it points to", () => {
+  it("shows the coverage under the objection count and above the sections", () => {
+    const { container } = render(<MemoTab packet={packet()} detail={detail} onEvidence={vi.fn()} />);
+    const count = container.querySelector(".rs-count") as HTMLElement;
+    const coverage = container.querySelector(".rs-coverage") as HTMLElement;
+    const section = container.querySelector(".memo-section") as HTMLElement;
+    expect(coverage).toBeTruthy();
+    expect(count.compareDocumentPosition(coverage) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(coverage.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(coverage.textContent).toContain("0 of 1 factual sentence points to a source in the documents."); // its one sentence cites nothing
+  });
+});

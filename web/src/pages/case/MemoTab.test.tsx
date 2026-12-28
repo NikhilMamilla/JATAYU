@@ -53,7 +53,8 @@ describe("MemoTab", () => {
     expect(fraud.querySelectorAll("button.sourcechip")).toHaveLength(1);
     await userEvent.click(within(fraud).getByRole("button", { name: "2 transactions" }));
     expect(onEvidence).toHaveBeenCalledWith(["ev:2DE144:T:p001:r001", "ev:2DE144:T:p001:r002"]);
-    const none = screen.getByText("The business is registered under Udyam.").closest("li") as HTMLElement;
+    // since K4 the box above the memo also names a sentence that cites nothing: this is the one in the memo itself
+    const none = within(applicant).getByText("The business is registered under Udyam.").closest("li") as HTMLElement;
     expect(within(none).getByText("No evidence cited")).toBeTruthy();
   });
 
