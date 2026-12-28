@@ -75,7 +75,7 @@ Last updated: Fri 4 Dec 2026. Status values: DONE / STUB / PLANNED / BLOCKED / C
 | Item | ASSUMPTION used |
 |---|---|
 | Lifecycle function signatures | ANSWERED: synchronous, one `get_review_packet` (store merged 2 Dec); wired 3 Dec |
-| Owner of lockout counters | API in-memory for the PoC |
+| Owner of lockout counters | ANSWERED (night build, 27 Dec): the database on the store (migration 0012, `store/repos/auth_state.py`); memory only for the DEV ONLY services |
 | Writer of login/logout audit events | ANSWERED: `lifecycle.audit_auth_event`, called through `record_audit` |
 | Answering an objection does not bump `case_version` in the store | adapter follows the store; question with request 5g (OPEN) |
 | New codes `E-API-008`, `E-DEC-005` | kept, marked "requested" in CCR-004 |

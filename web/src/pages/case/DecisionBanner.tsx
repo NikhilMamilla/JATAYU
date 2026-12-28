@@ -3,6 +3,7 @@
 import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
 import { decidedText } from "../../lib/decision";
+import { GRADE_IS_NOT_APPROVAL, gradeShown, HOLD_WORD, holdLine, NOT_GRADED } from "../../lib/gradeHold";
 import { Money } from "../../components/Money";
 import { hardStopSentence } from "../../lib/ruleOutcome";
 import { ruleValue, ruleWords } from "../../lib/words";
@@ -127,7 +128,7 @@ export function DecisionBanner({
   const same = sameAmount(detail, packet);
   // No loan fits inside policy: there is no proposed amount and no EMI, so a dash, never "₹0.00".
   const noLoan = proposal.binding_constraint === "NONE_FEASIBLE";
-  const graded = proposal.risk_grade !== "INCONCLUSIVE";
+  const grade = gradeShown(packet, detail.status, decision.objections);
   return (
     <div className={`decision-banner decision-banner-${tone}`}>
       <div className="banner-answer">
@@ -136,16 +137,20 @@ export function DecisionBanner({
         <p className="banner-line">{line}</p>
         {canDecide && packet.two_papers && <p className="banner-detail">{packet.two_papers}</p>}
         {openWords && <p className="banner-detail">{openWords}</p>}
+        {grade.kind === "hold" && <p className="banner-detail">{GRADE_IS_NOT_APPROVAL}</p>}
       </div>
       <dl className="banner-facts">
         <div>
           <dt className="label">Risk grade</dt>
-          {graded ? (
-            <dd className="banner-grade">{proposal.risk_grade}</dd>
-          ) : (
-            <dd className="banner-grade-none">Not graded</dd>
+          {grade.kind === "none" && <dd className="banner-grade-none">{NOT_GRADED}</dd>}
+          {grade.kind === "grade" && <dd className="banner-grade">{grade.grade}</dd>}
+          {grade.kind === "hold" && (
+            <>
+              <dd className="banner-grade res-hold">{HOLD_WORD}</dd>
+              <dd className="banner-sub res-hold-line">{holdLine(grade.grade)}</dd>
+            </>
           )}
-          {graded && held && <dd className="banner-sub">held by {held}</dd>}
+          {grade.kind !== "none" && held && <dd className="banner-sub">held by {held}</dd>}
         </div>
         <div>
           <dt className="label">Asked for</dt>

@@ -129,7 +129,14 @@ def build_brief(
             question, paper = _BY_CODE[f["code"]]
             add(question, plain(f["text"]), f["ev_ids"], paper)
     for p in review.get("policy_results", []):
-        if p["outcome"] == "FAIL" and p["rule_id"] in _BY_RULE:
+        if p["outcome"] == "UNKNOWN" and p["rule_id"] == "POL-BNC-001":
+            add(
+                "Please send your bank statements for the last 6 months, with no month missing.",
+                f'The rule "{RULES[p["rule_id"]][0]}" could not be checked, because the statements do not cover 6 full months.',
+                p["ev_ids"],
+                "BANK_6_MONTHS",
+            )
+        elif p["outcome"] == "FAIL" and p["rule_id"] in _BY_RULE:
             question, paper = _BY_RULE[p["rule_id"]]
             add(question, f'The rule "{RULES[p["rule_id"]][0]}" did not pass.', p["ev_ids"], paper)
     if not asks and review.get("proposal"):

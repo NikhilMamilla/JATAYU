@@ -4151,6 +4151,191 @@
         "title": "ReportRunView",
         "type": "object"
       },
+      "ResultMissView": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          },
+          "set_title": {
+            "title": "Set Title",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set_id",
+          "set_title",
+          "what",
+          "count"
+        ],
+        "title": "ResultMissView",
+        "type": "object"
+      },
+      "ResultSetView": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "caught": {
+            "title": "Caught",
+            "type": "integer"
+          },
+          "false_alarms": {
+            "description": "Honest cases that were accused",
+            "title": "False Alarms",
+            "type": "integer"
+          },
+          "honest": {
+            "description": "Cases with no trick",
+            "title": "Honest",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made_by": {
+            "title": "Made By",
+            "type": "string"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "precision_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "caught / (caught + false alarms), basis points rounded down; null with nothing to divide",
+            "title": "Precision Bp"
+          },
+          "recall_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "caught / tricks, basis points rounded down; null with nothing to divide",
+            "title": "Recall Bp"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tricks": {
+            "description": "Tricks tried",
+            "title": "Tricks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "made_by",
+          "cases",
+          "tricks",
+          "caught",
+          "missed",
+          "honest",
+          "false_alarms",
+          "precision_bp",
+          "recall_bp",
+          "notes"
+        ],
+        "title": "ResultSetView",
+        "type": "object"
+      },
+      "ResultsView": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "generated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated On"
+          },
+          "misses": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResultMissView"
+            },
+            "title": "Misses",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is nothing to show (\"No results yet: ...\")",
+            "title": "Problem"
+          },
+          "sets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResultSetView"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ResultsView",
+        "type": "object"
+      },
       "ReuseView": {
         "additionalProperties": false,
         "properties": {
@@ -6026,7 +6211,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "description": "Revokes this token (in memory, until it would have expired) and audits the logout.",
+        "description": "Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and\naudits the logout.",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
@@ -8504,6 +8689,53 @@
           }
         ],
         "summary": "Get Desk",
+        "tags": [
+          "engine"
+        ]
+      }
+    },
+    "/api/v1/engine/results": {
+      "get": {
+        "description": "Our measured test results, misses included, per set. Made-up documents: not real-world accuracy.",
+        "operationId": "get_results_api_v1_engine_results_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Results",
         "tags": [
           "engine"
         ]

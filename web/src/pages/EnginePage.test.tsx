@@ -36,6 +36,12 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ client }) }));
 afterEach(cleanup);
 
 describe("EnginePage", () => {
+  it("links to the test results page", async () => {
+    open();
+    const link = await screen.findByRole("link", { name: "Test results: what our checks caught and what they missed" });
+    expect(link.getAttribute("href")).toBe("/results");
+  });
+
   it("shows the server's rules in plain words, as plain text", async () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Policy/ }));
