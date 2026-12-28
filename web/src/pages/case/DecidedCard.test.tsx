@@ -47,3 +47,13 @@ it("an open case is not a decided one, not even with an old decision", () => {
   expect(isDecided(detail("AWAITING_APPROVAL"))).toBe(false);
   expect(isDecided(detail("SENT_BACK"))).toBe(true);
 });
+
+it("names who opened the case and who approved it, and leaves the first out for a ready-made case", () => {
+  const { unmount } = render(<MemoryRouter><DecidedCard detail={{ ...detail("APPROVED", { decided_by_name: "officer2" }), created_by_name: "officer1" }} packet={packet} client={{}} tell={null} /></MemoryRouter>);
+  expect(screen.getByText("Opened by").nextElementSibling?.textContent).toBe("officer1");
+  expect(screen.getByText("Approved by").nextElementSibling?.textContent).toBe("officer2 (credit officer)");
+  unmount();
+  show("REJECTED");
+  expect(screen.queryByText("Opened by")).toBeNull();
+  expect(screen.getByText("By").nextElementSibling?.textContent).toBe("officer1 (credit officer)");
+});

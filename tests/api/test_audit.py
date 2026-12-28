@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from tests.api.helpers import Harness
 from tests.api.test_lifecycle_services import StoreHarness
 from tests.api.test_lifecycle_services import h as store_h  # noqa: F401
 from tests.api.test_sanctions import _decide
+
+from saakshya.store.audit_chain import Checkpoint, check_against
 
 AUDIT = "/api/v1/audit"
 
@@ -68,12 +72,37 @@ def test_only_the_decisions_with_the_business_and_the_role_across_pages(
     found = [p["items"][0] for p in pages]
     assert [e["case_id"] for e in found] == made[::-1]
     assert [e["decision"] for e in found] == kinds[::-1]
-    assert {(e["business"], e["actor_role"], e["actor_name"]) for e in found} == {
-        ("SYNTHETIC STORE CO", "officer", "officer1")
-    }
+    assert [(e["business"], e["actor_role"], e["actor_name"]) for e in found] == [
+        ("SYNTHETIC STORE CO", "officer", who) for who in ("officer1", "officer1", "officer2")
+    ]  # newest first; officer1 opened the cases, so officer2 approved
     every = store_h.client.get(AUDIT, headers=headers).json()
     assert every["total"] > 3
     signed_in = next(e for e in every["items"] if e["action"] == "AUTH_LOGIN_SUCCEEDED")
     assert signed_in["business"] is None and signed_in["actor_role"] == "officer"
     system = [e for e in every["items"] if e["actor_user_id"] is None]
     assert all(e["actor_role"] is None for e in system)
+
+
+@pytest.mark.parametrize("store", [False, True])
+def test_a_checkpoint_of_the_last_line_for_officers_and_admins(
+    h: Harness,
+    store_h: StoreHarness,  # noqa: F811
+    store: bool,
+) -> None:
+    client, officer, analyst, admin = (
+        (store_h.client, *(store_h.headers(u) for u in ("officer1", "analyst1", "admin1")))
+        if store
+        else (h.client, *(h.bearer(h.login(u)) for u in ("officer1", "analyst1", "admin1")))
+    )
+    refused = client.get(f"{AUDIT}/checkpoint", headers=analyst)
+    assert (refused.status_code, _err(refused)["code"]) == (403, "E-AUTH-003")
+    assert client.get(f"{AUDIT}/checkpoint").status_code == 401
+    newest = client.get(AUDIT, headers=officer).json()
+    for headers in (officer, admin):
+        body = client.get(f"{AUDIT}/checkpoint", headers=headers).json()
+        assert body["format"] == "saakshya-audit-checkpoint-1"
+        assert (body["seq"], body["count"]) == (newest["items"][0]["seq"], newest["total"])
+        assert body["hash"] == newest["items"][0]["event_hash"]
+    if store:  # the file a person downloads is the file the script reads
+        found = check_against(store_h.conn, Checkpoint.from_json(json.dumps(body)))
+        assert found.status == "OK"
