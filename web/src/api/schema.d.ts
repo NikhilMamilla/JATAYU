@@ -92,7 +92,8 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revokes this token (in memory, until it would have expired) and audits the logout.
+         * @description Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and
+         *     audits the logout.
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -474,6 +475,26 @@ export interface paths {
         };
         /** Get Desk */
         get: operations["get_desk_api_v1_engine_desk_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/engine/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Results
+         * @description Our measured test results, misses included, per set. Made-up documents: not real-world accuracy.
+         */
+        get: operations["get_results_api_v1_engine_results_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2354,6 +2375,83 @@ export interface components {
             started_at: string;
             /** Status */
             status: string;
+        };
+        /** ResultMissView */
+        ResultMissView: {
+            /** Count */
+            count: number;
+            /** Set Id */
+            set_id: string;
+            /** Set Title */
+            set_title: string;
+            /** What */
+            what: string;
+        };
+        /** ResultSetView */
+        ResultSetView: {
+            /** Cases */
+            cases: number;
+            /** Caught */
+            caught: number;
+            /**
+             * False Alarms
+             * @description Honest cases that were accused
+             */
+            false_alarms: number;
+            /**
+             * Honest
+             * @description Cases with no trick
+             */
+            honest: number;
+            /** Id */
+            id: string;
+            /** Made By */
+            made_by: string;
+            /** Missed */
+            missed: number;
+            /** Notes */
+            notes: string[];
+            /**
+             * Precision Bp
+             * @description caught / (caught + false alarms), basis points rounded down; null with nothing to divide
+             */
+            precision_bp: number | null;
+            /**
+             * Recall Bp
+             * @description caught / tricks, basis points rounded down; null with nothing to divide
+             */
+            recall_bp: number | null;
+            /** Title */
+            title: string;
+            /**
+             * Tricks
+             * @description Tricks tried
+             */
+            tricks: number;
+        };
+        /** ResultsView */
+        ResultsView: {
+            /** Available */
+            available: boolean;
+            /** Commit */
+            commit?: string | null;
+            /** Generated On */
+            generated_on?: string | null;
+            /**
+             * Misses
+             * @default []
+             */
+            misses: components["schemas"]["ResultMissView"][];
+            /**
+             * Problem
+             * @description Why there is nothing to show ("No results yet: ...")
+             */
+            problem?: string | null;
+            /**
+             * Sets
+             * @default []
+             */
+            sets: components["schemas"]["ResultSetView"][];
         };
         /** ReuseView */
         ReuseView: {
@@ -5181,6 +5279,44 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_results_api_v1_engine_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

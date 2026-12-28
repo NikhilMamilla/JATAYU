@@ -145,3 +145,26 @@ def test_t_ind_08_notes_are_added_after_the_table_and_change_no_count() -> None:
     assert noted.startswith(plain.rstrip("\n"))
     assert noted.rstrip("\n").endswith("- C2: refused, not flagged.")
     assert run.render({}, "abc1234", "  \n") == plain
+
+
+def test_t_ind_09_a_pending_case_is_scored_once_its_change_is_merged() -> None:
+    cases = run.expected()
+    assert set(run.LANDED) <= {c for c, case in cases.items() if case.get("pending")}
+    s2 = cases["S2"]
+    assert s2.get("pending")  # expected.json is left as committed
+    verdict, why = run.judge(s2, _got(policy={"POL-BNC-001": "FAIL"}))
+    assert verdict == "right"
+    assert why.endswith("merged in #442)")
+    assert run.judge(s2, _got(policy={"POL-BNC-001": "PASS"}))[0] == "wrong"
+    other = {**s2, "id": "S9"}
+    assert run.judge(other, _got(policy={"POL-BNC-001": "FAIL"}))[0] == "pending"
+
+
+def test_t_ind_10_a_later_run_has_its_own_report_and_heading() -> None:
+    assert run.title_for(run.REPORT) == "Independent document benchmark (14 cases)"
+    run2 = run.REPORT.with_name("independent_benchmark_run2.md")
+    assert run.title_for(run2) == "Independent document benchmark (14 cases), run 2"
+    assert run.render({}, "abc1234", title=run.title_for(run2)).startswith(
+        "# Independent document benchmark (14 cases), run 2\n"
+    )
+    assert run.render({}, "abc1234").startswith("# Independent document benchmark (14 cases)\n")

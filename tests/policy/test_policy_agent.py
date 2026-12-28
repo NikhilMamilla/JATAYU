@@ -25,16 +25,27 @@ from tests.policy.policy_builders import SHIPPED_POLICY
 
 from saakshya.agents.policy import agent as policy_agent
 from saakshya.contracts.agent_io import AgentContext, AgentInput, Budget
-from saakshya.contracts.enums import AgentName, AgentStatus, MetricStatus
+from saakshya.contracts.enums import (
+    AgentName,
+    AgentStatus,
+    ExtractionSource,
+    FactBasis,
+    MetricStatus,
+)
+from saakshya.contracts.evidence import Evidence
+from saakshya.contracts.ids import make_ev_id
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.period import Period
 from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.kernel.policy import PolicyBundle, load_policy_from_text
 from saakshya.kernel.policy.contract_adapter import KernelPolicyEngine
+from saakshya.kernel.policy.schema import Outcome, PolicyRule, PolicyStage, ReasonCode
+from saakshya.kernel.policy.schema import PolicyResult as KernelResult
 from saakshya.store import db
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import evidence as evidence_repo
 from saakshya.store.repos import metrics, policy_results
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
@@ -225,3 +236,131 @@ def test_t_pag_07_default_run_is_an_honest_stub(conn: sqlite3.Connection, clock:
     assert out.status is AgentStatus.INCONCLUSIVE
     assert out.missing == ("POLICY_BUNDLE_NOT_WIRED",)
     assert _stored(conn, inp.case_id) == {}
+
+
+# ---- a rule that points at more than 60 payments (Sathwik's case H4: a shop with ~800 small credits)
+
+_BNC_FAIL_COUNT = 4  # POL-BNC-001 allows at most 3
+_MANY = 798
+
+
+def _many_t_ids(conn: sqlite3.Connection, case_id: str, bundle: Any, n: int) -> tuple[str, ...]:
+    """`n` different kind-T evidence rows of the case, stored for real (the writer checks them)."""
+    doc = bundle.documents[0]
+    ids: list[str] = []
+    with db.transaction(conn):
+        for k in range(n):
+            ev_id = make_ev_id(doc.sha256, "T", 1 + k // 999, 1 + k % 999)
+            evidence_repo.insert_evidence(
+                conn,
+                Evidence(
+                    ev_id=ev_id,
+                    case_id=case_id,
+                    doc_id=doc.doc_id,
+                    page=1 + k // 999,
+                    row=1 + k % 999,
+                    kind="T",
+                    extraction_source=ExtractionSource.PDF_TEXT,
+                    text_excerpt="UPI CR",
+                    created_run_no=RUN_NO,
+                ),
+            )
+            ids.append(ev_id)
+    return tuple(ids)
+
+
+def test_t_pag_20_a_failed_rule_with_798_transactions_finishes_with_a_finding_of_60(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    ctx, inp, bundle = _setup(conn, clock)
+    ids = _many_t_ids(conn, inp.case_id, bundle, _MANY)
+    period = Period(
+        kind="RANGE", start="2026-01-01", end="2026-06-30", label="2026-01-01..2026-06-30"
+    )
+    metric = Metric(
+        metric_id="METRIC-PAG-20",
+        code="BOUNCE_COUNT",
+        value=_BNC_FAIL_COUNT,
+        unit="COUNT",
+        formula_id="test.formula",
+        formula_version=1,
+        input_ev_ids=ids,
+        period=period,
+        status=MetricStatus.OK,
+        agent=AgentName.CASH_FLOW,
+        run_no=RUN_NO,
+    )
+    with db.transaction(conn):
+        metrics.insert_metric(conn, inp.case_id, metric, at=clock.now())
+    out = policy_agent.make_run(_bundle())(ctx, inp)
+    assert out.status is AgentStatus.OK and out.errors == ()
+    (finding,) = [f for f in out.findings if f.finding_id == _bnc_finding_id(inp)]
+    assert finding.code == "POLICY_HARD_FAIL" and finding.basis is FactBasis.CONTRADICTION
+    assert len(finding.ev_ids) == 60 and set(finding.ev_ids) <= set(ids)
+    stored = next(
+        r
+        for r in policy_results.list_policy_results(conn, inp.case_id, RUN_NO)
+        if r.rule_id == "POL-BNC-001"
+    )
+    assert len(stored.input_ev_ids) == _MANY  # the stored result keeps every id
+
+
+def _bnc_finding_id(inp: AgentInput) -> str:
+    return policy_agent._finding_id(inp.case_id, inp.run_no, "RULE|POL-BNC-001")
+
+
+def _failed_bnc(ev_ids: tuple[str, ...]) -> tuple[KernelResult, PolicyRule]:
+    rule = next(r for r in _bundle().rules if r.rule_id == "POL-BNC-001")
+    result = KernelResult(
+        rule_id=rule.rule_id,
+        kind=rule.kind,
+        stage=PolicyStage.PRE_STRUCTURING,
+        outcome=Outcome.FAIL,
+        reason_code=ReasonCode.FAIL_THRESHOLD,
+        observed_value_text="4",
+        threshold_text="LTE 3",
+        clause_ref=rule.clause_ref,
+        input_ev_ids=ev_ids,
+    )
+    return result, rule
+
+
+_DOC = "a" * 64
+
+
+def _ids(kind: str, n: int, first: int = 1) -> tuple[str, ...]:
+    return tuple(make_ev_id(_DOC, kind, first + k, 0 if kind == "P" else 1) for k in range(n))
+
+
+def test_t_pag_21_a_transaction_id_listed_last_is_still_in_the_finding_of_60() -> None:
+    pages = _ids("P", 100)  # 100 ids of another kind first
+    (last,) = _ids("T", 1, first=500)
+    result, rule = _failed_bnc((*pages, last))
+    finding = policy_agent._policy_finding(result, rule, "CASE-1", 1)
+    assert finding is not None
+    assert len(finding.ev_ids) == 60 and last in finding.ev_ids
+    assert finding.basis is FactBasis.CONTRADICTION
+    assert finding.ev_ids == (*pages[:59], last)  # the order of the input is kept
+
+
+def test_t_pag_22_the_same_input_gives_the_same_finding() -> None:
+    ids = (*_ids("P", 100), *_ids("T", 300, first=100), *_ids("T", 40, first=100))  # with doubles
+    result, rule = _failed_bnc(ids)
+    one = policy_agent._policy_finding(result, rule, "CASE-1", 1)
+    two = policy_agent._policy_finding(result, rule, "CASE-1", 1)
+    assert one is not None and one == two
+    assert len(one.ev_ids) == 60 and len(set(one.ev_ids)) == 60  # no doubles
+
+
+def test_t_pag_23_sixty_ids_or_fewer_are_in_the_finding_exactly_as_given() -> None:
+    for n in (1, 59, 60):
+        ids = _ids("T", n)
+        result, rule = _failed_bnc(ids)
+        finding = policy_agent._policy_finding(result, rule, "CASE-1", 1)
+        assert finding is not None and finding.ev_ids == ids, n
+
+
+def test_t_pag_24_without_a_t_or_f_id_the_finding_says_missing_and_carries_none() -> None:
+    result, rule = _failed_bnc(_ids("P", 100))
+    finding = policy_agent._policy_finding(result, rule, "CASE-1", 1)
+    assert finding is not None and finding.basis is FactBasis.MISSING and finding.ev_ids == ()

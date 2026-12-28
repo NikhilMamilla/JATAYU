@@ -5,6 +5,8 @@ Owner: Sathwik (night build S2). Synthetic data only.
 
     python -m benchmarks.independent.run run OUT_DIR       one JSON line per case in OUT_DIR/results.jsonl
     python -m benchmarks.independent.run report OUT_DIR    docs/results/independent_benchmark.md from those lines
+    python -m benchmarks.independent.run report OUT_DIR COMMIT REPORT NOTES
+                                                           the same, into another report with other notes
 
 Each run makes its own new database in a temporary folder and never opens another one. The path is the one an
 officer's upload takes: create the case, one upload session per paper in chunks, finalise, start the run, let the
@@ -17,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sqlite3
 import sys
 import tempfile
@@ -39,6 +42,10 @@ EXPECTED: Final = HERE / "expected.json"
 RESULTS: Final = "results.jsonl"
 REPORT: Final = HERE.parents[1] / "docs" / "results" / "independent_benchmark.md"
 NOTES: Final = HERE / "notes.md"
+# Pending cases whose change has been merged, with the pull request that merged it. expected.json keeps its
+# "pending" note as it was committed; its words "until it is merged" are met here, and the case is scored by
+# the same rule from then on.
+LANDED: Final = {"S2": "#442"}
 ACTOR: Final = "independent-benchmark"
 READ: Final = frozenset({"PARSED", "PARTIAL"})
 REFUSED: Final = frozenset({"FAILED", "REJECTED"})
@@ -107,7 +114,9 @@ def judge(case: dict[str, Any], got: dict[str, Any]) -> tuple[str, str]:
     else:  # pragma: no cover - expected.json names only the rules above
         raise ValueError(f"unknown rule {rule!r}")
     if case.get("pending"):
-        return "pending", why
+        if case.get("id") not in LANDED:
+            return "pending", why
+        why += f" (scored: the change it waited for was merged in {LANDED[case['id']]})"
     return ("right" if ok else "wrong"), why
 
 
@@ -186,10 +195,15 @@ def saved(out: Path) -> dict[str, dict[str, Any]]:
 GOT_WORDS: Final = {"right": "Right", "wrong": "Wrong", "pending": "Pending (not scored)"}
 
 
-def render(results: dict[str, dict[str, Any]], commit: str, notes: str = "") -> str:
+def render(
+    results: dict[str, dict[str, Any]],
+    commit: str,
+    notes: str = "",
+    title: str = "Independent document benchmark (14 cases)",
+) -> str:
     cases = expected()
     lines = [
-        "# Independent document benchmark (14 cases)",
+        f"# {title}",
         "",
         SENTENCE,
         "",
@@ -250,14 +264,25 @@ def render(results: dict[str, dict[str, Any]], commit: str, notes: str = "") -> 
     return "\n".join(lines) + "\n"
 
 
+def title_for(report: Path) -> str:
+    """The report's heading; a file named ``..._run2.md`` says "run 2"."""
+    title = "Independent document benchmark (14 cases)"
+    number = re.search(r"_run(\d+)$", report.stem)
+    return f"{title}, run {number.group(1)}" if number else title
+
+
 def main_cli(argv: list[str]) -> int:
     if len(argv) >= 2 and argv[0] == "run":
         run(Path(argv[1]), argv[2].split(",") if len(argv) > 2 else None)
         return 0
     if len(argv) >= 2 and argv[0] == "report":
         commit = argv[2] if len(argv) > 2 else "(not given)"
-        notes = NOTES.read_text(encoding="utf-8") if NOTES.exists() else ""
-        REPORT.write_text(render(saved(Path(argv[1])), commit, notes), encoding="utf-8")
+        report = Path(argv[3]) if len(argv) > 3 else REPORT
+        notes_file = Path(argv[4]) if len(argv) > 4 else NOTES
+        notes = notes_file.read_text(encoding="utf-8") if notes_file.exists() else ""
+        report.write_text(
+            render(saved(Path(argv[1])), commit, notes, title_for(report)), encoding="utf-8"
+        )
         return 0
     sys.stderr.write(__doc__ or "")
     return 2

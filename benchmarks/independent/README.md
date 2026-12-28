@@ -38,6 +38,10 @@ at before the run.
 ```bash
 python -m benchmarks.independent.run run data/independent-run1     # one JSON line per case
 python -m benchmarks.independent.run report data/independent-run1 <commit>
+# a later run goes next to the first one, which is kept:
+python -m benchmarks.independent.run run data/independent-run2
+python -m benchmarks.independent.run report data/independent-run2 <commit> \
+    docs/results/independent_benchmark_run2.md benchmarks/independent/notes_run2.md
 ```
 
 Each run uses a new database in a temporary folder. Every paper goes through the real upload (session, chunks,
@@ -51,4 +55,12 @@ finalise) and the real worker, as an officer's upload would.
 - `NOT_PASS`: the named policy rule does not pass.
 
 C3 (a raised credit with every later balance corrected) is a case we expect to miss. S2 (four months of statements)
-depends on Saket's change and is run and listed but not scored until that change is merged.
+depends on Saket's change and is run and listed but not scored until that change is merged. It was merged in
+#442; `run.py` lists it in `LANDED`, and from run 2 on S2 is scored by the same rule. `expected.json` is unchanged.
+
+## Runs
+
+| Run | Code | Right | Report |
+|---|---|---|---|
+| 1 | `1fb73e5` | 11 of 13 scored (S2 pending); H4 ended in `AGENT_FAILED` | `docs/results/independent_benchmark.md` |
+| 2 | `integration` `6dc8318` (with #442 and #443), runner from `639f2e3` | 12 of 14; H4 finishes | `docs/results/independent_benchmark_run2.md` |

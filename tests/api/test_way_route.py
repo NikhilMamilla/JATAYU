@@ -32,8 +32,12 @@ def test_a_clean_case_is_clear_and_the_analyst_is_refused(h: StoreHarness) -> No
 def test_a_circle_is_stuck(h: StoreHarness) -> None:  # noqa: F811
     body = _way(h, _complete_with_the_real_worker(h, build_scenario_b, "B")).json()
     assert body["verdict"] == "STUCK" and body["then"] is None
-    assert body["steps"][0]["text"] == "The money went in a circle."
-    assert body["steps"][0]["ev_ids"]
+    # Scenario B has only 3 months of bank statements, so the returned-cheques rule could not be
+    # checked (K1). That is a paper to ask for and comes first; the circle is still in the way.
+    steps = body["steps"]
+    assert "could not be checked" in steps[0]["text"] and "6 full months" in steps[0]["text"]
+    (circle,) = [s for s in steps if s["text"] == "The money went in a circle."]
+    assert circle["ev_ids"]
 
 
 def test_a_case_without_papers_asks_for_them(h: StoreHarness) -> None:  # noqa: F811

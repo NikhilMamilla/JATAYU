@@ -740,3 +740,27 @@ Store after the two-minute script's uploads: 4 originals, 4 documents, 0 officer
 | Hidden-text detection | PLANNED |
 
 One line for Nikhil: "Cutoff Tue 22 Dec 15:30: PR-B is merged (#362). I re-ran the two-minute script on the final integration tip c4f942d on my laptop: PASS. The slot dropdowns stay PLANNED because no new work after the cutoff."
+
+### Rishith, Mon 28 Dec 2026 09:35 IST (night build, first status)
+Done:
+- R2 (P0) sign-in locks and signed-out tokens survive a restart: WORKING, pushed as `feat/rishith-auth-state` (head `9e401a8`), PR to integration. It carries migration **0012_auth_state.sql**: two tables, `revoked_tokens` and `login_failures`, with no user name, password or token in either. Hansika's 0013 can follow once it is merged.
+- R1 (P0) grade on hold: WORKING. R3 (P0) Test results page: WORKING. R4 (P0) every API door tried: WORKING, no hole found. All three are pushed as `feat/rishith-safety` (head `ebbf8ba`), a draft PR to integration.
+- Both branches have integration 7f6ef8c merged in. On P0, the two new routes from #440/#441 (audit checkpoint, case report) were added to the access table as officer and admin only, matching their code.
+Evidence:
+- R2: `317 passed` (auth_state, auth, store db, upgrade_with_data, openapi and more); ruff clean; mypy `no issues found in 325 source files`; `Contracts: 5 kept, 0 broken.` Full `make check` before the merge: 7248 passed, 1 failed (the API snapshot, since fixed); `make web-check`: 648 passed.
+- P0: API `139 passed`, then the sweep `111 passed`; web `Test Files 72 passed`, `Tests 682 passed`, typecheck clean; ruff, mypy and lint-imports clean.
+- Hand check in the running app, as officer and as analyst, light and dark, at 1366 and 1920: 52 screenshots, no sideways scroll on any. It caught "On hold" running into the next column; fixed.
+- GitHub's full check: running on both PRs; the summary lines go into the PR text.
+In progress:
+- R5 (P1) PAN and account numbers masked for the analyst: built and tested on `feat/rishith-safety-2`, which is stacked on P0. Next: merge integration, rerun, push. Cutoff 15:00.
+Blocked:
+- Nothing.
+Next:
+- R5 push by about 11:45. P0 marked ready once GitHub's check is green (by 12:00).
+Requests:
+- To Nikhil: migration 0012 is in the R2 PR (`feat/rishith-auth-state`), not in P0, because the night file asked for R2 as its own small PR. Merge that one first for Hansika.
+Risks:
+- Older, not mine: at 1366 the Asked for, Proposed and EMI amounts in the case banner touch each other on every case (shared banner styles in case.css). Reported, not changed.
+- The P0 draft was due at 08:00 and was pushed at 09:31.
+Not verified:
+- Full `make check` on P0 after the merge was not run locally; GitHub runs it.

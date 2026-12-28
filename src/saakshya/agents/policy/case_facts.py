@@ -87,7 +87,10 @@ def build_pre_structuring_facts(
         return metric
 
     bounce = take(BOUNCE_METRIC, "BOUNCE_COUNT")
-    if bounce is not None and isinstance(bounce.value, int):
+    # The rule says "at most N in 6 months": a count over fewer months, or with a month missing, says
+    # nothing about the rest. Only an OK metric (6 full months, no holes) is a fact; otherwise the
+    # HARD rule is UNKNOWN and blocks until the missing statements are given.
+    if bounce is not None and bounce.status is MetricStatus.OK and isinstance(bounce.value, int):
         facts["BOUNCE_COUNT"] = bounce.value
     for code in ("KYC_MATCH", "UDYAM_VALID"):
         flag = take(code, code)
