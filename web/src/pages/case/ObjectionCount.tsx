@@ -2,7 +2,7 @@
 // into one sentence must not hide how many there are. The numbers are counted from the objections of the packet; the
 // open ones that block the loan are listed one by one, with no cap and no "and 3 more". Sentences from the documents
 // are rendered as plain text.
-import type { ObjectionView } from "../../api/types";
+import type { ObjectionView, PolicyResultView } from "../../api/types";
 import { objectionSentence } from "../../lib/words";
 import { Box, SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
@@ -39,7 +39,7 @@ export function openBlocking(objections: readonly ObjectionView[]): ObjectionVie
   return objections.filter((o) => o.status === "OPEN" && o.blocker_class === "HARD");
 }
 
-export function ObjectionCount({ objections, onEvidence }: { objections: readonly ObjectionView[]; onEvidence: (evIds: string[]) => void }) {
+export function ObjectionCount({ objections, onEvidence, rules }: { objections: readonly ObjectionView[]; onEvidence: (evIds: string[]) => void; rules?: readonly PolicyResultView[] }) {
   const t = tally(objections);
   const blocking = openBlocking(objections);
   const figures: [string, number][] = [
@@ -68,7 +68,7 @@ export function ObjectionCount({ objections, onEvidence }: { objections: readonl
             <ul className="rs-list rs-blocking">
               {blocking.map((o) => (
                 <li key={o.objection_id}>
-                  <span className="rs-text">{objectionSentence(o.text)}</span>
+                  <span className="rs-text">{objectionSentence(o.text, rules)}</span>
                   <SourceChip evIds={o.ev_ids} noun={evidenceWord(o.ev_ids)} onOpen={onEvidence} />
                 </li>
               ))}
@@ -81,7 +81,7 @@ export function ObjectionCount({ objections, onEvidence }: { objections: readonl
 }
 
 /** The same count on the printed paper: one line of numbers, then every open objection that blocks the loan. */
-export function PrintedObjectionCount({ objections }: { objections: readonly ObjectionView[] }) {
+export function PrintedObjectionCount({ objections, rules }: { objections: readonly ObjectionView[]; rules?: readonly PolicyResultView[] }) {
   const t = tally(objections);
   const blocking = openBlocking(objections);
   const replaced = t.replaced > 0 ? `, ${t.replaced} replaced by a newer run` : "";
@@ -99,7 +99,7 @@ export function PrintedObjectionCount({ objections }: { objections: readonly Obj
       ) : (
         <ol className="printout-blocking printout-objections">
           {blocking.map((o) => (
-            <li key={o.objection_id}>{objectionSentence(o.text)}</li>
+            <li key={o.objection_id}>{objectionSentence(o.text, rules)}</li>
           ))}
         </ol>
       )}

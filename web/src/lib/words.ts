@@ -82,9 +82,15 @@ const FINDING_WORDS: Record<string, string> = {
 };
 
 /** One objection's own sentence with its codes in words. A sentence it does not know comes back unchanged. */
-export function objectionSentence(text: string): string {
+export function objectionSentence(text: string, rules?: readonly { rule_id: string; outcome: string }[]): string {
   let m = /^HARD policy rule (POL-[A-Z]+-\d+)(?: \([^)]*\))? did not pass\.$/.exec(text);
-  if (m) return `The hard rule “${ruleWords(m[1] ?? "")}” did not pass.`;
+  if (m) {
+    // The stored text says "did not pass" for a rule that failed and for one that could not be checked. The outcome
+    // in the policy results tells which: a rule that is UNKNOWN was never checked.
+    const id = m[1] ?? "";
+    const outcome = rules?.find((r) => r.rule_id === id)?.outcome;
+    return outcome === "UNKNOWN" ? `The hard rule “${ruleWords(id)}” could not be checked.` : `The hard rule “${ruleWords(id)}” did not pass.`;
+  }
   m = /^HARD rule (POL-[A-Z]+-\d+) passed close to its limit\.$/.exec(text);
   if (m) return `The hard rule “${ruleWords(m[1] ?? "")}” passed, but only just. Is there enough room?`;
   m = /^An open CRITICAL finding ([A-Z_]+) needs an officer's attention\.$/.exec(text);

@@ -55,9 +55,12 @@ export function ClassChip({ blockerClass }: { blockerClass: ObjectionView["block
 export function ObjectionLine({
   objection,
   onEvidence,
+  rules,
 }: {
   objection: ObjectionView;
   onEvidence: (evIds: string[]) => void;
+  /** The policy results, so a rule that could not be checked is not said to have failed. */
+  rules?: readonly PolicyResultView[];
 }) {
   const [, severity, status] = objectionWords(objection);
   return (
@@ -69,7 +72,7 @@ export function ObjectionLine({
         </span>{" "}
         <code className="objection-code">{objection.code}</code>
       </p>
-      <p className="objection-text">{objectionSentence(objection.text)}</p>
+      <p className="objection-text">{objectionSentence(objection.text, rules)}</p>
       {objection.ev_ids.length > 0 && (
         <SourceChip evIds={objection.ev_ids} noun={evidenceWord(objection.ev_ids)} onOpen={onEvidence} />
       )}
