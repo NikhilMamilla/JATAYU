@@ -9,6 +9,7 @@ import { useAuth } from "../auth/AuthContext";
 import { BackLink } from "../components/BackLink";
 import { ErrorNotice, STATUS_LABELS } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
+import { gradeShown, gradeText } from "../lib/gradeHold";
 import { findingSentence, ruleWords } from "../lib/words";
 import { rupeesText } from "./case/MoneyCircle";
 import { rateText } from "./case/SummaryTab";
@@ -37,7 +38,7 @@ export function rowsOf(l: Loaded): Group[] {
   return [
     ["The result", [
       ["Where it stands", hard ? "Blocked by a hard rule" : objection ? "Blocked by an objection" : STATUS_LABELS[l.detail.status]],
-      ["Risk grade", p ? String(p.proposal.risk_grade) : NONE],
+      ["Risk grade", p ? gradeText(gradeShown(p, l.detail.status)) : NONE],
       ["Open objections", p ? String(p.blocking.open_objections) : NONE],
     ]],
     ["The loan", [
