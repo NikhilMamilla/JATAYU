@@ -11,6 +11,7 @@ import { CaseError } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
 import { roleText, whoText } from "../../lib/decision";
 import { MEMO_LATER, memoLine, saysMore } from "../../lib/memoLine";
+import { gradeOnHold, HOLD_WORD } from "../../lib/gradeHold";
 import { formatWhen } from "../../lib/when";
 import { Icon, Loader, Logo } from "../../ui";
 import { CAPS } from "../engine/scoreWords";
@@ -72,6 +73,12 @@ function gradeText(grade: string, risk: WorkflowRisk | null): string {
   return cap && grade === risk.grade ? `${grade} (${points}, held at ${grade} by ${CAPS[cap.cap_code] ?? "a finding"})` : `${grade}, ${points}`;
 }
 
+/** The grade line of the paper: on hold (lib/gradeHold) as on the case page, with the calculated grade kept. */
+function gradeLine(detail: CaseDetail, packet: ReviewPacket, risk: WorkflowRisk | null): string {
+  const text = gradeText(packet.proposal.risk_grade, risk);
+  return gradeOnHold(packet, detail.status) ? `${HOLD_WORD}. Calculated grade ${text}. Unresolved serious findings.` : text;
+}
+
 export function Paper({ data }: { data: PaperData }) {
   const { detail, packet, risk } = data;
   const { proposal, cam } = packet;
@@ -90,7 +97,7 @@ export function Paper({ data }: { data: PaperData }) {
     ["Time", noLoan ? "None" : `${proposal.tenure_months} months`],
     ["Rate", noLoan ? "None" : rateText(proposal.rate_bp)],
     ["Monthly payment (EMI)", noLoan ? "None" : rupees(proposal.emi_paise)],
-    ["Risk grade", gradeText(proposal.risk_grade, risk)],
+    ["Risk grade", gradeLine(detail, packet, risk)],
     ["Cover after this loan", cover === null ? "Not known" : `${cover}${limit ? `, needs ${limit}` : ""}`],
   ];
   return (
