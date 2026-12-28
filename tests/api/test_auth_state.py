@@ -292,9 +292,9 @@ def test_t_auth_41_the_migration_adds_both_tables() -> None:
     assert failures == {"key_hash", "failures", "locked_until", "updated_at"}
 
 
-def test_t_auth_42_a_new_database_is_at_version_12_with_both_tables_empty(tmp_path: Path) -> None:
+def test_t_auth_42_a_new_database_is_at_version_13_with_both_tables_empty(tmp_path: Path) -> None:
     conn = db.connect_and_migrate(str(tmp_path / "new.db"))
-    assert db._schema_version(conn) == 12
+    assert db._schema_version(conn) == 13
     for table in ("revoked_tokens", "login_failures"):
         assert conn.execute(f"SELECT COUNT(*) AS n FROM {table}").fetchone()["n"] == 0
 
@@ -319,7 +319,7 @@ def test_t_auth_43_a_database_at_0011_is_upgraded_and_keeps_its_rows(
     old.close()
 
     conn = db.connect_and_migrate(path)
-    assert db._schema_version(conn) == 12
+    assert db._schema_version(conn) == 13
     assert conn.execute("SELECT username FROM users").fetchone()["username"] == "u-1"
     with db.transaction(conn):
         auth_state.revoke(
