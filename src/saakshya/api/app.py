@@ -25,7 +25,13 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, TokenService
+from saakshya.api.auth import (
+    AuthComponents,
+    AuthState,
+    LoginLimiter,
+    PasswordHasher,
+    TokenService,
+)
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
@@ -196,6 +202,14 @@ def _announce_dev_credentials(credentials: dict[str, str], *, persistent: bool =
     sys.stderr.flush()
 
 
+def _stored_auth_state(services: Services | None) -> AuthState | None:
+    """The database-backed sign-in state when the services sit on the store; None (memory) for the DEV ONLY
+    in-memory services and test fakes, which have no database to keep it in."""
+    make = getattr(services, "auth_state", None)
+    state: AuthState | None = make() if callable(make) else None
+    return state
+
+
 def create_app(
     services: Services | None = None,
     settings: ApiSettings | None = None,
@@ -248,11 +262,17 @@ def create_app(
     app.state.upload_service = upload_service_from_env(
         os.environ, clock
     )  # None: the routes answer 503
+    auth_state = _stored_auth_state(services)
     app.state.auth = AuthComponents(
         hasher=hasher,
-        tokens=TokenService(secret, timedelta(minutes=settings.access_token_minutes), clock),
+        tokens=TokenService(
+            secret, timedelta(minutes=settings.access_token_minutes), clock, auth_state
+        ),
         limiter=LoginLimiter(
-            settings.login_max_failures, timedelta(minutes=settings.login_lockout_minutes), clock
+            settings.login_max_failures,
+            timedelta(minutes=settings.login_lockout_minutes),
+            clock,
+            auth_state,
         ),
     )
     app.state.idempotency = IdempotencyStore(
