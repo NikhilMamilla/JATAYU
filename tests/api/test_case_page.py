@@ -54,7 +54,7 @@ def _upload(h: StoreHarness, case_id: str, data: bytes, tmp_path: Path) -> str:
     return f"DOC-{sha[:8]}"
 
 
-def _page(h: StoreHarness, case_id: str, doc_id: str, user: str = "analyst1", page: int = 1) -> int:
+def _page(h: StoreHarness, case_id: str, doc_id: str, user: str = "officer1", page: int = 1) -> int:
     url = f"{CASES}/{case_id}/documents/{doc_id}/pages/{page}"
     resp = h.client.get(url, headers=h.headers(user))
     if resp.status_code == 200:

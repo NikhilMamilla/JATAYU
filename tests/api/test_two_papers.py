@@ -42,7 +42,7 @@ def test_two_of_one_paper_are_named_and_both_stay_visible(
     papers = [d for d in desk.get(case_id, "/workflow")["documents"] if d["doc_type"] == paper]
     assert len(papers) == 2
     for d in papers:  # the old one can still be opened
-        page = desk.h.client.get(f"/api/v1/cases/{case_id}/documents/{d['doc_id']}/pages/1", headers=desk.h.headers("analyst1"))  # fmt: skip
+        page = desk.h.client.get(f"/api/v1/cases/{case_id}/documents/{d['doc_id']}/pages/1", headers=desk.h.headers("officer1"))  # fmt: skip
         assert page.status_code == 200
     way = desk.h.client.get(f"/api/v1/insight/cases/{case_id}/way", headers=desk.h.headers("officer1")).json()  # fmt: skip
     assert way["steps"][0]["text"] == SAID[paper]
