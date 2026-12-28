@@ -34,6 +34,7 @@ import "./styles/engine-page.css";
 import "./styles/settings.css";
 import "./styles/governance.css";
 import "./styles/results.css";
+import "./styles/integrity.css";
 import "./styles/print.css";
 import { readTheme, showTheme } from "./ui";
 
