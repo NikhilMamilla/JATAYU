@@ -169,6 +169,7 @@ test("match: when the agents say a comparison could not be made, Could not tell"
   const got = checksFor(kyc, facts({ documents: papers, unsure: new Set(["KYC_MATCH"]) })).match;
   expect(got.word).toBe("Could not tell");
   expect(checksFor(doc("D-FS", "FINANCIAL_STATEMENTS", "PARSED"), facts({ documents: papers })).match.word).toBe("Not checked"); // no agent compares it
+});
 
 test("the shape of the PAN and of the Udyam number, read from what the credit step cites", async () => {
   const PAN_EV = "ev:CCCCCC:F:p001:r002";
