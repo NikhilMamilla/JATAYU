@@ -26,6 +26,7 @@ NO_FILE: Final = "No results yet: the measurement has not been written down."
 BAD_FILE: Final = "No results yet: the results file could not be read."
 
 Count = Annotated[int, Field(ge=0, le=1_000_000, strict=True)]
+Commit = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{7,40}$")]
 Words = Annotated[str, StringConstraints(min_length=1, max_length=400, strip_whitespace=True)]
 SetId = Annotated[str, StringConstraints(pattern=r"^[a-z0-9_]{1,64}$")]
 
@@ -40,10 +41,14 @@ class _SetFile(ApiModel):
     caught: Count
     honest: Count
     false_alarms: Count
+    generated_on: date | None = None  # left out: measured with the rest of the file
+    commit: Commit | None = None
     notes: list[Words] = Field(default=[], max_length=20)
 
     @model_validator(mode="after")
     def _counts_fit(self) -> Self:
+        if (self.generated_on is None) != (self.commit is None):
+            raise ValueError("a set measured on its own needs both its day and its commit")
         if self.caught > self.tricks:
             raise ValueError("more tricks caught than tried")
         if self.false_alarms > self.honest:
@@ -61,7 +66,7 @@ class _MissFile(ApiModel):
 
 class _SummaryFile(ApiModel):
     generated_on: date
-    commit: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{7,40}$")]
+    commit: Commit
     sets: list[_SetFile] = Field(min_length=1, max_length=20)
     misses: list[_MissFile] = Field(default=[], max_length=100)
 
@@ -93,6 +98,8 @@ class ResultSetView(ApiModel):
         description="caught / tricks, basis points rounded down; null with nothing to divide"
     )
     notes: list[str]
+    generated_on: date = Field(description="The day this set was measured")
+    commit: str = Field(description="The commit this set was measured at")
 
 
 class ResultMissView(ApiModel):
@@ -118,7 +125,7 @@ def share_bp(part: int, whole: int) -> int | None:
     return None if whole == 0 else part * 10_000 // whole
 
 
-def _set_view(s: _SetFile) -> ResultSetView:
+def _set_view(s: _SetFile, summary: _SummaryFile) -> ResultSetView:
     return ResultSetView(
         id=s.id,
         title=s.title,
@@ -132,6 +139,8 @@ def _set_view(s: _SetFile) -> ResultSetView:
         precision_bp=share_bp(s.caught, s.caught + s.false_alarms),
         recall_bp=share_bp(s.caught, s.tricks),
         notes=list(s.notes),
+        generated_on=s.generated_on or summary.generated_on,
+        commit=s.commit or summary.commit,
     )
 
 
@@ -159,7 +168,7 @@ def results_view(path: Path | None = None) -> ResultsView:
         available=True,
         generated_on=summary.generated_on,
         commit=summary.commit,
-        sets=[_set_view(s) for s in summary.sets],
+        sets=[_set_view(s, summary) for s in summary.sets],
         misses=[
             ResultMissView(set_id=m.set, set_title=titles[m.set], what=m.what, count=m.count)
             for m in summary.misses

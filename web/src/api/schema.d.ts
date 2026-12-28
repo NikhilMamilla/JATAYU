@@ -2395,10 +2395,21 @@ export interface components {
             /** Caught */
             caught: number;
             /**
+             * Commit
+             * @description The commit this set was measured at
+             */
+            commit: string;
+            /**
              * False Alarms
              * @description Honest cases that were accused
              */
             false_alarms: number;
+            /**
+             * Generated On
+             * Format: date
+             * @description The day this set was measured
+             */
+            generated_on: string;
             /**
              * Honest
              * @description Cases with no trick

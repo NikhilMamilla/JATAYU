@@ -2,6 +2,7 @@
 // the review and the brief's "used in another case". It decides nothing and checks nothing itself. A check that did not
 // run is "Not checked", and one that ran on part of a file is "Could not tell": neither is ever shown as "Passed".
 import type { BriefView, FindingView, WorkflowView } from "../../api/types";
+import { findingSentence } from "../../lib/words";
 
 export type Word = "Passed" | "Look at this" | "Could not tell" | "Not checked";
 
@@ -91,7 +92,7 @@ function mine(doc: Doc, facts: Facts, codes: (code: string) => boolean): Finding
 }
 
 const cell = (word: Word, why: string, ev: string[] = []): Cell => ({ word, why, ev });
-const said = (found: FindingView[], otherwise: string) => found[0]?.text ?? otherwise;
+const said = (found: FindingView[], otherwise: string) => (found[0] ? findingSentence(found[0].text) : otherwise);
 const evOf = (found: FindingView[]) => [...new Set(found.flatMap((f) => f.ev_ids))];
 
 export function checksFor(doc: Doc, facts: Facts): Record<CheckId, Cell> {

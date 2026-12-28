@@ -70,7 +70,6 @@ export function Results({ client }: { client: Pick<ApiClient, "getResults"> }) {
 }
 
 function Measured({ view }: { view: ResultsView }) {
-  const when = view.generated_on ? longDate(view.generated_on) : "an unknown day";
   return (
     <>
       <Message tone="warn">{NOT_REAL}</Message>
@@ -94,7 +93,7 @@ function Measured({ view }: { view: ResultsView }) {
               <th scope="row">Measured</th>
               {view.sets.map((s) => (
                 <td key={s.id}>
-                  {when}, commit <span className="mono">{view.commit ?? "unknown"}</span>
+                  {longDate(s.generated_on)}, commit <span className="mono">{s.commit}</span>
                 </td>
               ))}
             </tr>

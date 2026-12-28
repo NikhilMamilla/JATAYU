@@ -4191,10 +4191,21 @@
             "title": "Caught",
             "type": "integer"
           },
+          "commit": {
+            "description": "The commit this set was measured at",
+            "title": "Commit",
+            "type": "string"
+          },
           "false_alarms": {
             "description": "Honest cases that were accused",
             "title": "False Alarms",
             "type": "integer"
+          },
+          "generated_on": {
+            "description": "The day this set was measured",
+            "format": "date",
+            "title": "Generated On",
+            "type": "string"
           },
           "honest": {
             "description": "Cases with no trick",
@@ -4266,7 +4277,9 @@
           "false_alarms",
           "precision_bp",
           "recall_bp",
-          "notes"
+          "notes",
+          "generated_on",
+          "commit"
         ],
         "title": "ResultSetView",
         "type": "object"

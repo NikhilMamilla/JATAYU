@@ -162,6 +162,13 @@ test("match: a mismatch finding is still something to look at, with its source",
   expect(got).toEqual({ word: "Look at this", why: "GST_BANK_MISMATCH text", ev: [BANK, GST_FIELD] });
 });
 
+test("match: a gap between GST and bank is said in plain words, not in codes", () => {
+  const gap = finding("GST_BANK_MISMATCH", [BANK, GST_FIELD], "HIGH", "GST against bank for FY2025-26-Q1: 1863 bp apart, tolerance 1000 bp (BANK_ABOVE_GST).");
+  expect(checksFor(bank(), facts({ findings: [gap] })).match.why).toBe(
+    "GST against bank for April to June 2025: 18.63% apart, and only 10% is allowed. The bank shows more than the GST return.",
+  );
+});
+
 test("match: when the agents say a comparison could not be made, Could not tell", () => {
   const kyc = doc("D-KYC", "KYC", "PARSED");
   const papers = [kyc, doc("D-APP", "LOAN_APPLICATION", "PARSED")];
