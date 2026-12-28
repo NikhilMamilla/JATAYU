@@ -433,6 +433,105 @@ def plan(
     )
 
 
+MAX_RATE_CHANGE_BPS = 600
+MAX_COST_RISE_PCT = 30
+
+
+@dataclass(frozen=True, slots=True)
+class StressSide:
+    """One column of the stress test: the figures for the asked amount and months at one rate and one free cash."""
+
+    rate_bps: int
+    free_paise: int
+    emi_paise: int
+    cover_text: str
+    fits_cover: bool
+    largest_paise: int
+
+
+@dataclass(frozen=True, slots=True)
+class Stress:
+    """Today and under stress, side by side. The rate change is on the new loan only. The costs are one year's sales
+    in the bank less the yearly free cash; a cost rise takes its percent of them off the free cash, rounded up."""
+
+    today: StressSide
+    stressed: StressSide
+    costs_paise: (
+        int | None
+    )  # None: the sales of a month are not known, so no cost rise could be applied
+    extra_cost_paise: int
+    fits_cap: bool
+    ev_ids: tuple[str, ...]
+
+
+def _side(
+    free: int, debt: int, amount_paise: int, rate: int, months: int, floor_text: str, cap_paise: int
+) -> StressSide | None:
+    def cover(principal: int) -> Cover | None:
+        return _cover(free, debt, principal, rate, months, floor_text)
+
+    done = cover(amount_paise)
+    if done is None:
+        return None
+    shown = Decimal(done[1]).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return StressSide(
+        rate, free, done[0], str(shown), done[2], _largest(cover, cap_paise) * 10_000_00
+    )
+
+
+def stress(
+    review: Mapping[str, Any],
+    amount_paise: int,
+    months: int,
+    *,
+    rate_by_grade: Mapping[str, int],
+    floor_text: str,
+    cap_paise: int,
+    rate_change_bps: int = 0,
+    cost_rise_pct: int = 0,
+) -> Stress | None:
+    """The stress test: the same sums as `plan`, once as today and once with a higher rate and higher costs. Integer
+    paise throughout. None when the yearly cash is not known, as for `plan`. It changes nothing in the case."""
+    if not 0 <= rate_change_bps <= MAX_RATE_CHANGE_BPS:
+        raise ValueError(f"rate change {rate_change_bps} bps is outside 0..{MAX_RATE_CHANGE_BPS}")
+    if not 0 <= cost_rise_pct <= MAX_COST_RISE_PCT:
+        raise ValueError(f"cost rise {cost_rise_pct}% is outside 0..{MAX_COST_RISE_PCT}")
+    proposal = review.get("proposal")
+    figures = {
+        m["code"]: m
+        for m in review.get("metrics", [])
+        if m["code"] in ("CFADS_ANNUAL", "DEBT_SERVICE_ANNUAL") and m["status"] == "OK"
+    }
+    if not proposal or len(figures) < 2:
+        return None
+    free = int(figures["CFADS_ANNUAL"]["value_text"])
+    debt = int(figures["DEBT_SERVICE_ANNUAL"]["value_text"])
+    rate = rate_by_grade.get(proposal["risk_grade"], proposal["rate_bp"])
+    sales = _monthly_sales(review.get("metrics", []))
+    costs = None if sales is None else max(0, sales[0] * 12 - free)
+    extra = 0 if costs is None else -(-costs * cost_rise_pct // 100)
+    today = _side(free, debt, amount_paise, rate, months, floor_text, cap_paise)
+    stressed = _side(
+        free - extra, debt, amount_paise, rate + rate_change_bps, months, floor_text, cap_paise
+    )
+    if today is None or stressed is None:
+        return None
+    sales_codes = ("AVG_MONTHLY_TURNOVER", "MONTHS_COVERED", "TOTAL_INFLOW_ADJ")
+    used = [*figures.values()] + (
+        [m for m in review.get("metrics", []) if m["code"] in sales_codes]
+        if costs is not None and cost_rise_pct
+        else []
+    )
+    return Stress(
+        today=today,
+        stressed=stressed,
+        costs_paise=costs,
+        extra_cost_paise=extra,
+        fits_cap=amount_paise <= cap_paise,
+        ev_ids=tuple(dict.fromkeys(e for m in used for e in m["ev_ids"])),
+    )
+
+
 def what_if(
     question: str,
     review: Mapping[str, Any],
