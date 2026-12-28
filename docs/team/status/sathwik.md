@@ -1400,3 +1400,25 @@ Risks:
 3. Screenshots depend on a person before 12:00.
 
 Percent: S1 100, S2 100, S3 95 (screenshots), S4 100, S5 0 (runs after the 17:00 merge), S6 85 (browser try, screenshots, `make check`).
+
+### Sathwik, Mon 28 Dec 2026 10:15 IST (08:00 status block, posted late)
+Both PRs are merged with `integration` after #433. GitHub shows both mergeable, with the check green on the last commit.
+
+Done:
+- #436 (`feat/sathwik-proof`, P0: S1, S2, S3, S4): merged with `integration` at `8870c32`. The `main.tsx` conflict keeps `governance.css` and `trade-context.css`, with `print.css` last. The API files were rebuilt with the documented commands and came out the same as git's merge. `make check`: 7413 passed, 133 deselected. `make web-check`: 71 files, 666 tests passed.
+- #437 (`feat/sathwik-proof-2`, P1: S6): merged with #436 at `7ded7c7`, with no conflicts and the API files unchanged. `make check`: 7441 passed, 133 deselected. `make web-check`: 72 files, 672 tests passed.
+- The new rule `E-DEC-008` (the officer who opened a case cannot approve it) changes nothing here: no test or runner of mine approves a case.
+
+Doing:
+- Nothing else starts. Both PRs leave draft after the browser try.
+
+Blocked:
+- The browser try and screenshots of S3 and S6 need a person: my browser and login steps were refused. The live demo app runs from `~/wt/night2` on the merged code.
+- The second run of the 14 cases waits for Saket's Policy fix (#443, open). The first run stays as it is, and the second will be written next to it.
+
+Risks:
+1. Until #443 is merged, H4 ends in AGENT_FAILED, and so would any real case where a rule cites more than 60 evidence ids.
+2. A statement with a deleted row can be refused instead of flagged as changed (C2).
+3. Screenshots depend on a person before 12:00.
+
+Percent: S1 100, S2 100 (run 2 after #443), S3 95 (screenshots), S4 100, S5 0 (runs after the last merge, when Nikhil says), S6 95 (browser try, screenshots).
