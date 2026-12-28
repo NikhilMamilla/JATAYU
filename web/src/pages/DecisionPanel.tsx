@@ -68,6 +68,8 @@ interface PanelProps {
   packet: ReviewPacket;
   /** The object useDecision returns; the Objections tab gets the same one. */
   decision: Decision;
+  /** The signed-in user opened this case, so somebody else has to approve it (E-DEC-008; the server checks it too). */
+  own?: boolean;
   /** The business, for the question before a decision. */
   name?: string | null;
   /** Opens a tab of the case page. */
@@ -86,7 +88,7 @@ function CountRow({ tone, count, title, text, onOpen }: { tone: "stop" | "warn" 
   );
 }
 
-export function DecisionPanel({ packet, decision, name, onTab, question = null }: PanelProps) {
+export function DecisionPanel({ packet, decision, own = false, name, onTab, question = null }: PanelProps) {
   const [asking, setAsking] = useState<DecisionKind | null>(null);
   const {
     objections,
@@ -130,7 +132,7 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
     },
   };
   // The same conditions as on the buttons: a question is never left open for something that is no longer possible.
-  const possible = asking !== null && !locked && (asking === "APPROVE" ? !blocked && hardBlocks.length === 0 : reasonOk);
+  const possible = asking !== null && !locked && (asking === "APPROVE" ? !own && !blocked && hardBlocks.length === 0 : reasonOk);
   const box = question ?? (possible ? (
     <ConfirmBox
       key={asking}
@@ -206,8 +208,12 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
                   ? `Sign and approve is off: the server counts ${packet.blocking.open_objections} open objections. Reload the page to see them.`
                   : `Sign and approve is off until ${openOverridable === 1 ? "the open objection has" : `all ${openOverridable} open objections have`} an answer. Answer in the Objections tab.`}
             </p>
-          ) : (
+          ) : own ? null : (
             <p className="muted">Signing puts your name on the memo and creates a draft sanction record. No money moves.</p>
+          )}
+
+          {own && hardBlocks.length === 0 && (
+            <p role="status" id="own-case" className="gov-own">You opened this case, so another officer has to approve it.</p>
           )}
 
           {error && (
@@ -233,7 +239,7 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
           )}
 
           <div className="ready">
-            {readyReasons(packet, objections, !blocked && hardBlocks.length === 0).map(({ label, reasons }) => (
+            {readyReasons(packet, objections, !own && !blocked && hardBlocks.length === 0).map(({ label, reasons }) => (
               <div key={label} role="group" aria-label={`Ready reasons: ${label}`}>
                 <span aria-hidden="true">{label}</span>
                 {reasons.map(([short, sentence]) => (
@@ -257,7 +263,7 @@ export function DecisionPanel({ packet, decision, name, onTab, question = null }
 
           <div className="actions">
             {hardBlocks.length === 0 && (
-              <button type="button" id="decide-APPROVE" className="btn-main" onClick={() => setAsking("APPROVE")} disabled={locked || blocked}>
+              <button type="button" id="decide-APPROVE" className="btn-main" aria-describedby={own ? "own-case" : undefined} onClick={() => setAsking("APPROVE")} disabled={locked || blocked || own}>
                 {KIND_LABELS.APPROVE}
               </button>
             )}

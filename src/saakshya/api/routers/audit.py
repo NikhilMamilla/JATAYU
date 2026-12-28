@@ -13,7 +13,12 @@ from saakshya.api.auth import AdminDep, DeciderDep
 from saakshya.api.deps import AuditEntry, RequestIdDep, ServicesDep, SettingsDep
 from saakshya.api.errors import error_responses
 from saakshya.api.routers.cases import page_window
-from saakshya.api.schemas import AuditAction, AuditListResponse, AuditVerifyResponse
+from saakshya.api.schemas import (
+    AuditAction,
+    AuditCheckpointView,
+    AuditListResponse,
+    AuditVerifyResponse,
+)
 
 router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
 _ERRORS = error_responses(401, 403, 422, 503)
@@ -56,3 +61,9 @@ def verify_audit(
         )
     )
     return result
+
+
+@router.get("/checkpoint", response_model=AuditCheckpointView, responses=_ERRORS)
+def audit_checkpoint(user: DeciderDep, services: ServicesDep) -> AuditCheckpointView:
+    """Officers and admins. The last line, to be kept elsewhere. It protects only what was written before it."""
+    return services.audit_checkpoint()

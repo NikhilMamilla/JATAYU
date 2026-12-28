@@ -4,6 +4,7 @@ only. Nothing here decides or estimates anything; a figure with no data behind i
 from __future__ import annotations
 
 import json
+import threading
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -19,6 +20,8 @@ from saakshya.assistant.cards import MANDATORY
 from saakshya.assistant.desk import DeskLine
 
 MAX_CASES: Final = 200
+_ONE_AT_A_TIME: Final = threading.Lock()
+"""The Desk makes hundreds of small reads. Ten at once were 20 times slower than ten in a row (docs/results/load_test.md)."""
 RESULTS: Final = Path("docs/results/tricks.json")
 """Written by the measurement script. The page shows it as it is, with its date and its misses."""
 
@@ -164,6 +167,11 @@ def call_first(services: Services, now: datetime) -> DeskLine | None:
 
 
 def desk_view(services: Services, now: datetime) -> DeskView:
+    with _ONE_AT_A_TIME:
+        return _desk_view(services, now)
+
+
+def _desk_view(services: Services, now: datetime) -> DeskView:
     items, total = services.list_cases(None, 0, MAX_CASES)
     waiting: list[tuple[int, datetime, DeskCaseView]] = []
     found: Counter[str] = Counter()
@@ -171,7 +179,8 @@ def desk_view(services: Services, now: datetime) -> DeskView:
     asked = blocked = 0
     for item in items:
         asked += item.requested_amount_paise or 0
-        packet = services.get_review_packet(item.case_id)
+        # A case with no run can't have a packet, so there is nothing to read.
+        packet = services.get_review_packet(item.case_id) if item.current_run_no else None
         line = _waiting(services, item, packet, now)
         if line is not None:
             waiting.append((ORDER.index(line.group), item.updated_at, line))

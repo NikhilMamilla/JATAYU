@@ -37,6 +37,7 @@ class RefusingServices(DevServices):
         (store_decisions.IdempotencyConflictError, "E-DEC-004", 409),
         (store_decisions.PolicyBlockedError, "E-DEC-006", 409),
         (store_decisions.ReasonTextRequiredError, "E-DEC-007", 409),
+        (store_decisions.CreatorCannotApproveError, "E-DEC-008", 403),
     ],
 )
 def test_t_api_80_store_refusals_map_to_catalogue_codes(

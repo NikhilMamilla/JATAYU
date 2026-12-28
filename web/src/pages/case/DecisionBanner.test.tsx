@@ -85,6 +85,7 @@ describe("banner word", () => {
   });
 
   it("shows the case status in words when no decision is possible", () => {
+    expect(bannerWord(true, { hardBlocks: [], blocked: false }, "AWAITING_APPROVAL", true, true).line).toBe("No open blocking objections. Another officer has to approve it.");
     expect(bannerWord(false, { hardBlocks: [], blocked: false }, "REJECTED").word).toBe("Rejected");
     expect(bannerWord(false, { hardBlocks: hardFail, blocked: true }, "INTERRUPTED").word).toBe("Interrupted");
     expect(bannerWord(false, { hardBlocks: [], blocked: false }, "APPROVED").word).toBe("Approved for sanction (draft)");

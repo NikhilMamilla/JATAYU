@@ -85,14 +85,14 @@ docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm 
 ## 7. Run the app (API with the three synthetic demo cases + UI)
 Two Ubuntu terminals, both in `~/JATAYU`:
 ```bash
-# Terminal 1: the API with DEV ONLY demo data. It prints three dev users and one-time passwords.
+# Terminal 1: the API with DEV ONLY demo data. It prints four dev users and one-time passwords.
 docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api
 # Terminal 2: the UI dev server
 docker compose -f docker/docker-compose.yml --profile app up --no-deps web
 ```
 | URL | What |
 |---|---|
-| http://127.0.0.1:5173 | the UI (sign in as `officer1`, `analyst1` or `admin1` with the password printed in terminal 1) |
+| http://127.0.0.1:5173 | the UI (sign in as `officer1`, `officer2`, `analyst1` or `admin1` with the password printed in terminal 1) |
 | http://127.0.0.1:8000/docs | the API documentation (dev only) |
 | http://127.0.0.1:8000/api/v1/health | `{"status":"ok"}` |
 **Wait until terminal 1 prints `Application startup complete`** (about 10 seconds: the API hashes the dev passwords with
@@ -117,7 +117,7 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
   are no demo cases; a run stays `QUEUED` because nothing here starts the worker (`docker/docker-compose.yml` has no worker service). To analyse cases, use `bash spikes/rishith/demo_live.sh start`, which starts the worker too.
 - The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—" until the worker has read the loan application.
-- In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
+- In dev, the first start creates `officer1`, `officer2`, `analyst1`, `admin1` in the database and prints their passwords **once**.
   They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
   `SAAKSHYA_DEMO_DATA=1` together with `SAAKSHYA_SERVICES=store` refuses to start.
