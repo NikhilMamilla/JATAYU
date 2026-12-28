@@ -298,3 +298,25 @@ Row status: W3-SK-01 DONE. CCR-008 Challenger half DONE. W2-SK-08 DONE (scripted
 Blocked: nothing. Requests open: none.
 Risks: (1) Layer 2 and the wiring have never run on a real model. (2) CCR-008 test 10 through the real graph waits for hardening item 32. (3) Item 41's Challenger rule needs the graph seam above.
 Not verified: the GitHub check on #367 and on this PR's head SHA; anything on a real model; nothing re-run since the morning.
+
+### Saket, Mon 28 Dec 12:00 IST (night build: K1 to K5, second assignment)
+Done (code and tests; "tried by hand" is listed separately below):
+- K1 (P0) POL-BNC-001 on 3 months: DONE, merged (#442, plus the fix for the new demo-findings test). `BOUNCE_COUNT` is a fact only when the metric is OK. The rule is UNKNOWN and blocks until 6 full months of statements. way/brief/letter ask for 6 months of bank statements (new reason `STATEMENTS`, paper `BANK_6_MONTHS`). Percent: code and tests 100, tried by hand 0.
+- saket-1 (policy agent, more than 60 payments): DONE, merged (#443). The finding keeps at most 60 evidence ids; the stored rule result keeps all. Percent: 100.
+- K2 (P0) policy edge tests: DONE, in #447 (open). `tests/policy/test_boundaries.py` (322 tests, built from the loaded policy) and `docs/results/policy_boundaries.md`. Percent: 100.
+- K3 (P0) objection count and red flags: DONE, in #447 (open). Also, on Nikhil's request after he tried #447: a hard rule with outcome UNKNOWN is said to "could not be checked", not "did not pass" (banner, Your decision, objection count and lists, printed memo). Stored objection text, Challenger and rules unchanged. Percent: code and tests 100, tried by hand 50 (Nikhil tried red flags, count and printed memo; the new wording is not tried).
+- K4 (P1) evidence coverage: DONE, #448 (open). `EvidenceCoverage.tsx` and `tests/cam/test_memo_evidence.py`. Percent: code and tests 100, tried by hand 0.
+- K5 (P2) completeness: DONE, #451 (open). `Completeness.tsx` on the Summary tab. Not a score, not mixed with the grade. Percent: code and tests 100, tried by hand 0.
+Evidence (tests):
+- `make check`: K1 7265 passed; 60-id fix 7362 passed; K2 7679 passed; K4 7741 passed (134 deselected). ruff, format, mypy (325 files), import-linter (5 kept) clean on each. K5 branch (`3a1ca42`): 7881 passed, 134 deselected, exit 0; ruff clean, 976 files formatted, mypy 326 files clean, import-linter 5 kept.
+- `make web-check`: K3 688; K3 with the wording fix, after merging integration 731; K4 branch 745; K5 branch 761 tests passed.
+- Mutations (each caught, files restored): K2 engine LTE to LT, GTE to GT, blocking change; K3 blocking and cap and order; K4 three; wording fix every rule "did not pass" again (15 failed); K5 rule removed from the table and unchecked counted as checked.
+Demo numbers (real graph, seed as in the tests): A_clean 15 of 15 rules checked, 15 pass. B_circular 13 of 15 checked: 11 pass, 2 fail (fraud, GST-bank gap), 2 could not be checked (returned cheques, largest single payer); before K1 it was 12 pass, 2 fail, 1 could not be checked (returned cheques passed on 3 months). C_hidden_instruction 15 of 15, 15 pass. B-single (K1): 12 pass, 3 not checked.
+Behaviour found, not changed (K2, report only): the engine rejects negative values only for COUNT and DAYS; a negative amount or ratio passes a "maximum" rule (-1 paise passes POL-AMT-001, -0.5 passes POL-CSH-001). The loan amount cannot be negative (contract), so it is not reachable for the amount; CASH_DEPOSIT_SHARE has no range check.
+In progress: nothing new. Nothing is started after 15:00 by rule.
+Blocked: nothing. Requests: none open.
+Not done:
+- No feature has been tried by me in the running app and there are no light and dark screenshots at 1366x768 and 1920x1080 (no browser on my machine). By the night file, K1 web wording, K3, K4 and K5 are therefore not DONE until someone does it. Nikhil tried red flags, objection count and printed memo on #447.
+- `lib/outcome.ts`, `steps/brief.ts` and `steps/replay.ts` still say "did not pass" for any non-PASS hard rule (not on Nikhil's list).
+Risks: (1) The Hindi and Telugu sentences of the K1 letter are mine and need a native reader. (2) The table of papers in `Completeness.tsx` was written by reading `case_facts.py`; a test fails when a rule has no line, but not when a line names the wrong paper. (3) The cause of the CI failure on #443 was never seen (logs need admin); it was merged later and local `make check` on that commit was green (7362 passed).
+Not verified: the GitHub checks on #447, #448 and #451 (mergeable state "unstable", results not read by me); anything in a browser.
