@@ -49,6 +49,7 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     # a page picture shows the full PAN and cannot be masked, so it is for deciders only
     ("GET", "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}"): "decider",
     ("GET", "/api/v1/cases/{case_id}/activity"): "admin",
+    ("GET", "/api/v1/cases/{case_id}/report"): "decider",
     ("POST", "/api/v1/cases/{case_id}/runs"): "decider",
     ("POST", "/api/v1/cases/{case_id}/decision"): "decider",
     ("POST", "/api/v1/cases/{case_id}/objections/{objection_id}/answer"): "decider",
@@ -65,6 +66,7 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     ("POST", "/api/v1/uploads/{session_id}/finalise"): "decider",
     # the audit trail: officers and admins read it, only the admin checks the chain
     ("GET", "/api/v1/audit"): "decider",
+    ("GET", "/api/v1/audit/checkpoint"): "decider",
     ("GET", "/api/v1/audit/verify"): "admin",
     # how it works, the desk, the results and the register: everybody reads; the code is the admin's
     ("GET", "/api/v1/engine"): "any",

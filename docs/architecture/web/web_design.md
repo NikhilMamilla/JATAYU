@@ -49,7 +49,7 @@ fonts or CDNs; React text rendering only (no `dangerouslySetInnerHTML` anywhere)
 2. List **every objection** with its class (HARD / OVERRIDABLE), severity and status, as words (colour is never the only signal).
 3. For each **OPEN OVERRIDABLE** objection show a required text box (at least 10 characters) and an "Answer objection" button.
    HARD objections show no answer box and the text "Can only lead to reject or send back".
-4. **Disable "Sign and approve" while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
+4. **Disable "Sign and approve" for the person who opened the case (E-DEC-008) and while the packet's `blocking.blocked` is true, but never rely on it**: the server decides and
    its error is shown (E-DEC-002 with the counts). Exception, added after the browser run on 7 Dec: once an objection has been
    answered on this screen and no objection on it is still OPEN, Approve is enabled. "Blocked" means an OPEN rule objection
    (API `BlockingSummary`), and the answers are the server's own replies. The screen still carries the old binding values,

@@ -22,6 +22,7 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError, error_responses
 from saakshya.api.masking import PAGES_REFUSED
+from saakshya.api.report_view import CaseReportView
 from saakshya.api.schemas import (
     AnswerView,
     CaseDetail,
@@ -110,6 +111,15 @@ def get_workflow(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -
 def get_activity(case_id: CaseIdPath, user: AdminDep, services: ServicesDep) -> ActivityView:
     """Who wrote what in the current run, and when, for the admin. Readable while the run is going."""
     view = services.get_activity(case_id)
+    if view is None:
+        raise ApiError("E-API-005")
+    return view
+
+
+@router.get("/{case_id}/report", response_model=CaseReportView, responses=_ERRORS)
+def get_report(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> CaseReportView:
+    """Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report."""
+    view = services.get_report(case_id)
     if view is None:
         raise ApiError("E-API-005")
     return view

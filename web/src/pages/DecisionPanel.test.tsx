@@ -443,3 +443,44 @@ describe("decision screen", () => {
     ]);
   });
 });
+
+describe("the person who opened the case (E-DEC-008)", () => {
+  const OWN = "You opened this case, so another officer has to approve it.";
+  function OwnScreen({ p, client }: { p: ReviewPacket; client: DecisionClient }) {
+    const state = useDecision({ caseId: p.case_id, packet: p, client, onPacket: () => undefined, onDecided: () => undefined, resetKey: "own" });
+    return <DecisionPanel packet={p} decision={state} own />;
+  }
+
+  it("cannot approve, is told why, and can still reject", async () => {
+    const client = fakeClient();
+    render(<OwnScreen p={packet()} client={client} />);
+    const user = userEvent.setup();
+    expect(button("Sign and approve").disabled).toBe(true);
+    expect(document.getElementById(button("Sign and approve").getAttribute("aria-describedby") ?? "")?.textContent).toBe(OWN);
+    await user.type(screen.getByLabelText(/^Your reason/), "The papers do not support the amount.");
+    expect(button("Sign and approve").disabled).toBe(true);
+    expect(button("Send back").disabled).toBe(false);
+    await user.click(button("Reject"));
+    await user.click(button("Yes, reject it"));
+    expect((client.submitDecision.mock.calls[0]?.[1] as DecisionRequestBody).kind).toBe("REJECT");
+  });
+
+  it("hears only about the hard rule when nobody can approve", () => {
+    const rule = { rule_id: "POL-FRD-001", rule_kind: "HARD", outcome: "FAIL" } as ReviewPacket["policy_results"][number];
+    render(<OwnScreen p={packet({ policy_results: [rule] })} client={fakeClient()} />);
+    expect(screen.queryByRole("button", { name: "Sign and approve" })).toBeNull();
+    expect(screen.queryByText(OWN)).toBeNull();
+  });
+
+  it("another officer sees no such line", () => {
+    renderPanel(packet());
+    expect(button("Sign and approve").disabled).toBe(false);
+    expect(screen.queryByText(OWN)).toBeNull();
+  });
+
+  it("says it in words when the server refuses", async () => {
+    renderPanel(packet(), fakeClient({ submitDecision: vi.fn().mockRejectedValue(refusal("E-DEC-008")) }));
+    await approve();
+    expect(await screen.findByText(/Another officer must approve it/)).toBeTruthy();
+  });
+});

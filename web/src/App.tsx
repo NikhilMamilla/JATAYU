@@ -16,6 +16,7 @@ import { FoolUsPage } from "./pages/FoolUsPage";
 import { LogPage } from "./pages/LogPage";
 import { LoginPage } from "./pages/LoginPage";
 import { MemoPage } from "./pages/memo/PrintMemo";
+import { ReportPage } from "./pages/memo/CaseReport";
 import { NewCasePage } from "./pages/NewCasePage";
 import { ResultsPage } from "./pages/ResultsPage";
 import { SanctionsPage } from "./pages/SanctionsPage";
@@ -47,6 +48,7 @@ export function App() {
           <Route path="/results" element={<ProtectedRoute><ResultsPage /></ProtectedRoute>} />
           <Route path="/cases/:caseId/log" element={<AdminOnly><LogPage /></AdminOnly>} />
           <Route path="/cases/:caseId/memo" element={<ProtectedRoute><MemoPage /></ProtectedRoute>} />
+          <Route path="/cases/:caseId/report" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
           <Route path="/compare/:left/:right" element={<ProtectedRoute><ComparePage /></ProtectedRoute>} />
           <Route path="/desk" element={<ProtectedRoute><DeskPage /></ProtectedRoute>} />
           <Route path="/try" element={<ProtectedRoute><FoolUsPage /></ProtectedRoute>} />

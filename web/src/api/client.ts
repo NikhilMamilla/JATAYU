@@ -8,10 +8,12 @@ import { ApiError } from "../errors";
 import type { BankSlot } from "../upload/bankSlot";
 import type {
   ActivityView,
+  CaseReportView,
   AnswerView,
   AuditListResponse,
   CodeView,
   AuditVerifyResponse,
+  AuditCheckpointView,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
@@ -264,6 +266,11 @@ export class ApiClient {
   }
 
   /** Who wrote what in the current run, and at which millisecond. */
+  /** Papers, policy, hashes, decision and the state of the audit trail, for a printed report. */
+  getCaseReport(caseId: string): Promise<CaseReportView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/report`);
+  }
+
   getActivity(caseId: string): Promise<ActivityView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/activity`);
   }
@@ -437,5 +444,10 @@ export class ApiClient {
 
   verifyAudit(): Promise<AuditVerifyResponse> {
     return this.request("GET", "/api/v1/audit/verify");
+  }
+
+  /** The last line of the audit trail, to keep outside this computer. */
+  auditCheckpoint(): Promise<AuditCheckpointView> {
+    return this.request("GET", "/api/v1/audit/checkpoint");
   }
 }

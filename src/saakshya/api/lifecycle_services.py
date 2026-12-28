@@ -55,6 +55,7 @@ from saakshya.api.insight_view import (
 )
 from saakshya.api.links_view import links_view
 from saakshya.api.money_circle import money_circle_view
+from saakshya.api.report_view import CaseReportView, report_view
 from saakshya.api.reuse_view import reuse_view
 from saakshya.api.sanctions_view import SanctionsView, sanctions_view
 from saakshya.api.schemas import (
@@ -63,6 +64,7 @@ from saakshya.api.schemas import (
     AnswerRowView,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -103,13 +105,14 @@ from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
+from saakshya.contracts.enums import DecisionKind
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import customer_messages, db, lifecycle
+from saakshya.store import audit_chain, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
@@ -117,9 +120,11 @@ from saakshya.store.repos import (
     audit_log,
     bank_statements,
     cam_versions,
+    cases,
     guide_switch,
     parsed_docs,
     proposals,
+    upload_sessions,
     users,
 )
 from saakshya.store.repos import customer_messages as customer_messages_repo
@@ -247,11 +252,11 @@ class LifecycleServices:
     def list_cases(
         self, status: CaseStatus | None, offset: int, limit: int
     ) -> tuple[list[CaseSummary], int]:
-        """The store lists without a status filter or a total, so the adapter pages through it (request #5)."""
+        """Reads only the rows of the page. Reading them all was the slowest step with many users."""
         conn = self._conn()
-        matching = [r for r in self._all_cases(conn) if status is None or r.status == status]
-        page = matching[offset : offset + limit]
-        return [self._summary(conn, r) for r in page], len(matching)
+        page = lifecycle.list_cases(conn, limit=limit, offset=offset, status=status)
+        total = lifecycle.count_cases(conn, status=status)
+        return [self._summary(conn, r) for r in page], total
 
     def get_case(self, case_id: str) -> CaseDetail | None:
         conn = self._conn()
@@ -322,6 +327,19 @@ class LifecycleServices:
         conn = self._conn()
         record = lifecycle.get_status(conn, case_id)
         return None if record is None else activity_view(conn, record)
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return report_view(
+            self._conn(),
+            case,
+            self._files,
+            self.verify_audit_chain(),
+            self.audit_checkpoint(),
+            self._clock.now(),
+        )
 
     def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
@@ -667,10 +685,42 @@ class LifecycleServices:
             )
         except ValidationError as exc:
             raise ApiError("E-API-002", {"fields": "body.reason_text"}) from exc
+        if request.kind is DecisionKind.APPROVE:
+            self._papers_unchanged(conn, actor, request, request_id)
         decision = lifecycle.submit_decision(
             conn, self._clock, request, actor.user_id, request_id=request_id
         )
         return _decision_view(decision)
+
+    def _papers_unchanged(
+        self,
+        conn: sqlite3.Connection,
+        actor: AuthenticatedUser,
+        request: DecisionRequest,
+        request_id: str,
+    ) -> None:
+        """Nobody approves a loan on a paper that is not the uploaded one any more. The refusal goes to the audit
+        trail. Reject and Send back need no paper."""
+        if self._files is None:
+            return
+        uploaded = upload_sessions.uploaded_documents(conn, request.case_id)
+        for document in documents_repo.list_documents(conn, request.case_id):
+            if not self._files.changed(document, uploaded=document.doc_id in uploaded):
+                continue
+            with db.transaction(conn):
+                audit_chain.append_event(
+                    conn,
+                    action=AuditAction.DECISION_REFUSED,
+                    actor_kind=ActorKind.USER,
+                    actor_user_id=actor.user_id,
+                    case_id=request.case_id,
+                    run_no=request.run_no,
+                    subject_ref=document.doc_id,
+                    error_code="E-UPL-006",
+                    request_id=request_id,
+                    at=self._clock.now(),
+                )
+            raise ApiError("E-UPL-006", {"doc_type": document.doc_type.value})
 
     # ------------------------------------------------------------ audit
     def list_audit(
@@ -736,6 +786,12 @@ class LifecycleServices:
             return AuditVerifyResponse(ok=False, events_checked=broken, first_broken_seq=broken)
         return AuditVerifyResponse(ok=True, events_checked=len(audit_log.all_rows_in_order(conn)))
 
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        taken = audit_chain.checkpoint(self._conn(), self._clock.now())
+        return AuditCheckpointView(
+            seq=taken.seq, hash=taken.hash, count=taken.count, taken_at=taken.taken_at
+        )
+
     # ------------------------------------------------------------ view building
     @staticmethod
     def _all_cases(conn: sqlite3.Connection) -> Iterator[CaseRecord]:
@@ -769,10 +825,9 @@ class LifecycleServices:
         )
 
     def _detail(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseDetail:
-        """`created_by` comes from the case's CASE_CREATED audit event. The store keeps no status history
+        """`created_by` is the value the approval rule reads (E-DEC-008). The store keeps no status history
         (request #5): the history shows creation (always DRAFT) and the current status only."""
-        events = lifecycle.list_audit(conn, record.case_id, limit=_AUDIT_SCAN_MAX)
-        created = next((e for e in events if e.action == AuditAction.CASE_CREATED), None)
+        created_by = cases.created_by(conn, record.case_id)
         history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
         if record.status != CaseStatus.DRAFT:
             history.append(StatusChange(status=record.status, at=record.updated_at))
@@ -780,7 +835,8 @@ class LifecycleServices:
         return CaseDetail(
             **self._summary(conn, record).model_dump(),
             created_at=record.created_at,
-            created_by=None if created is None else created.actor_user_id,
+            created_by=created_by,
+            created_by_name=self._name_of(conn, created_by),
             status_history=history,
             last_decision=None
             if decision is None
@@ -967,7 +1023,7 @@ def _decision_view(d: Decision) -> DecisionView:
 
 
 def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
-    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
+    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create the `DEV_USERS` that do
     not exist yet, each with a random password. Returns {username: password} for the users created now; users
     that already exist keep the password shown when they were created (delete the dev database to reset).
 

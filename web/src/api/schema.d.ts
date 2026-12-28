@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Checkpoint
+         * @description Officers and admins. The last line, to be kept elsewhere. It protects only what was written before it.
+         */
+        get: operations["audit_checkpoint_api_v1_audit_checkpoint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit/verify": {
         parameters: {
             query?: never;
@@ -326,6 +346,26 @@ export interface paths {
          * @description Answer one question from what this case holds. A read: it changes nothing and can't decide anything.
          */
         post: operations["ask_case_api_v1_cases__case_id__questions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report
+         * @description Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report.
+         */
+        get: operations["get_report_api_v1_cases__case_id__report_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -945,6 +985,29 @@ export interface components {
          * @enum {string}
          */
         AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED" | "CUSTOMER_MESSAGE_SENT" | "RECORD_REPLACED";
+        /**
+         * AuditCheckpointView
+         * @description The last line of the audit trail, to keep outside this computer. `scripts/audit_checkpoint.py` reads it back.
+         */
+        AuditCheckpointView: {
+            /** Count */
+            count: number;
+            /**
+             * Format
+             * @default saakshya-audit-checkpoint-1
+             * @constant
+             */
+            format: "saakshya-audit-checkpoint-1";
+            /** Hash */
+            hash: string;
+            /** Seq */
+            seq: number;
+            /**
+             * Taken At
+             * Format: date-time
+             */
+            taken_at: string;
+        };
         /** AuditEventView */
         AuditEventView: {
             action: components["schemas"]["AuditAction"];
@@ -1117,6 +1180,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by?: string | null;
+            /**
+             * Created By Name
+             * @description the username; null for a ready-made case
+             */
+            created_by_name?: string | null;
             /** Current Run No */
             current_run_no?: number | null;
             last_decision?: components["schemas"]["CaseDecisionView"] | null;
@@ -1151,6 +1219,29 @@ export interface components {
             synthetic: boolean;
             /** Total */
             total: number;
+        };
+        /** CaseReportView */
+        CaseReportView: {
+            audit: components["schemas"]["AuditVerifyResponse"];
+            case: components["schemas"]["CaseDetail"];
+            checkpoint: components["schemas"]["AuditCheckpointView"];
+            /**
+             * Decided On This
+             * @description did the officer decide on exactly this run, proposal and memo? null: no decision yet
+             */
+            decided_on_this?: boolean | null;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Not Proved */
+            not_proved: string[];
+            /** Objections */
+            objections: components["schemas"]["ReportObjectionView"][];
+            /** Papers */
+            papers: components["schemas"]["ReportPaperView"][];
+            run?: components["schemas"]["ReportRunView"] | null;
         };
         /**
          * CaseStatus
@@ -1599,7 +1690,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-ING-012" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-LLM-008" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
+            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-DEC-008" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-ING-012" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-LLM-008" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
             /** Details */
             details?: {
                 [key: string]: string;
@@ -2177,6 +2268,71 @@ export interface components {
             key: string;
             /** Text */
             text: string;
+        };
+        /** ReportObjectionView */
+        ReportObjectionView: {
+            /** Answer Text */
+            answer_text?: string | null;
+            /** Answered At */
+            answered_at?: string | null;
+            /** Answered By Name */
+            answered_by_name?: string | null;
+            /** Blocker Class */
+            blocker_class: string;
+            /** Code */
+            code: string;
+            /** Objection Id */
+            objection_id: string;
+            status: components["schemas"]["ObjectionStatus"];
+            /** Text */
+            text: string;
+        };
+        /** ReportPaperView */
+        ReportPaperView: {
+            /** Doc Id */
+            doc_id: string;
+            doc_type: components["schemas"]["DocType"];
+            /**
+             * File
+             * @description the stored file against its fingerprint; NOT_KEPT: a demo case that was loaded without files
+             * @enum {string}
+             */
+            file: "SAME" | "CHANGED" | "NOT_KEPT";
+            /** Page Count */
+            page_count: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** ReportRunView */
+        ReportRunView: {
+            /** Cam Hash */
+            cam_hash?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Policy Hash */
+            policy_hash?: string | null;
+            /**
+             * Policy Name
+             * @description null when the run used another policy than the one in use now
+             */
+            policy_name?: string | null;
+            /** Policy Version */
+            policy_version?: number | null;
+            /** Proposal Hash */
+            proposal_hash?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Run No */
+            run_no: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
         };
         /** ResultMissView */
         ResultMissView: {
@@ -2872,6 +3028,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    audit_checkpoint_api_v1_audit_checkpoint_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointView"];
                 };
             };
             /** @description Unauthorized */
@@ -4326,6 +4538,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_cases__case_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReportView"];
                 };
             };
             /** @description Unauthorized */
