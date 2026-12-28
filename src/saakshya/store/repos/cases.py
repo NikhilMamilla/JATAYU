@@ -80,13 +80,28 @@ def created_by(conn: sqlite3.Connection, case_id: CaseId) -> str | None:
 
 
 def list_cases(
-    conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
+    conn: sqlite3.Connection,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    status: CaseStatus | None = None,
 ) -> tuple[CaseRecord, ...]:
+    """Newest first. `status=None` gives every status."""
     rows = conn.execute(
-        "SELECT * FROM cases WHERE removed_at IS NULL ORDER BY created_at DESC LIMIT ? OFFSET ?",
-        (limit, offset),
+        "SELECT * FROM cases WHERE removed_at IS NULL AND (?1 IS NULL OR status = ?1) "
+        "ORDER BY created_at DESC LIMIT ?2 OFFSET ?3",
+        (status, limit, offset),
     ).fetchall()
     return tuple(_row_to_record(row) for row in rows)
+
+
+def count_cases(conn: sqlite3.Connection, *, status: CaseStatus | None = None) -> int:
+    """How many cases `list_cases` has in all, for the same `status`."""
+    row = conn.execute(
+        "SELECT COUNT(*) FROM cases WHERE removed_at IS NULL AND (?1 IS NULL OR status = ?1)",
+        (status,),
+    ).fetchone()
+    return int(row[0])
 
 
 def mark_removed(

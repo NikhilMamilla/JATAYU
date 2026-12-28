@@ -44,6 +44,7 @@ from saakshya.api.routers import (
 from saakshya.api.routers import auth as auth_router
 from saakshya.api.routers import settings as settings_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
+from saakshya.store.crash import crash
 
 log = structlog.get_logger(__name__)
 
@@ -122,9 +123,13 @@ class RequestContextMiddleware:
             if response_started:
                 raise
             await error_response("E-API-001", request_id)(scope, receive, send_with_headers)
-        except Exception:
-            log.exception(
-                "unhandled_error", request_id=request_id, method=scope.get("method"), path=path
+        except Exception as exc:
+            log.error(
+                "unhandled_error",
+                request_id=request_id,
+                method=scope.get("method"),
+                path=path,
+                **crash(exc),
             )
             if response_started:
                 raise

@@ -53,6 +53,16 @@ def get_objection(conn: sqlite3.Connection, objection_id: ObjectionId) -> Object
     return Objection.model_validate_json(row["payload_json"]) if row is not None else None
 
 
+def is_decided(conn: sqlite3.Connection, objection_id: ObjectionId) -> bool:
+    """Has an officer already decided the run this objection belongs to?"""
+    row = conn.execute(
+        "SELECT 1 FROM objections o JOIN decisions d ON d.case_id = o.case_id AND d.run_no = o.run_no "
+        "WHERE o.objection_id = ?",
+        (objection_id,),
+    ).fetchone()
+    return row is not None
+
+
 def replace_objection(conn: sqlite3.Connection, updated: Objection, *, at: datetime) -> None:
     """Overwrite an existing objection's row with a new, validated `Objection` (used by
     `lifecycle.answer_objection` to record an answer). The row must already exist. Must run

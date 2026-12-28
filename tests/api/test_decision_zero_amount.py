@@ -54,7 +54,7 @@ def test_t_api_130_approve_on_a_none_feasible_proposal_is_409_e_dec_006(h: Store
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=officer).json()
     assert packet["proposal_hash"] == "d" * 64
     resp = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert resp.status_code == 409, resp.text
     assert _err(resp) == "E-DEC-006"
