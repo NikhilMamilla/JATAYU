@@ -21,7 +21,7 @@ Tried on Thu 24 Dec 2026, one made-up business for each line, real PDF files, al
 
 280 made-up cases: 40 for each of the seven choices, seeds 9001 to 9040, on `integration` at `dfe750a`. Each case went through the real upload, the real worker and all eight agents, in a database of its own. The settings were random: ₹50,000 to ₹10 lakh, 2 or 3 companies, 1 to 8 payments, 0 to 20% kept by each company, all six papers that can be swapped, and all three ways to hide a sentence.
 
-**236 of 240 tricks caught, 40 of 40 honest businesses left alone.** These are the first results. The repeats below do not change them.
+**236 of 240 tricks caught, 40 of 40 honest businesses left alone.** These are the first results. The repeats below do not change them. The final run of the same 280 cases, on 28 December 2026, caught 240 of 240: see [final_runs.md](final_runs.md).
 
 | Choice | Right | Grades |
 |---|---|---|
