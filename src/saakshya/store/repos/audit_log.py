@@ -7,7 +7,9 @@ Owner: Nikhil. Allowed imports: contracts, stdlib only.
 
 from __future__ import annotations
 
+import json
 import sqlite3
+from collections.abc import Collection
 from datetime import datetime
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
@@ -79,6 +81,30 @@ def list_for_case(
 def list_recent(conn: sqlite3.Connection, *, limit: int = 100) -> tuple[AuditEvent, ...]:
     rows = conn.execute("SELECT * FROM audit_log ORDER BY seq DESC LIMIT ?", (limit,)).fetchall()
     return tuple(_row_to_event(row) for row in rows)
+
+
+def page(
+    conn: sqlite3.Connection,
+    case_id: CaseId | None,
+    actions: Collection[AuditAction] | None,
+    *,
+    offset: int,
+    limit: int,
+) -> tuple[tuple[AuditEvent, ...], int]:
+    """One page of the matching events, newest first, and how many match in the whole trail."""
+    wanted = (case_id, None if actions is None else json.dumps([a.value for a in actions]))
+    total = conn.execute(
+        "SELECT COUNT(*) FROM audit_log WHERE (?1 IS NULL OR case_id = ?1) "
+        "AND (?2 IS NULL OR action IN (SELECT value FROM json_each(?2)))",
+        wanted,
+    ).fetchone()[0]
+    rows = conn.execute(
+        "SELECT * FROM audit_log WHERE (?1 IS NULL OR case_id = ?1) "
+        "AND (?2 IS NULL OR action IN (SELECT value FROM json_each(?2))) "
+        "ORDER BY seq DESC LIMIT ?3 OFFSET ?4",
+        (*wanted, limit, offset),
+    ).fetchall()
+    return tuple(_row_to_event(row) for row in rows), total
 
 
 def _row_to_event(row: sqlite3.Row) -> AuditEvent:

@@ -59,6 +59,20 @@ def test_t_msk_01_mask_text(text: str, masked: str) -> None:
     assert mask_text(text) == masked
 
 
+@pytest.mark.parametrize(
+    ("text", "masked"),
+    [
+        ("A/c 1234 5678 9012", "A/c XXXXXXXXXX9012"),
+        ("A/c 1234-5678-9012-3456, SBI", "A/c XXXXXXXXXXXXXXX3456, SBI"),
+        ("sales 2023 2024 2025", "sales 2023 2024 2025"),  # years
+        ("from 01-04-2026 to 31-03-2027", "from 01-04-2026 to 31-03-2027"),  # dates
+        ("paid 12,34,56,789 and 2026-12-29", "paid 12,34,56,789 and 2026-12-29"),
+    ],
+)
+def test_t_msk_11_an_account_number_in_groups_is_masked_too(text: str, masked: str) -> None:
+    assert mask_text(text) == masked
+
+
 def test_t_msk_02_mask_value_keeps_the_shape_and_the_numbers() -> None:
     value = {
         "pan": "SYNCS1234X",

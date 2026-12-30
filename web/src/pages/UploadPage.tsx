@@ -495,32 +495,34 @@ export function Checklist({
 }) {
   const group = (name: string, kinds: typeof REQUIRED_KINDS) => (
     <>
-      <li role="presentation" className="checklist-group">
+      <div className="checklist-group">
         <strong>{name}</strong> <span>{kinds.filter((k) => uploaded.has(k.type)).length} of {kinds.length}</span>
-      </li>
-      {kinds.map((k) => (
-        <li key={k.type}>
-          <button type="button" id={`slot-${k.type}`} aria-current={k.type === current || undefined} disabled={disabled} onClick={() => onPick(k.type)}>
-            <span className="checklist-name">{k.name}</span>
-            <span className="checklist-status">
-              {uploaded.has(k.type) ? (
-                <Chip tone="pass" icon="check">Uploaded</Chip>
-              ) : k.type === "BANK_STATEMENT" && k.type === current && bankNeedsDetails ? (
-                <Chip tone="warn">Add details</Chip>
-              ) : (
-                <Chip>Not uploaded</Chip>
-              )}
-            </span>
-          </button>
-        </li>
-      ))}
+      </div>
+      <ul aria-label={name}>
+        {kinds.map((k) => (
+          <li key={k.type}>
+            <button type="button" id={`slot-${k.type}`} aria-current={k.type === current || undefined} disabled={disabled} onClick={() => onPick(k.type)}>
+              <span className="checklist-name">{k.name}</span>
+              <span className="checklist-status">
+                {uploaded.has(k.type) ? (
+                  <Chip tone="pass" icon="check">Uploaded</Chip>
+                ) : k.type === "BANK_STATEMENT" && k.type === current && bankNeedsDetails ? (
+                  <Chip tone="warn">Add details</Chip>
+                ) : (
+                  <Chip>Not uploaded</Chip>
+                )}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
     </>
   );
   return (
-    <ul className="checklist" aria-label="Documents for this case">
+    <div className="checklist" role="group" aria-label="Documents for this case">
       {group("Needed", REQUIRED_KINDS)}
       {group("Optional", OPTIONAL_KINDS)}
-    </ul>
+    </div>
   );
 }
 

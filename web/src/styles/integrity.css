@@ -1,6 +1,8 @@
 /* Document checks (IntegrityPanel). Token names only. Class prefix ig-. */
-.ig-scroll { overflow-x: auto; }
-.ig-table { table-layout: fixed; }
+/* relative: it also holds the labels for screen readers, which would widen the page. */
+.ig-scroll { position: relative; overflow-x: auto; }
+/* Narrower than this, "Not checked" runs under the "Passed" beside it. The box scrolls instead. */
+.ig-table { min-width: 900px; table-layout: fixed; }
 .ig-table thead th:first-child { width: 20%; }
 .ig-table th[scope="col"] { white-space: normal; vertical-align: bottom; }
 .ig-table th[scope="row"] { font: 500 14px/20px var(--font-sans); text-transform: none; letter-spacing: 0; color: var(--text); border-bottom: 1px solid var(--rule); }

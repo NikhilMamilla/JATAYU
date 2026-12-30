@@ -46,7 +46,8 @@
 
 /* Upload: the list of documents. It never says read or verified. */
 .upload-two { min-height: 452px; }
-.checklist { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--rule); background: var(--card); list-style: none; }
+.checklist { display: flex; flex-direction: column; margin: 0; padding: 0; border: 1px solid var(--rule); background: var(--card); }
+.checklist ul { display: contents; margin: 0; padding: 0; list-style: none; }
 .checklist li { display: grid; flex: 1; margin: 0; padding: 0; border-top: 1px solid var(--rule); }
 .checklist .checklist-group { display: flex; flex: none; justify-content: space-between; padding: 8px 20px; border-top: 0; background: var(--sunk); font: 600 14px/20px var(--font-sans); }
 .checklist button { justify-content: space-between; gap: 12px; min-height: 40px; margin: 0; padding: 0 20px 0 17px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; font: 500 16px/22px var(--font-sans); text-align: left; }

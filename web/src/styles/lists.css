@@ -49,6 +49,8 @@
 .sanctions-stats dt { color: var(--muted); font: 600 12px/18px var(--font-mono); letter-spacing: 0.06em; text-transform: uppercase; }
 .sanctions-stats dd { margin: 0; color: var(--muted); font-size: 15px; line-height: 22px; }
 .sanctions-stats dt + dd { color: var(--text); font: 800 44px/50px var(--font-display); }
+/* At about 1024 px the nine columns are wider than the page. The buttons in the rows scroll it by keyboard. */
+.sanctions-table { position: relative; overflow-x: auto; }
 .main .sanctions-table table { width: 100%; border: 1px solid var(--text); }
 .main .sanctions-table :is(th, td) { padding: 14px 16px; text-align: left; vertical-align: middle; font: 400 16px/24px var(--font-sans); white-space: nowrap; }
 .main .sanctions-table thead th { border-color: var(--edge); font: 600 12px/18px var(--font-mono); }

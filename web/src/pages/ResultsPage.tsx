@@ -73,7 +73,7 @@ function Measured({ view }: { view: ResultsView }) {
   return (
     <>
       <Message tone="warn">{NOT_REAL}</Message>
-      <div className="res-scroll">
+      <div className="res-scroll" role="region" aria-label="Table of the results" tabIndex={0}>
         <table className="res-table">
           <caption>Each set on its own. The sets are never added together.</caption>
           <thead>

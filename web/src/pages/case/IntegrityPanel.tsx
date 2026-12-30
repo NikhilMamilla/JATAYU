@@ -74,7 +74,7 @@ export function IntegrityPanel({
     };
     return (
       <>
-        <div className="ig-scroll">
+        <div className="ig-scroll" role="region" aria-label="Table of the document checks" tabIndex={0}>
           <table className="ig-table">
             <caption className="sr-only">Each check for each document</caption>
             <thead>
