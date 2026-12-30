@@ -106,3 +106,24 @@ def test_a_checkpoint_of_the_last_line_for_officers_and_admins(
     if store:  # the file a person downloads is the file the script reads
         found = check_against(store_h.conn, Checkpoint.from_json(json.dumps(body)))
         assert found.status == "OK"
+
+
+def test_an_old_decision_is_still_found_behind_many_failed_sign_ins(
+    store_h: StoreHarness,  # noqa: F811
+) -> None:
+    """Anybody can write AUTH_LOGIN_FAILED lines without an account. They must not push a decision out of the list."""
+    case_id = _decide(store_h, "REJECT")[0]
+    headers = store_h.headers("officer1")
+    before = store_h.client.get(AUDIT, headers=headers).json()["total"]
+    many = 10_001
+    store_h.conn.executemany(
+        "INSERT INTO audit_log (action, actor_kind, request_id, hash, at) "
+        "VALUES ('AUTH_LOGIN_FAILED', 'SYSTEM', 'r', ?, '2026-12-02T10:00:00+00:00')",
+        [("a" * 64,)] * many,
+    )
+    decisions = store_h.client.get(AUDIT, params={"decisions": "true"}, headers=headers).json()
+    assert decisions["total"] == 1
+    assert decisions["items"][0]["case_id"] == case_id
+    assert store_h.client.get(AUDIT, headers=headers).json()["total"] == before + many
+    other = {"decisions": "true", "action": "AUTH_LOGIN_FAILED"}  # both filters: nothing is both
+    assert store_h.client.get(AUDIT, params=other, headers=headers).json()["total"] == 0

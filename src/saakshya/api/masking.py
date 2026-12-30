@@ -7,7 +7,7 @@ unchanged. Done in one place, on the way out (`AnalystMaskMiddleware`), so a new
 
 What counts:
 - a PAN: 5 letters, 4 digits, 1 letter, not inside a longer word; also the PAN inside a GSTIN ("36SYNCS1234X1Z5");
-- an account number: a run of 9 to 18 digits inside a text. A value that is only a number ("145010110", "1.4433") is
+- an account number: a run of 9 to 18 digits inside a text, or the same written in groups of four ("1234 5678 9012"). A value that is only a number ("145010110", "1.4433") is
   a figure, not an account number, and is left alone: no stored field holds a bare account number (the contracts keep
   only a masked form and a hash).
 
@@ -35,7 +35,11 @@ MASK_ROLE_KEY: Final = "mask_for_analyst"
 PAGES_REFUSED: Final = "Your role can read the extracted text, not the page pictures."
 
 _PAN: Final = re.compile(r"(?<![A-Za-z])([A-Za-z]{5}[0-9]{4}[A-Za-z])(?![A-Za-z])")
-_ACCOUNT: Final = re.compile(r"(?<![0-9])[0-9]{9,18}(?![0-9])")
+_ACCOUNT: Final = re.compile(
+    r"(?<![0-9])(?:[0-9]{9,18}"
+    r"|(?!(?:(?:19|20)[0-9]{2}[ -]?)+(?![0-9]))"  # "2023 2024 2025" are years
+    r"[0-9]{4}(?:[ -][0-9]{4}){2,3}(?:[ -][0-9]{1,2})?)(?![0-9])"
+)
 _A_NUMBER: Final = re.compile(r"-?[0-9]+(\.[0-9]+)?")
 _OURS: Final = re.compile(
     r"(?<![A-Za-z0-9])(?:"

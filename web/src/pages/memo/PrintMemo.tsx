@@ -102,7 +102,7 @@ export function Paper({ data }: { data: PaperData }) {
     ["Cover after this loan", cover === null ? "Not known" : `${cover}${limit ? `, needs ${limit}` : ""}`],
   ];
   return (
-    <article className="printout" lang="en">
+    <article className="printout" lang="en" aria-label="Credit memo" tabIndex={0}>
       <header>
         <p className="printout-logo"><Logo size={34} /> <strong>Saakshya<span>.</span></strong></p>
         <h2 className="printout-title">Credit appraisal memo</h2>

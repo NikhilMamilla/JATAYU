@@ -56,9 +56,10 @@ describe("the replay", () => {
     for (let i = 0; i < 400 && !document.body.textContent?.includes("All agents are done"); i++) {
       const now = document.querySelector(".orchestrator-say")?.textContent ?? "";
       for (const [title, agent] of [["The recount", "Fraud"], ["The challenge", "Challenger"]] as const) {
-        const over = talk(title).includes("Nothing had to be asked in this run.");
-        expect(talk(title).includes("So there was nothing to answer.")).toBe(over); // both lines change together
-        expect(talk(title).includes("Not said yet.")).toBe(!over);
+        const said = talk(title); // asked once: this query is slow, and three for each step took 5 seconds
+        const over = said.includes("Nothing had to be asked in this run.");
+        expect(said.includes("So there was nothing to answer.")).toBe(over); // both lines change together
+        expect(said.includes("Not said yet.")).toBe(!over);
         if (over && !seen.includes(title)) { seen.push(title); expect(now).toMatch(new RegExp(`^${agent}: `)); }
       }
       pass(100);

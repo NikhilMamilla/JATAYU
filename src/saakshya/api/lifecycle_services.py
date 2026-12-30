@@ -141,8 +141,6 @@ _DESK_CASES: Final = 200
 """Cases the helper on every page looks at: the newest ones."""
 _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
-_AUDIT_SCAN_MAX: Final = 10_000
-"""Upper bound on audit events scanned for one filtered list (request #5: list_audit with action/offset/count)."""
 
 
 def _printed_names(
@@ -774,20 +772,16 @@ class LifecycleServices:
         *,
         decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]:
-        """Newest first. The store has no action filter, offset or count, so the adapter filters the newest
-        `_AUDIT_SCAN_MAX` events itself (request #5)."""
+        """One page, newest first, and how many events match in all."""
         conn = self._conn()
-        events = lifecycle.list_audit(conn, case_id, limit=_AUDIT_SCAN_MAX)
-        matching = [
-            e
-            for e in events
-            if (action is None or e.action == action)
-            and (not decisions_only or e.action in DECISION_ACTIONS)
-        ]
-        shown = matching[offset : offset + limit]
-        names = {r.case_id: r.applicant_name for r in self._all_cases(conn)}
+        actions = None if action is None else frozenset({action})
+        if decisions_only:
+            actions = DECISION_ACTIONS & (actions or DECISION_ACTIONS)
+        shown, total = audit_log.page(conn, case_id, actions, offset=offset, limit=limit)
+        found = (cases.get_case(conn, i) for i in {e.case_id for e in shown} if i)
+        names = {r.case_id: r.applicant_name for r in found if r}
         people = {i: users.get_by_id(conn, i) for i in {e.actor_user_id for e in shown} if i}
-        return [self._audit_view(conn, e, names, people) for e in shown], len(matching)
+        return [self._audit_view(conn, e, names, people) for e in shown], total
 
     @staticmethod
     def _name_of(conn: sqlite3.Connection, user_id: str | None) -> str | None:

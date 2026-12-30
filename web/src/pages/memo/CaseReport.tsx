@@ -49,7 +49,7 @@ export function ReportPaper({ report: r }: { report: CaseReportView }) {
   const done = c.last_decision;
   const wrong = problems(r);
   return (
-    <article className="printout gov-report" lang="en">
+    <article className="printout gov-report" lang="en" aria-label="Case report" tabIndex={0}>
       <header>
         <p className="printout-logo"><Logo size={34} /> <strong>Saakshya<span>.</span></strong></p>
         <h2 className="printout-title">Case report</h2>
