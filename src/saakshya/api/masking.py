@@ -9,9 +9,10 @@ What counts:
 - a PAN: 5 letters, 4 digits, 1 letter, not inside a longer word; also the PAN inside a GSTIN ("36SYNCS1234X1Z5");
 - an account number: a run of 9 to 18 digits inside a text, or the same written in groups of four ("1234 5678 9012"). A value that is only a number ("145010110", "1.4433") is
   a figure, not an account number, and is left alone: no stored field holds a bare account number (the contracts keep
-  only a masked form and a hash).
+  only a masked form and a hash). A row of years ("2023 2024 2025") stays; four digits more after it, and it is masked.
 
 What is never masked, because it is ours and cannot be a PAN or an account number, and masking it would break it:
+- a policy limit, only in its own two fields and only as an operator and one number ("LTE 500000000", in paise);
 - a field whose name ends in `_id`, `_ids`, `_hash` or `sha256` (case_id, ev_ids, proposal_hash, doc_sha256);
 - inside any text: a hash or token of 32+ hex characters, a UUID, and an id we make (CASE-, RUN-, DEC-, MSG-, USER-,
   LEDGER-, UPL-, CLAIM-, OBJ-, DOC- followed by letters, digits and dashes). About a third of SHA-256 values and a few
@@ -35,12 +36,18 @@ MASK_ROLE_KEY: Final = "mask_for_analyst"
 PAGES_REFUSED: Final = "Your role can read the extracted text, not the page pictures."
 
 _PAN: Final = re.compile(r"(?<![A-Za-z])([A-Za-z]{5}[0-9]{4}[A-Za-z])(?![A-Za-z])")
+_YEAR: Final = r"(?:19|20)[0-9]{2}"
 _ACCOUNT: Final = re.compile(
     r"(?<![0-9])(?:[0-9]{9,18}"
-    r"|(?!(?:(?:19|20)[0-9]{2}[ -]?)+(?![0-9]))"  # "2023 2024 2025" are years
+    # only years: three, and no fourth group or one more year ("2023 2024 2025"); fixed length, so long texts stay fast
+    rf"|(?!{_YEAR}(?:[ -]{_YEAR}){{2}}(?:[ -]{_YEAR}(?![0-9])|(?![0-9]|[ -][0-9]{{4}}(?![0-9]))))"
+    rf"(?!(?<=[0-9]{{2}}[-/.][0-9]{{2}}[-/.]){_YEAR})"  # the year at the end of a date
     r"[0-9]{4}(?:[ -][0-9]{4}){2,3}(?:[ -][0-9]{1,2})?)(?![0-9])"
 )
 _A_NUMBER: Final = re.compile(r"-?[0-9]+(\.[0-9]+)?")
+_A_LIMIT: Final = re.compile(r"(?:GTE|LTE|GT|LT|EQ) [0-9]+(?:\.[0-9]+)?")
+_LIMIT_FIELDS: Final = ("threshold_text", "needed")
+"""Written by the policy engine from our own config, never from a paper."""
 _OURS: Final = re.compile(
     r"(?<![A-Za-z0-9])(?:"
     r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}"  # a UUID
@@ -80,6 +87,8 @@ def mask_value(value: Any, field: str = "") -> Any:
     if field.endswith(_KEPT_FIELDS):
         return value
     if isinstance(value, str):
+        if field in _LIMIT_FIELDS and _A_LIMIT.fullmatch(value):
+            return value
         return mask_text(value)
     if isinstance(value, list):
         return [mask_value(v, field) for v in value]
