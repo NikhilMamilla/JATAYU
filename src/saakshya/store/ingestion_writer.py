@@ -13,9 +13,9 @@ Order a caller must follow, as `IngestionService` does: evidence, then the state
 profile, then scan signals, and the checkpoint (`mark_document_done`) LAST.
 
 Known limit (decision 2, Tue 15 Dec): first write wins, so a parser fix does not update an existing case's
-evidence or statements, and a corrected parse needs a new case. For `parsed_docs` a changed re-parse adds a
-second row and the reader returns both (it never hides a row, because a case can hold several returns of one
-type).
+evidence, and a corrected parse of it needs a new case. A statement is stored once for each run (migration 0011).
+For `parsed_docs` a changed re-parse adds a second row and the reader returns both (it never hides a row, because
+a case can hold several returns of one type).
 
 Owner: Hansika (adapter for a contract port, W3 Row 3b); `store/` is Nikhil's and reviews this as Tier 1.
 Allowed imports: contracts and stdlib only.

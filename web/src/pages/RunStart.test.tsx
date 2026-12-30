@@ -10,9 +10,9 @@ import { StatusChip } from "../components/common";
 import { ApiError } from "../errors";
 import styles from "../styles.css?raw";
 import { CaseDetailPage } from "./CaseDetailPage";
-import { RUN_AGAIN_FROM, canRunAgain } from "./RunStart";
+import { RUN_AGAIN_FROM, RunGoing, canRunAgain } from "./RunStart";
 
-const api = vi.hoisted(() => ({ getCase: vi.fn(), getReview: vi.fn(), startRun: vi.fn() }));
+const api = vi.hoisted(() => ({ getCase: vi.fn(), getReview: vi.fn(), getWorkflow: vi.fn(), startRun: vi.fn() }));
 const auth = vi.hoisted(() => ({ client: {} as unknown, session: { user: { username: "u1", role: "officer" } } }));
 auth.client = api;
 vi.mock("../auth/AuthContext", () => ({ useAuth: () => auth }));
@@ -63,6 +63,7 @@ function packet(status: CaseStatus): ReviewPacket {
   } as unknown as ReviewPacket;
 }
 
+const papers = (...types: string[]) => ({ steps: [], documents: types.map((t) => ({ doc_id: t, doc_type: t, file: "UPLOADED" })) });
 const noPacket = () => new ApiError("E-API-008", 409, false, "req-1", { missing: "LOAN_PROPOSAL,CAM_VERSION" });
 const runButton = () => screen.getByRole<HTMLButtonElement>("button", { name: "Run the analysis again" });
 const noRunButton = () => screen.queryByRole("button", { name: "Run the analysis again" }) === null;
@@ -85,6 +86,7 @@ beforeEach(() => {
   api.getCase.mockReset();
   api.getReview.mockReset();
   api.startRun.mockReset();
+  api.getWorkflow.mockReset().mockResolvedValue(papers("KYC", "LOAN_APPLICATION"));
 });
 
 describe("Interrupted state", () => {
@@ -144,6 +146,34 @@ describe("Interrupted state", () => {
     expect(keys[2]).not.toBe(keys[1]);
   });
 
+  it.each<CaseStatus>(["INTERRUPTED", "AGENT_FAILED"])("T-UI-191: %s without a loan application: the button is off and says why", async (status) => {
+    api.getWorkflow.mockResolvedValue(papers("KYC", "BANK_STATEMENT"));
+    await openCase(status);
+    expect(runButton().disabled).toBe(true);
+    expect(screen.getByText("Upload the loan application first. Without it there is no loan to work out.")).toBeTruthy();
+  });
+
+  it("T-UI-191: when the documents did not load the button is off, and the page does not claim that one is missing", async () => {
+    api.getWorkflow.mockRejectedValue(new Error("x"));
+    await openCase("INTERRUPTED");
+    expect(runButton().disabled).toBe(true);
+    expect(screen.getByText("The documents of this case did not load. Reload the page.")).toBeTruthy();
+    expect(screen.queryByText(/loan application first/)).toBeNull();
+  });
+
+  it("T-UI-192: a case that is stuck without a loan application says to make a new case", async () => {
+    const line = /^This case has no loan application that the agents could read, .* Make a new case with the loan application\.$/;
+    api.getWorkflow.mockResolvedValue(papers("KYC", "BANK_STATEMENT"));
+    await openCase("AWAITING_APPROVAL");
+    expect(screen.getByText(line)).toBeTruthy();
+  });
+
+  it("T-UI-192: with a loan application the page keeps its other sentence", async () => {
+    await openCase("AWAITING_APPROVAL");
+    expect(screen.queryByText(/Make a new case/)).toBeNull();
+    expect(screen.getByText(/could not work out a loan from these documents/)).toBeTruthy();
+  });
+
   it("T-UI-58: nothing can be approved from INTERRUPTED, with or without a packet from the server", async () => {
     await openCase("INTERRUPTED");
     expect(screen.queryByRole("button", { name: /approve/i })).toBeNull();
@@ -161,5 +191,15 @@ describe("Interrupted state", () => {
   it("T-UI-58: the check above can fail: a case awaiting approval does show Approve", async () => {
     await openCase("AWAITING_APPROVAL", packet("AWAITING_APPROVAL"));
     expect(screen.getByRole("button", { name: /approve/i })).toBeTruthy();
+  });
+
+  it("a run that is going shows its seven parts as the server told them, and the way to watch it", () => {
+    const step = (agent: string, state: string) => ({ agent, state }) as never;
+    const steps = [step("intake", "DONE"), step("cash_flow", "WORKING"), step("fraud", "WAITING"), step("credit_risk", "WAITING"), step("policy", "WAITING"), step("structuring", "WAITING"), step("challenger", "DONE"), step("cam_writer", "WAITING")];
+    render(<MemoryRouter><RunGoing caseId="CASE-A001" line="Run 2" steps={steps} every={3} /></MemoryRouter>);
+    expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+      "1Reading the papersDone", "2Money in and outWorking", "3Looking for fraudWaiting", "4GradeWaiting", "5The rulesWaiting", "6Loan sizeWaiting", "7Objections and memoWorking",
+    ]);
+    expect(screen.getByRole("link", { name: "Watch the agents work" }).getAttribute("href")).toBe("/cases/CASE-A001/steps");
   });
 });

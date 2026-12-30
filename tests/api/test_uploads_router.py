@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import logging
 from collections.abc import Iterator
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
@@ -19,6 +20,8 @@ from tests.ingestion.upload.fakes import (
     in_process_runner,
 )
 
+from saakshya.api.deps import RUN_STARTABLE
+from saakshya.contracts.enums import CaseStatus
 from saakshya.ingestion.upload.service import UploadService
 
 pytestmark = pytest.mark.unit
@@ -333,3 +336,29 @@ def test_upl_95_a_bank_slot_on_another_document_type_is_a_422_naming_the_field_o
         "Ravi" not in resp.text and "HDFC" not in resp.text
     )  # the officer's words are never echoed
     assert rig.sessions.sessions == {}
+
+
+@pytest.mark.parametrize("state", list(CaseStatus))
+def test_upl_104_a_case_takes_papers_only_while_a_run_may_still_start(
+    state: CaseStatus, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The screen says a decided case takes no document; the server must say so too, also for an upload that was
+    opened before the decision."""
+    rig = Rig()
+    sid = rig.upload(PDF)
+    monkeypatch.setattr(rig.h.services, "get_case", lambda _case_id: SimpleNamespace(status=state))
+    body = {
+        "case_id": CASE,
+        "slot": "KYC",
+        "expected_size_bytes": len(PDF),
+        "expected_sha256": sha(PDF),
+    }
+    answers = [
+        rig.client.post("/api/v1/uploads", json=body, headers=rig.headers),
+        rig.client.post(f"/api/v1/uploads/{sid}/finalise", headers=rig.headers),
+    ]
+    if state in RUN_STARTABLE:
+        assert [a.status_code for a in answers] == [201, 200]
+    else:
+        assert [a.status_code for a in answers] == [409, 409]
+        assert {a.json()["error"]["code"] for a in answers} == {"E-API-008"}

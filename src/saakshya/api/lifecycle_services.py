@@ -21,13 +21,17 @@ from __future__ import annotations
 import secrets
 import sqlite3
 import threading
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
+from datetime import datetime
 from typing import Final
 
 from pydantic import ValidationError
 
 from saakshya.api.activity_view import ActivityView, activity_view
-from saakshya.api.auth import PasswordHasher
+from saakshya.api.auth import PasswordHasher, StoredAuthState
+from saakshya.api.changes_view import ChangesView, changes_view
+from saakshya.api.consent_view import NOTE as CONSENT_NOTE
+from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -36,6 +40,7 @@ from saakshya.api.deps import (
     Clock,
     UserRecord,
 )
+from saakshya.api.desk_view import call_first
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.engine_view import engine_view
 from saakshya.api.errors import ApiError
@@ -47,16 +52,21 @@ from saakshya.api.insight_view import (
     HelperView,
     brief_view,
     case_row,
+    policy_numbers,
     trial_view,
 )
 from saakshya.api.links_view import links_view
 from saakshya.api.money_circle import money_circle_view
+from saakshya.api.report_view import CaseReportView, report_view
 from saakshya.api.reuse_view import reuse_view
+from saakshya.api.sanctions_view import SanctionsView, sanctions_view
 from saakshya.api.schemas import (
+    DECISION_ACTIONS,
     AnswerLineView,
     AnswerRowView,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -86,42 +96,67 @@ from saakshya.api.schemas import (
     StatusChange,
     WorkflowView,
 )
+from saakshya.api.two_papers import two_papers
 from saakshya.api.workflow_view import workflow_view
-from saakshya.assistant.answer import Answer, ask
+from saakshya.assistant.answer import Answer
 from saakshya.assistant.brief import build_brief
-from saakshya.assistant.cards import build
-from saakshya.assistant.desk import ask_desk
+from saakshya.assistant.cards import DOCS, build
+from saakshya.assistant.desk import CaseRow, ask_desk
+from saakshya.assistant.hetu import Known, tell
 from saakshya.assistant.model import writer_from_env
 from saakshya.contracts.audit import ActorKind, AuditEvent
 from saakshya.contracts.case import CaseRecord
 from saakshya.contracts.decision import Decision, DecisionRequest
+from saakshya.contracts.enums import DecisionKind
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.metrics import Metric
 from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
-from saakshya.store import db, lifecycle
+from saakshya.store import audit_chain, consents, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
 from saakshya.store.repos import (
+    activity,
     audit_log,
     bank_statements,
     cam_versions,
+    cases,
+    guide_switch,
     parsed_docs,
     proposals,
+    upload_sessions,
     users,
 )
+from saakshya.store.repos import consents as consents_repo
+from saakshya.store.repos import customer_messages as customer_messages_repo
 from saakshya.store.repos import decisions as decisions_repo
 from saakshya.store.repos import documents as documents_repo
 from saakshya.store.repos import evidence as evidence_repo
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 _DESK_CASES: Final = 200
 """Cases the helper on every page looks at: the newest ones."""
 _PAGE: Final = 500
 """Rows fetched per store call when the adapter has to filter or count itself (request #5)."""
-_AUDIT_SCAN_MAX: Final = 10_000
-"""Upper bound on audit events scanned for one filtered list (request #5: list_audit with action/offset/count)."""
+
+
+def _printed_names(
+    conn: sqlite3.Connection, case_id: str, run: int
+) -> tuple[tuple[str, str, str], ...]:
+    """(paper, the name of the business as it is printed there, where)"""
+    return tuple(
+        (DOCS[kind], name, paper.field_ev_ids.get("name") or paper.field_ev_ids.get(field, ""))
+        for kind, field, papers in (
+            ("KYC", "name", parsed_docs.list_kyc_packs(conn, case_id, run)),
+            ("UDYAM", "name", parsed_docs.list_udyam_records(conn, case_id, run)),
+            ("LOAN_APPLICATION", "applicant_name", parsed_docs.list_loan_applications(conn, case_id, run)),
+        )
+        for paper in papers
+        if (name := getattr(paper, field))
+    )  # fmt: skip
 
 
 class LifecycleServices:
@@ -154,6 +189,10 @@ class LifecycleServices:
             conn = db.connect(self._path)
             self._local.conn = conn
         return conn
+
+    def auth_state(self) -> StoredAuthState:
+        """Sign-in locks and revoked token ids in this database, on this thread's connection (migration 0012)."""
+        return StoredAuthState(self._conn)
 
     def is_ready(self) -> bool:
         try:
@@ -218,11 +257,11 @@ class LifecycleServices:
     def list_cases(
         self, status: CaseStatus | None, offset: int, limit: int
     ) -> tuple[list[CaseSummary], int]:
-        """The store lists without a status filter or a total, so the adapter pages through it (request #5)."""
+        """Reads only the rows of the page. Reading them all was the slowest step with many users."""
         conn = self._conn()
-        matching = [r for r in self._all_cases(conn) if status is None or r.status == status]
-        page = matching[offset : offset + limit]
-        return [self._summary(conn, r) for r in page], len(matching)
+        page = lifecycle.list_cases(conn, limit=limit, offset=offset, status=status)
+        total = lifecycle.count_cases(conn, status=status)
+        return [self._summary(conn, r) for r in page], total
 
     def get_case(self, case_id: str) -> CaseDetail | None:
         conn = self._conn()
@@ -234,7 +273,12 @@ class LifecycleServices:
         packet = lifecycle.get_review_packet(conn, case_id)
         if packet is None:
             return None
-        return _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
+        view = _packet_view(packet, _applicant_keys(conn, case_id, packet.run_no))
+        if not view.blocking.blocked:
+            return view
+        compared = any(m.code == "BANK_TO_GST_RATIO" and m.value_text for m in view.metrics)
+        doubled = two_papers(conn, case_id, packet.run_no, gst_compared=compared)
+        return view.model_copy(update={"two_papers": doubled})
 
     def review_packet_missing(self, case_id: str) -> list[str]:
         """The same two reads `store.lifecycle.get_review_packet` makes, so the API can name what is missing
@@ -281,16 +325,31 @@ class LifecycleServices:
             direction=detail.direction,
         )
 
+    def list_sanctions(self) -> SanctionsView:
+        return sanctions_view(self._conn())
+
     def get_activity(self, case_id: str) -> ActivityView | None:
         conn = self._conn()
         record = lifecycle.get_status(conn, case_id)
         return None if record is None else activity_view(conn, record)
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return report_view(
+            self._conn(),
+            case,
+            self._files,
+            self.verify_audit_chain(),
+            self.audit_checkpoint(),
+            self._clock.now(),
+        )
+
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         items, _ = self.list_cases(None, 0, _DESK_CASES)
-        rows = [
-            case_row(c, self.get_review_packet(c.case_id), self._decision_reason(c)) for c in items
-        ]
+        rows = [self._desk_row(c) for c in items]
+        register = self.list_sanctions()
         done = ask_desk(
             question,
             rows,
@@ -298,6 +357,11 @@ class LifecycleServices:
             self._ask_case,
             here=case_id,
             writer=self._writer,
+            now=self._clock.now(),
+            page=page,
+            approved=(len(register.items), register.total_paise),
+            changed=sum(not i.fits for i in register.items),
+            first=lambda: call_first(self, self._clock.now()),
         )
         return HelperView(
             how=done.how,  # type: ignore[arg-type]
@@ -306,12 +370,34 @@ class LifecycleServices:
             dropped=done.dropped,
         )
 
-    def _decision_reason(self, case: CaseSummary) -> str:
-        if case.status not in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK):
-            return ""
-        detail = self.get_case(case.case_id)
-        last = detail.last_decision if detail is not None else None
-        return last.reason_text if last is not None else ""
+    def private_names(self) -> list[str]:
+        return guide_switch.private_names(self._conn())
+
+    def guide_is_on(self) -> bool:
+        return guide_switch.is_on(self._conn())
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None:
+        conn = self._conn()
+        with db.transaction(conn):
+            guide_switch.put(conn, on, by=actor.user_id, at=self._clock.now().isoformat())
+
+    def _desk_row(self, case: CaseSummary) -> CaseRow:
+        """One case for the helper: only what the case page shows to the same roles."""
+        conn, packet = self._conn(), self.get_review_packet(case.case_id)
+        decided = case.status in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK)
+        detail = self.get_case(case.case_id) if decided else None
+        papers = (
+            {d.doc_type.value for d in documents_repo.list_documents(conn, case.case_id)}
+            if packet is None
+            else ()
+        )
+        return case_row(
+            case,
+            packet,
+            detail.last_decision if detail is not None else None,
+            papers,
+            0 if packet is None else _run_ms(conn, case),  # a run that stopped early says nothing
+        )
 
     def get_brief(self, case_id: str) -> BriefView | None:
         case, work = self.get_case(case_id), self.get_workflow(case_id)
@@ -342,59 +428,58 @@ class LifecycleServices:
         done = try_to_change(self._conn(), seq)
         return None if done is None else trial_view(done)
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
-        done = self._ask_case(case_id, question)
-        if done is None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
+        known = self._known(case_id)
+        if known is None:
             return None
+        told = tell(question, known, after=after)
+        done = told.answer
         return AnswerView(
             how=done.how,
             lines=[AnswerLineView(text=x.text, ev_ids=list(x.ev_ids)) for x in done.lines],
             rows=[AnswerRowView(**r) for r in done.rows],
             dropped=done.dropped,
+            about=told.about,
+            next=list(told.next),
         )
 
     def _ask_case(self, case_id: str, question: str) -> Answer | None:
+        known = self._known(case_id)
+        return None if known is None else tell(question, known).answer
+
+    def _known(self, case_id: str) -> Known | None:
+        """What the chat of one case may read: the stored results of its last run."""
         case, work = self.get_case(case_id), self.get_workflow(case_id)
         if case is None or work is None:
             return None
         packet = self.get_review_packet(case_id)
         review = packet.model_dump(mode="json") if packet is not None else {}
-        run = work.run_no or 0
-        engine = engine_view()
-        cover = next(
-            (r.threshold_text for r in engine.rules if r.rule_id == "POL-DSCR-001"), "GTE 1.25"
+        conn, run = self._conn(), work.run_no or 0
+        stored = case.model_dump(mode="json")
+        files = documents_repo.list_documents(conn, case_id)
+        returns = parsed_docs.list_gst_returns(conn, case_id, run) if run else ()
+        statements = bank_statements.list_bank_statements(conn, case_id, run) if run else ()
+        cards = build(
+            stored,
+            work.model_dump(mode="json"),
+            review,
+            papers={d.sha256[:6].upper(): d.doc_type.value for d in files},
+            declared=[
+                (g.taxable_outward_paise, e)
+                for g in returns
+                if (e := g.field_ev_ids.get("taxable_outward_paise"))
+            ],
         )
-        cap = next(
-            (r.threshold_text for r in engine.rules if r.rule_id == "POL-AMT-001"), "LTE 500000000"
-        )
-        return ask(
-            question,
-            build(
-                case.model_dump(mode="json"),
-                work.model_dump(mode="json"),
-                review,
-                papers={
-                    d.sha256[:6].upper(): d.doc_type.value
-                    for d in documents_repo.list_documents(self._conn(), case_id)
-                },
-                declared=[
-                    (g.taxable_outward_paise, e)
-                    for g in (
-                        parsed_docs.list_gst_returns(self._conn(), case_id, run) if run else ()
-                    )
-                    if (e := g.field_ev_ids.get("taxable_outward_paise"))
-                ],
-            ),
-            statements=bank_statements.list_bank_statements(self._conn(), case_id, run)
-            if run
-            else (),
-            review=review or None,
-            policy={
-                "rate_by_grade": engine.rate_bps_by_grade,
-                "tenures": engine.tenures_months,
-                "floor_text": cover.split()[-1],
-                "cap_paise": int(cap.split()[-1]),
-            },
+        return Known(
+            case=stored,
+            cards=cards,
+            review=review,
+            risk=work.risk.model_dump(mode="json") if work.risk is not None else None,
+            papers=tuple(d.doc_type.value for d in files),
+            statements=tuple(statements),
+            names=_printed_names(conn, case_id, run) if run else (),
+            policy=policy_numbers(),
+            reasons={r.rule_id: r.reason for r in engine_view().rules},
             writer=self._writer,
         )
 
@@ -439,7 +524,89 @@ class LifecycleServices:
             synthetic=self._synthetic_cases,
             request_id=request_id,
         )
+        if request.email is not None:
+            self.set_email(actor, record.case_id, request.email)
         return self._detail(conn, record)
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        conn = self._conn()
+        return changes_view(
+            conn, case_id, lambda p: _packet_view(p, _applicant_keys(conn, case_id, p.run_no))
+        )
+
+    # ------------------------------------------------------------ messages to the customer
+    def get_email(self, case_id: str) -> str | None:
+        return customer_messages_repo.get_email(self._conn(), case_id)
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        return customer_messages_repo.list_for_case(self._conn(), case_id)
+
+    # ------------------------------------------------------------ consent records
+    def _consent_view(self, conn: sqlite3.Connection, c: consents_repo.Consent) -> ConsentView:
+        return ConsentView(
+            consent_id=c.consent_id,
+            basis=c.basis,
+            purpose=c.purpose,
+            notice_version=c.notice_version,
+            recorded_by_name=self._name_of(conn, c.recorded_by),
+            recorded_at=c.recorded_at,
+        )
+
+    def list_consents(self, case_id: str) -> ConsentListView | None:
+        conn = self._conn()
+        if cases.get_case(conn, case_id) is None:
+            return None
+        rows = consents_repo.list_for_case(conn, case_id)
+        return ConsentListView(
+            case_id=case_id, records=[self._consent_view(conn, c) for c in rows], note=CONSENT_NOTE
+        )
+
+    def record_consent(
+        self, actor: AuthenticatedUser, case_id: str, body: ConsentBody
+    ) -> ConsentView:
+        conn = self._conn()
+        try:
+            consent = consents.record(
+                conn, self._clock, case_id,
+                basis=body.basis, purpose=body.purpose, notice_version=body.notice_version, by=actor.user_id,
+            )  # fmt: skip
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+        except consents.MayNotRecordError as exc:
+            raise ApiError("E-AUTH-003") from exc
+        return self._consent_view(conn, consent)
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None:
+        try:
+            customer_messages.set_email(self._conn(), self._clock, case_id, email, by=actor.user_id)
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        try:
+            return customer_messages.begin(
+                self._conn(), self._clock, case_id,
+                language=language, to=to, subject=subject, body=text, key=key, by=actor.user_id,
+            )  # fmt: skip
+        except LookupError as exc:
+            raise ApiError("E-API-005") from exc
+        except customer_messages.MayNotSendError as exc:
+            raise ApiError("E-AUTH-003") from exc
+        except customer_messages.NothingToTellError as exc:
+            raise ApiError("E-API-008", {"status": str(exc)}) from exc
+        except customer_messages.AddressChangedError as exc:
+            raise ApiError("E-API-002", {"fields": "body.to"}) from exc
+        except customer_messages.KeyReusedError as exc:
+            raise ApiError("E-API-003") from exc
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        customer_messages.finish(
+            self._conn(), self._clock, message, status, problem, request_id=request_id
+        )
 
     def remove_case(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> None:
         conn = self._conn()
@@ -558,39 +725,90 @@ class LifecycleServices:
             )
         except ValidationError as exc:
             raise ApiError("E-API-002", {"fields": "body.reason_text"}) from exc
+        if request.kind is DecisionKind.APPROVE:
+            self._papers_unchanged(conn, actor, request, request_id)
         decision = lifecycle.submit_decision(
             conn, self._clock, request, actor.user_id, request_id=request_id
         )
         return _decision_view(decision)
 
+    def _papers_unchanged(
+        self,
+        conn: sqlite3.Connection,
+        actor: AuthenticatedUser,
+        request: DecisionRequest,
+        request_id: str,
+    ) -> None:
+        """Nobody approves a loan on a paper that is not the uploaded one any more. The refusal goes to the audit
+        trail. Reject and Send back need no paper."""
+        if self._files is None:
+            return
+        uploaded = upload_sessions.uploaded_documents(conn, request.case_id)
+        for document in documents_repo.list_documents(conn, request.case_id):
+            if not self._files.changed(document, uploaded=document.doc_id in uploaded):
+                continue
+            with db.transaction(conn):
+                audit_chain.append_event(
+                    conn,
+                    action=AuditAction.DECISION_REFUSED,
+                    actor_kind=ActorKind.USER,
+                    actor_user_id=actor.user_id,
+                    case_id=request.case_id,
+                    run_no=request.run_no,
+                    subject_ref=document.doc_id,
+                    error_code="E-UPL-006",
+                    request_id=request_id,
+                    at=self._clock.now(),
+                )
+            raise ApiError("E-UPL-006", {"doc_type": document.doc_type.value})
+
     # ------------------------------------------------------------ audit
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]:
-        """Newest first. The store has no action filter, offset or count, so the adapter filters the newest
-        `_AUDIT_SCAN_MAX` events itself (request #5)."""
+        """One page, newest first, and how many events match in all."""
         conn = self._conn()
-        events = lifecycle.list_audit(conn, case_id, limit=_AUDIT_SCAN_MAX)
-        matching = [e for e in events if action is None or e.action == action]
-        return [self._audit_view(conn, e) for e in matching[offset : offset + limit]], len(matching)
+        actions = None if action is None else frozenset({action})
+        if decisions_only:
+            actions = DECISION_ACTIONS & (actions or DECISION_ACTIONS)
+        shown, total = audit_log.page(conn, case_id, actions, offset=offset, limit=limit)
+        found = (cases.get_case(conn, i) for i in {e.case_id for e in shown} if i)
+        names = {r.case_id: r.applicant_name for r in found if r}
+        people = {i: users.get_by_id(conn, i) for i in {e.actor_user_id for e in shown} if i}
+        return [self._audit_view(conn, e, names, people) for e in shown], total
 
     @staticmethod
     def _name_of(conn: sqlite3.Connection, user_id: str | None) -> str | None:
         user = None if user_id is None else users.get_by_id(conn, user_id)
         return None if user is None else user.username
 
-    def _audit_view(self, conn: sqlite3.Connection, e: AuditEvent) -> AuditEventView:
+    def _audit_view(
+        self,
+        conn: sqlite3.Connection,
+        e: AuditEvent,
+        names: Mapping[str, str | None],
+        people: Mapping[str, users.StoredUser | None],
+    ) -> AuditEventView:
         decision = None
         if e.action == AuditAction.DECISION_ACCEPTED and e.case_id and e.run_no is not None:
             decision = decisions_repo.get_for_run(conn, e.case_id, e.run_no)
+        person = people.get(e.actor_user_id) if e.actor_user_id else None
         return AuditEventView(
             seq=e.seq,
             at=e.at,
             action=e.action,
             actor_user_id=e.actor_user_id,
-            actor_name=self._name_of(conn, e.actor_user_id),
+            actor_name=None if person is None else person.username,
+            actor_role=None if person is None else person.role,
             decision=None if decision is None else decision.kind,
             case_id=e.case_id,
+            business=names.get(e.case_id) if e.case_id else None,
             subject_ref=e.subject_ref,
             error_code=e.error_code,
             request_id=e.request_id,
@@ -603,6 +821,12 @@ class LifecycleServices:
         if broken is not None:
             return AuditVerifyResponse(ok=False, events_checked=broken, first_broken_seq=broken)
         return AuditVerifyResponse(ok=True, events_checked=len(audit_log.all_rows_in_order(conn)))
+
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        taken = audit_chain.checkpoint(self._conn(), self._clock.now())
+        return AuditCheckpointView(
+            seq=taken.seq, hash=taken.hash, count=taken.count, taken_at=taken.taken_at
+        )
 
     # ------------------------------------------------------------ view building
     @staticmethod
@@ -637,10 +861,9 @@ class LifecycleServices:
         )
 
     def _detail(self, conn: sqlite3.Connection, record: CaseRecord) -> CaseDetail:
-        """`created_by` comes from the case's CASE_CREATED audit event. The store keeps no status history
+        """`created_by` is the value the approval rule reads (E-DEC-008). The store keeps no status history
         (request #5): the history shows creation (always DRAFT) and the current status only."""
-        events = lifecycle.list_audit(conn, record.case_id, limit=_AUDIT_SCAN_MAX)
-        created = next((e for e in events if e.action == AuditAction.CASE_CREATED), None)
+        created_by = cases.created_by(conn, record.case_id)
         history = [StatusChange(status=CaseStatus.DRAFT, at=record.created_at)]
         if record.status != CaseStatus.DRAFT:
             history.append(StatusChange(status=record.status, at=record.updated_at))
@@ -648,7 +871,8 @@ class LifecycleServices:
         return CaseDetail(
             **self._summary(conn, record).model_dump(),
             created_at=record.created_at,
-            created_by=None if created is None else created.actor_user_id,
+            created_by=created_by,
+            created_by_name=self._name_of(conn, created_by),
             status_history=history,
             last_decision=None
             if decision is None
@@ -664,6 +888,17 @@ class LifecycleServices:
 
 
 # ---------------------------------------------------------------- contract record -> API view
+def _run_ms(conn: sqlite3.Connection, case: CaseSummary) -> int:
+    """How long the last run of the agents took, from its stored start and end."""
+    if case.current_run_no is None:
+        return 0
+    started, finished = activity.run_times(conn, case.case_id, case.current_run_no)
+    if started is None or finished is None:
+        return 0
+    took = datetime.fromisoformat(finished) - datetime.fromisoformat(started)
+    return round(took.total_seconds() * 1000)
+
+
 def _user_record(stored: users.StoredUser) -> UserRecord:
     return UserRecord(
         user_id=stored.user_id,
@@ -824,7 +1059,7 @@ def _decision_view(d: Decision) -> DecisionView:
 
 
 def seed_dev_users(services: LifecycleServices, hasher: PasswordHasher) -> dict[str, str]:
-    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create officer1/analyst1/admin1 if they do
+    """DEV ONLY (called by `create_app` only when SAAKSHYA_ENV=dev): create the `DEV_USERS` that do
     not exist yet, each with a random password. Returns {username: password} for the users created now; users
     that already exist keep the password shown when they were created (delete the dev database to reset).
 

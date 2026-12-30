@@ -13,24 +13,8 @@ code, .mono { font: 500 13px/22px var(--font-mono); }
   a, button, .btn, .chip, .tab, input, select, textarea { transition: background-color 120ms, border-color 120ms, color 120ms; }
 }
 
-/* Frame (page 13) */
-.header { border-bottom: 1px solid var(--text); background: var(--page); }
-.header-inner { max-width: var(--content); margin: 0 auto; padding: 0 var(--space-3); min-height: var(--header); display: flex; align-items: center; gap: var(--space-4); }
-.brand { display: inline-flex; align-items: baseline; gap: var(--space-2); text-decoration: none; color: var(--text); }
-.brand-name { font: 800 26px/26px var(--font-display); }
-.brand-dot { color: var(--accent); }
-.brand-mark { font: 400 15px/22px var(--font-mark); color: var(--muted); }
-.nav { display: flex; gap: var(--space-4); align-self: stretch; }
-.nav a { display: inline-flex; align-items: center; text-decoration: none; color: var(--muted); font-weight: 500; border-bottom: 3px solid transparent; }
-.nav a:hover { color: var(--text); }
-.nav a[aria-current="page"] { color: var(--text); border-bottom-color: var(--accent); }
-.header-end { margin-left: auto; display: flex; align-items: center; gap: var(--space-3); }
-.user { color: var(--muted); }
 .linklike { background: none; border: 0; padding: 0; min-height: 0; color: var(--text); text-decoration: underline; text-underline-offset: 3px; font: inherit; cursor: pointer; }
 .linklike:hover { background: none; }
-.slimnote { max-width: var(--content); margin: 0 auto; padding: var(--space-1) var(--space-3); color: var(--muted); font-size: 13px; }
-.main { max-width: var(--content); margin: 0 auto; padding: var(--space-4) var(--space-3) var(--space-6); }
-.footer { border-top: 1px solid var(--rule); padding: var(--space-2) var(--space-3); color: var(--muted); font-size: 13px; }
 
 /* Boxes (page 8: square corners, no shadow) */
 .card, .box { border: 1px solid var(--rule); border-radius: 0; padding: var(--space-4); background: var(--card); }
@@ -52,7 +36,7 @@ button:where(:not(:disabled)):hover, .btn:hover { background: var(--sunk); }
 .btn-danger:where(:not(:disabled)):hover { background: var(--stopbg); }
 button:disabled, .btn:disabled { background: var(--sunk); color: var(--muted); border-color: var(--rule); cursor: not-allowed; }
 button + button, .btn + .btn { margin-left: var(--space-2); }
-.tab + .tab, .theme-switch button + button, .actions > button + button { margin-left: 0; }
+.tab + .tab, .round, .actions > button + button { margin-left: 0; }
 .actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 form { display: grid; gap: var(--space-3); }
 label { font-weight: 500; }
@@ -97,18 +81,6 @@ caption { text-align: left; padding-bottom: var(--space-2); }
 span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var(--space-2); font-size: 13px; }
 .stub { color: var(--warn); background: var(--warnbg); border: 2px dashed var(--warn); padding: 12px var(--space-3); margin: var(--space-3) 0; font-weight: 600; }
 
-/* Tabs (page 15) */
-.tabs { display: flex; gap: var(--space-4); border-bottom: 1px solid var(--text); margin: var(--space-4) 0; }
-.tab { background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; min-height: 40px; padding: 0; color: var(--muted); font: 500 15px/22px var(--font-sans); margin-bottom: -1px; }
-.tab:hover { background: none; color: var(--text); }
-.tab[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
-.tab-count { color: var(--muted); }
-
-/* Theme switch (page 13) */
-.theme-switch { display: inline-flex; border: 1px solid var(--edge); border-radius: var(--radius); }
-.theme-switch button { min-height: 28px; border: 0; border-radius: 0; padding: 0 var(--space-2); font-size: 13px; background: transparent; color: var(--muted); }
-.theme-switch button[aria-pressed="true"] { background: var(--btn); color: var(--onbtn); }
-
 /* Existing parts, now on the tokens */
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); }
 .facts dt { font-weight: 600; }
@@ -123,90 +95,4 @@ span.error, span.ok { background: none; border: 0; padding: 0; margin: 0 0 0 var
 .evidence-says { font-weight: 600; margin: 0 0 var(--space-2); overflow-wrap: anywhere; }
 .icon { flex: none; vertical-align: -3px; }
 
-/* Case page (page 15): tabs on the left, the decision panel on the right; below 1000 px the panel moves under the
-   banner. Part 2 styles the banner and the panel themselves. */
-.case-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: var(--space-5); align-items: start; margin-top: var(--space-4); }
 .level { align-items: stretch !important; } /* lib/useLevel.ts: only when both sides almost end on one line */
-.case-layout-single { grid-template-columns: minmax(0, 1fr); }
-.case-main { min-width: 0; display: flex; flex-direction: column; }
-.case-main > .tabpanel:not([hidden]) { flex: 1; display: flex; flex-direction: column; }
-.tabpanel > .summary, .tabpanel > .tools { flex: 1; display: flex; flex-direction: column; }
-.level .tabpanel > .summary > :last-child, .level .tabpanel > .tools > :last-child { flex: 1; }
-.case-main > .tabs { margin-top: 0; }
-
-/* Page title: case id small above the business name, both inside #case-title. */
-/* Case page: a smaller gap between the Demo path note and the title, so the decision buttons fit at 1366 x 768. */
-.main:has(.case-page) { padding-top: var(--space-2); }
-.case-page > p:first-child { margin: 0; }
-.case-page .case-layout { margin-top: var(--space-3); }
-.case-title { margin: var(--space-1) 0; }
-.case-title .case-id { display: block; font: 500 13px/22px var(--font-mono); color: var(--muted); }
-.case-title .case-name { margin-right: var(--space-2); }
-.case-title .chip { vertical-align: middle; }
-.case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin: 0 0 var(--space-2); }
-.case-actions p { margin: 0; }
-.case-actions > div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin: 0; }
-.case-actions > div.warn { padding: var(--space-2) var(--space-3); }
-.case-actions .error { flex-basis: 100%; margin: 0; }
-.case-meta { color: var(--muted); }
-
-/* Decision banner (page 15): answer first. Solid red only for Blocked; a green tint, not solid, for Can be approved. */
-.decision-banner { display: grid; grid-template-columns: minmax(260px, 1fr) auto; align-items: stretch; border: 1px solid var(--rule); background: var(--card); margin: var(--space-3) 0 0; }
-.decision-banner .label { margin: 0; }
-/* Only the answer on the left carries the tone; the facts sit on the card colour, with thin lines between them. */
-.banner-answer { padding: var(--space-3) var(--space-4); }
-.banner-word { font: 800 34px/37px var(--font-display); margin: var(--space-1) 0; }
-.banner-line { margin: 0; }
-.banner-detail { margin: var(--space-1) 0 0; font-size: 13px; }
-.decision-banner-solid { border-color: var(--solid); }
-.decision-banner-solid .banner-answer { background: var(--solid); color: var(--onsolid); }
-.decision-banner-solid .banner-answer .label { color: var(--onsolid); }
-.decision-banner-pass { border-color: var(--pass); }
-.decision-banner-pass .banner-answer { background: var(--passbg); }
-.decision-banner-pass .banner-word { color: var(--pass); }
-.decision-banner-warn { border-color: var(--warn); }
-.decision-banner-warn .banner-answer { background: var(--warnbg); }
-.decision-banner-warn .banner-word { color: var(--warn); }
-.decision-banner-stop { border-color: var(--stop); }
-.decision-banner-stop .banner-answer { background: var(--stopbg); }
-.decision-banner-stop .banner-word { color: var(--stop); }
-.banner-facts { display: flex; margin: 0; }
-.banner-facts > div { padding: var(--space-3) var(--space-4); border-left: 1px solid var(--rule); }
-.banner-facts dd { margin: 0; }
-.banner-grade { font: 800 34px/37px var(--font-display); }
-.banner-grade-none { font: 500 15px/22px var(--font-sans); padding-top: var(--space-1); }
-.banner-money { font: 500 23px/37px var(--font-mono); font-variant-numeric: tabular-nums; }
-.banner-sub { font-size: 13px; opacity: 0.85; }
-
-/* Decision panel (page 15): at the top of the right side; moves under the banner below 1000 px. */
-.decision-panel { padding-top: var(--space-3); }
-.decision-panel h2 { margin-top: 0; }
-/* Buttons full width, one below the other. */
-.decision-panel .actions { flex-direction: column; }
-.decision-panel .actions button { width: 100%; }
-.decision-counts { display: flex; gap: var(--space-2); margin: 0 0 var(--space-2); }
-.decision-panel textarea { min-height: 64px; }
-.binding .facts { margin: 0 0 var(--space-2); }
-/* R1: case version and run on one line, always in view above the buttons. */
-.binding-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); }
-.binding-line dd { margin-right: var(--space-3); }
-/* The two hashes fold under Technical details, below the buttons. */
-.tech { border-top: 1px solid var(--rule); padding-top: var(--space-2); margin: var(--space-3) 0 0; }
-.tech summary { cursor: pointer; font-weight: 500; color: var(--muted); }
-.tech[open] summary { margin-bottom: var(--space-2); }
-.decision-panel-none { border: 1px solid var(--rule); padding: var(--space-4); background: var(--card); }
-
-/* History (page 17): a line of steps; the newest status is marked orange. */
-.timeline { list-style: none; padding: 0; margin: 0; border-left: 2px solid var(--rule); }
-.timeline li { position: relative; padding: 0 0 var(--space-3) var(--space-4); }
-.timeline li::before { content: ""; position: absolute; left: -7px; top: 6px; width: 10px; height: 10px; border: 2px solid var(--edge); background: var(--page); }
-.timeline li.timeline-newest::before { border-color: var(--accent); background: var(--accent); }
-.timeline time { display: block; color: var(--muted); font-size: 13px; }
-
-@media (max-width: 999px) {
-  .case-layout { grid-template-columns: minmax(0, 1fr); }
-  .decision-panel { order: -1; }
-  .decision-banner { grid-template-columns: minmax(0, 1fr); }
-  .banner-facts { flex-wrap: wrap; border-top: 1px solid var(--rule); }
-  .banner-facts > div:first-child { border-left: 0; }
-}

@@ -13,7 +13,12 @@ from saakshya.api.auth import AdminDep, DeciderDep
 from saakshya.api.deps import AuditEntry, RequestIdDep, ServicesDep, SettingsDep
 from saakshya.api.errors import error_responses
 from saakshya.api.routers.cases import page_window
-from saakshya.api.schemas import AuditAction, AuditListResponse, AuditVerifyResponse
+from saakshya.api.schemas import (
+    AuditAction,
+    AuditCheckpointView,
+    AuditListResponse,
+    AuditVerifyResponse,
+)
 
 router = APIRouter(prefix="/api/v1/audit", tags=["audit"])
 _ERRORS = error_responses(401, 403, 422, 503)
@@ -26,12 +31,15 @@ def list_audit(
     settings: SettingsDep,
     case_id: Annotated[str | None, Query(pattern=r"^[A-Za-z0-9-]{1,64}$")] = None,
     action: Annotated[AuditAction | None, Query()] = None,
+    decisions: Annotated[
+        bool, Query(description="only the decisions, and the refused ones")
+    ] = False,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     page_size: Annotated[int | None, Query(ge=1)] = None,
 ) -> AuditListResponse:
     """Officers and admins. Newest first."""
     offset, limit = page_window(page, page_size, settings.page_size_default, settings.page_size_max)
-    items, total = services.list_audit(case_id, action, offset, limit)
+    items, total = services.list_audit(case_id, action, offset, limit, decisions_only=decisions)
     return AuditListResponse(items=items, page=page, page_size=limit, total=total)
 
 
@@ -53,3 +61,9 @@ def verify_audit(
         )
     )
     return result
+
+
+@router.get("/checkpoint", response_model=AuditCheckpointView, responses=_ERRORS)
+def audit_checkpoint(user: DeciderDep, services: ServicesDep) -> AuditCheckpointView:
+    """Officers and admins. The last line, to be kept elsewhere. It protects only what was written before it."""
+    return services.audit_checkpoint()

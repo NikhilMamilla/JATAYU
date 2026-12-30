@@ -1,0 +1,90 @@
+/* The credit memo as a paper (pages/memo/PrintMemo.tsx): black on white, whatever the theme of the screen is. The first
+   part is the screen, the second part is A4. */
+.memo-page { width: 940px; max-width: 100%; margin: 0 auto; }
+.memo-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; margin: 0 0 18px; }
+.memo-bar .back { margin: 0; }
+.memo-bar h1 { flex: 1; margin: 0; font: 800 40px/48px var(--font-display); }
+.memo-bar button { min-height: 48px; margin: 0; padding: 0 20px; font: 700 16px/22px var(--font-sans); }
+.printout { --paper: white; --ink: #111; --line: #777; --band: #eee; --soft: #555; --good: #1f6b3a; --bad: #a3172b; --wait: #7f5200; position: relative; box-sizing: border-box; margin: 0 0 24px; padding: 56px 60px; border: 1px solid #c9c4b8; background: var(--paper); box-shadow: 0 10px 34px color-mix(in srgb, black 14%, transparent); color: var(--ink); font: 400 15px/22px var(--font-serif); color-scheme: light; }
+.printout * { box-sizing: border-box; color: var(--ink); }
+.printout header { padding-bottom: 14px; border-bottom: 3px solid var(--ink); }
+.printout header p { margin: 2px 0; }
+.printout header .printout-logo { position: absolute; top: 56px; right: 60px; display: flex; align-items: center; gap: 8px; margin: 0; }
+.printout-logo strong { font: 800 22px/28px var(--font-display); }
+.printout .printout-logo span { color: var(--accent); }
+.printout .printout-title { margin: 0; padding: 0; border: 0; font: 800 30px/36px var(--font-display); }
+.printout .printout-name { margin: 4px 0; font: 700 21px/27px var(--font-display); }
+.printout h2 { margin: 24px 0 10px; padding-bottom: 4px; border-bottom: 1.5px solid var(--ink); font: 800 19px/24px var(--font-display); }
+.printout h3 { margin: 12px 0 3px; font: 700 15px/21px var(--font-sans); }
+.printout p { max-width: none; }
+.printout section > p { margin: 0 0 4px; }
+.printout sup { color: var(--soft); font: 400 11px/11px var(--font-sans); }
+.printout .printout-small { margin: 3px 0; font-size: 13px; line-height: 19px; }
+.printout .printout-facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; margin: 18px 0 12px; border: solid var(--ink); border-width: 1px 0 0 1px; }
+.printout-facts > div { padding: 9px 12px; border: solid var(--ink); border-width: 0 1px 1px 0; }
+.printout-facts > div:last-child { grid-column: span 2; }
+.printout .printout-facts dt { color: var(--soft); font: 400 12px/16px var(--font-sans); }
+.printout .printout-facts dd { margin: 2px 0 0; font: 700 15px/20px var(--font-sans); overflow-wrap: anywhere; }
+.printout .printout-answer { margin: 0 0 6px; padding: 12px 16px; border: 2px solid currentColor; font: 700 18px/24px var(--font-sans); }
+.printout .printout-answer-pass { color: var(--good); }
+.printout .printout-answer-stop { color: var(--bad); }
+.printout .printout-answer-warn { color: var(--wait); }
+.main .printout table { width: 100%; border-collapse: collapse; margin: 0; background: var(--paper); }
+.main .printout :is(th, td) { padding: 6px 10px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); text-align: left; vertical-align: top; font: 400 13px/18px var(--font-sans); text-transform: none; letter-spacing: 0; }
+.main .printout th { background: var(--band); font-weight: 700; }
+.printout ol { margin: 0; padding-left: 22px; }
+.printout li { margin: 0 0 4px; }
+.printout .printout-sources { columns: 3; column-gap: 18px; list-style: none; padding: 0; font: 400 11px/15px var(--font-sans); }
+.printout .printout-sources li { margin: 0 0 2px; padding-left: 26px; text-indent: -26px; break-inside: avoid; }
+.printout .printout-sign { margin-top: 42px; padding-top: 4px; border-top: 1px solid var(--ink); width: 60%; }
+.printout .printout-signed { margin-top: 18px; break-inside: avoid; }
+.printout .printout-signed p { margin: 2px 0; }
+.printout .printout-signed .printout-signature { width: 60%; margin: 0 0 4px; padding: 0 0 2px; border-bottom: 1px solid var(--ink); font: 400 30px/42px "Segoe Script", "Snell Roundhand", "Brush Script MT", cursive; overflow-wrap: anywhere; }
+/* A sheet of paper is narrow too, so these are for the screen only. */
+@media screen {
+@container page (max-width: 676px) {
+  .printout { padding: 24px 16px; }
+  .printout header .printout-logo { position: static; margin-bottom: 12px; }
+  .printout .printout-facts { grid-template-columns: 1fr 1fr; }
+  .printout .printout-sources { columns: 1; }
+}
+}
+
+@page { size: A4; margin: 16mm 16mm 18mm; }
+@media print {
+  @page {
+    @bottom-left { content: "Made-up data"; font: 9pt sans-serif; }
+    @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
+  }
+  html:has(.printout), body:has(.printout) { background: white; color-scheme: light; scrollbar-gutter: auto; }
+  body:has(.printout) :has(> .main) > :not(.main), .memo-bar { display: none; }
+  .main:has(.printout) { max-width: none; margin: 0; padding: 0; }
+  .memo-page { width: auto; }
+  .printout { margin: 0; padding: 0; border: 0; box-shadow: none; font: 400 10pt/14pt var(--font-serif); print-color-adjust: exact; }
+  .printout header { padding-bottom: 8pt; border-bottom-width: 2pt; }
+  .printout header p { margin: 1pt 0; }
+  .printout header .printout-logo { top: 0; right: 0; }
+  .printout-logo strong { font: 800 15pt/20pt var(--font-display); }
+  .printout .printout-title { margin: 0; font: 800 20pt/24pt var(--font-display); }
+  .printout .printout-name { margin: 2pt 0; font: 700 14pt/18pt var(--font-display); }
+  .printout h2 { margin: 12pt 0 4pt; padding-bottom: 2pt; border-bottom-width: 1pt; font: 700 13pt/16pt var(--font-display); break-after: avoid; }
+  .printout h3 { margin: 7pt 0 1pt; font: 700 10.5pt/14pt var(--font-sans); break-after: avoid; }
+  .printout section > p { margin: 0 0 3pt; orphans: 2; widows: 2; }
+  .printout sup { font: 400 8pt/8pt var(--font-sans); }
+  .printout .printout-small { margin: 2pt 0; font-size: 9pt; line-height: 13pt; }
+  .printout .printout-facts { margin: 9pt 0; break-inside: avoid; }
+  .printout-facts > div { padding: 5pt 7pt; }
+  .printout .printout-facts dt { font: 400 8.5pt/11pt var(--font-sans); }
+  .printout .printout-facts dd { font: 700 10.5pt/14pt var(--font-sans); }
+  .printout .printout-answer { margin: 0 0 6pt; padding: 6pt 9pt; border-width: 1.5pt; font: 700 12pt/16pt var(--font-sans); break-inside: avoid; }
+  .printout thead { display: table-header-group; }
+  .printout tr { break-inside: avoid; }
+  .main .printout :is(th, td) { padding: 2.5pt 6pt; font: 400 9pt/12pt var(--font-sans); }
+  .main .printout th { font-weight: 700; }
+  .printout ol { padding-left: 20pt; }
+  .printout li { margin: 0 0 2.5pt; break-inside: avoid; }
+  .printout .printout-sources { columns: 3; column-gap: 12pt; font: 400 8pt/10pt var(--font-sans); }
+  .printout .printout-sources li { margin: 0 0 1pt; padding-left: 16pt; text-indent: -16pt; }
+  .printout .printout-decision { break-inside: avoid; }
+  .printout .printout-sign { margin-top: 26pt; padding-top: 2pt; border-top-width: 0.5pt; }
+}

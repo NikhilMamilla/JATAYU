@@ -13,6 +13,7 @@ from synthetic.lab import make as lab
 from tests.api.test_lifecycle_services import CASES, StoreHarness, _decision_body, _err
 
 from saakshya.assistant.brief import build_brief
+from saakshya.assistant.letters import draft
 from saakshya.contracts.enums import DocType
 from saakshya.ingestion.slots import BankSlot
 from saakshya.orchestrator import ingestion_wiring, main
@@ -70,9 +71,9 @@ class Desk:
         body: dict[str, Any] = resp.json()
         return body
 
-    def post(self, case_id: str, tail: str, body: dict[str, Any]) -> Any:
+    def post(self, case_id: str, tail: str, body: dict[str, Any], who: str = "officer1") -> Any:
         return self.h.client.post(
-            f"{CASES}/{case_id}{tail}", json=body, headers=self.h.headers("officer1")
+            f"{CASES}/{case_id}{tail}", json=body, headers=self.h.headers(who)
         )
 
 
@@ -111,7 +112,7 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     answer = {"answer_text": "The owner says it is a printing mistake."}
     refused = desk.post(case_id, f"/objections/{hard['objection_id']}/answer", answer)
     assert refused.status_code == 409 and _err(refused) == "E-DEC-005", refused.text
-    refused = desk.post(case_id, "/decision", _decision_body(packet))
+    refused = desk.post(case_id, "/decision", _decision_body(packet), "officer2")
     assert refused.status_code == 409 and _err(refused) == "E-DEC-002"
     assert desk.h.count("decisions", case_id) == 0
 
@@ -120,9 +121,10 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     assert "It is not a recommendation" in memo and "hard rule did not pass" not in memo
     assert "bank statement" in memo and "CHK_" not in memo and "STATEMENT_" not in memo
     brief = build_brief(desk.get(case_id, ""), desk.get(case_id, "/workflow"), packet)
-    assert "Your bank statement again" in brief.letter
+    letter = draft("SENT_BACK", "en", BUSINESS, papers=brief.papers)[1]
+    assert "Your bank statement again" in letter
     for word in ("add up", "change", "wrong", "found", "check", "fraud", "edit"):
-        assert not re.search(rf"\b{word}", brief.letter.lower()), word
+        assert not re.search(rf"\b{word}", letter.lower()), word
 
     # the first page and the chat give the same reason
     seen = desk.h.client.get("/api/v1/engine/desk", headers=desk.h.headers("officer1")).json()
@@ -130,6 +132,14 @@ def test_a_changed_row_blocks_until_a_fresh_statement_is_read(
     asked = desk.post(case_id, "/questions", {"question": "Why is it blocked?"}).json()
     said = " ".join(line["text"] for line in asked["lines"])
     assert "bank statement does not add up" in said and "hard rule" not in said.lower()
+
+    # the way to a yes: the real rows are rebuilt to the stored grade, and the paper is what is missing
+    way = desk.h.client.get(
+        f"/api/v1/insight/cases/{case_id}/way", headers=desk.h.headers("officer1")
+    ).json()
+    assert way["verdict"] == "PAPERS" and "does not add up" in way["steps"][0]["text"]
+    assert way["then"].endswith("the grade is A and the full ₹20,00,000 fits.")
+    assert not any(s["text"] in letter or s["todo"] in letter for s in way["steps"])
 
     # sent back, a fresh statement, a new run
     back = _decision_body(packet, "SEND_BACK", "Please send a fresh statement from the bank.")

@@ -42,18 +42,25 @@ start)
     $python spikes/rishith/demo_live_files.py "$files" < /dev/null > "$files.txt"
     # The state file is written before anything starts, so stop can always find what was started.
     printf 'db=%s\noriginals=%s\nfiles=%s\napi=\nworker=\nweb=0\n' "$db" "$originals" "$files" > "$state"
-    api=$($compose --profile app run -d --rm --use-aliases --service-ports -e SAAKSHYA_SERVICES=store \
+    # The mail settings, if the owner made the file: only its path is passed on, never what is in it.
+    secrets="${SAAKSHYA_SECRETS_FILE:-$HOME/.saakshya/secrets.env}"
+    private=()
+    [ -f "$secrets" ] && private=(-v "$secrets:/run/saakshya/secrets.env:ro" -e SAAKSHYA_SECRETS_FILE=/run/saakshya/secrets.env)
+    # No --rm: Docker starts the API and the worker again after a crash (five times at most), and only a container that
+    # is kept can be started again. `stop` removes both.
+    api=$($compose --profile app run -d --use-aliases --service-ports -e SAAKSHYA_SERVICES=store \
         -e SAAKSHYA_DB_PATH="$db" -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" \
         -e SAAKSHYA_SAMPLES_DIR="/workspace/$samples" -e SAAKSHYA_ASSISTANT_MODEL="${SAAKSHYA_ASSISTANT_MODEL:-}" \
-        -e SAAKSHYA_OLLAMA_URL="${SAAKSHYA_OLLAMA_URL:-http://ollama:11434}" \
+        -e SAAKSHYA_OLLAMA_URL="${SAAKSHYA_OLLAMA_URL:-http://ollama:11434}" "${private[@]}" \
         api < /dev/null 2> /dev/null | tail -1)
     sed -i "s/^api=.*/api=$api/" "$state"
+    docker update --restart on-failure:5 "$api" < /dev/null > /dev/null
     # The question box may use the local model: the API joins the closed network of the Ollama container, if it runs.
     if [ -n "${SAAKSHYA_ASSISTANT_MODEL:-}" ]; then
         closed=$(docker network ls --format '{{.Name}}' | grep 'llm_internal$' | head -1 || true)
         [ -z "$closed" ] || docker network connect "$closed" "$api"
     fi
-    worker=$(docker run -d --name "saakshya-demo-worker-$stamp" -e PYTHONPATH=.:src -e SAAKSHYA_DB_PATH="$db" \
+    worker=$(docker run -d --restart on-failure:5 --name "saakshya-demo-worker-$stamp" -e PYTHONPATH=.:src -e SAAKSHYA_DB_PATH="$db" \
         -e SAAKSHYA_ORIGINALS_DIR="/workspace/$originals" -e SAAKSHYA_WORKER_ID="worker-demo-live" \
         -v "$repo:/workspace" -w /workspace -u "$(id -u):$(id -g)" saakshya-dev:local $worker_cmd < /dev/null)
     sed -i "s/^worker=.*/worker=$worker/" "$state"
@@ -79,7 +86,8 @@ start)
     ;;
 passwords)
     . "$state"
-    docker logs "$api" 2>&1 | awk '/^DEV ONLY - dev users/ { on = 1; next } on && /^=+$/ { exit } on'
+    # awk reads to the end: if it stopped early, `docker logs` would fail on a long log and so would this script.
+    docker logs "$api" 2>&1 | awk '/^DEV ONLY - dev users/ && !seen { on = seen = 1; next } on && /^=+$/ { on = 0 } on'
     ;;
 stop)
     [ -f "$state" ] || { echo "nothing to stop"; exit 0; }
@@ -88,7 +96,10 @@ stop)
         docker stop -t 30 "$worker" < /dev/null > /dev/null 2>&1 || true
         docker rm "$worker" < /dev/null > /dev/null 2>&1 || true
     fi
-    [ -n "$api" ] && docker stop -t 5 "$api" < /dev/null > /dev/null 2>&1 || true
+    if [ -n "$api" ]; then
+        docker stop -t 5 "$api" < /dev/null > /dev/null 2>&1 || true
+        docker rm "$api" < /dev/null > /dev/null 2>&1 || true
+    fi
     [ "$web" = 1 ] && $compose --profile app rm -sf web < /dev/null > /dev/null 2>&1 || true
     mv "$state" "$state.last"
     echo "stopped the worker, the API and the web app; the database stays at $db"

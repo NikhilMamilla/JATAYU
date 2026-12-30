@@ -12,7 +12,7 @@ from fastapi import APIRouter, Path, Query, Response, status
 from pydantic import StringConstraints
 
 from saakshya.api.activity_view import ActivityView
-from saakshya.api.auth import AnyRoleDep, DeciderDep
+from saakshya.api.auth import AdminDep, AnyRoleDep, DeciderDep
 from saakshya.api.deps import (
     IdempotencyKeyDep,
     IdempotencyStoreDep,
@@ -21,6 +21,8 @@ from saakshya.api.deps import (
     SettingsDep,
 )
 from saakshya.api.errors import ApiError, error_responses
+from saakshya.api.masking import PAGES_REFUSED
+from saakshya.api.report_view import CaseReportView
 from saakshya.api.schemas import (
     AnswerView,
     CaseDetail,
@@ -31,6 +33,7 @@ from saakshya.api.schemas import (
     EvidenceView,
     QuestionBody,
     ReviewPacket,
+    Role,
     RunStarted,
     WorkflowView,
 )
@@ -105,9 +108,18 @@ def get_workflow(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -
 
 
 @router.get("/{case_id}/activity", response_model=ActivityView, responses=_ERRORS)
-def get_activity(case_id: CaseIdPath, user: AnyRoleDep, services: ServicesDep) -> ActivityView:
-    """Who wrote what in the current run, and when. Readable while the run is going."""
+def get_activity(case_id: CaseIdPath, user: AdminDep, services: ServicesDep) -> ActivityView:
+    """Who wrote what in the current run, and when, for the admin. Readable while the run is going."""
     view = services.get_activity(case_id)
+    if view is None:
+        raise ApiError("E-API-005")
+    return view
+
+
+@router.get("/{case_id}/report", response_model=CaseReportView, responses=_ERRORS)
+def get_report(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> CaseReportView:
+    """Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report."""
+    view = services.get_report(case_id)
     if view is None:
         raise ApiError("E-API-005")
     return view
@@ -118,7 +130,7 @@ def ask_case(
     case_id: CaseIdPath, body: QuestionBody, user: AnyRoleDep, services: ServicesDep
 ) -> AnswerView:
     """Answer one question from what this case holds. A read: it changes nothing and can't decide anything."""
-    answer = services.ask_case(case_id, body.question)
+    answer = services.ask_case(case_id, body.question, body.after or "")
     if answer is None:
         raise ApiError("E-API-005")
     return answer
@@ -192,7 +204,10 @@ def get_document_page(
     ] = None,
 ) -> Response:
     """A picture of one page of one of this case's documents, for the View button. The file itself is never sent.
-    With `ev_id`, the bank row it cites is marked when it can be found on the page."""
+    With `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture
+    shows the full PAN and account number, and a picture cannot be masked (masking.py)."""
+    if user.role == Role.ANALYST:
+        raise ApiError("E-AUTH-003", {"reason": PAGES_REFUSED})
     found = services.get_document_page(case_id, doc_id, page, ev_id)
     if found is None:
         raise ApiError("E-API-005")
@@ -214,12 +229,14 @@ def remove_case(
 @router.post("", response_model=CaseDetail, status_code=status.HTTP_201_CREATED, responses=_ERRORS)
 def create_case(
     body: CreateCaseRequest,
-    user: AnyRoleDep,
+    user: DeciderDep,
     services: ServicesDep,
     idem_key: IdempotencyKeyDep,
     idem: IdempotencyStoreDep,
     request_id: RequestIdDep,
 ) -> CaseDetail:
+    """Officers and admins. An analyst can only look (decision 113)."""
+
     def action() -> CaseDetail:
         return services.create_case(user, body, request_id)  # audited by the services layer
 
@@ -235,12 +252,14 @@ def create_case(
 )
 def start_run(
     case_id: CaseIdPath,
-    user: AnyRoleDep,
+    user: DeciderDep,
     services: ServicesDep,
     idem_key: IdempotencyKeyDep,
     idem: IdempotencyStoreDep,
     request_id: RequestIdDep,
 ) -> RunStarted:
+    """Officers and admins. An analyst can only look (decision 113)."""
+
     def action() -> RunStarted:
         # The API never runs agents: starting a run enqueues a job for the worker (audited by the services layer).
         return services.start_run(user, case_id, request_id)

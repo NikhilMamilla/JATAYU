@@ -25,13 +25,34 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from saakshya.api.auth import AuthComponents, LoginLimiter, PasswordHasher, TokenService
+from saakshya.api.auth import (
+    AuthComponents,
+    AuthState,
+    LoginLimiter,
+    PasswordHasher,
+    TokenService,
+)
 from saakshya.api.deps import ApiSettings, Clock, IdempotencyStore, Services, SystemClock
 from saakshya.api.document_files import DocumentFiles
 from saakshya.api.errors import error_response, register_exception_handlers
-from saakshya.api.routers import audit, cases, decisions, engine, health, insight
+from saakshya.api.guide_online import Guide
+from saakshya.api.mailer import Mailer
+from saakshya.api.masking import AnalystMaskMiddleware
+from saakshya.api.routers import (
+    audit,
+    cases,
+    consent,
+    decisions,
+    engine,
+    health,
+    insight,
+    messages,
+    sanctions,
+)
 from saakshya.api.routers import auth as auth_router
+from saakshya.api.routers import settings as settings_router
 from saakshya.orchestrator.ingestion_wiring import upload_service_from_env
+from saakshya.store.crash import crash
 
 log = structlog.get_logger(__name__)
 
@@ -110,9 +131,13 @@ class RequestContextMiddleware:
             if response_started:
                 raise
             await error_response("E-API-001", request_id)(scope, receive, send_with_headers)
-        except Exception:
-            log.exception(
-                "unhandled_error", request_id=request_id, method=scope.get("method"), path=path
+        except Exception as exc:
+            log.error(
+                "unhandled_error",
+                request_id=request_id,
+                method=scope.get("method"),
+                path=path,
+                **crash(exc),
             )
             if response_started:
                 raise
@@ -178,6 +203,14 @@ def _announce_dev_credentials(credentials: dict[str, str], *, persistent: bool =
     sys.stderr.flush()
 
 
+def _stored_auth_state(services: Services | None) -> AuthState | None:
+    """The database-backed sign-in state when the services sit on the store; None (memory) for the DEV ONLY
+    in-memory services and test fakes, which have no database to keep it in."""
+    make = getattr(services, "auth_state", None)
+    state: AuthState | None = make() if callable(make) else None
+    return state
+
+
 def create_app(
     services: Services | None = None,
     settings: ApiSettings | None = None,
@@ -230,20 +263,43 @@ def create_app(
     app.state.upload_service = upload_service_from_env(
         os.environ, clock
     )  # None: the routes answer 503
+    auth_state = _stored_auth_state(services)
     app.state.auth = AuthComponents(
         hasher=hasher,
-        tokens=TokenService(secret, timedelta(minutes=settings.access_token_minutes), clock),
+        tokens=TokenService(
+            secret, timedelta(minutes=settings.access_token_minutes), clock, auth_state
+        ),
         limiter=LoginLimiter(
-            settings.login_max_failures, timedelta(minutes=settings.login_lockout_minutes), clock
+            settings.login_max_failures,
+            timedelta(minutes=settings.login_lockout_minutes),
+            clock,
+            auth_state,
         ),
     )
     app.state.idempotency = IdempotencyStore(
         timedelta(hours=settings.idempotency_ttl_hours), settings.idempotency_max_entries, clock
     )
 
+    app.state.mailer = Mailer.from_env()
+    app.state.guide = Guide.from_env()
+
     register_exception_handlers(app)
+    # inside RequestContextMiddleware: it sees the request state
+    app.add_middleware(AnalystMaskMiddleware)
     app.add_middleware(RequestContextMiddleware, settings=settings)
-    for router_module in (health, auth_router, cases, decisions, audit, engine, insight):
+    for router_module in (
+        health,
+        auth_router,
+        cases,
+        decisions,
+        audit,
+        engine,
+        insight,
+        messages,
+        consent,
+        sanctions,
+        settings_router,
+    ):
         app.include_router(router_module.router)
     optional = include_optional_routers(app, OPTIONAL_ROUTER_MODULES)
     if settings.env == "dev" and importlib.util.find_spec("synthetic") is not None:

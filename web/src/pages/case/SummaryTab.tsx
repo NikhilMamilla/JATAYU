@@ -1,13 +1,21 @@
 // Summary tab (UI guide v2, pages 15 and 16): exactly one key box, then up to 3 policy rules, then "Worth a look".
 // The key box is circular trading with the money circle when the case has it, otherwise the proposed loan. The screen
 // shows what the server sends and computes nothing: no risk score, no monthly chart, and never the cover before the
-// loan (the cover in the banner is DSCR_PROFORMA). Finding text is rendered as plain text.
-import type { FindingView, PolicyResultView, ReviewPacket } from "../../api/types";
-import { findingSentence, ruleWords } from "../../lib/words";
+// loan as if it were the one after it: both are named. Then the cash flow, what to ask the owner and the documents.
+// Finding text is rendered as plain text.
+import type { ReactNode } from "react";
+
+import type { BriefView, FindingView, ObjectionView, PolicyResultView, ReviewPacket, WorkflowView } from "../../api/types";
+import { Money } from "../../components/Money";
+import { OPTIONAL_KINDS, REQUIRED_KINDS } from "../../lib/documents";
+import { findingSentence, ruleValue, ruleWords } from "../../lib/words";
 import { Box, Chip, type ChipTone, type IconName, KeyBox, SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
+import { twoDecimalsDown } from "./DecisionBanner";
 import { MoneyCircle, rupeesText } from "./MoneyCircle";
-import type { CaseTabProps } from "./types";
+import { Completeness } from "./Completeness";
+import { RedFlags } from "./RedFlags";
+import type { CaseTab, CaseTabProps } from "./types";
 
 /** A finding as the API sends it; a CIRCULAR_TRADING one may carry money_circle (MoneyCircleView). */
 type Finding = FindingView;
@@ -123,10 +131,18 @@ const RESULT: Record<PolicyResultView["outcome"], [string, ChipTone, IconName]> 
   UNKNOWN: ["Not checked", "warn", "circle-help"],
 };
 
-function RulesBox({ results }: { results: PolicyResultView[] }) {
+type OpenTab = (tab: CaseTab) => void;
+
+/** The small button of a box that opens the tab with the whole of it. */
+function Go({ to, onTab, children }: { to: CaseTab; onTab?: OpenTab; children: ReactNode }) {
+  if (!onTab) return null;
+  return <button type="button" className="go" onClick={() => onTab(to)}>{children} →</button>;
+}
+
+function RulesBox({ results, onTab }: { results: PolicyResultView[]; onTab?: OpenTab }) {
   const passed = results.filter((r) => r.outcome === "PASS").length;
   return (
-    <Box title={`Policy rules: ${passed} of ${results.length} passed`}>
+    <Box title={`Policy rules: ${passed} of ${results.length} passed`} action={<Go to="rules" onTab={onTab}>See all {results.length}</Go>}>
       {results.length === 0 ? (
         <p className="muted">No policy results in this packet.</p>
       ) : (
@@ -135,16 +151,21 @@ function RulesBox({ results }: { results: PolicyResultView[] }) {
             <tr>
               <th scope="col">Rule</th>
               <th scope="col">Type</th>
+              <th scope="col">Found</th>
+              <th scope="col">Needed</th>
               <th scope="col">Result</th>
             </tr>
           </thead>
           <tbody>
             {rulesToShow(results).map((r) => {
               const [word, tone, icon] = RESULT[r.outcome];
+              const { value, limit } = ruleValue(r);
               return (
                 <tr key={r.rule_id}>
                   <td>{ruleWords(r.rule_id)}</td>
                   <td className="summary-kind">{r.rule_kind === "HARD" ? "Hard" : "Soft"}</td>
+                  <td>{value}</td>
+                  <td>{limit}</td>
                   <td className="summary-result">
                     <Chip tone={tone} icon={icon}>
                       {word}
@@ -215,20 +236,105 @@ function WorthALook({ findings, onEvidence }: { findings: Finding[]; onEvidence:
   );
 }
 
-export function SummaryTab({ packet, onEvidence }: CaseTabProps) {
+type Metric = ReviewPacket["metrics"][number];
+const FIGURES: [code: string, name: string, words: string][] = [
+  ["ABB", "Average bank balance", "from the bank statement"],
+  ["AVG_MONTHLY_TURNOVER", "Money in each month", "on average"],
+  ["DSCR_PROFORMA", "Cover after this loan", "times the debt payments"], // never the cover before it: 3.33 reads as far safer than it is
+  ["BANK_TO_GST_RATIO", "Bank against GST sales", "times the GST figure"],
+  ["CASH_DEPOSIT_SHARE", "Paid in as cash", "of all deposits"],
+  ["BOUNCE_COUNT", "Returned cheques", "and mandates"],
+];
+
+/** Two decimals, rounded as in the memo, on the digits: "1.2251" -> "1.23". Anything else comes back unchanged. */
+export function twoDecimals(text: string): string {
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(text.trim());
+  if (!m) return text;
+  const digits = (m[2] ?? "").padEnd(3, "0");
+  const cents = BigInt(`${m[1]}${digits.slice(0, 2)}`) + (digits.charAt(2) >= "5" ? 1n : 0n);
+  return `${cents / 100n}.${(cents % 100n).toString().padStart(2, "0")}`;
+}
+
+function Figure({ metric }: { metric: Metric }) {
+  const value = metric.value_text;
+  if (value === null) return <>—</>;
+  if (metric.unit === "PAISE") return <Money paise={value} />;
+  if (metric.unit === "BPS") return <>{twoDecimals(String(Number(value) / 100))}%</>;
+  if (metric.code === "DSCR_PROFORMA") return <>{twoDecimalsDown(value)}</>; // as in the strip above: never rounded up
+  return <>{metric.unit === "RATIO" ? twoDecimals(value) : value}</>;
+}
+
+/** Six figures of the cash flow agent. One it could not work out is a dash, and says so. */
+function CashFlow({ metrics, onTab }: { metrics: readonly Metric[]; onTab?: OpenTab }) {
+  const found = FIGURES.flatMap(([code, name, words]) => {
+    const metric = metrics.find((m) => m.code === code);
+    return metric ? [{ metric, name, words: metric.value_text === null ? "could not be worked out" : metric.status === "PARTIAL" ? `${words}, part of the year` : words }] : [];
+  });
+  if (found.length === 0) return null;
+  return (
+    <Box title="Cash flow" action={<Go to="memo" onTab={onTab}>Open the memo</Go>}>
+      <dl className="figures">
+        {found.map(({ metric, name, words }) => (
+          <div key={metric.code}>
+            <dt>{name}</dt>
+            <dd><Figure metric={metric} /></dd>
+            <dd className="figures-words">{words}</dd>
+          </div>
+        ))}
+      </dl>
+    </Box>
+  );
+}
+
+const ASKS = 3;
+
+function AskOwner({ asks, onTab }: { asks: BriefView["asks"]; onTab?: OpenTab }) {
+  return (
+    <Box title="What to ask the owner" action={<Go to="tools" onTab={onTab}>{asks.length > ASKS ? `See all ${asks.length} in Tools` : "Open Tools"}</Go>}>
+      <ol className="ask-owner">
+        {asks.slice(0, ASKS).map((a) => (
+          <li key={a.question}>
+            <strong>{a.question}</strong>
+            <small>{a.why}</small>
+          </li>
+        ))}
+      </ol>
+    </Box>
+  );
+}
+
+function Papers({ documents, onTab }: { documents: WorkflowView["documents"]; onTab?: OpenTab }) {
+  const here = new Set<string>(documents.map((d) => d.doc_type));
+  const count = (kinds: typeof REQUIRED_KINDS) => `${kinds.filter((k) => here.has(k.type)).length} of ${kinds.length}`;
+  return (
+    <Box title="Documents" action={<Go to="documents" onTab={onTab}>See the list</Go>}>
+      <dl className="figures figures-two">
+        <div><dt>Needed papers received</dt><dd>{count(REQUIRED_KINDS)}</dd></div>
+        <div><dt>Optional papers received</dt><dd>{count(OPTIONAL_KINDS)}</dd></div>
+      </dl>
+    </Box>
+  );
+}
+
+export function SummaryTab({ packet, onEvidence, brief = null, workflow = null, onTab, objections }: CaseTabProps & { brief?: BriefView | null; workflow?: WorkflowView | null; onTab?: OpenTab; objections?: readonly ObjectionView[] }) {
   const findings: Finding[] = packet.findings ?? [];
   const circular = findings.filter((f) => f.code === "CIRCULAR_TRADING").sort(bySeverity)[0];
   // Low findings, except the policy agent's: those are already in the rules.
   const low = findings.filter((f) => f.severity === "LOW" && f.agent !== "policy");
   return (
     <div className="summary">
+      <RedFlags policy_results={packet.policy_results ?? []} objections={objections ?? packet.objections ?? []} findings={findings} workflow={workflow} onTab={onTab} onEvidence={onEvidence} />
       {circular ? (
         <CircularBox finding={circular} onEvidence={onEvidence} />
       ) : (
         <LoanBox proposal={packet.proposal ?? {}} />
       )}
-      <RulesBox results={packet.policy_results ?? []} />
+      <RulesBox results={packet.policy_results ?? []} onTab={onTab} />
+      <Completeness results={packet.policy_results ?? []} documents={workflow === null ? null : workflow.documents.map((d) => d.doc_type)} />
+      <CashFlow metrics={packet.metrics ?? []} onTab={onTab} />
       {low.length > 0 && <WorthALook findings={low} onEvidence={onEvidence} />}
+      {brief !== null && brief.asks.length > 0 && <AskOwner asks={brief.asks} onTab={onTab} />}
+      {workflow !== null && <Papers documents={workflow.documents} onTab={onTab} />}
     </div>
   );
 }

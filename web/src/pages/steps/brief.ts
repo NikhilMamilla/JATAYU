@@ -2,7 +2,7 @@
 // what the server sent; amounts, points and counts are shown as stored.
 import type { CaseDetail, ReviewPacket, WorkflowView } from "../../api/types";
 import { missingKinds, OPTIONAL_KINDS, REQUIRED_KINDS } from "../../lib/documents";
-import { ruleWords } from "../../lib/words";
+import { hardStopClause, hardStopSentence } from "../../lib/ruleOutcome";
 import { rupeesText } from "../case/MoneyCircle";
 import { circleNotChecked } from "../engine/results";
 import { CAPS } from "../engine/scoreWords";
@@ -33,7 +33,7 @@ function intake({ workflow }: Input): Brief {
   const failed = workflow.documents.filter((d) => d.read_status === "FAILED" || d.read_status === "REJECTED").length;
   const looked = isPrepared(workflow)
     ? `${files}. This demo case was loaded as data; the files show that data.`
-    : `${files}. Each one is opened in its own locked process and searched for hidden text.`;
+    : `${files}. Each one is opened in its own process, with a time and memory limit, and searched for hidden text.`;
   if (workflow.status === "NEEDS_DOCS") {
     return {
       looked,
@@ -114,7 +114,7 @@ function policy({ packet }: Input): Brief {
       rules.length === 0
         ? "No rule results are stored for this run."
         : stopped.length > 0
-          ? `${stopped.length === 1 ? `One hard rule did not pass: ${ruleWords(stopped[0]?.rule_id ?? "")}.` : `${stopped.length} hard rules did not pass.`} That alone blocks the loan.`
+          ? `${hardStopSentence(stopped, stopped.length === 1)} That alone blocks the loan.`
           : passed === rules.length
             ? "Every rule passed."
             : "No hard rule failed. The others need the officer's attention.",
@@ -125,14 +125,15 @@ function policy({ packet }: Input): Brief {
 function structuring({ packet }: Input): Brief {
   const p = packet?.proposal;
   const none = !p || p.binding_constraint === "NONE_FEASIBLE";
+  const stopped = packet?.policy_results.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS") ?? [];
   return {
     looked: "The grade, the free cash, and the loans the business already pays.",
     found: none
       ? "No loan can be worked out from these facts, so it proposes nothing."
       : packet.blocking.blocked
         ? `By the cash alone, this loan could be repaid. It is still blocked: ${
-            packet.policy_results.some((r) => r.rule_kind === "HARD" && r.outcome !== "PASS")
-              ? "a hard rule did not pass"
+            stopped.length > 0
+              ? hardStopClause(stopped, false).replace(/\.$/, "")
               : packet.blocking.open_hard > 0
                 ? "nobody can answer the Challenger's objection away"
                 : "an objection needs an answer first"

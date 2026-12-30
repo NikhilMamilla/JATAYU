@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import date, datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
@@ -51,6 +51,11 @@ class ApiModel(BaseModel):
     """Base for every API model: immutable and strict about unknown fields."""
 
     model_config = ConfigDict(frozen=True, extra="forbid")
+
+
+EMAIL: Final = r"^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\.[A-Za-z0-9-]{1,63}){1,8}$"
+"""One plain address. No spaces, commas, quotes or line breaks, so it can't name a second receiver."""
+Email = Annotated[str, StringConstraints(max_length=254, pattern=EMAIL)]
 
 
 # ---------------------------------------------------------------- enums: the contract's own (contracts 0.2.2)
@@ -105,6 +110,7 @@ ErrorCode = Literal[
     "E-DEC-005",
     "E-DEC-006",
     "E-DEC-007",
+    "E-DEC-008",
     "E-SYS-001",
     "E-SYS-002",
     "E-SYS-003",
@@ -234,6 +240,9 @@ class CaseDecisionView(ApiModel):
 class CaseDetail(CaseSummary):
     created_at: datetime
     created_by: str | None = None
+    created_by_name: str | None = Field(
+        default=None, description="the username; null for a ready-made case"
+    )
     status_history: list[StatusChange]
     last_decision: CaseDecisionView | None = None
 
@@ -243,6 +252,9 @@ class CreateCaseRequest(ApiModel):
     (`store.lifecycle.create_case` takes the applicant name only)."""
 
     applicant_label: str = Field(min_length=1, max_length=120)
+    email: Email | None = Field(
+        default=None, description="Used only to tell the business the decision"
+    )
 
 
 class RunStarted(ApiModel):
@@ -581,6 +593,10 @@ class ReviewPacket(ApiModel):
     metrics: list[MetricView]
     findings: list[FindingView]
     blocking: BlockingSummary
+    two_papers: str | None = Field(
+        default=None,
+        description="Set only on a blocked case that holds two papers of one kind: what to do, for the officer",
+    )
     synthetic: bool
 
 
@@ -591,6 +607,11 @@ class AnswerObjectionRequest(ApiModel):
 
 class QuestionBody(ApiModel):
     question: str = Field(min_length=2, max_length=400)
+    after: str | None = Field(
+        default=None,
+        max_length=400,
+        description="What the last answer was about, so that `which date?` can point to it",
+    )
 
 
 class AnswerLineView(ApiModel):
@@ -609,10 +630,14 @@ class AnswerRowView(ApiModel):
 
 class AnswerView(ApiModel):
     how: str
-    """FACTS, MODEL, CALCULATED, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
+    """FACTS, MODEL, CALCULATED, ASKS, NOT_FOUND or REFUSED: said on the screen, so nobody has to guess who wrote it."""
     lines: list[AnswerLineView]
     rows: list[AnswerRowView] = Field(default_factory=list)
     dropped: int = 0
+    about: str = Field(default="", description="Send it back as `after` with the next question")
+    next: list[str] = Field(
+        default_factory=list, description="Two questions that this case can answer"
+    )
 
 
 class DecisionRequestBody(ApiModel):
@@ -642,6 +667,10 @@ class DecisionView(ApiModel):
 
 
 # ---------------------------------------------------------------- audit
+DECISION_ACTIONS: Final = frozenset({AuditAction.DECISION_ACCEPTED, AuditAction.DECISION_REFUSED})
+"""What "only the decisions" means in the audit trail: made, or refused by the system."""
+
+
 class AuditEventView(ApiModel):
     seq: int = Field(ge=0)
     at: datetime
@@ -650,10 +679,16 @@ class AuditEventView(ApiModel):
     actor_name: str | None = Field(
         default=None, description="the username of actor_user_id; null for the system"
     )
+    actor_role: Role | None = Field(
+        default=None, description="the role of actor_user_id today; null for the system"
+    )
     decision: DecisionKind | None = Field(
         default=None, description="which decision a DECISION_ACCEPTED event records"
     )
     case_id: str | None
+    business: UntrustedText | None = Field(
+        default=None, description="the business of case_id; null once the case was deleted"
+    )
     subject_ref: str | None
     error_code: str | None
     request_id: str
@@ -671,3 +706,13 @@ class AuditVerifyResponse(ApiModel):
     ok: bool
     events_checked: int = Field(ge=0)
     first_broken_seq: int | None = None
+
+
+class AuditCheckpointView(ApiModel):
+    """The last line of the audit trail, to keep outside this computer. `scripts/audit_checkpoint.py` reads it back."""
+
+    format: Literal["saakshya-audit-checkpoint-1"] = "saakshya-audit-checkpoint-1"
+    seq: int = Field(ge=0)
+    hash: str
+    count: int = Field(ge=0)
+    taken_at: datetime

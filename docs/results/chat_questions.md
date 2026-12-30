@@ -267,3 +267,94 @@ So the chat got about half of the new questions right. The 8 answers to somethin
 
 The development questions are in `benchmarks/assistant/questions_dev_set.json`. The office is rebuilt by `python -m benchmarks.assistant.office /ABSOLUTE/FOLDER ask FILE.json OUT.json`; the folder must be an absolute path.
 
+## Round 3, 25 December, night: staying on the topic
+
+**I wrote these 80 questions myself, and I also changed the chat. So this is not a fair test.** A fair one needs questions from somebody who has not seen the chat.
+
+The expected facts were written and committed before the questions were asked. Each set was asked once for its score, with the local model off, on the eight businesses of the office.
+
+| What the chat did | Set A: 40 questions, before any change (`f7bcaf3`) | Set B: 40 other questions, after the change (`fa00cac`) |
+|---|---|---|
+| Right | 10 | 28 |
+| Said "I don't have an answer" | 10 | 6 |
+| **Answered something else** | **20** | **6** |
+| Wrongly refused | 0 | 0 |
+
+Counted by the answer key. By hand, one answer of set A that the key calls right is wrong (question 21, credit score below 700: the chat gave the rule, not the cases), so set A is 9 right and 21 something else.
+
+**The aim was two or fewer answers about something else. We got 6 of 40.** That is much less than before, but about one new question in seven still gets an answer about another thing. Nothing was changed in the chat after set B, so its 12 misses are still there.
+
+A and B hold different questions, so the two columns can't be compared one to one. Between them the chat was also tried with about 200 practice questions that are not counted here.
+
+### The 12 misses of set B
+
+| # | Question | Asked in | What happened | What the chat said |
+|---|---|---|---|---|
+| 4 | which number in the passbook was tampered | here:edit | something else | 1 case with a changed number: Kaveri Plastics: ₹5,00,000, grade A, blocked. |
+| 5 | secret line in white colour, which paper? | case:hide | no answer | This case doesn't hold an answer to that, and I won't guess. For example: why is the grade what it is? How much did the business ask for? Which documents were given? |
+| 6 | whose GST paper is this actually | here:swap | something else | 7 files were given: loan application, KYC record, Udyam certificate, financial statements, credit bureau report, GST return (GSTR-3B), bank statement. All 6 mandatory doc... |
+| 8 | what did officer write while passing it | here:approved | something else | If a hard rule does not pass, the loan is blocked and nobody can approve it. No role can override a hard rule: not a manager and not an admin. The officer can reject the ... |
+| 19 | credit card usage is how much | case:approved | no answer | This case doesn't hold an answer to that, and I won't guess. For example: why is the grade what it is? How much did the business ask for? Which documents were given? |
+| 20 | marks for bounce entha ichharu | here:cheques | no answer | I don't have an answer to that, and I won't guess. For example: which case is the riskiest? What is the minimum credit score? How do I upload documents? |
+| 21 | list companies asking 15 lakh or more | desk | something else | There are 8 cases, 6 waiting for a decision: Ganga Steels: ₹30,00,000, grade A, approved. Surya Electricals: ₹20,00,000, grade A, ready for a decision. Himalaya Herbals: ... |
+| 24 | how many files did officer1 reject | desk | no answer | I don't have an answer to that, and I won't guess. For example: which case is the riskiest? What is the minimum credit score? How do I upload documents? |
+| 26 | any company below grade C | desk | something else | No case with grade C. |
+| 29 | what is the biggest amount we can lend to one shop | desk | no answer | I don't have an answer to that, and I won't guess. For example: which case is the riskiest? What is the minimum credit score? How do I upload documents? |
+| 34 | does approving send money to the customer | desk | something else | An objection is the Challenger's reason against the loan. The officer has to answer it before approving. A hard objection can't be answered away: nobody can approve, only... |
+| 36 | what does DSCR tell in simple words | desk | no answer | I don't have an answer to that, and I won't guess. For example: which case is the riskiest? What is the minimum credit score? How do I upload documents? |
+
+What is behind them:
+
+- **Wrong text picked by one word.** "Officer write while passing", "approving send money" and "whose GST paper" name nothing that the topic check knows, so an answer that shares a word gets through.
+- **A list with a condition that is not understood.** "15 lakh or more" (the limit stands after the number) and "below grade C" are read without the condition.
+- **Too careful.** "Biggest amount to one shop", "DSCR in simple words", "marks for bounce", "credit card usage" and "how many files did officer1 reject" have an answer in the app, but the chat doesn't find it or doesn't trust it.
+
+### The old questions, on the same version
+
+| Set | Before | After |
+|---|---|---|
+| The 120 | 114 | 115; no right answer turned wrong. New: "show payments to related party" |
+| The 30 | 30 | 30 |
+| The 259 development questions | 259 | 259 |
+| Set A again | 10 | 40, not a score: the chat was changed with it |
+
+What changed in the chat is in decision 102. The questions are in `benchmarks/assistant/questions_25dec_a.json` and `questions_25dec_b.json`.
+
+## 26 December 2026: Hetu and Sarathi
+
+30 new questions (`tests/assistant/thirty_questions.json`), 16 for Hetu and 14 for Sarathi. The expected answer was written down before any code. They were asked **once**, on the live demo with its three made-up businesses, with a stand-in for the online model.
+
+| | Result |
+|---|---|
+| By the words that were written down before | **28 of 30** |
+| Read by a person | 30 of 30 |
+
+The two that miss a word: question 6 expected dates in 2026, but the made-up statements are from 2025. Question 12 says "a ready text" where "message" was expected. The expectations were not changed afterwards.
+
+The old 120 questions: 115 right, as before. The two questions that went to the stand-in model held only the page and the question.
+
+This says how these wordings are answered. It doesn't say how good a real online model is: none was asked.
+
+## 26 December 2026, afternoon: general or about the app?
+
+The question was whether a help card may answer (decision 112). Two lists were written before the code: 20 general questions and 20 about the app.
+
+| | Before | After |
+|---|---|---|
+| The 3 general questions that got a wrong card | 0 of 3 | 3 of 3 |
+| 20 new general questions (right: no card of ours) | 16 | 20 |
+| 20 new questions about the app | 13 | 20 |
+
+The rule was changed until these were right, so they say little about new wordings. **40 more questions, asked once after that: 17 of 20 general and 17 of 20 about the app.** Two of the six misses were repaired afterwards. The others are still there: "how do I check if a coin is fake" gets the fraud rule, "how do I teach a new person my work" gets the list of waiting cases, and "where can I add a missing document" and "who changed what in a case" get a list of cases. Repaired later the same day (decision 113): "where can I add a missing document", and with it "where do I upload the GST return" and "where do I upload the KYC record", which also got a list of cases. All five old sets were asked again with the old and the new code: not one of the 489 answers changed.
+
+### The old questions, same office, old and new code
+
+| Set | Before | After |
+|---|---|---|
+| The 120 | 115 | 115, no answer changed |
+| The 30 | 30 | 30 |
+| The 259 development questions | 256 | 256 |
+| Set A | 38 of 40 | 38 of 40 |
+| Set B | 26 of 40 | 26 of 40 |
+
+The first version of the change lost one of the 30 and two of the 259. This comparison found them, and they are repaired and tested. The 259 stood at 259 before; the three were lost with the changes of 26 December, before this one. In set B one question ("how many files did officer1 reject") had no answer and now gets a rule that doesn't fit: wrong before and after.

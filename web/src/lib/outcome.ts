@@ -3,7 +3,8 @@
 import type { CaseSummary, ReviewPacket } from "../api/types";
 import type { ChipTone, IconName } from "../ui";
 import { rupeesText } from "../pages/case/MoneyCircle";
-import { checkWords, ruleWords } from "./words";
+import { didNotPass, hardStopSentence } from "./ruleOutcome";
+import { checkWords } from "./words";
 
 export interface Outcome {
   word: string;
@@ -52,6 +53,7 @@ function objectionReason(packet: ReviewPacket): string {
 export function packetOutcome(packet: ReviewPacket): Outcome {
   const rules = packet.policy_results;
   const stopped = rules.filter((r) => r.rule_kind === "HARD" && r.outcome !== "PASS");
+  const first = stopped.find(didNotPass) ?? stopped[0]; // one short line: a rule that failed says more than one not checked
   if (packet.blocking.blocked) {
     const circle = packet.findings.find((f) => f.code === "CIRCULAR_TRADING");
     const amount = circle?.money_circle?.amount_paise;
@@ -61,8 +63,8 @@ export function packetOutcome(packet: ReviewPacket): Outcome {
         : `Fraud found: ${rupeesText(amount)} went in a circle.`
       : packet.proposal.risk_grade === "INCONCLUSIVE"
         ? "Facts are missing, so there is no grade."
-        : stopped[0] !== undefined
-          ? `A hard rule did not pass: ${ruleWords(stopped[0].rule_id)}.`
+        : first !== undefined
+          ? hardStopSentence([first])
           : objectionReason(packet);
     return { word: "Blocked", why, tone: "solid", icon: "octagon-alert" };
   }

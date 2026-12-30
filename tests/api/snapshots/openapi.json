@@ -12,6 +12,14 @@
             "title": "Agent",
             "type": "string"
           },
+          "codes": {
+            "description": "What the rows of this line are, each once: metric, rule, finding or objection codes, document ids",
+            "items": {
+              "type": "string"
+            },
+            "title": "Codes",
+            "type": "array"
+          },
           "count": {
             "title": "Count",
             "type": "integer"
@@ -174,6 +182,12 @@
       "AnswerView": {
         "additionalProperties": false,
         "properties": {
+          "about": {
+            "default": "",
+            "description": "Send it back as `after` with the next question",
+            "title": "About",
+            "type": "string"
+          },
           "dropped": {
             "default": 0,
             "title": "Dropped",
@@ -190,6 +204,14 @@
             "title": "Lines",
             "type": "array"
           },
+          "next": {
+            "description": "Two questions that this case can answer",
+            "items": {
+              "type": "string"
+            },
+            "title": "Next",
+            "type": "array"
+          },
           "rows": {
             "items": {
               "$ref": "#/components/schemas/AnswerRowView"
@@ -203,6 +225,44 @@
           "lines"
         ],
         "title": "AnswerView",
+        "type": "object"
+      },
+      "ApprovedTerms": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade"
+        ],
+        "title": "ApprovedTerms",
         "type": "object"
       },
       "AskOwnerView": {
@@ -259,10 +319,50 @@
           "DOCUMENT_INGESTED",
           "USER_CREATED",
           "POLICY_RESULTS_REPLACED",
+          "CUSTOMER_MESSAGE_SENT",
           "RECORD_REPLACED"
         ],
         "title": "AuditAction",
         "type": "string"
+      },
+      "AuditCheckpointView": {
+        "additionalProperties": false,
+        "description": "The last line of the audit trail, to keep outside this computer. `scripts/audit_checkpoint.py` reads it back.",
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "format": {
+            "const": "saakshya-audit-checkpoint-1",
+            "default": "saakshya-audit-checkpoint-1",
+            "title": "Format",
+            "type": "string"
+          },
+          "hash": {
+            "title": "Hash",
+            "type": "string"
+          },
+          "seq": {
+            "minimum": 0.0,
+            "title": "Seq",
+            "type": "integer"
+          },
+          "taken_at": {
+            "format": "date-time",
+            "title": "Taken At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "seq",
+          "hash",
+          "count",
+          "taken_at"
+        ],
+        "title": "AuditCheckpointView",
+        "type": "object"
       },
       "AuditEventView": {
         "additionalProperties": false,
@@ -282,6 +382,17 @@
             "description": "the username of actor_user_id; null for the system",
             "title": "Actor Name"
           },
+          "actor_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Role"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the role of actor_user_id today; null for the system"
+          },
           "actor_user_id": {
             "anyOf": [
               {
@@ -297,6 +408,20 @@
             "format": "date-time",
             "title": "At",
             "type": "string"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the business of case_id; null once the case was deleted",
+            "title": "Business"
           },
           "case_id": {
             "anyOf": [
@@ -497,11 +622,6 @@
             "title": "Asks",
             "type": "array"
           },
-          "letter": {
-            "description": "A draft. It is never sent, and it never says that a check found something",
-            "title": "Letter",
-            "type": "string"
-          },
           "links": {
             "items": {
               "$ref": "#/components/schemas/LinkView"
@@ -528,7 +648,6 @@
         "required": [
           "asks",
           "papers",
-          "letter",
           "links",
           "reuse"
         ],
@@ -724,6 +843,18 @@
             ],
             "title": "Created By"
           },
+          "created_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the username; null for a ready-made case",
+            "title": "Created By Name"
+          },
           "current_run_no": {
             "anyOf": [
               {
@@ -831,6 +962,79 @@
           "synthetic"
         ],
         "title": "CaseListResponse",
+        "type": "object"
+      },
+      "CaseReportView": {
+        "additionalProperties": false,
+        "properties": {
+          "audit": {
+            "$ref": "#/components/schemas/AuditVerifyResponse"
+          },
+          "case": {
+            "$ref": "#/components/schemas/CaseDetail"
+          },
+          "checkpoint": {
+            "$ref": "#/components/schemas/AuditCheckpointView"
+          },
+          "decided_on_this": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "did the officer decide on exactly this run, proposal and memo? null: no decision yet",
+            "title": "Decided On This"
+          },
+          "made_at": {
+            "format": "date-time",
+            "title": "Made At",
+            "type": "string"
+          },
+          "not_proved": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Not Proved",
+            "type": "array"
+          },
+          "objections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportObjectionView"
+            },
+            "title": "Objections",
+            "type": "array"
+          },
+          "papers": {
+            "items": {
+              "$ref": "#/components/schemas/ReportPaperView"
+            },
+            "title": "Papers",
+            "type": "array"
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportRunView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "made_at",
+          "case",
+          "papers",
+          "objections",
+          "audit",
+          "checkpoint",
+          "not_proved"
+        ],
+        "title": "CaseReportView",
         "type": "object"
       },
       "CaseStatus": {
@@ -992,6 +1196,92 @@
         "title": "ChainTrialView",
         "type": "object"
       },
+      "ChangesView": {
+        "additionalProperties": false,
+        "properties": {
+          "compared": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The two run numbers; null: fewer than two runs have a result",
+            "title": "Compared"
+          },
+          "decision": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The decision that led to the second run",
+            "title": "Decision"
+          },
+          "detail": {
+            "maxLength": 2000,
+            "title": "Detail",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Which run was left out",
+            "title": "Note"
+          },
+          "result": {
+            "enum": [
+              "GONE",
+              "SAME",
+              "NEW",
+              "UNCHECKED",
+              "NONE"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "rows": {
+            "description": "Only what differs, or is still a problem",
+            "items": {
+              "$ref": "#/components/schemas/DifferenceView"
+            },
+            "title": "Rows",
+            "type": "array"
+          }
+        },
+        "required": [
+          "compared",
+          "result",
+          "headline",
+          "detail",
+          "decision",
+          "note",
+          "rows"
+        ],
+        "title": "ChangesView",
+        "type": "object"
+      },
       "CodeAgentView": {
         "additionalProperties": false,
         "properties": {
@@ -1017,12 +1307,20 @@
       "CodeIdeaView": {
         "additionalProperties": false,
         "properties": {
+          "comes_out": {
+            "title": "Comes Out",
+            "type": "string"
+          },
           "first_line": {
             "title": "First Line",
             "type": "integer"
           },
           "function": {
             "title": "Function",
+            "type": "string"
+          },
+          "goes_in": {
+            "title": "Goes In",
             "type": "string"
           },
           "idea_id": {
@@ -1044,6 +1342,13 @@
             "title": "Mark To",
             "type": "integer"
           },
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/CodeNoteView"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
           "path": {
             "title": "Path",
             "type": "string"
@@ -1059,6 +1364,10 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "why": {
+            "title": "Why",
+            "type": "string"
           }
         },
         "required": [
@@ -1071,9 +1380,37 @@
           "lines",
           "mark_from",
           "mark_to",
-          "sha256"
+          "sha256",
+          "notes",
+          "goes_in",
+          "comes_out",
+          "why"
         ],
         "title": "CodeIdeaView",
+        "type": "object"
+      },
+      "CodeNoteView": {
+        "additionalProperties": false,
+        "properties": {
+          "from_line": {
+            "title": "From Line",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "to_line": {
+            "title": "To Line",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "text",
+          "from_line",
+          "to_line"
+        ],
+        "title": "CodeNoteView",
         "type": "object"
       },
       "CodeView": {
@@ -1093,6 +1430,185 @@
         "title": "CodeView",
         "type": "object"
       },
+      "ConsentBody": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "description": "How the applicant gave consent: a signed form, electronically, or on a call",
+            "enum": [
+              "SIGNED_FORM",
+              "ELECTRONIC",
+              "ON_A_CALL"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "notice_version": {
+            "description": "The version of the notice the applicant was shown",
+            "pattern": "^[A-Za-z0-9._-]{1,20}$",
+            "title": "Notice Version",
+            "type": "string"
+          },
+          "purpose": {
+            "description": "What the applicant agreed to, in one line",
+            "maxLength": 200,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]*$",
+            "title": "Purpose",
+            "type": "string"
+          }
+        },
+        "required": [
+          "basis",
+          "purpose",
+          "notice_version"
+        ],
+        "title": "ConsentBody",
+        "type": "object"
+      },
+      "ConsentListView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "note": {
+            "description": "Shown with the records, always",
+            "title": "Note",
+            "type": "string"
+          },
+          "records": {
+            "description": "Oldest first. A record is never changed: a correction is a new one",
+            "items": {
+              "$ref": "#/components/schemas/ConsentView"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "case_id",
+          "records",
+          "note"
+        ],
+        "title": "ConsentListView",
+        "type": "object"
+      },
+      "ConsentView": {
+        "additionalProperties": false,
+        "properties": {
+          "basis": {
+            "enum": [
+              "SIGNED_FORM",
+              "ELECTRONIC",
+              "ON_A_CALL"
+            ],
+            "title": "Basis",
+            "type": "string"
+          },
+          "consent_id": {
+            "title": "Consent Id",
+            "type": "string"
+          },
+          "notice_version": {
+            "title": "Notice Version",
+            "type": "string"
+          },
+          "purpose": {
+            "maxLength": 2000,
+            "title": "Purpose",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "recorded_at": {
+            "title": "Recorded At",
+            "type": "string"
+          },
+          "recorded_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user who recorded it; null when that user is not known",
+            "title": "Recorded By Name"
+          }
+        },
+        "required": [
+          "consent_id",
+          "basis",
+          "purpose",
+          "notice_version",
+          "recorded_by_name",
+          "recorded_at"
+        ],
+        "title": "ConsentView",
+        "type": "object"
+      },
+      "ContactBody": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null takes the address away",
+            "title": "Email"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ContactBody",
+        "type": "object"
+      },
+      "ContactView": {
+        "additionalProperties": false,
+        "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          }
+        },
+        "required": [
+          "email",
+          "added_line"
+        ],
+        "title": "ContactView",
+        "type": "object"
+      },
       "CreateCaseRequest": {
         "additionalProperties": false,
         "description": "The requested amount is not part of case creation: it comes from the parsed loan application\n(`store.lifecycle.create_case` takes the applicant name only).",
@@ -1102,6 +1618,20 @@
             "minLength": 1,
             "title": "Applicant Label",
             "type": "string"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 254,
+                "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Used only to tell the business the decision",
+            "title": "Email"
           }
         },
         "required": [
@@ -1268,8 +1798,32 @@
             ],
             "title": "Grade"
           },
+          "group": {
+            "enum": [
+              "STUCK",
+              "READY",
+              "ANSWERS",
+              "BLOCKED"
+            ],
+            "title": "Group",
+            "type": "string"
+          },
+          "missing": {
+            "default": [],
+            "description": "Kinds of papers that are not there yet",
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
           "name": {
             "title": "Name",
+            "type": "string"
+          },
+          "waited": {
+            "description": "In words, for example \"waiting for 2 days\"",
+            "title": "Waited",
             "type": "string"
           },
           "why": {
@@ -1280,8 +1834,10 @@
         "required": [
           "case_id",
           "name",
+          "group",
           "blocked",
-          "why"
+          "why",
+          "waited"
         ],
         "title": "DeskCaseView",
         "type": "object"
@@ -1373,6 +1929,46 @@
         "title": "DeskView",
         "type": "object"
       },
+      "DifferenceView": {
+        "additionalProperties": false,
+        "properties": {
+          "before": {
+            "maxLength": 2000,
+            "title": "Before",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "now": {
+            "maxLength": 2000,
+            "title": "Now",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "state": {
+            "enum": [
+              "GONE",
+              "SAME",
+              "NEW",
+              "UNCHECKED",
+              "DIFFERS"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "state",
+          "name",
+          "before",
+          "now"
+        ],
+        "title": "DifferenceView",
+        "type": "object"
+      },
       "DocType": {
         "description": "Classified document type.",
         "enum": [
@@ -1449,6 +2045,50 @@
           "size_bytes"
         ],
         "title": "Document",
+        "type": "object"
+      },
+      "DraftView": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The key of the main reason, in a rejection",
+            "title": "Reason"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "language",
+          "reason",
+          "subject",
+          "text"
+        ],
+        "title": "DraftView",
         "type": "object"
       },
       "EngineBandView": {
@@ -1760,6 +2400,7 @@
               "E-DEC-005",
               "E-DEC-006",
               "E-DEC-007",
+              "E-DEC-008",
               "E-SYS-001",
               "E-SYS-002",
               "E-SYS-003",
@@ -2127,6 +2768,41 @@
         "title": "FindingView",
         "type": "object"
       },
+      "GuideSwitchBody": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "title": "On",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "on"
+        ],
+        "title": "GuideSwitchBody",
+        "type": "object"
+      },
+      "GuideSwitchView": {
+        "additionalProperties": false,
+        "properties": {
+          "on": {
+            "description": "The admin allows it",
+            "title": "On",
+            "type": "boolean"
+          },
+          "set_up": {
+            "description": "An online model is in the settings file",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "set_up",
+          "on"
+        ],
+        "title": "GuideSwitchView",
+        "type": "object"
+      },
       "HealthResponse": {
         "additionalProperties": false,
         "description": "Liveness: the process is up. Reveals nothing else.",
@@ -2157,6 +2833,32 @@
               }
             ],
             "title": "Case Id"
+          },
+          "page": {
+            "anyOf": [
+              {
+                "enum": [
+                  "desk",
+                  "cases",
+                  "new",
+                  "case",
+                  "steps",
+                  "upload",
+                  "sanctions",
+                  "audit",
+                  "try",
+                  "engine",
+                  "compare",
+                  "log"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The page it was asked on",
+            "title": "Page"
           },
           "question": {
             "maxLength": 400,
@@ -2218,6 +2920,7 @@
             "type": "integer"
           },
           "how": {
+            "description": "ONLINE: a general answer from an online model. STAYS: about a customer, so it was not sent",
             "enum": [
               "CASES",
               "POLICY",
@@ -2225,7 +2928,9 @@
               "CASE",
               "MODEL",
               "NOT_FOUND",
-              "REFUSED"
+              "REFUSED",
+              "ONLINE",
+              "STAYS"
             ],
             "title": "How",
             "type": "string"
@@ -2236,6 +2941,19 @@
             },
             "title": "Lines",
             "type": "array"
+          },
+          "wider": {
+            "default": "",
+            "description": "Why there is no online answer. Only with NOT_FOUND",
+            "enum": [
+              "",
+              "NOT_SET_UP",
+              "OFF",
+              "LIMIT",
+              "NO_ANSWER"
+            ],
+            "title": "Wider",
+            "type": "string"
           }
         },
         "required": [
@@ -2433,6 +3151,95 @@
         "title": "LabView",
         "type": "object"
       },
+      "LimitCaseView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "case_id",
+          "name"
+        ],
+        "title": "LimitCaseView",
+        "type": "object"
+      },
+      "LimitRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "description": "Cases that have a figure for this rule",
+            "minimum": 0.0,
+            "title": "Cases",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "tries": {
+            "description": "The limit in use first, then stricter ones",
+            "items": {
+              "$ref": "#/components/schemas/LimitTryView"
+            },
+            "title": "Tries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_id",
+          "cases",
+          "tries"
+        ],
+        "title": "LimitRuleView",
+        "type": "object"
+      },
+      "LimitTryView": {
+        "additionalProperties": false,
+        "properties": {
+          "newly_failing": {
+            "description": "Cases that pass the limit in use and would fail this one",
+            "items": {
+              "$ref": "#/components/schemas/LimitCaseView"
+            },
+            "title": "Newly Failing",
+            "type": "array"
+          },
+          "threshold_text": {
+            "title": "Threshold Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "threshold_text",
+          "newly_failing"
+        ],
+        "title": "LimitTryView",
+        "type": "object"
+      },
+      "LimitsView": {
+        "additionalProperties": false,
+        "properties": {
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/LimitRuleView"
+            },
+            "title": "Rules",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rules"
+        ],
+        "title": "LimitsView",
+        "type": "object"
+      },
       "LinkView": {
         "additionalProperties": false,
         "properties": {
@@ -2587,6 +3394,21 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MailStatusView": {
+        "additionalProperties": false,
+        "properties": {
+          "set_up": {
+            "description": "A mail server is set up. No address and no reason is sent.",
+            "title": "Set Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "set_up"
+        ],
+        "title": "MailStatusView",
+        "type": "object"
+      },
       "MeasuredView": {
         "additionalProperties": false,
         "properties": {
@@ -2612,6 +3434,128 @@
           "tricks"
         ],
         "title": "MeasuredView",
+        "type": "object"
+      },
+      "MessageBoxView": {
+        "additionalProperties": false,
+        "properties": {
+          "added_line": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What a mail to this address ends with, or null",
+            "title": "Added Line"
+          },
+          "can_send": {
+            "description": "An officer or admin",
+            "title": "Can Send",
+            "type": "boolean"
+          },
+          "drafts": {
+            "items": {
+              "$ref": "#/components/schemas/DraftView"
+            },
+            "title": "Drafts",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "APPROVED",
+                  "REJECTED",
+                  "SENT_BACK",
+                  "PAPERS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the case can tell the customer now, or null",
+            "title": "Kind"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/SentView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why no mail can be sent from here at all",
+            "title": "Note"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The reason that fits what blocked the case",
+            "title": "Reason"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonView"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "warn_words": {
+            "description": "Words that may warn a dishonest customer, and the other companies of the case",
+            "items": {
+              "maxLength": 2000,
+              "type": "string",
+              "x-untrusted": true
+            },
+            "title": "Warn Words",
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "can_send",
+          "email",
+          "note",
+          "added_line",
+          "drafts",
+          "reasons",
+          "reason",
+          "warn_words",
+          "messages"
+        ],
+        "title": "MessageBoxView",
         "type": "object"
       },
       "MetricView": {
@@ -2920,6 +3864,17 @@
             "title": "Rate Bps",
             "type": "integer"
           },
+          "sales": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SalesFallView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the sales of an average month are not known"
+          },
           "tenures_months": {
             "items": {
               "type": "integer"
@@ -3041,6 +3996,19 @@
       "QuestionBody": {
         "additionalProperties": false,
         "properties": {
+          "after": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the last answer was about, so that `which date?` can point to it",
+            "title": "After"
+          },
           "question": {
             "maxLength": 400,
             "minLength": 2,
@@ -3070,14 +4038,462 @@
         "title": "ReadyResponse",
         "type": "object"
       },
+      "ReasonView": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "text"
+        ],
+        "title": "ReasonView",
+        "type": "object"
+      },
+      "ReportObjectionView": {
+        "additionalProperties": false,
+        "properties": {
+          "answer_text": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answer Text"
+          },
+          "answered_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered At"
+          },
+          "answered_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Answered By Name"
+          },
+          "blocker_class": {
+            "title": "Blocker Class",
+            "type": "string"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "objection_id": {
+            "title": "Objection Id",
+            "type": "string"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ObjectionStatus"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "objection_id",
+          "code",
+          "blocker_class",
+          "status",
+          "text"
+        ],
+        "title": "ReportObjectionView",
+        "type": "object"
+      },
+      "ReportPaperView": {
+        "additionalProperties": false,
+        "properties": {
+          "doc_id": {
+            "title": "Doc Id",
+            "type": "string"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocType"
+          },
+          "file": {
+            "description": "the stored file against its fingerprint; NOT_KEPT: a demo case that was loaded without files",
+            "enum": [
+              "SAME",
+              "CHANGED",
+              "NOT_KEPT"
+            ],
+            "title": "File",
+            "type": "string"
+          },
+          "page_count": {
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "sha256": {
+            "title": "Sha256",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "doc_id",
+          "doc_type",
+          "sha256",
+          "page_count",
+          "size_bytes",
+          "file"
+        ],
+        "title": "ReportPaperView",
+        "type": "object"
+      },
+      "ReportRunView": {
+        "additionalProperties": false,
+        "properties": {
+          "cam_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cam Hash"
+          },
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
+          "policy_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Hash"
+          },
+          "policy_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null when the run used another policy than the one in use now",
+            "title": "Policy Name"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          },
+          "proposal_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Proposal Hash"
+          },
+          "run_id": {
+            "title": "Run Id",
+            "type": "string"
+          },
+          "run_no": {
+            "title": "Run No",
+            "type": "integer"
+          },
+          "started_at": {
+            "format": "date-time",
+            "title": "Started At",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "run_id",
+          "run_no",
+          "status",
+          "started_at"
+        ],
+        "title": "ReportRunView",
+        "type": "object"
+      },
+      "ResultMissView": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "set_id": {
+            "title": "Set Id",
+            "type": "string"
+          },
+          "set_title": {
+            "title": "Set Title",
+            "type": "string"
+          },
+          "what": {
+            "title": "What",
+            "type": "string"
+          }
+        },
+        "required": [
+          "set_id",
+          "set_title",
+          "what",
+          "count"
+        ],
+        "title": "ResultMissView",
+        "type": "object"
+      },
+      "ResultSetView": {
+        "additionalProperties": false,
+        "properties": {
+          "cases": {
+            "title": "Cases",
+            "type": "integer"
+          },
+          "caught": {
+            "title": "Caught",
+            "type": "integer"
+          },
+          "commit": {
+            "description": "The commit this set was measured at",
+            "title": "Commit",
+            "type": "string"
+          },
+          "false_alarms": {
+            "description": "Honest cases that were accused",
+            "title": "False Alarms",
+            "type": "integer"
+          },
+          "generated_on": {
+            "description": "The day this set was measured",
+            "format": "date",
+            "title": "Generated On",
+            "type": "string"
+          },
+          "honest": {
+            "description": "Cases with no trick",
+            "title": "Honest",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "made_by": {
+            "title": "Made By",
+            "type": "string"
+          },
+          "missed": {
+            "title": "Missed",
+            "type": "integer"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "precision_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "caught / (caught + false alarms), basis points rounded down; null with nothing to divide",
+            "title": "Precision Bp"
+          },
+          "recall_bp": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "caught / tricks, basis points rounded down; null with nothing to divide",
+            "title": "Recall Bp"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "tricks": {
+            "description": "Tricks tried",
+            "title": "Tricks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "made_by",
+          "cases",
+          "tricks",
+          "caught",
+          "missed",
+          "honest",
+          "false_alarms",
+          "precision_bp",
+          "recall_bp",
+          "notes",
+          "generated_on",
+          "commit"
+        ],
+        "title": "ResultSetView",
+        "type": "object"
+      },
+      "ResultsView": {
+        "additionalProperties": false,
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "commit": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Commit"
+          },
+          "generated_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Generated On"
+          },
+          "misses": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResultMissView"
+            },
+            "title": "Misses",
+            "type": "array"
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why there is nothing to show (\"No results yet: ...\")",
+            "title": "Problem"
+          },
+          "sets": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ResultSetView"
+            },
+            "title": "Sets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "title": "ResultsView",
+        "type": "object"
+      },
       "ReuseView": {
         "additionalProperties": false,
         "properties": {
+          "detail": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The masked PAN, or the last four digits of the account",
+            "title": "Detail"
+          },
+          "doc_type": {
+            "$ref": "#/components/schemas/DocType",
+            "description": "The paper of this case that matches"
+          },
           "how": {
-            "description": "SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file",
+            "description": "SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known",
             "enum": [
               "SAME_FILE",
-              "SAVED_AGAIN"
+              "SAVED_AGAIN",
+              "SAME_PAN",
+              "SAME_ACCOUNT"
             ],
             "title": "How",
             "type": "string"
@@ -3091,6 +4507,12 @@
             "title": "Other Name",
             "type": "string",
             "x-untrusted": true
+          },
+          "same_business": {
+            "default": false,
+            "description": "The same name and PAN: the business applies again. No warning",
+            "title": "Same Business",
+            "type": "boolean"
           },
           "statement_ev_id": {
             "anyOf": [
@@ -3108,6 +4530,7 @@
         "required": [
           "other_case_id",
           "other_name",
+          "doc_type",
           "how",
           "statement_ev_id"
         ],
@@ -3184,6 +4607,18 @@
           "synthetic": {
             "title": "Synthetic",
             "type": "boolean"
+          },
+          "two_papers": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Set only on a blocked case that holds two papers of one kind: what to do, for the officer",
+            "title": "Two Papers"
           }
         },
         "required": [
@@ -3245,6 +4680,387 @@
         "title": "RunStarted",
         "type": "object"
       },
+      "SalesFallView": {
+        "additionalProperties": false,
+        "description": "The costs fall with the sales, so the free cash falls by the same percent. `strict_until_pct`: no cost falls.",
+        "properties": {
+          "cover_text": {
+            "title": "Cover Text",
+            "type": "string"
+          },
+          "holds": {
+            "title": "Holds",
+            "type": "boolean"
+          },
+          "holds_until_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The last whole percent that still holds; null: not even today",
+            "title": "Holds Until Pct"
+          },
+          "lost_paise": {
+            "description": "The free cash that is missing in a year",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Lost Paise",
+            "type": "integer"
+          },
+          "month_paise": {
+            "description": "Average sales of a month, without suspicious money",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Month Paise",
+            "type": "integer"
+          },
+          "months": {
+            "description": "The full months that the average comes from",
+            "title": "Months",
+            "type": "integer"
+          },
+          "pct": {
+            "title": "Pct",
+            "type": "integer"
+          },
+          "strict_until_pct": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same, when no cost falls at all",
+            "title": "Strict Until Pct"
+          }
+        },
+        "required": [
+          "pct",
+          "month_paise",
+          "months",
+          "lost_paise",
+          "cover_text",
+          "holds"
+        ],
+        "title": "SalesFallView",
+        "type": "object"
+      },
+      "SanctionView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedTerms"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown"
+          },
+          "approved_at": {
+            "format": "date-time",
+            "title": "Approved At",
+            "type": "string"
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approved By"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "entry_id": {
+            "title": "Entry Id",
+            "type": "string"
+          },
+          "fits": {
+            "description": "the memo and the proposal of the case still give the two numbers the officer approved",
+            "title": "Fits",
+            "type": "boolean"
+          },
+          "grade": {
+            "title": "Grade",
+            "type": "string"
+          },
+          "memo_hash": {
+            "title": "Memo Hash",
+            "type": "string"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "proposal_hash": {
+            "title": "Proposal Hash",
+            "type": "string"
+          },
+          "rate_bp": {
+            "title": "Rate Bp",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "title": "Reason",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "run_no": {
+            "minimum": 1.0,
+            "title": "Run No",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "entry_id",
+          "case_id",
+          "run_no",
+          "business",
+          "amount_paise",
+          "months",
+          "rate_bp",
+          "emi_paise",
+          "grade",
+          "approved_by",
+          "approved_at",
+          "reason",
+          "memo_hash",
+          "proposal_hash",
+          "fits"
+        ],
+        "title": "SanctionView",
+        "type": "object"
+      },
+      "SanctionsView": {
+        "additionalProperties": false,
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/SanctionView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total_paise": {
+            "description": "the sum of the entries that still fit; one that was changed after the approval is not in it",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total_paise"
+        ],
+        "title": "SanctionsView",
+        "type": "object"
+      },
+      "SendBody": {
+        "additionalProperties": false,
+        "properties": {
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 150,
+            "minLength": 1,
+            "pattern": "^[^\\x00-\\x1f\\x7f\\x85\\u2028\\u2029]*$",
+            "title": "Subject",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          },
+          "to": {
+            "description": "The address on the officer's screen. It must be the stored one",
+            "maxLength": 254,
+            "pattern": "^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]{1,63}(\\.[A-Za-z0-9-]{1,63}){1,8}$",
+            "title": "To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "to",
+          "language",
+          "subject",
+          "text"
+        ],
+        "title": "SendBody",
+        "type": "object"
+      },
+      "SendResult": {
+        "additionalProperties": false,
+        "properties": {
+          "message": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "sent": {
+            "title": "Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sent",
+          "note",
+          "message"
+        ],
+        "title": "SendResult",
+        "type": "object"
+      },
+      "SentView": {
+        "additionalProperties": false,
+        "properties": {
+          "at": {
+            "title": "At",
+            "type": "string"
+          },
+          "by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "By Name"
+          },
+          "language": {
+            "enum": [
+              "en",
+              "te",
+              "hi"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "message_id": {
+            "title": "Message Id",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why it was not sent, for the officer",
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "SENT",
+              "SENDING",
+              "FAILED",
+              "UNSURE"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "subject": {
+            "maxLength": 2000,
+            "title": "Subject",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "to": {
+            "maxLength": 2000,
+            "title": "To",
+            "type": "string",
+            "x-untrusted": true
+          }
+        },
+        "required": [
+          "message_id",
+          "state",
+          "note",
+          "language",
+          "to",
+          "subject",
+          "text",
+          "by_name",
+          "at"
+        ],
+        "title": "SentView",
+        "type": "object"
+      },
       "Severity": {
         "description": "Finding/objection/message severity, highest first when sorted by this enum's declaration order.",
         "enum": [
@@ -3276,6 +5092,189 @@
         "title": "StatusChange",
         "type": "object"
       },
+      "StressRuleView": {
+        "additionalProperties": false,
+        "properties": {
+          "fails_today": {
+            "description": "True: the rule fails already without any stress",
+            "title": "Fails Today",
+            "type": "boolean"
+          },
+          "needed": {
+            "description": "What the rule asks, as the policy writes it",
+            "title": "Needed",
+            "type": "string"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "reason",
+          "needed",
+          "fails_today"
+        ],
+        "title": "StressRuleView",
+        "type": "object"
+      },
+      "StressSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "cover_text": {
+            "title": "Cover Text",
+            "type": "string"
+          },
+          "emi_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Emi Paise",
+            "type": "integer"
+          },
+          "fits_cover": {
+            "title": "Fits Cover",
+            "type": "boolean"
+          },
+          "free_paise": {
+            "description": "The yearly free cash used; can be below zero",
+            "title": "Free Paise",
+            "type": "integer"
+          },
+          "largest_paise": {
+            "description": "The largest loan for these months, in whole Rs 10,000",
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Largest Paise",
+            "type": "integer"
+          },
+          "rate_bps": {
+            "minimum": 0.0,
+            "title": "Rate Bps",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rate_bps",
+          "free_paise",
+          "emi_paise",
+          "cover_text",
+          "fits_cover",
+          "largest_paise"
+        ],
+        "title": "StressSideView",
+        "type": "object"
+      },
+      "StressView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "assumptions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Assumptions",
+            "type": "array"
+          },
+          "blocked": {
+            "description": "A hard rule stopped the case, whatever the stress is",
+            "title": "Blocked",
+            "type": "boolean"
+          },
+          "cost_rise_pct": {
+            "maximum": 30.0,
+            "minimum": 0.0,
+            "title": "Cost Rise Pct",
+            "type": "integer"
+          },
+          "costs_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000000000.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the sales are not known, so no cost rise was applied",
+            "title": "Costs Paise"
+          },
+          "cover_needed": {
+            "title": "Cover Needed",
+            "type": "string"
+          },
+          "ev_ids": {
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "extra_cost_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Extra Cost Paise",
+            "type": "integer"
+          },
+          "failing": {
+            "description": "The rules this sum can check that would fail under stress",
+            "items": {
+              "$ref": "#/components/schemas/StressRuleView"
+            },
+            "title": "Failing",
+            "type": "array"
+          },
+          "months": {
+            "title": "Months",
+            "type": "integer"
+          },
+          "note": {
+            "default": "A sum on the side. It does not change the proposal, the decision or any finding.",
+            "title": "Note",
+            "type": "string"
+          },
+          "rate_change_bps": {
+            "maximum": 600.0,
+            "minimum": 0.0,
+            "title": "Rate Change Bps",
+            "type": "integer"
+          },
+          "stressed": {
+            "$ref": "#/components/schemas/StressSideView"
+          },
+          "today": {
+            "$ref": "#/components/schemas/StressSideView"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "months",
+          "rate_change_bps",
+          "cost_rise_pct",
+          "today",
+          "stressed",
+          "cover_needed",
+          "extra_cost_paise",
+          "failing",
+          "blocked",
+          "assumptions",
+          "ev_ids"
+        ],
+        "title": "StressView",
+        "type": "object"
+      },
       "TokenResponse": {
         "additionalProperties": false,
         "properties": {
@@ -3304,6 +5303,251 @@
           "user"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "TradeCircleView": {
+        "additionalProperties": false,
+        "properties": {
+          "finding_id": {
+            "title": "Finding Id",
+            "type": "string"
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/TradePartyView"
+            },
+            "title": "Parties",
+            "type": "array"
+          }
+        },
+        "required": [
+          "finding_id",
+          "parties"
+        ],
+        "title": "TradeCircleView",
+        "type": "object"
+      },
+      "TradeContextView": {
+        "additionalProperties": false,
+        "properties": {
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "circles": {
+            "description": "One per money circle finding; empty when there is none",
+            "items": {
+              "$ref": "#/components/schemas/TradeCircleView"
+            },
+            "title": "Circles",
+            "type": "array"
+          },
+          "note": {
+            "default": "Context for the officer. It does not change any finding, objection or grade.",
+            "title": "Note",
+            "type": "string"
+          },
+          "run_no": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the case has no run yet",
+            "title": "Run No"
+          }
+        },
+        "required": [
+          "case_id",
+          "run_no",
+          "circles"
+        ],
+        "title": "TradeContextView",
+        "type": "object"
+      },
+      "TradeMonthsView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "description": "The rows in those months, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "months": {
+            "description": "Calendar months as YYYY-MM, in order",
+            "items": {
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "months",
+          "ev_ids"
+        ],
+        "title": "TradeMonthsView",
+        "type": "object"
+      },
+      "TradePartyView": {
+        "additionalProperties": false,
+        "description": "One other party of the circle, from the applicant's statements only. `label` is the party key read from\ndocuments: untrusted text, shown as plain text.",
+        "properties": {
+          "first": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the party has no row"
+          },
+          "label": {
+            "maxLength": 2000,
+            "title": "Label",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "largest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "last": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "middle": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lower middle payment in amount order: one real payment, never an average"
+          },
+          "months_any": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with any payment either way"
+          },
+          "months_both": {
+            "$ref": "#/components/schemas/TradeMonthsView",
+            "description": "Months with payments both ways"
+          },
+          "paid_in": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from this party to the applicant"
+          },
+          "paid_out": {
+            "$ref": "#/components/schemas/TradeSideView",
+            "description": "Payments from the applicant to this party"
+          },
+          "smallest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TradePaymentView"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "label",
+          "paid_out",
+          "paid_in",
+          "first",
+          "last",
+          "months_any",
+          "months_both",
+          "smallest",
+          "middle",
+          "largest"
+        ],
+        "title": "TradePartyView",
+        "type": "object"
+      },
+      "TradePaymentView": {
+        "additionalProperties": false,
+        "properties": {
+          "amount_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "ev_id": {
+            "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+            "title": "Ev Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "amount_paise",
+          "date",
+          "ev_id"
+        ],
+        "title": "TradePaymentView",
+        "type": "object"
+      },
+      "TradeSideView": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "minimum": 0.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "ev_ids": {
+            "description": "The rows, in date order",
+            "items": {
+              "pattern": "^ev:[0-9A-F]{6}:[TRFPS]:p\\d{3}:r\\d{3}$",
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "total_paise": {
+            "maximum": 1000000000000000.0,
+            "minimum": 0.0,
+            "title": "Total Paise",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total_paise",
+          "ev_ids"
+        ],
+        "title": "TradeSideView",
         "type": "object"
       },
       "TrickBody": {
@@ -3581,6 +5825,117 @@
           "role"
         ],
         "title": "UserView",
+        "type": "object"
+      },
+      "WayStepView": {
+        "additionalProperties": false,
+        "properties": {
+          "ev_ids": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Ev Ids",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "PAPER",
+              "STUCK",
+              "ANSWER",
+              "LOAN",
+              "NICE"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "todo": {
+            "title": "Todo",
+            "type": "string"
+          },
+          "who": {
+            "description": "Who has to act",
+            "enum": [
+              "you",
+              "customer"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "text",
+          "todo",
+          "who",
+          "ev_ids"
+        ],
+        "title": "WayStepView",
+        "type": "object"
+      },
+      "WayView": {
+        "additionalProperties": false,
+        "description": "A calculation, not a promise. Never for a letter, a printed memo or the analyst.",
+        "properties": {
+          "headline": {
+            "title": "Headline",
+            "type": "string"
+          },
+          "moved": {
+            "description": "What moved the grade",
+            "items": {
+              "maxLength": 2000,
+              "type": "string",
+              "x-untrusted": true
+            },
+            "title": "Moved",
+            "type": "array"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/WayStepView"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "then": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The grade and the loan once the papers are settled",
+            "title": "Then"
+          },
+          "verdict": {
+            "enum": [
+              "CLEAR",
+              "ANSWERS",
+              "LOAN",
+              "PAPERS",
+              "STUCK",
+              "WAIT"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "verdict",
+          "headline",
+          "steps",
+          "then",
+          "moved"
+        ],
+        "title": "WayView",
         "type": "object"
       },
       "WorkflowCapView": {
@@ -4095,6 +6450,18 @@
             }
           },
           {
+            "description": "only the decisions, and the refused ones",
+            "in": "query",
+            "name": "decisions",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "only the decisions, and the refused ones",
+              "title": "Decisions",
+              "type": "boolean"
+            }
+          },
+          {
             "in": "query",
             "name": "page",
             "required": false,
@@ -4182,6 +6549,73 @@
           }
         ],
         "summary": "List Audit",
+        "tags": [
+          "audit"
+        ]
+      }
+    },
+    "/api/v1/audit/checkpoint": {
+      "get": {
+        "description": "Officers and admins. The last line, to be kept elsewhere. It protects only what was written before it.",
+        "operationId": "audit_checkpoint_api_v1_audit_checkpoint_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckpointView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Audit Checkpoint",
         "tags": [
           "audit"
         ]
@@ -4337,7 +6771,7 @@
     },
     "/api/v1/auth/logout": {
       "post": {
-        "description": "Revokes this token (in memory, until it would have expired) and audits the logout.",
+        "description": "Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and\naudits the logout.",
         "operationId": "logout_api_v1_auth_logout_post",
         "responses": {
           "204": {
@@ -4624,6 +7058,7 @@
         ]
       },
       "post": {
+        "description": "Officers and admins. An analyst can only look (decision 113).",
         "operationId": "create_case_api_v1_cases_post",
         "parameters": [
           {
@@ -4956,7 +7391,7 @@
     },
     "/api/v1/cases/{case_id}/activity": {
       "get": {
-        "description": "Who wrote what in the current run, and when. Readable while the run is going.",
+        "description": "Who wrote what in the current run, and when, for the admin. Readable while the run is going.",
         "operationId": "get_activity_api_v1_cases__case_id__activity_get",
         "parameters": [
           {
@@ -5060,6 +7495,291 @@
         "summary": "Get Activity",
         "tags": [
           "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/consent": {
+      "get": {
+        "description": "The consent records of the case, oldest first, with the note that must be shown with them.",
+        "operationId": "list_consent_api_v1_cases__case_id__consent_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentListView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Consent",
+        "tags": [
+          "consent"
+        ]
+      },
+      "post": {
+        "description": "Add one record. A wrong record is corrected by adding another one: none is changed or deleted.",
+        "operationId": "record_consent_api_v1_cases__case_id__consent_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Record Consent",
+        "tags": [
+          "consent"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/contact": {
+      "put": {
+        "description": "Store, change or take away the e-mail address of the business.",
+        "operationId": "set_contact_api_v1_cases__case_id__contact_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContactBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContactView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Contact",
+        "tags": [
+          "messages"
         ]
       }
     },
@@ -5200,7 +7920,7 @@
     },
     "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}": {
       "get": {
-        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page.",
+        "description": "A picture of one page of one of this case's documents, for the View button. The file itself is never sent.\nWith `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture\nshows the full PAN and account number, and a picture cannot be masked (masking.py).",
         "operationId": "get_document_page_api_v1_cases__case_id__documents__doc_id__pages__page__get",
         "parameters": [
           {
@@ -5584,6 +8304,248 @@
         ]
       }
     },
+    "/api/v1/cases/{case_id}/message": {
+      "get": {
+        "description": "Drafts and the address for an officer; for an analyst only what was sent.",
+        "operationId": "get_message_box_api_v1_cases__case_id__message_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageBoxView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Message Box",
+        "tags": [
+          "messages"
+        ]
+      },
+      "post": {
+        "description": "Send one mail. The store keeps the message as \"sending\" first, so a second click, a reload or a crash can't\nsend it twice. A refusal comes back as a sentence for the officer, never as a text of the mail server.",
+        "operationId": "send_message_api_v1_cases__case_id__message_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Message",
+        "tags": [
+          "messages"
+        ]
+      }
+    },
     "/api/v1/cases/{case_id}/objections/{objection_id}/answer": {
       "post": {
         "description": "Written answer to an OVERRIDABLE objection. HARD objections cannot be answered (E-DEC-005).",
@@ -5848,6 +8810,115 @@
         ]
       }
     },
+    "/api/v1/cases/{case_id}/report": {
+      "get": {
+        "description": "Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report.",
+        "operationId": "get_report_api_v1_cases__case_id__report_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseReportView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Report",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
     "/api/v1/cases/{case_id}/review": {
       "get": {
         "description": "Everything the officer approves, with the four binding values. 409 when no packet exists yet.",
@@ -5959,6 +9030,7 @@
     },
     "/api/v1/cases/{case_id}/runs": {
       "post": {
+        "description": "Officers and admins. An analyst can only look (decision 113).",
         "operationId": "start_run_api_v1_cases__case_id__runs_post",
         "parameters": [
           {
@@ -6348,6 +9420,53 @@
         ]
       }
     },
+    "/api/v1/engine/results": {
+      "get": {
+        "description": "Our measured test results, misses included, per set. Made-up documents: not real-world accuracy.",
+        "operationId": "get_results_api_v1_engine_results_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Results",
+        "tags": [
+          "engine"
+        ]
+      }
+    },
     "/api/v1/health": {
       "get": {
         "description": "The process is up. Never touches dependencies.",
@@ -6575,9 +9694,108 @@
         ]
       }
     },
+    "/api/v1/insight/cases/{case_id}/changes": {
+      "get": {
+        "description": "What changed between the last two runs that have a result. `compared` is null when there are fewer.",
+        "operationId": "get_changes_api_v1_insight_cases__case_id__changes_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangesView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Changes",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
     "/api/v1/insight/cases/{case_id}/plan": {
       "get": {
-        "description": "The EMI and the cover for another amount or time. The proposal of the case does not change.",
+        "description": "The EMI and the cover for another amount or time, and how far the sales may fall before the\nloan no longer holds. The proposal of the case does not change.",
         "operationId": "get_plan_api_v1_insight_cases__case_id__plan_get",
         "parameters": [
           {
@@ -6609,6 +9827,18 @@
               "maximum": 120,
               "minimum": 1,
               "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sales_fall_pct",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 50,
+              "minimum": 0,
+              "title": "Sales Fall Pct",
               "type": "integer"
             }
           }
@@ -6696,9 +9926,534 @@
         ]
       }
     },
+    "/api/v1/insight/cases/{case_id}/stress": {
+      "get": {
+        "description": "The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules\nthat would fail. A sum on the side: the proposal and the decision do not change.",
+        "operationId": "get_stress_api_v1_insight_cases__case_id__stress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "amount_paise",
+            "required": true,
+            "schema": {
+              "maximum": 100000000000,
+              "minimum": 1000000,
+              "title": "Amount Paise",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "months",
+            "required": true,
+            "schema": {
+              "maximum": 120,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rate_change_bps",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 600,
+              "minimum": 0,
+              "title": "Rate Change Bps",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cost_rise_pct",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 30,
+              "minimum": 0,
+              "title": "Cost Rise Pct",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StressView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Stress",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/trade-context": {
+      "get": {
+        "description": "For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,\namounts, each with its rows. Context for the officer; it changes no finding, objection or grade.",
+        "operationId": "get_trade_context_api_v1_insight_cases__case_id__trade_context_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TradeContextView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Trade Context",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/cases/{case_id}/way": {
+      "get": {
+        "description": "What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides.",
+        "operationId": "get_way_api_v1_insight_cases__case_id__way_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WayView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Way",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
+    "/api/v1/insight/guide": {
+      "get": {
+        "description": "Can the guide ask an online model, and does the admin allow it?",
+        "operationId": "get_guide_api_v1_insight_guide_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideSwitchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Guide",
+        "tags": [
+          "insight"
+        ]
+      },
+      "put": {
+        "description": "Switch the online answers on or off for everybody.",
+        "operationId": "set_guide_api_v1_insight_guide_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GuideSwitchBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GuideSwitchView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Guide",
+        "tags": [
+          "insight"
+        ]
+      }
+    },
     "/api/v1/insight/questions": {
       "post": {
-        "description": "One question about the cases, the lending rules or this app.",
+        "description": "One question about the cases, the lending rules or this app. A general one may go to an online model.",
         "operationId": "ask_helper_api_v1_insight_questions_post",
         "requestBody": {
           "content": {
@@ -6888,6 +10643,176 @@
         "summary": "Ready",
         "tags": [
           "health"
+        ]
+      }
+    },
+    "/api/v1/sanctions": {
+      "get": {
+        "description": "The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.",
+        "operationId": "list_sanctions_api_v1_sanctions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SanctionsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Sanctions",
+        "tags": [
+          "sanctions"
+        ]
+      }
+    },
+    "/api/v1/settings/limits": {
+      "get": {
+        "description": "Which cases would newly fail if one limit were stricter. Nothing is saved.",
+        "operationId": "get_limits_api_v1_settings_limits_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LimitsView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Limits",
+        "tags": [
+          "settings"
+        ]
+      }
+    },
+    "/api/v1/settings/mail": {
+      "get": {
+        "operationId": "get_mail_status_api_v1_settings_mail_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MailStatusView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Mail Status",
+        "tags": [
+          "settings"
         ]
       }
     },

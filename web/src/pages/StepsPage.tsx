@@ -1,18 +1,20 @@
 // Step by step (/cases/:caseId/steps): how the eight agents and the officer handled one case, in order. A read only.
-// It refreshes while the worker has the case, so an officer can watch the agents work.
+// While the worker has the case it shows the agents at work; afterwards "Watch it again" (?watch=1) replays the run.
 import { useCallback, useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 
 import type { ApiClient } from "../api/client";
 import type { WorkflowView } from "../api/types";
 import { useAuth } from "../auth/AuthContext";
 import { BackLink } from "../components/BackLink";
-import { CaseError, ErrorNotice, StatusChip } from "../components/common";
+import { CaseError, ErrorNotice } from "../components/common";
 import { type ApiError, toApiError } from "../errors";
 import { LIVE_STATUSES, loadCase } from "./CaseDetailPage";
-import { AskCase, starters } from "./AskPanel";
-import { EvidencePanel } from "./EvidencePanel";
+import { AskButton, AskPanel, starters } from "./AskPanel";
+import { EvidencePanel, holdersOf } from "./EvidencePanel";
+import { AgentsAtWork } from "./steps/AgentsAtWork";
 import { StepsView } from "./steps/StepsView";
+import { Loader } from "../ui";
 
 export const STEPS_POLL_MS = 1500;
 
@@ -29,10 +31,14 @@ export async function loadSteps(
 
 export function StepsPage() {
   const { caseId = "" } = useParams();
-  const { client } = useAuth();
+  const { client, session } = useAuth();
+  const admin = session?.user.role === "admin";
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [evidenceIds, setEvidenceIds] = useState<string[]>([]);
+  const [asking, setAsking] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const [codeOf, setCodeOf] = useState<string | undefined>(undefined);
   const onEvidence = useCallback((ids: string[]) => setEvidenceIds(ids), []);
 
   const live = loaded === null || LIVE_STATUSES.has(loaded.workflow.status);
@@ -53,9 +59,6 @@ export function StepsPage() {
     };
   }, [client, caseId, loaded, live, error]);
 
-  const back = (
-    <BackLink to={`/cases/${encodeURIComponent(caseId)}`}>{loaded?.detail.applicant_label ?? "The case"}</BackLink>
-  );
   if (error !== null && loaded === null) {
     return (
       <section>
@@ -64,30 +67,67 @@ export function StepsPage() {
       </section>
     );
   }
-  if (loaded === null) return <p aria-live="polite">Loading the steps…</p>;
+  if (loaded === null) return <Loader kind="page">Loading the steps…</Loader>;
   const { detail, packet, workflow } = loaded;
+  const proof = evidenceIds.length > 0;
+  const caseUrl = `/cases/${encodeURIComponent(detail.case_id)}`;
+  const ran = workflow.steps.some((s) => s.state === "DONE");
+  const watching = live || (params.get("watch") === "1" && ran);
+  const buttons = (
+    <>
+      {admin && <Link className="btn" to={`${caseUrl}/log`}>Behind the screen</Link>}
+      {!live && ran && <Link className="btn" to="?watch=1" onClick={() => setCodeOf(undefined)}>Watch it again</Link>}
+      <AskButton onOpen={() => setAsking(true)} />
+    </>
+  );
   return (
-    <section aria-labelledby="steps-title" className="steps-page">
-      {back}
-      <div className="steps-head">
-        <h1 id="steps-title">
-          {detail.applicant_label ?? detail.case_id}, {live ? "the agents at work" : "step by step"}
-        </h1>
-        <StatusChip status={detail.status} />
-        <Link className="steps-log" to={`/cases/${encodeURIComponent(detail.case_id)}/log`}>Behind the screen</Link>
-        <AskCase caseId={detail.case_id} client={client} questions={starters(packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} />
-      </div>
+    <>
+    <section aria-labelledby="steps-title" className="steps-page" hidden={asking || proof}>
       {error !== null && <ErrorNotice error={error} />}
-      <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} code={client} keys={evidenceIds.length === 0} />
-      {evidenceIds.length > 0 && (
-        <EvidencePanel
-          key={evidenceIds.join(" ")}
-          client={client}
-          caseId={detail.case_id}
-          evIds={evidenceIds}
-          onClose={() => setEvidenceIds([])}
-        />
+      {watching ? (
+        <AgentsAtWork
+          key={live ? "live" : "replay"}
+          workflow={workflow}
+          packet={packet}
+          detail={detail}
+          live={live}
+          covered={asking || proof}
+          admin={admin}
+          canDecide={session?.user.role !== "analyst"}
+          onEvidence={onEvidence}
+          onCode={(agent) => {
+            setCodeOf(agent);
+            setParams({});
+          }}
+        >
+          {buttons}
+        </AgentsAtWork>
+      ) : (
+        <>
+          <div className="case-head">
+            <BackLink to={caseUrl}>Back to case</BackLink>
+            <h1 id="steps-title" className="steps-title">{detail.applicant_label ?? detail.case_id}, step by step</h1>
+            <div className="case-actions">{buttons}</div>
+          </div>
+          <StepsView workflow={workflow} packet={packet} detail={detail} onEvidence={onEvidence} client={client} {...(admin ? { code: client } : {})} codeOf={codeOf} keys={!proof && !asking} />
+        </>
       )}
     </section>
+    {asking && (
+      <AskPanel detail={detail} client={client} questions={starters(detail.status, packet?.blocking.blocked ?? false, packet !== null)} onEvidence={onEvidence} onClose={() => setAsking(false)} hidden={proof} />
+    )}
+    {proof && (
+      <EvidencePanel
+        key={evidenceIds.join(" ")}
+        client={client}
+        caseId={detail.case_id}
+        evIds={evidenceIds}
+        onClose={() => setEvidenceIds([])}
+        backTo={detail.applicant_label ?? detail.case_id}
+        findings={packet?.findings ?? []}
+        holders={holdersOf(workflow.documents)}
+      />
+    )}
+    </>
   );
 }

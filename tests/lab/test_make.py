@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+import re
+from io import BytesIO
+
 import pytest
+from pypdf import PdfReader
 from synthetic.lab.make import PAPERS, TRICKS, Choice, make
 
 
@@ -38,3 +42,20 @@ def test_drawing_a_case_changes_nothing_shared() -> None:
     before = bank_styles.OPENING
     make(Choice(trick="circle", seed=4))
     assert before == bank_styles.OPENING == 2_50_000_00
+
+
+def test_two_businesses_share_no_number() -> None:
+    """The check for a paper of another case reads these: a number that every made-up business shares would warn about all of them."""
+
+    def numbers(business: str) -> set[str]:
+        text = "".join(
+            page.extract_text() for f in make(Choice("none", business=business))[0] for page in PdfReader(BytesIO(f.pdf)).pages
+        )  # fmt: skip
+        accounts = re.findall(r"Account (?:No|Number)[ .:-]*(\d+)", text)
+        found = {*re.findall(r"\bSYNC\w\d{4}\w\b|UDYAM-TS-00-\d{7}", text), *(a[-4:] for a in accounts)}  # fmt: skip
+        assert len(found) == 3, found  # a PAN, a Udyam number, an account
+        return found
+
+    names = ["Sampurna Foods", "Meruva Textiles", "Ganga Mills", "Hari Tools"]
+    seen = [n for name in names for n in numbers(name)]
+    assert len(seen) == len(set(seen))

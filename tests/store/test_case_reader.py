@@ -257,3 +257,18 @@ def test_findings_hides_superseded_but_the_raw_listing_keeps_them(
     assert [f.finding_id for f in StoreCaseReader(conn, case_id=_CASE_ID, run_no=2).findings()] == [
         "FINDING-R2"
     ]
+
+
+def test_a_second_run_keeps_the_same_statement_too(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """The case was sent back for another paper: the bank statement is the same file in both runs."""
+    _seed(conn, clock)
+    first = StoreCaseReader(conn, case_id=_CASE_ID, run_no=1).bank_statements()
+    with db.transaction(conn):
+        assert bank_statements.insert_bank_statement(conn, _CASE_ID, 2, first[0], at=clock.now())
+        assert not bank_statements.insert_bank_statement(
+            conn, _CASE_ID, 2, first[0], at=clock.now()
+        )
+    assert StoreCaseReader(conn, case_id=_CASE_ID, run_no=2).bank_statements() == first
+    assert StoreCaseReader(conn, case_id=_CASE_ID, run_no=1).bank_statements() == first

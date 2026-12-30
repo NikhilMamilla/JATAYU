@@ -85,21 +85,21 @@ docker compose -f docker/docker-compose.yml run --rm --no-deps --entrypoint npm 
 ## 7. Run the app (API with the three synthetic demo cases + UI)
 Two Ubuntu terminals, both in `~/JATAYU`:
 ```bash
-# Terminal 1: the API with DEV ONLY demo data. It prints three dev users and one-time passwords.
+# Terminal 1: the API with DEV ONLY demo data. It prints four dev users and one-time passwords.
 docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-ports -e SAAKSHYA_DEMO_DATA=1 api
 # Terminal 2: the UI dev server
 docker compose -f docker/docker-compose.yml --profile app up --no-deps web
 ```
 | URL | What |
 |---|---|
-| http://127.0.0.1:5173 | the UI (sign in as `officer1`, `analyst1` or `admin1` with the password printed in terminal 1) |
+| http://127.0.0.1:5173 | the UI (sign in as `officer1`, `officer2`, `analyst1` or `admin1` with the password printed in terminal 1) |
 | http://127.0.0.1:8000/docs | the API documentation (dev only) |
 | http://127.0.0.1:8000/api/v1/health | `{"status":"ok"}` |
 **Wait until terminal 1 prints `Application startup complete`** (about 10 seconds: the API hashes the dev passwords with
-bcrypt cost 13 at start) before signing in; earlier, the UI shows "API: unreachable".
+bcrypt cost 13 at start) before signing in; earlier, the UI says "The server cannot be reached".
 Passwords change at every API start; nothing is stored.
 **Do not mistype a password 5 times**: 5 failures lock that username from your machine for 15 minutes (`E-AUTH-005`).
-Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. The footer of the UI says "API: reachable" when the proxy works.
+Recovery in dev: stop the API (Ctrl+C in terminal 1) and start it again; lockouts reset and new passwords are printed. When you can sign in, the proxy works.
 Stop with Ctrl+C in both terminals, then `docker compose -f docker/docker-compose.yml --profile app down`.
 If you closed terminal 1 without Ctrl+C, the API container is still running and `down` does not stop it: run `docker ps`, `docker stop <the name containing api-run>`, then `down` again.
 Optional: `cp .env.example .env` sets the same variables without `-e` (the `api` service reads `../.env` if it exists; `.env` is git-ignored).
@@ -113,14 +113,52 @@ docker compose -f docker/docker-compose.yml run --rm --use-aliases --service-por
   -e SAAKSHYA_ORIGINALS_DIR=/workspace/data/dev-originals api
 ```
 - `SAAKSHYA_ORIGINALS_DIR` (an absolute path in the container) switches uploads on. Without it, or in section 7, the upload
-  screen shows "Code E-SYS-002". Uploaded files are stored, but the worker cannot read them yet. Use synthetic files only.
+  screen shows "Code E-SYS-002". Uploaded files are stored; the worker reads them when an analysis starts. Use synthetic files only.
 - The database starts empty: no cases until you create one (UI or `POST /api/v1/cases`). Nothing is fake here, so there
-  are no demo cases; a run stays `QUEUED` because nothing starts the worker (`src/saakshya/orchestrator/worker.py` exists, but `docker/docker-compose.yml` has no worker service yet).
-- The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—", because it comes from a parsed loan application and nothing parses documents yet (checked Fri 4 Dec 2026).
-- In dev, the first start creates `officer1`, `analyst1`, `admin1` in the database and prints their passwords **once**.
+  are no demo cases; a run stays `QUEUED` because nothing here starts the worker (`docker/docker-compose.yml` has no worker service). To analyse cases, use `bash spikes/rishith/demo_live.sh start`, which starts the worker too.
+- The case list and case detail show the applicant name you typed when creating the case; the requested amount shows "—" until the worker has read the loan application.
+- In dev, the first start creates `officer1`, `officer2`, `analyst1`, `admin1` in the database and prints their passwords **once**.
   They stay the same on later starts. Lost them? Stop the API, delete `data/dev-store.db*`, start again.
 - Outside dev (`SAAKSHYA_ENV` not `dev`) no users are created and `SAAKSHYA_AUTH_SECRET` is required.
   `SAAKSHYA_DEMO_DATA=1` together with `SAAKSHYA_SERVICES=store` refuses to start.
+
+### 7c. Send a real e-mail from the box "Tell the customer" (optional)
+Without this step the app works as before and the box says "E-mail is not set up on this computer. You can copy the text."
+1. Use a Gmail account made for the demo, not your own. Switch on **2-Step Verification** in its Google account (Security).
+2. Open https://myaccount.google.com/apppasswords, type a name such as `saakshya-demo`, press **Create**. Google shows an app password of 16 letters **once**. It is not your Gmail password, and you can delete it there at any time.
+3. In the Ubuntu terminal:
+```bash
+mkdir -p ~/.saakshya && chmod 700 ~/.saakshya
+cp docs/setup/secrets.env.example ~/.saakshya/secrets.env && chmod 600 ~/.saakshya/secrets.env
+nano ~/.saakshya/secrets.env
+```
+4. Fill in: `SAAKSHYA_MAIL_HOST=smtp.gmail.com`, `SAAKSHYA_MAIL_PORT=465`, `SAAKSHYA_MAIL_USER` and `SAAKSHYA_MAIL_FROM` = the address of that account, `SAAKSHYA_MAIL_PASSWORD` = the 16 letters without spaces, `SAAKSHYA_MAIL_ALLOWED` = who can get a mail:
+   - addresses with commas between them: only these. Empty means nobody.
+   - `*`, alone or in the list: **any valid address that the officer types**. Such a mail goes to a real person, so check the address before you say yes. When the address is not in the list by name, the mail ends with "This is a student demo with made-up data. It is not a real loan decision." The box shows this line before you confirm.
+5. Start the demo again: `demo_live.sh` passes the file to the API container. It never prints it.
+
+Never put this file into the repository or a chat. If other users of the computer can read it, the app says so and does not use it (`chmod 600` repairs it).
+
+### 7d. Give Sarathi wider answers (optional)
+Without this step Sarathi answers from the app's own help, the cases and the rules. With it, a **general** question ("how do I calm an angry customer?") goes to an online model. A question in which the app recognises a customer never goes out: a name from the cases, a common Indian name, an amount, a long number, or an unknown word after "my customer". A rare name can still be missed, so don't write a person's name in a general question.
+1. Make a free account at one of the two providers below and create a key there. Both can be used: the second one is the spare.
+2. Put the lines into the same file as in 7c (`~/.saakshya/secrets.env`, `chmod 600`):
+
+| | First, for example Groq | Spare (`_2`), for example NVIDIA |
+|---|---|---|
+| `SAAKSHYA_GUIDE_URL` | `https://api.groq.com/openai/v1` | `https://integrate.api.nvidia.com/v1` |
+| `SAAKSHYA_GUIDE_MODEL` | `openai/gpt-oss-20b` | `meta/llama-3.1-8b-instruct` |
+| `SAAKSHYA_GUIDE_KEY` | from console.groq.com/keys | from build.nvidia.com |
+
+3. Start the demo again. Open Sarathi, press the small **?**: it says whether the wider answers are on. The admin can switch them off there.
+
+What we read in the providers' own documents on **26 December 2026** (check them again, they change):
+- Groq, model `openai/gpt-oss-20b`: 10 questions a minute, 100 a day, 8,000 tokens a minute, 200,000 a day. The page of your account shows the exact limits. `llama-3.1-8b-instant` and `llama-3.3-70b-versatile` were switched off on 16 August 2026, although older guides still name them.
+- Groq writes that it does not keep the questions by default. It may keep some for up to 30 days to look into errors or misuse, and there is a setting to keep nothing. We found no sentence about training.
+- NVIDIA: the address and the form of the model names are from its documents. **We did not find** its free limits or what it does with the questions. Read its terms before you use it.
+- The app asks at most 10 questions a minute and 80 a day, so that it stays below these limits. The counter starts again when the API starts again.
+
+**Not tried with a real key yet.** The tests use a stand-in model on this computer.
 
 ## 8. Commands without `make`
 Every make target forwards to Docker; the long form is:
@@ -156,14 +194,15 @@ docker compose -f docker/docker-compose.yml run --rm web bash             # make
 | `Bind for 127.0.0.1:8000 failed: port is already allocated` (or 5173) | another API/UI or old container is running | `docker compose -f docker/docker-compose.yml --profile app down`; `docker ps` and stop the old one |
 | `npm ci` fails with `EACCES` in `node_modules` | the volume is root-owned | run the `chown` command in section 6 once |
 | UI opens as a blank white page (HTTP 200, no error on screen); the web container log says `EACCES: permission denied, mkdir '/workspace/web/node_modules/.vite/...'` | a directory inside the `node_modules` volume (`.vite`) is root-owned, although the volume itself is yours | give the whole volume to your user once: `docker run --rm -u 0:0 -v docker_web_node_modules:/v saakshya-dev:local chown -R $(id -u):$(id -g) /v` (the volume name is `<compose project>_web_node_modules`; check with `docker volume ls`) |
+| `make web-check` or the page tests end with `Test timed out in 5000ms` | the computer is slow or busy | close other programs and run it again; the packages are installed, so the app starts all the same |
 | Files created in the container belong to root | `DEV_UID`/`DEV_GID` not set | always use `make` (it sets them) or export `DEV_UID=$(id -u) DEV_GID=$(id -g)` |
 | UI does not reload after edits / everything is slow | repo under `/mnt/c` | clone into `~`; or add `-e VITE_USE_POLLING=1` to the web command |
-| UI footer "API: unreachable (E-NET-002)" | the web container cannot resolve `api` | start the API with `--use-aliases` (section 7) |
+| The UI says "The server cannot be reached" or "The server sent an unexpected answer" | the web container cannot resolve `api` | start the API with `--use-aliases` (section 7) |
 | Sign-in says "Too many failed sign-in attempts" (`E-AUTH-005`) | 5 wrong passwords lock that username from that machine for 15 minutes | wait 15 minutes, or (dev) stop and restart the API: lockouts reset and **new** passwords are printed |
 | A script stops after the first `docker compose run` | `compose run` reads the rest of the script from stdin | add `-T` and `< /dev/null` to `compose run` in scripts |
 | `make check` fails on a Markdown file you edited | ruff also formats ```python blocks inside `.md` | `docker compose -f docker/docker-compose.yml run --rm dev ruff format <file>` |
 | Two clones of the repo interfere (shared `node_modules`, stopping each other's containers) | both use the compose project name `docker` (the compose file's folder) | run one clone's stack at a time, or add `-p <name>` to every compose command in the second clone |
-| UI shows "API: unreachable" right after starting | the API is still starting | wait for `Application startup complete` in terminal 1, reload the page |
+| The UI says "The server cannot be reached" right after starting | the API is still starting | wait for `Application startup complete` in terminal 1, reload the page |
 | The OpenAPI snapshot test fails with "Unprocessable Content" where the snapshot says "Unprocessable Entity" | tests were run with a host Python 3.13, which renamed the 422 reason phrase | run tests only in the dev container (Python 3.12, section 10): `make check` or `docker compose -f docker/docker-compose.yml run --rm dev pytest ...`; never update the snapshot for this |
 | `ModuleNotFoundError` or a different result when running `pytest` on the host | the host has none of the pinned packages, or other versions | same: tests run only in the dev container; never `pip install` on the host to make them pass |
 | GPU not visible to Ollama (Saket, Sathwik) | NVIDIA container toolkit missing | use `docker-compose.gpu.yml` (Nikhil's); fallback: run Ollama natively and set `OLLAMA_BASE_URL=http://host.docker.internal:11434` (architecture 15.6) |

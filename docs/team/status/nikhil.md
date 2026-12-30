@@ -382,3 +382,49 @@ Decision 90 and hardening rows 53 to 55 recorded.
 Not verified here: the browser demo check, `checktip.sh` and the chaos suite on the final tip (see the final report).
 
 Tooling used: WSL git worktrees, `gh`, the Docker dev and web images. The task-observer protocol ran at session start; no observation records were written.
+
+### Nikhil, Mon 28 Dec 2026, 00:35 (governance)
+Merged into `integration`, each with the GitHub check green on the exact head: #431 (`a698e81`), #432 (`ce3578f`), #433 (`caedba4`).
+
+WORKING (merged, and tried in the running app):
+- Whoever opened a case cannot approve it (`E-DEC-008`, contracts 1.7.0, CCR-012, decision 116). The demo has a second officer, `officer2`.
+- A checkpoint of the audit trail, to download or from `scripts/audit_checkpoint.py` (decision 117).
+- Backup and restore, `scripts/backup.py`, with `docs/runbooks/backup.md`.
+
+On `5ae9eb4`: 7398 Python tests passed (in parallel parts), 62 contract snapshot tests, 657 web tests; lint, types and import contracts clean.
+
+In review: two decisions on one case at the same moment (4 tests, 30 rounds each), and the banner sentence for the person who opened the case.
+
+PLANNED: a load test of the read pages, a restart test, the printable case report.
+
+Demo grades are unchanged: Meruva A, Talari E, Palmora waits for the bank statement.
+
+### Nikhil, Mon 28 Dec 2026, 12:20 (covers the morning; no 08:00 block was written)
+Merged into `integration`, each with the GitHub check green on the exact head: #438, #434, #439, #440, #441, #446 (migration 0012), #443, #442, #445. Tip `b39fdbc`, green.
+
+In review: #450 holds #435, #436, #437, #444, #447, #448, #449 and #451 together, so that they are checked once. All eight were read and passed review.
+
+WORKING on #450, tried in the running app as officer and analyst (before #451 was added): red flags, count of objections, what the memo points to, document checks, trade context, stress test, and PAN and account numbers masked for the analyst.
+
+Changed number, on purpose (#442): Talari Traders passes 11 of 15 rules (it was 12). 2 did not pass and 2 could not be checked, because its statements cover 3 months and the returned cheques rule needs 6 full months.
+
+Independent set: 12 of 14 constructed cases right. It is a small sample made by the same team, not real-world accuracy.
+
+Not done: consent record (H6, Hansika, due 15:00); the final 280 and 14 case runs (Sathwik, after the last merge). Dropped: R6, the click on an arrow of the money circle.
+
+### Nikhil, Mon 28 Dec 2026 13:30 (last planned feature merged, demo walked)
+Done: #450 (with #435, #436, #437, #444, #447, #448, #449, #451) and #454 (with #452 and #453, consent record, migration 0013) are merged; integration is 82e7af9. No other PR is open.
+Evidence: GitHub's check on b8e0776, the same tree as 82e7af9: 8065 unit tests, 62 contract snapshot tests and 821 web tests passed. The first check of #454 failed because four older tests named database version 12; they now say 13.
+Demo walk on 82e7af9, by a program: all 24 steps of the demo script worked, no console error. Talari Traders: on hold, calculated grade E, EMI 76,380.91, cover 1.31, no approve button. Meruva Textiles: grade A, 15 of 15 rules, EMI 65,477.44, cover 1.44. Palmora Agro: stopped, bank statement missing. No demo number changed.
+Fixed after the walk: the stress box names the rule and its limit in plain words.
+Next: Sathwik's final 280-case and 14-case runs on 82e7af9, then the Tuesday checks.
+Risks: "Try to fool us" took 147 seconds, more than its 2 minutes in the plan; the script says to go on with the next part while it works.
+Not verified: the chaos, slow and red-team tests on 82e7af9 (they are not part of the check); the Hindi and Telugu letters by a native reader.
+
+### Nikhil, Mon 28 Dec 2026 16:00 (development closed)
+Development is closed. The code to present is the code of integration at f175f64; after it only documents change, unless a test on Tuesday finds a bug.
+Done: every planned pull request is merged, the last ones today: #450, #454, #455, #456 and #457. Dropped: R6 (Rishith), as decided before. Not built and said so: reading of scans, any check with a government register, the income tax return and GSTR-1.
+Evidence: 8065 unit tests and 821 web tests passed in GitHub's check of #457, whose tree is the one of f175f64; 103 chaos tests and 32 slow, integration and red-team tests passed on 28 Dec on the same server code. Final runs (#456) on 82e7af9: 280 lab cases, 240 of 240 tricks caught and 40 of 40 honest businesses left alone; 14 independent cases, 12 of 14 right. I ran the 14 again on my laptop: the same report. No file under src/, config/ or synthetic/ changed between 82e7af9 and f175f64.
+Next, Tue 29 Dec: fresh setup on Sathwik's laptop, the demo three times, refusal cases, restart, backup and restore.
+Risks: my laptop is short of memory and slow, so the demo should run on Sathwik's; "Try to fool us" can take longer than its part of the demo; the numbers come from made-up cases and are not real-world accuracy.
+Not verified: the Hindi and Telugu letters by a native reader; the demo timed with a real voice; any real bank file.

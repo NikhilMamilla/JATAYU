@@ -27,13 +27,13 @@ Roles: O = officer, A = analyst, D = admin. "Idem" = `Idempotency-Key` header re
 | GET | `/ready` | none | - | `ReadyResponse` | - | E-SYS-002 | built |
 | POST | `/auth/login` | none | `LoginRequest` | `TokenResponse` | - | E-AUTH-001/005, E-API-002 | built |
 | GET | `/auth/me` | O A D | - | `UserView` | - | E-AUTH-002/004/006 | built |
-| POST | `/auth/logout` | O A D | - | 204 | - | E-AUTH-* | built (revokes the token id in memory) |
+| POST | `/auth/logout` | O A D | - | 204 | - | E-AUTH-* | built (revokes the token id in the database; in memory on the dev services) |
 | GET | `/cases?status=&page=&page_size=` | O A D | - | `CaseListResponse` | - | E-API-002 | built (dev services) |
 | GET | `/cases/{case_id}` | O A D | - | `CaseDetail` | - | E-API-005 | built (dev services) |
 | GET | `/cases/{case_id}/review` | O A D | - | `ReviewPacket` | - | E-API-005, E-API-008 | built (dev services) |
 | GET | `/cases/{case_id}/evidence/{ev_id}` | O A D | - | `EvidenceView` | - | E-API-002, E-API-005 | built (store and dev services); read only; an unknown id or another case's id is 404, never a cross-case read |
-| POST | `/cases` | O A D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
-| POST | `/cases/{case_id}/runs` | O A D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
+| POST | `/cases` | O D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
+| POST | `/cases/{case_id}/runs` | O D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
 | POST | `/cases/{case_id}/objections/{objection_id}/answer` | O D | `AnswerObjectionRequest` | `ObjectionView` | yes | E-DEC-005, E-API-005/008 | stub-backed |
 | POST | `/cases/{case_id}/decision` | O D | `DecisionRequestBody` | `DecisionView` | yes | E-DEC-001/002/003/004, E-API-008 | stub-backed |
 | GET | `/audit?case_id=&action=&page=&page_size=` | O D | - | `AuditListResponse` | - | E-AUTH-003 | built (dev chain) |
@@ -65,8 +65,13 @@ The **decision body** has no user field: the decider is the authenticated caller
   the app refuses to start. Missing in dev -> random 48 bytes at start with a warning (the secret itself is never logged; tokens die on restart).
 - **Role re-check on every request**: the user is re-read from the users store for every authenticated request; a demoted or
   disabled user cannot act with an old token (`403 E-AUTH-006` for disabled). The token's role claim is informational only.
-- **Logout**: revokes the token's `jti` in memory until its expiry and writes `AUTH_LOGOUT`. Refresh tokens: PLANNED (not Week 1).
-- **Roles**: officer and admin may answer objections and decide; analyst may view, create cases and start runs; only admin may verify
+- **Logout**: revokes the token's `jti` until its expiry and writes `AUTH_LOGOUT`. On the store the id and the sign-in
+  counters are kept in the database (`revoked_tokens`, `login_failures`, migration 0012), so a restart keeps a logout and a
+  lock; the counter key is a SHA-256 of the user name and the client address, never the name. If those tables cannot be
+  read the request gets 503 E-SYS-002 (fail closed). The DEV ONLY in-memory services keep both in memory. Refresh tokens:
+  PLANNED (not Week 1).
+- **Roles**: officer and admin may create cases, upload papers, start runs, answer objections, write to the customer and decide. An
+  analyst can only look and ask questions; every action that changes something refuses one (decision 113). Only admin may verify
   the audit chain; officers and admins may read the audit trail. Wrong role -> `403 E-AUTH-003` (the store's own check is `E-DEC-003`).
 - **Token storage in the browser**: decided in the web design note (in memory with a `sessionStorage` mirror).
 
@@ -105,6 +110,7 @@ The **decision body** has no user field: the decider is the authenticated caller
 | E-DEC-005 | 409 | no | objection cannot be answered (HARD, or not OPEN) (accepted into the catalogue) |
 | E-DEC-006 | 409 | no | a FAIL or UNKNOWN HARD policy result blocks APPROVE (contracts 0.2.2) |
 | E-DEC-007 | 409 | no | APPROVE after a cleared OVERRIDABLE objection requires `reason_text` (contracts 0.2.2) |
+| E-DEC-008 | 403 | no | APPROVE by the person who opened the case (contracts 1.7.0, CCR-012) |
 Since contracts 0.2.2 this table **mirrors** `contracts.errors.ERROR_CATALOGUE` (same codes, statuses, retryable flags;
 test T-API-29). Store refusals (`store.decisions.*Error`) are mapped to these codes in the decision router
 (`STORE_DECISION_ERRORS`, T-API-80/81); the API never re-implements the store's checks.
@@ -188,7 +194,7 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 16 | Secret missing outside dev | startup check | process refuses to start | - | T-AUTH-22 |
 | 17 | Secret too short | settings validator | refuses to start | - | T-AUTH-21 |
 | 18 | Demo data enabled outside dev | settings validator | refuses to start | - | T-API-19 |
-| 19 | Analyst tries to decide or answer | require_role | 403 E-AUTH-003 | - | T-API-52 |
+| 19 | Analyst tries to create, upload, start, answer, decide or change anything else | require_role | 403 E-AUTH-003 | - | T-API-52, `tests/api/test_analyst_only_looks.py` (reads every address from the app itself) |
 | 20 | Body names a different decider | extra="forbid" | 422 E-API-002 | - | T-API-51 |
 | 21 | Officer approves on a stale screen (any of 4 binding values) | services compare | 409 E-DEC-001 + field names | DECISION_REFUSED | T-API-53 |
 | 22 | Approve with any OPEN objection | blocking summary | 409 E-DEC-002 + counts | DECISION_REFUSED | T-API-54, T-API-56, T-API-65 |
@@ -216,7 +222,7 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 41 | API contract drifts silently | OpenAPI snapshot | test fails | - | T-API-26 |
 | 42 | Disbursal wording creeps into the API | OpenAPI scan | test fails | - | T-API-27 |
 | 43 | Two officers decide at once | lock + binding + (store) UNIQUE | second gets E-DEC-001 or E-API-008 | DECISION_REFUSED | covered by T-API-59 path; true race test is Nikhil's (store) |
-| 44 | API restarts | in-memory state lost | tokens of a dev random secret die; lockouts reset; idempotency replay lost | warning at start | documented (Stage 3 items) |
+| 44 | API restarts | in-memory state lost | tokens of a dev random secret die; idempotency replay lost; lockouts and logouts are kept in the database (store only) | warning at start | lockouts and logouts: built (T-AUTH-30..41); the rest documented (Stage 3 items) |
 
 ## 10. Test plan and results (Tue 1 Dec)
 Run: `make test-module M=api` (or `docker compose -f docker/docker-compose.yml run --rm dev pytest tests/api`).
@@ -232,7 +238,7 @@ repositories; everything else goes through HTTP and `store.lifecycle`.
 
 ## 11. Open questions for Nikhil
 1. ANSWERED (2 Dec, store merged): lifecycle functions are synchronous; one `get_review_packet` read.
-2. Users repository: does the store own the lockout counters (Stage 3) or does the API keep them in memory for the PoC?
+2. ANSWERED (night build, 27 Dec): the store keeps the lockout counters and revoked token ids (migration 0012).
 3. ANSWERED (2 Dec): `lifecycle.audit_auth_event` writes login/logout/verify events; the API calls it through `record_audit`.
 4. New codes `E-API-008` (state conflict) and `E-DEC-005` (objection not answerable): accept into the catalogue?
 5. Compose: pass `SAAKSHYA_AUTH_SECRET` and `SAAKSHYA_DEMO_DATA` to the `api` service (REQUESTS_TO_NIKHIL #1). Until then,
@@ -240,4 +246,5 @@ repositories; everything else goes through HTTP and `store.lifecycle`.
    (`--use-aliases` so the web container can reach it as `api`; `docs/setup/SETUP.md` section 7).
 7. Review note R-1: 5 failures lock a (username, IP) pair for 15 minutes; documented with the dev recovery (restart the API) in
    SETUP and DEMO_SCRIPT. Should the store-backed limiter (Stage 3) offer an admin unlock instead?
-6. Should `start_run` be allowed for analysts (assumed yes: they prepare cases) or only officers?
+6. Should `start_run` be allowed for analysts or only officers? **ANSWERED 26 Dec 2026 (decision 113): only officers and admins.
+   An analyst can only look.** The same holds for creating a case.

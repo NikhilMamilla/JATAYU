@@ -8,10 +8,15 @@ import { ApiError } from "../errors";
 import type { BankSlot } from "../upload/bankSlot";
 import type {
   ActivityView,
+  ConsentBody,
+  ConsentListView,
+  ConsentView,
+  CaseReportView,
   AnswerView,
   AuditListResponse,
   CodeView,
   AuditVerifyResponse,
+  AuditCheckpointView,
   CaseDetail,
   CaseListResponse,
   CaseStatus,
@@ -26,8 +31,10 @@ import type {
   TrickBody,
   HealthResponse,
   ObjectionView,
+  ResultsView,
   ReviewPacket,
   RunStarted,
+  SanctionsView,
   TokenResponse,
   UploadChunkAck,
   UploadSession,
@@ -35,10 +42,23 @@ import type {
   EngineView,
   WorkflowView,
   IdentifiedView,
+  GuideSwitchView,
+  LimitsView,
+  MailStatusView,
+  ReadyResponse,
   HelperView,
+  PageKey,
   BriefView,
+  ChangesView,
+  WayView,
+  ContactView,
+  MessageBoxView,
+  SendBody,
+  SendResult,
   PlanView,
   ChainTrialView,
+  TradeContextView,
+  StressView,
 } from "./types";
 
 export interface ClientOptions {
@@ -66,6 +86,8 @@ interface RequestOptions {
   /** For the few calls that may take longer than the client's normal limit. */
   timeoutMs?: number;
   /** The answer is a picture, not JSON (errors still are JSON). */
+  /** Stops the request, for a screen that was left: a browser keeps only six open to one server. */
+  signal?: AbortSignal;
   picture?: boolean;
 }
 
@@ -121,6 +143,7 @@ export class ApiClient {
     const url = queryString ? `${path}?${queryString}` : path;
 
     const controller = new AbortController();
+    options.signal?.addEventListener("abort", () => controller.abort(), { once: true });
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -176,6 +199,21 @@ export class ApiClient {
     return this.request("GET", "/api/v1/health");
   }
 
+  /** Does the database answer? 503 when it does not. */
+  ready(): Promise<ReadyResponse> {
+    return this.request("GET", "/api/v1/ready");
+  }
+
+  /** Admin only: is a mail server set up? Yes or no, nothing else. */
+  getMailStatus(): Promise<MailStatusView> {
+    return this.request("GET", "/api/v1/settings/mail");
+  }
+
+  /** Admin only: which cases would newly fail if a limit were stricter. Saves nothing. */
+  getLimits(): Promise<LimitsView> {
+    return this.request("GET", "/api/v1/settings/limits");
+  }
+
   login(username: string, password: string): Promise<TokenResponse> {
     return this.request("POST", "/api/v1/auth/login", { body: { username, password } });
   }
@@ -212,9 +250,19 @@ export class ApiClient {
     return this.request("GET", "/api/v1/engine/desk");
   }
 
+  /** The approved loans, newest first: draft entries of a practice ledger. */
+  listSanctions(): Promise<SanctionsView> {
+    return this.request("GET", "/api/v1/sanctions");
+  }
+
   /** The code behind each step, read from the modules this server is running. No case data. */
   getCode(): Promise<CodeView> {
     return this.request("GET", "/api/v1/engine/code");
+  }
+
+  /** Our measured test results, misses included, each set on its own. Made-up documents only. */
+  getResults(): Promise<ResultsView> {
+    return this.request("GET", "/api/v1/engine/results");
   }
 
   /** Real PDF files of a made-up business with one trick in them. Demo servers only (404 elsewhere). */
@@ -223,6 +271,11 @@ export class ApiClient {
   }
 
   /** Who wrote what in the current run, and at which millisecond. */
+  /** Papers, policy, hashes, decision and the state of the audit trail, for a printed report. */
+  getCaseReport(caseId: string): Promise<CaseReportView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/report`);
+  }
+
   getActivity(caseId: string): Promise<ActivityView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/activity`);
   }
@@ -232,19 +285,39 @@ export class ApiClient {
     return this.request("POST", "/api/v1/uploads/identify", { rawBody: bytes, timeoutMs: FILE_CHECK_TIMEOUT_MS });
   }
 
-  /** One question about all cases, the lending rules or this app. `caseId`: the case page it was asked on. */
-  askHelper(question: string, caseId?: string): Promise<HelperView> {
-    return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null }, timeoutMs: 45_000 });
+  /** One question about all cases, the lending rules or this app. `caseId`, `page`: where it was asked. */
+  askHelper(question: string, caseId?: string, page?: PageKey): Promise<HelperView> {
+    return this.request("POST", "/api/v1/insight/questions", { body: { question, case_id: caseId ?? null, page: page ?? null }, timeoutMs: 45_000 });
   }
 
-  /** What to ask the owner, a draft letter, and companies this case shares with others. */
+  /** May Sarathi ask an online model for general questions? */
+  getGuide(): Promise<GuideSwitchView> {
+    return this.request("GET", "/api/v1/insight/guide");
+  }
+
+  /** Admin only: switch the wider answers on or off for everybody. */
+  setGuide(on: boolean): Promise<GuideSwitchView> {
+    return this.request("PUT", "/api/v1/insight/guide", { body: { on } });
+  }
+
+  /** What to ask the owner, and companies this case shares with others. */
   getBrief(caseId: string): Promise<BriefView> {
     return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/brief`);
   }
 
-  /** The EMI and the cover for another amount or time. Nothing is saved. */
-  getPlan(caseId: string, amountPaise: number, months: number): Promise<PlanView> {
-    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months } });
+  /** What stands in the way of a yes, and what moved the grade. Officer and admin only. */
+  getWay(caseId: string): Promise<WayView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/way`);
+  }
+
+  /** What changed between the last two runs that have a result. */
+  getChanges(caseId: string): Promise<ChangesView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/changes`);
+  }
+
+  /** The EMI and the cover for another amount or time, and when sales fall. Nothing is saved. */
+  getPlan(caseId: string, amountPaise: number, months: number, salesFallPct = 0): Promise<PlanView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/plan`, { query: { amount_paise: amountPaise, months, sales_fall_pct: salesFallPct } });
   }
 
   /** Change one line in a copy of the audit trail and see where the check stops. The real one is only read. */
@@ -252,15 +325,25 @@ export class ApiClient {
     return this.request("POST", "/api/v1/insight/audit-trial", { query: { seq } });
   }
 
+  /** For each other party of a money circle, what the applicant's own bank statement shows. Context only. */
+  getTradeContext(caseId: string): Promise<TradeContextView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/trade-context`);
+  }
+
+  /** The what-if loan today and with a higher rate and higher costs, side by side. A sum on the side. */
+  getStress(caseId: string, amountPaise: number, months: number, rateChangeBps = 0, costRisePct = 0): Promise<StressView> {
+    return this.request("GET", `/api/v1/insight/cases/${encodeURIComponent(caseId)}/stress`, { query: { amount_paise: amountPaise, months, rate_change_bps: rateChangeBps, cost_rise_pct: costRisePct } });
+  }
+
   /** One question about one case. It changes nothing on the server. */
-  askCase(caseId: string, question: string): Promise<AnswerView> {
-    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question }, timeoutMs: 45_000 });
+  askCase(caseId: string, question: string, after?: string): Promise<AnswerView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/questions`, { body: { question, after: after || null }, timeoutMs: 45_000 });
   }
 
   /** One page of a document, drawn by the server. The file itself is never sent to the browser. */
-  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string): Promise<PagePicture> {
+  async getDocumentPage(caseId: string, docId: string, page: number, evId?: string, signal?: AbortSignal): Promise<PagePicture> {
     const path = `/api/v1/cases/${encodeURIComponent(caseId)}/documents/${encodeURIComponent(docId)}/pages/${page}`;
-    return this.request("GET", path, { query: { ev_id: evId }, picture: true, timeoutMs: FILE_CHECK_TIMEOUT_MS });
+    return this.request("GET", path, { query: { ev_id: evId }, picture: true, signal, timeoutMs: FILE_CHECK_TIMEOUT_MS });
   }
 
   /** Take a case off the list. The server refuses it once anything was decided; the audit trail keeps a record. */
@@ -317,6 +400,16 @@ export class ApiClient {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/evidence/${encodeURIComponent(evId)}`);
   }
 
+  /** The consent records of a case, oldest first, with the note that is shown with them. */
+  getConsent(caseId: string): Promise<ConsentListView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`);
+  }
+
+  /** Add one consent record (officers and admins). A record is never changed: a correction is a new one. */
+  recordConsent(caseId: string, body: ConsentBody): Promise<ConsentView> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/consent`, { body });
+  }
+
   /** Up to 50 evidence rows of this case in one read, in the order asked. Another case's or an unknown id is only
    * listed in `missing`. */
   getEvidenceList(caseId: string, evIds: readonly string[]): Promise<EvidenceBatch> {
@@ -328,8 +421,22 @@ export class ApiClient {
    * Creates a draft case (201). The applicant label is sent exactly as given, as the only body field: the server
    * checks 1 to 120 characters. The requested amount is not part of creation (it comes from the loan application).
    */
-  createCase(applicantLabel: string, idempotencyKey: string): Promise<CaseDetail> {
-    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel }, idempotencyKey });
+  createCase(applicantLabel: string, idempotencyKey: string, email?: string): Promise<CaseDetail> {
+    return this.request("POST", "/api/v1/cases", { body: { applicant_label: applicantLabel, ...(email ? { email } : {}) }, idempotencyKey });
+  }
+
+  /** The address of the business, drafts in three languages, and what was sent. An analyst gets only what was sent. */
+  getMessageBox(caseId: string): Promise<MessageBoxView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/message`);
+  }
+
+  setContact(caseId: string, email: string): Promise<ContactView> {
+    return this.request("PUT", `/api/v1/cases/${encodeURIComponent(caseId)}/contact`, { body: { email } });
+  }
+
+  /** One mail. The same key never sends twice. The mail server may take half a minute. */
+  sendMessage(caseId: string, body: SendBody, idempotencyKey: string): Promise<SendResult> {
+    return this.request("POST", `/api/v1/cases/${encodeURIComponent(caseId)}/message`, { body, idempotencyKey, timeoutMs: 60_000 });
   }
 
   /** Queues a new analysis run (202). The worker runs it; the server refuses a state that cannot start (E-API-008). */
@@ -354,13 +461,18 @@ export class ApiClient {
     });
   }
 
-  listAudit(filter: { page?: number; pageSize?: number; caseId?: string } = {}): Promise<AuditListResponse> {
+  listAudit(filter: { page?: number; pageSize?: number; caseId?: string; decisions?: boolean } = {}): Promise<AuditListResponse> {
     return this.request("GET", "/api/v1/audit", {
-      query: { case_id: filter.caseId, page: filter.page, page_size: filter.pageSize },
+      query: { case_id: filter.caseId, decisions: filter.decisions ? "true" : undefined, page: filter.page, page_size: filter.pageSize },
     });
   }
 
   verifyAudit(): Promise<AuditVerifyResponse> {
     return this.request("GET", "/api/v1/audit/verify");
+  }
+
+  /** The last line of the audit trail, to keep outside this computer. */
+  auditCheckpoint(): Promise<AuditCheckpointView> {
+    return this.request("GET", "/api/v1/audit/checkpoint");
   }
 }

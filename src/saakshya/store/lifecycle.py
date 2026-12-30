@@ -89,6 +89,14 @@ def create_case(
     return record
 
 
+class PapersClosedError(ValueError):
+    """Raised by `register_document`: the case is being analysed or was decided, so its papers stay as they are."""
+
+    def __init__(self, status: CaseStatus) -> None:
+        super().__init__(f"a case that is {status.value} takes no paper")
+        self.status = status
+
+
 def register_document(
     conn: sqlite3.Connection,
     clock: Clock,
@@ -100,11 +108,15 @@ def register_document(
     """Persist a `Document` already assigned by ingestion/upload (ids.py: "Producer:
     ingestion/upload") and record `DOCUMENT_REGISTERED`. Idempotent on `(case_id, sha256)`: a
     repeat registration of the same file content audits nothing new and returns the existing
-    document unchanged."""
+    document unchanged. Raises `PapersClosedError` (no write) for a new paper on a case that is not in
+    `RUN_STARTABLE`: a run that started while the file was being checked must not get one more paper."""
     at = clock.now()
     with db.transaction(conn):
         inserted = documents.insert_document(conn, document, at=at)
         if inserted:
+            case = cases.get_case(conn, document.case_id)
+            if case is not None and case.status not in RUN_STARTABLE:
+                raise PapersClosedError(case.status)
             audit_chain.append_event(
                 conn,
                 action=AuditAction.DOCUMENT_REGISTERED,
@@ -520,13 +532,23 @@ def get_status(conn: sqlite3.Connection, case_id: CaseId) -> CaseRecord | None:
 
 
 def list_cases(
-    conn: sqlite3.Connection, *, limit: int = 100, offset: int = 0
+    conn: sqlite3.Connection,
+    *,
+    limit: int = 100,
+    offset: int = 0,
+    status: CaseStatus | None = None,
 ) -> tuple[CaseRecord, ...]:
-    return cases.list_cases(conn, limit=limit, offset=offset)
+    return cases.list_cases(conn, limit=limit, offset=offset, status=status)
 
 
-def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket | None:
-    """Build the officer's `ReviewPacket` for a case's current run.
+def count_cases(conn: sqlite3.Connection, *, status: CaseStatus | None = None) -> int:
+    return cases.count_cases(conn, status=status)
+
+
+def get_review_packet(
+    conn: sqlite3.Connection, case_id: CaseId, run_no: int | None = None
+) -> ReviewPacket | None:
+    """Build the officer's `ReviewPacket` for a case's current run, or for the earlier run `run_no`.
 
     Returns `None` when there is no current run, or when no `LoanProposal`/`CamVersion` exists
     yet for it — both are mandatory fields on `ReviewPacket`, and nothing in this repository
@@ -536,7 +558,7 @@ def get_review_packet(conn: sqlite3.Connection, case_id: CaseId) -> ReviewPacket
     case = cases.get_case(conn, case_id)
     if case is None or case.current_run_no is None:
         return None
-    run_no = case.current_run_no
+    run_no = run_no or case.current_run_no
     proposal = proposals.latest_proposal(conn, case_id, run_no)
     cam_version = cam_versions.latest_cam_version(conn, case_id, run_no)
     if proposal is None or cam_version is None:
@@ -571,12 +593,18 @@ def answer_objection(
 ) -> Objection:
     """Clear an OVERRIDABLE objection with a human answer. Raises `ValueError` (via
     `Objection`'s own validator) if the objection is `blocker_class=HARD` — a HARD objection can
-    never reach `CLEARED` by an answer, only be superseded by a re-run."""
+    never reach `CLEARED` by an answer, only be superseded by a re-run. Also refused with `ValueError`: an
+    objection that has an answer already (of two answers at the same moment the first one stays), and one of a
+    case that was decided in the meantime."""
     at = clock.now()
     with db.transaction(conn):
         existing = objections.get_objection(conn, objection_id)
         if existing is None:
             raise ValueError(f"no such objection: {objection_id!r}")
+        if existing.status is not ObjectionStatus.OPEN:
+            raise ValueError(f"objection {objection_id!r} is {existing.status.value}")
+        if objections.is_decided(conn, objection_id):
+            raise ValueError(f"objection {objection_id!r} belongs to a decided case")
         merged = existing.model_dump(mode="python")
         merged.update(
             status=ObjectionStatus.CLEARED,

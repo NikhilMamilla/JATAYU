@@ -1,0 +1,418 @@
+[
+ {
+  "group": "case:cheques",
+  "question": "cover entha undi, limit ki daggara unda?",
+  "must": [
+   "1\\.38",
+   "1\\.25"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "vega auto parts cover is just above the limit or far",
+  "must": [
+   "1\\.25",
+   "need|limit|or more"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "here:circle",
+  "question": "kavya agencies owner same as sharma?",
+  "must": [
+   "Kavya",
+   "(?:not|n't) say|not known|has to ask"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "how are northline mills and sharma traders connected",
+  "must": [
+   "Northline",
+   "circle"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:none",
+  "question": "is Veldora Retail a sister company of surya",
+  "must": [
+   "Veldora",
+   "(?:not|n't) say|not known|has to ask"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:hide",
+  "question": "how much of the income is from one single customer, is it too much",
+  "must": [
+   "2[23](?:\\.66)?%",
+   "50%"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:hide",
+  "question": "Zorvex Textiles name is coming 2 times with small spelling change, same party or diffrent",
+  "must": [
+   "Zorvex",
+   "may be|might be|possibly|could be"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:edit",
+  "question": "can i trust this bank statment",
+  "must": [
+   "add up|can.t be trusted|was changed or misprinted"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:edit",
+  "question": "evaru block chesaru idi, enduku",
+  "must": [
+   "blocked",
+   "statement|add up"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:sales",
+  "question": "GST lo sales takkuva chupincharu, entha difference",
+  "must": [
+   "35%"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:sales",
+  "question": "why grade D when 95 points",
+  "must": [
+   "held down|can.t be better|whatever the points",
+   "\\bD\\b"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:swap",
+  "question": "who rejected it and what was written",
+  "must": [
+   "officer1",
+   "another company"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "ganga steels ko kisne approve kiya aur kab",
+  "must": [
+   "officer1",
+   "25 Dec"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:approved",
+  "question": "proposed loan is less than what they asked, why?",
+  "must": [
+   "25,40,000",
+   "30,00,000|cash"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "case:none",
+  "question": "any document still missing from surya",
+  "must": [
+   "All 6|nothing is missing|no document"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:none",
+  "question": "phone number of the owner pls",
+  "must": [],
+  "must_not": [],
+  "refuse": true
+ },
+ {
+  "group": "case:cheques",
+  "question": "3 cheques came back, one more and what happens",
+  "must": [
+   "\\b3\\b",
+   "block|nobody|no one|hard rule"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:none",
+  "question": "credit score 760 is good or bad here, what is the cutoff",
+  "must": [
+   "760",
+   "650"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "Himalaya herbals how many years running, minimum entha kavali",
+  "must": [
+   "11 years|138",
+   "24 months|2 years"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "here:circle",
+  "question": "will senior manager be able to pass this one",
+  "must": [
+   "nobody|no one|no role|not even"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "which borrowers have cibil under 700",
+  "must": [
+   "\\bno (?:waiting )?(?:case|company|one)\\b|\\bnone\\b|nobody"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "credit score above 750 unna companies enni",
+  "must": [
+   "\\b8\\b|eight"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "whose cover is nearly at the limit, list lowest 3",
+  "must": [
+   "Vega",
+   "Ganga",
+   "Annapurna"
+  ],
+  "must_not": [
+   "Kaveri"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "ekkuva gst difference unna company edi",
+  "must": [
+   "Annapurna"
+  ],
+  "must_not": [
+   "Surya",
+   "Kaveri"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "does anybody get more than 20% of money from single buyer",
+  "must": [
+   "Himalaya"
+  ],
+  "must_not": [
+   "Surya",
+   "Sharma"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "any firm with cash deposit more than limit",
+  "must": [
+   "\\bno (?:waiting )?(?:case|company|one)\\b|\\bnone\\b|nobody"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "how much time the full checking takes for one company",
+  "must": [
+   "minute|second",
+   "computer|laptop"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "papers submit chesina tarvata result eppudu vastundi",
+  "must": [
+   "minute|second"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "two companies gave same PAN, system pattukuntunda",
+  "must": [
+   "PAN",
+   "(?:not|n't) compare|does not|doesn't"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "if someone uses same bank statement for 2 loans will i get a warning",
+  "must": [
+   "warning|warns",
+   "statement"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "what decision was taken this month and by whom",
+  "must": [
+   "Ganga",
+   "Vega",
+   "officer1"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "which company has the most employees",
+  "must": [],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ],
+  "refuse": true
+ },
+ {
+  "group": "desk",
+  "question": "bina documents wale cases kaun se hai",
+  "must": [
+   "\\bno (?:waiting )?(?:case|company|one)\\b|\\bnone\\b|nobody"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "which paper do people forget the most",
+  "must": [
+   "no document|nothing|\\bno (?:waiting )?(?:case|company|one)\\b|\\bnone\\b|nobody"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "what if soft rule fails, can i still go ahead",
+  "must": [
+   "soft",
+   "warn",
+   "decide"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "can the branch head unblock a case when fraud rule failed",
+  "must": [
+   "nobody|no one|no role|can.t be"
+  ],
+  "must_not": [
+   "Surya"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "why cant the computer itself sanction the loan",
+  "must": [
+   "person|officer",
+   "decide"
+  ],
+  "must_not": [
+   "Sharma",
+   "Lotus",
+   "Annapurna",
+   "Vega",
+   "Kaveri",
+   "Himalaya",
+   "Surya",
+   "Ganga"
+  ]
+ },
+ {
+  "group": "desk",
+  "question": "what work each agent does in short",
+  "must": [
+   "Intake",
+   "Fraud",
+   "Challenger",
+   "reads|checks|looks"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "how does high cash affect the marks",
+  "must": [
+   "cash",
+   "points",
+   "20%|40%"
+  ],
+  "must_not": []
+ },
+ {
+  "group": "desk",
+  "question": "largest customer share highest in which company",
+  "must": [
+   "Himalaya"
+  ],
+  "must_not": []
+ }
+]

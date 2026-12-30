@@ -21,7 +21,8 @@ Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role,
 idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
 open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
-rule is store's job, not the contract's). Every refusal, `E-DEC-007` included, is recorded by
+rule is store's job, not the contract's), `E-DEC-008` APPROVE by the person who opened the case
+(CCR-012). Every refusal, `E-DEC-007` included, is recorded by
 the same `DECISION_REFUSED` audit event below.
 """
 
@@ -75,6 +76,10 @@ class ReasonTextRequiredError(ValueError):
     decisions log entry 23."""
 
 
+class CreatorCannotApproveError(ValueError):
+    """E-DEC-008: the person who opened the case may not APPROVE it (CCR-012)."""
+
+
 _ERROR_TYPES: dict[str, type[ValueError]] = {
     "E-DEC-001": StaleApprovalError,
     "E-DEC-002": OpenCriticalObjectionError,
@@ -82,6 +87,7 @@ _ERROR_TYPES: dict[str, type[ValueError]] = {
     "E-DEC-004": IdempotencyConflictError,
     "E-DEC-006": PolicyBlockedError,
     "E-DEC-007": ReasonTextRequiredError,
+    "E-DEC-008": CreatorCannotApproveError,
 }
 
 
@@ -184,7 +190,10 @@ def finalize_decision(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
                             for r in results
                         )
-                        if any(objection_blocks_approval(o) for o in case_objections):
+                        if cases.created_by(conn, request.case_id) == actor_user_id:
+                            refusal_code = "E-DEC-008"
+                            refusal_message = "the person who opened the case cannot APPROVE it"
+                        elif any(objection_blocks_approval(o) for o in case_objections):
                             refusal_code = "E-DEC-002"
                             refusal_message = "an OPEN objection blocks APPROVE"
                         elif not proposal.sanctionable or proposal.amount_paise <= 0:

@@ -1,0 +1,30 @@
+/* Rishith's night build: the grade on hold (case banner) and the Test results page. Class prefix res-. */
+
+/* "On hold" stands where the big letter stood, as heavy but smaller. The cell keeps its one-letter width so the money
+   columns beside it get no narrower; if the word ever needs to, it wraps at the space. */
+.res-hold { font: 800 22px/26px var(--font-display); }
+.res-hold-line { max-width: 22ch; }
+
+/* Test results (/results): one column per set, never a total. Square corners, 1px rules, as the engine tables. */
+.res-page .message { margin: 0 0 var(--space-4); }
+.res-scroll { max-width: 100%; overflow-x: auto; }
+.res-table { width: 100%; margin: 0 0 var(--space-4); border-collapse: collapse; border: 1px solid var(--rule); background: var(--card); }
+.res-table caption { padding: 0 0 var(--space-2); text-align: left; font: 700 20px/28px var(--font-display); }
+.res-table :is(th, td) { padding: 10px 14px; border: 1px solid var(--rule); font-size: 15px; line-height: 22px; text-align: left; vertical-align: top; }
+.res-table thead th { font: 700 15px/22px var(--font-sans); }
+.res-table tbody th { width: 22%; font-weight: 700; }
+.res-num { font-variant-numeric: tabular-nums; }
+.res-words { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin: 0 0 var(--space-5); }
+.res-words dt { font-weight: 700; }
+.res-words dd { margin: 2px 0 0; color: var(--muted); }
+.res-head { margin: 0 0 var(--space-2); font: 800 20px/26px var(--font-display); }
+.res-misses, .res-notes { margin: 0 0 var(--space-5); padding-left: 20px; }
+.res-misses li, .res-notes li { margin: 0 0 var(--space-1); overflow-wrap: anywhere; }
+.res-foot { color: var(--muted); }
+
+@media (max-width: 900px) {
+  .res-words { grid-template-columns: 1fr; }
+}
+
+/* The analyst reads the text, not the page pictures (the server refuses them): one quiet line says so. */
+.res-no-pictures { margin: var(--space-2) 0 0; color: var(--muted); font-size: 14px; }

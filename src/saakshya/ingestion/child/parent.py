@@ -33,10 +33,11 @@ import selectors
 import signal
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Mapping
 from dataclasses import asdict, dataclass
-from typing import Any
+from typing import Any, Final
 
 from pydantic import BaseModel, ValidationError
 
@@ -144,6 +145,13 @@ def _exchange(
         selector.close()
 
 
+MAX_CHILDREN: Final = 6
+"""Children at once in one process, the most the worker starts too (`ahead.workers`). Each takes about
+105 MB, and the API answers up to 40 requests at once: 40 pages opened together would need more memory
+than the machine has. The others wait, and their time limit starts after that."""
+_SLOTS: Final = threading.BoundedSemaphore(MAX_CHILDREN)
+
+
 def run_in_child[M: BaseModel](
     task: str,
     data: bytes,
@@ -176,36 +184,36 @@ def run_in_child[M: BaseModel](
         }
     ).encode()
     request = len(header).to_bytes(8, "big") + header + data
-
-    deadline_ns = time.monotonic_ns() + limits.parse_timeout_s * _NS
-    proc = subprocess.Popen(  # noqa: S603  (fixed argv, no shell, minimal environment)
-        [sys.executable, "-m", CHILD_MODULE, str(limits.parse_memory_bytes)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        env=_child_env(),
-        cwd="/",
-        close_fds=True,
-        start_new_session=True,
-    )
-    try:
-        answer, problem = _exchange(proc, request, deadline_ns, max_result_bytes)
-        if problem == "timeout":
-            return _failure(TIMEOUT_CODE, DETAIL_TIMEOUT)
-        if problem == "too_big" or answer is None:
-            return _failure(CRASH_CODE, DETAIL_BAD_RESULT)
+    with _SLOTS:
+        deadline_ns = time.monotonic_ns() + limits.parse_timeout_s * _NS
+        proc = subprocess.Popen(  # noqa: S603  (fixed argv, no shell, minimal environment)
+            [sys.executable, "-m", CHILD_MODULE, str(limits.parse_memory_bytes)],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=_child_env(),
+            cwd="/",
+            close_fds=True,
+            start_new_session=True,
+        )
         try:
-            proc.wait(timeout=max(0, (deadline_ns - time.monotonic_ns()) // _NS))
-        except subprocess.TimeoutExpired:
-            return _failure(TIMEOUT_CODE, DETAIL_TIMEOUT)
-        if proc.returncode != 0:
-            return _failure(CRASH_CODE, DETAIL_CRASH)
-        return _validate(answer, result_model)
-    finally:
-        _kill(proc)
-        for pipe in (proc.stdin, proc.stdout):
-            if pipe is not None and not pipe.closed:
-                pipe.close()
+            answer, problem = _exchange(proc, request, deadline_ns, max_result_bytes)
+            if problem == "timeout":
+                return _failure(TIMEOUT_CODE, DETAIL_TIMEOUT)
+            if problem == "too_big" or answer is None:
+                return _failure(CRASH_CODE, DETAIL_BAD_RESULT)
+            try:
+                proc.wait(timeout=max(0, (deadline_ns - time.monotonic_ns()) // _NS))
+            except subprocess.TimeoutExpired:
+                return _failure(TIMEOUT_CODE, DETAIL_TIMEOUT)
+            if proc.returncode != 0:
+                return _failure(CRASH_CODE, DETAIL_CRASH)
+            return _validate(answer, result_model)
+        finally:
+            _kill(proc)
+            for pipe in (proc.stdin, proc.stdout):
+                if pipe is not None and not pipe.closed:
+                    pipe.close()
 
 
 def _validate[M: BaseModel](answer: bytes, result_model: type[M]) -> ChildOutcome[M]:

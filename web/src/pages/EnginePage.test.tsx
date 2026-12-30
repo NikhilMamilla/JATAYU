@@ -36,6 +36,12 @@ vi.mock("../auth/AuthContext", () => ({ useAuth: () => ({ client }) }));
 afterEach(cleanup);
 
 describe("EnginePage", () => {
+  it("links to the test results page", async () => {
+    open();
+    const link = await screen.findByRole("link", { name: "Test results: what our checks caught and what they missed" });
+    expect(link.getAttribute("href")).toBe("/results");
+  });
+
   it("shows the server's rules in plain words, as plain text", async () => {
     open();
     await userEvent.click(await screen.findByRole("button", { name: /Policy/ }));
@@ -61,6 +67,14 @@ describe("EnginePage", () => {
     expect(panel.getAllByText("Mandatory")).toHaveLength(6);
     expect(panel.getAllByText("Optional")).toHaveLength(3);
     expect(panel.getAllByText(/not read yet/)).toHaveLength(2);
+  });
+
+  it("counts the rules of the server, and says how each case ends", async () => {
+    open();
+    expect((await screen.findByRole("button", { name: /Policy/ })).textContent).toContain("2 rules");
+    await userEvent.click(screen.getByRole("tab", { name: /Every way/ }));
+    expect(screen.getByRole("row", { name: /^Someone edits the audit trail .* Caught/ })).toBeTruthy();
+    expect(screen.getByRole("row", { name: /^Everything adds up .* Goes ahead/ })).toBeTruthy();
   });
 
   it("explains all eight agents", () => {

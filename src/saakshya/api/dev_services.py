@@ -24,6 +24,9 @@ from typing import Literal
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import PasswordHasher
+from saakshya.api.changes_view import NOTHING_TO_COMPARE, ChangesView
+from saakshya.api.consent_view import NOTE as CONSENT_NOTE
+from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.deps import (
     DECISION_STATUS,
     RUN_STARTABLE,
@@ -34,9 +37,13 @@ from saakshya.api.deps import (
 )
 from saakshya.api.errors import ApiError
 from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
+from saakshya.api.report_view import NOT_PROVED, CaseReportView
+from saakshya.api.sanctions_view import SanctionsView, SanctionView
 from saakshya.api.schemas import (
+    DECISION_ACTIONS,
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     BlockerClass,
@@ -70,9 +77,12 @@ from saakshya.api.schemas import (
 from saakshya.api.workflow_view import STEPS
 from saakshya.contracts.ids import parse_ev_id
 from saakshya.contracts.money import format_inr
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 DEV_USERS: tuple[tuple[str, Role], ...] = (
     ("officer1", Role.OFFICER),
+    ("officer2", Role.OFFICER),  # a case that officer1 opened needs a second officer (CCR-012)
     ("analyst1", Role.ANALYST),
     ("admin1", Role.ADMIN),
 )
@@ -143,6 +153,9 @@ class DevServices:
     users: dict[str, UserRecord] = field(default_factory=dict)
     cases: dict[str, _Case] = field(default_factory=dict)
     decisions: list[DecisionView] = field(default_factory=list)
+    emails: dict[str, str] = field(default_factory=dict)
+    consents: dict[str, list[ConsentView]] = field(default_factory=dict)
+    guide_on: bool = True
     audit: list[_AuditRecord] = field(default_factory=list)
     _lock: threading.RLock = field(default_factory=threading.RLock)
     _next_case_no: int = 1
@@ -225,7 +238,13 @@ class DevServices:
             self.audit.append(_AuditRecord(view=view, payload=payload))
 
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]:
         with self._lock:
             rows = [
@@ -233,6 +252,7 @@ class DevServices:
                 for r in self.audit
                 if (case_id is None or r.view.case_id == case_id)
                 and (action is None or r.view.action == action)
+                and (not decisions_only or r.view.action in DECISION_ACTIONS)
             ]
         rows.reverse()  # newest first
         return rows[offset : offset + limit], len(rows)
@@ -251,6 +271,16 @@ class DevServices:
                 )
             prev = record.view.event_hash
         return AuditVerifyResponse(ok=True, events_checked=len(records))
+
+    def audit_checkpoint(self) -> AuditCheckpointView:
+        with self._lock:
+            last = self.audit[-1].view if self.audit else None
+            return AuditCheckpointView(
+                seq=last.seq if last else 0,
+                hash=last.event_hash if last else "",
+                count=len(self.audit),
+                taken_at=self.clock.now(),
+            )
 
     # ------------------------------------------------------------ Services protocol: cases
     def list_cases(
@@ -302,6 +332,38 @@ class DevServices:
                 return ["RUN"]
             return ["LOAN_PROPOSAL", "CAM_VERSION"]
 
+    def list_sanctions(self) -> SanctionsView:
+        """DEV ONLY stand-in: the approvals made since the start, with the terms of their case."""
+        with self._lock:
+            items = []
+            for d in reversed(self.decisions):
+                case = self.cases.get(d.case_id)
+                if d.kind != DecisionKind.APPROVE or case is None or case.packet is None:
+                    continue
+                loan, user = case.packet.proposal, self.users.get(d.decided_by)
+                items.append(
+                    SanctionView(
+                        entry_id=d.decision_id,
+                        case_id=d.case_id,
+                        run_no=d.run_no,
+                        business=case.applicant_label,
+                        amount_paise=loan.amount_paise,
+                        months=loan.tenure_months,
+                        rate_bp=loan.rate_bp,
+                        emi_paise=loan.emi_paise,
+                        grade=loan.risk_grade,
+                        approved_by=user.username if user else None,
+                        approved_at=d.decided_at,
+                        reason=d.reason_text,
+                        memo_hash=d.cam_hash,
+                        proposal_hash=d.proposal_hash,
+                        fits=True,
+                    )
+                )
+            return SanctionsView(
+                items=items, total_paise=sum(i.amount_paise for i in items if i.fits)
+            )
+
     def get_activity(self, case_id: str) -> ActivityView | None:
         """No agent runs in dev mode, so there is nothing to show."""
         case = self.get_case(case_id)
@@ -309,20 +371,97 @@ class DevServices:
             return None
         return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        """The stand-in keeps no run, no file and no fingerprint, so the report has only the case and the trail."""
+        case = self.get_case(case_id)
+        if case is None:
+            return None
+        return CaseReportView(
+            made_at=self.clock.now(),
+            case=case,
+            papers=[],
+            objections=[],
+            audit=self.verify_audit_chain(),
+            checkpoint=self.audit_checkpoint(),
+            not_proved=list(NOT_PROVED),
+        )
+
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
         """The stand-in has no stored results to search."""
         return HelperView(how="NOT_FOUND", lines=[])
+
+    def private_names(self) -> list[str]:
+        return [c.applicant_label or "" for c in self.list_cases(None, 0, 200)[0]]
+
+    def guide_is_on(self) -> bool:
+        return self.guide_on
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None:
+        self.guide_on = on
 
     def get_brief(self, case_id: str) -> BriefView | None:
         if self.get_case(case_id) is None:
             return None
-        return BriefView(asks=[], papers=[], letter="", links=[], reuse=[])
+        return BriefView(asks=[], papers=[], links=[], reuse=[])
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        """The stand-in keeps one run."""
+        return None if self.get_case(case_id) is None else NOTHING_TO_COMPARE
+
+    def get_email(self, case_id: str) -> str | None:
+        return self.emails.get(case_id)
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None:
+        with self._lock:
+            self._case_or_404(case_id)
+            self.emails.pop(case_id, None)
+            if email is not None:
+                self.emails[case_id] = email
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        return []
+
+    def list_consents(self, case_id: str) -> ConsentListView | None:
+        if self.get_case(case_id) is None:
+            return None
+        return ConsentListView(
+            case_id=case_id, records=list(self.consents.get(case_id, [])), note=CONSENT_NOTE
+        )
+
+    def record_consent(
+        self, actor: AuthenticatedUser, case_id: str, body: ConsentBody
+    ) -> ConsentView:
+        """In memory only, like every other record of the stand-in: added, never changed."""
+        with self._lock:
+            self._case_or_404(case_id)
+            records = self.consents.setdefault(case_id, [])
+            record = ConsentView(
+                consent_id=f"CNS-{len(records) + 1:012d}",
+                basis=body.basis,
+                purpose=body.purpose,
+                notice_version=body.notice_version,
+                recorded_by_name=actor.username,
+                recorded_at=self.clock.now().isoformat(),
+            )
+            records.append(record)
+            return record
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        """The stand-in can't remember a sending, so it can't promise to send once: it sends nothing."""
+        raise ApiError("E-SYS-002")
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        raise ApiError("E-SYS-002")
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         """The stand-in's log lives in memory only, so there is no copy to try on."""
         return None
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """The stand-in holds no documents: it says so instead of making up an answer."""
         if self.get_case(case_id) is None:
             return None
@@ -414,6 +553,8 @@ class DevServices:
             self.record_audit(
                 AuditEntry(AuditAction.CASE_CREATED, request_id, actor.user_id, case_id)
             )
+            if request.email is not None:
+                self.emails[case_id] = request.email
             return self._detail(case)
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted:
@@ -561,6 +702,8 @@ class DevServices:
         ):
             raise ApiError("E-API-002", {"fields": "body.reason_text"})
         if body.kind == DecisionKind.APPROVE:
+            if case.created_by == actor.user_id:
+                raise ApiError("E-DEC-008")
             self._approve_blockers(case.packet, body)
         now = self.clock.now()
         decision = DecisionView(
@@ -641,6 +784,9 @@ class DevServices:
             **self._summary(case).model_dump(),
             created_at=case.created_at,
             created_by=case.created_by,
+            created_by_name=next(
+                (u.username for u in self.users.values() if u.user_id == case.created_by), None
+            ),
             status_history=list(case.history),
         )
 

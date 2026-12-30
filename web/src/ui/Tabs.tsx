@@ -2,9 +2,12 @@
 // Each tab controls the element with id "panel-<id>"; the page keeps every panel mounted and hides the closed ones.
 import { useRef, type KeyboardEvent } from "react";
 
+import { Icon, type IconName } from "./Icon";
+
 export interface TabItem {
   id: string;
   label: string;
+  icon?: IconName;
   count?: number;
 }
 
@@ -62,6 +65,7 @@ export function Tabs({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(tab.id)}
           >
+            {tab.icon && <Icon name={tab.icon} size={18} />}
             {tab.label}
             {tab.count !== undefined && (
               <>

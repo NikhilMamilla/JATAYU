@@ -38,8 +38,8 @@ STATUS: see docs/architecture/ingestion/STATUS.md.
 
 from __future__ import annotations
 
-from collections.abc import Callable
-from dataclasses import dataclass
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any, Literal, Protocol
 
@@ -47,7 +47,7 @@ from saakshya.contracts import ERROR_CATALOGUE
 from saakshya.contracts.documents import Document, DocumentProfile
 from saakshya.contracts.enums import DocType
 from saakshya.contracts.ids import CaseId
-from saakshya.contracts.parsed import AccountType, HolderRole
+from saakshya.contracts.parsed import AccountType, BankStatement, HolderRole
 from saakshya.contracts.ports import (
     CaseReader,
     IngestionIssue,
@@ -62,6 +62,7 @@ from saakshya.ingestion.child.parent import ChildOutcome, run_in_child
 from saakshya.ingestion.child.results import BankIngestReport, ClassifyReport, StatementReport
 from saakshya.ingestion.classify.rules import classify_text, decide
 from saakshya.ingestion.families import FAMILIES, Family
+from saakshya.ingestion.normalize.carry_forward import carry_forward_issues
 from saakshya.ingestion.scan.report import ScanReport
 from saakshya.ingestion.scan.signals import to_scan_signals
 from saakshya.ingestion.validate.limits import IngestLimits
@@ -219,6 +220,8 @@ class _Account:
 
     fingerprint: tuple[str, str]
     periods: list[tuple[date, date]]
+    statements: list[tuple[str, BankStatement]] = field(default_factory=list)
+    """(doc id, statement) of every statement read for the hash, for the carry-forward check after all are read."""
 
 
 def _overlap(left: tuple[date, date], right: tuple[date, date]) -> bool:
@@ -251,7 +254,8 @@ class IngestionService:
         self._holders: frozenset[str] = frozenset()
 
     def ingest_case(self, case_id: CaseId, run_no: int) -> IngestionReport:
-        documents = sorted(self._readers(case_id).documents(), key=lambda d: d.doc_id)
+        uploaded = self._readers(case_id).documents()  # the oldest upload first
+        documents = sorted(uploaded, key=lambda d: d.doc_id)
         writer = self._writers(case_id, run_no)
         profiles: list[DocumentProfile] = []
         quality: list[IngestionIssue] = []
@@ -267,20 +271,28 @@ class IngestionService:
         data = {d.doc_id: self._original(d) for d in documents}
         # Side by side only when each read has its own process: the PDF library is not safe in two threads of one.
         jobs = self._jobs(documents, data) if self._base is run_in_child else []
+        results: dict[str, _Result] = {}
         ahead = Ahead(self._base, jobs, self._limits, self._workers)
         self._runner = ahead
         try:
-            # in document id order, so "the second" is the same one on every run
-            for document in self._changed_last(documents, data):
-                result = self._ingest_document(
+            # always in the same order, so "the second" is the same one on every run
+            for document in self._best_statement_first(documents, uploaded, data):
+                results[document.doc_id] = self._ingest_document(
                     document, run_no, writer, accounts, data[document.doc_id]
                 )
-                profiles.append(result.profile)
-                quality.extend(result.issues)
-                signals.extend(result.signals)
         finally:
             self._runner = self._base
             ahead.close()
+        # Only now are all statements of an account known: each must start where the one before it ended (H1).
+        read = [s for account in accounts.values() for s in account.statements]
+        for doc_id, extra in carry_forward_issues(read).items():
+            found = results[doc_id]
+            results[doc_id] = replace(found, issues=(*found.issues, *extra))
+        for document in documents:  # the report stays in document id order
+            result = results[document.doc_id]
+            profiles.append(result.profile)
+            quality.extend(result.issues)
+            signals.extend(result.signals)
         return IngestionReport(
             case_id=case_id,
             run_no=run_no,
@@ -289,16 +301,25 @@ class IngestionService:
             quality=tuple(quality),
         )
 
-    def _changed_last(
-        self, documents: list[Document], data: dict[str, bytes | None]
+    def _best_statement_first(
+        self,
+        documents: list[Document],
+        uploaded: Sequence[Document],
+        data: dict[str, bytes | None],
     ) -> list[Document]:
         """Of two statements for the same account and period the first one read stays. A statement with a row that does
-        not add up goes last, so a fresh one takes its place, whichever was uploaded first."""
+        not add up goes last, so a fresh one takes its place, whichever was uploaded first. Of two that are both
+        fine the first upload stays; of two that are both changed the last one is read. The document id never decides:
+        it holds the random case number."""
         banks = [d for d in documents if d.doc_type is DocType.BANK_STATEMENT]
         if len(banks) < 2:
             return documents
         changed = {d.doc_id for d in banks if self._breaks_on_a_row(data[d.doc_id])}
-        return sorted(documents, key=lambda d: (d.doc_id in changed, d.doc_id))
+        place = {d.doc_id: n for n, d in enumerate(uploaded)}
+        return sorted(
+            documents,
+            key=lambda d: (1, -place[d.doc_id]) if d.doc_id in changed else (0, place[d.doc_id]),
+        )
 
     def _breaks_on_a_row(self, content: bytes | None) -> bool:
         if content is None:
@@ -466,6 +487,7 @@ class IngestionService:
         claimed = accounts.setdefault(context.account_no_hash, _Account(fingerprint, []))
         if period is not None:  # only a document that was read claims a hash and a period
             claimed.periods.append(period)
+        claimed.statements.append((document.doc_id, conversion.statement))
         writer.write_evidence(conversion.evidence)  # rows first ...
         writer.write_bank_statement(conversion.statement)
         return finish(

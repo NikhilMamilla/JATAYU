@@ -31,6 +31,7 @@ from saakshya.kernel.scoring import ScorecardHashMismatch, ScorecardInvalid
 from saakshya.orchestrator import ingestion_wiring, policy_wiring, scorecard_wiring, sweeper, worker
 from saakshya.store import db
 from saakshya.store.clock import SystemClock
+from saakshya.store.crash import crash
 
 log = structlog.get_logger(__name__)
 
@@ -124,12 +125,15 @@ def serve(
     while not stop.is_set():
         now = clock.now()
         if last_sweep is None or (now - last_sweep).total_seconds() >= sweep_every_s:
-            touched = sweeper.run_once(
-                conn, clock, abandoned_after_s=abandoned_after_s, max_attempts=max_attempts
-            )
             last_sweep = now
-            if touched:
-                log.info("worker.sweep", job_ids=list(touched))
+            try:
+                touched = sweeper.run_once(
+                    conn, clock, abandoned_after_s=abandoned_after_s, max_attempts=max_attempts
+                )
+                if touched:
+                    log.info("worker.sweep", job_ids=list(touched))
+            except Exception as exc:  # a locked database: the next sweep tries again
+                log.error("worker.sweep_failed", **crash(exc))
             _sweep_uploads(conn, clock)
         try:
             claimed = worker.run_one_job(
@@ -140,8 +144,8 @@ def serve(
                 heartbeat_database=heartbeat_database,
                 ingest=ingest,
             )
-        except Exception:
-            log.exception("worker.job_raised")
+        except Exception as exc:
+            log.error("worker.job_raised", **crash(exc))
             if not until_idle:
                 stop.wait(poll_s)
             continue

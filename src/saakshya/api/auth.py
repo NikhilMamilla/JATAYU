@@ -5,7 +5,9 @@ Owner: Rishith. Parameters come from spike R1 (docs/architecture/api/spike_verdi
 - unknown or disabled users still cost one bcrypt check (dummy hash) so timing does not reveal who exists;
 - tokens are decoded with algorithms=["HS256"], required exp/iat/sub/jti, leeway 0; every `jwt.PyJWTError`
   (not only InvalidTokenError: InvalidKeyError sits outside it) becomes E-AUTH-004, expiry becomes E-AUTH-002.
-In-memory state (lockout counters, revoked token ids) resets on restart; a store-backed version is Stage 3.
+Lockout counters and revoked token ids live in the database when the API runs on the store (`StoredAuthState`,
+migration 0012), so a restart keeps them; the DEV ONLY in-memory services keep them in memory, as before. If the
+database cannot be read, the request is refused (fail closed, E-SYS-002): never "not locked" or "not revoked".
 Nothing here logs a password, a token, a hash or a username.
 """
 
@@ -13,11 +15,12 @@ from __future__ import annotations
 
 import hashlib
 import secrets
+import sqlite3
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
-from typing import Annotated, Final
+from typing import Annotated, Final, Protocol
 
 import bcrypt
 import jwt
@@ -27,7 +30,10 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from saakshya.api.deps import AuthenticatedUser, Clock, ServicesDep
 from saakshya.api.errors import ApiError
+from saakshya.api.masking import MASK_ROLE_KEY
 from saakshya.api.schemas import Role
+from saakshya.store import db
+from saakshya.store.repos import auth_state as auth_rows
 
 log = structlog.get_logger(__name__)
 
@@ -79,19 +85,114 @@ class TokenClaims:
     expires_at: datetime
 
 
-class TokenService:
-    """Issues and checks HS256 tokens. Logout revokes a token id until its expiry (in memory)."""
+class AuthState(Protocol):
+    """Where revoked token ids and sign-in counters are kept when they must survive a restart.
 
-    def __init__(self, secret: bytes, lifetime: timedelta, clock: Clock) -> None:
+    `key` is always `LoginLimiter.key(...)`, a SHA-256 hex text. Raises ApiError E-SYS-002 when it cannot answer."""
+
+    def is_revoked(self, jti: str) -> bool: ...
+
+    def revoke(self, jti: str, expires_at: datetime, now: datetime) -> None: ...
+
+    def is_locked(self, key: str, now: datetime) -> bool: ...
+
+    def record_failure(
+        self, key: str, now: datetime, max_failures: int, lockout: timedelta
+    ) -> bool: ...
+
+    def record_success(self, key: str) -> None: ...
+
+
+class StoredAuthState:
+    """`AuthState` in the database (tables of migration 0012). `connection` gives this thread's connection.
+
+    Every database error becomes E-SYS-002 (503, retryable) and is logged by its class name only: a sign-in is
+    refused rather than let through unchecked."""
+
+    def __init__(self, connection: Callable[[], sqlite3.Connection]) -> None:
+        self._connection = connection
+
+    def _fail_closed(self, exc: sqlite3.Error) -> ApiError:
+        log.error("auth_state_unreadable", error=type(exc).__name__)
+        return ApiError("E-SYS-002")
+
+    def is_revoked(self, jti: str) -> bool:
+        try:
+            return auth_rows.is_revoked(self._connection(), jti)
+        except sqlite3.Error as exc:
+            raise self._fail_closed(exc) from exc
+
+    def revoke(self, jti: str, expires_at: datetime, now: datetime) -> None:
+        try:
+            with db.transaction(self._connection()) as conn:
+                auth_rows.revoke(
+                    conn, jti, expires_at=auth_rows.at(expires_at), now=auth_rows.at(now)
+                )
+        except sqlite3.Error as exc:
+            raise self._fail_closed(exc) from exc
+
+    def is_locked(self, key: str, now: datetime) -> bool:
+        try:
+            conn = self._connection()
+            until = auth_rows.locked_until(conn, key)
+            if until is None:
+                return False
+            if until > auth_rows.at(now):
+                return True
+            with db.transaction(conn):  # the lock has ended: start counting again from zero
+                auth_rows.clear(conn, key)
+            return False
+        except sqlite3.Error as exc:
+            raise self._fail_closed(exc) from exc
+
+    def record_failure(
+        self, key: str, now: datetime, max_failures: int, lockout: timedelta
+    ) -> bool:
+        """Same rule as the memory version: True for every failure from the `max_failures`-th on.
+        Counters untouched for one lockout period are dropped, like ended locks."""
+        try:
+            with db.transaction(self._connection()) as conn:
+                auth_rows.drop_stale(
+                    conn, now=auth_rows.at(now), stale_before=auth_rows.at(now - lockout)
+                )
+                count = auth_rows.add_failure(conn, key, now=auth_rows.at(now))
+                if count < max_failures:
+                    return False
+                auth_rows.lock(conn, key, until=auth_rows.at(now + lockout))
+                return True
+        except sqlite3.Error as exc:
+            raise self._fail_closed(exc) from exc
+
+    def record_success(self, key: str) -> None:
+        try:
+            with db.transaction(self._connection()) as conn:
+                auth_rows.clear(conn, key)
+        except sqlite3.Error as exc:
+            raise self._fail_closed(exc) from exc
+
+
+class TokenService:
+    """Issues and checks HS256 tokens. Logout revokes a token id until its expiry: in `state` when one is given
+    (the store), otherwise in memory (DEV ONLY services)."""
+
+    def __init__(
+        self, secret: bytes, lifetime: timedelta, clock: Clock, state: AuthState | None = None
+    ) -> None:
         self._secret = secret
         self._lifetime = lifetime
         self._clock = clock
+        self._state = state
         self._revoked: dict[str, datetime] = {}
         self._lock = threading.Lock()
 
     @property
     def lifetime_seconds(self) -> int:
         return int(self._lifetime.total_seconds())
+
+    @property
+    def persistent(self) -> bool:
+        """True when a signed-out token stays refused after a restart."""
+        return self._state is not None
 
     def issue(self, user: AuthenticatedUser) -> str:
         now = self._clock.now()
@@ -126,36 +227,56 @@ class TokenService:
         )
         if not (isinstance(sub, str) and isinstance(jti, str) and isinstance(role, str)):
             raise ApiError("E-AUTH-004")
-        with self._lock:
-            if jti in self._revoked:
+        if self._state is not None:
+            if self._state.is_revoked(jti):
                 raise ApiError("E-AUTH-004")
+        else:
+            with self._lock:
+                if jti in self._revoked:
+                    raise ApiError("E-AUTH-004")
         expires_at = datetime.fromtimestamp(int(exp), tz=self._clock.now().tzinfo)
         return TokenClaims(user_id=sub, role=role, jti=jti, expires_at=expires_at)
 
     def revoke(self, claims: TokenClaims) -> None:
         now = self._clock.now()
+        if self._state is not None:
+            self._state.revoke(claims.jti, claims.expires_at, now)
+            return
         with self._lock:
             self._revoked = {j: e for j, e in self._revoked.items() if e > now}
             self._revoked[claims.jti] = claims.expires_at
 
 
 class LoginLimiter:
-    """Counts consecutive failed logins per (username, client ip); locks for a while after too many."""
+    """Counts consecutive failed logins per (username, client ip); locks for a while after too many.
+    Kept in `state` when one is given (the store), otherwise in memory (DEV ONLY services)."""
 
-    def __init__(self, max_failures: int, lockout: timedelta, clock: Clock) -> None:
+    def __init__(
+        self, max_failures: int, lockout: timedelta, clock: Clock, state: AuthState | None = None
+    ) -> None:
         self._max = max_failures
         self._lockout = lockout
         self._clock = clock
-        self._failures: dict[tuple[str, str], int] = {}
-        self._locked_until: dict[tuple[str, str], datetime] = {}
+        self._state = state
+        self._failures: dict[str, int] = {}
+        self._locked_until: dict[str, datetime] = {}
         self._lock = threading.Lock()
 
-    @staticmethod
-    def key(username: str, client_ip: str) -> tuple[str, str]:
-        return (username.casefold(), client_ip)
+    @property
+    def persistent(self) -> bool:
+        """True when a lock stays after a restart."""
+        return self._state is not None
 
-    def is_locked(self, key: tuple[str, str]) -> bool:
+    @staticmethod
+    def key(username: str, client_ip: str) -> str:
+        """SHA-256 of the case-folded user name and the client address, with a separator that cannot appear in
+        a user name. The only form in which a sign-in counter is kept: never the name itself."""
+        return hashlib.sha256(f"{username.casefold()}\x00{client_ip}".encode()).hexdigest()
+
+    def is_locked(self, key: str) -> bool:
         now = self._clock.now()
+        if self._state is not None:
+            return self._state.is_locked(key, now)
         with self._lock:
             until = self._locked_until.get(key)
             if until is None:
@@ -166,9 +287,11 @@ class LoginLimiter:
                 return False
             return True
 
-    def record_failure(self, key: tuple[str, str]) -> bool:
+    def record_failure(self, key: str) -> bool:
         """Count a failure. Returns True when this failure starts a lockout."""
         now = self._clock.now()
+        if self._state is not None:
+            return self._state.record_failure(key, now, self._max, self._lockout)
         with self._lock:
             if len(self._failures) >= _MAX_TRACKED_KEYS and key not in self._failures:
                 self._failures.clear()  # bounded memory; worst case a counter restarts
@@ -179,7 +302,10 @@ class LoginLimiter:
                 return True
             return False
 
-    def record_success(self, key: tuple[str, str]) -> None:
+    def record_success(self, key: str) -> None:
+        if self._state is not None:
+            self._state.record_success(key)
+            return
         with self._lock:
             self._failures.pop(key, None)
             self._locked_until.pop(key, None)
@@ -213,14 +339,18 @@ def get_token_claims(
 TokenClaimsDep = Annotated[TokenClaims, Depends(get_token_claims)]
 
 
-def get_current_user(claims: TokenClaimsDep, services: ServicesDep) -> AuthenticatedUser:
+def get_current_user(
+    request: Request, claims: TokenClaimsDep, services: ServicesDep
+) -> AuthenticatedUser:
     """The caller. The role is RE-READ from the users store on every request (a demoted or disabled user
-    cannot act with an old token); the token's role claim is informational only."""
+    cannot act with an old token); the token's role claim is informational only. For an analyst the request is
+    marked, so `masking.AnalystMaskMiddleware` masks every PAN and account number in the answer."""
     user = services.get_user_by_id(claims.user_id)
     if user is None:
         raise ApiError("E-AUTH-004")
     if user.disabled:
         raise ApiError("E-AUTH-006")
+    setattr(request.state, MASK_ROLE_KEY, user.role == Role.ANALYST)
     return AuthenticatedUser(user_id=user.user_id, username=user.username, role=user.role)
 
 

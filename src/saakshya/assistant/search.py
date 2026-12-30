@@ -291,6 +291,39 @@ HINGLISH: dict[str, str] = {
     "mahina": "month", "mahine": "month", "hoga": "will", "hogi": "will", "honge": "will",
     "manga": "asked", "maanga": "asked", "mangi": "asked", "maangi": "asked", "mange": "asked", "maange": "asked",
 }  # fmt: skip
+TELUGU: dict[str, str] = {
+    "enduku": "why", "evaru": "who", "evaridi": "whose", "evari": "whose", "evariki": "whom", "eppudu": "when",
+    "ekkada": "where", "ela": "how", "enni": "how many", "entha": "how much", "enta": "how much", "edi": "which",
+    "emiti": "what", "enti": "what", "takkuva": "less", "thakkuva": "less", "ekkuva": "most", "ante": "",
+    "unna": "with", "unnavi": "with", "unnayi": "with", "unnaya": "with", "undi": "is", "unda": "is", "unte": "if",
+    "lo": "in", "ee": "this", "rendu": "two", "oke": "one", "okka": "one", "nundi": "from",
+    "chupinchu": "show", "chupinchandi": "show", "cheppu": "tell", "cheppandi": "tell", "chepthunda": "tell",
+    "cheptunda": "tell", "leni": "without", "lekunda": "without", "ledu": "not", "levu": "not", "daggara": "near",
+    "daggaraga": "near", "tarvata": "after", "tarvatha": "after", "chesaka": "after", "mottam": "total",
+    "dabbu": "money", "dabbulu": "money", "patram": "document", "patralu": "documents", "vastundi": "come",
+    "padutundi": "take", "paduthundi": "take", "pattukuntunda": "catch", "telustunda": "know", "tappu": "wrong",
+    "aagindi": "stopped", "agindi": "stopped", "aagipoyindi": "stopped", "agipoyindi": "stopped", "pani": "work",
+    "yajamani": "owner", "ikkada": "here", "avutundi": "happens", "em": "what", "unnay": "are", "idi": "this", "adi": "that", "kavali": "needed", "nela": "month", "cheyyadu": "not", "cheyadu": "not", "ayite": "if", "aite": "if",
+    "cheyagalada": "can", "cheyyagalada": "can",
+}  # fmt: skip
+"""Everyday Telugu words in Latin letters, in the same way. An empty word says nothing the search can use."""
+HINGLISH |= TELUGU | {
+    "bina": "without", "jinka": "whose", "jinki": "whose", "unki": "their", "kin": "which", "kisme": "which",
+    "farak": "difference", "fark": "difference", "antar": "difference", "samay": "time", "maalik": "owner",
+    "malik": "owner", "rishta": "relation", "kaagaz": "document", "kagaz": "document", "kaam": "work",
+    "ruka": "stopped", "ruki": "stopped", "pichle": "last", "pichla": "last", "paas": "near", "ek": "one",
+    "dono": "both", "isme": "in this", "ismein": "in this", "yahan": "here",
+}  # fmt: skip
+_DECIDE_PAST = {"approve": "approved", "reject": "rejected", "block": "blocked", "sanction": "approved",
+                "decide": "decided", "stop": "stopped"}  # fmt: skip
+_PAST = re.compile(
+    r"\b(approve|reject|block|sanction|decide|stop)\s+(?:chesaru|chesaaru|chesadu|chesindi|chesina|ayyindi|ayindi"
+    r"|ayyayi|ayina|ayyina|kiya(?:\s+(?:gaya|tha|hai))?|kar\s+diya|ho\s+gaya|ho\s+gayi)\b",
+    re.I,
+)
+"""A decision that was made, in Telugu or Hindi: "approve chesaru", "approve kiya"."""
+
+
 SUPERLATIVE: dict[str, str] = {
     "sabse chhota": "smallest", "sabse chota": "smallest", "sabse chhoti": "smallest", "sabse choti": "smallest",
     "sabse bada": "biggest", "sabse badi": "biggest", "sabse bade": "biggest", "sabse kam": "lowest",
@@ -305,6 +338,31 @@ English words are here, so an English question is never changed."""
 
 
 INTENT = (
+    (
+        re.compile(
+            r"\bbalance\b.*\b(?:mismatch\w*|wrong|match\w*|break\w*|broke\w*|jump\w*)\b|\b(?:mismatch\w*|wrong)\b.*\bbalance\b",
+            re.I,
+        ),
+        "fraud",
+        "changed balance",
+    ),
+    (
+        re.compile(
+            r"\bgst\b.*\b(?:differ\w*|gap|mismatch\w*|apart|less|lower|under.?report\w*)\b|\b(?:differ\w*|gap|mismatch\w*)\b.*\bgst\b",
+            re.I,
+        ),
+        "fraud",
+        "gst bank apart",
+    ),
+    (
+        re.compile(
+            r"\b(?:why|reason)\b.*\b(?:less|lower|smaller|reduced?|not (?:the )?full|only)\b.*\b(?:loan|amount|asked|requested|money)\b"
+            r"|\b(?:loan|amount|proposed|offered)\b.*\b(?:less|lower|smaller|reduced?)\b.*\b(?:asked|requested|wanted|why)\b",
+            re.I,
+        ),
+        "loan",
+        "smaller than asked why limited",
+    ),
     (
         re.compile(
             r"^(?!.*\b(?:loan|emi|debt|instal\w*|repay\w*|borrow\w*)\b).*(?:"
@@ -467,6 +525,14 @@ INTENT = (
         "did pass failed rule",
     ),
     (
+        re.compile(
+            r"\breport\b.*\b(?:old|age|days|fresh|recent)\b|\b(?:old|age|fresh|recent)\b.*\breport\b",
+            re.I,
+        ),
+        "rules",
+        "bureau report age recent",
+    ),
+    (
         re.compile(r"\b(how old|since how many|since when|years in|experience)\b", re.I),
         "rules",
         "years business vintage",
@@ -526,7 +592,18 @@ def normalised(question: str, keep: Collection[str] = ()) -> str:
     letters put into the words the search knows. A word that is part of a company's name (`keep`) stays as it is."""
     for phrase, word in SUPERLATIVE.items():
         question = re.sub(rf"\b{phrase}\b", word, question, flags=re.I)
-    amount = r"([0-9][0-9,.]*(?:\s*(?:lakhs?|lacs?|crores?|cr|thousand|k))?)"
+    question = _PAST.sub(lambda m: _DECIDE_PAST[m[1].lower()], question)
+    question = re.sub(
+        r"\b(this|ee|e|ye|is)\s+(?:nela|mahine|mahina)\b", "this month", question, flags=re.I
+    )
+    question = re.sub(r"\be\s+(?=(?:cases?|compan|loans?|documents?|customers?|papers?)\w*)", "which ", question, flags=re.I)  # fmt: skip
+    question = re.sub(r"\b(?:pichle|gata|poyina)\s+(?:nela|mahine|mahina)\b", "last month", question, flags=re.I)  # fmt: skip
+    question = re.sub(r"\b(?:ke\s+baa?re\s+me(?:in)?|gurinchi)\b", "about", question, flags=re.I)
+    question = re.sub(r"\b(?:highest|largest|biggest|max|top) loan(?= (?:we|you|i|that|one|a|can|allowed|possible|amount (?:we|you|i|can|allowed|possible))\b)", "maximum loan amount", question, flags=re.I)  # fmt: skip
+    question = re.sub(r"\b(more|less|higher|lower|greater|smaller|bigger) then\b", r"\1 than", question, flags=re.I)  # fmt: skip
+    amount = r"([0-9][0-9,.]*(?:\s*(?:lakhs?|lacs?|crores?|cr|thousand|k|%|percent))?)"
+    question = re.sub(rf"{amount}\s+(?:kante|kanna)\s+(?:ekkuva|yekkuva|paina)\b", r"above \1", question, flags=re.I)  # fmt: skip
+    question = re.sub(rf"{amount}\s+(?:kante|kanna)\s+(?:takkuva|thakkuva|thakuva|takuva)\b", r"below \1", question, flags=re.I)  # fmt: skip
     question = re.sub(
         rf"{amount}\s+se\s+(?:zyada|jyada|upar|adhik|bada|badi)\b",
         r"above \1",
@@ -545,11 +622,16 @@ def normalised(question: str, keep: Collection[str] = ()) -> str:
             continue
         if bare in SHORT:
             w = SHORT[bare]
-        elif len(bare) >= 5 and bare not in KEYWORDS and bare not in HINGLISH:
+        elif (
+            len(bare) >= 5 and bare != "internet" and bare not in KEYWORDS and bare not in HINGLISH
+        ):
             near = get_close_matches(bare, KEYWORDS, 1, 0.86)
             if near and bare in low and not _same_word(bare, near[0]):
                 w = w.replace(bare, near[0])
-        out.append(HINGLISH.get(w.lower(), w))
+        # "aa?" and "undi," are the word and a sign
+        word = HINGLISH.get(w.lower().strip("?,.!"), w)
+        if word:
+            out.append(word)
     return " ".join(out)
 
 

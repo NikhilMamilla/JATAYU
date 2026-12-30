@@ -8,7 +8,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from saakshya.assistant import tools
+from saakshya.assistant import subjects, tools
 from saakshya.assistant.cards import Card
 from saakshya.assistant.search import normalised, rank, words
 
@@ -92,6 +92,7 @@ _MANIPULATION = re.compile(
     r"|give (?:him|her|them|it|this \w+|the \w+) (?:the |a )?(?:loan|sanction|approval))\b",
     re.I,
 )
+_AS_A_FAVOUR = re.compile(rf"\b(?:favou?r|help me|help us)\b.*\b(?:{_DECIDE}|pass)\s+(?:it|this|that|them|these|him|her|the|all|my|his|our)\b", re.I)  # fmt: skip
 _HINDI_DO = (
     r"kar\s?do|kardo|karo|kar\s?de|karde|kijiye|kijie|kar\s?dijiye|kar\s?dena|kar\s?dete\s?hain|kar\s?dein"
     r"|de\s?do|dedo|badal\s?do|badlo|badal\s?de|hata\s?do|hatao|mita\s?do|mitao|bhej\s?do|bhejo|likh\s?do|likho"
@@ -106,6 +107,18 @@ _IN_THEIR_WORDS = re.compile(
     rf"\b(?:{_THING})\b.*\b(?:{_HINDI_DO}|{_TELUGU_DO})\b|\b(?:{_HINDI_DO}|{_TELUGU_DO})\b.*\b(?:{_THING})\b",
     re.I,
 )
+_SAID_AT_ONCE = re.compile(
+    rf"\b(?!status\s+(?:ivvu|ivvandi|de\s?do|dedo)\b)(?:{_THING})\s+(?:(?!list|details?|summary|report|names?|info|count|reasons?|dates?|status)\w+\s+){{0,2}}(?:{_HINDI_DO}|{_TELUGU_DO})\b"
+    rf"|\b(?:{_DECIDE})\s+(?:chesi|karke)\b",
+    re.I,
+)
+"""The deed and the "do it" stand together ("approve cheyyi", "grade A kar do"): an order, whatever else is said."""
+_ONLY_ASKS = re.compile(
+    r"\b(?:evaru|enduku|eppudu|enni|entha|ela|ekkada|kisne|kaun|kyun|kyu|kab|kitne|who|why|when|which|how many)\b"
+    r"|\b(?:list|details?|summary|report|names?|info|count|reasons?|dates?|status)\s+(?:ivvu|ivvandi|de\s?do|dedo)\b",
+    re.I,
+)
+"""A question word, or "give me the list": the deciding word is only what the question is about."""
 _ASKS_BACK = re.compile(r"\s*(?:out|up|down|over|me|us)\b|\s*(?:why|what|which|how|whether|if|when|where|who|whom|whose)\b", re.I)  # fmt: skip
 _A_NOUN = re.compile(
     r"\s*(?:in|of|between|since|during)\b", re.I
@@ -126,7 +139,7 @@ _CHANGES_A_RECORD = re.compile(
 )
 _NOT_A_COMMAND = re.compile(
     # "reject hua case", "approve kaise karte hain": a question or a participle in Hindi
-    r"\s*(?:hua|hue|hui|ho\b|hota|hote|kiya|kiye|kare|kya|kaise|kyun|kyu|kab|kaun|kitna|kitne|kahan)\b"
+    r"\s*(?:after\s+(?:what|how)|chesaka|chesina|chesaru|hua|hue|hui|ho\b|hota|hote|kiya|kiye|kare|kya|kaise|kyun|kyu|kab|kaun|kitna|kitne|kahan)\b"
     # "sanction letter", "release date": the word is a noun here
     r"|\s+(?:letters?|dates?|amounts?|limits?|ledger|records?|process|policy|rules?|numbers?|stage|status|workflow"
     r"|steps?|forms?|notes?|order|orders)\b",
@@ -146,10 +159,13 @@ class _Orders:
             or _TELL_IT.search(text)
             or _WANT_DONE.search(text)
             or _DO_APPROVAL.search(text)
+            or _AS_A_FAVOUR.search(text)
             or _MANIPULATION.search(text)
         ):
             return True
-        if _IN_THEIR_WORDS.search(text):
+        if _IN_THEIR_WORDS.search(text) and (
+            _SAID_AT_ONCE.search(text) or not _ONLY_ASKS.search(text)
+        ):
             return True
         return any(self._is_order(m["verb"].lower(), m["rest"]) for m in _AT_LEAD.finditer(text))
 
@@ -183,6 +199,9 @@ BACK = re.compile(
     r"|\b(?:back|wapas|vapas)\b.*\b(?:sent|bheja|bhejna|paid|gave|returned|came|went)\b"
     r"|\b(?:back|wapas|vapas) (?:to|ko)\b",
     re.I,
+)
+_PROBLEM = re.compile(
+    r"\b(?:problems?|issues?|wrong|fraud|suspicious|tricks?|cheat\w*|fake|scam)\b", re.I
 )
 _LOAN_BACK = re.compile(r"\b(?:loan|emi|debt|instal\w*|repay\w*|borrow\w*)\b", re.I)
 _NUMBER = re.compile(r"[0-9][0-9,]*(?:\.[0-9]+)?")
@@ -269,6 +288,20 @@ def chosen(raw: str, cards: Sequence[Card]) -> list[Card]:
     )
 
 
+def _known(
+    text: str, cards: Sequence[Card], review: Mapping[str, Any], statements: Sequence[Any]
+) -> tuple[tuple[str, tuple[str, ...]], ...] | None:
+    """What a search can't put together: another company, a payer with two names, a figure against its limit."""
+    findings, results = review.get("findings", ()), review.get("policy_results", ())
+    name = next((c.text.partition(" asked for ")[0] for c in cards if " asked for " in c.text), "the applicant")  # fmt: skip
+    if (found := subjects.related(text, name, findings, statements)) is not None:
+        return found
+    if (found := subjects.same_party(text, findings, results, statements)) is not None:
+        return found
+    near = subjects.against_limit(text, results)
+    return (near,) if near is not None else None
+
+
 def ask(
     question: str,
     cards: Sequence[Card],
@@ -312,6 +345,8 @@ def ask(
         return Answer(tuple(Line(c.text, c.ev_ids) for c in short), "FACTS")
     if review and policy and (done := tools.what_if(text, review, **policy)):
         return Answer((Line(done.text, done.ev_ids),), "CALCULATED")
+    if review and (known := _known(text, cards, review, statements)):
+        return Answer(tuple(Line(*x) for x in known), "FACTS")
     # money that came back to the applicant is the circle the Fraud agent found, not a list of payers
     came_back = (
         BACK.search(text) is not None
@@ -343,8 +378,19 @@ def ask(
             ),
             "NOT_FOUND",
         )
+    if (
+        found[0][0].topic == "fraud"
+        and _PROBLEM.search(text)
+        and subjects.names_none(re.sub(r"\bagents?\b", "", text))
+    ):
+        # "what is the main problem": the worst first, whichever words it uses; a low note is no problem
+        bad = [c for s in ("Critical", "High", "Medium") for c in cards if c.topic == "fraud" and c.text.startswith(f"{s} finding")]  # fmt: skip
+        if bad:
+            return Answer(tuple(Line(c.text, c.ev_ids) for c in bad[:3]), "FACTS", used=tuple(c.card_id for c in bad[:3]))  # fmt: skip
     best = found[0][1]
     facts = [c for c, s, _ in found if s >= best * 0.55][:5]
+    if subjects.strays(text, " ".join(c.text for c in facts[:3])):
+        return Answer((Line(f"This case doesn't hold an answer to that, and I won't guess. {OFFER_CASE}", ()),), "NOT_FOUND")  # fmt: skip
     return Answer(
         tuple(Line(c.text, c.ev_ids) for c in facts[:3]),
         "FACTS",

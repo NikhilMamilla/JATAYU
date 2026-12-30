@@ -26,6 +26,7 @@
   --onbtn: #f3efe6;
   --model: #5b3fb5;
   --modelbg: #e9e4f7;
+  --signcard: #fbf9f4;
 }
 
 [data-theme="dark"] {
@@ -54,6 +55,7 @@
   --onbtn: #151515;
   --model: #b3a1f5;
   --modelbg: #261f40;
+  --signcard: #1c1b18;
 }
 
 /* Type, space and lines from pages 6 to 8. */
@@ -70,6 +72,6 @@
   --space-5: 32px;
   --space-6: 40px;
   --radius: 2px;
-  --content: 1240px;
-  --header: 64px;
+  --content: 1550px;
+  --onaccent: #151515; /* on the orange, in both themes */
 }

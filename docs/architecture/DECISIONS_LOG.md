@@ -755,3 +755,145 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     (e) Not found, on purpose or for now: a repeat with a number changed in the first or last five rows, or with another bank, period or last four digits. They are in `docs/results/known_misses.md`. A change in the middle of the statement is still found.
     (f) The three demo businesses no longer share a statement: Meruva Textiles and Talari Traders keep seed 1 (Talari uses scenario B), Palmora Agro uses seed 2 and Vemora Prints seed 3 (`spikes/rishith/seed_live_demo.py`, `demo_live_files.py`). A test with real files through the upload and the worker holds them to no warning and grade A, and holds the same file in two cases to a warning in both.
     No change under `contracts/` or `config/`.
+
+102. **25 December 2026: the chat answers what was asked, or says that it has no answer.** Owner: Nikhil.
+    (a) Saket's test: 12 of 25 new questions right, and 8 answered with something else. A true sentence about another thing is worse than no answer, because the officer may take it for the answer.
+    (b) Before an answer goes out, its topic is compared with the topic of the question (`assistant/subjects.py`). A question can name a cover, a payer, a PAN, a date, a count, an owner and so on; at least half of the topics it names must be in the answer. A thing that no paper, rule or help text of this app holds (a phone number, employees, a court case) must be named in the answer itself. If not, the chat says "I don't have an answer to that" and offers three questions that work.
+    (c) New answers over all cases, all from stored figures: any figure of the policy with a limit ("credit score below 650"), who decided what and when, which papers are missing, GST gaps with their size, which cases can be approved now, and how long an analysis took here. An empty list says so.
+    (d) New answers for one case: a figure with its limit and the distance, companies in the same money circle (and that the papers do not say who owns them), payer names that may be one party, and the worst finding first.
+    (e) Fixed texts, each checked against the code: hard and soft rules, why a person decides, what each agent does, how they talk to each other, what an approval does, and what is compared between two cases. **A PAN, a phone number and an address are not compared between cases**, and the chat says that.
+    (f) The effect of a figure on the grade is read from the score card and the policy. It is the rule, never a guess about one case.
+    (g) Orders are still refused, now also as a favour and in more Telugu and Hindi words. "Who approved" in Telugu is a question again.
+    (h) Everybody who can open the cases gets the same answers: the name of the person who decided is already on the case page for every role. No question, name or amount goes into a log line.
+    (i) It stays a word search with patterns, not a model. New wordings can still miss. The scores are in `docs/results/chat_questions.md`.
+    No change under `contracts/`, `config/` or `web/`, and no new package.
+
+103. **26 December 2026: a register of approved loans, a memo to print, the case of falling sales, and more code for the admin.** Owner: Nikhil.
+    - **Technical pages are for the admin only.** Officers and analysts do not see them, and the server refuses them too.
+    - **The register** (page "Sanctions") lists every approved loan with the fingerprint of the memo that was signed. Each time it is opened, the fingerprint is worked out again and compared. It is a list and moves no money. A case with a decision cannot be hidden from the case list, so an approved loan can always be opened from the register.
+    - **The printed memo** says on page 1 whether a person has decided. Sources are numbered. A long row of sources is joined to one line per paper, except for a fraud finding: there every row is named.
+    - **Falling sales:** the officer sees by how much sales may fall before the cover goes below 1.25. The average month is taken from sales without the money that Fraud named. An average over fewer than 12 months is allowed, and the screen says so. The answer is rounded down to full percent and is a calculation, not a forecast: costs are held at today's level, so every rupee of lost sales counts as a lost rupee of free cash. That is the strict reading.
+    - **"Idea and code"** now has 72 pieces: 7 or 8 for each of the eight agents, 7 for the officer's step, 8 for the system. The code is read from the running modules. A test finds the lines of every note, and another works out every example with the real function.
+
+104. **26 December 2026: what would make a case a yes, and the first page by urgency.** Owner: Nikhil.
+    - **"What would make this a yes?"** is a box on the Tools tab, only for a person who can decide and only while the case is open. The server refuses it to the analyst. It is never in a letter, a message to the customer or the printed memo, because it would teach a cheat what to change. A test holds the box against the letters of ten recorded cases.
+    - Each rule, objection and serious finding has one fixed sentence: what it is, what would settle it, and who has to act. A test goes through the lists of codes, so a new rule without a sentence is found. An unknown code gets a general sentence and counts as not settled by a paper.
+    - **The grade is worked out again by the real scoring function**, with one cap taken away. When two caps hold the grade, "without it" shows the next cap, and one more line shows the grade without both. If the stored facts do not give the stored grade again, the box leaves this sum out.
+    - "Then" is given only when papers or answers can settle the case. After a finding such as money in a circle there is no "then": no paper alone takes it away.
+    - A fact that is not known is called "not known", not bad.
+    - **The first page** has four groups: stuck, ready, needs answers, blocked. In a group the case that waits longest is first. An analysis that is still running, a decided case and a case that was sent back are not counted, because they need nobody now. A draft with missing papers counts as stuck. The chat keeps its own order ("the clearest first").
+
+105. **26 December 2026: more than the bank statement is compared between cases.** Owner: Nikhil (widens decision 101).
+    - **What is compared:** the same file, for every kind of paper; a bank statement, Udyam certificate, GST return or financial statements saved again; the PAN of the applicant on any paper; and the branch with the last four digits of an account.
+    - The same account is only a **maybe**, and the screen says so: the full number is not stored. It needs the same IFSC and the same four digits, and only accounts of the applicants are compared with each other.
+    - The stored hashes of the account number and the GSTIN hold the case number inside, so they can never match between two cases. They are not used here and were not changed.
+    - A GST return is compared by the company name printed on it and its months, because its GSTIN is stored only as such a hash. An income tax return has no name on it, so there only the same file counts.
+    - **The same business with a second case** (same name, same PAN) gets one calm line instead of a warning. The name is the one the officer wrote, because a swapped paper brings the name of the other company with it.
+    - A PAN is shown masked. All cases are read once for each request.
+    - **The made-up data was wrong, not the check:** Meruva and Talari had one PAN and one Udyam number, and every business of the "Try to fool us" page had the same PAN, Udyam number and account end. Each made-up business now has numbers of its own, made from its name. An old demo database still shows the warning between Meruva and Talari; a new demo does not.
+
+106. **26 December 2026: the officer can tell the customer the decision by e-mail.** Owner: Nikhil.
+    - **One place for letters.** The box "Tell the customer" is on the case page after a decision, and also when a case waits for papers. The draft letter of the Tools tab moved into it. The list of papers no longer names the other companies of a money circle: the officer still asks about them by name, the customer does not read them.
+    - **Fixed sentences** in English, Telugu and Hindi (`assistant/letters/`). No model writes them. A draft never says fraud, circle, a grade, a rule or how something was found; one test for each language and decision runs over all finding and rule codes. A native speaker has not read the Telugu and the Hindi yet.
+    - **The reason of a rejection** is one of 11 sentences, picked from what blocked the case. The officer's own reason is never copied into it. The officer may pick another one and may change every word.
+    - **Nothing is sent by itself.** Send, then "Yes, send it". Only to addresses in `SAAKSHYA_MAIL_ALLOWED`; an empty list means nobody. (Widened by decision 114.)
+    - **Once.** The message is stored as "sending" before the mail server is called. A double click, a reload or a crash sends nothing twice. When the line breaks after the text was handed over, the screen says that nobody knows; we never claim a mail that we can't prove.
+    - **The address** is in a table of its own. It is not in a contract, a log, the audit trail or a chat answer. An analyst reads what was sent, with a masked address, and can't send; the server refuses it too.
+    - **The settings** are read from a file outside the repository that only its owner can read. If others can read it, it is not used.
+    - The audit trail gets `CUSTOMER_MESSAGE_SENT` (CCR-011), without the text and the address, and only for a mail that the server took.
+    - Not done: attachments, a reply, a delivery receipt. "Sent" means that the mail server took it, not that somebody read it.
+
+107. **26 December 2026: two helpers with names, and a careful door to an online model.** Owner: Nikhil.
+    - **Hetu, "The reason"**, answers about one case. A "why" has four short parts: what it is, the proof, why it matters, what can be done. After an answer it offers the next questions. A short question such as "on what day was that" is read together with the question before. If it is not clear what is meant, it asks back. The plus and minus of the bank rows in the chat were wrong (always minus) and are right now.
+    - **Sarathi, "Your guide"**, is on every page. It explains the pages, the buttons, words of lending, and how to say something politely. The starting questions fit the page. These texts are fixed. A limit of ours is never written in them; it is read from the policy. About one case it answers as Hetu does, and says so.
+    - **An order is refused first**, before anything else is looked at.
+    - **Wider answers** come from an online model, only when Sarathi has no answer, a key is set up and the admin has not switched it off. Marked: "General answer from an online model. Not from your cases. Check it before you use it."
+    - **What is about a customer stays here.** The server checks the question against all names in the store (also with a typing mistake or with spaces between the letters), amounts, long numbers, codes, addresses and other alphabets. In doubt it stays. So a harmless question with a word like "lakh" gets no wider answer: that is the price.
+    - **Known gap:** a first name of a person who is in no case ("ramesh is angry"), written small and without Mr or Mrs, is not seen as a name and can go out. (Mostly closed by decision 111.)
+    - **What comes back is checked too:** empty, long or rude answers, a word about approving or rejecting, one of our rules with a number, or a name we know: then our own answer comes instead.
+    - 8 seconds for the first model, then the spare, then our own answer. At most 10 online questions a minute and 80 a day. No question, answer or key is logged.
+    - Hetu, the agents and all checks still work without internet.
+    No change under `contracts/` or `config/`, and no new package.
+
+108. **26 December 2026: a case that ran again says first what changed.** Owner: Nikhil.
+    - **The box "What changed since run 1"** is on top of the Summary tab as soon as two runs have a result. One sentence first: the problem is gone, still the same problem, something new came up, or it could not be checked again. Then a short table with only what differs, before on the left and now on the right. Then who sent the case back, and why. Every role reads it (`GET /api/v1/insight/cases/{case_id}/changes`).
+    - **It only reads.** Both runs come from the store; nothing in the old run is touched. With three runs the last two with a result are compared, and a run that stopped is named.
+    - **A problem is the same when its kind is the same.** A new file gives its rows new numbers, so rows are compared by day, name and amount.
+    - **"Gone" is said only when the check could be made again.** A paper that is missing now, a statement about other days or another account, or a part of the analysis that did not finish: then it says "Not checked". That is no improvement.
+    - **Found on the way, older than this part:** a bank statement was stored once for each case, not for each run (`bank_statements`, key without the run). When a case was sent back for any other paper and the statement stayed the same, the second run found no statement and asked for papers. No case could be finished that way. Repaired in the store (migration 0011).
+    No change under `contracts/` or `config/`, and no new package.
+
+109. **26 December 2026: two views of falling sales, in place of the strict one in decision 103.** Owner: Nikhil.
+    - **The main view: the costs fall with the sales.** Free cash then falls by the same percent as the sales. The slider, the cover and the bar use this view, and the Challenger asks the same question: at 10% both give the same cover.
+    - **The strict view stands below it, always:** no cost falls at all, so every lost rupee of sales is missing. The truth lies between the two, and the screen says so.
+    - The strict view alone said "breaks at 4%" for a healthy business. That frightens an officer for no reason.
+    - Money that Fraud named stays out of the sales. If the bank shows less sales in a year than the free cash on paper, there is no strict number, and the screen says why.
+
+110. **26 December 2026: the document number never decides which of two bank statements is read.** Owner: Nikhil.
+    - Decision 100 (c) said which of two statements for the same account and period is read when one has a changed row. When both or neither had one, the lower document id won. The id holds the random case number, so it was a coin toss: a new statement could lose to the old one by chance. Found by a check on GitHub that failed once and passed before.
+    - Now the order of the uploads decides. If both have a row that does not add up, the one uploaded last is read. If both are fine, the one uploaded first stays and the second is refused (decision 61). One with such a row still goes last, so a changed copy can't push out a good one. The other file is refused and named, as before.
+
+111. **26 December 2026: Sarathi knows its own app, and keeps more names at home.** Owner: Nikhil.
+    - **Answers of our own, without the internet:** how to send a letter, print the memo or reject politely, where the data goes, what happens without the internet, whom to call first (the first line of the Desk), who made the app. "How many loans did we approve" gives the number and the sum of the register; "total amount asked by all" gives the sum of the Desk.
+    - **More questions stay on this computer:** one that holds a common Indian first name or surname (a list of about 700 in `assistant/names.py`, no new package), and one with an unknown word after "my customer", "our client" or "the borrower". This closes most of the gap in decision 107.
+    - **Known gap, smaller now:** a rare name that stands alone, or an unusual spelling, can still be missed and go out. Names that are everyday English words, such as Rose or Joy, are left out of the list on purpose. The price of the list: a harmless question with a famous name in it gets no wider answer.
+    - **An analyst sees no button that the server would refuse:** no decision, no answer to an objection, no new case on the Desk, no trick page. It says "An officer decides this case." The server refuses as before.
+    - **The printed memo:** sources in three columns, no text under 8 pt, covers with two digits rounded down, money without empty paise.
+    No change under `contracts/` or `config/`, and no new package.
+
+112. **26 December 2026: a help card answers only a question about the app.** Owner: Nikhil.
+    - A word in common was enough before. "Why do banks ask for so many papers" got the upload page, because both speak of papers.
+    - Now each help text names what a question must be about (`_ABOUT` in `assistant/desk.py`). A rule answers only when the question holds a word that is more than everyday shop talk. Every other question gets "I don't have an answer", and may then go to the online model as before, never with a customer in it.
+    - The old question sets, with the old and the new code, are in `docs/results/chat_questions.md`.
+    - **An analyst may create a case and start a run.** The API design says so (section on roles). The screen hides "New case" from an analyst; the server allows it. Looked at again and left as it is.
+    - **A GST return or KYC record that is sent twice:** looked at, not changed. See `docs/results/known_misses.md`.
+    No change under `contracts/` or `config/`, and no new package.
+113. **26 December 2026: an analyst can only look, and a case with two papers of one kind says so.** Owner: Nikhil.
+    - **Analyst:** the server refuses an analyst who creates a case or starts a run (`403 E-AUTH-003`). Uploading, answering, deciding, deleting and writing to the customer were refused before. An analyst still reads every case and asks questions. This replaces the point about the analyst in decision 112 and closes question 6 of `api_design.md`.
+    - One test reads the list of addresses from the app itself, so a new action that forgets the rule makes it fail.
+    - **Two KYC records, or two GST returns for the same months:** the app uses neither, as before, and the case stays blocked. The case page now says this in one sentence and asks for a new case. Both papers stay visible.
+    - **Not built:** replacing a paper. It would say whose identity counts, so it stays a decision of its own.
+    - **Upload questions in the chat:** "where do I upload the GST return" now says how to upload. Before, the chat listed cases with a GST problem.
+    - One new field in the review answer, `two_papers`. No change under `contracts/` or `config/`, and no new package.
+
+114. **27 December 2026: a mail can go to any address, when the settings file says so.** Owner: Nikhil (widens decision 106).
+    - `SAAKSHYA_MAIL_ALLOWED=*`, alone or in the list, means any valid address. Without the `*` only the listed addresses get a mail, as before, and an empty list means nobody. A pattern such as `*@business.example` means nothing.
+    - **The mail says what it is.** To an address that is not in the list by name, the last line is "This is a student demo with made-up data. It is not a real loan decision." The server adds it, so the officer can't leave it out. The box shows it before the second yes, and the stored message holds it too. It is in English in every language.
+    - **Kept as it was:** only an officer or admin sends, only after a decision or when papers are missing, after a second yes, once, with a line in the audit trail that holds no address. A line break in the address or the subject is refused.
+    - **The price:** with the `*` a typing mistake can reach a stranger. The officer sees the address in the question before the mail goes out.
+    - Tried with a stand-in mail server only.
+    - Two answers of the API have a new field, `added_line`. No change under `contracts/` or `config/`, and no new package.
+
+115. **27 December 2026: the screen starts no analysis without a loan application.** Owner: Nikhil.
+    - The agreement of 8 December (R-RS-04) stays: the worker does not hold a case without a loan. Such a case ended at an officer who could do nothing with it. Now the screen prevents it.
+    - Start analysis on the upload page, "Run the analysis again" on the case page, and "Start the agents" for your own files on the page "Try to fool us" stay off until a loan application is there, and say why. Other missing papers behave as before.
+    - A case that is already stuck says to make a new case with the loan application.
+    - Only the screen changed. A request sent to the server by hand still starts such a run.
+
+116. **27 December 2026: whoever opened a case cannot approve it.** Owner: Nikhil.
+    - A second person has to approve, also when an admin opened the case. The server checks it in the same step as the decision and writes the refusal to the audit trail. The code is `E-DEC-008` (contracts 1.7.0, CCR-012).
+    - Reject and Send back stay open to the person who opened the case.
+    - The demo has a second officer, `officer2`. The ready-made cases belong to the setup program, so either officer can approve them.
+    - PLANNED: the person who answered an objection can still approve the case. One person with two accounts is not found.
+
+117. **27 December 2026: a checkpoint of the audit trail, and a backup that checks itself.** Owner: Nikhil.
+    - The audit trail alone does not show that its last lines were cut off, or that somebody wrote all of it again. A checkpoint (the number of lines, the last hash and the time) that is kept in another place shows both.
+    - It protects only what was written before the checkpoint, and only if the checkpoint is kept away from the database.
+    - `scripts/backup.py` copies the database and the papers while the app runs, and a restore checks every file, the database and the trail. A copy on the same laptop is not disaster recovery. See `docs/runbooks/backup.md`.
+
+118. **28 December 2026: the API and the worker start again after a crash, and the Desk is read one at a time.** Owner: Nikhil.
+    - Docker starts them again after a crash, five times at most, and never after a stop. A test killed both during an analysis and during an approval: no case looked finished too early and there was one decision.
+    - The case list reads only its page. The Desk waits for its turn, because ten at once were 20 times slower than ten in a row.
+    - Measured on one laptop with 1, 10, 25 and 50 users. The numbers and what they do not show are in `docs/results/load_test.md`.
+
+119. **28 December 2026: the papers and the answers of a case cannot change unseen.** Owner: Nikhil.
+    - A paper that arrives after an analysis was started is refused (`E-API-008`), also when the analysis starts while the file is still being checked.
+    - An objection is answered once. Of two answers at the same moment the first one stays, and a decided case takes no answer.
+    - Before an approval the server compares every uploaded file with its fingerprint. A changed or missing file stops the approval (`E-UPL-006`), and the refusal is in the audit trail. Reject and Send back stay possible. Demo cases that were loaded without files are not affected.
+    - A crash writes only the type of the error and the place in the code to the log. Before, it could also write names, amounts and passwords that were in use at that moment.
+
+120. **28 December 2026: a case report that can be printed and kept.** Owner: Nikhil.
+    - One paper with the papers and their fingerprints, the policy, the proposal and memo codes, the objections with their answers, who opened and who decided, and the state of the audit trail. It is made from what is stored and changes nothing.
+    - Only an officer or an admin can open it, because it shows the state of the whole audit trail.
+    - Every report also says what it does not prove.
+    - PLANNED: the report itself is not signed. Somebody can change a printed or saved copy; the codes on it have to be compared with the system.

@@ -1,0 +1,192 @@
+/* The case page (pages/CaseDetailPage.tsx, pages/case, pages/DecisionPanel.tsx). Colour token names only, never a hex
+   value. One title row; the answer, the tabs and their content on the left; the decision card on the right. */
+.main:has(.case-page) { padding-top: 14px; }
+.case-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; margin: 0 0 14px; }
+.case-head .back { flex: none; margin: 0; }
+.case-title { display: flex; align-items: baseline; gap: 14px; flex: 1 1 280px; min-width: 0; margin: 0; white-space: nowrap; }
+.case-title .case-id { flex: none; color: var(--muted); font: 500 14px/20px var(--font-mono); }
+.case-title .case-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font: 800 30px/40px var(--font-display); }
+.case-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 0 auto; }
+.case-actions > button, .case-actions > .btn { box-sizing: border-box; min-height: 48px; margin: 0; padding: 0 18px; font-size: 15px; text-decoration: none; white-space: nowrap; }
+.case-actions > .delete-case:where(:not(:disabled)):hover { border-color: var(--stop); background: var(--card); color: var(--stop); }
+.case-page > .confirm { margin: 0 0 14px; }
+
+.case-layout { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.case-layout-single { grid-template-columns: minmax(0, 1fr); }
+.case-main { min-width: 0; }
+.case-main > .tabs { margin: 14px 0 6px; }
+.case-main > .tabpanel { padding-top: 12px; }
+.case-main > .tabpanel > h2, .case-main .tabpanel .card-head h2 { margin: 0 0 10px; font: 700 22px/28px var(--font-display); }
+.case-main .tabpanel .card-head { margin: 0 0 12px; }
+.case-main .tabpanel .card-head h2 { margin: 0; }
+
+/* The answer first. Solid red only for Blocked; a green tint, not solid, for Can be approved. */
+.decision-banner { display: grid; grid-template-columns: minmax(240px, 1.9fr) minmax(0, 4fr); min-height: 176px; box-sizing: border-box; margin: 0; border: 1px solid var(--rule); background: var(--card); }
+.decision-banner .label { margin: 0; }
+/* Only the answer on the left carries the tone; the facts sit on the card colour, with thin lines between them. */
+.banner-answer { display: flex; flex-direction: column; justify-content: center; padding: 18px 24px; }
+.banner-answer .label { font-size: 13px; }
+.banner-word { margin: 4px 0 10px; font: 800 46px/48px var(--font-display); }
+.banner-line { margin: 0; font-size: 15px; line-height: 21px; }
+.banner-detail { margin: 4px 0 0; font-size: 13px; line-height: 18px; }
+.decision-banner-solid { border-color: var(--solid); }
+.decision-banner-solid .banner-answer { background: var(--solid); color: var(--onsolid); }
+.decision-banner-solid .banner-answer .label { color: var(--onsolid); }
+.decision-banner-pass { border-color: var(--pass); }
+.decision-banner-pass .banner-answer { background: var(--passbg); }
+.decision-banner-pass .banner-word { color: var(--pass); }
+.decision-banner-warn { border-color: var(--warn); }
+.decision-banner-warn .banner-answer { background: var(--warnbg); }
+.decision-banner-warn .banner-word { color: var(--warn); }
+.decision-banner-stop { border-color: var(--stop); }
+.decision-banner-stop .banner-answer { background: var(--stopbg); }
+.decision-banner-stop .banner-word { color: var(--stop); }
+.banner-facts { display: flex; margin: 0; }
+.banner-facts > div { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; padding: 10px 14px; border-left: 1px solid var(--rule); }
+.banner-facts .label { margin: 0 0 4px; line-height: 16px; }
+.banner-facts > div:first-child { flex: 0 1 100px; }
+.banner-facts dd { margin: 0; }
+.banner-grade { font: 800 40px/42px var(--font-display); }
+.banner-grade-none { font: 500 15px/22px var(--font-sans); }
+.banner-money { font: 600 25px/30px var(--font-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.banner-money small { font-size: 15px; font-weight: 500; }
+.banner-sub { margin-top: 2px; color: var(--muted); font-size: 13px; line-height: 17px; }
+/* On a case page without a result there is nothing beside the answer but the amount. */
+.case-page > .decision-banner { margin: 0 0 20px; }
+
+.banner-word-long { font-size: 30px; line-height: 34px; }
+
+/* The decision card: it fills the first screen and stays while the page scrolls, so every button is always in reach. */
+.decision-panel { position: sticky; top: 16px; display: flex; flex-direction: column; box-sizing: border-box; height: calc(100vh - 196px); min-height: 440px; max-height: 620px; overflow-y: auto; padding: 14px 20px; border: 2px solid var(--text); background: var(--card); scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.decision-panel > * { flex: none; }
+.decision-panel h2 { margin: 0 0 12px; font: 700 22px/28px var(--font-display); }
+.decision-panel p { margin: 8px 0; font-size: 14px; line-height: 20px; }
+.decision-panel .error, .decision-panel .ok { margin: 8px 0; padding: 8px 12px; }
+.decision-panel label { margin: 8px 0 4px; font-size: 13px; line-height: 18px; }
+.decision-panel textarea { flex: 1 1 56px; min-height: 56px; max-width: none; margin: 0; resize: none; }
+.ready > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 0 0 5px; }
+.ready span { margin-right: 4px; color: var(--muted); font-size: 12px; line-height: 16px; }
+.decision-panel .ready button { min-height: 26px; margin: 0; padding: 2px 8px; font-size: 12px; font-weight: 500; line-height: 16px; }
+/* The card may scroll on a low screen; its decision buttons do not. */
+.decision-panel > .actions { position: sticky; bottom: -14px; z-index: 1; padding: 4px 0; background: var(--card); }
+.decision-panel .actions { gap: 8px; margin: 10px 0; }
+.decision-panel .actions button { flex: 1; }
+.decision-panel > .actions .btn-main { flex: 1 0 100%; }
+.count-row { display: grid; grid-template-columns: 44px 1fr 24px; gap: 12px; align-items: center; width: 100%; height: 52px; margin: 0 0 8px; padding: 0 8px 0 0; border: 1px solid var(--rule); border-radius: 0; background: transparent; text-align: left; font: 600 14px/18px var(--font-sans); }
+.count-row + .count-row { margin-left: 0; }
+.count-row:where(:not(:disabled)):hover { border-color: var(--accent); background: transparent; }
+.count-row small { display: block; color: var(--muted); font-size: 12px; font-weight: 400; line-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.count-row > span { min-width: 0; }
+.count-row-number { align-self: stretch; display: flex; align-items: center; justify-content: center; font: 700 18px/18px var(--font-mono); }
+.count-row-stop { border-color: var(--solid); }
+.count-row-stop .count-row-number { background: var(--solid); color: var(--onsolid); }
+.count-row-warn .count-row-number { background: var(--warnbg); color: var(--warn); }
+.count-row-good .count-row-number { background: var(--passbg); color: var(--pass); }
+.binding .facts { margin: 0; }
+.binding-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; font-size: 13px; }
+.binding-line dd { margin-right: 16px; }
+.tech { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--rule); font-size: 13px; }
+.tech summary { cursor: pointer; list-style: none; }
+.tech summary::-webkit-details-marker { display: none; }
+.tech summary::after { content: " ▸"; }
+.tech[open] summary::after { content: " ▾"; }
+.tech summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.tech[open] summary { margin-bottom: 8px; }
+/* A card with nothing to type is only as tall as its words. */
+.decision-panel:not(:has(textarea, .confirm)) { height: auto; min-height: 0; }
+
+/* The question before an action that cannot be taken back. In the decision card it takes the place of the buttons. */
+.confirm { box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 20px; border: 4px solid var(--text); background: var(--card); color: var(--text); }
+.decision-panel > .confirm { flex: 1 0 auto; }
+.confirm p { margin: 0 0 14px; }
+.confirm .confirm-title { font: 800 24px/30px var(--font-display); overflow-wrap: anywhere; }
+.confirm-text p { font-size: 16px; line-height: 24px; }
+.confirm .confirm-note { color: var(--muted); font-size: 14px; line-height: 20px; }
+.confirm .actions { gap: 12px; margin: auto 0 0; }
+.confirm .actions button { min-height: 48px; font-weight: 600; }
+.confirm .confirm-no { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn-solid { border-color: var(--solid); background: var(--solid); color: var(--onsolid); }
+.btn-solid:where(:not(:disabled)):hover { border-color: var(--text); background: var(--solid); }
+
+/* Summary: big blocks, one in each row. */
+.summary { display: flex; flex-direction: column; gap: 16px; }
+.summary > .box, .summary > .keybox { padding: 20px 24px; }
+.summary > .box { border-color: var(--edge); }
+.summary .box-title { margin: 0 0 14px; font: 700 22px/28px var(--font-display); }
+.summary .card-head .box-title { margin: 0; }
+.summary .keybox-label { margin: 0 0 4px; font-size: 13px; }
+.summary .keybox-title { margin: 0 0 16px; font: 700 26px/32px var(--font-display); }
+.summary-sources { margin: 14px 0 0; }
+.summary-note { margin: 16px 0 0; }
+.go { min-height: 36px; padding: 0 14px; border-color: var(--edge); background: transparent; font-size: 13px; font-weight: 600; white-space: nowrap; }
+.go:where(:not(:disabled)):hover { border-color: var(--accent); background: transparent; }
+.summary-loan { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.summary-loan dt { color: var(--muted); font: 500 12px/17px var(--font-mono); text-transform: uppercase; letter-spacing: 0.04em; }
+.summary-loan dd { margin: 4px 0 0; font: 600 20px/28px var(--font-mono); }
+.summary-rules th:nth-child(n + 2), .summary-rules td:nth-child(n + 2) { text-align: center; }
+.summary-rules td { font: 400 15px/22px var(--font-sans); }
+.figures { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1px; margin: 0; border: 1px solid var(--rule); background: var(--rule); }
+.figures-two { grid-template-columns: 1fr 1fr; }
+.figures > div { padding: 14px 18px; background: var(--card); }
+.figures dt { margin: 0 0 8px; color: var(--muted); font: 500 12px/16px var(--font-mono); letter-spacing: 0.04em; text-transform: uppercase; }
+.figures dd { margin: 0; height: 34px; font: 600 28px/34px var(--font-mono); font-variant-numeric: tabular-nums; }
+.figures dd small { font-size: 16px; font-weight: 500; }
+.figures .figures-words { height: auto; margin-top: 4px; color: var(--muted); font: 400 13px/19px var(--font-sans); }
+.summary-look { list-style: none; margin: 0; padding: 0; }
+.summary-look li { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; }
+.summary-look li + li { margin-top: 8px; }
+.ask-owner { counter-reset: ask; list-style: none; margin: 0; padding: 0; border: 1px solid var(--rule); }
+.ask-owner li { counter-increment: ask; position: relative; margin: 0; padding: 14px 18px 14px 70px; }
+.ask-owner li + li { border-top: 1px solid var(--rule); }
+.ask-owner li::before { content: counter(ask); position: absolute; top: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; box-sizing: border-box; width: 52px; border-right: 1px solid var(--rule); background: var(--sunk); font: 700 18px/18px var(--font-mono); }
+.ask-owner strong { display: block; font-size: 15px; line-height: 22px; }
+.ask-owner small { display: block; margin-top: 4px; color: var(--muted); font-size: 13px; line-height: 19px; }
+
+/* The other tabs: the same borders and spacing. */
+.rules-table th:nth-child(2), .rules-table td:nth-child(2), .rules-table th:nth-child(n + 5), .rules-table td:nth-child(n + 5) { text-align: center; }
+.case-page .doc-groups { grid-template-columns: 1.25fr 1fr; gap: 16px; }
+.case-page .doc-group { border: 1px solid var(--edge); background: var(--card); }
+.case-page .doc-group h3 { padding: 10px 14px; border-bottom: 1px solid var(--edge); background: var(--sunk); }
+.case-page .doc { min-height: 42px; padding: 4px 14px; }
+.case-page .docs .doc:last-child { border-bottom: 0; }
+.case-page .doc-view { min-height: 32px; }
+.case-page .doc-here:has(+ .doc-view) { display: none; }
+.timeline { list-style: none; margin: 0; padding: 0; border: 1px solid var(--edge); background: var(--card); }
+.timeline li { display: grid; grid-template-columns: 240px 1fr; align-items: center; margin: 0; }
+.timeline li + li { border-top: 1px solid var(--rule); }
+.timeline .chip { justify-self: start; margin: 10px 14px; padding: 2px 8px; }
+.timeline time { display: flex; align-items: center; align-self: stretch; padding: 0 14px; border-left: 1px solid var(--rule); }
+.timeline li.timeline-newest { box-shadow: inset 4px 0 0 var(--accent); font-weight: 600; }
+
+@container page (max-width: 1400px) { .case-wide { display: none; } .decision-banner { grid-template-columns: minmax(0, 1.55fr) minmax(0, 4fr); } .banner-money { font-size: 21px; } .banner-word:not(.banner-word-long) { font-size: 38px; line-height: 40px; } }
+/* A low screen: everything in the card a little closer. */
+@media (max-height: 700px) and (min-width: 1000px) {
+  .decision-panel { padding: 10px 20px; }
+  .decision-panel h2 { margin: 0 0 6px; font-size: 19px; }
+  .decision-panel p { margin: 6px 0; font-size: 13px; line-height: 18px; }
+  .decision-panel textarea { flex-basis: 34px; min-height: 34px; padding-block: 4px; }
+  .decision-panel > .actions { gap: 6px; margin: 6px 0; }
+  .decision-panel > .actions button { min-height: 36px; }
+  .count-row { height: 46px; margin-bottom: 4px; }
+  .confirm { padding: 14px; }
+  .confirm p { margin-bottom: 8px; }
+}
+@container page (max-width: 899px) {
+  .case-layout { grid-template-columns: minmax(0, 1fr); }
+  .decision-panel { position: static; order: -1; height: auto; max-height: none; }
+  .decision-panel > .actions { position: static; }
+  .decision-banner { grid-template-columns: minmax(0, 1fr); }
+  .banner-facts { flex-wrap: wrap; border-top: 1px solid var(--rule); }
+  .banner-facts > div:first-child { border-left: 0; }
+  .summary-loan, .figures { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .case-title { flex-basis: 100%; }
+  .case-actions { margin-left: 0; }
+  .case-page .doc-groups { grid-template-columns: minmax(0, 1fr); }
+}
+@container page (max-width: 576px) { .case-title { flex-wrap: wrap; gap: 0 14px; } .timeline li { grid-template-columns: 1fr; } .timeline time { padding: 0 14px 10px; border-left: 0; } .summary-look li { flex-wrap: wrap; } .figures dd { font-size: 20px; } }
+/* Two columns cut the last digits off an amount on a phone, and it then reads as another amount. */
+@container page (max-width: 480px) { .figures, .figures-two { grid-template-columns: 1fr; } }
+.rules-table th, .rules-table td { padding-inline: 10px; }
+.rules-table .chip { white-space: nowrap; }
+.case-main .card-head > *, .case-main .card-head > * > button { margin: 0; }
+.case-main > .case-links { margin: 0 0 14px; }

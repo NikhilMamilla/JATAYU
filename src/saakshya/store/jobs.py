@@ -158,7 +158,8 @@ def complete(
     error_code: str | None = None,
     at: datetime,
 ) -> None:
-    """Mark a claimed job `SUCCEEDED` or `FAILED`. Raises `WrongWorkerError` if `worker_id`
+    """Mark a claimed job `SUCCEEDED` or `FAILED`. A `FAILED` job also ends its run and makes its case
+    `INTERRUPTED`, so that it can be started again. Raises `WrongWorkerError` if `worker_id`
     does not hold the job's current lock. Must run inside the caller's transaction."""
     if status not in ("SUCCEEDED", "FAILED"):
         raise ValueError(f"complete() status must be SUCCEEDED or FAILED, got {status!r}")
@@ -171,6 +172,9 @@ def complete(
         raise WrongWorkerError(
             f"complete for job {job_id!r} rejected: worker {worker_id!r} does not hold the lock"
         )
+    if status == "FAILED":
+        row = conn.execute("SELECT * FROM jobs WHERE job_id = ?", (job_id,)).fetchone()
+        _interrupt_live_run(conn, _row_to_job(row), at, request_id=f"job-{job_id}")
 
 
 def sweep_abandoned(
@@ -210,13 +214,15 @@ def sweep_abandoned(
             at=at,
         )
         if action is AuditAction.JOB_ABANDONED:
-            _interrupt_live_run(conn, job, at)
+            _interrupt_live_run(conn, job, at, request_id=f"sweep-{job.job_id}")
         touched.append(job.job_id)
     return tuple(touched)
 
 
-def _interrupt_live_run(conn: sqlite3.Connection, job: Job, at: datetime) -> None:
-    """Hardening item 30: fail the abandoned job's run and move its case to `INTERRUPTED`, only
+def _interrupt_live_run(
+    conn: sqlite3.Connection, job: Job, at: datetime, *, request_id: str
+) -> None:
+    """Hardening item 30: fail the abandoned or failed job's run and move its case to `INTERRUPTED`, only
     while that run is still the case's live run; a case that already moved on is left alone."""
     case = cases.get_case(conn, job.case_id)
     run = cases.get_run(conn, job.case_id, job.run_no)
@@ -245,6 +251,6 @@ def _interrupt_live_run(conn: sqlite3.Connection, job: Job, at: datetime) -> Non
         case_id=job.case_id,
         run_no=job.run_no,
         subject_ref=job.job_id,
-        request_id=f"sweep-{job.job_id}",
+        request_id=request_id,
         at=at,
     )

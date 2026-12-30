@@ -67,10 +67,16 @@ _SHA = "d" * 64
 _EV = make_ev_id(_SHA, "T", 1, 1)
 _PASSWORDS = {  # test only
     "officer1": "officer1-test-only-pw",
+    "officer2": "officer2-test-only-pw",
     "analyst1": "analyst1-test-only-pw",
     "admin1": "admin1-test-only-pw",
 }
-_ROLES = {"officer1": Role.OFFICER, "analyst1": Role.ANALYST, "admin1": Role.ADMIN}
+_ROLES = {
+    "officer1": Role.OFFICER,
+    "officer2": Role.OFFICER,
+    "analyst1": Role.ANALYST,
+    "admin1": Role.ADMIN,
+}
 
 
 class StoreHarness:
@@ -82,7 +88,12 @@ class StoreHarness:
         self.services = LifecycleServices(self.db_path, self.clock)
         hasher = PasswordHasher(4)
         self.user_ids: dict[str, str] = {}
-        for username in ("admin1", "officer1", "analyst1"):  # admin1 is the bootstrap user
+        for username in (
+            "admin1",
+            "officer1",
+            "officer2",
+            "analyst1",
+        ):  # admin1 is the bootstrap user
             self.user_ids[username] = self.services.create_user(
                 username=username,
                 role=_ROLES[username],
@@ -116,14 +127,14 @@ class StoreHarness:
 
     def create_case(self, label: str = "SYNTHETIC STORE CO") -> str:
         resp = self.client.post(
-            CASES, json={"applicant_label": label}, headers=self.headers("analyst1")
+            CASES, json={"applicant_label": label}, headers=self.headers("officer1")
         )
         assert resp.status_code == 201, resp.text
         case_id: str = resp.json()["case_id"]
         return case_id
 
     def start_run(self, case_id: str) -> dict[str, Any]:
-        resp = self.client.post(f"{CASES}/{case_id}/runs", headers=self.headers("analyst1"))
+        resp = self.client.post(f"{CASES}/{case_id}/runs", headers=self.headers("officer1"))
         assert resp.status_code == 202, resp.text
         body: dict[str, Any] = resp.json()
         return body
@@ -289,11 +300,11 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
             page_count=3,
             size_bytes=1024,
         ),
-        actor_user_id=h.user_ids["analyst1"],
+        actor_user_id=h.user_ids["officer1"],
         request_id="req-register-1",
     )
     key = str(uuid.uuid4())
-    headers = h.headers("analyst1", key)
+    headers = h.headers("officer1", key)
     first = h.client.post(f"{CASES}/{case_id}/runs", headers=headers)
     assert first.status_code == 202, first.text
     assert first.json()["status"] == "QUEUED"
@@ -303,7 +314,7 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
     replay = h.client.post(f"{CASES}/{case_id}/runs", headers=headers)  # same key: idempotent
     assert replay.json() == first.json()
     again = h.client.post(
-        f"{CASES}/{case_id}/runs", headers=h.headers("analyst1")
+        f"{CASES}/{case_id}/runs", headers=h.headers("officer1")
     )  # new key: refused
     assert again.status_code == 409
     assert _err(again) == "E-API-008"
@@ -314,7 +325,7 @@ def test_t_api_91_create_register_start_enqueues_exactly_one_job(h: StoreHarness
     assert actions.count("RUN_STARTED") == 1
     assert actions.count("DOCUMENT_REGISTERED") == 1
     assert (
-        h.client.post(f"{CASES}/CASE-NOPE/runs", headers=h.headers("analyst1")).status_code == 404
+        h.client.post(f"{CASES}/CASE-NOPE/runs", headers=h.headers("officer1")).status_code == 404
     )
 
 
@@ -350,7 +361,7 @@ def test_t_api_110_second_start_run_is_refused_in_every_non_startable_status(
     h.start_run(case_id)
     if status != CaseStatus.QUEUED:
         _force_status(h, case_id, status)
-    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("officer1"))
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "E-API-008"
     assert again.json()["error"]["details"] == {"status": status.value}
@@ -365,7 +376,7 @@ def test_t_api_111_store_guard_refuses_when_the_api_pre_check_is_passed(
     case_id = h.create_case()
     h.start_run(case_id)
     monkeypatch.setattr(lifecycle_services_module, "RUN_STARTABLE", frozenset(CaseStatus))
-    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("analyst1"))
+    again = h.client.post(f"{CASES}/{case_id}/runs", headers=h.headers("officer1"))
     assert again.status_code == 409
     assert again.json()["error"]["code"] == "E-API-008"
     assert again.json()["error"]["details"] == {"status": "QUEUED"}
@@ -385,7 +396,7 @@ def test_t_api_113_applicant_name_comes_back_as_plain_text(h: StoreHarness) -> N
     exactly as sent, never escaped, stripped or interpreted by the API."""
     label = 'SYNTHETIC <b>Bold</b> & "Sons" <script>x</script>'
     case_id = h.create_case(label)
-    headers = h.headers("analyst1")
+    headers = h.headers("officer1")
     detail = h.client.get(f"{CASES}/{case_id}", headers=headers).json()
     assert detail["applicant_label"] == label
     listing = h.client.get(CASES, headers=headers).json()
@@ -399,7 +410,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
     first = h.create_case("SYNTHETIC ONE")
     second = h.create_case("SYNTHETIC TWO")
     h.start_run(second)
-    headers = h.headers("analyst1")
+    headers = h.headers("officer1")
     listing = h.client.get(CASES, headers=headers).json()
     assert {c["case_id"] for c in listing["items"]} == {first, second}
     assert listing["total"] == 2
@@ -417,7 +428,7 @@ def test_t_api_92_case_list_and_detail_from_the_store(h: StoreHarness) -> None:
 
     detail = h.client.get(f"{CASES}/{second}", headers=headers).json()
     assert detail["applicant_label"] == "SYNTHETIC TWO"
-    assert detail["created_by"] == h.user_ids["analyst1"]
+    assert detail["created_by"] == h.user_ids["officer1"]
     assert [s["status"] for s in detail["status_history"]] == ["DRAFT", "QUEUED"]
     assert detail["requested_amount_paise"] is None
     assert _err(h.client.get(f"{CASES}/CASE-NOPE", headers=headers)) == "E-API-005"
@@ -561,7 +572,7 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
     case_id, packet = _ready_case(h, objections=(_objection(objection_id),))
     officer = h.headers("officer1")
     blocked = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=officer
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert blocked.status_code == 409
     assert _err(blocked) == "E-DEC-002"
@@ -579,13 +590,13 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
 
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=officer).json()
     no_reason = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert _err(no_reason) == "E-DEC-007"
     approved = h.client.post(
         f"{CASES}/{case_id}/decision",
         json=_decision_body(packet, reason="Sweep transfers explained; within policy."),
-        headers=h.headers("officer1"),
+        headers=h.headers("officer2"),
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["resulting_status"] == "APPROVED"
@@ -691,14 +702,14 @@ def test_t_api_100_ledger_entry_appears_only_through_finalize_decision(h: StoreH
     assert h.count("ledger_drafts", case_id) == 0  # no ledger row before a decision
     packet = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer1")).json()
     refused = h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     assert _err(refused) == "E-DEC-007"
     assert h.count("ledger_drafts", case_id) == 0  # a refusal writes no ledger row
     ok = h.client.post(
         f"{CASES}/{case_id}/decision",
         json=_decision_body(packet, reason="SYNTHETIC: approved for sanction."),
-        headers=h.headers("officer1"),
+        headers=h.headers("officer2"),
     )
     assert ok.status_code == 200, ok.text
     rows = h.conn.execute(
@@ -710,7 +721,7 @@ def test_t_api_100_ledger_entry_appears_only_through_finalize_decision(h: StoreH
 def test_t_api_101_audit_chain_verifies_after_the_whole_flow(h: StoreHarness) -> None:
     case_id, packet = _ready_case(h)
     h.client.post(
-        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer1")
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
     )
     admin = h.headers("admin1")
     verify = h.client.get("/api/v1/audit/verify", headers=admin).json()
@@ -791,16 +802,17 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
     create_app(settings=settings)
     shown = capsys.readouterr().err
     assert "DEV ONLY - dev users created in the store database" in shown
-    assert all(name in shown for name in ("officer1", "analyst1", "admin1"))
+    assert all(name in shown for name in ("officer1", "officer2", "analyst1", "admin1"))
     services = LifecycleServices(str(tmp_path / "dev.db"), FakeClock())
     assert (
         seed_dev_users(services, PasswordHasher(4)) == {}
     )  # already there: nothing new, nothing shown
     user = services.get_user_by_username("OFFICER1")
+    second = services.get_user_by_username("officer2")
     analyst = services.get_user_by_username("analyst1")
     admin = services.get_user_by_username("admin1")
-    assert user is not None and analyst is not None and admin is not None
-    assert user.role == Role.OFFICER
+    assert user is not None and analyst is not None and admin is not None and second is not None
+    assert user.role == second.role == Role.OFFICER
     created = {  # admin1 is the bootstrap user (SYSTEM), then the creator of the others
         e.subject_ref: e.actor_user_id
         for e in audit_log.list_recent(db.connect(str(tmp_path / "dev.db")))
@@ -809,6 +821,7 @@ def test_t_api_106_dev_store_seeds_dev_users_once(
     assert created == {
         admin.user_id: None,
         user.user_id: admin.user_id,
+        second.user_id: admin.user_id,
         analyst.user_id: admin.user_id,
     }
 
@@ -841,14 +854,14 @@ def test_t_api_109_create_user_refusals_map_to_api_codes(h: StoreHarness) -> Non
     assert (taken.value.code, taken.value.details) == ("E-API-009", {})  # request #8, 0.2.5
     with pytest.raises(ApiError) as no_creator:
         h.services.create_user(
-            username="officer2",
+            username="officer3",
             role=Role.OFFICER,
             password_hash=hasher.hash("another-test-only-pw"),
             created_by=None,  # only the very first user may have no creator
             request_id="req-no-creator",
         )
     assert no_creator.value.code == "E-SYS-001"
-    assert h.services.get_user_by_username("officer2") is None
+    assert h.services.get_user_by_username("officer3") is None
 
 
 def test_t_api_107_one_connection_per_thread(h: StoreHarness) -> None:

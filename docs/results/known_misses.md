@@ -14,13 +14,14 @@ Tried on Thu 24 Dec 2026, one made-up business for each line, real PDF files, al
 | Small circle of 30,000 rupees | caught, grade E | |
 | GST return 8% too low | not reported | the policy allows 10% |
 | GST return 12% too low | reported, grade A | the soft rule fails; the officer must answer |
+| A returned cheque whose charge is booked on a later day, without the number of the cheque | counted twice | a charge is joined to its return by the number or by the day (checked on 27 December 2026) |
 | Bank credit made bigger, every later balance corrected too | **missed**, grade A | the paper adds up. Only a statement that comes straight from the bank settles it |
 
 ## The long measurement of 25 December 2026
 
 280 made-up cases: 40 for each of the seven choices, seeds 9001 to 9040, on `integration` at `dfe750a`. Each case went through the real upload, the real worker and all eight agents, in a database of its own. The settings were random: ₹50,000 to ₹10 lakh, 2 or 3 companies, 1 to 8 payments, 0 to 20% kept by each company, all six papers that can be swapped, and all three ways to hide a sentence.
 
-**236 of 240 tricks caught, 40 of 40 honest businesses left alone.** These are the first results. The repeats below do not change them.
+**236 of 240 tricks caught, 40 of 40 honest businesses left alone.** These are the first results. The repeats below do not change them. The final run of the same 280 cases, on 28 December 2026, caught 240 of 240: see [final_runs.md](final_runs.md).
 
 | Choice | Right | Grades |
 |---|---|---|
@@ -102,3 +103,16 @@ What it does not find:
 | A statement with fewer than six rows | too thin to tell from another; only the same file hash is found |
 | A statement of a case that was removed | left out on purpose: a removed case is not shown anywhere |
 | A paper removed from a case | the store has no such state; only a whole case can be removed |
+
+## A second GST return or KYC record (26 December 2026)
+
+A bank statement had a problem: chance could decide which of two was read (decision 110). We tried the same with a GST return and a KYC record, with real PDF files, the real worker and both orders of upload: first a paper of another company, then the right one, and the other way round.
+
+**Chance never decides here.** No paper wins, whichever came first:
+
+| Sent twice | What the app does | The case |
+|---|---|---|
+| KYC record | uses neither of the two | blocked, no grade |
+| GST return for the same months | compares neither with the bank; a wrong name on either one still counts | blocked |
+
+**What the officer must do:** start a new case. The right paper does not take the place of the wrong one, also when it is sent later. Since 26 December (decision 113) the case page says it in one sentence: "This case has two KYC records and the app can't know which one is right, so please start a new case with only the right one." Both papers stay in the list of documents and can be opened. Replacing a paper is not built, by decision: it says whose identity counts.

@@ -24,6 +24,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Audit Checkpoint
+         * @description Officers and admins. The last line, to be kept elsewhere. It protects only what was written before it.
+         */
+        get: operations["audit_checkpoint_api_v1_audit_checkpoint_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit/verify": {
         parameters: {
             query?: never;
@@ -72,7 +92,8 @@ export interface paths {
         put?: never;
         /**
          * Logout
-         * @description Revokes this token (in memory, until it would have expired) and audits the logout.
+         * @description Revokes this token until it would have expired (in the database on the store, so a restart keeps it) and
+         *     audits the logout.
          */
         post: operations["logout_api_v1_auth_logout_post"];
         delete?: never;
@@ -108,7 +129,10 @@ export interface paths {
         /** List Cases */
         get: operations["list_cases_api_v1_cases_get"];
         put?: never;
-        /** Create Case */
+        /**
+         * Create Case
+         * @description Officers and admins. An analyst can only look (decision 113).
+         */
         post: operations["create_case_api_v1_cases_post"];
         delete?: never;
         options?: never;
@@ -147,10 +171,54 @@ export interface paths {
         };
         /**
          * Get Activity
-         * @description Who wrote what in the current run, and when. Readable while the run is going.
+         * @description Who wrote what in the current run, and when, for the admin. Readable while the run is going.
          */
         get: operations["get_activity_api_v1_cases__case_id__activity_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Consent
+         * @description The consent records of the case, oldest first, with the note that must be shown with them.
+         */
+        get: operations["list_consent_api_v1_cases__case_id__consent_get"];
+        put?: never;
+        /**
+         * Record Consent
+         * @description Add one record. A wrong record is corrected by adding another one: none is changed or deleted.
+         */
+        post: operations["record_consent_api_v1_cases__case_id__consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/cases/{case_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Contact
+         * @description Store, change or take away the e-mail address of the business.
+         */
+        put: operations["set_contact_api_v1_cases__case_id__contact_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -188,7 +256,8 @@ export interface paths {
         /**
          * Get Document Page
          * @description A picture of one page of one of this case's documents, for the View button. The file itself is never sent.
-         *     With `ev_id`, the bank row it cites is marked when it can be found on the page.
+         *     With `ev_id`, the bank row it cites is marked when it can be found on the page. Not for an analyst: a picture
+         *     shows the full PAN and account number, and a picture cannot be masked (masking.py).
          */
         get: operations["get_document_page_api_v1_cases__case_id__documents__doc_id__pages__page__get"];
         put?: never;
@@ -243,6 +312,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Message Box
+         * @description Drafts and the address for an officer; for an analyst only what was sent.
+         */
+        get: operations["get_message_box_api_v1_cases__case_id__message_get"];
+        put?: never;
+        /**
+         * Send Message
+         * @description Send one mail. The store keeps the message as "sending" first, so a second click, a reload or a crash can't
+         *     send it twice. A refusal comes back as a sentence for the officer, never as a text of the mail server.
+         */
+        post: operations["send_message_api_v1_cases__case_id__message_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/objections/{objection_id}/answer": {
         parameters: {
             query?: never;
@@ -283,6 +377,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Report
+         * @description Papers, policy, proposal, objections, decision and the state of the audit trail, for a printed report.
+         */
+        get: operations["get_report_api_v1_cases__case_id__report_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/review": {
         parameters: {
             query?: never;
@@ -312,7 +426,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start Run */
+        /**
+         * Start Run
+         * @description Officers and admins. An analyst can only look (decision 113).
+         */
         post: operations["start_run_api_v1_cases__case_id__runs_post"];
         delete?: never;
         options?: never;
@@ -391,6 +508,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/engine/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Results
+         * @description Our measured test results, misses included, per set. Made-up documents: not real-world accuracy.
+         */
+        get: operations["get_results_api_v1_engine_results_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health": {
         parameters: {
             query?: never;
@@ -451,6 +588,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/insight/cases/{case_id}/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Changes
+         * @description What changed between the last two runs that have a result. `compared` is null when there are fewer.
+         */
+        get: operations["get_changes_api_v1_insight_cases__case_id__changes_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/insight/cases/{case_id}/plan": {
         parameters: {
             query?: never;
@@ -460,10 +617,97 @@ export interface paths {
         };
         /**
          * Get Plan
-         * @description The EMI and the cover for another amount or time. The proposal of the case does not change.
+         * @description The EMI and the cover for another amount or time, and how far the sales may fall before the
+         *     loan no longer holds. The proposal of the case does not change.
          */
         get: operations["get_plan_api_v1_insight_cases__case_id__plan_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insight/cases/{case_id}/stress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Stress
+         * @description The plan's figures today and with a higher rate on the new loan and higher costs, side by side, with the rules
+         *     that would fail. A sum on the side: the proposal and the decision do not change.
+         */
+        get: operations["get_stress_api_v1_insight_cases__case_id__stress_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insight/cases/{case_id}/trade-context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Trade Context
+         * @description For each other party of a money circle, what the applicant's own bank rows show: payments both ways, months,
+         *     amounts, each with its rows. Context for the officer; it changes no finding, objection or grade.
+         */
+        get: operations["get_trade_context_api_v1_insight_cases__case_id__trade_context_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insight/cases/{case_id}/way": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Way
+         * @description What stands in the way of a yes, who can settle it, and what moved the grade. Only for a person who decides.
+         */
+        get: operations["get_way_api_v1_insight_cases__case_id__way_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/insight/guide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Guide
+         * @description Can the guide ask an online model, and does the admin allow it?
+         */
+        get: operations["get_guide_api_v1_insight_guide_get"];
+        /**
+         * Set Guide
+         * @description Switch the online answers on or off for everybody.
+         */
+        put: operations["set_guide_api_v1_insight_guide_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -482,7 +726,7 @@ export interface paths {
         put?: never;
         /**
          * Ask Helper
-         * @description One question about the cases, the lending rules or this app.
+         * @description One question about the cases, the lending rules or this app. A general one may go to an online model.
          */
         post: operations["ask_helper_api_v1_insight_questions_post"];
         delete?: never;
@@ -520,6 +764,63 @@ export interface paths {
          * @description The services the API needs answer. 503 E-SYS-002 when none are configured or they are not ready.
          */
         get: operations["ready_api_v1_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sanctions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Sanctions
+         * @description The approved loans, newest first. Each is a draft entry in a practice ledger; no money moves.
+         */
+        get: operations["list_sanctions_api_v1_sanctions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Limits
+         * @description Which cases would newly fail if one limit were stricter. Nothing is saved.
+         */
+        get: operations["get_limits_api_v1_settings_limits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/settings/mail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Mail Status */
+        get: operations["get_mail_status_api_v1_settings_mail_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -646,6 +947,11 @@ export interface components {
             after_ms: number;
             /** Agent */
             agent: string;
+            /**
+             * Codes
+             * @description What the rows of this line are, each once: metric, rule, finding or objection codes, document ids
+             */
+            codes?: string[];
             /** Count */
             count: number;
             /** Kind */
@@ -696,6 +1002,12 @@ export interface components {
         /** AnswerView */
         AnswerView: {
             /**
+             * About
+             * @description Send it back as `after` with the next question
+             * @default
+             */
+            about: string;
+            /**
              * Dropped
              * @default 0
              */
@@ -704,8 +1016,26 @@ export interface components {
             how: string;
             /** Lines */
             lines: components["schemas"]["AnswerLineView"][];
+            /**
+             * Next
+             * @description Two questions that this case can answer
+             */
+            next?: string[];
             /** Rows */
             rows?: components["schemas"]["AnswerRowView"][];
+        };
+        /** ApprovedTerms */
+        ApprovedTerms: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Grade */
+            grade: string;
+            /** Months */
+            months: number;
+            /** Rate Bp */
+            rate_bp: number;
         };
         /** AskOwnerView */
         AskOwnerView: {
@@ -721,7 +1051,30 @@ export interface components {
          * @description Every action the audit log may record (CCR-004 item 6 table plus system actions).
          * @enum {string}
          */
-        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED" | "RECORD_REPLACED";
+        AuditAction: "AUTH_LOGIN_SUCCEEDED" | "AUTH_LOGIN_FAILED" | "AUTH_LOCKED_OUT" | "AUTH_LOGOUT" | "CASE_CREATED" | "RUN_STARTED" | "RUN_COMPLETED" | "RUN_FAILED" | "CASE_STATUS_CHANGED" | "DOCUMENT_REGISTERED" | "LEDGER_DRAFT_CREATED" | "OBJECTION_ANSWERED" | "DECISION_ACCEPTED" | "DECISION_REFUSED" | "AUDIT_CHAIN_VERIFIED" | "JOB_REQUEUED" | "JOB_ABANDONED" | "DOCUMENT_REJECTED" | "DOCUMENT_UNLOCK_FAILED" | "DOCUMENT_INGESTED" | "USER_CREATED" | "POLICY_RESULTS_REPLACED" | "CUSTOMER_MESSAGE_SENT" | "RECORD_REPLACED";
+        /**
+         * AuditCheckpointView
+         * @description The last line of the audit trail, to keep outside this computer. `scripts/audit_checkpoint.py` reads it back.
+         */
+        AuditCheckpointView: {
+            /** Count */
+            count: number;
+            /**
+             * Format
+             * @default saakshya-audit-checkpoint-1
+             * @constant
+             */
+            format: "saakshya-audit-checkpoint-1";
+            /** Hash */
+            hash: string;
+            /** Seq */
+            seq: number;
+            /**
+             * Taken At
+             * Format: date-time
+             */
+            taken_at: string;
+        };
         /** AuditEventView */
         AuditEventView: {
             action: components["schemas"]["AuditAction"];
@@ -730,6 +1083,8 @@ export interface components {
              * @description the username of actor_user_id; null for the system
              */
             actor_name?: string | null;
+            /** @description the role of actor_user_id today; null for the system */
+            actor_role?: components["schemas"]["Role"] | null;
             /** Actor User Id */
             actor_user_id: string | null;
             /**
@@ -737,6 +1092,11 @@ export interface components {
              * Format: date-time
              */
             at: string;
+            /**
+             * Business
+             * @description the business of case_id; null once the case was deleted
+             */
+            business?: string | null;
             /** Case Id */
             case_id: string | null;
             /** @description which decision a DECISION_ACCEPTED event records */
@@ -802,11 +1162,6 @@ export interface components {
         BriefView: {
             /** Asks */
             asks: components["schemas"]["AskOwnerView"][];
-            /**
-             * Letter
-             * @description A draft. It is never sent, and it never says that a check found something
-             */
-            letter: string;
             /** Links */
             links: components["schemas"]["LinkView"][];
             /** Papers */
@@ -892,6 +1247,11 @@ export interface components {
             created_at: string;
             /** Created By */
             created_by?: string | null;
+            /**
+             * Created By Name
+             * @description the username; null for a ready-made case
+             */
+            created_by_name?: string | null;
             /** Current Run No */
             current_run_no?: number | null;
             last_decision?: components["schemas"]["CaseDecisionView"] | null;
@@ -926,6 +1286,29 @@ export interface components {
             synthetic: boolean;
             /** Total */
             total: number;
+        };
+        /** CaseReportView */
+        CaseReportView: {
+            audit: components["schemas"]["AuditVerifyResponse"];
+            case: components["schemas"]["CaseDetail"];
+            checkpoint: components["schemas"]["AuditCheckpointView"];
+            /**
+             * Decided On This
+             * @description did the officer decide on exactly this run, proposal and memo? null: no decision yet
+             */
+            decided_on_this?: boolean | null;
+            /**
+             * Made At
+             * Format: date-time
+             */
+            made_at: string;
+            /** Not Proved */
+            not_proved: string[];
+            /** Objections */
+            objections: components["schemas"]["ReportObjectionView"][];
+            /** Papers */
+            papers: components["schemas"]["ReportPaperView"][];
+            run?: components["schemas"]["ReportRunView"] | null;
         };
         /**
          * CaseStatus
@@ -977,6 +1360,38 @@ export interface components {
             /** Found At With New Code */
             found_at_with_new_code: number | null;
         };
+        /** ChangesView */
+        ChangesView: {
+            /**
+             * Compared
+             * @description The two run numbers; null: fewer than two runs have a result
+             */
+            compared: number[] | null;
+            /**
+             * Decision
+             * @description The decision that led to the second run
+             */
+            decision: string | null;
+            /** Detail */
+            detail: string;
+            /** Headline */
+            headline: string;
+            /**
+             * Note
+             * @description Which run was left out
+             */
+            note: string | null;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "GONE" | "SAME" | "NEW" | "UNCHECKED" | "NONE";
+            /**
+             * Rows
+             * @description Only what differs, or is still a problem
+             */
+            rows: components["schemas"]["DifferenceView"][];
+        };
         /** CodeAgentView */
         CodeAgentView: {
             /** Agent */
@@ -986,10 +1401,14 @@ export interface components {
         };
         /** CodeIdeaView */
         CodeIdeaView: {
+            /** Comes Out */
+            comes_out: string;
             /** First Line */
             first_line: number;
             /** Function */
             function: string;
+            /** Goes In */
+            goes_in: string;
             /** Idea Id */
             idea_id: string;
             /** Lines */
@@ -998,6 +1417,8 @@ export interface components {
             mark_from: number;
             /** Mark To */
             mark_to: number;
+            /** Notes */
+            notes: components["schemas"]["CodeNoteView"][];
             /** Path */
             path: string;
             /** Plain */
@@ -1006,11 +1427,95 @@ export interface components {
             sha256: string;
             /** Title */
             title: string;
+            /** Why */
+            why: string;
+        };
+        /** CodeNoteView */
+        CodeNoteView: {
+            /** From Line */
+            from_line: number;
+            /** Text */
+            text: string;
+            /** To Line */
+            to_line: number;
         };
         /** CodeView */
         CodeView: {
             /** Agents */
             agents: components["schemas"]["CodeAgentView"][];
+        };
+        /** ConsentBody */
+        ConsentBody: {
+            /**
+             * Basis
+             * @description How the applicant gave consent: a signed form, electronically, or on a call
+             * @enum {string}
+             */
+            basis: "SIGNED_FORM" | "ELECTRONIC" | "ON_A_CALL";
+            /**
+             * Notice Version
+             * @description The version of the notice the applicant was shown
+             */
+            notice_version: string;
+            /**
+             * Purpose
+             * @description What the applicant agreed to, in one line
+             */
+            purpose: string;
+        };
+        /** ConsentListView */
+        ConsentListView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Note
+             * @description Shown with the records, always
+             */
+            note: string;
+            /**
+             * Records
+             * @description Oldest first. A record is never changed: a correction is a new one
+             */
+            records: components["schemas"]["ConsentView"][];
+        };
+        /** ConsentView */
+        ConsentView: {
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "SIGNED_FORM" | "ELECTRONIC" | "ON_A_CALL";
+            /** Consent Id */
+            consent_id: string;
+            /** Notice Version */
+            notice_version: string;
+            /** Purpose */
+            purpose: string;
+            /** Recorded At */
+            recorded_at: string;
+            /**
+             * Recorded By Name
+             * @description The user who recorded it; null when that user is not known
+             */
+            recorded_by_name: string | null;
+        };
+        /** ContactBody */
+        ContactBody: {
+            /**
+             * Email
+             * @description Null takes the address away
+             */
+            email: string | null;
+        };
+        /** ContactView */
+        ContactView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
+            /** Email */
+            email: string | null;
         };
         /**
          * CreateCaseRequest
@@ -1020,6 +1525,11 @@ export interface components {
         CreateCaseRequest: {
             /** Applicant Label */
             applicant_label: string;
+            /**
+             * Email
+             * @description Used only to tell the business the decision
+             */
+            email?: string | null;
         };
         /**
          * DecisionKind
@@ -1084,8 +1594,24 @@ export interface components {
             case_id: string;
             /** Grade */
             grade?: string | null;
+            /**
+             * Group
+             * @enum {string}
+             */
+            group: "STUCK" | "READY" | "ANSWERS" | "BLOCKED";
+            /**
+             * Missing
+             * @description Kinds of papers that are not there yet
+             * @default []
+             */
+            missing: string[];
             /** Name */
             name: string;
+            /**
+             * Waited
+             * @description In words, for example "waiting for 2 days"
+             */
+            waited: string;
             /** Why */
             why: string;
         };
@@ -1113,6 +1639,20 @@ export interface components {
             measured?: components["schemas"]["MeasuredView"] | null;
             /** Waiting */
             waiting: components["schemas"]["DeskCaseView"][];
+        };
+        /** DifferenceView */
+        DifferenceView: {
+            /** Before */
+            before: string;
+            /** Name */
+            name: string;
+            /** Now */
+            now: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "GONE" | "SAME" | "NEW" | "UNCHECKED" | "DIFFERS";
         };
         /**
          * DocType
@@ -1147,6 +1687,23 @@ export interface components {
             sha256: string;
             /** Size Bytes */
             size_bytes: number;
+        };
+        /** DraftView */
+        DraftView: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /**
+             * Reason
+             * @description The key of the main reason, in a rejection
+             */
+            reason: string | null;
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
         };
         /** EngineBandView */
         EngineBandView: {
@@ -1255,7 +1812,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-ING-012" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-LLM-008" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
+            code: "E-AUTH-001" | "E-AUTH-002" | "E-AUTH-003" | "E-AUTH-004" | "E-AUTH-005" | "E-AUTH-006" | "E-API-001" | "E-API-002" | "E-API-003" | "E-API-004" | "E-API-005" | "E-API-006" | "E-API-007" | "E-API-008" | "E-API-009" | "E-DEC-001" | "E-DEC-002" | "E-DEC-003" | "E-DEC-004" | "E-DEC-005" | "E-DEC-006" | "E-DEC-007" | "E-DEC-008" | "E-SYS-001" | "E-SYS-002" | "E-SYS-003" | "E-UPL-001" | "E-UPL-002" | "E-UPL-003" | "E-UPL-004" | "E-UPL-005" | "E-UPL-006" | "E-UPL-007" | "E-UPL-008" | "E-UPL-009" | "E-UPL-010" | "E-ING-001" | "E-ING-002" | "E-ING-003" | "E-ING-004" | "E-ING-005" | "E-ING-006" | "E-ING-007" | "E-ING-008" | "E-ING-009" | "E-ING-010" | "E-ING-011" | "E-ING-012" | "E-LLM-001" | "E-LLM-002" | "E-LLM-003" | "E-LLM-004" | "E-LLM-005" | "E-LLM-006" | "E-LLM-007" | "E-LLM-008" | "E-POL-001" | "E-POL-002" | "E-POL-003" | "E-POL-004" | "E-POL-005" | "E-POL-006" | "E-POL-007" | "E-POL-008";
             /** Details */
             details?: {
                 [key: string]: string;
@@ -1371,6 +1928,24 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** GuideSwitchBody */
+        GuideSwitchBody: {
+            /** On */
+            on: boolean;
+        };
+        /** GuideSwitchView */
+        GuideSwitchView: {
+            /**
+             * On
+             * @description The admin allows it
+             */
+            on: boolean;
+            /**
+             * Set Up
+             * @description An online model is in the settings file
+             */
+            set_up: boolean;
+        };
         /**
          * HealthResponse
          * @description Liveness: the process is up. Reveals nothing else.
@@ -1386,6 +1961,11 @@ export interface components {
         HelperBody: {
             /** Case Id */
             case_id?: string | null;
+            /**
+             * Page
+             * @description The page it was asked on
+             */
+            page?: ("desk" | "cases" | "new" | "case" | "steps" | "upload" | "sanctions" | "audit" | "try" | "engine" | "compare" | "log") | null;
             /** Question */
             question: string;
         };
@@ -1407,11 +1987,19 @@ export interface components {
             dropped: number;
             /**
              * How
+             * @description ONLINE: a general answer from an online model. STAYS: about a customer, so it was not sent
              * @enum {string}
              */
-            how: "CASES" | "POLICY" | "HELP" | "CASE" | "MODEL" | "NOT_FOUND" | "REFUSED";
+            how: "CASES" | "POLICY" | "HELP" | "CASE" | "MODEL" | "NOT_FOUND" | "REFUSED" | "ONLINE" | "STAYS";
             /** Lines */
             lines: components["schemas"]["HelperLineView"][];
+            /**
+             * Wider
+             * @description Why there is no online answer. Only with NOT_FOUND
+             * @default
+             * @enum {string}
+             */
+            wider: "" | "NOT_SET_UP" | "OFF" | "LIMIT" | "NO_ANSWER";
         };
         /** IdentifiedView */
         IdentifiedView: {
@@ -1462,6 +2050,43 @@ export interface components {
             files: components["schemas"]["LabFileView"][];
             /** Planted */
             planted: string;
+        };
+        /** LimitCaseView */
+        LimitCaseView: {
+            /** Case Id */
+            case_id: string;
+            /** Name */
+            name: string;
+        };
+        /** LimitRuleView */
+        LimitRuleView: {
+            /**
+             * Cases
+             * @description Cases that have a figure for this rule
+             */
+            cases: number;
+            /** Rule Id */
+            rule_id: string;
+            /**
+             * Tries
+             * @description The limit in use first, then stricter ones
+             */
+            tries: components["schemas"]["LimitTryView"][];
+        };
+        /** LimitTryView */
+        LimitTryView: {
+            /**
+             * Newly Failing
+             * @description Cases that pass the limit in use and would fail this one
+             */
+            newly_failing: components["schemas"]["LimitCaseView"][];
+            /** Threshold Text */
+            threshold_text: string;
+        };
+        /** LimitsView */
+        LimitsView: {
+            /** Rules */
+            rules: components["schemas"]["LimitRuleView"][];
         };
         /** LinkView */
         LinkView: {
@@ -1517,6 +2142,14 @@ export interface components {
             /** Username */
             username: string;
         };
+        /** MailStatusView */
+        MailStatusView: {
+            /**
+             * Set Up
+             * @description A mail server is set up. No address and no reason is sent.
+             */
+            set_up: boolean;
+        };
         /** MeasuredView */
         MeasuredView: {
             /** Measured On */
@@ -1525,6 +2158,47 @@ export interface components {
             note: string;
             /** Tricks */
             tricks: components["schemas"]["TrickResultView"][];
+        };
+        /** MessageBoxView */
+        MessageBoxView: {
+            /**
+             * Added Line
+             * @description What a mail to this address ends with, or null
+             */
+            added_line: string | null;
+            /**
+             * Can Send
+             * @description An officer or admin
+             */
+            can_send: boolean;
+            /** Drafts */
+            drafts: components["schemas"]["DraftView"][];
+            /** Email */
+            email: string | null;
+            /**
+             * Kind
+             * @description What the case can tell the customer now, or null
+             */
+            kind: ("APPROVED" | "REJECTED" | "SENT_BACK" | "PAPERS") | null;
+            /** Messages */
+            messages: components["schemas"]["SentView"][];
+            /**
+             * Note
+             * @description Why no mail can be sent from here at all
+             */
+            note: string | null;
+            /**
+             * Reason
+             * @description The reason that fits what blocked the case
+             */
+            reason: string | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonView"][];
+            /**
+             * Warn Words
+             * @description Words that may warn a dishonest customer, and the other companies of the case
+             */
+            warn_words: string[];
         };
         /** MetricView */
         MetricView: {
@@ -1650,6 +2324,8 @@ export interface components {
             offered_tenure: boolean;
             /** Rate Bps */
             rate_bps: number;
+            /** @description null: the sales of an average month are not known */
+            sales?: components["schemas"]["SalesFallView"] | null;
             /** Tenures Months */
             tenures_months: number[];
         };
@@ -1689,6 +2365,11 @@ export interface components {
         };
         /** QuestionBody */
         QuestionBody: {
+            /**
+             * After
+             * @description What the last answer was about, so that `which date?` can point to it
+             */
+            after?: string | null;
             /** Question */
             question: string;
         };
@@ -1703,18 +2384,191 @@ export interface components {
              */
             status: "ready";
         };
+        /** ReasonView */
+        ReasonView: {
+            /** Key */
+            key: string;
+            /** Text */
+            text: string;
+        };
+        /** ReportObjectionView */
+        ReportObjectionView: {
+            /** Answer Text */
+            answer_text?: string | null;
+            /** Answered At */
+            answered_at?: string | null;
+            /** Answered By Name */
+            answered_by_name?: string | null;
+            /** Blocker Class */
+            blocker_class: string;
+            /** Code */
+            code: string;
+            /** Objection Id */
+            objection_id: string;
+            status: components["schemas"]["ObjectionStatus"];
+            /** Text */
+            text: string;
+        };
+        /** ReportPaperView */
+        ReportPaperView: {
+            /** Doc Id */
+            doc_id: string;
+            doc_type: components["schemas"]["DocType"];
+            /**
+             * File
+             * @description the stored file against its fingerprint; NOT_KEPT: a demo case that was loaded without files
+             * @enum {string}
+             */
+            file: "SAME" | "CHANGED" | "NOT_KEPT";
+            /** Page Count */
+            page_count: number;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
+        };
+        /** ReportRunView */
+        ReportRunView: {
+            /** Cam Hash */
+            cam_hash?: string | null;
+            /** Finished At */
+            finished_at?: string | null;
+            /** Policy Hash */
+            policy_hash?: string | null;
+            /**
+             * Policy Name
+             * @description null when the run used another policy than the one in use now
+             */
+            policy_name?: string | null;
+            /** Policy Version */
+            policy_version?: number | null;
+            /** Proposal Hash */
+            proposal_hash?: string | null;
+            /** Run Id */
+            run_id: string;
+            /** Run No */
+            run_no: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Status */
+            status: string;
+        };
+        /** ResultMissView */
+        ResultMissView: {
+            /** Count */
+            count: number;
+            /** Set Id */
+            set_id: string;
+            /** Set Title */
+            set_title: string;
+            /** What */
+            what: string;
+        };
+        /** ResultSetView */
+        ResultSetView: {
+            /** Cases */
+            cases: number;
+            /** Caught */
+            caught: number;
+            /**
+             * Commit
+             * @description The commit this set was measured at
+             */
+            commit: string;
+            /**
+             * False Alarms
+             * @description Honest cases that were accused
+             */
+            false_alarms: number;
+            /**
+             * Generated On
+             * Format: date
+             * @description The day this set was measured
+             */
+            generated_on: string;
+            /**
+             * Honest
+             * @description Cases with no trick
+             */
+            honest: number;
+            /** Id */
+            id: string;
+            /** Made By */
+            made_by: string;
+            /** Missed */
+            missed: number;
+            /** Notes */
+            notes: string[];
+            /**
+             * Precision Bp
+             * @description caught / (caught + false alarms), basis points rounded down; null with nothing to divide
+             */
+            precision_bp: number | null;
+            /**
+             * Recall Bp
+             * @description caught / tricks, basis points rounded down; null with nothing to divide
+             */
+            recall_bp: number | null;
+            /** Title */
+            title: string;
+            /**
+             * Tricks
+             * @description Tricks tried
+             */
+            tricks: number;
+        };
+        /** ResultsView */
+        ResultsView: {
+            /** Available */
+            available: boolean;
+            /** Commit */
+            commit?: string | null;
+            /** Generated On */
+            generated_on?: string | null;
+            /**
+             * Misses
+             * @default []
+             */
+            misses: components["schemas"]["ResultMissView"][];
+            /**
+             * Problem
+             * @description Why there is nothing to show ("No results yet: ...")
+             */
+            problem?: string | null;
+            /**
+             * Sets
+             * @default []
+             */
+            sets: components["schemas"]["ResultSetView"][];
+        };
         /** ReuseView */
         ReuseView: {
             /**
+             * Detail
+             * @description The masked PAN, or the last four digits of the account
+             */
+            detail?: string | null;
+            /** @description The paper of this case that matches */
+            doc_type: components["schemas"]["DocType"];
+            /**
              * How
-             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same statement as another file
+             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known
              * @enum {string}
              */
-            how: "SAME_FILE" | "SAVED_AGAIN";
+            how: "SAME_FILE" | "SAVED_AGAIN" | "SAME_PAN" | "SAME_ACCOUNT";
             /** Other Case Id */
             other_case_id: string;
             /** Other Name */
             other_name: string;
+            /**
+             * Same Business
+             * @description The same name and PAN: the business applies again. No warning
+             * @default false
+             */
+            same_business: boolean;
             /**
              * Statement Ev Id
              * @description The statement of this case that matches, for the evidence link; none before it was read
@@ -1747,6 +2601,11 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
             /** Synthetic */
             synthetic: boolean;
+            /**
+             * Two Papers
+             * @description Set only on a blocked case that holds two papers of one kind: what to do, for the officer
+             */
+            two_papers?: string | null;
         };
         /**
          * Role
@@ -1765,6 +2624,149 @@ export interface components {
             status: components["schemas"]["CaseStatus"];
         };
         /**
+         * SalesFallView
+         * @description The costs fall with the sales, so the free cash falls by the same percent. `strict_until_pct`: no cost falls.
+         */
+        SalesFallView: {
+            /** Cover Text */
+            cover_text: string;
+            /** Holds */
+            holds: boolean;
+            /**
+             * Holds Until Pct
+             * @description The last whole percent that still holds; null: not even today
+             */
+            holds_until_pct?: number | null;
+            /**
+             * Lost Paise
+             * @description The free cash that is missing in a year
+             */
+            lost_paise: number;
+            /**
+             * Month Paise
+             * @description Average sales of a month, without suspicious money
+             */
+            month_paise: number;
+            /**
+             * Months
+             * @description The full months that the average comes from
+             */
+            months: number;
+            /** Pct */
+            pct: number;
+            /**
+             * Strict Until Pct
+             * @description The same, when no cost falls at all
+             */
+            strict_until_pct?: number | null;
+        };
+        /** SanctionView */
+        SanctionView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** @description only for an entry that no longer fits: the terms the officer approved, when a stored copy of the loan still gives the approved number; null when no copy does, so they cannot be shown */
+            approved?: components["schemas"]["ApprovedTerms"] | null;
+            /**
+             * Approved At
+             * Format: date-time
+             */
+            approved_at: string;
+            /** Approved By */
+            approved_by: string | null;
+            /** Business */
+            business: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Entry Id */
+            entry_id: string;
+            /**
+             * Fits
+             * @description the memo and the proposal of the case still give the two numbers the officer approved
+             */
+            fits: boolean;
+            /** Grade */
+            grade: string;
+            /** Memo Hash */
+            memo_hash: string;
+            /** Months */
+            months: number;
+            /** Proposal Hash */
+            proposal_hash: string;
+            /** Rate Bp */
+            rate_bp: number;
+            /** Reason */
+            reason: string;
+            /** Run No */
+            run_no: number;
+        };
+        /** SanctionsView */
+        SanctionsView: {
+            /** Items */
+            items: components["schemas"]["SanctionView"][];
+            /**
+             * Total Paise
+             * @description the sum of the entries that still fit; one that was changed after the approval is not in it
+             */
+            total_paise: number;
+        };
+        /** SendBody */
+        SendBody: {
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /**
+             * To
+             * @description The address on the officer's screen. It must be the stored one
+             */
+            to: string;
+        };
+        /** SendResult */
+        SendResult: {
+            message: components["schemas"]["SentView"] | null;
+            /** Note */
+            note: string | null;
+            /** Sent */
+            sent: boolean;
+        };
+        /** SentView */
+        SentView: {
+            /** At */
+            at: string;
+            /** By Name */
+            by_name: string | null;
+            /**
+             * Language
+             * @enum {string}
+             */
+            language: "en" | "te" | "hi";
+            /** Message Id */
+            message_id: string;
+            /**
+             * Note
+             * @description Why it was not sent, for the officer
+             */
+            note: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "SENT" | "SENDING" | "FAILED" | "UNSURE";
+            /** Subject */
+            subject: string;
+            /** Text */
+            text: string;
+            /** To */
+            to: string;
+        };
+        /**
          * Severity
          * @description Finding/objection/message severity, highest first when sorted by this enum's declaration order.
          * @enum {string}
@@ -1778,6 +2780,85 @@ export interface components {
              */
             at: string;
             status: components["schemas"]["CaseStatus"];
+        };
+        /** StressRuleView */
+        StressRuleView: {
+            /**
+             * Fails Today
+             * @description True: the rule fails already without any stress
+             */
+            fails_today: boolean;
+            /**
+             * Needed
+             * @description What the rule asks, as the policy writes it
+             */
+            needed: string;
+            /** Reason */
+            reason: string;
+            /** Rule Id */
+            rule_id: string;
+        };
+        /** StressSideView */
+        StressSideView: {
+            /** Cover Text */
+            cover_text: string;
+            /** Emi Paise */
+            emi_paise: number;
+            /** Fits Cover */
+            fits_cover: boolean;
+            /**
+             * Free Paise
+             * @description The yearly free cash used; can be below zero
+             */
+            free_paise: number;
+            /**
+             * Largest Paise
+             * @description The largest loan for these months, in whole Rs 10,000
+             */
+            largest_paise: number;
+            /** Rate Bps */
+            rate_bps: number;
+        };
+        /** StressView */
+        StressView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /** Assumptions */
+            assumptions: string[];
+            /**
+             * Blocked
+             * @description A hard rule stopped the case, whatever the stress is
+             */
+            blocked: boolean;
+            /** Cost Rise Pct */
+            cost_rise_pct: number;
+            /**
+             * Costs Paise
+             * @description null: the sales are not known, so no cost rise was applied
+             */
+            costs_paise?: number | null;
+            /** Cover Needed */
+            cover_needed: string;
+            /** Ev Ids */
+            ev_ids: string[];
+            /** Extra Cost Paise */
+            extra_cost_paise: number;
+            /**
+             * Failing
+             * @description The rules this sum can check that would fail under stress
+             */
+            failing: components["schemas"]["StressRuleView"][];
+            /** Months */
+            months: number;
+            /**
+             * Note
+             * @default A sum on the side. It does not change the proposal, the decision or any finding.
+             */
+            note: string;
+            /** Rate Change Bps */
+            rate_change_bps: number;
+            stressed: components["schemas"]["StressSideView"];
+            today: components["schemas"]["StressSideView"];
         };
         /** TokenResponse */
         TokenResponse: {
@@ -1794,6 +2875,94 @@ export interface components {
              */
             token_type: "bearer";
             user: components["schemas"]["UserView"];
+        };
+        /** TradeCircleView */
+        TradeCircleView: {
+            /** Finding Id */
+            finding_id: string;
+            /** Parties */
+            parties: components["schemas"]["TradePartyView"][];
+        };
+        /** TradeContextView */
+        TradeContextView: {
+            /** Case Id */
+            case_id: string;
+            /**
+             * Circles
+             * @description One per money circle finding; empty when there is none
+             */
+            circles: components["schemas"]["TradeCircleView"][];
+            /**
+             * Note
+             * @default Context for the officer. It does not change any finding, objection or grade.
+             */
+            note: string;
+            /**
+             * Run No
+             * @description Null when the case has no run yet
+             */
+            run_no: number | null;
+        };
+        /** TradeMonthsView */
+        TradeMonthsView: {
+            /**
+             * Ev Ids
+             * @description The rows in those months, in date order
+             */
+            ev_ids: string[];
+            /**
+             * Months
+             * @description Calendar months as YYYY-MM, in order
+             */
+            months: string[];
+        };
+        /**
+         * TradePartyView
+         * @description One other party of the circle, from the applicant's statements only. `label` is the party key read from
+         *     documents: untrusted text, shown as plain text.
+         */
+        TradePartyView: {
+            /** @description Null when the party has no row */
+            first: components["schemas"]["TradePaymentView"] | null;
+            /** Label */
+            label: string;
+            largest: components["schemas"]["TradePaymentView"] | null;
+            last: components["schemas"]["TradePaymentView"] | null;
+            /** @description The lower middle payment in amount order: one real payment, never an average */
+            middle: components["schemas"]["TradePaymentView"] | null;
+            /** @description Months with any payment either way */
+            months_any: components["schemas"]["TradeMonthsView"];
+            /** @description Months with payments both ways */
+            months_both: components["schemas"]["TradeMonthsView"];
+            /** @description Payments from this party to the applicant */
+            paid_in: components["schemas"]["TradeSideView"];
+            /** @description Payments from the applicant to this party */
+            paid_out: components["schemas"]["TradeSideView"];
+            smallest: components["schemas"]["TradePaymentView"] | null;
+        };
+        /** TradePaymentView */
+        TradePaymentView: {
+            /** Amount Paise */
+            amount_paise: number;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Ev Id */
+            ev_id: string;
+        };
+        /** TradeSideView */
+        TradeSideView: {
+            /** Count */
+            count: number;
+            /**
+             * Ev Ids
+             * @description The rows, in date order
+             */
+            ev_ids: string[];
+            /** Total Paise */
+            total_paise: number;
         };
         /** TrickBody */
         TrickBody: {
@@ -1932,6 +3101,51 @@ export interface components {
             user_id: string;
             /** Username */
             username: string;
+        };
+        /** WayStepView */
+        WayStepView: {
+            /** Ev Ids */
+            ev_ids: string[];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "PAPER" | "STUCK" | "ANSWER" | "LOAN" | "NICE";
+            /** Text */
+            text: string;
+            /** Todo */
+            todo: string;
+            /**
+             * Who
+             * @description Who has to act
+             * @enum {string}
+             */
+            who: "you" | "customer";
+        };
+        /**
+         * WayView
+         * @description A calculation, not a promise. Never for a letter, a printed memo or the analyst.
+         */
+        WayView: {
+            /** Headline */
+            headline: string;
+            /**
+             * Moved
+             * @description What moved the grade
+             */
+            moved: string[];
+            /** Steps */
+            steps: components["schemas"]["WayStepView"][];
+            /**
+             * Then
+             * @description The grade and the loan once the papers are settled
+             */
+            then: string | null;
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "CLEAR" | "ANSWERS" | "LOAN" | "PAPERS" | "STUCK" | "WAIT";
         };
         /** WorkflowCapView */
         WorkflowCapView: {
@@ -2096,6 +3310,8 @@ export interface operations {
             query?: {
                 case_id?: string | null;
                 action?: components["schemas"]["AuditAction"] | null;
+                /** @description only the decisions, and the refused ones */
+                decisions?: boolean;
                 page?: number;
                 page_size?: number | null;
             };
@@ -2112,6 +3328,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditListResponse"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    audit_checkpoint_api_v1_audit_checkpoint_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointView"];
                 };
             };
             /** @description Unauthorized */
@@ -2834,6 +4106,215 @@ export interface operations {
             };
         };
     };
+    list_consent_api_v1_cases__case_id__consent_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentListView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    record_consent_api_v1_cases__case_id__consent_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsentView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_contact_api_v1_cases__case_id__contact_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContactBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     submit_decision_api_v1_cases__case_id__decision_post: {
         parameters: {
             query?: never;
@@ -3187,6 +4668,182 @@ export interface operations {
             };
         };
     };
+    get_message_box_api_v1_cases__case_id__message_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageBoxView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    send_message_api_v1_cases__case_id__message_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SendResult"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     answer_objection_api_v1_cases__case_id__objections__objection_id__answer_post: {
         parameters: {
             query?: never;
@@ -3301,6 +4958,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnswerView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_cases__case_id__report_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaseReportView"];
                 };
             };
             /** @description Unauthorized */
@@ -3757,6 +5499,44 @@ export interface operations {
             };
         };
     };
+    get_results_api_v1_engine_results_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     health_api_v1_health_get: {
         parameters: {
             query?: never;
@@ -3929,11 +5709,88 @@ export interface operations {
             };
         };
     };
+    get_changes_api_v1_insight_cases__case_id__changes_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangesView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     get_plan_api_v1_insight_cases__case_id__plan_get: {
         parameters: {
             query: {
                 amount_paise: number;
                 months: number;
+                sales_fall_pct?: number;
             };
             header?: never;
             path: {
@@ -3950,6 +5807,391 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlanView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_stress_api_v1_insight_cases__case_id__stress_get: {
+        parameters: {
+            query: {
+                amount_paise: number;
+                months: number;
+                rate_change_bps?: number;
+                cost_rise_pct?: number;
+            };
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StressView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_trade_context_api_v1_insight_cases__case_id__trade_context_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TradeContextView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_way_api_v1_insight_cases__case_id__way_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WayView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_guide_api_v1_insight_guide_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSwitchView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    set_guide_api_v1_insight_guide_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuideSwitchBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuideSwitchView"];
                 };
             };
             /** @description Unauthorized */
@@ -4153,6 +6395,147 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReadyResponse"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    list_sanctions_api_v1_sanctions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SanctionsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_limits_api_v1_settings_limits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LimitsView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_mail_status_api_v1_settings_mail_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MailStatusView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
             /** @description Service Unavailable */

@@ -23,10 +23,14 @@ from fastapi import Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from saakshya.api.activity_view import ActivityView
+from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.errors import ApiError
+from saakshya.api.report_view import CaseReportView
+from saakshya.api.sanctions_view import SanctionsView
 from saakshya.api.schemas import (
     AnswerView,
     AuditAction,
+    AuditCheckpointView,
     AuditEventView,
     AuditVerifyResponse,
     CaseDetail,
@@ -43,8 +47,11 @@ from saakshya.api.schemas import (
     RunStarted,
     WorkflowView,
 )
+from saakshya.store.repos.customer_messages import CustomerMessage
+from saakshya.store.repos.customer_messages import Status as MessageStatus
 
 if TYPE_CHECKING:
+    from saakshya.api.changes_view import ChangesView
     from saakshya.api.insight_view import BriefView, ChainTrialView, HelperView
 
 T = TypeVar("T")
@@ -257,24 +264,64 @@ class Services(Protocol):
         (E-API-008) once anything was decided on the case, or while it is being analysed."""
         ...
 
-    def ask_case(self, case_id: str, question: str) -> AnswerView | None:
+    def ask_case(self, case_id: str, question: str, after: str = "") -> AnswerView | None:
         """An answer from what the case holds, or `None` when the case is unknown. A read only."""
         ...
 
-    def ask_desk(self, question: str, case_id: str | None) -> HelperView:
-        """An answer about all cases, the lending rules or this app; `case_id` is the page it was asked on. A read."""
+    def ask_desk(self, question: str, case_id: str | None, page: str = "") -> HelperView:
+        """An answer about all cases, the lending rules or this app; `case_id` and `page`: where it was asked. A read."""
         ...
 
+    def private_names(self) -> list[str]:
+        """Every business and person in the store. Only to keep a question here, never to show or to log."""
+        ...
+
+    def guide_is_on(self) -> bool:
+        """May the guide ask an online model?"""
+        ...
+
+    def set_guide(self, actor: AuthenticatedUser, on: bool) -> None: ...
+
     def get_brief(self, case_id: str) -> BriefView | None:
-        """What to ask the owner, a draft letter and companies shared with other cases. A read only."""
+        """What to ask the owner, and companies shared with other cases. A read only."""
+        ...
+
+    def get_changes(self, case_id: str) -> ChangesView | None:
+        """What changed between the last two finished runs, or `None` when the case is unknown. A read only."""
+        ...
+
+    def get_email(self, case_id: str) -> str | None:
+        """The address of the business. A contact detail: never in a log, a chat answer or the audit trail."""
+        ...
+
+    def list_messages(self, case_id: str) -> list[CustomerMessage]:
+        """The messages to the customer, newest first. A read only."""
+        ...
+
+    def list_consents(self, case_id: str) -> ConsentListView | None:
+        """The consent records of a case, oldest first, or `None` when the case is unknown. A read only."""
+        ...
+
+    def record_consent(
+        self, actor: AuthenticatedUser, case_id: str, body: ConsentBody
+    ) -> ConsentView:
+        """Add one consent record. It is never changed afterwards; it blocks nothing."""
         ...
 
     def try_audit(self, seq: int | None) -> ChainTrialView | None:
         """Change one audit line in a copy in memory and say where the check finds it. The log is only read."""
         ...
 
+    def list_sanctions(self) -> SanctionsView:
+        """The approved loans, newest first: draft entries of a practice ledger. A read only."""
+        ...
+
     def get_activity(self, case_id: str) -> ActivityView | None:
         """Who wrote what in the current run, and when, or `None` when the case is unknown. A read only."""
+        ...
+
+    def get_report(self, case_id: str) -> CaseReportView | None:
+        """The report of a case for printing, or `None` when the case is unknown. A read only."""
         ...
 
     def get_workflow(self, case_id: str) -> WorkflowView | None:
@@ -285,6 +332,20 @@ class Services(Protocol):
     def create_case(
         self, actor: AuthenticatedUser, request: CreateCaseRequest, request_id: str
     ) -> CaseDetail: ...
+
+    def set_email(self, actor: AuthenticatedUser, case_id: str, email: str | None) -> None: ...
+
+    def begin_message(
+        self, actor: AuthenticatedUser, case_id: str, key: str, *, language: str, to: str, subject: str, text: str
+    ) -> tuple[CustomerMessage, bool]:  # fmt: skip
+        """Store a message as "sending" before the mail server is called. False: it was stored before, send nothing."""
+        ...
+
+    def finish_message(
+        self, message: CustomerMessage, status: MessageStatus, problem: str | None, request_id: str
+    ) -> None:
+        """Close a message once. A sent one is written to the audit trail in the same transaction."""
+        ...
 
     def start_run(self, actor: AuthenticatedUser, case_id: str, request_id: str) -> RunStarted: ...
 
@@ -307,10 +368,18 @@ class Services(Protocol):
     ) -> DecisionView: ...
 
     def list_audit(
-        self, case_id: str | None, action: AuditAction | None, offset: int, limit: int
+        self,
+        case_id: str | None,
+        action: AuditAction | None,
+        offset: int,
+        limit: int,
+        *,
+        decisions_only: bool = False,
     ) -> tuple[list[AuditEventView], int]: ...
 
     def verify_audit_chain(self) -> AuditVerifyResponse: ...
+
+    def audit_checkpoint(self) -> AuditCheckpointView: ...
 
 
 # ---------------------------------------------------------------- dependencies

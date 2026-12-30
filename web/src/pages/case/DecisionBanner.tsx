@@ -3,7 +3,9 @@
 import type { CaseDetail, CaseStatus, ReviewPacket } from "../../api/types";
 import { STATUS_LABELS } from "../../components/common";
 import { decidedText } from "../../lib/decision";
-import { formatInr, formatInrOrDash } from "../../lib/formatInr";
+import { GRADE_IS_NOT_APPROVAL, gradeShown, HOLD_WORD, holdLine, NOT_GRADED } from "../../lib/gradeHold";
+import { Money } from "../../components/Money";
+import { hardStopSentence } from "../../lib/ruleOutcome";
 import { ruleValue, ruleWords } from "../../lib/words";
 import type { Decision } from "../useDecision";
 import type { CaseTabProps } from "./types";
@@ -46,17 +48,19 @@ export function bannerWord(
   canDecide: boolean,
   decision: Pick<Decision, "hardBlocks" | "blocked">,
   status: CaseStatus,
+  mayDecide = true,
+  own = false,
 ): BannerWord {
   if (canDecide && decision.hardBlocks.length > 0)
     return {
       word: "Blocked",
-      line: `${decision.hardBlocks.length === 1 ? "A hard rule" : `${decision.hardBlocks.length} hard rules`} did not pass: ${decision.hardBlocks.map((r) => ruleWords(r.rule_id)).join(", ")}.`,
+      line: hardStopSentence(decision.hardBlocks),
       tone: "solid",
     };
   if (canDecide && decision.blocked)
     return { word: "Blocked", line: "An open objection blocks approval. See the Objections tab.", tone: "solid" };
   if (canDecide)
-    return { word: "Can be approved", line: "No open blocking objections. The decision is yours.", tone: "pass" };
+    return { word: "Can be approved", line: `No open blocking objections. ${own && mayDecide ? "Another officer has to approve it." : mayDecide ? "The decision is yours." : "An officer can approve it."}`, tone: "pass" };
   return { word: STATUS_LABELS[status], line: statusLine(status), tone: STATUS_TONES[status] ?? "neutral" };
 }
 
@@ -110,8 +114,11 @@ export function DecisionBanner({
   detail,
   decision,
   canDecide,
-}: CaseTabProps & { decision: Decision; canDecide: boolean }) {
-  const banner = bannerWord(canDecide, decision, detail.status);
+  mayDecide = true,
+  own = false,
+  held = null,
+}: CaseTabProps & { decision: Decision; canDecide: boolean; mayDecide?: boolean; own?: boolean; held?: string | null }) {
+  const banner = bannerWord(canDecide, decision, detail.status, mayDecide, own);
   const { word, tone } = banner;
   const line = !canDecide && detail.last_decision && DECIDED.has(detail.status) ? decidedText(detail.last_decision) : banner.line;
   const { proposal } = packet;
@@ -121,39 +128,45 @@ export function DecisionBanner({
   const same = sameAmount(detail, packet);
   // No loan fits inside policy: there is no proposed amount and no EMI, so a dash, never "₹0.00".
   const noLoan = proposal.binding_constraint === "NONE_FEASIBLE";
-  const graded = proposal.risk_grade !== "INCONCLUSIVE";
+  const grade = gradeShown(packet, detail.status, decision.objections);
   return (
     <div className={`decision-banner decision-banner-${tone}`}>
       <div className="banner-answer">
         <p className="label">Decision</p>
-        <p className="banner-word">{word}</p>
+        <p className={word.length > 20 ? "banner-word banner-word-long" : "banner-word"}>{word}</p>
         <p className="banner-line">{line}</p>
+        {canDecide && packet.two_papers && <p className="banner-detail">{packet.two_papers}</p>}
         {openWords && <p className="banner-detail">{openWords}</p>}
+        {grade.kind === "hold" && <p className="banner-detail">{GRADE_IS_NOT_APPROVAL}</p>}
       </div>
       <dl className="banner-facts">
         <div>
           <dt className="label">Risk grade</dt>
-          {graded ? (
-            <dd className="banner-grade">{proposal.risk_grade}</dd>
-          ) : (
-            <dd className="banner-grade-none">Not graded</dd>
+          {grade.kind === "none" && <dd className="banner-grade-none">{NOT_GRADED}</dd>}
+          {grade.kind === "grade" && <dd className="banner-grade">{grade.grade}</dd>}
+          {grade.kind === "hold" && (
+            <>
+              <dd className="banner-grade res-hold">{HOLD_WORD}</dd>
+              <dd className="banner-sub res-hold-line">{holdLine(grade.grade)}</dd>
+            </>
           )}
+          {grade.kind !== "none" && held && <dd className="banner-sub">held by {held}</dd>}
         </div>
         <div>
           <dt className="label">Asked for</dt>
-          <dd className="banner-money">{formatInrOrDash(detail.requested_amount_paise)}</dd>
+          <dd className="banner-money"><Money paise={detail.requested_amount_paise} /></dd>
           {same && <dd className="banner-sub">{proposal.tenure_months} months</dd>}
         </div>
         {!same && (
           <div>
             <dt className="label">Proposed</dt>
-            <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.amount_paise)}</dd>
+            <dd className="banner-money"><Money paise={noLoan ? null : proposal.amount_paise} /></dd>
             {!noLoan && <dd className="banner-sub">{proposal.tenure_months} months</dd>}
           </div>
         )}
         <div>
           <dt className="label">EMI</dt>
-          <dd className="banner-money">{noLoan ? "—" : formatInr(proposal.emi_paise)}</dd>
+          <dd className="banner-money"><Money paise={noLoan ? null : proposal.emi_paise} /></dd>
         </div>
         <div>
           <dt className="label">Cover after this loan</dt>
@@ -179,7 +192,7 @@ export function NoPacketBanner({ detail, message }: { detail: CaseDetail; messag
       <dl className="banner-facts">
         <div>
           <dt className="label">Asked for</dt>
-          <dd className="banner-money">{formatInrOrDash(detail.requested_amount_paise)}</dd>
+          <dd className="banner-money"><Money paise={detail.requested_amount_paise} /></dd>
         </div>
       </dl>
     </div>

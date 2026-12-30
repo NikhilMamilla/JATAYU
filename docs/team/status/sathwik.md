@@ -1365,3 +1365,79 @@ What I ran:
 Not verified by me: the chaos suite on `b846c1e` (not re-run, as Nikhil reports).
 
 Blocked: nothing of mine.
+
+### Sathwik, Mon 28 Dec 2026 00:25 IST (night build, first status)
+Base `496c24b`. P0 is in draft #436 and P1 in draft #437, both into `integration`.
+
+Done:
+- S1, independent check of the loan figures: WORKING, #436. 5,000 inputs for each of five calculations, 0 differences. The largest loan is always on the safe side of the definition (median ₹2,030 below it).
+- S2, independent 14-case benchmark: WORKING, #436. 11 of 13 scored cases right, S2 pending.
+  - Expected results were committed before the run (`3c5ca15`).
+  - Misses: C2, a deleted row, was refused instead of flagged; C3 was missed, as expected before the run.
+  - Found a bug: H4, an honest cash-heavy shop, ends in AGENT_FAILED. The Policy agent builds a finding with 798 evidence ids and the contract allows 60. The fix is the Policy agent owner's.
+- S3, trade context per party in a money circle: WORKING, #436. Kernel, API and web are done; tried on the live app (Talari Traders shows one circle).
+- S4, same input gives the same output: WORKING, #436. 60/60 in-memory runs and 60/60 runs with restarts identical.
+- S6, stress test with a higher rate and higher costs: WORKING in tests and on the demo database, #437.
+  - At +3% rate and +10% costs, Talari's cover falls from 1.31 to 1.10 and Meruva's from 1.44 to 1.12; both fail POL-DSCR-001.
+- `benchmark_summary.json`: #432 merged; the `independent_14` entry is in #436.
+
+Doing:
+- `make check` on the #436 head.
+- After it: the same on #437, then both PRs leave draft.
+
+Blocked:
+- Screenshots and the browser try of S3 and S6 need a person: my browser and login steps were refused. The live demo app is running from `~/wt/night2` for that.
+
+Assumptions:
+- `make build` was not run: its inputs match the demo's, and skipping it keeps the demo laptop's offline image.
+- The trade-context API reads the database through `LifecycleServices._conn()`, because `lifecycle_services.py` and `deps.py` are not open to me.
+- The stress test is its own endpoint (`/stress`), because `PlanView` lives in `insight_view.py`, which is not open to me.
+- Stress costs = one year of bank sales without suspicious money, less the yearly free cash. The screen says so.
+
+Risks:
+1. The H4 Policy bug hits any real case where a rule cites more than 60 evidence ids.
+2. A statement with a deleted row can be refused instead of flagged as changed (C2).
+3. Screenshots depend on a person before 12:00.
+
+Percent: S1 100, S2 100, S3 95 (screenshots), S4 100, S5 0 (runs after the 17:00 merge), S6 85 (browser try, screenshots, `make check`).
+
+### Sathwik, Mon 28 Dec 2026 10:15 IST (08:00 status block, posted late)
+Both PRs are merged with `integration` after #433. GitHub shows both mergeable, with the check green on the last commit.
+
+Done:
+- #436 (`feat/sathwik-proof`, P0: S1, S2, S3, S4): merged with `integration` at `8870c32`. The `main.tsx` conflict keeps `governance.css` and `trade-context.css`, with `print.css` last. The API files were rebuilt with the documented commands and came out the same as git's merge. `make check`: 7413 passed, 133 deselected. `make web-check`: 71 files, 666 tests passed.
+- #437 (`feat/sathwik-proof-2`, P1: S6): merged with #436 at `7ded7c7`, with no conflicts and the API files unchanged. `make check`: 7441 passed, 133 deselected. `make web-check`: 72 files, 672 tests passed.
+- The new rule `E-DEC-008` (the officer who opened a case cannot approve it) changes nothing here: no test or runner of mine approves a case.
+
+Doing:
+- Nothing else starts. Both PRs leave draft after the browser try.
+
+Blocked:
+- The browser try and screenshots of S3 and S6 need a person: my browser and login steps were refused. The live demo app runs from `~/wt/night2` on the merged code.
+- The second run of the 14 cases waits for Saket's Policy fix (#443, open). The first run stays as it is, and the second will be written next to it.
+
+Risks:
+1. Until #443 is merged, H4 ends in AGENT_FAILED, and so would any real case where a rule cites more than 60 evidence ids.
+2. A statement with a deleted row can be refused instead of flagged as changed (C2).
+3. Screenshots depend on a person before 12:00.
+
+Percent: S1 100, S2 100 (run 2 after #443), S3 95 (screenshots), S4 100, S5 0 (runs after the last merge, when Nikhil says), S6 95 (browser try, screenshots).
+
+### Sathwik, Mon 28 Dec 2026 14:10 IST (final runs)
+#436 and #437 are merged (in #450). The final runs are done on `integration` at `82e7af9`, after the last merge (#454).
+
+Done:
+- S5, the 280 lab cases: WORKING. 240 of 240 tricks caught, 40 of 40 honest businesses left alone, no case timed out (25 Dec on `dfe750a`: 236 of 240, four time limits). The same, case by case, as the check on `496c24b` on 27 Dec. Report: `docs/results/final_runs.md`.
+- S2, the 14 independent cases, run 3 on the same commit: 12 of 14 right, the same as run 2 on every case. Misses: C2 (deleted row refused, not flagged) and C3 (expected miss). Report: `docs/results/independent_benchmark_run3.md`.
+- `benchmark_summary.json` shows both sets on `82e7af9`.
+
+Doing: nothing. Reachable until 20:00.
+
+Blocked: nothing.
+
+Risks:
+1. 240 of 240 is on our own generator, which the detectors were built against. It is not real-world accuracy.
+2. A statement with a deleted row is refused, not flagged as changed (C2).
+3. On a loaded or slower laptop, bank statements can again miss the 120-second read limit (the four misses of 25 Dec).
+
+Percent: S1 100, S2 100, S3 100, S4 100, S5 100, S6 100.

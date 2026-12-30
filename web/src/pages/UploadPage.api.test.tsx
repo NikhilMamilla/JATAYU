@@ -83,12 +83,14 @@ async function open() {
     </MemoryRouter>,
   );
   // The form comes once the screen knows what the case already has.
-  await waitFor(() => expect(screen.queryByText("Loading the documents…")).toBeNull());
+  await waitFor(() => expect(document.querySelector(".loader")).toBeNull());
   return view;
 }
 
+const pick = (type: string) => userEvent.click(document.getElementById(`slot-${type}`) as HTMLElement); // the list on the left
+
 async function upload() {
-  await userEvent.selectOptions(screen.getByLabelText("Document"), "UDYAM");
+  await pick("UDYAM");
   await userEvent.upload(
     screen.getByLabelText("PDF file"),
     new File([encoder.encode(CONTENT)], "borrower-name.pdf", { type: "application/pdf" }),
@@ -186,7 +188,7 @@ describe("T-UI-62: a password-protected file through the API", () => {
     await upload();
     await userEvent.type(await screen.findByLabelText("Password"), crypto.randomUUID());
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
-    expect(await screen.findByText("The password was not accepted.")).toBeTruthy();
+    expect(await screen.findByText(/did not open the file/)).toBeTruthy();
     await userEvent.type(screen.getByLabelText("Password"), right);
     await userEvent.click(screen.getByRole("button", { name: "Open the file" }));
     expect((await screen.findByRole("status")).textContent).toContain("DOC-SRV-1");

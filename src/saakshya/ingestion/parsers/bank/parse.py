@@ -8,7 +8,9 @@ How a page is read (header-anchored, no stored coordinates, see `profile.py`):
 1. words are grouped into lines by their top edge;
 2. the header line (a line whose words name the date, narration, balance and amount columns) gives
    each column's anchor on that page. A page with no header of its own (a layout that prints it once)
-   keeps the anchors of the page before;
+   keeps the anchors of the page before. On a page with no one-line header, a header printed on two lines is
+   read as one: each word of the lower line joins the label it sits under (`Withdrawal` over `Amount`), and a word
+   under no label or under two means the lines are not a header;
 3. on a table line, right-aligned columns (amounts, balance) take the words whose right edge is at
    their label's right edge, plus the words directly to their left (a `Cr` suffix), and left-aligned
    columns take the words from their label's left edge up to the next label;
@@ -239,6 +241,47 @@ def _header_anchors(line: list[Word], profile: BankLayoutProfile) -> dict[str, _
     return found
 
 
+def _stacked(upper: list[Word], lower: list[Word]) -> list[Word] | None:
+    """A header printed on two lines, read as one line: each word of the lower line joins the word of the upper line
+    it sits under, the one its span overlaps most. With no overlap at all, the one word within `EDGE_TOLERANCE`. None
+    when a lower word sits under no upper word, or equally under two: then the two lines are not one header, and
+    nothing is guessed."""
+    joined = {i: [w] for i, w in enumerate(upper)}
+    for word in lower:
+        overlap = [min(word.x1, top.x1) - max(word.x0, top.x0) for top in upper]
+        best = max(overlap, default=0)
+        if best > 0:
+            above = [i for i, o in enumerate(overlap) if o == best]
+        else:
+            above = [
+                i
+                for i, top in enumerate(upper)
+                if word.x0 <= top.x1 + EDGE_TOLERANCE and top.x0 - EDGE_TOLERANCE <= word.x1
+            ]
+        if len(above) != 1:
+            return None
+        joined[above[0]].append(word)
+    return [
+        Word(
+            " ".join(w.text for w in parts),
+            min(w.x0 for w in parts),
+            max(w.x1 for w in parts),
+            parts[0].top,
+        )
+        for parts in joined.values()
+    ]
+
+
+def _two_line_header(
+    lines: list[list[Word]], index: int, profile: BankLayoutProfile
+) -> dict[str, _Anchor] | None:
+    """The anchors if `lines[index]` and the line after it are one header printed on two lines (0-based index)."""
+    if index + 1 >= len(lines):
+        return None
+    merged = _stacked(lines[index], lines[index + 1])
+    return None if merged is None else _header_anchors(merged, profile)
+
+
 def _cells(line: list[Word], anchors: dict[str, _Anchor]) -> dict[str, str] | None:
     """Text per column, or None if some word belongs to no column."""
     claimed: dict[int, str] = {}
@@ -304,16 +347,30 @@ def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
     for page in pages:
         lines = _lines(page.words)
         before_header = any(_header_anchors(line, profile) for line in lines)
+        # Only a page with no one-line header is read for a header on two lines, so every layout read before is read
+        # exactly as before.
+        two_lines = not before_header and any(
+            _two_line_header(lines, i, profile) for i in range(len(lines))
+        )
+        before_header = before_header or two_lines
+        skip = 0
         for index, line in enumerate(lines, start=1):
+            if index == skip:
+                continue  # the lower line of a two-line header
             text = _text(line)
             if footer.match(text):
                 continue
             if before_header:
-                found = _header_anchors(line, profile)
+                found = (
+                    _two_line_header(lines, index - 1, profile)
+                    if two_lines
+                    else _header_anchors(line, profile)
+                )
                 if found is None:
                     scan.records.append(("info", page.number, index, text))
                     continue
                 anchors, scan.saw_header, before_header = found, True, False
+                skip = index + 1 if two_lines else 0
                 continue
             if anchors is None:
                 scan.ignored += 1

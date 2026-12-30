@@ -10,6 +10,8 @@ import sqlite3
 from datetime import datetime
 from itertools import groupby
 
+from pydantic import Field
+
 from saakshya.agents.cam_writer.words import FINDINGS, OBJECTIONS
 from saakshya.api.schemas import ApiModel, UntrustedText
 from saakshya.contracts.case import CaseRecord
@@ -56,6 +58,10 @@ class ActivityLineView(ApiModel):
     count: int
     text: UntrustedText
     to: str | None = None
+    codes: list[str] = Field(
+        default_factory=list,
+        description="What the rows of this line are, each once: metric, rule, finding or objection codes, document ids",
+    )
 
 
 class ActivityView(ApiModel):
@@ -111,7 +117,13 @@ def activity_view(conn: sqlite3.Connection, record: CaseRecord) -> ActivityView:
             text = ""
         lines.append(
             ActivityLineView(
-                after_ms=ms(first.at), agent=agent, kind=kind, count=len(found), text=text, to=to
+                after_ms=ms(first.at),
+                agent=agent,
+                kind=kind,
+                count=len(found),
+                text=text,
+                to=to,
+                codes=list(dict.fromkeys(row.code for row in found)),
             )
         )
     return ActivityView(

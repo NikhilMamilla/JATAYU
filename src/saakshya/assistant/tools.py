@@ -9,7 +9,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
-from decimal import ROUND_DOWN, Decimal
+from decimal import ROUND_DOWN, ROUND_FLOOR, Decimal
 from typing import Any
 
 from saakshya.assistant.cards import money
@@ -168,7 +168,7 @@ def payments(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
         if largest
         else f"{len(found)} payment{'s' if len(found) > 1 else ''} {where}"
     )
-    table = tuple(_row(t) for t in found[:50])
+    table = tuple(table_row(t) for t in found[:50])
     return ToolAnswer(
         "payments", f"{head}: {' and '.join(parts)}.", tuple(t.ev_id for t in found[:50]), table
     )
@@ -188,7 +188,7 @@ def returned(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
         )
     days = ", ".join(f"{e.event_date.day} {e.event_date:%B %Y}" for e in events[:12])
     ev_ids = tuple(i for e in events for i in e.ev_ids)
-    table = tuple(_row(rows[i]) for i in ev_ids[:50])
+    table = tuple(table_row(rows[i]) for i in ev_ids[:50])
     one = len(events) == 1
     return ToolAnswer(
         "returned",
@@ -198,7 +198,7 @@ def returned(question: str, statements: Sequence[BankStatement]) -> ToolAnswer |
     )
 
 
-def _row(t: Transaction) -> Mapping[str, Any]:
+def table_row(t: Transaction) -> Mapping[str, Any]:
     return {
         "date": t.txn_date.isoformat(),
         "party": (t.counterparty_raw or "").title(),
@@ -302,6 +302,25 @@ def _largest(cover: Callable[[int], Cover | None], cap_paise: int) -> int:
 
 
 @dataclass(frozen=True, slots=True)
+class SalesFall:
+    """Falling sales. The main view: the costs fall with the sales, so the free cash falls by the same percent. The
+    strict view: no cost falls at all, so every lost rupee of sales is missing. The truth lies between the two."""
+
+    month_paise: int
+    months: int
+    lost_paise: int
+    cover_text: str
+    holds: bool
+    holds_until_pct: int | None  # the last whole percent that still holds; None: not even today
+    strict_until_pct: (
+        int | None
+    )  # the same, when no cost falls; None: the bank shows less sales than free cash
+
+
+MAX_FALL_PCT = 50
+
+
+@dataclass(frozen=True, slots=True)
 class Plan:
     emi_paise: int
     cover_text: str
@@ -311,6 +330,55 @@ class Plan:
     largest_paise: int
     rate_bps: int
     ev_ids: tuple[str, ...]
+    sales: SalesFall | None  # None: the sales of a month are not known
+
+
+def _monthly_sales(metrics: Sequence[Mapping[str, Any]]) -> tuple[int, int] | None:
+    """The average month, and the full months it comes from. Money that Fraud took out does not
+    count as sales."""
+    found = {m["code"]: m for m in metrics}
+
+    def value(code: str) -> int | None:
+        m = found.get(code)
+        usable = m is not None and m["status"] != "INCONCLUSIVE" and m["value_text"]
+        return int(m["value_text"]) if m and usable else None
+
+    average, months = value("AVG_MONTHLY_TURNOVER"), value("MONTHS_COVERED")
+    if average is None or not months:
+        return None
+    if "TOTAL_INFLOW_ADJ" not in found:
+        return average, months
+    clean = value("TOTAL_INFLOW_ADJ")
+    return None if clean is None else (min(average, clean // months), months)
+
+
+def _sales_fall(
+    cover: Callable[[int], Cover | None], free: int, sales: tuple[int, int], fall_pct: int
+) -> SalesFall | None:
+    """`cover`: the cover for another yearly free cash. The free cash that is left is rounded down to whole paise, as
+    in the stress question of the Challenger."""
+
+    def with_costs(pct: int) -> int:
+        return free * (100 - pct) // 100
+
+    def until(left: Callable[[int], int]) -> int | None:
+        last = None
+        for pct in range(MAX_FALL_PCT + 1):
+            r = cover(left(pct))
+            if r is None or not r[2]:
+                break
+            last = pct
+        return last
+
+    now = cover(with_costs(fall_pct))
+    if now is None:
+        return None
+    shown = Decimal(now[1]).quantize(Decimal("0.01"), rounding=ROUND_FLOOR)
+    year = sales[0] * 12
+    strict = until(lambda pct: free - -(-year * pct // 100)) if year >= free else None
+    return SalesFall(
+        *sales, free - with_costs(fall_pct), str(shown), now[2], until(with_costs), strict
+    )
 
 
 def plan(
@@ -322,6 +390,7 @@ def plan(
     tenures: Sequence[int],
     floor_text: str,
     cap_paise: int,
+    sales_fall_pct: int = 0,
 ) -> Plan | None:
     """The what-if slider: the same sums as `what_if`, as figures. None when the yearly cash is not known."""
     proposal = review.get("proposal")
@@ -343,6 +412,7 @@ def plan(
     if done is None:
         return None
     shown = Decimal(done[1]).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    sales = _monthly_sales(review.get("metrics", []))
     return Plan(
         emi_paise=done[0],
         cover_text=str(shown),
@@ -352,6 +422,113 @@ def plan(
         largest_paise=_largest(cover, cap_paise) * 10_000_00,
         rate_bps=rate,
         ev_ids=tuple(dict.fromkeys(e for m in figures.values() for e in m["ev_ids"])),
+        sales=None
+        if sales is None
+        else _sales_fall(
+            lambda cash: _cover(cash, debt, amount_paise, rate, months, floor_text),
+            free,
+            sales,
+            sales_fall_pct,
+        ),
+    )
+
+
+MAX_RATE_CHANGE_BPS = 600
+MAX_COST_RISE_PCT = 30
+
+
+@dataclass(frozen=True, slots=True)
+class StressSide:
+    """One column of the stress test: the figures for the asked amount and months at one rate and one free cash."""
+
+    rate_bps: int
+    free_paise: int
+    emi_paise: int
+    cover_text: str
+    fits_cover: bool
+    largest_paise: int
+
+
+@dataclass(frozen=True, slots=True)
+class Stress:
+    """Today and under stress, side by side. The rate change is on the new loan only. The costs are one year's sales
+    in the bank less the yearly free cash; a cost rise takes its percent of them off the free cash, rounded up."""
+
+    today: StressSide
+    stressed: StressSide
+    costs_paise: (
+        int | None
+    )  # None: the sales of a month are not known, so no cost rise could be applied
+    extra_cost_paise: int
+    fits_cap: bool
+    ev_ids: tuple[str, ...]
+
+
+def _side(
+    free: int, debt: int, amount_paise: int, rate: int, months: int, floor_text: str, cap_paise: int
+) -> StressSide | None:
+    def cover(principal: int) -> Cover | None:
+        return _cover(free, debt, principal, rate, months, floor_text)
+
+    done = cover(amount_paise)
+    if done is None:
+        return None
+    shown = Decimal(done[1]).quantize(Decimal("0.01"), rounding=ROUND_DOWN)
+    return StressSide(
+        rate, free, done[0], str(shown), done[2], _largest(cover, cap_paise) * 10_000_00
+    )
+
+
+def stress(
+    review: Mapping[str, Any],
+    amount_paise: int,
+    months: int,
+    *,
+    rate_by_grade: Mapping[str, int],
+    floor_text: str,
+    cap_paise: int,
+    rate_change_bps: int = 0,
+    cost_rise_pct: int = 0,
+) -> Stress | None:
+    """The stress test: the same sums as `plan`, once as today and once with a higher rate and higher costs. Integer
+    paise throughout. None when the yearly cash is not known, as for `plan`. It changes nothing in the case."""
+    if not 0 <= rate_change_bps <= MAX_RATE_CHANGE_BPS:
+        raise ValueError(f"rate change {rate_change_bps} bps is outside 0..{MAX_RATE_CHANGE_BPS}")
+    if not 0 <= cost_rise_pct <= MAX_COST_RISE_PCT:
+        raise ValueError(f"cost rise {cost_rise_pct}% is outside 0..{MAX_COST_RISE_PCT}")
+    proposal = review.get("proposal")
+    figures = {
+        m["code"]: m
+        for m in review.get("metrics", [])
+        if m["code"] in ("CFADS_ANNUAL", "DEBT_SERVICE_ANNUAL") and m["status"] == "OK"
+    }
+    if not proposal or len(figures) < 2:
+        return None
+    free = int(figures["CFADS_ANNUAL"]["value_text"])
+    debt = int(figures["DEBT_SERVICE_ANNUAL"]["value_text"])
+    rate = rate_by_grade.get(proposal["risk_grade"], proposal["rate_bp"])
+    sales = _monthly_sales(review.get("metrics", []))
+    costs = None if sales is None else max(0, sales[0] * 12 - free)
+    extra = 0 if costs is None else -(-costs * cost_rise_pct // 100)
+    today = _side(free, debt, amount_paise, rate, months, floor_text, cap_paise)
+    stressed = _side(
+        free - extra, debt, amount_paise, rate + rate_change_bps, months, floor_text, cap_paise
+    )
+    if today is None or stressed is None:
+        return None
+    sales_codes = ("AVG_MONTHLY_TURNOVER", "MONTHS_COVERED", "TOTAL_INFLOW_ADJ")
+    used = [*figures.values()] + (
+        [m for m in review.get("metrics", []) if m["code"] in sales_codes]
+        if costs is not None and cost_rise_pct
+        else []
+    )
+    return Stress(
+        today=today,
+        stressed=stressed,
+        costs_paise=costs,
+        extra_cost_paise=extra,
+        fits_cap=amount_paise <= cap_paise,
+        ev_ids=tuple(dict.fromkeys(e for m in used for e in m["ev_ids"])),
     )
 
 

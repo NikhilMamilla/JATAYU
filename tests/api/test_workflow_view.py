@@ -128,7 +128,7 @@ def test_an_unknown_case_is_404_and_reading_changes_nothing(h: StoreHarness) -> 
 
 def test_the_log_shows_the_question_before_its_answer(h: StoreHarness) -> None:
     case_id = _complete_with_the_real_worker(h, build_scenario_b, "B")
-    resp = h.client.get(f"{CASES}/{case_id}/activity", headers=h.headers("officer1"))
+    resp = h.client.get(f"{CASES}/{case_id}/activity", headers=h.headers("admin1"))
     assert resp.status_code == 200, resp.text
     said = [(x["agent"], x["to"]) for x in resp.json()["lines"] if x["kind"] == "MESSAGE"]
     assert said == [

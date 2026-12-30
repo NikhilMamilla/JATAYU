@@ -41,6 +41,11 @@ def test_rows_of_one_kind_become_one_line_and_findings_stay_apart(
         ("cash_flow", "FIGURE", 2, 1000), ("fraud", "FINDING", 1, 2000), ("fraud", "FINDING", 1, 2000),
     ]  # fmt: skip
     assert view.lines[1].text == "Money that went in a circle (critical)" and view.total_ms == 3000
+    assert [x.codes for x in view.lines] == [
+        ["ABB", "DSCR"],
+        ["CIRCULAR_TRADING"],
+        ["ROUND_TRIPPING"],
+    ]
 
 
 def test_a_case_with_no_run_has_an_empty_log(tmp_path: Path) -> None:
@@ -58,11 +63,11 @@ def test_the_desk_shows_no_measurement_when_the_file_is_missing_or_broken(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     monkeypatch.setattr(desk_module, "RESULTS", tmp_path / "none.json")
-    assert desk_view(_NoCases()).measured is None  # type: ignore[arg-type]
+    assert desk_view(_NoCases(), AT).measured is None  # type: ignore[arg-type]
     broken = tmp_path / "broken.json"
     broken.write_text("{", encoding="utf-8")
     monkeypatch.setattr(desk_module, "RESULTS", broken)
-    assert desk_view(_NoCases()).measured is None  # type: ignore[arg-type]
+    assert desk_view(_NoCases(), AT).measured is None  # type: ignore[arg-type]
 
 
 def test_every_finding_and_objection_code_has_words_for_the_log() -> None:
