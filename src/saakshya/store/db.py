@@ -70,8 +70,24 @@ def _available_migrations() -> list[tuple[int, Path]]:
     return migrations
 
 
+def _statements(script: str) -> Iterator[str]:
+    """The statements of a migration file, without a BEGIN/COMMIT of its own: `migrate` holds the transaction."""
+    statement = ""
+    for line in script.splitlines(keepends=True):
+        statement += line
+        if sqlite3.complete_statement(statement):
+            code = [
+                x for x in statement.splitlines() if x.strip() and not x.lstrip().startswith("--")
+            ]
+            if code not in (["BEGIN IMMEDIATE;"], ["COMMIT;"]):
+                yield statement
+            statement = ""
+    yield statement  # a last statement without its semicolon, or only blank lines and comments
+
+
 def migrate(conn: sqlite3.Connection) -> int:
-    """Apply every migration newer than the database's current schema version, in order.
+    """Apply every migration newer than the database's current schema version, in order, all or none.
+    When two programs open a new database together, the second waits and finds the work done.
 
     Returns the schema version after migration. Raises `MigrationError` if the database's
     recorded version has no corresponding migration file (an unknown future version: fail
@@ -88,21 +104,17 @@ def migrate(conn: sqlite3.Connection) -> int:
             f"database schema_version {current} has no matching migration file; refusing to "
             "start on an unknown schema"
         )
-    expected_next = 1
-    for number, path in migrations:
-        if number != expected_next:
-            raise MigrationError(
-                f"migration numbering gap: expected {expected_next}, found {number}"
-            )
-        expected_next += 1
-        if number <= current:
-            continue
-        sql = path.read_text(encoding="utf-8")
-        # `executescript()` implicitly commits any open transaction before running (a Python
-        # sqlite3 quirk), so it cannot be nested inside `transaction()`'s own BEGIN/COMMIT —
-        # recording the new schema_version is therefore its own, separate transaction.
-        conn.executescript(sql)
-        with transaction(conn):
+    for expected, (number, _) in enumerate(migrations, start=1):
+        if number != expected:
+            raise MigrationError(f"migration numbering gap: expected {expected}, found {number}")
+    if current == len(migrations):
+        return current
+    with transaction(conn):
+        current = _schema_version(conn)  # read again: another program may have been first
+        for number, path in migrations[current:]:
+            # Not `executescript()`: it commits the open transaction before it starts.
+            for statement in _statements(path.read_text(encoding="utf-8")):
+                conn.execute(statement)
             conn.execute(
                 "INSERT INTO schema_version (version, applied_at) VALUES (?, datetime('now'))",
                 (number,),
