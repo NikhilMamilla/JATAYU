@@ -35,14 +35,17 @@ STATUS: see docs/architecture/ingestion/STATUS.md.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import math
 import re
 import secrets
+import threading
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
-from typing import Any, Final, NoReturn
+from typing import Any, Concatenate, Final, NoReturn
+from weakref import WeakValueDictionary
 
 from saakshya.contracts.audit import AuditAction
 from saakshya.contracts.documents import Document
@@ -69,6 +72,23 @@ DEFAULT_SESSION_TTL_H: Final = 24
 """`config/app.yaml` ingestion.upload_session_ttl_h; a test keeps them equal."""
 
 _SHA256: Final = re.compile(r"^[0-9a-f]{64}$")
+
+
+def _one_at_a_time[**P, R](
+    method: Callable[Concatenate[UploadService, str, P], R],
+) -> Callable[Concatenate[UploadService, str, P], R]:
+    """Each of these methods reads a session, works on it and saves it whole. Two at once for the same session would
+    lose a chunk, miss a wrong password, or refuse a paper that is already registered.
+    shortcut: holds inside one API process (there is one), move it into the database before running a second."""
+
+    def alone(self: UploadService, session_id: str, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        with self._locks_guard:
+            lock = self._locks.setdefault(session_id, threading.Lock())
+        with lock:
+            return method(self, session_id, *args, **kwargs)
+
+    functools.update_wrapper(alone, method)
+    return alone
 
 
 def _new_session_id() -> str:
@@ -118,6 +138,8 @@ class UploadService:
         self._ttl = timedelta(hours=session_ttl_h)
         self._new_session_id = new_session_id
         self._slots = slots
+        self._locks: WeakValueDictionary[str, threading.Lock] = WeakValueDictionary()
+        self._locks_guard = threading.Lock()
 
     # -- part 1: sessions ---------------------------------------------------------------------------
     def create_session(
@@ -166,6 +188,7 @@ class UploadService:
         return self._load(session_id).session
 
     # -- part 2: chunks -----------------------------------------------------------------------------
+    @_one_at_a_time
     def accept_chunk(
         self, session_id: str, index: int, data: bytes, declared_sha256: str
     ) -> UploadChunkAck:
@@ -207,6 +230,7 @@ class UploadService:
         )
 
     # -- part 3: finalise ----------------------------------------------------------------------------
+    @_one_at_a_time
     def finalise(self, session_id: str, *, actor_user_id: str, request_id: str) -> Finalised:
         """Assemble, verify, check, store and register the file. Idempotent for a finished session."""
         stored = self._load(session_id)
@@ -272,6 +296,7 @@ class UploadService:
         return None if existing is None else Finalised(existing, False, session)
 
     # -- part 4: passwords ---------------------------------------------------------------------------
+    @_one_at_a_time
     def submit_password(
         self, session_id: str, password: str, *, actor_user_id: str, request_id: str
     ) -> Finalised:
