@@ -1,14 +1,47 @@
-# Saakshya
+<p align="center"><img src="docs/assets/readme/hero.svg" alt="Saakshya, the MSME loan underwriting desk" width="100%"></p>
 
-Saakshya helps a credit officer check a loan application from a small business (MSME). It reads the papers, works out the figures, looks for fraud, applies the bank's rules, argues against the loan, and writes a memo. Then it stops. **A person decides every case, and the app never moves money.**
+<p align="center">
+<img src="docs/assets/readme/stack.svg" alt="Python 3.12, FastAPI, LangGraph, React 19, TypeScript, SQLite, Docker; made-up data only" width="86%">
+</p>
 
-Virtusa Jatayu Season 6, Use Case 1. Team Abhyudaya, BVRIT Narsapur.
+<p align="center">
+<a href="#the-problem">Problem</a> ·
+<a href="#the-eight-agents">Agents</a> ·
+<a href="#a-cheat-caught">A cheat, caught</a> ·
+<a href="#screens">Screens</a> ·
+<a href="#architecture">Architecture</a> ·
+<a href="#measured">Results</a> ·
+<a href="#start-the-demo">Run it</a> ·
+<a href="#known-limits">Limits</a>
+</p>
 
-**Made-up data only.** Every business, name, number and PDF in this repository was made by us. Don't put real customer papers into it.
+---
+
+We built **Saakshya** (from the Sanskrit for *testimony*) to help a credit officer check a loan application from a small business. Our app reads the papers, works out the figures, looks for fraud, applies the lender's rules, argues against the loan and writes a memo.
+
+> [!IMPORTANT]
+> **Then it stops. A person decides every case, and the app never moves money.**
+> We made up every business, name, number and PDF in this repository. Don't put real customer papers into it.
+
+## The problem
+
+A small business asks for a loan and brings a pile of papers: bank statements, GST returns, financial statements, identity papers. An officer has to read all of it, add it up, and notice when something is wrong. Money sent round in a circle can look exactly like healthy sales.
+
+We don't think a chatbot that summarises the papers solves this. In our view an officer needs to know **where each figure came from**, **which rule it breaks**, and **what argues against the loan**.
+
+| What a lender needs | What we do about it |
+|---|---|
+| Figures that can be checked | Every figure keeps its document, page and row |
+| Limits that can't be talked around | 15 policy rules in code, 10 of them hard. The server refuses an approval that breaks one |
+| Fraud that can be proved | Each finding lists the bank transactions behind it |
+| A second opinion | We added a Challenger agent whose only job is to say why not |
+| A named person responsible | Maker and checker: whoever opens a case cannot approve it |
 
 ## The eight agents
 
-They work in this order. All of them are plain code with fixed rules; none of them uses a language model, and none of them needs internet.
+<p align="center"><img src="docs/assets/readme/pipeline.svg" alt="Animated flow of the eight agents and the person who decides" width="100%"></p>
+
+We wrote all eight as plain code with fixed rules. None of them uses a language model, and none of them needs internet, so the same papers give the same answer.
 
 | Agent | The question it answers | What it hands on |
 |---|---|---|
@@ -21,7 +54,62 @@ They work in this order. All of them are plain code with fixed rules; none of th
 | Challenger | Why should we say no? | Objections. Some block the loan, the others need an answer from the officer |
 | Memo | Can the officer read it all on one page? | The credit appraisal memo, with a source for every figure |
 
-The agents also ask each other. Fraud can ask Cash flow to count again without suspicious money, and Cash flow answers. Intake tells Cash flow which bank row does not add up; Cash flow counts with and without it and tells the Challenger. When the cover is close to its limit, the Challenger asks Structuring if the loan still holds with 10% less free cash. The last two talks are only for the officer to read: they change no grade and no rule. Policy works twice: before the loan is sized, and on the loan itself.
+<details>
+<summary><b>How the agents talk to each other</b></summary>
+
+<br>
+
+We also let the agents ask each other. Fraud can ask Cash flow to count again without suspicious money, and Cash flow answers. Intake tells Cash flow which bank row does not add up; Cash flow counts with and without it and tells the Challenger. When the cover is close to its limit, the Challenger asks Structuring if the loan still holds with 10% less free cash. The last two talks are only for the officer to read: they change no grade and no rule. Policy works twice: before the loan is sized, and on the loan itself.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant I as Intake
+    participant C as Cash flow
+    participant F as Fraud
+    participant S as Structuring
+    participant X as Challenger
+    participant O as Officer
+    I->>C: this bank row does not add up
+    C->>X: the figures with and without it
+    F->>C: count again without this money
+    C-->>F: new total
+    X->>S: does the loan hold with 10% less free cash?
+    S-->>X: cover, limit, holds or not
+    X->>O: objections, blocking or to be answered
+```
+
+</details>
+
+## A cheat, caught
+
+Our demo business *Talari Traders* looks fine on paper: plenty of money comes in.
+
+<p align="center"><img src="docs/assets/readme/money-circle.svg" alt="The money circle, animated" width="100%"></p>
+
+We block the case. It has no approve button, and our server also refuses an approval sent by hand.
+
+<p align="center"><img src="docs/assets/readme/evidence-trail.svg" alt="From a memo sentence to the original page" width="100%"></p>
+
+## Screens
+
+### A blocked case
+
+We show the result, the grade and the reason before any scrolling.
+
+<p align="center"><img src="docs/assets/readme/blocked-case.jpg" alt="A blocked case" width="100%"></p>
+
+### The proof
+
+We walk through the circle step by step, with the bank rows marked.
+
+<p align="center"><img src="docs/assets/readme/money-circle-screen.jpg" alt="The proof" width="100%"></p>
+
+### The credit appraisal memo
+
+The small numbers lead to our sources.
+
+<p align="center"><img src="docs/assets/readme/memo.jpg" alt="The credit appraisal memo" width="100%"></p>
 
 ## Where a person decides
 
@@ -33,9 +121,11 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 - An approval saves a draft sanction record. No money moves.
 - Every decision is written to the audit trail. Each line is tied to the one before it, so a changed line is found.
 
+<p align="center"><img src="docs/assets/readme/case-life.svg" alt="The life of a case" width="100%"></p>
+
 ## What helps the officer
 
-- **The first page** lists the cases that need a person: stuck, ready, needs answers, blocked. The one that waits longest is first.
+- **Our first page** lists the cases that need a person: stuck, ready, needs answers, blocked. The one that waits longest is first.
 - **"What would make this a yes?"** (Tools tab) says what stands in the way, what would settle it and who has to act. It is only for the person who decides, never for the customer.
 - **"What if sales fall?"** (Tools tab) says from which drop in sales the loan no longer holds: once if the costs fall with the sales, once if no cost falls. The truth lies between the two. It is a calculation, not a forecast.
 - **"What changed since run 1"** comes first when a case ran again: is the problem gone, still there, or could it not be checked?
@@ -46,12 +136,48 @@ The agents also ask each other. Fraud can ask Cash flow to count again without s
 - **Tell the customer** drafts an e-mail in English, Telugu or Hindi. The officer reads it, may change it, and sends it. It says nothing about fraud, grades or rules. A native speaker has not read the Telugu and the Hindi yet.
 - **Hetu** answers questions about one case, with the rows behind the answer. **Sarathi** is the guide on every page: what a button does, what a word means. Neither of them can approve or change anything.
 
+## Architecture
+
+<p align="center"><img src="docs/assets/readme/architecture.svg" alt="Architecture of Saakshya" width="100%"></p>
+
+**Layers.** We let a higher layer import a lower one, never the reverse, and our build checks it:
+`api → orchestrator → agents → ingestion → store · kernel · llm → contracts`
+
+<details>
+<summary><b>Safety and reliability</b></summary>
+
+<br>
+
+| Risk | What stands in the way |
+|---|---|
+| A hostile PDF | Read in a separate child process with limits on time and memory |
+| Text hidden in a document | Scanned for and reported; agents follow fixed code, not text in a file |
+| An invented sentence in the memo | Each claim must cite a source that exists in this case, or it is deleted |
+| Approval by the wrong person | Seven checks and the write happen in one database transaction |
+| The worker dies half way | The job is picked up again, and nothing is stored twice |
+| A quietly edited history | The audit lines are chained by hashes |
+
+Ours is a proof of concept. We have not had an outside security test.
+
+</details>
+
 ## With and without internet
 
-All eight agents, all checks, the rules, Hetu and the pages work without internet. Two things need it, and both are off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
+Our eight agents, all checks, the rules, Hetu and the pages work without internet. We keep two things that need it switched off until somebody sets them up ([docs/setup/SETUP.md](docs/setup/SETUP.md), sections 7c and 7d):
 
 - **sending an e-mail** to the customer, only to addresses on a list, or to any address when the list holds a `*`;
 - **Sarathi's wider answers**, when a general question has no answer in the app. A question in which the server recognises a customer is not sent. A rare name can still be missed. The admin can switch this off for everybody.
+
+## Measured
+
+| What we ran | Result |
+|---|---|
+| 280 cases from our own generator, 28 December 2026 | **240 of 240** tricks caught, **40 of 40** honest businesses left alone |
+| 14 cases drawn by separate code that we also wrote | **12 of 14** right |
+| Automated tests, 30 December 2026 | **9,051**: 8,227 Python and 824 web |
+
+> [!NOTE]
+> We measured these on made-up cases, not on real ones. They are not real-world accuracy. See [final runs](docs/results/final_runs.md) and [every miss we measured](docs/results/known_misses.md).
 
 ## Start the demo
 
@@ -70,7 +196,7 @@ Open http://127.0.0.1:5173 and sign in as `officer1`. To stop: `bash spikes/rish
 
 ## Run the tests
 
-Always in the container, never with the Python of your own computer.
+We always run them in the container, never with the Python of our own computer. Please do the same.
 
 | Command | What it does |
 |---|---|
@@ -83,24 +209,45 @@ Always in the container, never with the Python of your own computer.
 
 ## Known limits
 
-- No real bank's file has been tried. Bank statements are read in our own layout and in six common column styles that we drew ourselves. The GST return is read in two layouts, ours and one drawn after the public form. The other papers are read in our own layout only.
-- Scans and photos are not read. A file it can't read is named, and nothing is guessed from it.
-- Some tricks get past it: a circle where a company keeps more than 20%, one where we only have the applicant's statement, and a changed number when every later balance was corrected too. Honest firms that trade in a triangle all year can look guilty. All measured gaps: [docs/results/known_misses.md](docs/results/known_misses.md).
+- We have not tried a real bank's file. We read bank statements in our own layout and in six common column styles that we drew ourselves, and the GST return in two layouts, ours and one we drew after the public form. We read the other papers in our own layout only.
+- We don't read scans or photos. Our app names a file it can't read and guesses nothing from it.
+- Some tricks get past us: a circle where a company keeps more than 20%, one where we only have the applicant's statement, and a changed number when every later balance was corrected too. Honest firms that trade in a triangle all year can look guilty. All measured gaps: [docs/results/known_misses.md](docs/results/known_misses.md).
 - Measured on our own made-up cases, not on real ones: 240 of 240 tricks caught and 40 of 40 honest businesses left alone on 280 cases from our own generator, and 12 of 14 right on cases drawn by separate code ([docs/results/final_runs.md](docs/results/final_runs.md)).
 - The points, limits and interest rates are our own choices. A real lender has to set them.
-- The income tax return and GSTR-1 can be stored, but they are not read yet.
-- The e-mail and the online model were only tried with stand-ins on our own computer, never with a real mail account or a real key.
+- We can store the income tax return and GSTR-1, but we don't read them yet.
+- We have only tried the e-mail and the online model with stand-ins on our own computer, never with a real mail account or a real key.
 - Sarathi keeps a question on this computer when it holds a common Indian name, or an unknown word after "my customer". A rare name that stands alone, or an unusual spelling, can still be missed. Such a question can then go to the online model.
-- It runs on one computer with one database file.
+- We run it on one computer with one database file.
 
 ## Where things are
 
-| Folder | What is in it |
-|---|---|
-| `src/saakshya/` | the code, in layers: contracts, then store, kernel and llm, ingestion, agents, orchestrator, api |
-| `web/` | the pages (React) |
-| `config/` | the lending rules and the scorecard |
-| `synthetic/` | the generator of made-up cases and PDFs |
-| `docs/architecture/saakshya_architecture.md` | how it is built, and why |
+```text
+src/saakshya/
+├── contracts/      shared data shapes
+├── store/          cases, evidence, jobs, audit chain
+├── kernel/         pure maths: finance, fraud searches, policy, scorecard
+├── ingestion/      reads and checks the PDFs
+├── agents/         the eight agents
+├── orchestrator/   the graph and the worker
+└── api/            sign-in, roles, routes
+web/                the pages (React)
+config/             the lending rules and the scorecard
+synthetic/          the generator of made-up cases and PDFs
+docs/               design, results, setup, demo script
+```
 
-Working on the code: [CONTRIBUTING.md](CONTRIBUTING.md) for branches and commits, `.github/CODEOWNERS` for who owns which folder.
+[How we built it, and why](docs/architecture/saakshya_architecture.md) · [Setup](docs/setup/SETUP.md) · [Demo script](docs/demo/DEMO_SCRIPT.md) · [Contributing](CONTRIBUTING.md)
+
+## Team Abhyudaya
+
+We are five students from B V Raju Institute of Technology, Narsapur.
+
+| Member | What we built |
+|---|---|
+| **Nikhil Mamilla** (captain) | Architecture, contracts, store, orchestrator, Structuring agent, integration |
+| **Kasani Hansika Goud** | Document reading, file safety, Intake agent |
+| **Poduri Sesha Sai Sathwik** | Finance and fraud maths, Cash flow agent, Fraud agent, loan planner |
+| **Dosapati Venkata Saket** | Rules engine, Policy agent, Challenger, Memo agent, model layer |
+| **Rishith Reddy Bolledla** | API, web pages, scorecard, Credit risk agent, demo |
+
+<p align="center"><sub>Virtusa Jatayu Season 6 · Use Case 1 · Made-up data only</sub></p>
