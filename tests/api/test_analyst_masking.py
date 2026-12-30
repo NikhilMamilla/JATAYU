@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import time
 import uuid
 from pathlib import Path
 from typing import Final
@@ -64,7 +65,19 @@ def test_t_msk_01_mask_text(text: str, masked: str) -> None:
     [
         ("A/c 1234 5678 9012", "A/c XXXXXXXXXX9012"),
         ("A/c 1234-5678-9012-3456, SBI", "A/c XXXXXXXXXXXXXXX3456, SBI"),
+        ("A/c 2012 3456 7890", "A/c XXXXXXXXXX7890"),  # the first group looks like a year
+        ("A/c 1998 7654 3210 1234", "A/c XXXXXXXXXXXXXXX1234"),
+        ("A/c 2026-1234-5678-9012", "A/c XXXXXXXXXXXXXXX9012"),
+        ("A/c 2012 2034 5678", "A/c XXXXXXXXXX5678"),
+        (
+            "01-04-2026 1234 5678 9012",
+            "01-04-2026 XXXXXXXXXX9012",
+        ),  # a date, then an account number
+        ("01-04-2026 1234 5678", "01-04-2026 1234 5678"),  # a date and two short numbers
         ("sales 2023 2024 2025", "sales 2023 2024 2025"),  # years
+        ("2022 2023 2024 2025 2026", "2022 2023 2024 2025 2026"),
+        ("2023-2024 2025-2026", "2023-2024 2025-2026"),
+        ("2023 2024 2025 100 200 300", "2023 2024 2025 100 200 300"),
         ("from 01-04-2026 to 31-03-2027", "from 01-04-2026 to 31-03-2027"),  # dates
         ("paid 12,34,56,789 and 2026-12-29", "paid 12,34,56,789 and 2026-12-29"),
     ],
@@ -84,6 +97,26 @@ def test_t_msk_02_mask_value_keeps_the_shape_and_the_numbers() -> None:
         "amount_paise": 123456789012,  # a JSON number is never touched
         "rows": [{"t": "NEFT XXXXXXXX9012"}, None, True],
     }
+
+
+def test_t_msk_16_a_very_long_row_of_years_or_groups_is_read_quickly() -> None:
+    years = "2024 " * 40_000
+    began = time.monotonic()
+    assert mask_text(years) == years
+    assert "1234 5678" not in mask_text("1234 5678 9012 " * 10_000)
+    assert time.monotonic() - began < 10  # a pattern that rereads the rest each time needs minutes
+
+
+def test_t_msk_14_a_policy_limit_is_shown_and_nothing_else_gets_through_its_fields() -> None:
+    limits = {"threshold_text": "LTE 500000000", "needed": "LTE 500000000"}
+    assert mask_value({"policy_results": [limits]}) == {"policy_results": [limits]}
+    for field in ("threshold_text", "needed"):
+        for text in (f"A/c {ACCOUNT}", f"LTE 500000000 {ACCOUNT}", "LTE 1234 5678 9012"):
+            assert ACCOUNT not in mask_value({field: text})[field]
+            assert "1234 5678" not in mask_value({field: text})[field]
+    assert mask_value({"note": "LTE 500000000"}) == {
+        "note": "LTE XXXXX0000"
+    }  # any other field: as before
 
 
 # ---------------------------------------------------------------- the sweep
@@ -187,6 +220,22 @@ def test_t_msk_05_an_analyst_gets_no_full_pan_or_account_number_anywhere(
         assert not text.startswith('{"error":{"code":"E-SYS'), (
             url
         )  # every answer still a real answer
+
+
+def test_t_msk_15_the_analyst_reads_the_same_limits_as_the_officer(
+    case: tuple[StoreHarness, str, set[str], str],
+) -> None:
+    h, case_id, _, _ = case
+
+    def limits(user: str) -> list[str]:
+        headers = h.headers(user)
+        review = h.client.get(f"{CASES}/{case_id}/review", headers=headers).json()
+        engine = h.client.get("/api/v1/engine", headers=headers).json()
+        return [r["threshold_text"] for r in review["policy_results"] + engine["rules"]]
+
+    officer = limits("officer1")
+    assert any(re.search("[0-9]{9}", t) for t in officer), "no long limit: this would prove nothing"
+    assert limits("analyst1") == officer
 
 
 def test_t_msk_06_the_admin_is_unchanged(case: tuple[StoreHarness, str, set[str], str]) -> None:
