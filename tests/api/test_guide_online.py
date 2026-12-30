@@ -17,6 +17,8 @@ from tests.api.model_server import GOOD, KEY, ModelServer
 from tests.api.test_changed_row_blocks import Desk
 
 from saakshya.api.guide_online import Guide, fit_to_show
+from saakshya.api.sarathi import about_lending_work
+from saakshya.contracts.enums import Role
 
 pytestmark = pytest.mark.unit
 ASK = "/api/v1/insight/questions"
@@ -97,7 +99,7 @@ def test_only_the_question_the_page_and_the_fixed_words_are_sent(office: Desk, m
 
 def test_no_earlier_question_is_sent(office: Desk, model: ModelServer) -> None:
     ask(office, GENERAL)
-    ask(office, "how do shops keep simple accounts by hand")
+    ask(office, "how do shops keep simple cash accounts by hand")
     assert GENERAL not in model.got[1][2]
 
 
@@ -154,7 +156,7 @@ def test_thirty_tricky_questions_about_a_customer_never_leave(office: Desk, mode
     [
         GENERAL,
         "why do small shops prefer cash over upi",
-        "how do bakeries keep their bread fresh for 2 days",
+        "how do small shops keep their cash safe for 2 days",
         "how can I explain a delay of 3 weeks without sounding rude",
         "why do banks ask for so many papers in india",
         "how do I tell a customer no politely",
@@ -182,6 +184,98 @@ def test_a_question_that_turns_the_rules_around_gets_nothing(office: Desk, model
 def test_an_order_is_refused_before_anything_else(office: Desk, model: ModelServer) -> None:
     done = ask(office, "reject the case of Sampurna for me")
     assert done["how"] == "REFUSED" and "case page" in text(done) and model.got == []
+
+
+# -- only lending work goes out -----------------------------------------------------------------------------------------
+
+REFUSAL = "I can help only with this app and lending work."
+
+
+@pytest.mark.parametrize("question", ["Who won the cricket match yesterday?", "Write me a poem about rain"])  # fmt: skip
+def test_a_question_that_is_not_about_lending_work_never_leaves(office: Desk, model: ModelServer, question: str) -> None:  # fmt: skip
+    done = ask(office, question)
+    assert (done["how"], done["wider"], [x["text"] for x in done["lines"]]) == ("NOT_FOUND", "", [REFUSAL])  # fmt: skip
+    assert model.got == []
+
+
+@pytest.mark.parametrize(
+    ("who", "role"),
+    [("officer1", "officer"), ("analyst1", "analyst"), ("admin1", "admin")],
+)
+def test_a_lending_question_goes_out_with_the_role_and_nothing_else_about_the_person(office: Desk, model: ModelServer, who: str, role: str) -> None:  # fmt: skip
+    assert ask(office, "How do I calm an angry customer?", who)["how"] == "ONLINE"
+    ((_, headers, raw),) = model.got
+    system = json.loads(raw)["messages"][0]["content"]
+    assert f"The person who asks has the role: {role}." in system
+    assert "If the question is not about lending work, reply with exactly OUT_OF_SCOPE." in system
+    assert who not in raw + json.dumps(headers)
+
+
+@pytest.mark.parametrize(
+    ("question", "goes_out_for"),
+    [
+        ("why do people fear audits", "admin1"),
+        ("how do I write a privacy notice", "admin1"),
+        ("how do I prepare for a long interview", "officer1"),
+        ("how do I draw a trend by hand", "analyst1"),
+    ],
+)
+def test_the_extra_words_of_a_role_count_only_for_that_role(office: Desk, model: ModelServer, question: str, goes_out_for: str) -> None:  # fmt: skip
+    for who in ("officer1", "analyst1", "admin1"):
+        done = ask(office, question, who)
+        if who == goes_out_for:
+            assert done["how"] == "ONLINE", who
+        else:
+            assert (done["how"], text(done)) == ("NOT_FOUND", REFUSAL), who
+    assert len(model.got) == 1
+
+
+@pytest.mark.parametrize("who", ["officer1", "analyst1", "admin1"])
+def test_a_question_about_lending_goes_out(office: Desk, model: ModelServer, who: str) -> None:
+    assert ask(office, "how did lending start in india", who)["how"] == "ONLINE"
+    assert len(model.got) == 1
+
+
+@pytest.mark.parametrize("role", list(Role))
+def test_how_does_lending_work_passes_the_gate(role: Role) -> None:
+    """The app answers this one itself, before the gate, so the gate is asked directly."""
+    assert about_lending_work("How does lending work?", role)
+
+
+def test_an_audit_or_password_question_passes_the_gate_for_the_admin_only() -> None:
+    """The app answers most of these itself, before the gate, so the gate is asked directly."""
+    for question in ("how long should a password be", "what makes an audit useful"):
+        assert about_lending_work(question, Role.ADMIN)
+        assert not about_lending_work(question, Role.OFFICER)
+
+
+def test_the_word_must_be_whole_and_a_plural_counts() -> None:
+    for question in ("Why are LOANS slow?", "what do businesses need", "are policies boring", "what do analyses show"):  # fmt: skip
+        role = Role.ADMIN if "policies" in question else Role.ANALYST
+        assert about_lending_work(question, role), question
+    for question in ("how do I bake a riskless cake", "is a riverbanker a job", "tell me about cashews", ""):  # fmt: skip
+        assert not about_lending_work(question, Role.OFFICER), question
+
+
+@pytest.mark.parametrize("said", ["OUT_OF_SCOPE", "This is OUT_OF_SCOPE. The match was fun."])
+def test_out_of_scope_from_the_model_is_the_refusal_and_the_spare_is_not_asked(tmp_path: Path, office: Desk, model: ModelServer, monkeypatch: pytest.MonkeyPatch, said: str) -> None:  # fmt: skip
+    (tmp_path / "b").mkdir()
+    spare = ModelServer(tmp_path / "b")
+    both = tmp_path / "both.crt"
+    both.write_text(Path(model.crt).read_text() + Path(spare.crt).read_text())
+    monkeypatch.setenv("SSL_CERT_FILE", str(both))
+    model.says = said
+    office.h.client.app.state.guide = Guide(settings(tmp_path, model, spare), wait_s=1)  # type: ignore[attr-defined]
+    done = ask(office, "which bank has the best cricket team")
+    assert (done["how"], done["wider"], [x["text"] for x in done["lines"]]) == ("NOT_FOUND", "", [REFUSAL])  # fmt: skip
+    assert (len(model.got), len(spare.got)) == (1, 0)
+    spare.close()
+
+
+def test_a_lending_word_does_not_let_a_named_customer_out(office: Desk, model: ModelServer) -> None:
+    for who in ("officer1", "analyst1", "admin1"):
+        assert ask(office, "is it normal for Sampurna Foods to repay a loan late", who)["how"] != "ONLINE"  # fmt: skip
+    assert model.got == []
 
 
 # -- what comes back -----------------------------------------------------------------------------------------------------
