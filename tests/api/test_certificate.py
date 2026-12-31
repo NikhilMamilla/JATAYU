@@ -19,12 +19,14 @@ from tests.api.test_lifecycle_services import (
 )
 from tests.api.test_sanctions import _decide, _real_hashes
 
+from saakshya.contracts.cam import compute_cam_hash
 from saakshya.contracts.enums import AgentName, FactBasis, Severity
 from saakshya.contracts.findings import Finding
 from saakshya.contracts.policy import PolicyResult
+from saakshya.contracts.proposal import compute_proposal_hash
 from saakshya.orchestrator.policy_wiring import load_active_bundle
 from saakshya.store import db
-from saakshya.store.repos import findings, policy_results
+from saakshya.store.repos import cam_versions, findings, policy_results, proposals
 
 pytestmark = pytest.mark.unit
 
@@ -267,3 +269,71 @@ def test_no_tax_id_or_account_number_is_in_the_answer(h: StoreHarness) -> None:
     text = json.dumps(_get(h, case_id).json()).lower()
     for banned in ("pan", "account_number", "account_no", "ifsc"):
         assert f'"{banned}"' not in text
+
+
+def test_a_loan_and_its_decision_fingerprint_edited_together_still_match_and_the_words_say_so(
+    h: StoreHarness,
+) -> None:
+    """The limit, shown on purpose: the loan is compared with the fingerprint stored in the decision. If both are
+    changed to fit each other the check cannot see it, so the certificate must say so in words."""
+    case_id = _approved(h)
+    loan = proposals.latest_proposal(h.conn, case_id, 1)
+    assert loan is not None
+    edited = loan.model_copy(update={"amount_paise": loan.amount_paise + 1_00})
+    new_hash = compute_proposal_hash(edited)
+    assert new_hash != compute_proposal_hash(loan)
+    edited = edited.model_copy(update={"proposal_hash": new_hash})
+    h.conn.execute(
+        "UPDATE proposals SET payload_json = ?, proposal_hash = ? WHERE case_id = ?",
+        (edited.model_dump_json(), new_hash, case_id),
+    )
+    row = h.conn.execute(
+        "SELECT payload_json FROM decisions WHERE case_id = ?", (case_id,)
+    ).fetchone()
+    h.conn.execute(
+        "UPDATE decisions SET payload_json = ?, proposal_hash = ? WHERE case_id = ?",
+        (row["payload_json"].replace(compute_proposal_hash(loan), new_hash), new_hash, case_id),
+    )
+    h.conn.commit()
+    body = _get(h, case_id).json()
+    assert (
+        set(_checks(body).values()) == {"MATCH"} and body["all_match"] is True
+    )  # the limit: not seen
+    assert body["terms"]["amount_paise"] == loan.amount_paise + 1_00
+    said = " ".join(body["does_not_cover"]).lower()
+    assert "loan" in said and "together" in said and "audit line holds no fingerprints" in said
+
+
+def test_a_memo_and_its_decision_fingerprint_edited_together_still_match_and_the_words_say_so(
+    h: StoreHarness,
+) -> None:
+    case_id = _approved(h)
+    memo = cam_versions.latest_cam_version(h.conn, case_id, 1)
+    assert memo is not None
+    old_hash = compute_cam_hash(memo)
+    sentences = (
+        memo.sentences[0].model_copy(update={"rendered_text": "SYNTHETIC: credits are lower."}),
+        *memo.sentences[1:],
+    )
+    edited = memo.model_copy(update={"sentences": sentences})
+    new_hash = compute_cam_hash(edited)
+    assert new_hash != old_hash
+    edited = edited.model_copy(update={"cam_hash": new_hash})
+    h.conn.execute(
+        "UPDATE cam_versions SET payload_json = ?, cam_hash = ? WHERE case_id = ?",
+        (edited.model_dump_json(), new_hash, case_id),
+    )
+    row = h.conn.execute(
+        "SELECT payload_json FROM decisions WHERE case_id = ?", (case_id,)
+    ).fetchone()
+    h.conn.execute(
+        "UPDATE decisions SET payload_json = ?, cam_hash = ? WHERE case_id = ?",
+        (row["payload_json"].replace(old_hash, new_hash), new_hash, case_id),
+    )
+    h.conn.commit()
+    body = _get(h, case_id).json()
+    assert (
+        set(_checks(body).values()) == {"MATCH"} and body["all_match"] is True
+    )  # the limit: not seen
+    said = " ".join(body["does_not_cover"]).lower()
+    assert "memo" in said and "together" in said and "audit line holds no fingerprints" in said
