@@ -33,6 +33,12 @@ UNREAD = frozenset({"FAILED", "REJECTED", "NEEDS_PASSWORD"})
 """A paper in one of these was sent but not read (a status of None, for prepared demo data, counts as read)."""
 
 
+def _counts(doc_type: str, holder_role: str | None) -> bool:
+    """A bank statement is the applicant's paper only when it is the applicant's account: the analysis needs that one,
+    so a related company's or a promoter's statement does not stand in for it. A role not known counts, as before."""
+    return doc_type != "BANK_STATEMENT" or holder_role in (None, "APPLICANT")
+
+
 def way_view(services: Services, case_id: str) -> WayView | None:
     case, work = services.get_case(case_id), services.get_workflow(case_id)
     if case is None or work is None:
@@ -40,7 +46,11 @@ def way_view(services: Services, case_id: str) -> WayView | None:
     packet = services.get_review_packet(case_id)
     kinds = {d.doc_type for d in work.documents if d.doc_type is not None}
     read = {
-        d.doc_type for d in work.documents if d.doc_type is not None and d.read_status not in UNREAD
+        d.doc_type
+        for d in work.documents
+        if d.doc_type is not None
+        and d.read_status not in UNREAD
+        and _counts(d.doc_type, d.holder_role)
     }
     way = way_to_yes(
         case.model_dump(mode="json"),

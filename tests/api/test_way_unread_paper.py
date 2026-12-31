@@ -36,3 +36,34 @@ def test_an_unread_statement_is_asked_for_again_not_called_here(tmp_path: Path) 
     texts = [s["text"] for s in way["steps"]]
     assert "All papers are here." not in texts
     assert texts == ["The bank statement was sent but could not be read."]
+
+
+@pytest.mark.parametrize("role", ["RELATED_ENTITY", "PROMOTER"])
+def test_the_applicants_statement_unread_is_asked_for_though_another_partys_was_read(
+    tmp_path: Path, role: str
+) -> None:
+    """Sathwik's review of 489: a readable statement of a related company or a promoter does not stand in for the
+    applicant's, because the analysis needs the applicant's. The panel asked to start again."""
+    desk = Desk(tmp_path)
+    case_id = desk.h.create_case(BUSINESS)
+    unreadable = next(p.pdf for p in benchmark.case_s1().papers if p.slot == "BANK_STATEMENT")
+    for f in lab.make(lab.Choice("none", business=BUSINESS))[0]:
+        if f.slot == "BANK_STATEMENT":
+            desk.send(case_id, lab.File(f.slot, f.name, unreadable, f.holder, f.role))
+            desk.send(case_id, lab.File(f.slot, "other.pdf", f.pdf, "Kavya Agencies", role))
+        else:
+            desk.send(case_id, f)
+    with contextlib.suppress(AssertionError):  # no review packet: the case waits for papers
+        desk.run(case_id)
+    statements = [
+        (d["read_status"], d["holder_role"])
+        for d in desk.get(case_id, "/workflow")["documents"]
+        if d["doc_type"] == "BANK_STATEMENT"
+    ]
+    assert sorted(statements) == sorted([("FAILED", "APPLICANT"), ("PARSED", role)])
+    way = desk.h.client.get(
+        f"/api/v1/insight/cases/{case_id}/way", headers=desk.h.headers("officer1")
+    ).json()
+    assert [s["text"] for s in way["steps"]] == [
+        "The bank statement was sent but could not be read."
+    ]
