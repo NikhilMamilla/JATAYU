@@ -36,9 +36,9 @@ def test_the_helper_lists_the_shipped_rules() -> None:
     assert len(ALL_IDS) == 15 and len(PRE_IDS) == 12
     assert list(ALL_IDS) == sorted(ALL_IDS) and len(set(ALL_IDS)) == 15
     assert set(ALL_IDS) - set(PRE_IDS) == {"POL-AMT-001", "POL-TEN-001", "POL-DSCR-001"}
-    assert required_rule_ids(BUNDLE, PolicyStage.PROPOSAL) == tuple(sorted(
-        set(ALL_IDS) - set(PRE_IDS)
-    ))
+    assert required_rule_ids(BUNDLE, PolicyStage.PROPOSAL) == tuple(
+        sorted(set(ALL_IDS) - set(PRE_IDS))
+    )
 
 
 def _drop(monkeypatch: pytest.MonkeyPatch, codes: set[str]) -> None:
