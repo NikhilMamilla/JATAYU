@@ -11,6 +11,7 @@ import jwt
 import pytest
 from fastapi.testclient import TestClient
 from tests.api.helpers import TEST_SECRET, Harness
+from tests.ingestion.conftest import synthetic_key
 
 from saakshya.api.app import create_app
 from saakshya.api.deps import ApiSettings
@@ -139,6 +140,9 @@ def test_t_auth_10_login_attempts_are_audited_without_raw_username(h: Harness) -
     assert "wrong-password" not in dumped
 
 
+_WRONG = synthetic_key("auth-per-address-wrong")
+
+
 def _per_address(h: Harness) -> int:
     return 10 * h.settings.login_max_failures
 
@@ -146,9 +150,9 @@ def _per_address(h: Harness) -> int:
 def test_t_auth_45_many_names_from_one_address_get_locked(h: Harness) -> None:
     named_lock = Harness()
     for _ in range(named_lock.settings.login_max_failures):
-        _login(named_lock, "officer1", "wrong-password")
+        _login(named_lock, "officer1", _WRONG)
     for i in range(_per_address(h)):  # one guess per name: no name reaches its own limit
-        assert _err(_login(h, f"guess{i}", "wrong-password"))["code"] == "E-AUTH-001"
+        assert _err(_login(h, f"guess{i}", _WRONG))["code"] == "E-AUTH-001"
     locked = _login(h, "officer1", h.passwords["officer1"])
     assert locked.status_code == 429  # type: ignore[attr-defined]
     # the same answer as a locked name: it tells nothing about which names exist
@@ -161,7 +165,7 @@ def test_t_auth_45_many_names_from_one_address_get_locked(h: Harness) -> None:
 
 def test_t_auth_46_a_locked_address_does_not_lock_another_address(h: Harness) -> None:
     for i in range(_per_address(h)):
-        _login(h, f"guess{i}", "wrong-password")
+        _login(h, f"guess{i}", _WRONG)
     assert _login(h, "admin1", h.passwords["admin1"]).status_code == 429  # type: ignore[attr-defined]
     other = TestClient(h.app, raise_server_exceptions=False, client=("203.0.113.7", 50000))
     resp = other.post(LOGIN, json={"username": "admin1", "password": h.passwords["admin1"]})
@@ -173,7 +177,7 @@ def test_t_auth_47_normal_sign_ins_with_typos_never_reach_the_address_limit(h: H
     for _ in range(2):  # a long demo day on one laptop: every user signs in, after a few typos each
         for name in users:
             for _ in range(h.settings.login_max_failures - 1):
-                assert _err(_login(h, name, "wrong-password"))["code"] == "E-AUTH-001"
+                assert _err(_login(h, name, _WRONG))["code"] == "E-AUTH-001"
             assert _login(h, name, h.passwords[name]).status_code == 200  # type: ignore[attr-defined]
 
 
