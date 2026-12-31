@@ -1,7 +1,7 @@
 """K4: text that comes from a paper or from the person who opens a case can never act in the memo.
 
 The business name holds HTML, a markdown link, a URL and an entity. It is run through the real graph and read back
-through the API (case and report; the certificate is not on main yet, see the note in the pull request). Where a hostile value could reach a rule or the memo, it is shown to
+through the API (case, report and certificate). Where a hostile value could reach a rule or the memo, it is shown to
 stay plain text or to be refused; an honest name with `&`, dots and brackets is never changed.
 """
 
@@ -122,7 +122,7 @@ def _decided_case(h: StoreHarness, label: str) -> str:  # noqa: F811
 
 
 @pytest.mark.parametrize("label", [HOSTILE, HONEST])
-def test_the_name_comes_back_exactly_as_text_from_the_case_and_the_report(
+def test_the_name_comes_back_exactly_as_text_from_the_case_the_report_and_the_certificate(
     h: StoreHarness,  # noqa: F811
     label: str,
 ) -> None:
@@ -135,3 +135,6 @@ def test_the_name_comes_back_exactly_as_text_from_the_case_and_the_report(
     # unchanged: not stripped, not escaped, not turned into anything
     assert case["applicant_label"] == label
     assert report["case"]["applicant_label"] == label
+    certificate = h.client.get(f"{CASES}/{case_id}/certificate", headers=headers).json()
+    assert certificate["business"] == label
+    assert certificate["all_match"] is True
