@@ -1,10 +1,13 @@
 """Agent 5: Policy & Compliance. Real engine, two passes, findings.
 
+What really runs: `make_run(bundle)` builds the agent. It judges every rule of the pinned policy and stores one result each.
+Who calls it: `orchestrator/graph.py` (`_resolve`), once per run, with the policy bundle pinned for that run.
+Why `IS_STUB = True` stays: the registry's default `run` is only a fallback that does no work; the graph never uses it.
+
 Owner: Saket
 Allowed imports: contracts, kernel, ports
-Status: `make_run(bundle)` is REAL for both passes; the default `run` (what the registry finds
-until the orchestrator wires the bundle, W2-NK-03) is still the honest stub, so `IS_STUB` stays True
-until that wiring lands and Nikhil's marker test is updated.
+Status: `make_run(bundle)` is REAL for both passes. The default `run` (what the registry finds) is the honest
+stub, so `IS_STUB` stays True; a marker test pins that.
 
 Pass 1 (no proposal in the run yet) evaluates the PRE_STRUCTURING rules against facts built from the
 store (`case_facts`). Pass 2 (a proposal exists) evaluates only the PROPOSAL-stage rules
@@ -18,10 +21,9 @@ Findings (decisions D4): one deterministic finding per rule that did not PASS (`
 structure is feasible. A rule that later passes supersedes its earlier finding. The findings are
 also returned in `AgentOutput.findings`: that is the exceptions list for the officer.
 
-The agent has no way to receive the policy bundle through `AgentContext` today, so the default `run`
-reports INCONCLUSIVE with `POLICY_BUNDLE_NOT_WIRED` instead of guessing or reading a file (agents do
-no file I/O). The orchestrator is expected to build the real function once at worker start:
-`make_run(load_policy_from_text(text))`.
+`AgentContext` does not carry the policy bundle, so the default `run` reports INCONCLUSIVE with
+`POLICY_BUNDLE_NOT_WIRED` instead of guessing or reading a file (agents do no file I/O). The graph builds the
+real function with `make_run(bundle)` whenever it has a bundle, which every real run does.
 
 Never raises. Never uses `ctx.llm`. Error messages carry the exception class only, never values.
 """
