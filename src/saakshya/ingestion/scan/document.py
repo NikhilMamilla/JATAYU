@@ -41,7 +41,7 @@ DETAIL_BY_RULE: Final = {
 }
 DETAIL_PHRASE: Final = "an instruction-like phrase is present in the page text"
 DETAIL_FORMAT: Final = "text contains zero-width or other invisible format characters"
-DETAIL_MIXED: Final = "a word mixes Latin letters with Cyrillic or Greek letters"
+DETAIL_MIXED: Final = "a word mixes Latin letters with Cyrillic, Greek or Devanagari letters"
 _TEXT_DETAIL: Final = {"zero_width": DETAIL_FORMAT, "mixed_script": DETAIL_MIXED}
 
 
