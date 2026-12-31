@@ -1,9 +1,11 @@
 """A study, not a rule: honest firms that trade in a triangle against real circles, and four ideas to tell them apart.
 
-    python -m synthetic.lab.triangles [GROUPS]
+    python -m synthetic.lab.triangles [GROUPS] [FIRST_SEED]
 
 It calls the real circle search (`kernel.recon.cycles`) and then asks each idea which of the circles found it would
-keep. Nothing in the agents reads this file. The money is made up; the same seed always gives the same groups."""
+keep. Nothing in the agents reads this file. The money is made up; the same seed always gives the same groups.
+
+"First trip" counts only the one trip the officer reads first: the earliest one, and the one the search now shows."""
 
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ QUICK_DAYS = 7
 UNUSUAL = 2
 SAME_BP = 100
 SIZES = 10
+WHICH = ("earliest trip", "shown trip")
 
 
 @dataclass(frozen=True, slots=True)
@@ -147,16 +150,47 @@ def _flags(moves: Sequence[Move]) -> dict[str, tuple[bool, set[tuple[str, str, i
     return out
 
 
-def group(n: int, seed: int) -> dict[tuple[str, str], bool]:
+def first_trip(planted: Sequence[Move], cycles: Sequence[CircularCycle], need: int) -> list[bool]:
+    """Does the first trip name `need` payments of one planted trip? For the earliest trip, then for the shown one."""
+    out = []
+    for trips in ([c.chains[0] for c in cycles], [c.shown for c in cycles]):
+        named = [
+            {(p.payer, p.payee, p.amount_paise) for t in trip for p in t.parts or (t,)}
+            for trip in trips
+        ]
+        real = [(m.payer, m.payee, m.amount) for m in planted]
+        out.append(
+            any(
+                sum(x in names for x in real[i : i + 3]) >= need
+                for names in named
+                for i in range(0, len(real), 3)
+            )
+        )
+    return out
+
+
+def group(n: int, seed: int) -> dict[tuple[str, str], int]:
     """One honest group, and the same group with each kind of circle planted in it. A circle counts as caught only
     when at least two of its own payments are in what the idea keeps, not when the group is flagged by chance."""
     r = random.Random(f"triangle-{n}-{seed}")  # noqa: S311 (made-up payments, not a secret)
     moves, usual = honest(r, n)
-    out = {(idea, "honest"): flagged for idea, (flagged, _) in _flags(moves).items()}
+    out: dict[tuple[str, str], int] = {
+        (idea, "honest"): flagged for idea, (flagged, _) in _flags(moves).items()
+    }
     equal = any(not c.shrinks for c in search_cycles(case(moves)).cycles)
     out[("As today", "honest, equal circle")] = equal
+    shapes = ("equal amounts", "each firm keeps a part")
+    for shape in shapes:
+        for what in ("planted", *(f"{a}, {b}" for a in ("2 of 3", "all 3") for b in WHICH)):
+            out[(f"First trip, {shape}", what)] = 0
     for kind in KINDS:
         planted = circle(r, kind, usual)
+        shape = f"First trip, {shapes[planted[0].amount != planted[1].amount]}"
+        out[(shape, "planted")] += 1
+        found = search_cycles(case([*moves, *planted])).cycles
+        for need, words in ((2, "2 of 3"), (3, "all 3")):
+            for which, hit in zip(WHICH, first_trip(planted, found, need), strict=True):
+                out[(shape, f"{words}, {which}")] += hit
         mine = [(m.payer, m.payee, m.amount) for m in planted]
         for idea, (_, kept) in _flags([*moves, *planted]).items():
             out[(idea, kind.name)] = any(
@@ -165,16 +199,16 @@ def group(n: int, seed: int) -> dict[tuple[str, str], bool]:
     return out
 
 
-def main(groups: int) -> None:
+def main(groups: int, first: int = 0) -> None:
     say = sys.stdout.write
-    say(f"{groups} groups for each number\n")
+    say(f"{groups} groups for each number, from seed {first}\n")
     with ProcessPoolExecutor(4) as pool:
         for n in PAYMENTS:
-            results = list(pool.map(partial(group, n), range(groups), chunksize=10))
+            results = list(pool.map(partial(group, n), range(first, first + groups), chunksize=10))
             say(f"\n{n} payments a year\n")
             for key in results[0]:
                 say(f"  {key[0]:<34}{key[1]:<40}{sum(x[key] for x in results)}\n")
 
 
 if __name__ == "__main__":
-    main(int(sys.argv[1]) if len(sys.argv) > 1 else 300)
+    main(*(int(a) for a in sys.argv[1:3] or ["300"]))
