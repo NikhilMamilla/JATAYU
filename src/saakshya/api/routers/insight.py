@@ -42,7 +42,7 @@ def ask_helper(
     body: HelperBody, request: Request, user: AnyRoleDep, services: ServicesDep
 ) -> HelperView:
     """One question about the cases, the lending rules or this app. A general one may go to an online model."""
-    return ask_sarathi(services, request.app.state.guide, body)
+    return ask_sarathi(services, request.app.state.guide, body, user.role)
 
 
 @router.get("/api/v1/insight/guide", response_model=GuideSwitchView, responses=_ERRORS)
