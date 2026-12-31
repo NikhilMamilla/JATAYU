@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# The WSL side of demo_live.ps1, the live demo: start | passwords | stop. Synthetic data only.
+# The WSL side of demo_live.ps1, the live demo: up | check | start | passwords | stop. Synthetic data only.
+#   up:        the one command. A demo that runs and passes `check` is reported again, unchanged. One that is left
+#              from before (for example after a restart) is stopped with `stop` first. Then: check the machine, start,
+#              check again. Two runs in a row end with the same lines.
+#   check:     changes nothing. Says OK or MISSING for Docker, the images, the ports, the web packages and, when a demo
+#              runs, its database, its users (counted by role, no name), the API, the web app and the worker.
 #   start:     seeds a NEW database file with three cases (spikes/rishith/seed_live_demo.py, which runs the
 #              real worker once on them), writes one set of clean synthetic PDFs for the New case step, then starts the
 #              API in store mode, the web app and the REAL worker, which keeps running so a newly uploaded case is
@@ -16,7 +21,74 @@ compose="docker compose -f docker/docker-compose.yml"
 python="docker run --rm -e PYTHONPATH=.:src -v $repo:/workspace -w /workspace -u $(id -u):$(id -g) saakshya-dev:local python"
 worker_cmd="${DEMO_WORKER_CMD:-python -m saakshya.orchestrator.main}"
 
+self=spikes/rishith/demo_live.sh
+running() { [ -n "$1" ] && [ "$(docker inspect -f '{{.State.Running}}' "$1" 2> /dev/null)" = true ]; }
+missing=0
+ok() { echo "OK $1"; }
+no() { echo "MISSING $1"; missing=1; }
+
+check() {
+    missing=0
+    if ! docker info > /dev/null 2>&1; then
+        no "Docker is not running: start Docker Desktop"
+        echo "CHECK=FAIL"
+        return 1
+    fi
+    ok "Docker is running"
+    for image in saakshya-dev:local saakshya-web:local; do
+        if docker image inspect "$image" > /dev/null 2>&1; then ok "image $image"; else no "image $image: build it with $compose build"; fi
+    done
+    if [ ! -f "$state" ]; then
+        for port in 8000 5173; do
+            if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:$port/"; then no "port $port is used by another program"; else ok "port $port is free"; fi
+        done
+        if $compose run --rm --no-deps --entrypoint sh web -c "test -x node_modules/.bin/vite" < /dev/null > /dev/null 2>&1; then
+            ok "web packages are installed"
+        else
+            no "web packages: run make web-check once"
+        fi
+    else
+        . "$state"
+        if [ -f "$db" ]; then ok "database $db"; else no "database $db"; fi
+        roles=$($python -c "import sqlite3,sys; c=sqlite3.connect('file:'+sys.argv[1]+'?mode=ro', uri=True); print(' '.join(f'{r}={n}' for r, n in c.execute('SELECT UPPER(role), COUNT(*) FROM users WHERE active=1 GROUP BY UPPER(role) ORDER BY 1')))" "$db" < /dev/null 2> /dev/null || true)
+        case " $roles " in
+            *" ADMIN="*" ANALYST="*" OFFICER="*) ok "users $roles" ;;
+            *) no "users: an admin, an analyst and an officer are needed (found: ${roles:-none})" ;;
+        esac
+        if curl -sf -o /dev/null --max-time 5 http://127.0.0.1:8000/api/v1/ready; then ok "API is ready"; else no "API is not ready on port 8000"; fi
+        if curl -sf -o /dev/null --max-time 20 http://127.0.0.1:5173/src/main.tsx; then ok "web app builds and is served on port 5173"; else no "web app on port 5173"; fi
+        if running "$worker"; then ok "worker is running"; else no "worker is not running"; fi
+    fi
+    if [ "$missing" = 0 ]; then echo "CHECK=OK"; else echo "CHECK=FAIL"; fi
+    return "$missing"
+}
+
+ready() {
+    . "$state"
+    echo "READY=http://127.0.0.1:5173"
+    echo "FILES=$(wslpath -w "$files")"
+    cat "$files.txt"
+}
+
 case "${1:-}" in
+check)
+    check
+    ;;
+up)
+    if [ -f "$state" ]; then
+        . "$state"
+        if running "$api" && running "$worker" && check; then
+            ready
+            exit 0
+        fi
+        echo "a demo from before is not running as it should (for example after a restart): stopping what is left of it"
+        bash "$self" stop
+    fi
+    check || exit 1
+    bash "$self" start | sed 's/^/  start: /' || { echo "STOP: the start step failed (its lines are above)"; exit 1; }
+    check || exit 1
+    ready
+    ;;
 start)
     if [ -f "$state" ]; then
         echo "STOP: a live demo is already started ($state); run the stop option first"
@@ -69,9 +141,7 @@ start)
     for _ in $(seq 1 90); do
         if curl -sf -o /dev/null http://127.0.0.1:8000/api/v1/ready && curl -sf -o /dev/null http://127.0.0.1:5173/ \
             && [ "$(docker logs "$worker" 2>&1 | grep -c '^worker started')" -gt 0 ]; then
-            echo "READY=http://127.0.0.1:5173"
-            echo "FILES=$(wslpath -w "$files")"
-            cat "$files.txt"
+            ready
             exit 0
         fi
         if [ "$(docker inspect -f '{{.State.Running}}' "$worker" 2> /dev/null)" != true ]; then
@@ -105,7 +175,7 @@ stop)
     echo "stopped the worker, the API and the web app; the database stays at $db"
     ;;
 *)
-    echo "usage: demo_live.sh start|passwords|stop"
+    echo "usage: demo_live.sh up|check|start|passwords|stop"
     exit 2
     ;;
 esac
