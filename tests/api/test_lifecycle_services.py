@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from httpx import Response
 from pydantic import ValidationError
 from tests.api.helpers import TEST_SECRET, FakeClock, dev_settings
-from tests.store.policy_seed import passing_hard_result
+from tests.store.policy_seed import ACTIVE_RULES, passing_hard_result
 from tests.store.sealed import sealed
 
 import saakshya.api.lifecycle_services as lifecycle_services_module
@@ -48,6 +48,7 @@ from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.proposal import LoanProposal
 from saakshya.contracts.risk import RiskGrade
 from saakshya.contracts.transactions import Transaction
+from saakshya.orchestrator import policy_wiring
 from saakshya.store import db, lifecycle
 from saakshya.store.decisions import RoleNotAllowedError
 from saakshya.store.repos import (
@@ -233,7 +234,13 @@ def _simulate_worker(
         )
         for objection in objections:
             objections_repo.insert_objection(h.conn, case_id, run_no, objection, at=at)
-        for result in policy or (passing_hard_result(),):  # a real run always has results
+        given = {r.rule_id for r in policy}  # a real run has a result for every rule of the policy
+        rest = tuple(
+            passing_hard_result().model_copy(update={"rule_id": rule_id})
+            for rule_id in ACTIVE_RULES
+            if rule_id not in given
+        )
+        for result in (*policy, *rest):
             policy_results.insert_policy_result(h.conn, case_id, run_no, result, at=at)
         cases.update_case_status(
             h.conn,
@@ -624,6 +631,36 @@ def test_an_edited_amount_is_409_and_the_loan_stays_undecided(h: StoreHarness) -
     )
     assert (resp.status_code, _err(resp)) == (409, "E-DEC-001")
     assert h.count("decisions", case_id) == 0
+
+
+def _decide(h: StoreHarness, case_id: str, body: dict[str, Any], key: str) -> Response:
+    return h.client.post(
+        f"{CASES}/{case_id}/decision", json=body, headers=h.headers("officer2", key)
+    )
+
+
+@pytest.mark.parametrize("rule_id", ACTIVE_RULES)
+def test_approve_is_refused_when_any_one_rule_has_no_result(h: StoreHarness, rule_id: str) -> None:
+    case_id, packet = _ready_case(h)
+    with db.transaction(h.conn):
+        h.conn.execute("DELETE FROM policy_results WHERE rule_id = ?", (rule_id,))
+    refused = _decide(h, case_id, _decision_body(packet), "idem-rule-missing-1")
+    assert (refused.status_code, _err(refused)) == (409, "E-DEC-006")
+
+
+def test_approve_is_refused_when_the_policy_cannot_be_loaded(
+    h: StoreHarness, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    case_id, packet = _ready_case(h)
+    empty = tmp_path / "no-policy"
+    empty.mkdir()
+    monkeypatch.setattr(policy_wiring, "POLICY_DIR", empty)
+    refused = _decide(h, case_id, _decision_body(packet), "idem-no-policy-1")
+    assert (refused.status_code, _err(refused)) == (409, "E-DEC-006")
+    last = audit_log.list_for_case(h.conn, case_id, limit=1000)
+    assert "E-DEC-006" in [e.error_code for e in last]
+    body = _decision_body(packet, "REJECT", "the policy could not be read")
+    assert _decide(h, case_id, body, "idem-no-policy-2").status_code in (200, 201)
 
 
 def test_t_api_96_objection_answer_guards(h: StoreHarness) -> None:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from collections.abc import Collection
 from typing import Final
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
@@ -97,6 +98,25 @@ class PapersClosedError(ValueError):
         self.status = status
 
 
+class ShortIdTakenError(ValueError):
+    """Raised by `register_document`: a different file of the same case starts its SHA-256 with the same 6 hex
+    characters. Evidence ids carry only those 6 characters (`contracts/ids.py`), so the two files could not be told
+    apart. `doc_id` is the paper already registered."""
+
+    def __init__(self, doc_id: str) -> None:
+        super().__init__("another paper of this case has the same short id")
+        self.doc_id = doc_id
+
+
+def _short_id_owner(conn: sqlite3.Connection, document: Document) -> str | None:
+    """The paper of the case, other than this same file, whose SHA-256 starts with the same 6 hex characters. The
+    contract keeps every `sha256` lowercase hex, so the characters compare as they are."""
+    for known in documents.list_documents(conn, document.case_id):
+        if known.sha256 != document.sha256 and known.sha256[:6] == document.sha256[:6]:
+            return known.doc_id
+    return None
+
+
 def register_document(
     conn: sqlite3.Connection,
     clock: Clock,
@@ -109,9 +129,14 @@ def register_document(
     ingestion/upload") and record `DOCUMENT_REGISTERED`. Idempotent on `(case_id, sha256)`: a
     repeat registration of the same file content audits nothing new and returns the existing
     document unchanged. Raises `PapersClosedError` (no write) for a new paper on a case that is not in
-    `RUN_STARTABLE`: a run that started while the file was being checked must not get one more paper."""
+    `RUN_STARTABLE`: a run that started while the file was being checked must not get one more paper. Raises
+    `ShortIdTakenError` (no write) for a different file whose first 6 hex characters are another paper's of the
+    case: checked inside this transaction, so two uploads finishing at the same moment cannot both pass."""
     at = clock.now()
     with db.transaction(conn):
+        taken = _short_id_owner(conn, document)
+        if taken is not None:
+            raise ShortIdTakenError(taken)
         inserted = documents.insert_document(conn, document, at=at)
         if inserted:
             case = cases.get_case(conn, document.case_id)
@@ -633,11 +658,17 @@ def submit_decision(
     actor_user_id: str,
     *,
     request_id: str,
+    required_rule_ids: Collection[str] = (),
 ) -> Decision:
     """Calls `store.decisions.finalize_decision`, the approval invariant. See that module for
     the full rule set and its error-code mapping."""
     return decisions_core.finalize_decision(
-        conn, clock, request, actor_user_id=actor_user_id, request_id=request_id
+        conn,
+        clock,
+        request,
+        actor_user_id=actor_user_id,
+        request_id=request_id,
+        required_rule_ids=required_rule_ids,
     )
 
 

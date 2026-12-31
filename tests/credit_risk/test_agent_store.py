@@ -49,6 +49,7 @@ def _run_on_store(conn: sqlite3.Connection, builder: Builder) -> tuple[str, Agen
     bundle, _label = builder(1)
     case_id = seed_case_from_bundle(conn, clock, bundle)
     lifecycle.start_run(conn, clock, case_id, request_id="req-cr-1")
+    lifecycle.begin_run(conn, clock, case_id, 1, policy_hash="a" * 64, request_id="req-cr-1")
     out = _call(conn, clock, case_id)
     return case_id, out, clock
 

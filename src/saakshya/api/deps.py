@@ -23,6 +23,7 @@ from fastapi import Depends, Header, Request
 from pydantic import BaseModel, ConfigDict, Field, SecretStr, model_validator
 
 from saakshya.api.activity_view import ActivityView
+from saakshya.api.certificate_view import CertificateView
 from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
 from saakshya.api.errors import ApiError
 from saakshya.api.report_view import CaseReportView
@@ -314,6 +315,11 @@ class Services(Protocol):
 
     def list_sanctions(self) -> SanctionsView:
         """The approved loans, newest first: draft entries of a practice ledger. A read only."""
+        ...
+
+    def get_certificate(self, case_id: str) -> CertificateView | None:
+        """The integrity check of the latest decision of a case, or `None` when the case is unknown or has no
+        decision. A read only."""
         ...
 
     def get_activity(self, case_id: str) -> ActivityView | None:

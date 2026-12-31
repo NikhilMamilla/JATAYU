@@ -12,6 +12,7 @@ import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.orchestrator.scripted import scripted
+from tests.store.policy_seed import ACTIVE_RULES
 from tests.store.sealed import stored_hashes
 from tests.store.test_decisions import _proposal
 
@@ -239,7 +240,14 @@ def test_scenarios_reach_the_gate_and_a_hard_policy_result_blocks_approve(
     assert bool(open_hard_objections) == hard_blocked
     refused = False
     try:
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="req-2",
+            required_rule_ids=ACTIVE_RULES,
+        )
     except (PolicyBlockedError, OpenCriticalObjectionError):
         refused = True
         last = conn.execute(

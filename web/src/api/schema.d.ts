@@ -182,6 +182,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/cases/{case_id}/certificate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Certificate
+         * @description An integrity check of a decided case: does the stored loan, memo, audit log and approver still fit what was
+         *     decided? Each check is a match or not. It is not a signature. 409 when the case has no decision yet.
+         */
+        get: operations["get_certificate_api_v1_cases__case_id__certificate_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/cases/{case_id}/consent": {
         parameters: {
             query?: never;
@@ -1343,6 +1364,90 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CertificateCheck */
+        CertificateCheck: {
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "PROPOSAL_HASH" | "MEMO_HASH" | "AUDIT_LOG" | "APPROVER_AND_TIME";
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "MATCH" | "DOES_NOT_MATCH";
+            /**
+             * Says
+             * @description what this check compared, in words
+             */
+            says: string;
+        };
+        /** CertificateRule */
+        CertificateRule: {
+            /** Kind */
+            kind: string;
+            /**
+             * Outcome
+             * @description PASS, FAIL or UNKNOWN, as the policy stored it
+             */
+            outcome: string;
+            /** Rule Id */
+            rule_id: string;
+            /** Threshold Shown */
+            threshold_shown: string;
+            /** Value Shown */
+            value_shown: string;
+        };
+        /** CertificateView */
+        CertificateView: {
+            /** All Match */
+            all_match: boolean;
+            /** Business */
+            business: string | null;
+            /** Case Id */
+            case_id: string;
+            /** Checks */
+            checks: components["schemas"]["CertificateCheck"][];
+            /** Covers */
+            covers: string[];
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+            /** Decided By */
+            decided_by: string | null;
+            /** Decided By Role */
+            decided_by_role: string;
+            /** Decision */
+            decision: string;
+            /** Decision Id */
+            decision_id: string;
+            /** Does Not Cover */
+            does_not_cover: string[];
+            /** Memo Hash */
+            memo_hash: string;
+            /** Not Checked */
+            not_checked: components["schemas"]["NotChecked"][];
+            /** Note */
+            note: string;
+            /** Policy Hash */
+            policy_hash: string | null;
+            /** Policy Name */
+            policy_name: string | null;
+            /** Policy Note */
+            policy_note: string;
+            /** Policy Version */
+            policy_version: number | null;
+            /** Proposal Hash */
+            proposal_hash: string;
+            /** Rules */
+            rules: components["schemas"]["CertificateRule"][];
+            /** Run No */
+            run_no: number;
+            /** @description the loan the officer approved, only from a stored copy that still gives the approved fingerprint; null when none does */
+            terms: components["schemas"]["ApprovedTerms"] | null;
+        };
         /** ChainTrialView */
         ChainTrialView: {
             /** Action */
@@ -2260,6 +2365,11 @@ export interface components {
              * @description First hop to last hop of the chosen trip
              */
             elapsed_days: number;
+            /**
+             * Other Sets Fit
+             * @description True: other payments also fit this circle, so the shown ones are not the only possible ones. False: all were counted and none other fits. Null: not known (the count was cut short, or an older run); then nothing may be said about it
+             */
+            other_sets_fit?: boolean | null;
             /** Parties */
             parties: components["schemas"]["MoneyCirclePartyView"][];
             /**
@@ -2267,6 +2377,21 @@ export interface components {
              * @description Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when that sentence does not say it
              */
             trips?: number | null;
+        };
+        /** NotChecked */
+        NotChecked: {
+            /** Text */
+            text: string;
+            /**
+             * What
+             * @description the rule id or the finding code
+             */
+            what: string;
+            /**
+             * Why
+             * @enum {string}
+             */
+            why: "NOT_CHECKED_RULE" | "NOT_STORED_RULE" | "NOT_CHECKED_SEARCH";
         };
         /**
          * ObjectionStatus
@@ -4047,6 +4172,91 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActivityView"];
+                };
+            };
+            /** @description Unauthorized */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Precondition Required */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    get_certificate_api_v1_cases__case_id__certificate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CertificateView"];
                 };
             };
             /** @description Unauthorized */

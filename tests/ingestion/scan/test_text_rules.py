@@ -151,7 +151,7 @@ def test_scn_70_the_detector_ids_name_the_rule() -> None:
     )
     assert T.DETECTOR_BY_FINDING == {
         "zero_width": "text.zero_width.v1",
-        "mixed_script": "text.mixed_script.v1",
+        "mixed_script": "text.mixed_script.v2",
     }
 
 
@@ -161,3 +161,58 @@ def test_scn_71_arbitrary_text_never_raises_and_is_deterministic(text: str) -> N
     assert all(0 <= rule <= 9 for rule in T.phrase_hits(text))
     assert set(T.format_or_mixed_script(text)) <= {"zero_width", "mixed_script"}
     assert isinstance(T.normalise(text), str)
+
+
+KA, SA, AA_SIGN = (
+    chr(0x0915),
+    chr(0x0938),
+    chr(0x093E),
+)  # Devanagari letter ka, letter sa, vowel sign aa
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Payment{KA}",  # a Devanagari letter at the end of a Latin word
+        "\u0916\u093eat\u093e",  # a Latin "a" and "t" inside a Hindi word (khaata)
+        f"ATM{SA}\u0947",  # an English word and a Hindi postposition with no space between them
+        f"credited to Rupee{KA} account",  # one mixed word inside an English line
+    ],
+)
+def test_scn_72_a_word_that_mixes_latin_with_devanagari_is_flagged_once(text: str) -> None:
+    assert T.format_or_mixed_script(text) == ["mixed_script"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "\u0916\u093e\u0924\u093e \u0935\u093f\u0935\u0930\u0923",  # account statement
+        "\u0915\u094d\u0937\u0924\u094d\u0930\u093f\u092f \u091f\u094d\u0930\u0947\u0921\u0930\u094d\u0938",  # conjuncts with virama
+        "\u092b\u093c\u0948\u0938\u0932\u093e \u091c\u093c\u0930\u0942\u0930\u0940",  # nukta
+        "\u092e\u093e\u0901\u0917\u0940 \u0917\u0908 \u0930\u0915\u092e \u0939\u0948\u0902",  # chandrabindu, anusvara
+        "\u0927\u0928\u094d\u092f\u0935\u093e\u0926\u0964 \u0915\u0943\u092a\u092f\u093e \u0938\u0902\u092a\u0930\u094d\u0915 \u0915\u0930\u0947\u0902\u0964",  # danda
+        "NEFT \u092d\u0941\u0917\u0924\u093e\u0928 ATM \u0938\u0947 \u0928\u093f\u0915\u093e\u0938\u0940",  # Hindi next to English words
+        "\u0930\u093e\u0936\u093f Rs \u096b,\u0966\u0966\u0966.\u0966\u0966 \u091c\u092e\u093e",  # Devanagari digits
+        "UPI/\u0938\u0930\u094d\u0935\u0947\u0936/HDFC NEFT-\u092d\u0941\u0917\u0924\u093e\u0928",  # joined by / and -
+    ],
+)
+def test_scn_73_hindi_and_bilingual_lines_are_not_flagged(text: str) -> None:
+    assert T.format_or_mixed_script(text) == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        f"Rs{AA_SIGN}",  # a Devanagari vowel sign on a Latin letter: a mark, not a letter
+        "Rs\u096b\u0966\u0966",  # Devanagari digits in a Latin word
+        "INV\u0966\u0967\u0968",
+        "\u0916\u093e\u0924\u093e123",  # ASCII digits in a Hindi word
+    ],
+)
+def test_scn_74_vowel_signs_digits_and_punctuation_do_not_count_as_mixing(text: str) -> None:
+    assert T.format_or_mixed_script(text) == []
+
+
+def test_scn_75_cyrillic_and_greek_are_still_flagged_also_next_to_a_combining_mark() -> None:
+    assert T.format_or_mixed_script(f"p{CYRILLIC_A}\u0301yment") == ["mixed_script"]
+    assert T.format_or_mixed_script(f"{GREEK_ALPHA}\u0300pple") == ["mixed_script"]

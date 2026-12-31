@@ -547,6 +547,11 @@ _ONE_OR_MANY = re.compile(
     r"|\bduplicate (?:part(?:y|ies)|payers?|customers?|buyers?)\b",
     re.I,
 )
+_CIRCLE_NOT_CHECKED: Final = {
+    "MULTIHOP_NOT_ASSESSABLE": "because the case has the bank statements of one account holder only",
+    "CYCLE_SEARCH_TRUNCATED": "because the search stopped at its limit",
+}
+"""The Fraud agent's findings that say why no search for money circles ran to its end."""
 ASK_THE_OWNER: Final = (
     "The papers do not say who owns these companies, so the officer has to ask the owner."
 )
@@ -581,8 +586,10 @@ def related(
     others = sorted({_title(n) for n in paid if names_it(n, question)} - {_title(n) for n in asked})  # fmt: skip
     if not asked and not others:
         asked = list(inside)
+    unchecked = next((why for code, why in _CIRCLE_NOT_CHECKED.items() if any(f.get("code") == code for f in findings)), None)  # fmt: skip
     if not asked and not others:
-        return (("No money circle was found in this case. " + ASK_THE_OWNER, ()),)
+        none = "No money circle was found in this case." if unchecked is None else f"We could not check for money circles in this case, {unchecked}."  # fmt: skip
+        return ((f"{none} {ASK_THE_OWNER}", ()),)
     out: list[tuple[str, tuple[str, ...]]] = []
     if asked:
         f = inside[asked[0]]
@@ -596,7 +603,8 @@ def related(
             continue
         came, went = (sum(t.amount_paise for t in mine if t.direction == d) for d in ("CR", "DR"))
         sums = " and ".join(x for x in (f"{money(came)} came in" if came else "", f"{money(went)} went out" if went else "") if x)  # fmt: skip
-        circle = "" if any(_title(n) == name for n in asked) else " No money circle was found with this company."  # fmt: skip
+        none = " No money circle was found with this company." if unchecked is None else f" We could not check for a money circle with this company, {unchecked}."  # fmt: skip
+        circle = "" if any(_title(n) == name for n in asked) else none
         out.append((f"{len(mine)} payment{'' if len(mine) == 1 else 's'} with {name} in the bank statement: {sums}.{circle}", tuple(t.ev_id for t in mine[:20])))  # fmt: skip
     out.append((ASK_THE_OWNER, ()))
     return tuple(out)

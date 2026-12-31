@@ -183,9 +183,32 @@ A candidate cycle `P1 -> P2 -> ... -> Pk -> P1` is validated by choosing one tra
 - **V5 net flow:** follows from V1 (what leaves the applicant comes back within 10 %); `params.amount_spread_bp` records it.
 A candidate that fails any rule is dropped (ordinary trade networks contain cycles too).
 
+### The trip shown first
+A circle can have several trips, and in busy trade the earliest one is often a chance match. `_show_closest` picks the trip the officer reads first: whole payments before payments in pieces, then the closest amounts, then the shortest time; dates and evidence ids decide a tie.
+- It runs after a circle is found and uses only payments that are already in one of its trips. The circles, their severity, the trips, `cycle_total_paise` and the credits Cash-Flow is asked to leave out stay the same.
+- It changes `elapsed_days`, `amount_spread_bp` and the order of the evidence. Above 60 rows, other rows of the same circle can take the last places of the evidence list; ids made from that list (objections, memo sentences) then differ too.
+- It has its own limit of 500,000 steps for a case (`SHOWN_MAX_OPS`). At the limit the earliest trip stays. That is not a truncated search, because every circle was found.
+- Measured in `docs/results/circle_first_trip.md`. Tests: `tests/recon/test_cycles_first_trip.py`, `tests/fraud/test_fraud_first_trip.py`.
+
+### Other payments that also fit
+The payments shown are one set that goes round the circle. Often they are not the only one, and then the officer should ask for the bills. `_other_sets` counts the others.
+- A set is one payment, or one run of pieces, per hop. It fits if it is one of the circle's own trips, or goes round in date order within 90 days with amounts at most 3 % apart (`CLOSE_TOLERANCE_BP`). A shrinking circle is held to its own rule (`_shrinking`).
+- Two optional params of `CIRCULAR_TRADING`. The contract does not list them, so an older finding without them stays valid.
+
+| What happened | `other_sets_fit` | `other_sets_count` |
+|---|---|---|
+| All counted, none other fits | `false` | `0` |
+| All counted, others fit | `true` | how many |
+| Cut short after another set was found | `true` | absent |
+| Cut short before another set was found | absent | absent: nothing may be said, not even "only one" |
+
+- It has its own limit of 500,000 steps for a case (`OTHERS_MAX_OPS`), counted in steps, so a replay agrees. It changes nothing else: not the circle, the payments shown, the severity, the finding id or any amount.
+- The screen reads `FindingView.money_circle.other_sets_fit` and says "Other payments also fit this pattern. Ask for the bills." only when it is `true`.
+- How often it is true: `docs/results/circle_other_payments.md`. Tests: `tests/recon/test_cycles_other_sets.py`, `tests/fraud/test_fraud_other_sets.py`.
+
 ### Severity and evidence
 - **Decision Q2** (`docs/architecture/scoring/W2-RS-08_scorecard_decisions.md`, R-RS-02; confirmed by Nikhil 7 Dec 2026): a cycle over **EXACT** party keys is **CRITICAL** whatever its size or repeats, so the grade caps at E and scenario B ends BLOCKED. A cycle that needs a POSSIBLE party match is capped at **MEDIUM** (decision A4). The amount bands (HIGH from 1000 bp of turnover, CRITICAL from 2500 bp or 3 repeats) apply only to POSSIBLE matches, which the cap keeps at MEDIUM, and to other fraud signals; they never lower an EXACT cycle. (v1.1 said MEDIUM by default with these bands for every cycle; that gave scenario B HIGH, 1724 bp of the applicant's credits.)
-- `CIRCULAR_TRADING` cites the chosen transaction of every hop first, then the other transactions on the cycle's edges, up to the cap of 60; `params.cycle_party_keys` lists the nodes in cycle order.
+- `CIRCULAR_TRADING` cites the trip shown first, then the earliest trip, then the other transactions on the cycle's edges, up to the cap of 60; `params.cycle_party_keys` lists the nodes in cycle order.
 - Tests: T-CYC-01 planted 3-cycle across three statements found; T-CYC-02 single statement -> no search + `MULTIHOP_NOT_ASSESSABLE`; T-CYC-03 amounts 11 % apart -> dropped; T-CYC-04 91 days -> dropped; T-CYC-05 out-of-order dates -> dropped; T-CYC-06 budget hit -> truncated finding, identical on replay; T-CYC-07 oversized graph refused; P-CYC-01 any insertion order -> same cycle list; P-CYC-02 matches networkx / brute force (same set) on random small graphs.
 
 ## 8.5 Counterparty matching

@@ -12,7 +12,7 @@ from datetime import timedelta
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
 from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -223,6 +223,7 @@ def test_t_jab_07_an_interrupted_case_is_never_approvable(
             ),
             "officer-jab1",
             request_id="req-10",
+            required_rule_ids=SEEDED_RULES,
         )
     assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 0
     assert lifecycle.get_status(conn, case_id).status == CaseStatus.INTERRUPTED  # type: ignore[union-attr]

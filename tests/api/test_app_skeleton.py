@@ -97,6 +97,31 @@ def test_t_api_04_every_response_has_request_id_and_security_headers(
             assert resp.headers[name] == value
 
 
+API_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+
+
+def test_t_api_04b_every_api_response_tells_the_browser_to_run_nothing(
+    test_client: TestClient,
+) -> None:
+    for resp in (
+        test_client.get("/api/v1/health"),
+        test_client.get("/no/such/route"),
+        test_client.get("/api/v1/_test/boom"),
+        test_client.post("/api/v1/auth/login", json={"username": "nobody", "password": "x"}),
+        test_client.get("/api/v1/auth/me"),
+    ):
+        assert resp.headers["Content-Security-Policy"] == API_POLICY, resp.request.url
+
+
+def test_t_api_04c_the_dev_docs_page_keeps_working_without_the_policy(client: TestClient) -> None:
+    docs = client.get("/docs")
+    if docs.status_code == 404:
+        pytest.skip("docs are off in this app (not dev)")
+    assert docs.status_code == 200
+    assert "Content-Security-Policy" not in docs.headers  # Swagger UI needs its own inline script
+    assert client.get("/openapi.json").headers["Content-Security-Policy"] == API_POLICY
+
+
 def test_t_api_05_valid_incoming_request_id_is_echoed(client: TestClient) -> None:
     resp = client.get("/api/v1/health", headers={"X-Request-ID": "web-0123456789abcdef"})
     assert resp.headers["X-Request-ID"] == "web-0123456789abcdef"

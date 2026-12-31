@@ -76,6 +76,7 @@ def scenario_context(
     bundle, _label = _BUILDERS[scenario](1)
     case_id = seed_case_from_bundle(conn, clock, bundle)
     lifecycle.start_run(conn, clock, case_id, request_id="req-1")
+    lifecycle.begin_run(conn, clock, case_id, 1, policy_hash="a" * 64, request_id="req-1")
     resolver = StoreEvidenceResolver(conn)
     ctx = AgentContext(
         case=StoreCaseReader(conn, case_id=case_id, run_no=1),

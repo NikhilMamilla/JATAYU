@@ -41,6 +41,9 @@ BCRYPT_MAX_BYTES: Final = 72
 ALGORITHM: Final = "HS256"
 _REQUIRED_CLAIMS: Final = ["exp", "iat", "sub", "jti"]
 _MAX_TRACKED_KEYS: Final = 10_000
+ADDRESS_LIMIT_FACTOR: Final = (
+    10  # one address may fail this many times the per-name limit, across all names
+)
 
 
 def subject_ref_for_username(username: str) -> str:
@@ -100,7 +103,7 @@ class AuthState(Protocol):
         self, key: str, now: datetime, max_failures: int, lockout: timedelta
     ) -> bool: ...
 
-    def record_success(self, key: str) -> None: ...
+    def record_success(self, key: str, now: datetime, lockout: timedelta) -> None: ...
 
 
 class StoredAuthState:
@@ -163,9 +166,13 @@ class StoredAuthState:
         except sqlite3.Error as exc:
             raise self._fail_closed(exc) from exc
 
-    def record_success(self, key: str) -> None:
+    def record_success(self, key: str, now: datetime, lockout: timedelta) -> None:
+        """Clears this name's counter, and drops counters untouched for one lockout period (as on a failure)."""
         try:
             with db.transaction(self._connection()) as conn:
+                auth_rows.drop_stale(
+                    conn, now=auth_rows.at(now), stale_before=auth_rows.at(now - lockout)
+                )
                 auth_rows.clear(conn, key)
         except sqlite3.Error as exc:
             raise self._fail_closed(exc) from exc
@@ -249,12 +256,15 @@ class TokenService:
 
 class LoginLimiter:
     """Counts consecutive failed logins per (username, client ip); locks for a while after too many.
+    A second counter per client ip, across all names, locks the address after `ADDRESS_LIMIT_FACTOR` times as
+    many failures, so one address cannot try a few guesses on every name. A success clears only the name counter.
     Kept in `state` when one is given (the store), otherwise in memory (DEV ONLY services)."""
 
     def __init__(
         self, max_failures: int, lockout: timedelta, clock: Clock, state: AuthState | None = None
     ) -> None:
         self._max = max_failures
+        self._max_per_address = ADDRESS_LIMIT_FACTOR * max_failures
         self._lockout = lockout
         self._clock = clock
         self._state = state
@@ -273,6 +283,12 @@ class LoginLimiter:
         a user name. The only form in which a sign-in counter is kept: never the name itself."""
         return hashlib.sha256(f"{username.casefold()}\x00{client_ip}".encode()).hexdigest()
 
+    @staticmethod
+    def address_key(client_ip: str) -> str:
+        """SHA-256 of the client address alone, after a leading separator: no user name can be empty or hold the
+        separator, so this never equals a name key."""
+        return hashlib.sha256(f"\x00address\x00{client_ip}".encode()).hexdigest()
+
     def is_locked(self, key: str) -> bool:
         now = self._clock.now()
         if self._state is not None:
@@ -288,23 +304,30 @@ class LoginLimiter:
             return True
 
     def record_failure(self, key: str) -> bool:
-        """Count a failure. Returns True when this failure starts a lockout."""
+        """Count a failure of a name key. Returns True when this failure starts a lockout."""
+        return self._count(key, self._max)
+
+    def record_address_failure(self, address_key: str) -> bool:
+        """Count a failure of an address key, with the higher limit. Returns True when it starts a lockout."""
+        return self._count(address_key, self._max_per_address)
+
+    def _count(self, key: str, max_failures: int) -> bool:
         now = self._clock.now()
         if self._state is not None:
-            return self._state.record_failure(key, now, self._max, self._lockout)
+            return self._state.record_failure(key, now, max_failures, self._lockout)
         with self._lock:
             if len(self._failures) >= _MAX_TRACKED_KEYS and key not in self._failures:
                 self._failures.clear()  # bounded memory; worst case a counter restarts
             count = self._failures.get(key, 0) + 1
             self._failures[key] = count
-            if count >= self._max:
+            if count >= max_failures:
                 self._locked_until[key] = now + self._lockout
                 return True
             return False
 
     def record_success(self, key: str) -> None:
         if self._state is not None:
-            self._state.record_success(key)
+            self._state.record_success(key, self._clock.now(), self._lockout)
             return
         with self._lock:
             self._failures.pop(key, None)

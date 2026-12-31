@@ -381,3 +381,67 @@ def test_int_17_the_message_about_changed_rows_carries_only_rows_and_is_written_
     (message,) = first.messages
     assert message.ev_ids == (T_ID,) and again.messages == first.messages
     assert conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1
+
+
+def test_int_18_figures_that_stop_adding_up_name_the_page_and_row_and_what_to_ask_for(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """H3: the refusal says the figures do not add up and where. It does not say the file was tampered with."""
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-C2",
+        code="EXTRACTION_FAILED",
+        params={"stage": "TEXT", "error_code": "E-ING-009", "page": 3, "row": 2},
+    )
+    bad = profile("DOC-C2", "FAILED", "E-ING-009")
+    out = run(conn, clock, FakeIngest(report(documents=(bad,), quality=(issue,))))
+    (finding,) = out.findings
+    assert (finding.code, finding.severity.value) == ("EXTRACTION_FAILED", "HIGH")
+    assert finding.params == {
+        "stage": "TEXT",
+        "error_code": "E-ING-009",
+        "no_txn_reason": "EXTRACTION_FAILED",
+        "doc_id": "DOC-C2",
+        "page": 3,
+        "row": 2,
+    }
+    assert finding.summary == (
+        "The figures in this bank statement do not add up near page 3, row 2, so it was not used. "
+        "Ask the customer for a fresh copy of the statement from the bank."
+    )
+    assert "tamper" not in finding.summary.lower() and "fraud" not in finding.summary.lower()
+
+
+def test_int_18b_figures_that_cannot_say_where_name_no_place(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Review of #476: a refusal with no page and row gives no page or row and no guessed place."""
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-C2",
+        code="EXTRACTION_FAILED",
+        params={"stage": "TEXT", "error_code": "E-ING-009"},
+    )
+    bad = profile("DOC-C2", "FAILED", "E-ING-009")
+    (finding,) = run(conn, clock, FakeIngest(report(documents=(bad,), quality=(issue,)))).findings
+    assert "page" not in finding.params and "row" not in finding.params
+    assert finding.summary == agent.SUMMARY["EXTRACTION_FAILED"]
+
+
+def test_int_19_a_layout_we_do_not_support_keeps_its_own_words(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-S1",
+        code="EXTRACTION_FAILED",
+        params={"stage": "TEXT", "error_code": "E-ING-004"},
+    )
+    out = run(
+        conn,
+        clock,
+        FakeIngest(report(documents=(profile("DOC-S1", "FAILED", "E-ING-004"),), quality=(issue,))),
+    )
+    (finding,) = out.findings
+    assert finding.summary == "Part of a document could not be extracted and was not used."
+    assert "page" not in finding.params and "row" not in finding.params

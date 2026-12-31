@@ -26,7 +26,7 @@ if ($WorkerCommand) {
     $env:WSLENV = "DEMO_WORKER_CMD"
 }
 $sw = [Diagnostics.Stopwatch]::StartNew()
-$lines = @(Invoke-Side "start")
+$lines = @(Invoke-Side "up")  # up: check, start (or keep a demo that already runs), check again
 $ready = $null
 $files = $null
 foreach ($line in $lines) {

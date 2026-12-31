@@ -30,6 +30,7 @@ from tests.orchestrator.test_gate_scripted import (
     _status,
     _structuring,
 )
+from tests.store.policy_seed import ACTIVE_RULES
 
 from saakshya.contracts.enums import AgentName, CaseStatus, ObjectionStatus
 from saakshya.contracts.review import objection_blocks_approval
@@ -117,7 +118,14 @@ def test_scenario_b_answered_objection_then_approve_is_still_refused(
     # Wed 9 Dec: the real Challenger leaves HARD objections open, which the gate checks first.
     # E-DEC-006 through POL-FRD-001 is proven in T-LLM-HARD-01 (Challenger stubbed).
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-4")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="req-4",
+            required_rule_ids=ACTIVE_RULES,
+        )
     assert _status(conn, case_id) == CaseStatus.AWAITING_APPROVAL
 
 

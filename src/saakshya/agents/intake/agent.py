@@ -12,7 +12,8 @@ What it does, in order:
      break (a statement that does not start where the one before it of the same account ended, H1) is one of them;
    - every `PERIOD_GAP` issue (days missing between two statements of one account): basis MISSING, severity MEDIUM;
    - every `EXTRACTION_FAILED` issue: basis MISSING, severity HIGH, with `stage`, `error_code` (an
-     `ERROR_CATALOGUE` key, never free text) and `no_txn_reason`;
+     `ERROR_CATALOGUE` key, never free text) and `no_txn_reason`; a bank statement refused because its figures
+     stop adding up in one place (`E-ING-009`) also carries `page` and `row`, and its summary names them;
    - scan signals, grouped per document and signal kind: `HIDDEN_TEXT`, `TAMPER_METADATA`,
      `ACTIVE_CONTENT`, `INJECTION_PHRASE`, basis RISK_INDICATOR, citing the kind S ids, at the highest
      severity the signals carry (CCR-001 C.3). Sathwik's Fraud agent cites these and never re-detects.
@@ -46,6 +47,7 @@ from datetime import datetime, timedelta
 from typing import Final
 
 from saakshya.agents.talk import say
+from saakshya.contracts import ERROR_CATALOGUE
 from saakshya.contracts.agent_io import AgentContext, AgentError, AgentInput, AgentOutput
 from saakshya.contracts.enums import AgentName, AgentStatus, FactBasis, MessageKind, Severity
 from saakshya.contracts.findings import Finding, FindingParamValue
@@ -71,6 +73,8 @@ EV_IDS_CAP: Final = 60
 ROW_DOUBT_CODE: Final = "ROW_IN_DOUBT"
 
 ERROR_INGESTION: Final = "INTAKE_INGESTION_FAILED"
+FIGURES_CODE: Final = ERROR_CATALOGUE["E-ING-009"].code
+"""A statement refused because its figures stop adding up in one place carries the page and row (H3)."""
 ERROR_WRITE: Final = "INTAKE_WRITE_FAILED"
 
 OPENING_SUMMARY: Final = (
@@ -119,6 +123,12 @@ def finding_id(case_id: str, run_no: int, code: str, key: str) -> str:
 def _summary(code: str, params: dict[str, FindingParamValue]) -> str:
     if params.get("stage") == "OPENING":
         return OPENING_SUMMARY
+    page, row = params.get("page"), params.get("row")
+    if params.get("error_code") == FIGURES_CODE and isinstance(page, int) and isinstance(row, int):
+        return (
+            f"The figures in this bank statement do not add up near page {page}, row {row}, so it was not used. "
+            "Ask the customer for a fresh copy of the statement from the bank."
+        )
     stated, computed = params.get("stated_paise"), params.get("computed_paise")
     if params.get("break_kind") == "ROW" and isinstance(stated, int) and isinstance(computed, int):
         return (
@@ -198,6 +208,18 @@ def _issue_findings(
                 )
             )
         elif issue.code == "EXTRACTION_FAILED":
+            failed: dict[str, FindingParamValue] = {
+                "stage": issue.params["stage"],
+                "error_code": issue.params["error_code"],
+                "no_txn_reason": "EXTRACTION_FAILED",
+                "doc_id": issue.doc_id,
+            }
+            for where in (
+                "page",
+                "row",
+            ):  # a statement whose figures stop adding up says where (H3)
+                if isinstance(issue.params.get(where), int):
+                    failed[where] = issue.params[where]
             out.append(
                 _finding(
                     inp,
@@ -205,12 +227,7 @@ def _issue_findings(
                     key,
                     Severity.LOW if issue.params["stage"] == "OPENING" else Severity.HIGH,
                     FactBasis.MISSING,
-                    {
-                        "stage": issue.params["stage"],
-                        "error_code": issue.params["error_code"],
-                        "no_txn_reason": "EXTRACTION_FAILED",
-                        "doc_id": issue.doc_id,
-                    },
+                    failed,
                     issue.ev_ids,
                 )
             )

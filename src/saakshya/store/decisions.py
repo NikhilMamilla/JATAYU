@@ -21,7 +21,8 @@ Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role
 or a disabled user, `E-DEC-004`
 idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes, or, for APPROVE,
 a stored loan or memo whose content no longer gives its hash), `E-DEC-002` an
-open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
+open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all, or a rule of the
+policy without a result), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
 rule is store's job, not the contract's), `E-DEC-008` APPROVE by the person who opened the case
 (CCR-012). Every refusal, `E-DEC-007` included, is recorded by
@@ -32,6 +33,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from collections.abc import Collection
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamVersion, compute_cam_hash
@@ -73,7 +75,7 @@ class OpenCriticalObjectionError(ValueError):
 
 
 class PolicyBlockedError(ValueError):
-    """E-DEC-006: a failing or unknown HARD policy result blocks APPROVE."""
+    """E-DEC-006: a failing or unknown HARD policy result, or a missing one, blocks APPROVE."""
 
 
 class ReasonTextRequiredError(ValueError):
@@ -123,7 +125,10 @@ def finalize_decision(
     *,
     actor_user_id: str,
     request_id: str,
+    required_rule_ids: Collection[str] = (),
 ) -> Decision:
+    """`required_rule_ids` is every rule of the active policy; the store holds no rule list of its
+    own. A caller that leaves it out (or could not load the policy) gets APPROVE refused."""
     result: Decision | None = None
     refusal_code: str | None = None
     refusal_message: str | None = None
@@ -200,9 +205,8 @@ def finalize_decision(
                             conn, request.case_id, request.run_no
                         )
                         # A run with no policy results at all has no HARD result to read: it counts
-                        # as UNKNOWN and blocks, exactly like a failing one (W2-SK-10). The store
-                        # holds no rule list, so a PARTIAL set is not caught here (it is the
-                        # Policy agent's job to write every rule of its stage).
+                        # as UNKNOWN and blocks, exactly like a failing one (W2-SK-10). So does a
+                        # rule of the policy with no result: nobody knows how it would have come out.
                         no_policy_results = not results
                         hard_failed = no_policy_results or any(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
@@ -225,6 +229,14 @@ def finalize_decision(
                                 "no policy results for this run block APPROVE"
                                 if no_policy_results
                                 else "a failing or unknown HARD policy result blocks APPROVE"
+                            )
+                        elif not required_rule_ids or not {r.rule_id for r in results}.issuperset(
+                            required_rule_ids
+                        ):
+                            refusal_code = "E-DEC-006"
+                            refusal_message = (
+                                "a policy rule without a result, or an unknown rule list, "
+                                "blocks APPROVE"
                             )
                         else:
                             cleared_overridable = any(

@@ -22,6 +22,7 @@ import secrets
 import sqlite3
 import threading
 from collections.abc import Iterator, Mapping
+from contextlib import suppress
 from datetime import datetime
 from typing import Final
 
@@ -29,6 +30,7 @@ from pydantic import ValidationError
 
 from saakshya.api.activity_view import ActivityView, activity_view
 from saakshya.api.auth import PasswordHasher, StoredAuthState
+from saakshya.api.certificate_view import CertificateView, certificate_view
 from saakshya.api.changes_view import ChangesView, changes_view
 from saakshya.api.consent_view import NOTE as CONSENT_NOTE
 from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
@@ -114,6 +116,9 @@ from saakshya.contracts.objections import Objection
 from saakshya.contracts.policy import PolicyResult
 from saakshya.contracts.review import ReviewPacket as StoreReviewPacket
 from saakshya.contracts.review import objection_blocks_approval
+from saakshya.kernel.policy import required_rule_ids
+from saakshya.kernel.policy.errors import PolicyInvalid
+from saakshya.orchestrator.policy_wiring import load_active_bundle
 from saakshya.store import audit_chain, consents, customer_messages, db, lifecycle
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.chain_trial import try_to_change
@@ -327,6 +332,9 @@ class LifecycleServices:
 
     def list_sanctions(self) -> SanctionsView:
         return sanctions_view(self._conn())
+
+    def get_certificate(self, case_id: str) -> CertificateView | None:
+        return certificate_view(self._conn(), case_id)
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         conn = self._conn()
@@ -725,10 +733,19 @@ class LifecycleServices:
             )
         except ValidationError as exc:
             raise ApiError("E-API-002", {"fields": "body.reason_text"}) from exc
+        rule_ids: tuple[str, ...] = ()
         if request.kind is DecisionKind.APPROVE:
             self._papers_unchanged(conn, actor, request, request_id)
+            # A policy that cannot be read leaves the list empty: the store refuses and audits the approval.
+            with suppress(PolicyInvalid, OSError):
+                rule_ids = required_rule_ids(load_active_bundle())
         decision = lifecycle.submit_decision(
-            conn, self._clock, request, actor.user_id, request_id=request_id
+            conn,
+            self._clock,
+            request,
+            actor.user_id,
+            request_id=request_id,
+            required_rule_ids=rule_ids,
         )
         return _decision_view(decision)
 

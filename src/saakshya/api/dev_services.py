@@ -24,6 +24,7 @@ from typing import Literal
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import PasswordHasher
+from saakshya.api.certificate_view import CertificateView
 from saakshya.api.changes_view import NOTHING_TO_COMPARE, ChangesView
 from saakshya.api.consent_view import NOTE as CONSENT_NOTE
 from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
@@ -370,6 +371,10 @@ class DevServices:
         if case is None:
             return None
         return ActivityView(run_no=None, status=case.status.value, total_ms=None, lines=[])
+
+    def get_certificate(self, case_id: str) -> CertificateView | None:
+        """The stand-in keeps no stored loan, memo or fingerprints to check, so it has no certificate."""
+        return None
 
     def get_report(self, case_id: str) -> CaseReportView | None:
         """The stand-in keeps no run, no file and no fingerprint, so the report has only the case and the trail."""

@@ -17,7 +17,7 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
 from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.api.lifecycle_services import _blocking_view
@@ -230,10 +230,24 @@ def test_three_real_sites_agree_on_blocking(
     )
     if expected_blocked:
         with pytest.raises(OpenCriticalObjectionError):
-            finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="r1")
+            finalize_decision(
+                conn,
+                clock,
+                request,
+                actor_user_id="officer-1",
+                request_id="r1",
+                required_rule_ids=SEEDED_RULES,
+            )
         site1_blocked = True
     else:
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="r1")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="r1",
+            required_rule_ids=SEEDED_RULES,
+        )
         site1_blocked = False
 
     # Site 2: store.lifecycle.get_review_packet.

@@ -10,7 +10,7 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
 from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -227,6 +227,7 @@ def test_late_begin_run_after_approval_is_refused_and_leaves_one_decision(
         ),
         "officer-guard1",
         request_id="req-5",
+        required_rule_ids=SEEDED_RULES,
     )
     assert approved.kind.value == "APPROVE"
 

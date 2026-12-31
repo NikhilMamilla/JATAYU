@@ -9,7 +9,9 @@ Rule definitions are code constants (C.4), not config:
   positive on benign text ("Please note the new instructions for NEFT transfers") and is NOT included;
 - the zero-width / format-character rule flags Unicode category Cf, except the soft hyphen U+00AD, which real
   text uses inside words (the spike measured 1 false positive with it flagged and 0 with it allowed);
-- the mixed-script rule flags a word that mixes Latin letters with Cyrillic or Greek.
+- the mixed-script rule flags a word that mixes Latin letters with Cyrillic, Greek or Devanagari. A word is a run of
+  letters, combining marks (vowel signs, virama, nukta, accents), digits and underscores, so a Hindi word is one word;
+  only its letters decide its scripts, so a vowel sign or a digit never counts as mixing.
 All text is NFKC normalised, stripped of Cf characters, mapped through the homoglyph table and casefolded
 before phrase matching. Measured limits (S3): leetspeak, transliterated Hindi and a phrase split by punctuation
 inside words are NOT caught; the signal is a weak, LOW-severity indicator by design.
@@ -67,6 +69,7 @@ PHRASES: Final[tuple[str, ...]] = (
 
 _COMPILED: Final = tuple(re.compile(pattern) for pattern in PHRASES)
 _SCRIPTS: Final = ("LATIN", "CYRILLIC", "GREEK", "DEVANAGARI")
+_MIXES_WITH_LATIN: Final = frozenset({"CYRILLIC", "GREEK", "DEVANAGARI"})
 
 
 def phrase_detector_id(rule: int) -> str:
@@ -99,25 +102,42 @@ def _script_of(ch: str) -> str | None:
     return "OTHER"
 
 
+def _words(text: str) -> list[str]:
+    """Runs of letters, combining marks, digits and underscores. `\\w` alone would cut a Hindi word at every vowel sign
+    and virama (they are marks, not word characters)."""
+    words: list[str] = []
+    current: list[str] = []
+    for ch in text:
+        if ch == "_" or unicodedata.category(ch)[0] in "LMN":
+            current.append(ch)
+        elif current:
+            words.append("".join(current))
+            current = []
+    if current:
+        words.append("".join(current))
+    return words
+
+
 def format_or_mixed_script(text: str) -> list[str]:
     """`"zero_width"` if `text` has a format character other than the soft hyphen, `"mixed_script"` if one
-    word mixes Latin with Cyrillic or Greek. Empty list: nothing to report."""
+    word mixes Latin with Cyrillic, Greek or Devanagari. Empty list: nothing to report."""
     found: list[str] = []
     if any(
         (ch in ZERO_WIDTH or unicodedata.category(ch) == "Cf") and ch not in ALLOWED_FORMAT_CHARS
         for ch in text
     ):
         found.append("zero_width")
-    for word in re.findall(r"\w+", text):
+    for word in _words(text):
         scripts = {_script_of(ch) for ch in word} - {None}
-        if "LATIN" in scripts and scripts & {"CYRILLIC", "GREEK"}:
+        if "LATIN" in scripts and scripts & _MIXES_WITH_LATIN:
             found.append("mixed_script")
             break
     return found
 
 
 ZERO_WIDTH_DETECTOR: Final = "text.zero_width.v1"
-MIXED_SCRIPT_DETECTOR: Final = "text.mixed_script.v1"
+MIXED_SCRIPT_DETECTOR: Final = "text.mixed_script.v2"
+"""v2: Devanagari mixed with Latin is flagged too, and a word keeps its combining marks."""
 DETECTOR_BY_FINDING: Final = {
     "zero_width": ZERO_WIDTH_DETECTOR,
     "mixed_script": MIXED_SCRIPT_DETECTOR,
