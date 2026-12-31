@@ -2,6 +2,7 @@
 
 Unknown user, wrong password, disabled account and over-long password all give the SAME E-AUTH-001 response
 after the same bcrypt work. Every failure and success is audited with ids only (never the raw username).
+A locked name and a locked address give the same E-AUTH-005 answer, so the answer tells nothing about names.
 """
 
 from __future__ import annotations
@@ -26,9 +27,10 @@ def login(
     client_ip: ClientIpDep,
 ) -> TokenResponse:
     key = auth.limiter.key(body.username, client_ip)
+    address = auth.limiter.address_key(client_ip)
     subject = subject_ref_for_username(body.username)
 
-    if auth.limiter.is_locked(key):
+    if auth.limiter.is_locked(key) or auth.limiter.is_locked(address):
         auth.hasher.verify(body.password, None)  # same work as any other attempt
         services.record_audit(
             AuditEntry(
@@ -44,7 +46,10 @@ def login(
     usable = user is not None and not user.disabled
     ok = auth.hasher.verify(body.password, user.password_hash if usable and user else None)
     if not ok or user is None or user.disabled:
-        started_lockout = auth.limiter.record_failure(key)
+        name_locked = auth.limiter.record_failure(key)
+        # the address counts every failure, also the one that locks the name
+        address_locked = auth.limiter.record_address_failure(address)
+        started_lockout = name_locked or address_locked
         actor = user.user_id if user else None
         services.record_audit(
             AuditEntry(

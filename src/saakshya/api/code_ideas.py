@@ -1750,10 +1750,10 @@ _SYSTEM: tuple[Idea, ...] = (
     Idea(
         "system", "lock", "What if somebody guesses the password?",
         "After five wrong tries in a row the sign-in is locked for some time.",
-        "api.auth:LoginLimiter.record_failure", "def record_failure", "return False",
+        "api.auth:LoginLimiter._count", "def _count", "return False",
         (
-            _n("count = self._failures.get(key, 0) + 1", "", "One more wrong try for this name from this place."),
-            _n("if count >= self._max", "return True", "Too many: locked from now until later."),
+            _n("count = self._failures.get(key, 0) + 1", "", "One more wrong try for this name from this place, or for this place with any name."),
+            _n("if count >= max_failures", "return True", "Too many: locked from now until later."),
             _n("self._failures.clear()", "", "The list can't grow without end, whatever an attacker sends."),
         ),
         "Five wrong passwords in a row, with a limit of five",
