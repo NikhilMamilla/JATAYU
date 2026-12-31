@@ -12,6 +12,7 @@ import type {
   ConsentListView,
   ConsentView,
   CaseReportView,
+  CertificateView,
   AnswerView,
   AuditListResponse,
   CodeView,
@@ -274,6 +275,11 @@ export class ApiClient {
   /** Papers, policy, hashes, decision and the state of the audit trail, for a printed report. */
   getCaseReport(caseId: string): Promise<CaseReportView> {
     return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/report`);
+  }
+
+  /** Whether the stored loan, memo and audit trail of a decided case still give what was recorded. Officer and admin. */
+  getCertificate(caseId: string): Promise<CertificateView> {
+    return this.request("GET", `/api/v1/cases/${encodeURIComponent(caseId)}/certificate`);
   }
 
   getActivity(caseId: string): Promise<ActivityView> {
