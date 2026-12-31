@@ -22,7 +22,7 @@ from saakshya.store.decisions import (
 from saakshya.store.repos import cases, users
 
 pytestmark = pytest.mark.integration
-ROUNDS = 30
+ROUNDS = 50
 KEY_1, KEY_2 = "idem-key-0000001", "idem-key-0000002"
 Outcome = Decision | Exception
 

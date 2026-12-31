@@ -1,7 +1,7 @@
 # Store: writer semantics (second write for an existing key)
 
 Owner: Nikhil. Decided 4 Dec 2026 (contracts 0.2.6). Code: `src/saakshya/store/agent_writer.py`;
-tests: `tests/store/test_agent_writer.py`. A first write always inserts. Identical content is
+tests: `tests/store/test_agent_writer.py`. A first write inserts while the run is `RUNNING`. Identical content is
 always a no-op. The table below is the rule for a second write with *different* content for the
 same key, all in one transaction with its audit events.
 
@@ -26,8 +26,9 @@ same key, all in one transaction with its audit events.
 
 - **Run guard.** Every replace path calls `lifecycle.require_running_run` first (case `RUNNING`
   at exactly this `run_no` and the run row `RUNNING`, the same checks as `reach_human_gate`).
-  Otherwise `StaleRunError` is raised and nothing is replaced. A first write is not a replace
-  and is not guarded.
+  Otherwise `StaleRunError` is raised and nothing is replaced. A first write is guarded the same
+  way, for every table and for `messages`, so a late worker cannot add rows to a finished or
+  superseded run. The one exception is a case that never had a run (`current_run_no` is null).
 - **`RECORD_REPLACED` `subject_ref`** is `<table>:<id>`; `risk_assessments` has no id, so it is
   the bare table name. The field is capped at 64 characters: a longer `<table>:<id>` keeps the
   whole table name and the first `64 - len(table) - 1` characters of the id. Real ids are 20-30

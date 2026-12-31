@@ -23,10 +23,11 @@ from saakshya.contracts.enums import AgentName, AgentStatus, CaseStatus
 from saakshya.contracts.state import CaseState
 from saakshya.kernel.finance.registry import KernelFormulaPort
 from saakshya.orchestrator import graph
-from saakshya.store import lifecycle
+from saakshya.store import db, lifecycle
 from saakshya.store.agent_writer import StoreAgentWriter
 from saakshya.store.case_reader import StoreCaseReader
 from saakshya.store.db import connect_and_migrate
+from saakshya.store.repos import cases
 from saakshya.store.repos.evidence import StoreEvidenceResolver
 
 pytestmark = pytest.mark.unit
@@ -148,6 +149,12 @@ def test_t_cam_154_changed_facts_write_the_next_version(conn: sqlite3.Connection
         answered_by="officer-1",
         request_id="req-9",
     )
+    at = clock.now()
+    with db.transaction(conn):  # only a running run may write a memo, so the run is running again
+        cases.update_run_status(conn, case_id=case_id, run_no=1, status="RUNNING", at=at)
+        cases.update_case_status(
+            conn, case_id=case_id, status=CaseStatus.RUNNING, current_run_no=1, at=at
+        )
     out = _call_agent(conn, clock, case_id)
     assert out.status == AgentStatus.OK
     versions = reader.cam_versions()
