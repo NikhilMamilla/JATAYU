@@ -139,7 +139,7 @@ def test_t_llm_hard_08_answering_every_overridable_objection_still_cannot_approv
         kind=DecisionKind.APPROVE,
         case_version=case.case_version,
         run_no=1,
-        proposal_hash="a" * 64,
+        proposal_hash=_proposal(case_id=case_id).proposal_hash,
         cam_hash=cam.cam_hash,
         idempotency_key="idem-real-chk-key-01",
         reason_text="Officer overrides the critical finding.",

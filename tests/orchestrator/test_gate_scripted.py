@@ -18,7 +18,8 @@ import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.orchestrator.scripted import Call, all_ok, scripted
-from tests.store.test_decisions import _CAM_HASH, _PROPOSAL_HASH, _cam_version, _proposal
+from tests.store.sealed import stored_hashes
+from tests.store.test_decisions import _cam_version, _proposal
 
 from saakshya.contracts.agent_io import AgentContext, AgentInput
 from saakshya.contracts.decision import DecisionRequest
@@ -178,8 +179,7 @@ def _officer_request(
         "kind": DecisionKind.APPROVE,
         "case_version": case.case_version,
         "run_no": 1,
-        "proposal_hash": _PROPOSAL_HASH,
-        "cam_hash": _CAM_HASH,
+        **stored_hashes(conn, case_id),
         "idempotency_key": "idem-key-0000001",
     }
     fields.update(kw)

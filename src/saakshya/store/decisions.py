@@ -19,7 +19,8 @@ after the `with` block has already committed.
 
 Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role
 or a disabled user, `E-DEC-004`
-idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
+idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes, or, for APPROVE,
+a stored loan or memo whose content no longer gives its hash), `E-DEC-002` an
 open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all, or a rule of the
 policy without a result), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
@@ -35,6 +36,7 @@ import uuid
 from collections.abc import Collection
 
 from saakshya.contracts.audit import ActorKind, AuditAction
+from saakshya.contracts.cam import CamVersion, compute_cam_hash
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.enums import (
     BlockerClass,
@@ -45,6 +47,7 @@ from saakshya.contracts.enums import (
     RuleKind,
 )
 from saakshya.contracts.ports import Clock
+from saakshya.contracts.proposal import LoanProposal, compute_proposal_hash
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import audit_chain, db
 from saakshya.store.repos import cam_versions as cam_versions_repo
@@ -64,7 +67,7 @@ class IdempotencyConflictError(ValueError):
 
 class StaleApprovalError(ValueError):
     """E-DEC-001: case status, case_version, run_no, proposal_hash or cam_hash no longer
-    matches what the request was built against."""
+    matches what the request was built against, or the stored content no longer gives its hash."""
 
 
 class OpenCriticalObjectionError(ValueError):
@@ -105,6 +108,13 @@ def _matches_existing(existing: Decision, request: DecisionRequest, actor_user_i
         and existing.proposal_hash == request.proposal_hash
         and existing.cam_hash == request.cam_hash
         and existing.reason_text == request.reason_text
+    )
+
+
+def _was_edited(proposal: LoanProposal | None, cam_version: CamVersion | None) -> bool:
+    """The content was changed in the database after its hash was made."""
+    return (proposal is not None and compute_proposal_hash(proposal) != proposal.proposal_hash) or (
+        cam_version is not None and compute_cam_hash(cam_version) != cam_version.cam_hash
     )
 
 
@@ -175,6 +185,11 @@ def finalize_decision(
                     refusal_message = (
                         f"case {request.case_id!r} is not in the exact state request "
                         f"{request.idempotency_key!r} was built against"
+                    )
+                elif request.kind == DecisionKind.APPROVE and _was_edited(proposal, cam_version):
+                    refusal_code = "E-DEC-001"
+                    refusal_message = (
+                        "the stored loan or memo no longer matches its own fingerprint"
                     )
                 else:
                     assert case is not None
