@@ -29,18 +29,27 @@ class WayView(ApiModel):
     moved: list[UntrustedText] = Field(description="What moved the grade")
 
 
+UNREAD = frozenset({"FAILED", "REJECTED", "NEEDS_PASSWORD"})
+"""A paper in one of these was sent but not read (a status of None, for prepared demo data, counts as read)."""
+
+
 def way_view(services: Services, case_id: str) -> WayView | None:
     case, work = services.get_case(case_id), services.get_workflow(case_id)
     if case is None or work is None:
         return None
     packet = services.get_review_packet(case_id)
+    kinds = {d.doc_type for d in work.documents if d.doc_type is not None}
+    read = {
+        d.doc_type for d in work.documents if d.doc_type is not None and d.read_status not in UNREAD
+    }
     way = way_to_yes(
         case.model_dump(mode="json"),
-        {d.doc_type for d in work.documents if d.doc_type is not None},
+        kinds,
         packet.model_dump(mode="json") if packet else None,
         work.risk.model_dump(mode="json") if work.risk else None,
         load_scorecard().loaded,
         policy_numbers(),
+        unread=kinds - read,
     )
     return WayView(
         verdict=way.verdict,
