@@ -1,8 +1,12 @@
-"""Agent 7: Challenger (STUB).
+"""Agent 7: Challenger.
+
+What really runs: `make_run(bundle)` builds the agent. It runs the deterministic checklist and writes each objection.
+Who calls it: `orchestrator/graph.py` (`_resolve`), once per run, with the policy bundle pinned for that run.
+Why `IS_STUB = True` stays: the registry's default `run` is only a fallback that does no work; the graph never uses it.
 
 Owner: Saket
 Allowed imports: contracts, kernel, ports
-Status: STUB for the registry (`run`, `IS_STUB`). REAL and tested: `make_run(...)` runs the 11-row
+Status: the registry entry (`run`, `IS_STUB`) is a STUB. REAL and tested: `make_run(...)` runs the 11-row
 deterministic checklist (`checklist.py`, W2-SK-03) and writes its objections through `ctx.out`.
 The optional LLM critique (layer 2) is in `critique.py`. NOT YET: the post-CAM checklist and loop control.
 

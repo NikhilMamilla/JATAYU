@@ -1,9 +1,13 @@
 """Agent 6: Loan Structuring.
 
+What really runs: `make_run(bundle, planner)` builds the agent. It sizes the loan and stores one proposal.
+Who calls it: `orchestrator/graph.py` (`_resolve`), once per run, with the pinned policy bundle and the planner.
+Why `IS_STUB = True` stays: the registry's default `run` is only a fallback that does no work; the graph never uses it.
+
 Owner: Nikhil (Week 3, Row 4, step 7); the module began as Saket's stub.
 Allowed imports: contracts, kernel, ports
-Status: `make_run(bundle, planner)` is the IMPLEMENTED agent run (step 7); `run` is still the STUB the
-registry hands out, because the real planner (Sathwik, #215) is wired in step 8, so `IS_STUB` stays True.
+Status: `make_run(bundle, planner)` is the IMPLEMENTED agent run. The graph passes it the real planner
+(`structuring.planner.plan`); `run` is the STUB the registry hands out, so `IS_STUB` stays True.
 
 The agent builds `PlanInputs` from the case (the loan application, the `CFADS_ANNUAL` and
 `DEBT_SERVICE_ANNUAL` metrics, the risk grade) and from the policy bundle (pricing, structuring limits,
