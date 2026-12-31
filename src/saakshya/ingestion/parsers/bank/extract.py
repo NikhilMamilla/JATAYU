@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import io
 from dataclasses import dataclass
+from itertools import pairwise
 from typing import Any
 
 import pdfplumber
@@ -62,17 +63,35 @@ def _cpt(value: Any) -> int:
     return scaled
 
 
+_MAX_IMAGES = 200
+"""More images than this on a page with no words: a picture, without measuring each one."""
+
+
 def _is_picture(page: Any, words: tuple[Word, ...]) -> bool:
-    """No words and one image covering more than half the page, in whole hundredths of a point (no float kept)."""
-    if words:
+    """No words, and images that together cover more than half the page: one scan, or a scan stored as strips. Measured
+    inside the page's own box (its corner need not be at 0, 0), overlaps counted once, in whole hundredths of a point."""
+    if words or not page.images:
         return False
-    width, height = _cpt(page.width), _cpt(page.height)
-    for image in page.images:
-        left, right = max(0, _cpt(image["x0"])), min(width, _cpt(image["x1"]))
-        top, bottom = max(0, _cpt(image["top"])), min(height, _cpt(image["bottom"]))
-        if right > left and bottom > top and 2 * (right - left) * (bottom - top) > width * height:
-            return True
-    return False
+    if len(page.images) > _MAX_IMAGES:
+        return True
+    x0, top0, x1, bottom0 = (_cpt(v) for v in page.bbox)
+    boxes = [
+        (max(x0, _cpt(i["x0"])), max(top0, _cpt(i["top"])), min(x1, _cpt(i["x1"])), min(bottom0, _cpt(i["bottom"])))
+        for i in page.images
+    ]  # fmt: skip
+    boxes = [b for b in boxes if b[2] > b[0] and b[3] > b[1]]
+    xs = sorted({x for b in boxes for x in (b[0], b[2])})
+    covered = 0
+    for left, right in pairwise(xs):
+        spans = sorted((b[1], b[3]) for b in boxes if b[0] <= left and b[2] >= right)
+        tall, reach = 0, None
+        for start, end in spans:
+            if reach is None or start > reach:
+                tall, reach = tall + end - start, end
+            elif end > reach:
+                tall, reach = tall + end - reach, end
+        covered += (right - left) * tall
+    return 2 * covered > (x1 - x0) * (bottom0 - top0)
 
 
 def has_picture_page(data: bytes, *, first: int) -> bool:

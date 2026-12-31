@@ -367,7 +367,8 @@ class _Scan:
     ignored: int = 0
     pages: int = 0
     page_numbers: list[tuple[int, int, int | None]] = field(default_factory=list)
-    """(physical page, printed number, printed total or None) of every footer read."""
+    """(physical page, printed number, printed total or None): the first footer read on each page, and only one whose
+    numbers have at most `_PAGE_DIGITS` digits."""
 
 
 def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
@@ -390,10 +391,14 @@ def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
                 continue  # the lower line of a two-line header
             text = _text(line)
             if footer.match(text):
-                numbers = [int(n) for n in _DIGITS.findall(text)]
-                scan.page_numbers.append(
-                    (page.number, numbers[0], numbers[1] if len(numbers) > 1 else None)
-                )
+                printed = _DIGITS.findall(text)  # the length is looked at before `int` reads it
+                if all(len(n) <= _PAGE_DIGITS for n in printed) and all(
+                    at != page.number for at, _, _ in scan.page_numbers
+                ):  # a number printed at the top and the bottom of a page is that page once
+                    numbers = [int(n) for n in printed]
+                    scan.page_numbers.append(
+                        (page.number, numbers[0], numbers[1] if len(numbers) > 1 else None)
+                    )
                 continue
             if before_header:
                 found = (
@@ -769,7 +774,7 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         balance=report,
         info_rows=builder.info_rows,
         ignored_lines=builder.ignored,
-        page_sequence=page_sequence(scan.page_numbers),
+        page_sequence=page_sequence(scan.page_numbers, pages=scan.pages),
     )
     unread = [i for i in statement.issues if i.kind != "OPENING"]
     if profile.is_generic and not (
@@ -843,18 +848,34 @@ def _where_figures_stop(
 
 
 _DIGITS = re.compile(r"[0-9]+")
+_PAGE_DIGITS = 4
+"""A page number with more digits is not judged: no statement has that many pages, and a reader must not fail on it."""
 _SHOWN_PAGES = 12
 """Up to this many printed numbers are shown in full; more are shown around the pages where the run goes wrong."""
 
 
-def page_sequence(printed: list[tuple[int, int, int | None]]) -> PageSequence | None:
-    """What the printed page numbers say about the file: a page there twice, pages out of order, or a page missing
-    (a number skipped, the first is not 1, or the last is below the printed total). Only the numbers that are printed
-    are judged: a page that prints none is neither counted nor blamed."""
-    if not printed:
+def page_sequence(
+    printed: list[tuple[int, int, int | None]], *, pages: int | None = None
+) -> PageSequence | None:
+    """What the printed page numbers say about the file: a page there twice, pages out of order, or a page missing.
+    `printed`: (physical page, printed number, printed total or None); `pages`: the pages of the file (by default the
+    last one with a number).
+
+    The numbers are compared with the physical pages, so a page that prints no number is never blamed:
+    - missing before the first number only when that number is higher than its physical page;
+    - missing between two numbers only when the number jumps by more than the physical page does;
+    - missing at the end only when more pages are wanting up to the printed total than the file still has after the
+      last numbered page.
+    A number printed twice on one page counts once."""
+    one: dict[int, tuple[int, int, int | None]] = {}
+    for entry in printed:
+        one.setdefault(entry[0], entry)
+    if not one:
         return None
-    numbers = [n for _, n, _ in printed]
-    total = max((t for _, _, t in printed if t is not None), default=None)
+    physical = sorted(one)
+    numbers = [one[p][1] for p in physical]
+    total = max((t for _, _, t in one.values() if t is not None), default=None)
+    pages = physical[-1] if pages is None else pages
     found: tuple[PageSequenceIssue, tuple[int, ...]] | None = None
     seen: dict[int, int] = {}
     for index, number in enumerate(numbers):
@@ -867,17 +888,18 @@ def page_sequence(printed: list[tuple[int, int, int | None]]) -> PageSequence | 
         if back is not None:
             found = ("OUT_OF_ORDER", (back - 1, back))
     if found is None:
-        gap = next((i for i in range(1, len(numbers)) if numbers[i] > numbers[i - 1] + 1), None)
-        if numbers[0] != 1:
+        steps = range(1, len(numbers))
+        gap = next((i for i in steps if numbers[i] - numbers[i - 1] > physical[i] - physical[i - 1]), None)  # fmt: skip
+        if numbers[0] > physical[0]:
             found = ("MISSING", (0,))
         elif gap is not None:
             found = ("MISSING", (gap - 1, gap))
-        elif total is not None and numbers[-1] < total:
+        elif total is not None and total - numbers[-1] > pages - physical[-1]:
             found = ("MISSING", (len(numbers) - 1,))
     if found is None:
         return None
     issue, at = found
-    return PageSequence(issue, _shown(numbers, at, total), tuple(printed[i][0] for i in at))
+    return PageSequence(issue, _shown(numbers, at, total), tuple(physical[i] for i in at))
 
 
 def _shown(numbers: list[int], at: tuple[int, ...], total: int | None) -> str:
