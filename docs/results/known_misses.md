@@ -76,6 +76,8 @@ With four firms in a ring: 5 and 3 of 300 at 24 payments, 1 or fewer below that.
 
 **The three payments shown can be the wrong ones.** This happens when three firms trade a lot and also send money in a circle. With 24 payments a year from each firm to the next, the search named at least two of the three planted payments in only 209 to 236 of 300 groups. In the others, payments that fit by chance were used first. So the officer may be shown the wrong three payments. The numbers are in `circle_false_alarms.md`.
 
+Since 31 December 2026 the closest trip of a circle is shown first. This helps mainly when the amounts in the circle are equal. When each firm keeps a part, the first trip is still wrong about half the time at 24 payments a year. The numbers are in `circle_first_trip.md`.
+
 The hint for a single account ("ask for the bank statements of both") came up in 17 of 300 honest firms with 5 one-off buyers and 5 one-off suppliers a year, and in 52 of 300 with 10 and 10. It pointed at the right two payments in 89 to 99 of 100 circles of 3 lakh, and in 2 to 4 of 100 of 60,000 rupees.
 
 ## Why we don't compare GST and bank by quarter
