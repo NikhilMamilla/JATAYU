@@ -23,8 +23,9 @@ Every `ev_id` a record cites is checked against the bound `EvidenceResolver` bef
 `code`/`params` validity is already enforced by the contract models themselves at construction
 time (e.g. `Finding._code_is_registered`); this writer does not re-check it.
 
-Each `write_*` call is its own transaction. A first write for a key inserts. A second write
-for the same key depends on the table (4 Dec 2026 decisions; full table in
+Each `write_*` call is its own transaction. A first write for a key inserts, but only while the
+run is `RUNNING`: a late worker of a finished or superseded run gets `StaleRunError` and nothing is
+stored. A second write for the same key depends on the table (4 Dec 2026 decisions; full table in
 `docs/architecture/store.md`):
 
 - identical content: always a no-op, never an error.
@@ -64,6 +65,7 @@ from saakshya.contracts.risk import RiskAssessment
 from saakshya.store import audit_chain, db, lifecycle
 from saakshya.store.repos import (
     cam_versions,
+    cases,
     findings,
     messages,
     metrics,
@@ -150,6 +152,13 @@ class StoreAgentWriter:
     def _guard_replace(self, what: str) -> None:
         lifecycle.require_running_run(self._conn, self._case_id, self._run_no, what)
 
+    def _guard_insert(self, what: str) -> None:
+        """A new row is as visible to the officer as a changed one, so a late worker may not add one
+        either. A case that never had a run has no late worker."""
+        case = cases.get_case(self._conn, self._case_id)
+        if case is None or case.current_run_no is not None:
+            self._guard_replace(what)
+
     def _audit_replaced(self, subject_ref: str, old_hash: str, now: datetime) -> None:
         audit_chain.append_event(
             self._conn,
@@ -186,6 +195,7 @@ class StoreAgentWriter:
         with db.transaction(self._conn):
             old = findings.get_finding_payload(self._conn, finding.finding_id)
             if old is None:
+                self._guard_insert("finding")
                 findings.insert_finding(self._conn, self._case_id, finding, at=self._clock.now())
             elif old != finding.model_dump_json():
                 now = self._clock.now()
@@ -209,6 +219,7 @@ class StoreAgentWriter:
             now = self._clock.now()
             old = metrics.get_metric_payload(self._conn, metric.metric_id)
             if old is None:
+                self._guard_insert("metric")
                 metrics.insert_metric(self._conn, self._case_id, metric, at=now)
             elif old != metric.model_dump_json():
                 self._guard_replace("metric replace")
@@ -226,6 +237,7 @@ class StoreAgentWriter:
         with db.transaction(self._conn):
             stored = objections.get_objection(self._conn, objection.objection_id)
             if stored is None:
+                self._guard_insert("objection")
                 objections.insert_objection(
                     self._conn, self._case_id, self._run_no, objection, at=self._clock.now()
                 )
@@ -250,6 +262,7 @@ class StoreAgentWriter:
             )
         self._check_ev_ids(message.ev_ids)
         with db.transaction(self._conn):
+            self._guard_insert("message")
             messages.insert_message(
                 self._conn, self._case_id, self._run_no, message, at=self._clock.now()
             )
@@ -271,6 +284,7 @@ class StoreAgentWriter:
                 self._conn, self._case_id, self._run_no
             )
             if old is None:
+                self._guard_insert("risk assessment")
                 risk_assessments.insert_risk_assessment(self._conn, risk_assessment, at=now)
             elif old != risk_assessment.model_dump_json():
                 self._guard_replace("risk assessment replace")
@@ -300,6 +314,8 @@ class StoreAgentWriter:
                 return
             if any(r.rule_id in stored for r in changed):
                 self._guard_replace("policy result replace")
+            else:
+                self._guard_insert("policy result")
             replaced = policy_results.replace_policy_results(
                 self._conn, self._case_id, self._run_no, changed, at=now
             )
@@ -327,6 +343,7 @@ class StoreAgentWriter:
             now = self._clock.now()
             old_hash = proposals.get_proposal_hash(self._conn, proposal.proposal_id)
             if old_hash is None:
+                self._guard_insert("proposal")
                 proposals.insert_proposal(self._conn, proposal, at=now)
             elif old_hash != proposal.proposal_hash:
                 self._guard_replace("proposal replace")
@@ -349,6 +366,7 @@ class StoreAgentWriter:
                 self._conn, self._case_id, self._run_no, cam_version.version_no
             )
             if old_hash is None:
+                self._guard_insert("cam version")
                 cam_versions.insert_cam_version(self._conn, cam_version, at=self._clock.now())
             elif old_hash != cam_version.cam_hash:
                 raise self._conflict("cam_versions", cam_version.cam_id)
