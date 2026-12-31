@@ -9,12 +9,17 @@ from datetime import datetime
 
 from saakshya.contracts.enums import RuleKind
 from saakshya.contracts.policy import PolicyResult
+from saakshya.kernel.policy import required_rule_ids
+from saakshya.orchestrator.policy_wiring import load_active_bundle
 from saakshya.store.repos import policy_results
+
+SEEDED_RULES = ("RULE-SEED-PASS",)  # the whole "policy" of a hand-seeded case
+ACTIVE_RULES = required_rule_ids(load_active_bundle())  # for a case the real rules ran on
 
 
 def passing_hard_result() -> PolicyResult:
     return PolicyResult(
-        rule_id="RULE-SEED-PASS",
+        rule_id=SEEDED_RULES[0],
         outcome="PASS",
         kind=RuleKind.HARD,
         value_shown="1",

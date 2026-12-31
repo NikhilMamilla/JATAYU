@@ -244,7 +244,7 @@ def test_each_rule_shows_its_stored_outcome_and_unfinished_checks_are_listed(
         )
     body = _get(h, case_id).json()
     rules = {r["rule_id"]: r["outcome"] for r in body["rules"]}
-    assert rules["RULE-SEED-PASS"] == "PASS" and rules["RULE-SEED-UNKNOWN"] == "UNKNOWN"
+    assert rules.pop("RULE-SEED-UNKNOWN") == "UNKNOWN" and set(rules.values()) == {"PASS"}
     kinds = {(n["what"], n["why"]) for n in body["not_checked"]}
     assert ("RULE-SEED-UNKNOWN", "NOT_CHECKED_RULE") in kinds
     assert ("CYCLE_SEARCH_TRUNCATED", "NOT_CHECKED_SEARCH") in kinds

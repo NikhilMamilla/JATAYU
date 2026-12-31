@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import SEEDED_RULES
 from tests.store.test_decisions import _CASE_ID, _llm_objection, _request, _seed_ready_case
 
 from saakshya.contracts.enums import DecisionKind, ObjectionStatus
@@ -90,6 +91,7 @@ def test_a_decided_case_takes_no_answer(tmp_path: Path) -> None:
         _request(kind=DecisionKind.REJECT, reason_text="SYNTHETIC reason"),
         actor_user_id="officer-1",
         request_id="req-d",
+        required_rule_ids=SEEDED_RULES,
     )
     with pytest.raises(ValueError, match="decided"):
         _answer(conn, "officer-1")

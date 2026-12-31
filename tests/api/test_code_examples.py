@@ -28,6 +28,7 @@ from tests.recon.test_window_dressing import detect, june_spike
 from tests.scoring.helpers import real, strong_facts
 from tests.store import test_decisions as dec
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import SEEDED_RULES
 from tests.structuring import planner_support as loan
 
 from saakshya.agents.cam_writer import claims as cam_claims
@@ -567,7 +568,14 @@ def _case(ready: bool = True, **who: Any) -> Iterator[tuple[sqlite3.Connection, 
 
 def _refusal(conn: sqlite3.Connection, clock: FakeClock, who: str = "officer-1", **req: Any) -> str:
     with pytest.raises(Exception) as caught:
-        finalize_decision(conn, clock, dec._request(**req), actor_user_id=who, request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            dec._request(**req),
+            actor_user_id=who,
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 0
     code = conn.execute("SELECT error_code FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()[0]
     assert caught.value is not None
@@ -594,7 +602,12 @@ def _() -> str:
     with _case() as (conn, clock):
         for _again in range(2):
             finalize_decision(
-                conn, clock, dec._request(), actor_user_id="officer-1", request_id="req-1"
+                conn,
+                clock,
+                dec._request(),
+                actor_user_id="officer-1",
+                request_id="req-1",
+                required_rule_ids=SEEDED_RULES,
             )
         return f"{conn.execute('SELECT COUNT(*) FROM decisions').fetchone()[0]} decision"
 
@@ -629,7 +642,12 @@ def _() -> str:
 def _() -> str:
     with _case() as (conn, clock):
         finalize_decision(
-            conn, clock, dec._request(), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            dec._request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
         count = [
             conn.execute(sql).fetchone()[0]

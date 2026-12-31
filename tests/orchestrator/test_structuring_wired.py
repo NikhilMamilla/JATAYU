@@ -16,6 +16,7 @@ import pytest
 from synthetic.scenarios import build_scenario_a, build_scenario_b, build_scenario_c
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.policy.test_policy_agent import _bundle
+from tests.store.policy_seed import ACTIVE_RULES
 
 from saakshya.contracts.decision import DecisionKind, DecisionRequest
 from saakshya.contracts.enums import (
@@ -106,7 +107,14 @@ def _approve(conn: sqlite3.Connection, clock: FakeClock, case_id: str, proposal_
         idempotency_key="idem-step8-key-001",
         reason_text="Measured.",
     )
-    finalize_decision(conn, clock, request, actor_user_id=OFFICER, request_id="req-final")
+    finalize_decision(
+        conn,
+        clock,
+        request,
+        actor_user_id=OFFICER,
+        request_id="req-final",
+        required_rule_ids=ACTIVE_RULES,
+    )
 
 
 @pytest.mark.parametrize("name", list(SCENARIOS))

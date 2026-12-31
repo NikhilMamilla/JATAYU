@@ -6,6 +6,7 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import SEEDED_RULES
 from tests.store.test_decisions import _CASE_ID, _EV_ID, _request, _seed_ready_case
 
 from saakshya.contracts.enums import (
@@ -42,7 +43,12 @@ def _case_of(conn: sqlite3.Connection, clock: FakeClock, role: Role = Role.OFFIC
 
 def _decide(conn: sqlite3.Connection, clock: FakeClock, who: str, **over: object) -> DecisionKind:
     return finalize_decision(
-        conn, clock, _request(**over), actor_user_id=who, request_id="req-1"
+        conn,
+        clock,
+        _request(**over),
+        actor_user_id=who,
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     ).kind
 
 
