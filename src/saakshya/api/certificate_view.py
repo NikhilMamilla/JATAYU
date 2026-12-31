@@ -56,8 +56,10 @@ COVERS: Final = (
 DOES_NOT_COVER: Final = (
     "The stored rule results: they are shown as stored. No check here shows that they are unchanged since the "
     "decision.",
-    "A change that leaves these fingerprints as they were, and an audit log cut short or sealed again from the "
-    "start; for that, keep a checkpoint outside this computer.",
+    "Editing the loan and the decision's own stored loan fingerprint together: the check compares the loan with "
+    "that stored fingerprint, so a loan and a fingerprint changed to fit each other still match.",
+    "Editing the memo and the decision's own stored memo fingerprint together: the same limit holds for the memo.",
+    "An audit log cut short or sealed again from the start; for that, keep a checkpoint outside this computer.",
 )
 POLICY_NOT_AVAILABLE: Final = (
     "Not available: the policy file loaded now is not the one this run was pinned to, so its name and version are "
