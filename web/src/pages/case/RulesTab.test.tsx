@@ -99,3 +99,33 @@ describe("RulesTab polish", () => {
     expect(valueOf(ten).classList.contains("num")).toBe(true);
   });
 });
+
+describe("RulesTab, the gap of a failed rule (K5)", () => {
+  const FAILED = [
+    rule("POL-AMT-001", "FAIL", "HARD", "600000000", "LTE 500000000"),
+    rule("POL-DSCR-001", "FAIL", "HARD", "1.19", "GTE 1.25"),
+    rule("POL-DSCR-001", "UNKNOWN", "HARD", "unknown", "GTE 1.25"),
+    rule("POL-TEN-001", "PASS", "HARD", "36", "LTE 60"),
+    rule("POL-FRD-001", "FAIL", "HARD", "1", "EQ 0"),
+  ];
+
+  it("shows the gap under the value of a failed rule with a number, and nowhere else", () => {
+    const { container } = show(FAILED.filter((r, i) => i !== 2));
+    const gaps = Array.from(container.querySelectorAll(".rule-gap")).map((n) => n.textContent);
+    expect(gaps).toEqual(["Over the limit by ₹10,00,000", "Short of the limit by 0.06"]);
+    for (const gap of Array.from(container.querySelectorAll(".rule-gap"))) {
+      expect(gap.closest("td")?.classList.contains("rule-value")).toBe(true); // under the value, in the same cell
+    }
+    const tenure = rows(container).find((r) => r.textContent?.includes("POL-TEN-001") || r.textContent?.includes("Tenure"));
+    expect(tenure?.querySelector(".rule-gap")).toBeNull(); // a pass
+    const fraud = rows(container).find((r) => r.textContent?.includes("Critical fraud flags"));
+    expect(fraud?.querySelector(".rule-gap")).toBeNull(); // a count that must be exactly 0 has no direction
+  });
+
+  it("shows no gap when the value is missing", () => {
+    const { container } = show([rule("POL-DSCR-001", "UNKNOWN", "HARD", "unknown", "GTE 1.25")]);
+    expect(container.querySelector(".rule-gap")).toBeNull();
+    const failedWithout = show([rule("POL-DSCR-001", "FAIL", "HARD", "unknown", "GTE 1.25")]);
+    expect(failedWithout.container.querySelectorAll(".rule-gap")).toHaveLength(0);
+  });
+});
