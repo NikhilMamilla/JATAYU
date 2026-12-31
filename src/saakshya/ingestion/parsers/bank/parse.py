@@ -28,8 +28,8 @@ reported) and the GENERIC profile (every common label, date format inferred from
 generic result is accepted only if every row passes the balance check, otherwise it is refused
 (E-ING-004); a date order the document cannot settle is refused as E-ING-008. A long generic result that adds
 up everywhere but one place, where a printed total or the opening or closing balance also disagrees (a row left
-out, an amount changed), is refused as E-ING-009 instead, with the page and row where the figures stop adding up:
-it is still not used, nothing is repaired. The GENERIC way also
+out, an amount changed), is refused as E-ING-009 instead, with the page and row where the figures stop adding up
+when the figures can say where: it is still not used, nothing is repaired. The GENERIC way also
 copes with how banks commonly print (decision 93), and the balance check judges every one of these:
 - newest transaction first: the rows are turned round only if they then add up and did not before;
 - `0.00` or `-` in the empty one of the debit and credit columns;
@@ -751,9 +751,9 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
     if profile.is_generic and not (
         rows and not unread and (_adds_up(report, builder.opening) or _one_place_wrong(report))
     ):
-        where = _where_figures_stop(report, rows) if rows and not unread else None
-        if where is not None:
-            return _failed(FIGURES_CODE, DETAIL_FIGURES, *where)
+        if rows and not unread and _figures_stop_in_one_place(report, rows):
+            where = _where_figures_stop(report, rows)
+            return _failed(FIGURES_CODE, DETAIL_FIGURES, *(where or (None, None)))
         return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NOT_ALL_BALANCE)
     return BankParseResult(statement, None)
 
@@ -785,28 +785,36 @@ def _one_place_wrong(report: BalanceReport) -> bool:
     return all(b.kind == "ROW" for b in report.breaks)
 
 
+def _figures_stop_in_one_place(report: BalanceReport, rows: tuple[ParsedRow, ...]) -> bool:
+    """A long statement where every row adds up but one place, and a printed total, the opening or the closing balance
+    disagrees as well: one row left out or one amount changed, the columns read right. It stays refused, but as
+    figures that contradict each other (E-ING-009), not as a layout we cannot read. False when this is not one place:
+    then the layout itself is in doubt (E-ING-004). Breaks in rows only are read with their breaks
+    (`_one_place_wrong`)."""
+    if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or len(rows) != len(report.row_status):
+        return False
+    wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
+    if wrong and wrong[-1] - wrong[0] > 1:
+        return False
+    return any(b.kind != BreakKind.ROW for b in report.breaks)
+
+
 def _where_figures_stop(
     report: BalanceReport, rows: tuple[ParsedRow, ...]
 ) -> tuple[int, int] | None:
-    """A long statement where every row adds up but one place, and a printed total, the opening or the closing balance
-    disagrees as well: one row left out or one amount changed, the columns read right. It stays refused, but as
-    figures that contradict each other (E-ING-009), not as a layout we cannot read: (page, row) of the first row that
-    breaks. With no row break the place is at an end: the first row for the opening, else the last row printed (a row
-    after it is what is missing). None when this is not one place: then the layout itself is in doubt (E-ING-004)."""
-    if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or len(rows) != len(report.row_status):
-        return None
+    """(page, row) of the first row that breaks. With no row break, only a printed end that disagrees on its own points
+    at its end: the opening at the first row, the closing at the last row printed (a row after it is what is missing).
+    A total alone, or the opening and the closing both, point nowhere: the missing row may be before the first row or
+    after the last, so no place is named rather than a wrong one."""
     wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
-    if wrong and wrong[-1] - wrong[0] > 1:
-        return None
-    ends = [b for b in report.breaks if b.kind != BreakKind.ROW]
-    if not ends:
-        return None  # breaks in rows only are read with their breaks (`_one_place_wrong`), or are not one place
     if wrong:
         at = rows[wrong[0]]
-    elif any(b.kind == BreakKind.OPENING for b in ends):
-        at = rows[0]
-    else:
-        at = rows[-1]
+        return at.page, at.ordinal
+    kinds = {b.kind for b in report.breaks}
+    opening, closing = BreakKind.OPENING in kinds, BreakKind.CLOSING in kinds
+    if opening == closing:
+        return None
+    at = rows[0] if opening else rows[-1]
     return at.page, at.ordinal
 
 

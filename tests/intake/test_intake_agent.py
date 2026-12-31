@@ -412,6 +412,22 @@ def test_int_18_figures_that_stop_adding_up_name_the_page_and_row_and_what_to_as
     assert "tamper" not in finding.summary.lower() and "fraud" not in finding.summary.lower()
 
 
+def test_int_18b_figures_that_cannot_say_where_name_no_place(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """Review of #476: a refusal with no page and row gives no page or row and no guessed place."""
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-C2",
+        code="EXTRACTION_FAILED",
+        params={"stage": "TEXT", "error_code": "E-ING-009"},
+    )
+    bad = profile("DOC-C2", "FAILED", "E-ING-009")
+    (finding,) = run(conn, clock, FakeIngest(report(documents=(bad,), quality=(issue,)))).findings
+    assert "page" not in finding.params and "row" not in finding.params
+    assert finding.summary == agent.SUMMARY["EXTRACTION_FAILED"]
+
+
 def test_int_19_a_layout_we_do_not_support_keeps_its_own_words(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:

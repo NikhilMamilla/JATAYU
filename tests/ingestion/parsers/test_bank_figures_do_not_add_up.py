@@ -107,3 +107,88 @@ def test_h3_06_too_few_rows_to_blame_one_place_is_still_a_layout_we_cannot_be_su
     result = parse_bank_statement(render(style, transactions(24), change=change))
     assert result.statement is None and result.failure is not None
     assert result.failure.code == "E-ING-004"
+
+
+def _with_summary(rows: list, *, opening: int, printed: dict[str, int], style: int = 1) -> bytes:  # type: ignore[type-arg]
+    """Rows of an unprofiled layout and a summary block that prints `printed`. Style 1 prints no opening balance
+    above the rows; style 0 prints the true one ("Balance as on ...")."""
+    from dataclasses import replace
+
+    from tests.ingestion.parsers.bank_styles import inr
+
+    labels = {
+        "opening": "Opening Balance",
+        "debits": "Total Debits",
+        "credits": "Total Credits",
+        "closing": "Closing Balance",
+    }
+    summary = ("STATEMENT SUMMARY", *(f"{labels[k]} : {inr(v)}" for k, v in printed.items()))
+    return render(replace(STYLES[style], after=summary), rows, opening=opening)
+
+
+def _truth() -> tuple[list, dict[str, int]]:  # type: ignore[type-arg]
+    from tests.ingestion.parsers.bank_styles import OPENING
+
+    rows = transactions(40)
+    debits = -sum(r.paise for r in rows if r.paise < 0)
+    credits = sum(r.paise for r in rows if r.paise > 0)
+    return rows, {
+        "opening": OPENING,
+        "debits": debits,
+        "credits": credits,
+        "closing": OPENING + credits - debits,
+    }
+
+
+def _case(name: str) -> bytes:
+    from tests.ingestion.parsers.bank_styles import OPENING
+
+    rows, truth = _truth()
+    totals = {k: truth[k] for k in ("debits", "credits")}
+    if name == "only a total is wrong":
+        return _with_summary(
+            rows, opening=OPENING, printed={**totals, "debits": truth["debits"] + 100_00}
+        )
+    if name == "first row deleted, no opening printed":
+        return _with_summary(rows[1:], opening=OPENING + rows[0].paise, printed=totals)
+    if name == "opening and closing both wrong":
+        # the opening above the rows is right and every row adds up from it: only the summary's two ends disagree
+        printed = {"opening": OPENING + 100_00, "closing": truth["closing"] + 100_00}
+        return _with_summary(rows, opening=OPENING, printed=printed, style=0)
+    assert name == "last row deleted, closing printed"
+    return _with_summary(rows[:-1], opening=OPENING, printed={"closing": truth["closing"]})
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "only a total is wrong",
+        "first row deleted, no opening printed",
+        "opening and closing both wrong",
+    ],
+)
+def test_h3_07_when_the_figures_cannot_say_where_no_page_or_row_is_named(name: str) -> None:
+    """Review of #476: with no row that breaks, only a printed opening that disagrees points at the first row and only
+    a printed closing that disagrees points at the last. A total alone, or both ends at once, points nowhere: the
+    missing row may be before the first row or after the last. Still refused as figures that do not add up."""
+    result = parse_bank_statement(_case(name))
+    assert result.statement is None and result.failure is not None
+    assert (result.failure.code, result.failure.page, result.failure.row) == (
+        "E-ING-009",
+        None,
+        None,
+    )
+
+
+def test_h3_07b_a_printed_closing_that_disagrees_alone_still_names_the_last_row() -> None:
+    rows, _ = _truth()
+    clean = parse_bank_statement(_with_summary(rows, opening=0, printed={})).statement
+    assert clean is not None  # the same layout and rows, read whole: where each row lands
+    expected = clean.rows[-2]  # the last row printed once the last one is left out
+    result = parse_bank_statement(_case("last row deleted, closing printed"))
+    assert result.statement is None and result.failure is not None
+    assert (result.failure.code, result.failure.page, result.failure.row) == (
+        "E-ING-009",
+        expected.page,
+        expected.ordinal,
+    )
