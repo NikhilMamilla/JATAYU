@@ -139,6 +139,44 @@ def test_t_auth_10_login_attempts_are_audited_without_raw_username(h: Harness) -
     assert "wrong-password" not in dumped
 
 
+def _per_address(h: Harness) -> int:
+    return 10 * h.settings.login_max_failures
+
+
+def test_t_auth_45_many_names_from_one_address_get_locked(h: Harness) -> None:
+    named_lock = Harness()
+    for _ in range(named_lock.settings.login_max_failures):
+        _login(named_lock, "officer1", "wrong-password")
+    for i in range(_per_address(h)):  # one guess per name: no name reaches its own limit
+        assert _err(_login(h, f"guess{i}", "wrong-password"))["code"] == "E-AUTH-001"
+    locked = _login(h, "officer1", h.passwords["officer1"])
+    assert locked.status_code == 429  # type: ignore[attr-defined]
+    # the same answer as a locked name: it tells nothing about which names exist
+    assert _without_request_id(locked) == _without_request_id(
+        _login(named_lock, "officer1", named_lock.passwords["officer1"])
+    )
+    h.clock.advance(timedelta(minutes=h.settings.login_lockout_minutes, seconds=1))
+    assert _login(h, "officer1", h.passwords["officer1"]).status_code == 200  # type: ignore[attr-defined]
+
+
+def test_t_auth_46_a_locked_address_does_not_lock_another_address(h: Harness) -> None:
+    for i in range(_per_address(h)):
+        _login(h, f"guess{i}", "wrong-password")
+    assert _login(h, "admin1", h.passwords["admin1"]).status_code == 429  # type: ignore[attr-defined]
+    other = TestClient(h.app, raise_server_exceptions=False, client=("203.0.113.7", 50000))
+    resp = other.post(LOGIN, json={"username": "admin1", "password": h.passwords["admin1"]})
+    assert resp.status_code == 200
+
+
+def test_t_auth_47_normal_sign_ins_with_typos_never_reach_the_address_limit(h: Harness) -> None:
+    users = ["admin1", "officer1", "officer2", "analyst1"]
+    for _ in range(2):  # a long demo day on one laptop: every user signs in, after a few typos each
+        for name in users:
+            for _ in range(h.settings.login_max_failures - 1):
+                assert _err(_login(h, name, "wrong-password"))["code"] == "E-AUTH-001"
+            assert _login(h, name, h.passwords[name]).status_code == 200  # type: ignore[attr-defined]
+
+
 # ---------------------------------------------------------------- tokens
 def test_t_auth_11_me_with_valid_token(h: Harness) -> None:
     resp = h.client.get(ME, headers=h.bearer(h.login("analyst1")))
