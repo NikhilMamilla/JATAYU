@@ -50,6 +50,24 @@
 }
 }
 
+/* The decision certificate (pages/memo/Certificate.tsx). A result is a word and an icon; the colour only repeats it,
+   so a black and white print says the same. */
+.printout.cert .cert-match, .printout.cert .cert-no-match { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.printout.cert .cert-match { color: var(--good); }
+.printout.cert .cert-no-match { color: var(--bad); text-decoration: underline; text-decoration-thickness: 2px; }
+.printout.cert .cert-checks td:last-child { width: 52%; }
+.printout.cert .cert-box { margin: 14px 0 0; padding: 10px 14px; border: 2px dashed var(--ink); }
+.printout.cert .cert-box h3 { margin: 0 0 4px; }
+.printout.cert .cert-box ul { margin: 4px 0 0; padding-left: 20px; }
+.printout.cert .cert-code summary { cursor: pointer; list-style: none; }
+.printout.cert .cert-code summary::-webkit-details-marker { display: none; }
+.printout.cert .cert-code details > code { display: block; margin-top: 2px; }
+.printout.cert .cert-print-only { display: none; }
+.printout.cert .cert-two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 24px; }
+.printout.cert .cert-two h3 { margin-top: 18px; }
+.printout.cert .cert-two ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 19px; }
+@container page (max-width: 640px) { .printout.cert .cert-two { grid-template-columns: 1fr; } }
+
 @page { size: A4; margin: 16mm 16mm 18mm; }
 @media print {
   @page {
@@ -87,4 +105,25 @@
   .printout .printout-sources li { margin: 0 0 1pt; padding-left: 16pt; text-indent: -16pt; }
   .printout .printout-decision { break-inside: avoid; }
   .printout .printout-sign { margin-top: 26pt; padding-top: 2pt; border-top-width: 0.5pt; }
+  /* The certificate on one A4 page: smaller type and rows, the full codes shown (a paper cannot be clicked). */
+  .printout.cert { font-size: 9pt; line-height: 12pt; }
+  .printout.cert header { padding-bottom: 5pt; }
+  .printout.cert header .printout-logo { top: 0; right: 0; }
+  .printout.cert .printout-title { font-size: 17pt; line-height: 21pt; }
+  .printout.cert .printout-name { margin: 1pt 0; font-size: 12pt; line-height: 15pt; }
+  .printout.cert .printout-answer { margin: 6pt 0 4pt; padding: 4pt 8pt; font-size: 11pt; line-height: 14pt; }
+  .printout.cert h2 { margin: 7pt 0 2pt; padding-bottom: 1pt; font-size: 11pt; line-height: 14pt; }
+  .printout.cert h3 { margin: 4pt 0 1pt; font-size: 9.5pt; line-height: 12pt; }
+  .printout.cert table :is(th, td) { padding: 1pt 4pt; font-size: 8.5pt; line-height: 11pt; }
+  .printout.cert .cert-rules :is(th, td) { padding: 0.5pt 4pt; font-size: 8pt; line-height: 10pt; }
+  .printout.cert .cert-box { margin: 5pt 0 0; padding: 3pt 8pt; border-width: 1pt; }
+  .printout.cert .cert-box ul { margin: 1pt 0 0; }
+  .printout.cert .cert-code details { display: none; }
+  .printout.cert .cert-print-only { display: block; margin: 0; font-size: 8pt; line-height: 10pt; }
+  .printout.cert .cert-box, .printout.cert table, .printout.cert .cert-two { break-inside: avoid; }
+  .printout.cert .cert-two { grid-template-columns: 1fr; }
+  .printout.cert .cert-covers { display: none; } /* the checks table already says what each check compared */
+  .printout.cert .cert-two h3 { margin-top: 5pt; }
+  .printout.cert .cert-two ul { font-size: 8pt; line-height: 10pt; }
+  .printout.cert .printout-small { font-size: 8pt; line-height: 10pt; }
 }
