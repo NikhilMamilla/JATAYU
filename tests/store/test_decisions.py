@@ -180,6 +180,39 @@ def test_wrong_role_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> N
     assert events["error_code"] == "E-DEC-003"
 
 
+@pytest.mark.parametrize("kind", list(DecisionKind))
+def test_a_disabled_officer_is_refused_and_nothing_is_stored(
+    conn: sqlite3.Connection, clock: FakeClock, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    conn.execute("UPDATE users SET active = 0 WHERE user_id = 'officer-1'")
+    with pytest.raises(RoleNotAllowedError):
+        finalize_decision(
+            conn,
+            clock,
+            _request(kind=kind, reason_text="SYNTHETIC reason"),
+            actor_user_id="officer-1",
+            request_id="req-1",
+        )
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM ledger_drafts").fetchone()[0] == 0
+    events = conn.execute("SELECT action, error_code, actor_user_id FROM audit_log").fetchall()
+    assert [tuple(e) for e in events] == [("DECISION_REFUSED", "E-DEC-003", "officer-1")]
+
+
+def test_an_officer_disabled_after_the_decision_gets_no_replay(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    conn.execute("UPDATE users SET active = 0 WHERE user_id = 'officer-1'")
+    with pytest.raises(RoleNotAllowedError):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-2")
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 1
+
+
 def test_stale_case_version_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
@@ -498,6 +531,37 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
             request_id="req-2",
             required_rule_ids=SEEDED_RULES,
         )
+
+
+def test_the_same_key_from_another_officer_is_a_conflict(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    with db.transaction(conn):
+        users.insert_user(
+            conn,
+            user_id="officer-2",
+            username="officer-2",
+            password_hash="x",
+            role=Role.OFFICER,
+            at=clock.now(),
+        )
+    first = finalize_decision(
+        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+    )
+    with pytest.raises(IdempotencyConflictError):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-2", request_id="req-2")
+    refused = conn.execute(
+        "SELECT action, error_code, actor_user_id FROM audit_log ORDER BY seq DESC LIMIT 1"
+    ).fetchone()
+    assert tuple(refused) == ("DECISION_REFUSED", "E-DEC-004", "officer-2")
+
+    again = finalize_decision(
+        conn, clock, _request(), actor_user_id="officer-1", request_id="req-3"
+    )
+    assert again == first
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 1
+    assert conn.execute("SELECT COUNT(*) FROM ledger_drafts").fetchone()[0] == 1
 
 
 def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_state(
