@@ -17,7 +17,8 @@ business-rule refusal: it records the refusal (if any) in a local variable and e
 (so the transaction commits, audit event included), and the actual exception is raised only
 after the `with` block has already committed.
 
-Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role, `E-DEC-004`
+Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role
+or a disabled user, `E-DEC-004`
 idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
 open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
@@ -51,7 +52,7 @@ from saakshya.store.repos import proposals as proposals_repo
 
 
 class RoleNotAllowedError(ValueError):
-    """E-DEC-003: the actor's role may not submit a decision (only officer/admin)."""
+    """E-DEC-003: the actor may not submit a decision (only an active officer/admin)."""
 
 
 class IdempotencyConflictError(ValueError):
@@ -118,9 +119,9 @@ def finalize_decision(
     with db.transaction(conn):
         at = clock.now()
 
-        # 1. Role.
+        # 1. An active user with the right role.
         user = users.get_by_id(conn, actor_user_id)
-        if user is None or user.role not in (Role.OFFICER, Role.ADMIN):
+        if user is None or not user.active or user.role not in (Role.OFFICER, Role.ADMIN):
             refusal_code = "E-DEC-003"
             refusal_message = f"actor {actor_user_id!r} may not submit a decision"
         else:

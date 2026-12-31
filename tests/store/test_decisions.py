@@ -168,6 +168,39 @@ def test_wrong_role_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> N
     assert events["error_code"] == "E-DEC-003"
 
 
+@pytest.mark.parametrize("kind", list(DecisionKind))
+def test_a_disabled_officer_is_refused_and_nothing_is_stored(
+    conn: sqlite3.Connection, clock: FakeClock, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    conn.execute("UPDATE users SET active = 0 WHERE user_id = 'officer-1'")
+    with pytest.raises(RoleNotAllowedError):
+        finalize_decision(
+            conn,
+            clock,
+            _request(kind=kind, reason_text="SYNTHETIC reason"),
+            actor_user_id="officer-1",
+            request_id="req-1",
+        )
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM ledger_drafts").fetchone()[0] == 0
+    events = conn.execute("SELECT action, error_code, actor_user_id FROM audit_log").fetchall()
+    assert [tuple(e) for e in events] == [("DECISION_REFUSED", "E-DEC-003", "officer-1")]
+
+
+def test_an_officer_disabled_after_the_decision_gets_no_replay(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    _seed_ready_case(conn, clock)
+    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    conn.execute("UPDATE users SET active = 0 WHERE user_id = 'officer-1'")
+    with pytest.raises(RoleNotAllowedError):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-2")
+    assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 1
+
+
 def test_stale_case_version_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
