@@ -6,11 +6,14 @@ import type { DeskView } from "../api/types";
 import { Desk, shortMoney } from "./DeskPage";
 
 afterEach(cleanup);
-const desk = (over: Partial<DeskView> = {}): DeskView => ({
-  waiting: [{ case_id: "C1", name: "Talari Traders", group: "BLOCKED", missing: [], waited: "waiting for 2 days", blocked: true, why: "CIRCLE", amount_paise: 20_00_000_00, grade: "E" }],
-  cases: 3, decided: 1, asked_paise: 1_20_00_000_00, blocked_paise: 20_00_000_00,
-  found: [{ code: "CIRCULAR_TRADING", cases: 1 }], agents: [{ code: "fraud", cases: 1 }], measured: null, ...over,
-});
+const desk = (over: Partial<DeskView> = {}): DeskView => {
+  const waiting = over.waiting ?? [{ case_id: "C1", name: "Talari Traders", group: "BLOCKED", missing: [], waited: "waiting for 2 days", blocked: true, why: "CIRCLE", amount_paise: 20_00_000_00, grade: "E" }];
+  return {
+    cases: 3, decided: 1, asked_paise: 1_20_00_000_00, blocked_paise: 20_00_000_00,
+    found: [{ code: "CIRCULAR_TRADING", cases: 1 }], agents: [{ code: "fraud", cases: 1 }], measured: null, ...over,
+    waiting, waiting_total: over.waiting_total ?? waiting.length,
+  };
+};
 const show = (d: DeskView) => render(<MemoryRouter><Desk client={{ getDesk: async () => d }} /></MemoryRouter>);
 
 describe("the desk", () => {
@@ -41,6 +44,16 @@ describe("the desk", () => {
     expect(await screen.findByText(range)).toBeTruthy();
     expect(screen.getByText(page)).toBeTruthy();
     expect(names().length).toBe(Math.min(n, 3));
+  });
+  it("counts every waiting case in the title and says when only the most urgent are listed", async () => {
+    show(desk({ waiting: waiting(200, "READY", "Case"), waiting_total: 201 }));
+    expect(await screen.findByText("201 cases wait for you")).toBeTruthy();
+    expect(screen.getByText("The 200 most urgent of 201 waiting cases are listed. Every case is on the Cases page.")).toBeTruthy();
+  });
+  it("says nothing about a cut when every waiting case is listed", async () => {
+    show(desk({ waiting: waiting(4, "READY", "Case") }));
+    expect(await screen.findByText("4 cases wait for you")).toBeTruthy();
+    expect(screen.queryByText(/most urgent of/)).toBeNull();
   });
   it("goes to the next and the last page, and a button above the list starts at its first page", async () => {
     show(desk({ waiting: [...waiting(4, "READY", "Good"), ...waiting(2, "ANSWERS", "Asked")] }));

@@ -19,7 +19,10 @@ from saakshya.api.schemas import ApiModel, CaseStatus, CaseSummary, Paise, Revie
 from saakshya.assistant.cards import MANDATORY
 from saakshya.assistant.desk import DeskLine
 
-MAX_CASES: Final = 200
+PAGE: Final = 200
+"""Cases read per store call. The totals read page after page until every case is in."""
+MAX_WAITING: Final = 200
+"""Lines of the waiting list sent to the page, the most urgent first. `waiting_total` says how many wait in all."""
 _ONE_AT_A_TIME: Final = threading.Lock()
 """The Desk makes hundreds of small reads. Ten at once were 20 times slower than ten in a row (docs/results/load_test.md)."""
 RESULTS: Final = Path("docs/results/tricks.json")
@@ -63,7 +66,8 @@ class MeasuredView(ApiModel):
 
 
 class DeskView(ApiModel):
-    waiting: list[DeskCaseView]
+    waiting: list[DeskCaseView] = Field(description="The most urgent cases that wait, at most 200")
+    waiting_total: int = Field(ge=0, description="How many cases wait in all")
     cases: int
     decided: int
     asked_paise: Paise
@@ -71,6 +75,20 @@ class DeskView(ApiModel):
     found: list[DeskCountView]
     agents: list[DeskCountView]
     measured: MeasuredView | None = None
+
+
+def every_case(services: Services) -> list[CaseSummary]:
+    """Every case, newest first, read page by page. A case created while this reads moves the others down by one,
+    so the same case can come back on the next page: it is kept once."""
+    seen: dict[str, CaseSummary] = {}
+    offset = 0
+    while True:
+        page, total = services.list_cases(None, offset, PAGE)
+        for item in page:
+            seen.setdefault(item.case_id, item)
+        offset += len(page)
+        if not page or offset >= total:
+            return list(seen.values())
 
 
 def _measured() -> MeasuredView | None:
@@ -172,7 +190,7 @@ def desk_view(services: Services, now: datetime) -> DeskView:
 
 
 def _desk_view(services: Services, now: datetime) -> DeskView:
-    items, total = services.list_cases(None, 0, MAX_CASES)
+    items = every_case(services)
     waiting: list[tuple[int, datetime, DeskCaseView]] = []
     found: Counter[str] = Counter()
     agents: Counter[str] = Counter()
@@ -200,8 +218,9 @@ def _desk_view(services: Services, now: datetime) -> DeskView:
         i.status in (CaseStatus.APPROVED, CaseStatus.REJECTED, CaseStatus.SENT_BACK) for i in items
     )
     return DeskView(
-        waiting=[w[2] for w in sorted(waiting, key=lambda w: w[:2])],
-        cases=total,
+        waiting=[w[2] for w in sorted(waiting, key=lambda w: w[:2])][:MAX_WAITING],
+        waiting_total=len(waiting),
+        cases=len(items),
         decided=decided,
         asked_paise=asked,
         blocked_paise=blocked,
