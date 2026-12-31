@@ -1,6 +1,6 @@
 """T-IWR-01..: the store-backed `IngestionWriter` and migration 0006 (W3 Row 3b and 3c, R-HK-01).
 
-The real store, in memory. First write wins everywhere (`INSERT OR IGNORE`), so replaying a document
+The real store, in memory. First write wins everywhere (evidence that differs is refused), so replaying a document
 changes nothing; a writer is bound to one `(case, run)` and refuses a row for another; every call is one
 transaction. Decisions: docs/architecture/ingestion/MIGRATION_0006_NOTE.md, section 5."""
 
@@ -34,6 +34,7 @@ from saakshya.store.original_files import FileOriginalStore
 from saakshya.store.repos import cases, documents
 from saakshya.store.repos import evidence as evidence_repo
 from saakshya.store.repos import parsed_docs as parsed_repo
+from saakshya.store.write_errors import ConflictingWriteError
 
 pytestmark = pytest.mark.unit
 
@@ -176,14 +177,15 @@ def test_iwr_01_evidence_rows_land_and_read_back(ready: sqlite3.Connection) -> N
         assert evidence_repo.get_evidence(ready, item.ev_id, CASE) == item
 
 
-def test_iwr_02_the_same_evidence_twice_adds_nothing_and_a_different_one_loses(
+def test_iwr_02_the_same_evidence_twice_adds_nothing_and_a_different_one_is_refused(
     ready: sqlite3.Connection,
 ) -> None:
     first = evidence_row(text="first")
     writer(ready).write_evidence((first,))
     before = counts(ready)
     writer(ready).write_evidence((first,))
-    writer(ready).write_evidence((evidence_row(text="a changed excerpt"),))  # first write wins
+    with pytest.raises(ConflictingWriteError):
+        writer(ready).write_evidence((evidence_row(text="a changed excerpt"),))
     assert counts(ready) == before
     assert evidence_repo.get_evidence(ready, first.ev_id, CASE) == first
 
