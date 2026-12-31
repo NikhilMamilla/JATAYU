@@ -34,7 +34,7 @@ import sqlite3
 import uuid
 
 from saakshya.contracts.audit import ActorKind, AuditAction
-from saakshya.contracts.cam import compute_cam_hash
+from saakshya.contracts.cam import CamVersion, compute_cam_hash
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.enums import (
     BlockerClass,
@@ -45,7 +45,7 @@ from saakshya.contracts.enums import (
     RuleKind,
 )
 from saakshya.contracts.ports import Clock
-from saakshya.contracts.proposal import compute_proposal_hash
+from saakshya.contracts.proposal import LoanProposal, compute_proposal_hash
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import audit_chain, db
 from saakshya.store.repos import cam_versions as cam_versions_repo
@@ -106,6 +106,13 @@ def _matches_existing(existing: Decision, request: DecisionRequest, actor_user_i
         and existing.proposal_hash == request.proposal_hash
         and existing.cam_hash == request.cam_hash
         and existing.reason_text == request.reason_text
+    )
+
+
+def _was_edited(proposal: LoanProposal | None, cam_version: CamVersion | None) -> bool:
+    """The content was changed in the database after its hash was made."""
+    return (proposal is not None and compute_proposal_hash(proposal) != proposal.proposal_hash) or (
+        cam_version is not None and compute_cam_hash(cam_version) != cam_version.cam_hash
     )
 
 
@@ -174,6 +181,11 @@ def finalize_decision(
                         f"case {request.case_id!r} is not in the exact state request "
                         f"{request.idempotency_key!r} was built against"
                     )
+                elif request.kind == DecisionKind.APPROVE and _was_edited(proposal, cam_version):
+                    refusal_code = "E-DEC-001"
+                    refusal_message = (
+                        "the stored loan or memo no longer matches its own fingerprint"
+                    )
                 else:
                     assert case is not None
                     assert proposal is not None
@@ -196,16 +208,7 @@ def finalize_decision(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
                             for r in results
                         )
-                        if (
-                            compute_proposal_hash(proposal) != proposal.proposal_hash
-                            or compute_cam_hash(cam_version) != cam_version.cam_hash
-                        ):
-                            # The hashes above match, but the content under them was changed.
-                            refusal_code = "E-DEC-001"
-                            refusal_message = (
-                                "the stored loan or memo no longer matches its own fingerprint"
-                            )
-                        elif cases.created_by(conn, request.case_id) == actor_user_id:
+                        if cases.created_by(conn, request.case_id) == actor_user_id:
                             refusal_code = "E-DEC-008"
                             refusal_message = "the person who opened the case cannot APPROVE it"
                         elif any(objection_blocks_approval(o) for o in case_objections):
