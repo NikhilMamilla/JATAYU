@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 from tests.store.conftest import FakeClock
 from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -46,32 +47,30 @@ from saakshya.store.repos.evidence import StoreEvidenceResolver
 pytestmark = pytest.mark.unit
 
 _CASE_ID = "CASE-DEC01"
-_PROPOSAL_HASH = "a" * 64
-_CAM_HASH = "b" * 64
 _SHA = "c" * 64
 _EV_ID = make_ev_id(_SHA, "T", 1, 1)
 
 
-def _proposal(
-    case_id: str = _CASE_ID, run_no: int = 1, proposal_hash: str = _PROPOSAL_HASH
-) -> LoanProposal:
-    return LoanProposal(
-        proposal_id="PROP-DEC1",
-        case_id=case_id,
-        run_no=run_no,
-        amount_paise=10_00_000,
-        tenure_months=12,
-        emi_paise=90_000,
-        rate_bps=1200,
-        binding_constraint="REQUESTED",
-        risk_grade=RiskGrade.B,
-        sanctionable=True,
-        rounding_unit_paise=1_00_000,
-        proposal_hash=proposal_hash,
+def _proposal(case_id: str = _CASE_ID, run_no: int = 1) -> LoanProposal:
+    return sealed(
+        LoanProposal(
+            proposal_id="PROP-DEC1",
+            case_id=case_id,
+            run_no=run_no,
+            amount_paise=10_00_000,
+            tenure_months=12,
+            emi_paise=90_000,
+            rate_bps=1200,
+            binding_constraint="REQUESTED",
+            risk_grade=RiskGrade.B,
+            sanctionable=True,
+            rounding_unit_paise=1_00_000,
+            proposal_hash="0" * 64,
+        )
     )
 
 
-def _cam_version(case_id: str = _CASE_ID, run_no: int = 1, cam_hash: str = _CAM_HASH) -> CamVersion:
+def _cam_version(case_id: str = _CASE_ID, run_no: int = 1) -> CamVersion:
     sentence = CamSentence(
         sentence_id="SENT-DEC1",
         section="summary",
@@ -79,15 +78,21 @@ def _cam_version(case_id: str = _CASE_ID, run_no: int = 1, cam_hash: str = _CAM_
         template="x",
         rendered_text="x",
     )
-    return CamVersion(
-        cam_id="CAM-DEC1",
-        case_id=case_id,
-        run_no=run_no,
-        version_no=1,
-        sentences=(sentence,),
-        deleted_count=0,
-        cam_hash=cam_hash,
+    return sealed(
+        CamVersion(
+            cam_id="CAM-DEC1",
+            case_id=case_id,
+            run_no=run_no,
+            version_no=1,
+            sentences=(sentence,),
+            deleted_count=0,
+            cam_hash="0" * 64,
+        )
     )
+
+
+_PROPOSAL_HASH = _proposal().proposal_hash
+_CAM_HASH = _cam_version().cam_hash
 
 
 def _seed_ready_case(
@@ -472,16 +477,12 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         )
         proposals.insert_proposal(
             conn,
-            _proposal(run_no=2, proposal_hash=_PROPOSAL_HASH).model_copy(
-                update={"proposal_id": "PROP-DEC-RUN2"}
-            ),
+            sealed(_proposal(run_no=2).model_copy(update={"proposal_id": "PROP-DEC-RUN2"})),
             at=clock.now(),
         )
         cam_versions.insert_cam_version(
             conn,
-            _cam_version(run_no=2, cam_hash=_CAM_HASH).model_copy(
-                update={"cam_id": "CAM-DEC-RUN2"}
-            ),
+            sealed(_cam_version(run_no=2).model_copy(update={"cam_id": "CAM-DEC-RUN2"})),
             at=clock.now(),
         )
         seed_passing_hard_result(conn, _CASE_ID, 2, clock.now())  # run 2 has its own results
@@ -491,7 +492,10 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         conn,
         clock,
         _request(
-            run_no=2, case_version=ready.case_version, idempotency_key="idem-key-run-2-decision"
+            run_no=2,
+            case_version=ready.case_version,
+            idempotency_key="idem-key-run-2-decision",
+            **stored_hashes(conn, _CASE_ID, 2),
         ),
         actor_user_id="officer-1",
         request_id="req-2",
@@ -678,13 +682,8 @@ def test_t_dec_102_no_policy_results_does_not_block_reject_or_send_back(
 
 
 # ---- E-DEC-006 for a proposal nobody can sanction (zero amount / sanctionable False) ----
-_NONE_FEASIBLE_HASH = "d" * 64
-
-
-def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) -> None:
-    """Replace the seeded proposal of the run by a NONE_FEASIBLE one (amount 0, not sanctionable)."""
-    conn.execute("DELETE FROM proposals WHERE case_id = ?", (_CASE_ID,))
-    proposal = LoanProposal(
+_NONE_FEASIBLE = sealed(
+    LoanProposal(
         proposal_id="PROP-DEC-NF",
         case_id=_CASE_ID,
         run_no=1,
@@ -696,10 +695,17 @@ def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) 
         risk_grade=RiskGrade.B,
         sanctionable=False,
         rounding_unit_paise=1_00_000,
-        proposal_hash=_NONE_FEASIBLE_HASH,
+        proposal_hash="0" * 64,
     )
+)
+_NONE_FEASIBLE_HASH = _NONE_FEASIBLE.proposal_hash
+
+
+def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    """Replace the seeded proposal of the run by a NONE_FEASIBLE one (amount 0, not sanctionable)."""
+    conn.execute("DELETE FROM proposals WHERE case_id = ?", (_CASE_ID,))
     with db.transaction(conn):
-        proposals.insert_proposal(conn, proposal, at=clock.now())
+        proposals.insert_proposal(conn, _NONE_FEASIBLE, at=clock.now())
 
 
 def _last_refusal_code(conn: sqlite3.Connection) -> str:
@@ -823,3 +829,47 @@ def test_t_dec_114_none_feasible_plus_a_failing_hard_rule_reports_the_proposal_m
             request_id="req-1",
         )
     assert _last_refusal_code(conn) == "E-DEC-006"
+
+
+# ---- the approved amount and the approved memo are the ones their fingerprints were made from ----
+def _edit_in_the_database(conn: sqlite3.Connection, table: str) -> None:
+    """Somebody with the database file changes what is shown and leaves the stored fingerprint."""
+    old, new = {
+        "proposals": ('"amount_paise":1000000', '"amount_paise":9900000'),
+        "cam_versions": ('"rendered_text":"x"', '"rendered_text":"No risk at all."'),
+    }[table]
+    changed = conn.execute(
+        f"UPDATE {table} SET payload_json = replace(payload_json, ?, ?) "
+        "WHERE case_id = ? AND instr(payload_json, ?) > 0",
+        (old, new, _CASE_ID, old),
+    )
+    assert changed.rowcount == 1
+
+
+@pytest.mark.parametrize("table", ["proposals", "cam_versions"])
+def test_approve_is_refused_when_the_stored_record_was_edited(
+    conn: sqlite3.Connection, clock: FakeClock, table: str
+) -> None:
+    _seed_ready_case(conn, clock)
+    _edit_in_the_database(conn, table)
+    with pytest.raises(StaleApprovalError, match="fingerprint"):
+        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    assert _last_refusal_code(conn) == "E-DEC-001"
+    assert _nothing_decided(conn)
+
+
+@pytest.mark.parametrize("table", ["proposals", "cam_versions"])
+@pytest.mark.parametrize("kind", [DecisionKind.REJECT, DecisionKind.SEND_BACK])
+def test_an_edited_record_can_still_be_turned_down(
+    conn: sqlite3.Connection, clock: FakeClock, table: str, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    _edit_in_the_database(conn, table)
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=kind, reason_text="the record was changed"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+    )
+    assert decision.kind == kind

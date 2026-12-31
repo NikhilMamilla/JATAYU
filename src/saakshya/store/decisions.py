@@ -18,8 +18,8 @@ business-rule refusal: it records the refusal (if any) in a local variable and e
 after the `with` block has already committed.
 
 Error-code mapping (`contracts.errors.ERROR_CATALOGUE`): `E-DEC-003` wrong role, `E-DEC-004`
-idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes), `E-DEC-002` an
-open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
+idempotency conflict, `E-DEC-001` stale approval (status/version/run_no/hashes, or, for APPROVE, a
+stored loan or memo whose content no longer gives its hash), `E-DEC-002` an open objection, `E-DEC-006` a failing or unknown HARD policy result (or none at all), `E-DEC-007` APPROVE with a
 cleared OVERRIDABLE objection and no `reason_text` (decisions log entry 23: this half of the
 rule is store's job, not the contract's), `E-DEC-008` APPROVE by the person who opened the case
 (CCR-012). Every refusal, `E-DEC-007` included, is recorded by
@@ -32,6 +32,7 @@ import sqlite3
 import uuid
 
 from saakshya.contracts.audit import ActorKind, AuditAction
+from saakshya.contracts.cam import compute_cam_hash
 from saakshya.contracts.decision import Decision, DecisionRequest
 from saakshya.contracts.enums import (
     BlockerClass,
@@ -42,6 +43,7 @@ from saakshya.contracts.enums import (
     RuleKind,
 )
 from saakshya.contracts.ports import Clock
+from saakshya.contracts.proposal import compute_proposal_hash
 from saakshya.contracts.review import objection_blocks_approval
 from saakshya.store import audit_chain, db
 from saakshya.store.repos import cam_versions as cam_versions_repo
@@ -60,7 +62,7 @@ class IdempotencyConflictError(ValueError):
 
 class StaleApprovalError(ValueError):
     """E-DEC-001: case status, case_version, run_no, proposal_hash or cam_hash no longer
-    matches what the request was built against."""
+    matches what the request was built against, or the stored content no longer gives its hash."""
 
 
 class OpenCriticalObjectionError(ValueError):
@@ -190,7 +192,16 @@ def finalize_decision(
                             r.kind == RuleKind.HARD and r.outcome in ("FAIL", "UNKNOWN")
                             for r in results
                         )
-                        if cases.created_by(conn, request.case_id) == actor_user_id:
+                        if (
+                            compute_proposal_hash(proposal) != proposal.proposal_hash
+                            or compute_cam_hash(cam_version) != cam_version.cam_hash
+                        ):
+                            # The hashes above match, but the content under them was changed.
+                            refusal_code = "E-DEC-001"
+                            refusal_message = (
+                                "the stored loan or memo no longer matches its own fingerprint"
+                            )
+                        elif cases.created_by(conn, request.case_id) == actor_user_id:
                             refusal_code = "E-DEC-008"
                             refusal_message = "the person who opened the case cannot APPROVE it"
                         elif any(objection_blocks_approval(o) for o in case_objections):

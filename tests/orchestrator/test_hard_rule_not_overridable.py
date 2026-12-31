@@ -112,7 +112,7 @@ def _approve(conn: sqlite3.Connection, case_id: str, key: str) -> DecisionReques
         kind=DecisionKind.APPROVE,
         case_version=case_version,
         run_no=1,
-        proposal_hash="a" * 64,
+        proposal_hash=_proposal(case_id=case_id).proposal_hash,
         cam_hash=_real_cam_hash(conn, case_id),
         idempotency_key=key,
         reason_text="Officer overrides the critical finding.",

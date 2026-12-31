@@ -13,6 +13,7 @@ from datetime import timedelta
 import pytest
 from tests.store.conftest import FakeClock
 from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import DecisionRequest
@@ -155,40 +156,44 @@ def test_t_jab_07_an_interrupted_case_is_never_approvable(
     with db.transaction(conn):
         proposals.insert_proposal(
             conn,
-            LoanProposal(
-                proposal_id="PROP-JAB1",
-                case_id=case_id,
-                run_no=1,
-                amount_paise=5_00_000,
-                tenure_months=6,
-                emi_paise=90_000,
-                rate_bps=1100,
-                binding_constraint="REQUESTED",
-                risk_grade=RiskGrade.A,
-                sanctionable=True,
-                rounding_unit_paise=1_00_000,
-                proposal_hash="d" * 64,
+            sealed(
+                LoanProposal(
+                    proposal_id="PROP-JAB1",
+                    case_id=case_id,
+                    run_no=1,
+                    amount_paise=5_00_000,
+                    tenure_months=6,
+                    emi_paise=90_000,
+                    rate_bps=1100,
+                    binding_constraint="REQUESTED",
+                    risk_grade=RiskGrade.A,
+                    sanctionable=True,
+                    rounding_unit_paise=1_00_000,
+                    proposal_hash="d" * 64,
+                )
             ),
             at=clock.now(),
         )
         cam_versions.insert_cam_version(
             conn,
-            CamVersion(
-                cam_id="CAM-JAB1",
-                case_id=case_id,
-                run_no=1,
-                version_no=1,
-                sentences=(
-                    CamSentence(
-                        sentence_id="SENT-JAB1",
-                        section="summary",
-                        claim_ids=("CLAIM-1",),
-                        template="x",
-                        rendered_text="x",
+            sealed(
+                CamVersion(
+                    cam_id="CAM-JAB1",
+                    case_id=case_id,
+                    run_no=1,
+                    version_no=1,
+                    sentences=(
+                        CamSentence(
+                            sentence_id="SENT-JAB1",
+                            section="summary",
+                            claim_ids=("CLAIM-1",),
+                            template="x",
+                            rendered_text="x",
+                        ),
                     ),
-                ),
-                deleted_count=0,
-                cam_hash="e" * 64,
+                    deleted_count=0,
+                    cam_hash="e" * 64,
+                )
             ),
             at=clock.now(),
         )
@@ -213,8 +218,7 @@ def test_t_jab_07_an_interrupted_case_is_never_approvable(
                 kind="APPROVE",
                 case_version=case.case_version,
                 run_no=1,
-                proposal_hash="d" * 64,
-                cam_hash="e" * 64,
+                **stored_hashes(conn, case_id),
                 idempotency_key="idem-jab-approve",
             ),
             "officer-jab1",

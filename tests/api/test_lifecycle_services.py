@@ -19,6 +19,7 @@ from httpx import Response
 from pydantic import ValidationError
 from tests.api.helpers import TEST_SECRET, FakeClock, dev_settings
 from tests.store.policy_seed import passing_hard_result
+from tests.store.sealed import sealed
 
 import saakshya.api.lifecycle_services as lifecycle_services_module
 from saakshya.api.app import create_app
@@ -187,42 +188,46 @@ def _simulate_worker(
     with db.transaction(h.conn):
         proposals.insert_proposal(
             h.conn,
-            LoanProposal(
-                proposal_id=f"PROP-{case_id}-{run_no}",
-                case_id=case_id,
-                run_no=run_no,
-                amount_paise=10_00_000_00,
-                tenure_months=36,
-                emi_paise=3_32_143_00,
-                rate_bps=1200,
-                binding_constraint="REQUESTED",
-                risk_grade=RiskGrade.B,
-                sanctionable=True,
-                rounding_unit_paise=1_00_000,
-                proposal_hash="a" * 64,
+            sealed(
+                LoanProposal(
+                    proposal_id=f"PROP-{case_id}-{run_no}",
+                    case_id=case_id,
+                    run_no=run_no,
+                    amount_paise=10_00_000_00,
+                    tenure_months=36,
+                    emi_paise=3_32_143_00,
+                    rate_bps=1200,
+                    binding_constraint="REQUESTED",
+                    risk_grade=RiskGrade.B,
+                    sanctionable=True,
+                    rounding_unit_paise=1_00_000,
+                    proposal_hash="a" * 64,
+                )
             ),
             at=at,
         )
         cam_versions.insert_cam_version(
             h.conn,
-            CamVersion(
-                cam_id=f"CAM-{case_id}-{run_no}",
-                case_id=case_id,
-                run_no=run_no,
-                version_no=1,
-                sentences=(
-                    CamSentence(
-                        sentence_id=f"SENT-{case_id}-1",
-                        section="summary",
-                        claim_ids=("CLAIM-1",),
-                        template="t",
-                        rendered_text="SYNTHETIC: average monthly credits are stable.",
-                        ev_ids=(_EV,),
+            sealed(
+                CamVersion(
+                    cam_id=f"CAM-{case_id}-{run_no}",
+                    case_id=case_id,
+                    run_no=run_no,
+                    version_no=1,
+                    sentences=(
+                        CamSentence(
+                            sentence_id=f"SENT-{case_id}-1",
+                            section="summary",
+                            claim_ids=("CLAIM-1",),
+                            template="t",
+                            rendered_text="SYNTHETIC: average monthly credits are stable.",
+                            ev_ids=(_EV,),
+                        ),
                     ),
-                ),
-                deleted_count=1,
-                total_candidate_sentences=2,
-                cam_hash="b" * 64,
+                    deleted_count=1,
+                    total_candidate_sentences=2,
+                    cam_hash="b" * 64,
+                )
             ),
             at=at,
         )
@@ -601,6 +606,24 @@ def test_t_api_95_open_critical_objection_is_409_e_dec_002_then_answer_and_appro
     assert approved.status_code == 200, approved.text
     assert approved.json()["resulting_status"] == "APPROVED"
     assert h.client.get(f"{CASES}/{case_id}", headers=officer).json()["status"] == "APPROVED"
+
+
+def test_an_edited_amount_is_409_and_the_loan_stays_undecided(h: StoreHarness) -> None:
+    """The officer read one amount, the database now holds another one under the same fingerprint."""
+    case_id, packet = _ready_case(h)
+    with db.transaction(h.conn):
+        changed = h.conn.execute(
+            "UPDATE proposals SET payload_json = replace(payload_json, ?, ?) WHERE case_id = ?",
+            ('"amount_paise":100000000', '"amount_paise":990000000', case_id),
+        )
+    assert changed.rowcount == 1
+    shown = h.client.get(f"{CASES}/{case_id}/review", headers=h.headers("officer2")).json()
+    assert shown["proposal"]["amount_paise"] == 990000000  # the edit is what the page shows
+    resp = h.client.post(
+        f"{CASES}/{case_id}/decision", json=_decision_body(packet), headers=h.headers("officer2")
+    )
+    assert (resp.status_code, _err(resp)) == (409, "E-DEC-001")
+    assert h.count("decisions", case_id) == 0
 
 
 def test_t_api_96_objection_answer_guards(h: StoreHarness) -> None:
