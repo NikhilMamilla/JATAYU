@@ -33,8 +33,9 @@ catalogue code. **NARRATION WRONG** the numbers are exact, but a narration is jo
 
 - **Last page missing: SILENT WRONG.** A statement that prints no closing balance and no page numbers loses its last
   page without a trace: every row that is left adds up. Within one statement only a printed closing balance (the
-  reader checks one when the summary prints it) or a "Page 3 of 3" footer (the reader skips footers and does not
-  count them yet; `PAGE_SEQUENCE` exists as a finding code but nothing raises it) can show it. Across statements, the carry-forward check of H1 shows it when the next statement of the
+  reader checks one when the summary prints it) or the printed page numbers can show it. Since H4 the reader
+  compares the "Page x of y" numbers with the physical pages and raises `PAGE_SEQUENCE` for a page missing, repeated or
+  out of order; a lost first or last page with no printed total is still not seen. Across statements, the carry-forward check of H1 shows it when the next statement of the
   account is given: the next one does not open where this one ends.
 - **Narration above the amount line: NARRATION WRONG.** Some layouts print the first line of a narration above the
   date and amount line. The reader joins that line to the row before. The numbers stay exact, but the payer or

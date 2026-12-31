@@ -11,9 +11,12 @@ What it does, in order:
    - every `BALANCE_BREAK` issue: basis CONTRADICTION, severity HIGH, citing the row (kind T). A `CARRY_FORWARD`
      break (a statement that does not start where the one before it of the same account ended, H1) is one of them;
    - every `PERIOD_GAP` issue (days missing between two statements of one account): basis MISSING, severity MEDIUM;
+   - every `PAGE_SEQUENCE` issue (printed page numbers that say a page is missing, repeated or out of order, H4):
+     basis RISK_INDICATOR, severity MEDIUM, citing the pages (kind P), with `issue` and `printed_numbers`;
    - every `EXTRACTION_FAILED` issue: basis MISSING, severity HIGH, with `stage`, `error_code` (an
      `ERROR_CATALOGUE` key, never free text) and `no_txn_reason`; a bank statement refused because its figures
-     stop adding up in one place (`E-ING-009`) also carries `page` and `row`, and its summary names them;
+     stop adding up in one place (`E-ING-009`) also carries `page` and `row`, and its summary names them; for
+     `E-ING-011` (a page is a picture, never read) the summary says so and what to ask for;
    - scan signals, grouped per document and signal kind: `HIDDEN_TEXT`, `TAMPER_METADATA`,
      `ACTIVE_CONTENT`, `INJECTION_PHRASE`, basis RISK_INDICATOR, citing the kind S ids, at the highest
      severity the signals carry (CCR-001 C.3). Sathwik's Fraud agent cites these and never re-detects.
@@ -80,10 +83,21 @@ ERROR_WRITE: Final = "INTAKE_WRITE_FAILED"
 OPENING_SUMMARY: Final = (
     "The statement prints no opening balance, so its first row could not be checked against it."
 )
+PICTURE_CODE: Final = ERROR_CATALOGUE["E-ING-011"].code
+PICTURE_SUMMARY: Final = (
+    "A page of this document is a picture (a scan or a photo). The app does not read pictures, so the document was "
+    "not used. Ask the customer for the original PDF, not a scan or a photo."
+)
+PAGE_SEQUENCE_SAID: Final[dict[str, str]] = {
+    "MISSING": "a page is missing. Its rows are not in the analysis. Ask the customer for the full statement from "
+    "the bank.",
+    "DUPLICATE_PAGE": "a page appears twice. Ask the customer for the statement as the bank sent it.",
+    "OUT_OF_ORDER": "the pages are not in order. Ask the customer for the statement as the bank sent it.",
+}
 SUMMARY: Final[dict[str, str]] = {
     "BALANCE_BREAK": "The printed running balance does not add up on this statement.",
     "EXTRACTION_FAILED": "Part of a document could not be extracted and was not used.",
-    "DOC_MISSING": "No bank statement of the applicant was uploaded.",
+    "DOC_MISSING": "No bank statement of the applicant could be used.",
     "HIDDEN_TEXT": "A document contains text that is hidden from a reader.",
     "TAMPER_METADATA": "A document's metadata suggests it was edited after it was produced.",
     "ACTIVE_CONTENT": "A document contains active content (detected, never executed).",
@@ -144,6 +158,13 @@ def _summary(code: str, params: dict[str, FindingParamValue]) -> str:
             f"This statement opens with a balance of {format_inr(stated)}, but the statement before it of the same "
             f"account closes at {format_inr(computed)}. The two do not follow each other."
         )
+    if code == "PAGE_SEQUENCE" and params.get("issue") in PAGE_SEQUENCE_SAID:
+        return (
+            f"The pages of this bank statement are numbered {params.get('printed_numbers')}, so "
+            f"{PAGE_SEQUENCE_SAID[str(params.get('issue'))]}"
+        )
+    if params.get("error_code") == PICTURE_CODE:
+        return PICTURE_SUMMARY
     if code == "PERIOD_GAP":
         return (
             f"No bank statement of this account covers {params.get('from_label')} to "
@@ -203,6 +224,23 @@ def _issue_findings(
                     key,
                     Severity.MEDIUM,
                     FactBasis.MISSING,
+                    {**issue.params, "doc_id": issue.doc_id},
+                    issue.ev_ids,
+                )
+            )
+        elif (
+            issue.code == "PAGE_SEQUENCE"
+            and issue.params.get("issue") in PAGE_SEQUENCE_SAID
+            and isinstance(issue.params.get("printed_numbers"), str)
+            and issue.ev_ids
+        ):  # anything else of this code is named as unhandled below, never turned into a finding
+            out.append(
+                _finding(
+                    inp,
+                    "PAGE_SEQUENCE",
+                    key,
+                    Severity.MEDIUM,
+                    FactBasis.RISK_INDICATOR,
                     {**issue.params, "doc_id": issue.doc_id},
                     issue.ev_ids,
                 )

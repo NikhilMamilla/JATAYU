@@ -80,6 +80,7 @@ NON_INR_CODE: str = ERROR_CATALOGUE["E-ING-007"].code
 AMBIGUOUS_CODE: str = ERROR_CATALOGUE["E-ING-008"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 FIGURES_CODE: str = ERROR_CATALOGUE["E-ING-009"].code
+PICTURE_CODE: str = ERROR_CATALOGUE["E-ING-011"].code
 
 MAX_NARRATION_CHARS = 512
 MAX_REF_CHARS = 64
@@ -122,6 +123,7 @@ DETAIL_NOT_INR = "the statement is not in Indian rupees"
 DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
 DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
 DETAIL_FIGURES = "the figures of the statement do not add up in one place"
+DETAIL_PICTURE = "a page is a picture (a scan or a photo), and pictures are not read"
 
 
 IssueKind = Literal[
@@ -176,6 +178,21 @@ class ParsedBankStatement:
     """Zero-amount information rows that left the balance as it was; skipped, not transactions."""
     ignored_lines: int
     """Lines that were neither a row, a header, a footer, a marker nor the summary. Text not kept."""
+    page_sequence: PageSequence | None = None
+    """The printed page numbers do not match the pages ("Page 4 of 5" and no page 5); None when they do or when
+    none is printed. Nothing is filled in or reordered: the pages stay as they are in the file."""
+
+
+PageSequenceIssue = Literal["MISSING", "DUPLICATE_PAGE", "OUT_OF_ORDER"]
+
+
+@dataclass(frozen=True, slots=True)
+class PageSequence:
+    issue: PageSequenceIssue
+    printed_numbers: str
+    """The numbers as printed, in the file's order, e.g. "1, 2, 3, 4 of 5"; around the problem when there are many."""
+    pages: tuple[int, ...]
+    """The physical pages (1-based) where the run of numbers goes wrong: one or two."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -349,6 +366,9 @@ class _Scan:
     saw_header: bool = False
     ignored: int = 0
     pages: int = 0
+    page_numbers: list[tuple[int, int, int | None]] = field(default_factory=list)
+    """(physical page, printed number, printed total or None): the first footer read on each page, and only one whose
+    numbers have at most `_PAGE_DIGITS` digits."""
 
 
 def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
@@ -371,6 +391,14 @@ def _scan(pages: tuple[PageWords, ...], profile: BankLayoutProfile) -> _Scan:
                 continue  # the lower line of a two-line header
             text = _text(line)
             if footer.match(text):
+                printed = _DIGITS.findall(text)  # the length is looked at before `int` reads it
+                if all(len(n) <= _PAGE_DIGITS for n in printed) and all(
+                    at != page.number for at, _, _ in scan.page_numbers
+                ):  # a number printed at the top and the bottom of a page is that page once
+                    numbers = [int(n) for n in printed]
+                    scan.page_numbers.append(
+                        (page.number, numbers[0], numbers[1] if len(numbers) > 1 else None)
+                    )
                 continue
             if before_header:
                 found = (
@@ -746,6 +774,7 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
         balance=report,
         info_rows=builder.info_rows,
         ignored_lines=builder.ignored,
+        page_sequence=page_sequence(scan.page_numbers, pages=scan.pages),
     )
     unread = [i for i in statement.issues if i.kind != "OPENING"]
     if profile.is_generic and not (
@@ -818,6 +847,70 @@ def _where_figures_stop(
     return at.page, at.ordinal
 
 
+_DIGITS = re.compile(r"[0-9]+")
+_PAGE_DIGITS = 4
+"""A page number with more digits is not judged: no statement has that many pages, and a reader must not fail on it."""
+_SHOWN_PAGES = 12
+"""Up to this many printed numbers are shown in full; more are shown around the pages where the run goes wrong."""
+
+
+def page_sequence(
+    printed: list[tuple[int, int, int | None]], *, pages: int | None = None
+) -> PageSequence | None:
+    """What the printed page numbers say about the file: a page there twice, pages out of order, or a page missing.
+    `printed`: (physical page, printed number, printed total or None); `pages`: the pages of the file (by default the
+    last one with a number).
+
+    The numbers are compared with the physical pages, so a page that prints no number is never blamed:
+    - missing before the first number only when that number is higher than its physical page;
+    - missing between two numbers only when the number jumps by more than the physical page does;
+    - missing at the end only when more pages are wanting up to the printed total than the file still has after the
+      last numbered page.
+    A number printed twice on one page counts once."""
+    one: dict[int, tuple[int, int, int | None]] = {}
+    for entry in printed:
+        one.setdefault(entry[0], entry)
+    if not one:
+        return None
+    physical = sorted(one)
+    numbers = [one[p][1] for p in physical]
+    total = max((t for _, _, t in one.values() if t is not None), default=None)
+    pages = physical[-1] if pages is None else pages
+    found: tuple[PageSequenceIssue, tuple[int, ...]] | None = None
+    seen: dict[int, int] = {}
+    for index, number in enumerate(numbers):
+        if number in seen:
+            found = ("DUPLICATE_PAGE", (seen[number], index))
+            break
+        seen[number] = index
+    if found is None:
+        back = next((i for i in range(1, len(numbers)) if numbers[i] < numbers[i - 1]), None)
+        if back is not None:
+            found = ("OUT_OF_ORDER", (back - 1, back))
+    if found is None:
+        steps = range(1, len(numbers))
+        gap = next((i for i in steps if numbers[i] - numbers[i - 1] > physical[i] - physical[i - 1]), None)  # fmt: skip
+        if numbers[0] > physical[0]:
+            found = ("MISSING", (0,))
+        elif gap is not None:
+            found = ("MISSING", (gap - 1, gap))
+        elif total is not None and total - numbers[-1] > pages - physical[-1]:
+            found = ("MISSING", (len(numbers) - 1,))
+    if found is None:
+        return None
+    issue, at = found
+    return PageSequence(issue, _shown(numbers, at, total), tuple(physical[i] for i in at))
+
+
+def _shown(numbers: list[int], at: tuple[int, ...], total: int | None) -> str:
+    first, last = 0, len(numbers)
+    if len(numbers) > _SHOWN_PAGES:
+        first, last = max(0, at[0] - 2), min(len(numbers), at[-1] + 3)
+    text = ", ".join(str(n) for n in numbers[first:last])
+    text = ("... " if first > 0 else "") + text + (" ..." if last < len(numbers) else "")
+    return text + (f" of {total}" if total is not None else "")
+
+
 def parse_bank_statement(
     data: bytes,
     profile: BankLayoutProfile | None = None,
@@ -834,6 +927,10 @@ def parse_bank_statement(
         raise
     except Exception:  # pragma: no cover  (extract_pages converts everything it can)
         return _failed(CRASH_CODE, DETAIL_UNREADABLE)
+    if any(page.picture for page in pages):
+        # A page that is a picture is never read (no OCR: a wrongly read digit is worse than a refusal), and a
+        # statement without it is not the statement: its rows would be missing and the balance would break there.
+        return _failed(PICTURE_CODE, DETAIL_PICTURE)
 
     for candidate in [profile] if profile is not None else [*KNOWN_PROFILES, GENERIC]:
         scan = _scan(pages, candidate)
