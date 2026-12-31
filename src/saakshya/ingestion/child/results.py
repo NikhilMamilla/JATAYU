@@ -103,6 +103,18 @@ class BreakReport(_Report):
         return self
 
 
+class PageSequenceReport(_Report):
+    """The printed page numbers do not match the pages. Numbers only, never document text."""
+
+    issue: Literal["MISSING", "DUPLICATE_PAGE", "OUT_OF_ORDER"]
+    printed_numbers: Annotated[
+        str, Field(pattern=r"^(\.\.\. )?[0-9]{1,4}(, [0-9]{1,4}){0,11}( \.\.\.)?( of [0-9]{1,4})?$")
+    ]
+    pages: Annotated[
+        tuple[Annotated[int, Field(ge=1, le=999)], ...], Field(min_length=1, max_length=2)
+    ]
+
+
 class StatementReport(_Report):
     """One parsed bank statement as the child saw it. The parent validates it, then converts it."""
 
@@ -122,6 +134,13 @@ class StatementReport(_Report):
     breaks: tuple[BreakReport, ...]
     info_rows: Annotated[int, Field(ge=0)]
     ignored_lines: Annotated[int, Field(ge=0)]
+    page_sequence: PageSequenceReport | None = None
+
+    @model_validator(mode="after")
+    def _pages_are_in_the_file(self) -> Self:
+        if self.page_sequence and max(self.page_sequence.pages) > self.page_count:
+            raise ValueError("a page named by the page numbers is past the last page")
+        return self
 
 
 class BankParseReport(_Report):
@@ -151,11 +170,15 @@ class ClassifyReport(_Report):
 
     check: FileCheckReport
     pages: tuple[Annotated[str, Field(max_length=60_000)], ...] | None
+    pictures: bool = False
+    """The first pages show no text and one of them is a picture (a scan or a photo): never read, no OCR."""
 
     @model_validator(mode="after")
     def _pages_only_after_a_passing_check(self) -> Self:
         if (self.pages is not None) != self.check.ok:
             raise ValueError("the pages are present exactly when the file check passed")
+        if self.pictures and (self.pages is None or any(text.strip() for text in self.pages)):
+            raise ValueError("pictures are told only of a file whose first pages show no text")
         if self.pages is not None and len(self.pages) > 3:
             raise ValueError("at most the first three pages")
         return self

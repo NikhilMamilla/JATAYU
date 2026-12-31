@@ -403,3 +403,35 @@ def test_svc_32_of_two_sound_statements_the_one_sent_first_stays(ids: tuple[str,
     ).run()
     assert {p.doc_id: p.parse_status for p in report.documents}[ids[0]] != "FAILED"
     assert {p.doc_id: p.error_code for p in report.documents}[ids[1]] == "E-ING-012"
+
+
+def test_svc_35_a_statement_missing_its_last_page_is_used_with_a_page_finding_on_the_pages() -> (
+    None
+):
+    """H4: "Page 1..4 of 5" with no page 5. Nothing is filled in; the issue cites the page where the run stops."""
+    from tests.ingestion.parsers.test_bank_pages import _count, _pages, _s4
+
+    from saakshya.ingestion import evidence_builder as eb
+
+    full = _s4("L1")
+    pdf = _pages(full, range(_count(full) - 1))
+    rig = Rig([bank("DOC-H4-001", pdf)])
+    report = rig.run()
+    (profile,) = report.documents
+    assert profile.parse_status == "PARSED"
+    (issue,) = [i for i in report.quality if i.code == "PAGE_SEQUENCE"]
+    assert issue.params == {"issue": "MISSING", "printed_numbers": "1, 2, 3, 4 of 5"}
+    assert issue.ev_ids == (eb.page_ev_id(hashlib.sha256(pdf).hexdigest(), 4),)
+    assert len(rig.store.statements) == 1
+
+
+def test_svc_36_a_statement_of_pictures_is_refused_and_nothing_of_it_is_stored() -> None:
+    from tests.ingestion.parsers.test_bank_pages import _lab, _pictures
+
+    rig = Rig([bank("DOC-H4-002", _pictures(_lab()))])
+    report = rig.run()
+    (profile,) = report.documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-011")
+    (issue,) = [i for i in report.quality if i.code == "EXTRACTION_FAILED"]
+    assert issue.params == {"stage": "TEXT", "error_code": "E-ING-011"}
+    assert rig.store.statements == {}

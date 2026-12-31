@@ -381,3 +381,77 @@ def test_int_17_the_message_about_changed_rows_carries_only_rows_and_is_written_
     (message,) = first.messages
     assert message.ev_ids == (T_ID,) and again.messages == first.messages
     assert conn.execute("SELECT COUNT(*) FROM messages").fetchone()[0] == 1
+
+
+@pytest.mark.parametrize(
+    ("issue", "printed", "said"),
+    [
+        (
+            "MISSING",
+            "1, 2, 3, 4 of 5",
+            "The pages of this bank statement are numbered 1, 2, 3, 4 of 5, so a page is missing. Its rows are not "
+            "in the analysis. Ask the customer for the full statement from the bank.",
+        ),
+        (
+            "DUPLICATE_PAGE",
+            "1, 2, 2, 3 of 3",
+            "The pages of this bank statement are numbered 1, 2, 2, 3 of 3, so a page appears twice. Ask the "
+            "customer for the statement as the bank sent it.",
+        ),
+        (
+            "OUT_OF_ORDER",
+            "1, 3, 2 of 3",
+            "The pages of this bank statement are numbered 1, 3, 2 of 3, so the pages are not in order. Ask the "
+            "customer for the statement as the bank sent it.",
+        ),
+    ],
+)
+def test_int_20_pages_missing_repeated_or_out_of_order_are_named_on_the_pages(
+    conn: sqlite3.Connection, clock: FakeClock, issue: str, printed: str, said: str
+) -> None:
+    """H4. A risk indicator that cites the pages (kind P), never a guess at what the missing page held."""
+    seed_with_applicant(conn, clock)
+    page = store_case.statement().doc_ev_id
+    found = IngestionIssue(
+        doc_id="DOC-STUB01",
+        code="PAGE_SEQUENCE",
+        params={"issue": issue, "printed_numbers": printed},
+        ev_ids=(page,),
+    )
+    out = run(conn, clock, FakeIngest(report(quality=(found,))))
+    (finding,) = out.findings
+    assert (finding.code, finding.basis, finding.severity) == (
+        "PAGE_SEQUENCE",
+        FactBasis.RISK_INDICATOR,
+        Severity.MEDIUM,
+    )
+    assert finding.params == {"issue": issue, "printed_numbers": printed, "doc_id": "DOC-STUB01"}
+    assert finding.ev_ids == (page,)
+    assert finding.summary == said
+    assert not [m for m in out.missing if m.startswith(agent.UNHANDLED_PREFIX)]
+
+
+def test_int_21_a_statement_of_pictures_says_so_and_what_to_ask_for(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    seed_with_applicant(conn, clock)
+    issue = IngestionIssue(
+        doc_id="DOC-PIC",
+        code="EXTRACTION_FAILED",
+        params={"stage": "TEXT", "error_code": "E-ING-011"},
+    )
+    (finding,) = run(conn, clock, FakeIngest(report(quality=(issue,)))).findings
+    assert finding.summary == (
+        "A page of this document is a picture (a scan or a photo). The app does not read pictures, so the "
+        "document was not used. Ask the customer for the original PDF, not a scan or a photo."
+    )
+
+
+def test_int_22_no_usable_statement_does_not_say_none_was_uploaded(
+    conn: sqlite3.Connection, clock: FakeClock
+) -> None:
+    """A statement that was sent but could not be read also leaves the case with no statement of the applicant."""
+    store_case.seed(conn, clock)
+    (finding,) = run(conn, clock, FakeIngest(report())).findings
+    assert finding.code == "DOC_MISSING"
+    assert finding.summary == "No bank statement of the applicant could be used."

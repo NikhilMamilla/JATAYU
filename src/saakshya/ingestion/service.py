@@ -72,6 +72,7 @@ SCAN_TASK = "saakshya.ingestion.child.tasks:scan_document"
 CLASSIFY_TASK = "saakshya.ingestion.child.tasks:classify_pdf"
 
 UNSUPPORTED_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
+PICTURE_CODE: str = ERROR_CATALOGUE["E-ING-011"].code
 CRASH_CODE: str = ERROR_CATALOGUE["E-ING-003"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
 PASSWORD_CODE: str = ERROR_CATALOGUE["E-UPL-003"].code
@@ -209,6 +210,19 @@ def _issues_for(
                     "diff_paise": brk.stated_paise - brk.computed_paise,
                 },
                 ev_ids=cited,
+            )
+        )
+    if statement.page_sequence is not None:
+        # the printed page numbers do not match the pages: flagged on those pages, never filled in (design D17, D18)
+        issues.append(
+            IngestionIssue(
+                doc_id=document.doc_id,
+                code="PAGE_SEQUENCE",
+                params={
+                    "issue": statement.page_sequence.issue,
+                    "printed_numbers": statement.page_sequence.printed_numbers,
+                },
+                ev_ids=tuple(pages[page - 1] for page in statement.page_sequence.pages),
             )
         )
     return tuple(issues)
@@ -397,6 +411,12 @@ class IngestionService:
         # BANK_STATEMENT and the classifier's best guess is BANK_STATEMENT too, the bank parser runs at any score
         # (a real layout can score under 80, for example spike layout L2 at 70), and its own balance checks still
         # decide. UNKNOWN, a different best guess, or any other slot fails closed.
+        if read.pictures and document.doc_type is DocType.BANK_STATEMENT:
+            # a statement of pictures (a scan or a photo) is never read, and is named as pictures, not as a layout
+            refused = _failed(document, run_no, "FAILED", PICTURE_CODE, classification)
+            return self._finish(
+                writer, _Result(refused.profile, (*refused.issues, *scan_issues), signals)
+            )
         bank_by_slot = (
             document.doc_type is DocType.BANK_STATEMENT and found.best is DocType.BANK_STATEMENT
         )
