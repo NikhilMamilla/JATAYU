@@ -149,6 +149,10 @@ class BankParseReport(_Report):
     statement: StatementReport | None
     failure_code: str | None
     failure_detail: Annotated[str, Field(max_length=120)] | None
+    failure_page: Annotated[int, Field(ge=1)] | None = None
+    """`E-ING-009` only: the page where the figures stop adding up. Numbers only, never document text."""
+    failure_row: Annotated[int, Field(ge=1)] | None = None
+    """`E-ING-009` only: the row on that page, counted among its transaction rows."""
 
     @field_validator("failure_code")
     @classmethod
@@ -159,6 +163,8 @@ class BankParseReport(_Report):
     def _exactly_one(self) -> Self:
         if (self.statement is None) == (self.failure_code is None):
             raise ValueError("exactly one of statement and failure_code is set")
+        if self.failure_code is None and (self.failure_page, self.failure_row) != (None, None):
+            raise ValueError("a page and row are given with a failure only")
         return self
 
 

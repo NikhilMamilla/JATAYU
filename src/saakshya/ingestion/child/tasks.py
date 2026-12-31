@@ -165,7 +165,11 @@ def parse_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
         failure = result.failure
         assert failure is not None
         report = BankParseReport(
-            statement=None, failure_code=failure.code, failure_detail=failure.detail
+            statement=None,
+            failure_code=failure.code,
+            failure_detail=failure.detail,
+            failure_page=failure.page,
+            failure_row=failure.row,
         )
     elif len(result.statement.rows) > MAX_TXNS_PER_STATEMENT:
         report = BankParseReport(

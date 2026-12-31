@@ -12,15 +12,18 @@ import { formatWhen } from "../lib/when";
 import { Icon, Loader } from "../ui";
 import { rateText } from "./case/SummaryTab";
 import { rupees } from "./EvidencePanel";
+import { CertificateLink } from "./memo/Certificate";
 
 type Entry = SanctionsView["items"][number];
 
 export function SanctionsPage() {
   const { client, session } = useAuth();
-  return <Sanctions client={client} admin={session?.user.role === "admin"} />;
+  const role = session?.user.role;
+  return <Sanctions client={client} admin={role === "admin"} certificate={role === "officer" || role === "admin"} />;
 }
 
-export function Sanctions({ client, admin = false }: { client: Pick<ApiClient, "listSanctions">; admin?: boolean }) {
+/** `certificate`: the user may read the decision certificate (officer and admin). */
+export function Sanctions({ client, admin = false, certificate = false }: { client: Pick<ApiClient, "listSanctions">; admin?: boolean; certificate?: boolean }) {
   const [view, setView] = useState<SanctionsView | null>(null);
   const [error, setError] = useState<ApiError | null>(null);
   const [open, setOpen] = useState<string | null>(null);
@@ -107,7 +110,7 @@ export function Sanctions({ client, admin = false }: { client: Pick<ApiClient, "
                         <td>{formatWhen(e.approved_at)}</td>
                         <td className="mid"><button type="button" data-entry={e.entry_id} aria-expanded={on} aria-label={`Details of ${name}`}><Icon name={on ? "chevron-down" : "chevron-right"} /></button></td>
                       </tr>
-                      {on && <tr className="sanctions-open"><td colSpan={9}><EntryDetail entry={e} /></td></tr>}
+                      {on && <tr className="sanctions-open"><td colSpan={9}><EntryDetail entry={e} certificate={certificate} /></td></tr>}
                     </Fragment>
                   );
                 })}
@@ -134,7 +137,7 @@ function differences(entry: Entry): [name: string, approved: string, now: string
   return all.filter(([, approved, now]) => approved !== now);
 }
 
-function EntryDetail({ entry }: { entry: Entry }) {
+function EntryDetail({ entry, certificate }: { entry: Entry; certificate: boolean }) {
   const short = (hash: string) => `${hash.slice(0, 8)}…`;
   const tied = <>memo <span className="mono">{short(entry.memo_hash)}</span> and proposal <span className="mono">{short(entry.proposal_hash)}</span></>;
   const differ = differences(entry);
@@ -175,6 +178,7 @@ function EntryDetail({ entry }: { entry: Entry }) {
       <div className="sanctions-acts">
         <Link className="btn" to={`/cases/${encodeURIComponent(entry.case_id)}`}>Open the case</Link>
         <Link className="btn btn-main" to={`/cases/${encodeURIComponent(entry.case_id)}/memo`}>Print the credit memo</Link>
+        {certificate && <CertificateLink caseId={entry.case_id} />}
       </div>
     </div>
   );

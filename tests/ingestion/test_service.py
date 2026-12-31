@@ -405,6 +405,29 @@ def test_svc_32_of_two_sound_statements_the_one_sent_first_stays(ids: tuple[str,
     assert {p.doc_id: p.error_code for p in report.documents}[ids[1]] == "E-ING-012"
 
 
+def test_svc_33_a_statement_whose_figures_stop_adding_up_is_refused_naming_page_and_row() -> None:
+    """H3, benchmark case C2: one debit row deleted. The issue carries the catalogue code and where, never text."""
+    from benchmarks.independent import documents as benchmark
+
+    pdf = next(p.pdf for p in benchmark.case_c2().papers if p.slot == "BANK_STATEMENT")
+    rig = Rig([bank("DOC-C2-001", pdf)])
+    report = rig.run()
+    (profile,) = report.documents
+    assert (profile.parse_status, profile.error_code) == ("FAILED", "E-ING-009")
+    (issue,) = [i for i in report.quality if i.code == "EXTRACTION_FAILED"]
+    assert issue.params == {"stage": "TEXT", "error_code": "E-ING-009", "page": 3, "row": 2}
+    assert rig.store.statements == {}  # still not used: nothing of the statement is stored
+
+
+def test_svc_34_a_refusal_without_a_place_carries_no_page_or_row() -> None:
+    from benchmarks.independent import documents as benchmark
+
+    pdf = next(p.pdf for p in benchmark.case_s1().papers if p.slot == "BANK_STATEMENT")
+    rig = Rig([bank("DOC-S1-001", pdf)])
+    (issue,) = [i for i in rig.run().quality if i.code == "EXTRACTION_FAILED"]
+    assert issue.params == {"stage": "TEXT", "error_code": "E-ING-004"}
+
+
 def test_svc_35_a_statement_missing_its_last_page_is_used_with_a_page_finding_on_the_pages() -> (
     None
 ):

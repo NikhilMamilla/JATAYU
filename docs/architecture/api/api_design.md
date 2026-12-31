@@ -31,6 +31,7 @@ Roles: O = officer, A = analyst, D = admin. "Idem" = `Idempotency-Key` header re
 | GET | `/cases?status=&page=&page_size=` | O A D | - | `CaseListResponse` | - | E-API-002 | built (dev services) |
 | GET | `/cases/{case_id}` | O A D | - | `CaseDetail` | - | E-API-005 | built (dev services) |
 | GET | `/cases/{case_id}/review` | O A D | - | `ReviewPacket` | - | E-API-005, E-API-008 | built (dev services) |
+| GET | `/cases/{case_id}/certificate` | O D | - | `CertificateView` | - | E-API-005, E-API-008 | built (store only; the dev stand-in has none); read only; an integrity check of the latest decision: the stored loan, memo, audit log and approver are each a match or not; not a signature; 409 when the case has no decision |
 | GET | `/cases/{case_id}/evidence/{ev_id}` | O A D | - | `EvidenceView` | - | E-API-002, E-API-005 | built (store and dev services); read only; an unknown id or another case's id is 404, never a cross-case read |
 | POST | `/cases` | O D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
 | POST | `/cases/{case_id}/runs` | O D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
@@ -58,6 +59,10 @@ The **decision body** has no user field: the decider is the authenticated caller
 - **Lockout**: 5 consecutive failures per (username, client IP) lock that pair for 15 minutes (`429 E-AUTH-005`, retryable),
   even for the correct password; success resets the counter. In memory: counters reset on restart; Stage 3 needs a
   store-backed limiter. The lockout is per IP so an attacker cannot lock a real officer out from another machine.
+- **Lockout per address**: a second counter per client IP, across all names, locks that address for 15 minutes after
+  10 times the per-name limit (50 failures by default), with the same `429 E-AUTH-005`, so the answer tells nothing
+  about names. A success clears only the name counter; an address counter untouched for 15 minutes is dropped.
+  Kept in the same `login_failures` table, as a SHA-256 hash. People behind one shared address share the 50.
 - **Tokens**: HS256 JWT (PyJWT 2.15.1), claims `sub` (user id), `role`, `iat`, `exp`, `jti`; lifetime 60 minutes; decoded with
   `algorithms=["HS256"]`, required `exp,iat,sub,jti`, `leeway=0`. Expired -> `E-AUTH-002`; any other `jwt.PyJWTError` -> `E-AUTH-004`
   (catching `PyJWTError`, not `InvalidTokenError`, because `InvalidKeyError` sits outside the latter: R1).
@@ -142,7 +147,8 @@ test T-API-29). Store refusals (`store.decisions.*Error`) are mapped to these co
 | PII never logged: log lines carry ids, codes and paths only; failed-login audit stores a username hash prefix, never the raw name | auth router, `structlog` calls |
 | Constant-time password checks (bcrypt) and HMAC signature checks (PyJWT) | auth |
 | No `eval`, no shell, no YAML loading in the API | review |
-| Content-Security-Policy for the static UI | PLANNED (web, when served statically) |
+| Content-Security-Policy on every API response: `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (not on the dev-only `/docs` page) | `api/app.py`, T-API-04b/04c |
+| Content-Security-Policy for the page itself | PLANNED: it belongs on the server that sends `index.html`. In the demo that is the Vite dev server, which needs inline script, so it waits for the built UI to be served |
 | General rate limiting (`E-API-004`) | PLANNED (only login lockout in Week 1) |
 | HTTPS | out of scope for the local PoC |
 
@@ -182,7 +188,8 @@ store has them are request #5 in `REQUESTS_TO_NIKHIL.md`.
 | 4 | Password > 72 bytes | byte length | 401 E-AUTH-001, not a crash | AUTH_LOGIN_FAILED | T-AUTH-04 |
 | 5 | Empty / malformed login body | pydantic | 422 E-API-002 (field names only) | - | T-AUTH-05 |
 | 6 | Brute force on one account | counter per username+IP | 429 E-AUTH-005 for 15 min | AUTH_LOCKED_OUT | T-AUTH-06/07 |
-| 7 | Lockout used to block a real user from elsewhere | key includes IP | other IPs unaffected | - | design only: NOT tested (the test client always uses one IP); T-AUTH-09 tests other users only |
+| 6a | A few guesses on many names from one address | counter per IP across all names, 10x the limit | 429 E-AUTH-005 for 15 min, same answer as a locked name | AUTH_LOCKED_OUT | T-AUTH-45/47/48 |
+| 7 | Lockout used to block a real user from elsewhere | key includes IP | other IPs unaffected | - | T-AUTH-46 (a locked address does not lock another address); T-AUTH-09 tests other users |
 | 8 | Missing / malformed Authorization | bearer parse | 401 E-AUTH-004 | - | T-AUTH-12, T-API-30 |
 | 9 | Expired token | PyJWT exp, leeway 0 | 401 E-AUTH-002 | - | T-AUTH-13 |
 | 10 | `alg: none` token | algorithms=["HS256"] | 401 E-AUTH-004 | - | T-AUTH-14 |
@@ -230,7 +237,7 @@ Files: `test_app_skeleton.py` (T-API-01..25), `test_openapi_contract.py` (T-API-
 `test_cases.py` (T-API-30..42), `test_decisions.py` (T-API-50..62), `test_audit.py` (T-API-70..73).
 Result on 1 Dec: 114 passed in `tests/api` (coverage `saakshya.api` 96%), part of `make check` 323 passed. Re-checked against the
 code on 1 Dec (review follow-up): the catalogue, auth design, envelope, idempotency and security rows describe what exists;
-the only claim without a test is failure row 7 (per-IP lockout). Not yet covered: end-to-end login timing through HTTP; a real concurrency race
+failure row 7 (per-IP lockout) is tested by T-AUTH-46 since R3. Not yet covered: end-to-end login timing through HTTP; a real concurrency race
 (store-level, Nikhil).
 Added Thu 3 Dec: `test_lifecycle_services.py` (T-API-90..107) runs the API on `LifecycleServices` over a real SQLite file. The
 worker does not exist yet, so a TEST ONLY helper writes the proposal, CAM, objections and AWAITING_APPROVAL through the store

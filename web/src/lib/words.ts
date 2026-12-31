@@ -1,7 +1,8 @@
 // Plain words for the case screen (UI guide v2, page 19): show the words first, keep the code small beside them.
 // ruleWords and checkWords are page 19 word for word. ruleValue turns a rule's observed_text and threshold_text into
-// plain words; when it cannot, it shows the server's text unchanged. Nothing here computes a financial figure: money
-// goes through formatInr, a share is moved two decimal places on its digits.
+// plain words; when it cannot, it shows the server's text unchanged. Nothing here computes a financial figure but one: the
+// gap of a failed rule is the exact difference of the two stored numbers, worked out on their digits (no floating point).
+// Money goes through formatInr, a share is moved two decimal places on its digits.
 import type { PolicyResultView } from "../api/types";
 import { formatInr } from "./formatInr";
 
@@ -257,6 +258,59 @@ export function ruleValue(result: Pick<PolicyResultView, "rule_id" | "observed_t
       : (valueWords(observed, unit, threshold) ?? result.observed_text);
   const limit = (threshold && limitWords(threshold, unit)) ?? (result.threshold_text || UNNAMED);
   return { value, limit };
+}
+
+/** Exact `a - b` for two plain decimal texts, as a decimal text ("0" when equal); null when either is not a plain number.
+ * Done on scaled whole numbers, never on floating point. */
+function difference(a: string, b: string): string | null {
+  if (!NUMBER.test(a) || !NUMBER.test(b)) return null;
+  const split = (t: string) => {
+    const negative = t.startsWith("-");
+    const [whole = "", fraction = ""] = (negative ? t.slice(1) : t).split(".");
+    return { negative, whole, fraction };
+  };
+  const x = split(a);
+  const y = split(b);
+  const digits = Math.max(x.fraction.length, y.fraction.length);
+  const scaled = (n: ReturnType<typeof split>) => {
+    const v = BigInt(`${n.whole}${n.fraction.padEnd(digits, "0")}`);
+    return n.negative ? -v : v;
+  };
+  const diff = scaled(x) - scaled(y);
+  const text = (diff < 0n ? -diff : diff).toString().padStart(digits + 1, "0");
+  const whole = text.slice(0, text.length - digits);
+  const fraction = text.slice(text.length - digits).replace(/0+$/, "");
+  const body = fraction ? `${whole}.${fraction}` : whole;
+  return diff < 0n ? `-${body}` : body;
+}
+
+/** How far a failed rule is from passing, in the rule's own unit: "Over the limit by ₹2,00,000" for a maximum,
+ * "Short of the limit by 0.06" for a minimum. Only for a FAIL on a rule that has a number for a limit and a number for a
+ * value; null otherwise (a pass, a rule not checked, a yes-or-no or list rule, a missing value). It states the distance
+ * and never says what to change. */
+export function ruleGap(
+  result: Pick<PolicyResultView, "rule_id" | "outcome" | "observed_text" | "threshold_text">,
+): string | null {
+  if (result.outcome !== "FAIL") return null;
+  const unit = RULE_UNITS[result.rule_id];
+  if (unit !== "paise" && unit !== "months" && unit !== "days" && unit !== "number" && unit !== "share") return null;
+  const t = parseThreshold(result.threshold_text);
+  if (!t || !NUMBER.test(t.arg)) return null;
+  const maximum = t.op === "LTE" || t.op === "LT";
+  const minimum = t.op === "GTE" || t.op === "GT";
+  if (!maximum && !minimum) return null;
+  const observed = result.observed_text.trim();
+  const diff = maximum ? difference(observed, t.arg) : difference(t.arg, observed);
+  if (diff === null || diff.startsWith("-") || /^0(\.0+)?$/.test(diff)) return null; // not actually over: show nothing
+  let how: string | null;
+  if (unit === "paise") how = DIGITS.test(diff) ? formatInr(diff).replace(/\.00$/, "") : null;
+  else if (unit === "months") how = DIGITS.test(diff) ? plural(diff, "month", "months") : null;
+  else if (unit === "days") how = DIGITS.test(diff) ? plural(diff, "day", "days") : null;
+  else if (unit === "share") {
+    const points = percent(diff)?.replace(/%$/, "") ?? null;
+    how = points === null ? null : `${points} percentage ${points === "1" ? "point" : "points"}`;
+  } else how = diff;
+  return how === null ? null : `${maximum ? "Over" : "Short of"} the limit by ${how}`;
 }
 
 const MONTHS_OF: Record<string, string> = { "1": "April to June", "2": "July to September", "3": "October to December", "4": "January to March" };

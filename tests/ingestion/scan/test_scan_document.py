@@ -444,7 +444,45 @@ def test_scn_171_zero_width_and_mixed_script_text_become_low_signals(
         (s.kind.value, s.detector_id, s.severity.value, s.bbox_cpt) for s in report.signals
     )
     assert got == [
-        ("ZERO_WIDTH_OR_HOMOGLYPH", "text.mixed_script.v1", "LOW", visible.bbox),
+        ("ZERO_WIDTH_OR_HOMOGLYPH", "text.mixed_script.v2", "LOW", visible.bbox),
         ("ZERO_WIDTH_OR_HOMOGLYPH", "text.zero_width.v1", "LOW", zero_width.bbox),
     ]
     assert report.complete
+
+
+def test_scn_172_a_word_mixing_latin_and_devanagari_becomes_a_low_signal_that_names_devanagari(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The built-in fonts cannot draw Devanagari, so the page objects are supplied directly."""
+    from saakshya.ingestion.scan.hidden import TextObj
+    from saakshya.ingestion.scan.objects import PageObjects
+
+    black = (0, 0, 0, 255)
+    mixed = TextObj(
+        1, "Payment\u0915 received", (1000, 50_000, 30_000, 51_200), 0, black, black, 800, None
+    )
+    hindi = TextObj(
+        2,
+        "\u0916\u093e\u0924\u093e \u0935\u093f\u0935\u0930\u0923",
+        (1000, 40_000, 30_000, 41_200),
+        0,
+        black,
+        black,
+        800,
+        None,
+    )
+    page = PageObjects(1, (mixed, hindi), (), (0, 0, 59_500, 84_200))
+    monkeypatch.setattr(document, "read_pages", lambda data, max_pages: iter([page]))
+    report = scan_pdf(make_pdf())
+    assert [
+        (s.kind.value, s.detector_id, s.severity.value, s.bbox_cpt, s.detail)
+        for s in report.signals
+    ] == [
+        (
+            "ZERO_WIDTH_OR_HOMOGLYPH",
+            "text.mixed_script.v2",
+            "LOW",
+            mixed.bbox,
+            "a word mixes Latin letters with Cyrillic, Greek or Devanagari letters",
+        )
+    ]

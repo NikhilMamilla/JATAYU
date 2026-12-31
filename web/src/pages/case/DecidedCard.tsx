@@ -9,6 +9,7 @@ import { whoText } from "../../lib/decision";
 import { formatWhen } from "../../lib/when";
 import { Icon, type IconName } from "../../ui";
 import { ReportLink } from "../memo/CaseReport";
+import { CertificateLink } from "../memo/Certificate";
 import { MemoLink } from "../memo/PrintMemo";
 import { rupeesText } from "./MoneyCircle";
 import { rateText } from "./SummaryTab";
@@ -60,6 +61,7 @@ export function DecidedCard({ detail, packet, client, tell, report = false }: { 
         {tell && <button type="button" className="btn-main" onClick={tell.open}>{tell.label}</button>}
         <MemoLink caseId={detail.case_id}>Print the credit memo</MemoLink>
         {report && <ReportLink caseId={detail.case_id} />}
+        {report && <CertificateLink caseId={detail.case_id} />}
         {approved && <Link className="btn" to="/sanctions">See it in Sanctions</Link>}
       </div>
     </section>

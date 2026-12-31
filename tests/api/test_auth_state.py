@@ -146,6 +146,16 @@ def test_t_auth_31_a_locked_sign_in_stays_locked_after_a_restart(r: Restarts) ->
     assert r.login(second, "admin1").status_code == 200  # another user is not locked
 
 
+def test_t_auth_48_a_locked_address_stays_locked_after_a_restart(r: Restarts) -> None:
+    first = r.start()
+    for i in range(10 * r.settings.login_max_failures):
+        assert _err(r.login(first, f"guess{i}", _wrong())) == "E-AUTH-001"
+    second = r.start()
+    assert _err(r.login(second, "admin1")) == "E-AUTH-005"  # the right password, a new process
+    dumped = json.dumps(r.rows("login_failures"))
+    assert "guess" not in dumped and "testclient" not in dumped  # only hashes are kept
+
+
 def test_t_auth_32_the_lock_ends_at_the_right_time(r: Restarts) -> None:
     first = r.start()
     for _ in range(r.settings.login_max_failures):

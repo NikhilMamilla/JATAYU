@@ -152,14 +152,22 @@ Stage = Literal["TEXT", "TABLE", "OCR", "SCAN", "OPENING"]
 
 
 def _extraction_failed(
-    document: Document, code: str, stage: Stage, ev_ids: tuple[str, ...] = ()
+    document: Document,
+    code: str,
+    stage: Stage,
+    ev_ids: tuple[str, ...] = (),
+    where: tuple[int, int] | None = None,
 ) -> IngestionIssue:
     """`stage` is where the extraction failed: TEXT (the whole document), TABLE (one row or value), OCR, or SCAN (the
-    hidden-text and tamper scan: it failed, did not finish, or dropped signals; CCR-008 keys on this stage)."""
+    hidden-text and tamper scan: it failed, did not finish, or dropped signals; CCR-008 keys on this stage). `where`
+    is (page, row) for a statement refused because its figures stop adding up in one place (E-ING-009)."""
+    params: dict[str, str | int | bool] = {"stage": stage, "error_code": code}
+    if where is not None:
+        params["page"], params["row"] = where
     return IngestionIssue(
         doc_id=document.doc_id,
         code="EXTRACTION_FAILED",
-        params={"stage": stage, "error_code": code},
+        params=params,
         ev_ids=ev_ids,
     )
 
@@ -170,9 +178,10 @@ def _failed(
     status: ParseStatus,
     code: str | None,
     classification: Classification = UNCLASSIFIED,
+    where: tuple[int, int] | None = None,
 ) -> _Result:
     profile = _profile(document, run_no, status, error_code=code, classification=classification)
-    issue = (_extraction_failed(document, code, "TEXT"),) if code is not None else ()
+    issue = (_extraction_failed(document, code, "TEXT", where=where),) if code is not None else ()
     return _Result(profile, issue)
 
 
@@ -443,8 +452,12 @@ class IngestionService:
 
         assert report.parse is not None
         if report.parse.statement is None:
+            page, row = report.parse.failure_page, report.parse.failure_row
+            where = (page, row) if page is not None and row is not None else None
             return finish(
-                _failed(document, run_no, "FAILED", report.parse.failure_code, classification)
+                _failed(
+                    document, run_no, "FAILED", report.parse.failure_code, classification, where
+                )
             )
         context = self._contexts.context_for(document, report.parse.statement.account_masked)
         if context is None:

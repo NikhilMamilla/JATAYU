@@ -28,7 +28,7 @@ from saakshya.contracts.ports import Clock, IngestionPort, IngestionReport, Orig
 from saakshya.ingestion.child.parent import run_in_child
 from saakshya.ingestion.service import IngestionService, StatementContext, StatementContextProvider
 from saakshya.ingestion.slots import BankSlot, SlotStatementContexts
-from saakshya.ingestion.upload.ports import StoredSession
+from saakshya.ingestion.upload.ports import ShortIdTaken, StoredSession
 from saakshya.ingestion.upload.service import (
     DEFAULT_CHUNK_BYTES,
     DEFAULT_SESSION_TTL_H,
@@ -184,9 +184,12 @@ class StoreDocumentDirectory:
 
     def register(self, document: Document, actor_user_id: str, request_id: str) -> Document:
         conn = self._connections()
-        lifecycle.register_document(
-            conn, self._clock, document, actor_user_id=actor_user_id, request_id=request_id
-        )
+        try:
+            lifecycle.register_document(
+                conn, self._clock, document, actor_user_id=actor_user_id, request_id=request_id
+            )
+        except lifecycle.ShortIdTakenError:
+            raise ShortIdTaken from None  # the upload service answers E-UPL-010
         for known in documents.list_documents(conn, document.case_id):
             if known.sha256 == document.sha256:
                 return (

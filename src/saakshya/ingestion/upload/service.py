@@ -20,7 +20,8 @@ Rules, from the design note section 6b and the failure table (D1 to D13, D35 to 
   `004`, `005`, `007` end the session and store nothing; an unreadable result of the child counts as `004`); an
   encrypted file is stored as uploaded and answers `E-UPL-003` until it is unlocked; a file with the same hash in
   the case is an idempotent success with the existing `doc_id`; a different file whose first 6 hex characters equal
-  another document's is `E-UPL-010`;
+  another document's is `E-UPL-010`, also when the other upload finishes at the same moment (the store checks it
+  again inside its registration transaction);
 - chunk errors: an index outside the session, or a chunk for a session that is no longer open, is not a valid upload
   (`E-UPL-008`, and `E-UPL-001` for a finished session); a chunk longer than its slot is `E-UPL-005`; a chunk that is
   too short, empty or whose hash differs from the declared one is `E-UPL-006`. Each chunk has an exact expected length,
@@ -60,6 +61,7 @@ from saakshya.ingestion.upload.ports import (
     AuditSink,
     DocumentDirectory,
     SessionStore,
+    ShortIdTaken,
     SlotRecorder,
     StoredSession,
 )
@@ -384,18 +386,23 @@ class UploadService:
                 stored, "E-UPL-010", request_id
             )  # evidence ids could not tell the two files apart
         self._originals.put_original(session.case_id, data)
-        document = same or self._directory.register(
-            Document(
-                doc_id=_doc_id(session.case_id, digest),
-                case_id=session.case_id,
-                sha256=digest,
-                doc_type=session.slot,
-                page_count=page_count,
-                size_bytes=len(data),
-            ),
-            actor_user_id,
-            request_id,
-        )
+        try:
+            document = same or self._directory.register(
+                Document(
+                    doc_id=_doc_id(session.case_id, digest),
+                    case_id=session.case_id,
+                    sha256=digest,
+                    doc_type=session.slot,
+                    page_count=page_count,
+                    size_bytes=len(data),
+                ),
+                actor_user_id,
+                request_id,
+            )
+        except ShortIdTaken:
+            self._reject(
+                stored, "E-UPL-010", request_id
+            )  # another upload of the case registered its twin after the check above
         if stored.bank_slot is not None and self._slots is not None:
             self._slots.record(
                 document, stored.bank_slot

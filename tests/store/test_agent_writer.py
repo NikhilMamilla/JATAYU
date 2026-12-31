@@ -375,10 +375,9 @@ def test_write_policy_results_differing_rewrite_is_refused_when_run_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     """The replace guard still blocks a rewrite that differs, and nothing is half written."""
-    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     writer = _writer(conn, clock, agent=AgentName.POLICY)
     writer.write_policy_results((_policy_result("RULE-1"), _policy_result("RULE-2")))
-
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     with pytest.raises(StaleRunError):
         writer.write_policy_results(
             (_policy_result("RULE-1"), _policy_result("RULE-2", outcome="FAIL"))
@@ -607,9 +606,9 @@ def test_metric_rewrite_replaces_audits_and_leaves_other_metrics(
 def test_metric_replace_refused_when_run_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
     writer.write_metric(_metric(100))  # a first write is not a replace
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     with pytest.raises(StaleRunError):
         writer.write_metric(_metric(250))
     assert metrics.list_metrics(conn, _CASE_ID, 1)[0].value == 100
@@ -650,9 +649,9 @@ def test_risk_assessment_rewrite_replaces_and_audits(
 def test_risk_assessment_replace_refused_when_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.APPROVED)
     writer = _writer(conn, clock, agent=AgentName.CREDIT_RISK)
     writer.write_risk_assessment(_risk(20))
+    _make_running(conn, clock, CaseStatus.APPROVED)
     with pytest.raises(StaleRunError):
         writer.write_risk_assessment(_risk(10))
     assert risk_assessments.get_risk_assessment(conn, _CASE_ID, 1) == _risk(20)
@@ -681,9 +680,9 @@ def test_proposal_rewrite_replaces_and_audits_with_old_hash(
 def test_proposal_replace_refused_when_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.AGENT_FAILED)
     writer = _writer(conn, clock, agent=AgentName.STRUCTURING)
     writer.write_proposal(_proposal())
+    _make_running(conn, clock, CaseStatus.AGENT_FAILED)
     with pytest.raises(StaleRunError):
         writer.write_proposal(_proposal().model_copy(update={"proposal_hash": "e" * 64}))
     assert proposals.latest_proposal(conn, _CASE_ID, 1) == _proposal()
@@ -805,10 +804,10 @@ def test_same_finding_batch_twice_writes_zero_audit_events(
 def test_finding_replace_refused_when_run_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     writer = _writer(conn, clock, agent=AgentName.CASH_FLOW)
     writer.write_finding(_finding(AgentName.CASH_FLOW))
     changed = _finding(AgentName.CASH_FLOW).model_copy(update={"severity": Severity.LOW})
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     with pytest.raises(StaleRunError):
         writer.write_finding(changed)
     (stored,) = findings.list_findings(conn, _CASE_ID, 1)
@@ -819,9 +818,9 @@ def test_finding_replace_refused_when_run_not_running(
 def test_policy_result_replace_refused_when_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     writer = _writer(conn, clock, agent=AgentName.POLICY)
     writer.write_policy_results((_policy_result("RULE-1", outcome="PASS"),))
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     with pytest.raises(StaleRunError):
         writer.write_policy_results((_policy_result("RULE-1", outcome="FAIL"),))
     (kept,) = policy_results.list_policy_results(conn, _CASE_ID, 1)
@@ -861,10 +860,10 @@ def test_objection_open_to_superseded_replaces_and_audits(
 def test_objection_supersede_refused_when_run_not_running(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
-    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     writer = _writer(conn, clock, agent=AgentName.CHALLENGER)
     first = _objection(AgentName.CHALLENGER)
     writer.write_objection(first)
+    _make_running(conn, clock, CaseStatus.AWAITING_APPROVAL)
     with pytest.raises(StaleRunError):
         writer.write_objection(first.model_copy(update={"status": ObjectionStatus.SUPERSEDED}))
     assert objections.list_objections(conn, _CASE_ID, 1) == (first,)

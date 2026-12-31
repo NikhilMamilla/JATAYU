@@ -1131,6 +1131,256 @@
         "title": "CaseSummary",
         "type": "object"
       },
+      "CertificateCheck": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "enum": [
+              "PROPOSAL_HASH",
+              "MEMO_HASH",
+              "AUDIT_LOG",
+              "APPROVER_AND_TIME"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "result": {
+            "enum": [
+              "MATCH",
+              "DOES_NOT_MATCH"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "says": {
+            "description": "what this check compared, in words",
+            "title": "Says",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "result",
+          "says"
+        ],
+        "title": "CertificateCheck",
+        "type": "object"
+      },
+      "CertificateRule": {
+        "additionalProperties": false,
+        "properties": {
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "outcome": {
+            "description": "PASS, FAIL or UNKNOWN, as the policy stored it",
+            "title": "Outcome",
+            "type": "string"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "string"
+          },
+          "threshold_shown": {
+            "title": "Threshold Shown",
+            "type": "string"
+          },
+          "value_shown": {
+            "title": "Value Shown",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rule_id",
+          "kind",
+          "outcome",
+          "value_shown",
+          "threshold_shown"
+        ],
+        "title": "CertificateRule",
+        "type": "object"
+      },
+      "CertificateView": {
+        "additionalProperties": false,
+        "properties": {
+          "all_match": {
+            "title": "All Match",
+            "type": "boolean"
+          },
+          "business": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string",
+                "x-untrusted": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Business"
+          },
+          "case_id": {
+            "title": "Case Id",
+            "type": "string"
+          },
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
+          "covers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Covers",
+            "type": "array"
+          },
+          "decided_at": {
+            "format": "date-time",
+            "title": "Decided At",
+            "type": "string"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_by_role": {
+            "title": "Decided By Role",
+            "type": "string"
+          },
+          "decision": {
+            "title": "Decision",
+            "type": "string"
+          },
+          "decision_id": {
+            "title": "Decision Id",
+            "type": "string"
+          },
+          "does_not_cover": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Does Not Cover",
+            "type": "array"
+          },
+          "memo_hash": {
+            "title": "Memo Hash",
+            "type": "string"
+          },
+          "not_checked": {
+            "items": {
+              "$ref": "#/components/schemas/NotChecked"
+            },
+            "title": "Not Checked",
+            "type": "array"
+          },
+          "note": {
+            "title": "Note",
+            "type": "string"
+          },
+          "policy_hash": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Hash"
+          },
+          "policy_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Name"
+          },
+          "policy_note": {
+            "title": "Policy Note",
+            "type": "string"
+          },
+          "policy_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Policy Version"
+          },
+          "proposal_hash": {
+            "title": "Proposal Hash",
+            "type": "string"
+          },
+          "rules": {
+            "items": {
+              "$ref": "#/components/schemas/CertificateRule"
+            },
+            "title": "Rules",
+            "type": "array"
+          },
+          "run_no": {
+            "minimum": 1.0,
+            "title": "Run No",
+            "type": "integer"
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ApprovedTerms"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "the loan the officer approved, only from a stored copy that still gives the approved fingerprint; null when none does"
+          }
+        },
+        "required": [
+          "note",
+          "case_id",
+          "business",
+          "decision_id",
+          "decision",
+          "run_no",
+          "decided_by",
+          "decided_by_role",
+          "decided_at",
+          "terms",
+          "policy_hash",
+          "policy_name",
+          "policy_version",
+          "policy_note",
+          "rules",
+          "proposal_hash",
+          "memo_hash",
+          "checks",
+          "all_match",
+          "covers",
+          "does_not_cover",
+          "not_checked"
+        ],
+        "title": "CertificateView",
+        "type": "object"
+      },
       "ChainTrialView": {
         "additionalProperties": false,
         "properties": {
@@ -3693,6 +3943,38 @@
           "elapsed_days"
         ],
         "title": "MoneyCircleView",
+        "type": "object"
+      },
+      "NotChecked": {
+        "additionalProperties": false,
+        "properties": {
+          "text": {
+            "maxLength": 2000,
+            "title": "Text",
+            "type": "string",
+            "x-untrusted": true
+          },
+          "what": {
+            "description": "the rule id or the finding code",
+            "title": "What",
+            "type": "string"
+          },
+          "why": {
+            "enum": [
+              "NOT_CHECKED_RULE",
+              "NOT_STORED_RULE",
+              "NOT_CHECKED_SEARCH"
+            ],
+            "title": "Why",
+            "type": "string"
+          }
+        },
+        "required": [
+          "what",
+          "why",
+          "text"
+        ],
+        "title": "NotChecked",
         "type": "object"
       },
       "ObjectionStatus": {
@@ -7501,6 +7783,115 @@
           }
         ],
         "summary": "Get Activity",
+        "tags": [
+          "cases"
+        ]
+      }
+    },
+    "/api/v1/cases/{case_id}/certificate": {
+      "get": {
+        "description": "An integrity check of a decided case: does the stored loan, memo, audit log and approver still fit what was\ndecided? Each check is a match or not. It is not a signature. 409 when the case has no decision yet.",
+        "operationId": "get_certificate_api_v1_cases__case_id__certificate_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "case_id",
+            "required": true,
+            "schema": {
+              "pattern": "^[A-Za-z0-9-]{1,64}$",
+              "title": "Case Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CertificateView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Precondition Required"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            },
+            "description": "Service Unavailable"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Certificate",
         "tags": [
           "cases"
         ]

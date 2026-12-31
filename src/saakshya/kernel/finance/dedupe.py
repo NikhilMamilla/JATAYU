@@ -1,4 +1,4 @@
-"""kernel.finance.dedupe: drop second copies of rows printed in two overlapping statements.
+"""kernel.finance.dedupe: drop second copies of rows printed in overlapping statements.
 
 Owner: Sathwik
 Allowed imports: contracts, the standard library and ``kernel.finance.*``.
@@ -9,7 +9,8 @@ printed in two statements has two different ev ids. Rows are matched on their co
 ``(txn_date, direction, amount, balance_after, narration text, instrument_ref)``, only between
 statements of the SAME account and only on dates the earlier statement covers. Matching is by
 multiset: if a day has the row twice in statement A and once in B, it is kept twice (max, never
-the sum), so two genuinely identical payments on one day are never merged.
+the sum), so two genuinely identical payments on one day are never merged. The rule holds for any
+number of statements: a match in one statement does not use up the kept row for the next one.
 Statements are processed in ``(doc_ev_id, statement_id)`` order; the earlier one's copy is kept.
 """
 
@@ -78,9 +79,11 @@ def dedupe_overlapping(
     dropped: dict[str, str] = {}
     for account in sorted(accounts):
         processed: list[BankStatement] = []
-        pool: dict[ContentKey, list[str]] = {}
+        kept_ids: dict[ContentKey, list[str]] = {}
         for meta in sorted(accounts[account], key=lambda m: (m.doc_ev_id, m.statement_id)):
             kept_here: list[Transaction] = []
+            # A fresh copy: a match here must not use up the kept row for the next statement.
+            pool = {key: list(ev_ids) for key, ev_ids in kept_ids.items()}
             for txn in by_statement[meta.statement_id]:
                 key = content_key(txn)
                 covered = any(p.period_start <= txn.txn_date <= p.period_end for p in processed)
@@ -89,7 +92,7 @@ def dedupe_overlapping(
                 else:
                     kept_here.append(txn)
             for txn in kept_here:
-                pool.setdefault(content_key(txn), []).append(txn.ev_id)
+                kept_ids.setdefault(content_key(txn), []).append(txn.ev_id)
             kept.extend(kept_here)
             processed.append(meta)
     return DedupeResult(canonical_order(kept), MappingProxyType(dict(sorted(dropped.items()))))
