@@ -2,7 +2,7 @@
 // not checked, then passed. Plain words first with the rule id small beside them; value and limit in words from
 // ruleValue (the server's text when it cannot be read). The screen never works out an outcome itself.
 import type { PolicyResultView } from "../../api/types";
-import { ruleValue, ruleWords } from "../../lib/words";
+import { ruleGap, ruleValue, ruleWords } from "../../lib/words";
 import { SourceChip } from "../../ui";
 import { evidenceWord } from "../EvidencePanel";
 import { ResultChip } from "./parts";
@@ -76,6 +76,7 @@ function cellClass(text: string, column: "rule-value" | "rule-limit"): string {
 function RuleRow({ rule, onEvidence }: { rule: PolicyResultView; onEvidence: (evIds: string[]) => void }) {
   const words = ruleWords(rule.rule_id);
   const { value, limit } = ruleValue(rule);
+  const gap = ruleGap(rule);
   return (
     <tr>
       <td>
@@ -83,7 +84,10 @@ function RuleRow({ rule, onEvidence }: { rule: PolicyResultView; onEvidence: (ev
         {words !== rule.rule_id && <code className="rule-id">{rule.rule_id}</code>}
       </td>
       <td className="rule-kind">{rule.rule_kind === "HARD" ? "Hard" : "Soft"}</td>
-      <td className={cellClass(value, "rule-value")}>{value}</td>
+      <td className={cellClass(value, "rule-value")}>
+        {value}
+        {gap && <span className="rule-gap">{gap}</span>}
+      </td>
       <td className={cellClass(limit, "rule-limit")}>{limit}</td>
       <td className="rule-result">
         <ResultChip outcome={rule.outcome} />

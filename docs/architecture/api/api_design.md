@@ -31,6 +31,7 @@ Roles: O = officer, A = analyst, D = admin. "Idem" = `Idempotency-Key` header re
 | GET | `/cases?status=&page=&page_size=` | O A D | - | `CaseListResponse` | - | E-API-002 | built (dev services) |
 | GET | `/cases/{case_id}` | O A D | - | `CaseDetail` | - | E-API-005 | built (dev services) |
 | GET | `/cases/{case_id}/review` | O A D | - | `ReviewPacket` | - | E-API-005, E-API-008 | built (dev services) |
+| GET | `/cases/{case_id}/certificate` | O D | - | `CertificateView` | - | E-API-005, E-API-008 | built (store only; the dev stand-in has none); read only; an integrity check of the latest decision: the stored loan, memo, audit log and approver are each a match or not; not a signature; 409 when the case has no decision |
 | GET | `/cases/{case_id}/evidence/{ev_id}` | O A D | - | `EvidenceView` | - | E-API-002, E-API-005 | built (store and dev services); read only; an unknown id or another case's id is 404, never a cross-case read |
 | POST | `/cases` | O D | `CreateCaseRequest` | 201 `CaseDetail` | yes | E-API-003/007 | stub-backed |
 | POST | `/cases/{case_id}/runs` | O D | - | 202 `RunStarted` | yes | E-API-005/008 | stub-backed (no worker in dev) |
