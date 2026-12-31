@@ -77,8 +77,9 @@ function Bars({ rows, of }: { rows: [string, number][]; of: number }) {
   );
 }
 
-/** Three cases at a time. The chosen button and page survive the refresh; a page that is gone shows the last one. */
-function Waiting({ lines, title }: { lines: Line[]; title: string }) {
+/** Three cases at a time. The chosen button and page survive the refresh; a page that is gone shows the last one.
+ * `total`: how many wait in all. The server sends the most urgent 200, and the page says so when there are more. */
+function Waiting({ lines, total, title }: { lines: Line[]; total: number; title: string }) {
   const [pick, setPick] = useState<Choice>("ALL");
   const [wanted, setPage] = useState(0);
   const of = (p: Choice) => (p === "ALL" ? PICKS.flatMap(([group]) => lines.filter((c) => c.group === group)) : lines.filter((c) => c.group === p));
@@ -119,6 +120,7 @@ function Waiting({ lines, title }: { lines: Line[]; title: string }) {
           <button type="button" className="round" aria-label="Next cases" disabled={page === pages - 1} onClick={() => setPage(page + 1)}><Icon name="chevron-right" /></button>
         </span>
       </div>
+      {total > lines.length && <p className="muted desk-foot">The {lines.length} most urgent of {total} waiting cases are listed. Every case is on the Cases page.</p>}
     </section>
   );
 }
@@ -148,7 +150,7 @@ export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDe
   return (
     <section className="desk" aria-labelledby="desk-title">
       <div className="page-head">
-        <h1 id="desk-title">{desk.waiting.length === 0 ? `Nothing waits for ${reads ? "a decision" : "you"}` : `${desk.waiting.length} ${desk.waiting.length === 1 ? "case waits" : "cases wait"} for ${reads ? "an officer" : "you"}`}</h1>
+        <h1 id="desk-title">{desk.waiting_total === 0 ? `Nothing waits for ${reads ? "a decision" : "you"}` : `${desk.waiting_total} ${desk.waiting_total === 1 ? "case waits" : "cases wait"} for ${reads ? "an officer" : "you"}`}</h1>
         {!reads && <Link className="btn btn-main" to="/cases/new"><Icon name="plus" /> New case</Link>}
       </div>
       <dl className="stats">
@@ -157,7 +159,7 @@ export function Desk({ client, reads = false }: { client: Pick<ApiClient, "getDe
         <div><dt>Decided by a person</dt><dd>{desk.decided} of {desk.cases}</dd></div>
       </dl>
       <div className="desk-grid">
-        <Waiting lines={desk.waiting} title={reads ? "Waiting for a decision" : "Your decision"} />
+        <Waiting lines={desk.waiting} total={desk.waiting_total} title={reads ? "Waiting for a decision" : "Your decision"} />
         <div className="desk-side">
           <section className="box">
             <h2 className="box-title">What the agents found</h2>

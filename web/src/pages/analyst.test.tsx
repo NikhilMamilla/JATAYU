@@ -55,7 +55,7 @@ const line = { case_id: "C1", name: "Talari Traders", group: "BLOCKED", missing:
 
 it("the analyst's desk offers no new case and no trick, and doesn't call the decision theirs", async () => {
   auth.session.user.role = "analyst";
-  auth.client = { getDesk: async () => ({ waiting: [line], cases: 1, decided: 0, asked_paise: 100, blocked_paise: 100, found: [], agents: [], measured }) };
+  auth.client = { getDesk: async () => ({ waiting: [line], waiting_total: 1, cases: 1, decided: 0, asked_paise: 100, blocked_paise: 100, found: [], agents: [], measured }) };
   render(<MemoryRouter><DeskPage /></MemoryRouter>);
   expect(await screen.findByText("1 case waits for an officer")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Waiting for a decision" })).toBeTruthy();
