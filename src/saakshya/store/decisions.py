@@ -55,7 +55,8 @@ class RoleNotAllowedError(ValueError):
 
 
 class IdempotencyConflictError(ValueError):
-    """E-DEC-004: `idempotency_key` was already used with a different request payload."""
+    """E-DEC-004: `idempotency_key` was already used with a different request payload, or by
+    another person."""
 
 
 class StaleApprovalError(ValueError):
@@ -91,9 +92,10 @@ _ERROR_TYPES: dict[str, type[ValueError]] = {
 }
 
 
-def _matches_existing(existing: Decision, request: DecisionRequest) -> bool:
+def _matches_existing(existing: Decision, request: DecisionRequest, actor_user_id: str) -> bool:
     return (
-        existing.case_id == request.case_id
+        existing.decided_by == actor_user_id
+        and existing.case_id == request.case_id
         and existing.kind == request.kind
         and existing.case_version == request.case_version
         and existing.run_no == request.run_no
@@ -127,13 +129,13 @@ def finalize_decision(
             # 2. Idempotency.
             existing = decisions_repo.get_by_idempotency_key(conn, request.idempotency_key)
             if existing is not None:
-                if _matches_existing(existing, request):
+                if _matches_existing(existing, request, actor_user_id):
                     result = existing
                 else:
                     refusal_code = "E-DEC-004"
                     refusal_message = (
                         f"idempotency_key {request.idempotency_key!r} was already used with "
-                        "a different payload"
+                        "a different payload or by another person"
                     )
             elif decisions_repo.get_for_run(conn, request.case_id, request.run_no) is not None:
                 # A late or duplicate worker can resurrect an already-decided case back to
