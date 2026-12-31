@@ -486,7 +486,7 @@ all others are PLANNED (Week 2) and listed in section 11.
 | D34 | Non-UTF-8 / odd encodings in text | custom font encodings, missing ToUnicode maps | extracted text has replacement characters (U+FFFD) or private-use code points over a threshold on a page | treat the page as an image: OCR it; if OCR also fails, flag | Officer for affected pages | `EXTRACTION_FAILED` (`error_code` = `E-ING-011`) or `LOW_OCR_CONFIDENCE` | `ingest.text_encoding` page count | T-EXT-04 |
 | D35 | Upload session expired or unknown | slow client; restart | session lookup | reject; client restarts upload | File | `E-UPL-001` | `upload.session_unknown` | T-UPL-01 |
 | D36 | Chunk re-sent with different bytes | client bug; attack | chunk hash differs from the stored chunk with the same index | reject; keep the first | File | `E-UPL-008` | `upload.chunk_conflict` | T-UPL-04 |
-| D37 | `doc_short` collision | two different files share 6 hex characters | case lookup at finalise | reject the second file | File | `E-UPL-010` | `upload.doc_short_collision` | T-UPL-08 |
+| D37 | `doc_short` collision | two different files share 6 hex characters | case lookup at finalise, checked again inside the registration transaction (two uploads finishing at once) | reject the second file | File | `E-UPL-010` | `upload.doc_short_collision` | T-UPL-08 |
 | D38 | Required document absent | officer did not upload GST | case's required doc-type list vs classified docs | listed as missing; case not passed as complete | Via Challenger / Policy | `DOC_MISSING` | `intake.doc_missing` doc_type | T-INT-02 |
 
 ### 10.2 Bank statements

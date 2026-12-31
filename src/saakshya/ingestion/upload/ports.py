@@ -59,11 +59,18 @@ class SlotRecorder(Protocol):
         ...
 
 
+class ShortIdTaken(Exception):
+    """Raised by `DocumentDirectory.register`: a different file of the case already has the same first 6 hex
+    characters of its SHA-256, so nothing was registered. The upload service answers it with `E-UPL-010`."""
+
+
 class DocumentDirectory(Protocol):
     def documents_of(self, case_id: CaseId) -> tuple[Document, ...]: ...
 
     def register(self, document: Document, actor_user_id: str, request_id: str) -> Document:
-        """Persist the document, idempotent on `(case_id, sha256)` (the store's `register_document`)."""
+        """Persist the document, idempotent on `(case_id, sha256)` (the store's `register_document`). Raises
+        `ShortIdTaken` if another file of the case was registered with the same first 6 hex characters in the
+        meantime (two uploads finishing at the same moment)."""
         ...
 
 
