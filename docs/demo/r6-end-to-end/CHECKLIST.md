@@ -36,6 +36,8 @@
 
 ## Console and security policy (R4)
 
+The security policy (R4) is on the **API replies only**. The web page itself has none yet (it is sent by the Vite dev server). Never say the page has it.
+
 - In the whole walk, and in a sweep as admin1 over 18 screens (desk, cases, engine, results, try, sanctions, settings, audit, new case, case, steps, log, memo, report, certificate, upload, compare, an unknown page), the document viewer (a page picture shown), the theme switch both ways, read-aloud, and printing (certificate 1 A4 page, case report 2):
   - **0 security policy errors.**
 - Other console lines, all explained:
@@ -46,6 +48,6 @@
 
 ## Not covered
 
-- **Not run on the demo laptop.** The final walk is still to do on the demo laptop after #474, #479, #480 and #483 are merged, on `main`.
+- **Not run on merged `main`, and not on the demo laptop.** To do by Sun 3 Jan: repeat the walk on `main` after #474, #479, #480 and #483 are merged, and run it on Sathwik's laptop twice. Add each as a new run here.
 - The objection answered was on the fraud case, because the uploaded case had none. Answering it does not unblock that case, which is right.
 - The uploaded case was approved here as a test of the flow. In the live demo, never call an uploaded case approvable.
