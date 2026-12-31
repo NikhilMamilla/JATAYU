@@ -143,7 +143,8 @@ test T-API-29). Store refusals (`store.decisions.*Error`) are mapped to these co
 | PII never logged: log lines carry ids, codes and paths only; failed-login audit stores a username hash prefix, never the raw name | auth router, `structlog` calls |
 | Constant-time password checks (bcrypt) and HMAC signature checks (PyJWT) | auth |
 | No `eval`, no shell, no YAML loading in the API | review |
-| Content-Security-Policy for the static UI | PLANNED (web, when served statically) |
+| Content-Security-Policy on every API response: `default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` (not on the dev-only `/docs` page) | `api/app.py`, T-API-04b/04c |
+| Content-Security-Policy for the page itself | PLANNED: it belongs on the server that sends `index.html`. In the demo that is the Vite dev server, which needs inline script, so it waits for the built UI to be served |
 | General rate limiting (`E-API-004`) | PLANNED (only login lockout in Week 1) |
 | HTTPS | out of scope for the local PoC |
 
