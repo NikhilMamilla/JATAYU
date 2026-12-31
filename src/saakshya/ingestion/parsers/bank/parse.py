@@ -26,7 +26,10 @@ next row breaks the running balance, so a drop can never pass silently.
 Two ways in: a NAMED profile (its own labels and date format; the result is returned with its breaks
 reported) and the GENERIC profile (every common label, date format inferred from the document). A
 generic result is accepted only if every row passes the balance check, otherwise it is refused
-(E-ING-004); a date order the document cannot settle is refused as E-ING-008. The GENERIC way also
+(E-ING-004); a date order the document cannot settle is refused as E-ING-008. A long generic result that adds
+up everywhere but one place, where a printed total or the opening or closing balance also disagrees (a row left
+out, an amount changed), is refused as E-ING-009 instead, with the page and row where the figures stop adding up
+when the figures can say where: it is still not used, nothing is repaired. The GENERIC way also
 copes with how banks commonly print (decision 93), and the balance check judges every one of these:
 - newest transaction first: the rows are turned round only if they then add up and did not before;
 - `0.00` or `-` in the empty one of the debit and credit columns;
@@ -50,6 +53,7 @@ from saakshya.ingestion.normalize.amounts import balance_paise, parse_amount
 from saakshya.ingestion.normalize.balance import (
     BalanceReport,
     BalanceRow,
+    BreakKind,
     StatedTotals,
     check_balances,
 )
@@ -75,6 +79,7 @@ UNSUPPORTED_LAYOUT_CODE: str = ERROR_CATALOGUE["E-ING-004"].code
 NON_INR_CODE: str = ERROR_CATALOGUE["E-ING-007"].code
 AMBIGUOUS_CODE: str = ERROR_CATALOGUE["E-ING-008"].code
 FIELD_INVALID_CODE: str = ERROR_CATALOGUE["E-ING-010"].code
+FIGURES_CODE: str = ERROR_CATALOGUE["E-ING-009"].code
 
 MAX_NARRATION_CHARS = 512
 MAX_REF_CHARS = 64
@@ -116,6 +121,7 @@ DETAIL_NO_HEADER = "no table header of a known layout was found"
 DETAIL_NOT_INR = "the statement is not in Indian rupees"
 DETAIL_DATE_AMBIGUOUS = "the date order cannot be settled from the document"
 DETAIL_NOT_ALL_BALANCE = "the rows of an unprofiled layout do not all pass the balance check"
+DETAIL_FIGURES = "the figures of the statement do not add up in one place"
 
 
 IssueKind = Literal[
@@ -176,6 +182,10 @@ class ParsedBankStatement:
 class ParseFailure:
     code: str
     detail: str
+    page: int | None = None
+    """`E-ING-009` only: the page of the row where the figures stop adding up (1-based)."""
+    row: int | None = None
+    """`E-ING-009` only: that row's position among the transaction rows that start on its page (1-based)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,8 +194,10 @@ class BankParseResult:
     failure: ParseFailure | None
 
 
-def _failed(code: str, detail: str) -> BankParseResult:
-    return BankParseResult(None, ParseFailure(code, detail))
+def _failed(
+    code: str, detail: str, page: int | None = None, row: int | None = None
+) -> BankParseResult:
+    return BankParseResult(None, ParseFailure(code, detail, page, row))
 
 
 # ---------------------------------------------------------------------------------------- lines
@@ -739,6 +751,9 @@ def _build(scan: _Scan, profile: BankLayoutProfile) -> BankParseResult:
     if profile.is_generic and not (
         rows and not unread and (_adds_up(report, builder.opening) or _one_place_wrong(report))
     ):
+        if rows and not unread and _figures_stop_in_one_place(report, rows):
+            where = _where_figures_stop(report, rows)
+            return _failed(FIGURES_CODE, DETAIL_FIGURES, *(where or (None, None)))
         return _failed(UNSUPPORTED_LAYOUT_CODE, DETAIL_NOT_ALL_BALANCE)
     return BankParseResult(statement, None)
 
@@ -768,6 +783,39 @@ def _one_place_wrong(report: BalanceReport) -> bool:
     if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or not wrong or wrong[-1] - wrong[0] > 1:
         return False
     return all(b.kind == "ROW" for b in report.breaks)
+
+
+def _figures_stop_in_one_place(report: BalanceReport, rows: tuple[ParsedRow, ...]) -> bool:
+    """A long statement where every row adds up but one place, and a printed total, the opening or the closing balance
+    disagrees as well: one row left out or one amount changed, the columns read right. It stays refused, but as
+    figures that contradict each other (E-ING-009), not as a layout we cannot read. False when this is not one place:
+    then the layout itself is in doubt (E-ING-004). Breaks in rows only are read with their breaks
+    (`_one_place_wrong`)."""
+    if len(report.row_status) < MIN_ROWS_TO_BLAME_ONE or len(rows) != len(report.row_status):
+        return False
+    wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
+    if wrong and wrong[-1] - wrong[0] > 1:
+        return False
+    return any(b.kind != BreakKind.ROW for b in report.breaks)
+
+
+def _where_figures_stop(
+    report: BalanceReport, rows: tuple[ParsedRow, ...]
+) -> tuple[int, int] | None:
+    """(page, row) of the first row that breaks. With no row break, only a printed end that disagrees on its own points
+    at its end: the opening at the first row, the closing at the last row printed (a row after it is what is missing).
+    A total alone, or the opening and the closing both, point nowhere: the missing row may be before the first row or
+    after the last, so no place is named rather than a wrong one."""
+    wrong = [i for i, status in enumerate(report.row_status) if status == "BREAK"]
+    if wrong:
+        at = rows[wrong[0]]
+        return at.page, at.ordinal
+    kinds = {b.kind for b in report.breaks}
+    opening, closing = BreakKind.OPENING in kinds, BreakKind.CLOSING in kinds
+    if opening == closing:
+        return None
+    at = rows[0] if opening else rows[-1]
+    return at.page, at.ordinal
 
 
 def parse_bank_statement(
