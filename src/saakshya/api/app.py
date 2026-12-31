@@ -68,6 +68,14 @@ SECURITY_HEADERS: Final[tuple[tuple[str, str], ...]] = (
     ("Cache-Control", "no-store"),
     ("X-Frame-Options", "DENY"),
 )
+# The API answers only data (JSON, page pictures): the browser may run, load, frame or post nothing from it.
+# The page's own policy belongs on the server that sends index.html (the Vite server in the demo).
+CONTENT_SECURITY_POLICY: Final = (
+    "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+)
+_DOCS_PAGES: Final = frozenset(
+    {"/docs", "/docs/oauth2-redirect"}
+)  # dev only; Swagger UI runs inline script
 REQUEST_ID_HEADER: Final = "X-Request-ID"
 _REQUEST_ID_RE: Final = re.compile(r"^[A-Za-z0-9._-]{8,64}$")
 
@@ -113,6 +121,8 @@ class RequestContextMiddleware:
                 out = MutableHeaders(scope=message)
                 for name, value in SECURITY_HEADERS:
                     out[name] = value
+                if scope.get("path", "") not in _DOCS_PAGES:
+                    out["Content-Security-Policy"] = CONTENT_SECURITY_POLICY
                 out[REQUEST_ID_HEADER] = request_id
             await send(message)
 
