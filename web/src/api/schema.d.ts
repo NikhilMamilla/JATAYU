@@ -2681,17 +2681,17 @@ export interface components {
         ReuseView: {
             /**
              * Detail
-             * @description The masked PAN, or the last four digits of the account
+             * @description The masked PAN, the last four digits of the account, or for NEARLY_SAME how many rows are the same, as '13 of 14'
              */
             detail?: string | null;
             /** @description The paper of this case that matches */
             doc_type: components["schemas"]["DocType"];
             /**
              * How
-             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known
+             * @description SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. NEARLY_SAME: a bank statement with at least 90% of its rows the same, as in an edited copy. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known
              * @enum {string}
              */
-            how: "SAME_FILE" | "SAVED_AGAIN" | "SAME_PAN" | "SAME_ACCOUNT";
+            how: "SAME_FILE" | "SAVED_AGAIN" | "NEARLY_SAME" | "SAME_PAN" | "SAME_ACCOUNT";
             /** Other Case Id */
             other_case_id: string;
             /** Other Name */

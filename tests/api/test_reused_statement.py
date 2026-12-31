@@ -197,28 +197,30 @@ def test_two_honest_customers_of_the_same_bank_give_no_warning(conn: sqlite3.Con
 
 
 @pytest.mark.parametrize(
-    "change",
+    ("change", "found"),
     [
-        {"masked": "XXXXXX9999"},
-        {"bank": "ICICI Bank"},
-        {"start": date(2025, 5, 1)},
-        {"end": date(2026, 2, 28)},
+        ({"masked": "XXXXXX9999"}, []),
+        ({"bank": "ICICI Bank"}, []),
+        ({"start": date(2025, 5, 1)}, [("NEARLY_SAME", "14 of 14")]),
+        ({"end": date(2026, 2, 28)}, [("NEARLY_SAME", "14 of 14")]),
     ],
 )
 def test_one_different_part_is_no_match(
-    conn: sqlite3.Connection, change: dict[str, object]
+    conn: sqlite3.Connection, change: dict[str, object], found: list[tuple[str, str]]
 ) -> None:
+    """Another account or bank: nothing. Another period with the same rows is not `SAVED_AGAIN`, but since H5 it is
+    `NEARLY_SAME`: the rows are compared without the period."""
     a, b = _sha("first"), _sha("again")
     _case(conn, "CASE-A", sha=a, statement=_statement(a))
     _case(conn, "CASE-B", sha=b, statement=_statement(b, **change))  # type: ignore[arg-type]
-    assert reuse_view(conn, "CASE-B", _VISIBLE) == []
+    assert [(x.how, x.detail) for x in reuse_view(conn, "CASE-B", _VISIBLE)] == found
 
 
 def test_a_changed_row_at_the_start_or_end_is_no_match_but_one_in_the_middle_is_still_found(
     conn: sqlite3.Connection,
 ) -> None:
     """Only the first and last five rows are compared, so a statement with a number changed in the middle is still the
-    same statement. A change in the first or last five rows is not found: written in known_misses.md."""
+    same statement. A change in the first or last five rows is not `SAVED_AGAIN`; since H5 it is found as `NEARLY_SAME`."""
     a, b = _sha("first"), _sha("again")
     rows = _rows(b)
     middle = rows[7].model_copy(update={"amount_paise": rows[7].amount_paise + 1_00})
@@ -231,7 +233,9 @@ def test_a_changed_row_at_the_start_or_end_is_no_match_but_one_in_the_middle_is_
         bank_statements.insert_bank_statement(
             conn, "CASE-B", 1, _statement(b, txns=[edge, *rows[1:]]), at=_NOW
         )
-    assert reuse_view(conn, "CASE-B", _VISIBLE) == []
+    assert [(x.how, x.detail) for x in reuse_view(conn, "CASE-B", _VISIBLE)] == [
+        ("NEARLY_SAME", "13 of 14")
+    ]
 
 
 def test_a_statement_with_almost_no_rows_is_never_matched(conn: sqlite3.Connection) -> None:
