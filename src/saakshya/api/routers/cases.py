@@ -13,6 +13,7 @@ from pydantic import StringConstraints
 
 from saakshya.api.activity_view import ActivityView
 from saakshya.api.auth import AdminDep, AnyRoleDep, DeciderDep
+from saakshya.api.certificate_view import CertificateView
 from saakshya.api.deps import (
     IdempotencyKeyDep,
     IdempotencyStoreDep,
@@ -123,6 +124,20 @@ def get_report(case_id: CaseIdPath, user: DeciderDep, services: ServicesDep) -> 
     if view is None:
         raise ApiError("E-API-005")
     return view
+
+
+@router.get("/{case_id}/certificate", response_model=CertificateView, responses=_ERRORS)
+def get_certificate(
+    case_id: CaseIdPath, user: DeciderDep, services: ServicesDep
+) -> CertificateView:
+    """An integrity check of a decided case: does the stored loan, memo, audit log and approver still fit what was
+    decided? Each check is a match or not. It is not a signature. 409 when the case has no decision yet."""
+    view = services.get_certificate(case_id)
+    if view is not None:
+        return view
+    if services.get_case(case_id) is None:
+        raise ApiError("E-API-005")
+    raise ApiError("E-API-008", {"reason": "NO_DECISION"})
 
 
 @router.post("/{case_id}/questions", response_model=AnswerView, responses=_ERRORS)

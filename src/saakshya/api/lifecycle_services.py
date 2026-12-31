@@ -29,6 +29,7 @@ from pydantic import ValidationError
 
 from saakshya.api.activity_view import ActivityView, activity_view
 from saakshya.api.auth import PasswordHasher, StoredAuthState
+from saakshya.api.certificate_view import CertificateView, certificate_view
 from saakshya.api.changes_view import ChangesView, changes_view
 from saakshya.api.consent_view import NOTE as CONSENT_NOTE
 from saakshya.api.consent_view import ConsentBody, ConsentListView, ConsentView
@@ -327,6 +328,9 @@ class LifecycleServices:
 
     def list_sanctions(self) -> SanctionsView:
         return sanctions_view(self._conn())
+
+    def get_certificate(self, case_id: str) -> CertificateView | None:
+        return certificate_view(self._conn(), case_id)
 
     def get_activity(self, case_id: str) -> ActivityView | None:
         conn = self._conn()
