@@ -363,6 +363,12 @@ class MoneyCircleView(ApiModel):
         description="Disjoint trips round the cycle. Not a param: read from the finding's own sentence, null when "
         "that sentence does not say it",
     )
+    other_sets_fit: bool | None = Field(
+        default=None,
+        description="True: other payments also fit this circle, so the shown ones are not the only possible ones. "
+        "False: all were counted and none other fits. Null: not known (the count was cut short, or an older run); "
+        "then nothing may be said about it",
+    )
 
 
 class FindingView(ApiModel):

@@ -47,9 +47,11 @@ def money_circle_view(finding: Finding, applicant_keys: frozenset[str]) -> Money
     ordered = keys[first_applicant:] + keys[:first_applicant]
     found = _TRIPS.search(finding.summary)
     trips = int(found.group(1)) if found else None
+    others = params.get("other_sets_fit")
     return MoneyCircleView(
         parties=[MoneyCirclePartyView(label=k, is_applicant=k in applicant_keys) for k in ordered],
         amount_paise=total,
         elapsed_days=elapsed,
         trips=trips if trips and trips >= 1 else None,
+        other_sets_fit=others if isinstance(others, bool) else None,
     )
