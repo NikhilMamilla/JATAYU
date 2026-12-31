@@ -179,9 +179,10 @@ def group(n: int, seed: int) -> dict[tuple[str, str], int]:
     }
     equal = any(not c.shrinks for c in search_cycles(case(moves)).cycles)
     out[("As today", "honest, equal circle")] = equal
-    shapes = ("equal amounts", "each firm keeps a part")
+    shapes = ("equal", "a part is kept")
     for shape in shapes:
-        for what in ("planted", *(f"{a}, {b}" for a in ("2 of 3", "all 3") for b in WHICH)):
+        counts = [f"{need}, {which}" for need in ("2 of 3", "all 3") for which in (*WHICH, "lost")]
+        for what in ("planted", *counts):
             out[(f"First trip, {shape}", what)] = 0
     for kind in KINDS:
         planted = circle(r, kind, usual)
@@ -189,7 +190,8 @@ def group(n: int, seed: int) -> dict[tuple[str, str], int]:
         out[(shape, "planted")] += 1
         found = search_cycles(case([*moves, *planted])).cycles
         for need, words in ((2, "2 of 3"), (3, "all 3")):
-            for which, hit in zip(WHICH, first_trip(planted, found, need), strict=True):
+            before, now = first_trip(planted, found, need)
+            for which, hit in zip((*WHICH, "lost"), (before, now, before and not now), strict=True):
                 out[(shape, f"{words}, {which}")] += hit
         mine = [(m.payer, m.payee, m.amount) for m in planted]
         for idea, (_, kept) in _flags([*moves, *planted]).items():
