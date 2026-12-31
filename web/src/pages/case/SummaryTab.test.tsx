@@ -302,4 +302,14 @@ describe("SummaryTab", () => {
     expect(api.getEvidence).toHaveBeenCalledWith("CASE-RW-B", CYCLE_EVS[0]);
     expect(document.querySelector(".evidence-list")).toBeNull(); // the old block under the page is gone
   });
+
+  it("T-UI-198: the Summary tab passes on that other payments also fit, and says nothing when it is not known", () => {
+    const { container, unmount } = summary(
+      packet({ findings: [finding({ money_circle: { ...CIRCLE, other_sets_fit: true } })], policy_results: BLOCKED_RULES }),
+    );
+    expect(within(container.querySelector(".keybox") as HTMLElement).getByText("Other payments also fit this pattern. Ask for the bills.")).toBeTruthy();
+    unmount();
+    const again = summary(packet({ findings: [finding({ money_circle: { ...CIRCLE, other_sets_fit: null } })], policy_results: BLOCKED_RULES }));
+    expect(again.container.textContent).not.toMatch(/other payments|only one/i);
+  });
 });
