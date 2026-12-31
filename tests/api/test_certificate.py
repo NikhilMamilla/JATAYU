@@ -296,10 +296,12 @@ def test_a_loan_and_its_decision_fingerprint_edited_together_still_match_and_the
     )
     h.conn.commit()
     body = _get(h, case_id).json()
-    assert _checks(body)["PROPOSAL_HASH"] == "MATCH"  # the limit: this edit is not seen
+    assert (
+        set(_checks(body).values()) == {"MATCH"} and body["all_match"] is True
+    )  # the limit: not seen
     assert body["terms"]["amount_paise"] == loan.amount_paise + 1_00
     said = " ".join(body["does_not_cover"]).lower()
-    assert "loan" in said and "fingerprint" in said and "together" in said
+    assert "loan" in said and "together" in said and "audit line holds no fingerprints" in said
 
 
 def test_a_memo_and_its_decision_fingerprint_edited_together_still_match_and_the_words_say_so(
@@ -329,8 +331,9 @@ def test_a_memo_and_its_decision_fingerprint_edited_together_still_match_and_the
         (row["payload_json"].replace(old_hash, new_hash), new_hash, case_id),
     )
     h.conn.commit()
+    body = _get(h, case_id).json()
     assert (
-        _checks(_get(h, case_id).json())["MEMO_HASH"] == "MATCH"
-    )  # the limit: this edit is not seen
-    said = " ".join(_get(h, case_id).json()["does_not_cover"]).lower()
-    assert "memo" in said and "fingerprint" in said and "together" in said
+        set(_checks(body).values()) == {"MATCH"} and body["all_match"] is True
+    )  # the limit: not seen
+    said = " ".join(body["does_not_cover"]).lower()
+    assert "memo" in said and "together" in said and "audit line holds no fingerprints" in said

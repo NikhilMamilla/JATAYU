@@ -56,9 +56,9 @@ COVERS: Final = (
 DOES_NOT_COVER: Final = (
     "The stored rule results: they are shown as stored. No check here shows that they are unchanged since the "
     "decision.",
-    "Editing the loan and the decision's own stored loan fingerprint together: the check compares the loan with "
-    "that stored fingerprint, so a loan and a fingerprint changed to fit each other still match.",
-    "Editing the memo and the decision's own stored memo fingerprint together: the same limit holds for the memo.",
+    "Editing the stored loan together with the decision's own stored loan fingerprint, or the stored memo together "
+    "with its fingerprint: each is compared with the fingerprint in the decision, and the audit line holds no "
+    "fingerprints, so all four checks still match.",
     "An audit log cut short or sealed again from the start; for that, keep a checkpoint outside this computer.",
 )
 POLICY_NOT_AVAILABLE: Final = (
