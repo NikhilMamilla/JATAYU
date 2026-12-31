@@ -1637,8 +1637,16 @@ export interface components {
             /** Found */
             found: components["schemas"]["DeskCountView"][];
             measured?: components["schemas"]["MeasuredView"] | null;
-            /** Waiting */
+            /**
+             * Waiting
+             * @description The most urgent cases that wait, at most 200
+             */
             waiting: components["schemas"]["DeskCaseView"][];
+            /**
+             * Waiting Total
+             * @description How many cases wait in all
+             */
+            waiting_total: number;
         };
         /** DifferenceView */
         DifferenceView: {

@@ -1910,15 +1910,23 @@
             ]
           },
           "waiting": {
+            "description": "The most urgent cases that wait, at most 200",
             "items": {
               "$ref": "#/components/schemas/DeskCaseView"
             },
             "title": "Waiting",
             "type": "array"
+          },
+          "waiting_total": {
+            "description": "How many cases wait in all",
+            "minimum": 0.0,
+            "title": "Waiting Total",
+            "type": "integer"
           }
         },
         "required": [
           "waiting",
+          "waiting_total",
           "cases",
           "decided",
           "asked_paise",

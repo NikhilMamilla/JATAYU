@@ -12,7 +12,7 @@ from typing import Final
 from pydantic import Field
 
 from saakshya.api.deps import Services
-from saakshya.api.desk_view import MAX_CASES
+from saakshya.api.desk_view import every_case
 from saakshya.api.errors import ApiError
 from saakshya.api.schemas import ApiModel
 from saakshya.kernel.policy.engine import evaluate_rule
@@ -56,13 +56,13 @@ def _figure(text: str) -> Decimal | None:
 
 
 def limits_view(services: Services) -> LimitsView:
-    """shortcut: the newest 200 cases, like the Desk; a query in the store when there are more."""
+    """Every case, read page by page like the Desk totals."""
     try:
         rules = {r.rule_id: r for r in main.prepare().bundle.rules if r.rule_id in STEPS}
     except main.StartupRefused as exc:
         raise ApiError("E-SYS-002") from exc
     figures: dict[str, list[tuple[LimitCaseView, Decimal]]] = {i: [] for i in rules}
-    for item in services.list_cases(None, 0, MAX_CASES)[0]:
+    for item in every_case(services):
         packet = services.get_review_packet(item.case_id)
         case = LimitCaseView(case_id=item.case_id, name=item.applicant_label or item.case_id)
         for result in packet.policy_results if packet else ():
