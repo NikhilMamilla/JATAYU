@@ -2365,6 +2365,11 @@ export interface components {
              * @description First hop to last hop of the chosen trip
              */
             elapsed_days: number;
+            /**
+             * Other Sets Fit
+             * @description True: other payments also fit this circle, so the shown ones are not the only possible ones. False: all were counted and none other fits. Null: not known (the count was cut short, or an older run); then nothing may be said about it
+             */
+            other_sets_fit?: boolean | null;
             /** Parties */
             parties: components["schemas"]["MoneyCirclePartyView"][];
             /**

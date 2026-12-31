@@ -145,3 +145,23 @@ def test_the_party_labels_are_marked_untrusted_in_the_schema() -> None:
     assert schemas["MoneyCirclePartyView"]["properties"]["label"]["x-untrusted"] is True
     finding = schemas["FindingView"]["properties"]["money_circle"]
     assert {"type": "null"} in finding["anyOf"]
+
+
+@pytest.mark.parametrize(
+    ("params", "said"),
+    [
+        ({"other_sets_fit": True, "other_sets_count": 3}, True),
+        ({"other_sets_fit": True}, True),  # the count was cut short after another set was found
+        ({"other_sets_fit": False, "other_sets_count": 0}, False),
+        ({}, None),  # cut short before another set was found, or a finding stored before this param
+        ({"other_sets_fit": "yes"}, None),
+        ({"other_sets_fit": 1}, None),
+    ],
+)
+def test_whether_other_payments_also_fit_is_read_from_the_param(
+    params: dict[str, object], said: bool | None
+) -> None:
+    view = money_circle_view(_finding(**params), frozenset())
+    assert view is not None
+    assert view.other_sets_fit is said
+    assert (view.amount_paise, view.elapsed_days, view.trips) == (300_000_00, 40, 2)

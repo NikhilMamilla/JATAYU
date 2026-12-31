@@ -97,6 +97,8 @@ CLOSE_TOLERANCE_BP: Final = 300
 STOP_POLL_OPS: Final = 1024
 SHOWN_MAX_OPS: Final = 500_000
 """Steps for choosing the trip shown first, for all circles of a case together."""
+OTHERS_MAX_OPS: Final = 500_000
+"""Steps for counting the other payments that also fit, for all circles of a case together."""
 EV_IDS_CAP: Final = 60
 MATCH_LEVEL: Final = "EXACT"
 POSSIBLE: Final = "POSSIBLE"
@@ -210,6 +212,11 @@ class CircularCycle:
     """Last hop date - first hop date of the shown trip."""
     shrinks: bool = False
     """Found only because each party kept a part (``_shrinking``): weaker evidence than a circle of equal amounts."""
+    others_fit: bool | None = None
+    """Whether another set of payments also fits this circle (``_other_sets``). None: the steps ran out before one was
+    found, so nothing may be said, least of all that there is only one."""
+    other_sets: int | None = None
+    """How many other sets fit. None when the count was cut short."""
 
     @property
     def repeats(self) -> int:
@@ -683,6 +690,57 @@ def _show_closest(cycle: CircularCycle, limits: CycleLimits, meter: _Meter) -> C
     )
 
 
+def _other_sets(
+    cycle: CircularCycle, graph: TransferGraph, limits: CycleLimits, meter: _Meter
+) -> CircularCycle:
+    """The same circle, saying whether other payments also fit it. A set is one payment (or run of pieces) per hop. It
+    fits if it is one of the circle's own trips, or goes round in date order as closely as a later payment must
+    (``CLOSE_TOLERANCE_BP``); a shrinking circle is held to its own rule. The trip shown is always one of the sets, so
+    the others are all but one. ``meter`` out of steps: no number, and nothing at all until a second set was found."""
+    k = len(cycle.party_keys)
+    options = [_options(hop) for hop in cycle.edge_transfers]
+    dates = [[_first_day(t) for t in hop] for hop in options]
+    place = [{t: i for i, t in enumerate(hop)} for hop in options]
+    hop_of = {party: i for i, party in enumerate(cycle.party_keys)}
+    # a set is the place of its payment on every hop, so the same payments found from two starts count once
+    sets: set[tuple[int, ...]] = set()
+    for chain in cycle.chains:
+        by_hop = sorted((hop_of[t.payer], t) for t in chain)
+        sets.add(tuple(place[hop_no][t] for hop_no, t in by_hop))
+    close = min(limits.amount_tolerance_bp, CLOSE_TOLERANCE_BP)
+    rotations = [
+        i for i in range(k) if not cycle.shrinks or cycle.party_keys[i] in graph.applicant_keys
+    ]
+    for rotation in rotations:
+        trips: list[tuple[int, ...]] = [(i,) for i in range(len(options[rotation]))]
+        while trips:
+            trip = trips.pop()
+            if len(trip) == k:
+                sets.add(trip[k - rotation :] + trip[: k - rotation])
+                continue
+            so_far = [options[(rotation + j) % k][i] for j, i in enumerate(trip)]
+            first, last = so_far[0], so_far[-1]
+            hop_no = (rotation + len(trip)) % k
+            for i in range(bisect.bisect_left(dates[hop_no], last.txn_date), len(options[hop_no])):
+                if not meter.step():
+                    return replace(cycle, others_fit=True if len(sets) > 1 else None)
+                item = options[hop_no][i]
+                if cycle.shrinks:
+                    if (_first_day(item) - last.txn_date).days > CUT_DAYS:
+                        break
+                    kept_bp = (last.amount_paise - item.amount_paise) * BPS_PER_UNIT
+                    fits = 0 <= kept_bp <= CUT_BP * last.amount_paise
+                else:
+                    if (_first_day(item) - first.txn_date).days > limits.window_days:
+                        break
+                    in_time = (item.txn_date - first.txn_date).days <= limits.window_days
+                    amounts = [t.amount_paise for t in so_far] + [item.amount_paise]
+                    fits = in_time and _within_tolerance(amounts, close)
+                if fits:
+                    trips.append((*trip, i))
+    return replace(cycle, others_fit=len(sets) > 1, other_sets=len(sets) - 1)
+
+
 # ---------------------------------------------------------------------------- entry point
 
 
@@ -707,6 +765,7 @@ def search_cycles(
     candidates, kind = _search(graph.edges, limits.max_len, limits.max_cycles, search_meter)
     check_meter = _Meter(limits.max_ops, should_stop)
     shown_meter = _Meter(SHOWN_MAX_OPS, None)  # counted in steps only, so a replay agrees
+    others_meter = _Meter(OTHERS_MAX_OPS, None)
     found: list[CircularCycle] = []
     for cycle in candidates:
         outcome = _validate(cycle, graph, limits, check_meter)
@@ -714,7 +773,8 @@ def search_cycles(
             kind = kind or outcome
             break
         if outcome is not None:
-            found.append(_show_closest(outcome, limits, shown_meter))
+            shown = _show_closest(outcome, limits, shown_meter)
+            found.append(_other_sets(shown, graph, limits, others_meter))
     ops_used = search_meter.ops + check_meter.ops
     return CycleSearchResult(
         True, graph.accounts_in_case, tuple(found), len(candidates), ops_used, kind, applicants
@@ -747,6 +807,17 @@ def circular_trading_params(cycle: CircularCycle) -> dict[str, int | str]:
         "elapsed_days": cycle.elapsed_days,
         "match_level": MATCH_LEVEL,
     }
+
+
+def other_sets_params(cycle: CircularCycle) -> dict[str, int | bool]:
+    """Optional params of the finding: ``other_sets_fit``, and ``other_sets_count`` only when every set was counted.
+    Empty when the count was cut short before another set was found."""
+    out: dict[str, int | bool] = {}
+    if cycle.others_fit is not None:
+        out["other_sets_fit"] = cycle.others_fit
+    if cycle.other_sets is not None:
+        out["other_sets_count"] = cycle.other_sets
+    return out
 
 
 def truncation_params(result: CycleSearchResult) -> dict[str, int | str | bool] | None:

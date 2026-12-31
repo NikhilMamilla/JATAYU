@@ -70,6 +70,7 @@ function fraud({ workflow, packet }: Input): Brief {
   const circle = own.some((f) => f.code === "CIRCULAR_TRADING");
   const serious = own.some((f) => f.severity === "CRITICAL" || f.severity === "HIGH");
   const noGst = figure(workflow, "BANK_TO_GST_RATIO") === undefined;
+  const oneHolder = own.find((f) => f.code === "MULTIHOP_NOT_ASSESSABLE");
   return {
     looked: `Who paid whom, row by row${noGst ? "" : ", and the sales in the bank against the sales in the GST return"}.`,
     found: circle
@@ -79,9 +80,13 @@ function fraud({ workflow, packet }: Input): Brief {
         : `Nothing serious.${noGst ? " There was no GST return to compare with the bank." : ""}${
             !circleNotChecked(packet)
               ? ""
-              : own.some((f) => f.code === "MULTIHOP_NOT_ASSESSABLE" && f.ev_ids.length > 0)
-                ? " But one payment out and one payment in look like a pair. Ask for the bank statements of both companies."
-                : " With one account only, a circle through other parties could not be followed to the end."
+              : !oneHolder
+                ? " The search for money circles stopped at its limit, so we could not check all of them."
+                : ` With the statements of one account holder only, we could not check for a money circle.${
+                    oneHolder.ev_ids.length > 0
+                      ? " But one payment out and one payment in look like a pair. Ask for the bank statements of both companies."
+                      : ""
+                  }`
           }`,
     next: circle ? "Cash flow counts again without that money. Then Credit risk gives a grade." : "Credit risk gives a grade.",
   };
