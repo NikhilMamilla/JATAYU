@@ -18,7 +18,7 @@ from tests.ingestion.upload.fakes import in_process_runner
 from saakshya.ingestion.child.results import FileCheckReport
 from saakshya.ingestion.upload.errors import UploadError
 from saakshya.ingestion.validate.limits import IngestLimits
-from saakshya.store.repos import upload_sessions
+from saakshya.store.repos import documents, upload_sessions
 
 pytestmark = pytest.mark.unit
 
@@ -115,3 +115,71 @@ def test_upr_03_two_wrong_passwords_at_the_same_moment_count_twice(rig: Rig) -> 
     rival.finish()
     row = rig.conn.execute("SELECT wrong_passwords FROM upload_sessions").fetchone()
     assert row["wrong_passwords"] == 2
+
+
+def _twins() -> tuple[bytes, bytes]:
+    """Two valid, different PDFs whose SHA-256 start with the same 6 hex characters: the same statement with a
+    different comment after its end. Two such files in one case would share their evidence ids."""
+    seen: dict[str, bytes] = {}
+    n = 0
+    while True:
+        data = PDF + b"\n%" + str(n).encode()
+        head = sha(data)[:6]
+        if head in seen:
+            return seen[head], data
+        seen[head] = data
+        n += 1
+
+
+class ReadFirst:
+    """The case's documents, with the other upload finishing completely right after this one has read them: both
+    pass the upload service's own check, and only the store's transaction is left to tell them apart."""
+
+    def __init__(self, rig: Rig, request: Callable[[], object]) -> None:
+        self._inner, self._request = rig.service._directory, request
+        self._thread: threading.Thread | None = None
+        self.outcome: object = None
+        rig.service._directory = self  # type: ignore[assignment]
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self._inner, name)
+
+    def _run(self) -> None:
+        try:
+            self.outcome = self._request()
+        except UploadError as exc:
+            self.outcome = exc
+
+    def documents_of(self, case_id: str) -> object:
+        found = self._inner.documents_of(case_id)
+        if self._thread is None:
+            self._thread = threading.Thread(target=self._run)
+            self._thread.start()
+            self._thread.join(timeout=30)
+            assert not self._thread.is_alive()
+        return found
+
+
+def test_upr_04_two_files_with_the_same_first_6_hex_characters_finishing_at_once_keep_only_one(
+    rig: Rig,
+) -> None:
+    first, twin = _twins()
+    assert first != twin and sha(first)[:6] == sha(twin)[:6]
+    one, other = rig.upload(first), rig.upload(twin)
+    rival = ReadFirst(
+        rig, lambda: rig.service.finalise(other, actor_user_id="u-officer", request_id="req-2")
+    )
+    with pytest.raises(UploadError) as caught:
+        rig.service.finalise(one, actor_user_id="u-officer", request_id="req-1")
+    assert caught.value.code == "E-UPL-010"
+    registered = rival.outcome
+    assert not isinstance(registered, UploadError)
+    stored = documents.list_documents(rig.conn, CASE)
+    assert [d.doc_id for d in stored] == [registered.document.doc_id]  # type: ignore[attr-defined]
+    assert rig.service.get_session(one).state == "REJECTED"
+    assert rig.service.get_session(other).state == "VERIFIED"
+    rows = rig.conn.execute("SELECT action, error_code FROM audit_log ORDER BY seq").fetchall()
+    assert [(r["action"], r["error_code"]) for r in rows] == [
+        ("DOCUMENT_REGISTERED", None),
+        ("DOCUMENT_REJECTED", "E-UPL-010"),
+    ]
