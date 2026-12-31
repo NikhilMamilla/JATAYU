@@ -50,6 +50,7 @@ DOORS: Final[dict[tuple[str, str], Door]] = {
     ("GET", "/api/v1/cases/{case_id}/documents/{doc_id}/pages/{page}"): "decider",
     ("GET", "/api/v1/cases/{case_id}/activity"): "admin",
     ("GET", "/api/v1/cases/{case_id}/report"): "decider",
+    ("GET", "/api/v1/cases/{case_id}/certificate"): "decider",
     ("POST", "/api/v1/cases/{case_id}/runs"): "decider",
     ("POST", "/api/v1/cases/{case_id}/decision"): "decider",
     ("POST", "/api/v1/cases/{case_id}/objections/{objection_id}/answer"): "decider",
