@@ -61,6 +61,7 @@ C, F, S, CH, CAM = (
     AgentName.CAM_WRITER,
 )
 INFLOW_PAISE = 12_34_56_789
+SCRIPTED_RULES = ("RULE-SCRIPTED",)  # the whole "policy" of these runs
 
 
 def _cash_flow(ctx: AgentContext, inp: AgentInput, n: int) -> None:
@@ -99,7 +100,7 @@ def _policy(ctx: AgentContext, inp: AgentInput, n: int) -> None:
     ctx.out.write_policy_results(
         (
             PolicyResult(
-                rule_id="RULE-SCRIPTED",
+                rule_id=SCRIPTED_RULES[0],
                 outcome="PASS",
                 kind=RuleKind.HARD,
                 value_shown="1",
@@ -203,7 +204,14 @@ def test_scenario_a_reaches_the_gate_with_its_metrics_and_only_an_officer_can_ap
     assert not [o for o in reader.objections() if objection_blocks_approval(o)]
     assert _status(conn, case_id) == CaseStatus.AWAITING_APPROVAL  # the graph stopped here
     request = _officer_request(conn, clock, case_id)
-    finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
+    finalize_decision(
+        conn,
+        clock,
+        request,
+        actor_user_id="officer-1",
+        request_id="req-2",
+        required_rule_ids=SCRIPTED_RULES,
+    )
     assert _status(conn, case_id) == CaseStatus.APPROVED
 
 
@@ -245,7 +253,14 @@ def test_scenario_b_is_blocked_and_approve_is_refused(
     assert objection_blocks_approval(stored)
     request = _officer_request(conn, clock, case_id)
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="req-2",
+            required_rule_ids=SCRIPTED_RULES,
+        )
     assert _status(conn, case_id) == CaseStatus.AWAITING_APPROVAL
 
 
@@ -263,7 +278,14 @@ def test_scenario_c_objection_is_answered_by_the_officer_then_approve_needs_a_re
     case_id = _run(conn, clock, bundle, _agents([], challenger=challenger))
     request = _officer_request(conn, clock, case_id)
     with pytest.raises(OpenCriticalObjectionError):  # open: blocks until it is answered
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-2")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="req-2",
+            required_rule_ids=SCRIPTED_RULES,
+        )
     answered = lifecycle.answer_objection(
         conn,
         clock,
@@ -277,13 +299,27 @@ def test_scenario_c_objection_is_answered_by_the_officer_then_approve_needs_a_re
     assert case is not None
     request = request.model_copy(update={"case_version": case.case_version})
     with pytest.raises(ReasonTextRequiredError):  # E-DEC-007: a cleared one needs a reason
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-4")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="req-4",
+            required_rule_ids=SCRIPTED_RULES,
+        )
     case = cases.get_case(conn, case_id)
     assert case is not None
     request = request.model_copy(
         update={"reason_text": "accepted after review", "case_version": case.case_version}
     )
-    finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="req-5")
+    finalize_decision(
+        conn,
+        clock,
+        request,
+        actor_user_id="officer-1",
+        request_id="req-5",
+        required_rule_ids=SCRIPTED_RULES,
+    )
     assert _status(conn, case_id) == CaseStatus.APPROVED
 
 

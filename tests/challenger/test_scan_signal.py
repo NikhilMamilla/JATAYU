@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from tests.challenger.test_checklist import EV_S, _finding, _inputs
 from tests.store.conftest import FakeClock, clock, conn  # noqa: F401  (fixtures)
+from tests.store.policy_seed import SEEDED_RULES
 from tests.store.test_decisions import _CASE_ID, _request, _seed_ready_case
 
 from saakshya.agents.challenger import critique
@@ -248,7 +249,14 @@ def test_t_chl_110_open_blocks_approve_e_dec_002_and_reject_is_never_blocked(
     _seed_ready_case(conn, clock)
     _write_scan_objection(conn, clock)
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="r-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="r-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     row = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -259,6 +267,7 @@ def test_t_chl_110_open_blocks_approve_e_dec_002_and_reject_is_never_blocked(
         _request(kind=DecisionKind.REJECT, idempotency_key="idem-key-0000002", reason_text="no"),
         actor_user_id="officer-1",
         request_id="r-2",
+        required_rule_ids=SEEDED_RULES,
     )
     assert rejected.kind == DecisionKind.REJECT
 
@@ -280,7 +289,14 @@ def test_t_chl_111_answered_needs_a_reason_e_dec_007_then_approves(
     with db.transaction(conn):
         objections_repo.replace_objection(conn, answered, at=clock.now())
     with pytest.raises(ReasonTextRequiredError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="r-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="r-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     row = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -291,6 +307,7 @@ def test_t_chl_111_answered_needs_a_reason_e_dec_007_then_approves(
         _request(reason_text="document reviewed", idempotency_key="idem-key-0000003"),
         actor_user_id="officer-1",
         request_id="r-3",
+        required_rule_ids=SEEDED_RULES,
     )
     assert approved.kind == DecisionKind.APPROVE
 
@@ -302,6 +319,11 @@ def test_t_chl_112_a_low_scanner_finding_does_not_stop_approval(
     _seed_ready_case(conn, clock)
     assert scan_objections(scan_finding(severity=Severity.LOW)) == []  # nothing is written
     approved = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="r-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="r-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert approved.kind == DecisionKind.APPROVE

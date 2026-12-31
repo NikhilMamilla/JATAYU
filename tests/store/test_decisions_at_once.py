@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import SEEDED_RULES
 from tests.store.test_decisions import _CASE_ID, _request, _seed_ready_case
 
 from saakshya.contracts.decision import Decision
@@ -53,7 +54,12 @@ def _both(path: Path, *calls: tuple[str, dict[str, object]]) -> list[Outcome]:
         try:
             start.wait(timeout=30)
             found[n] = finalize_decision(
-                conn, FakeClock(), _request(**over), actor_user_id=who, request_id=f"req-{n}"
+                conn,
+                FakeClock(),
+                _request(**over),
+                actor_user_id=who,
+                request_id=f"req-{n}",
+                required_rule_ids=SEEDED_RULES,
             )
         except Exception as exc:  # the test looks at it
             found[n] = exc

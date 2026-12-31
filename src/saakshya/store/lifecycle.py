@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import sqlite3
 import uuid
+from collections.abc import Collection
 from typing import Final
 
 from saakshya.contracts.audit import ActorKind, AuditAction, AuditEvent
@@ -633,11 +634,17 @@ def submit_decision(
     actor_user_id: str,
     *,
     request_id: str,
+    required_rule_ids: Collection[str] = (),
 ) -> Decision:
     """Calls `store.decisions.finalize_decision`, the approval invariant. See that module for
     the full rule set and its error-code mapping."""
     return decisions_core.finalize_decision(
-        conn, clock, request, actor_user_id=actor_user_id, request_id=request_id
+        conn,
+        clock,
+        request,
+        actor_user_id=actor_user_id,
+        request_id=request_id,
+        required_rule_ids=required_rule_ids,
     )
 
 

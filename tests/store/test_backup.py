@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
+from tests.store.policy_seed import SEEDED_RULES
 from tests.store.test_decisions import _CASE_ID, _request, _seed_ready_case
 
 from saakshya.contracts.enums import CaseStatus
@@ -45,7 +46,12 @@ class Place:
         clock = FakeClock()
         _seed_ready_case(self.conn, clock)
         finalize_decision(
-            self.conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+            self.conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
         self.key = FileOriginalStore(self.originals).put_original(_CASE_ID, PDF)
 

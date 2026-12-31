@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -146,7 +146,12 @@ def test_success_path_approves_and_sanctions_the_ledger(
 ) -> None:
     _seed_ready_case(conn, clock)
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
     case = cases.get_case(conn, _CASE_ID)
@@ -161,7 +166,14 @@ def test_success_path_approves_and_sanctions_the_ledger(
 def test_wrong_role_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock, officer_id="analyst-1", role=Role.ANALYST)
     with pytest.raises(RoleNotAllowedError):
-        finalize_decision(conn, clock, _request(), actor_user_id="analyst-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="analyst-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -172,7 +184,12 @@ def test_stale_case_version_is_rejected(conn: sqlite3.Connection, clock: FakeClo
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(case_version=99), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(case_version=99),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -185,6 +202,7 @@ def test_stale_proposal_hash_is_rejected(conn: sqlite3.Connection, clock: FakeCl
             _request(proposal_hash="f" * 64),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -192,7 +210,12 @@ def test_stale_cam_hash_is_rejected(conn: sqlite3.Connection, clock: FakeClock) 
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(cam_hash="f" * 64), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(cam_hash="f" * 64),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -204,7 +227,12 @@ def test_wrong_status_is_rejected(conn: sqlite3.Connection, clock: FakeClock) ->
         )
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(case_version=3), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(case_version=3),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -225,7 +253,14 @@ def test_open_critical_objection_blocks_approval(
     with db.transaction(conn):
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -270,7 +305,12 @@ def test_case_with_only_llm_origin_open_objection_approves(
             conn, _CASE_ID, 1, _llm_objection("OBJ-LLM1"), at=clock.now()
         )
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -284,7 +324,14 @@ def test_case_with_rule_origin_hard_objection_is_refused(
             conn, _CASE_ID, 1, _rule_objection("OBJ-RULE1"), at=clock.now()
         )
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
 
 
 def test_case_with_both_llm_and_rule_objections_is_refused(
@@ -299,7 +346,14 @@ def test_case_with_both_llm_and_rule_objections_is_refused(
             conn, _CASE_ID, 1, _rule_objection("OBJ-RULE2"), at=clock.now()
         )
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
 
 
 def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeClock) -> None:
@@ -317,7 +371,14 @@ def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeC
     with db.transaction(conn):
         policy_results.insert_policy_result(conn, _CASE_ID, 1, result, at=clock.now())
     with pytest.raises(PolicyBlockedError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -349,6 +410,7 @@ def test_overridable_answered_objection_allows_approval_with_reason(
         _request(reason_text="reviewed and accepted"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -373,7 +435,14 @@ def test_overridable_answered_objection_without_reason_is_rejected(
     with db.transaction(conn):
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(ReasonTextRequiredError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT action, error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1",
         (_CASE_ID,),
@@ -387,11 +456,21 @@ def test_duplicate_idempotency_key_same_payload_returns_cached_result_no_second_
 ) -> None:
     _seed_ready_case(conn, clock)
     first = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     count_before = conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()["n"]
     second = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-2"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-2",
+        required_rule_ids=SEEDED_RULES,
     )
     count_after = conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()["n"]
     assert first.decision_id == second.decision_id
@@ -402,7 +481,14 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     _seed_ready_case(conn, clock)
-    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    finalize_decision(
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
     with pytest.raises(IdempotencyConflictError):
         finalize_decision(
             conn,
@@ -410,6 +496,7 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
             _request(kind=DecisionKind.REJECT, reason_text="changed my mind"),
             actor_user_id="officer-1",
             request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -421,7 +508,14 @@ def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_stat
     different idempotency key, and — simulating a late worker's resurrection — the case moved
     back to AWAITING_APPROVAL with a bumped case_version matching the new request)."""
     _seed_ready_case(conn, clock)
-    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    finalize_decision(
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
     with db.transaction(conn):
         cases.update_case_status(
             conn,
@@ -444,6 +538,7 @@ def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_stat
             ),
             actor_user_id="officer-1",
             request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
         )
     assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 1
 
@@ -458,6 +553,7 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         _request(kind=DecisionKind.SEND_BACK, reason_text="needs more docs"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert first.kind == DecisionKind.SEND_BACK
     case = cases.get_case(conn, _CASE_ID)
@@ -495,6 +591,7 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         ),
         actor_user_id="officer-1",
         request_id="req-2",
+        required_rule_ids=SEEDED_RULES,
     )
     assert second.kind == DecisionKind.APPROVE
     assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 2
@@ -508,6 +605,7 @@ def test_reject_leaves_ledger_as_draft(conn: sqlite3.Connection, clock: FakeCloc
         _request(kind=DecisionKind.REJECT, reason_text="not eligible"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.REJECT
     case = cases.get_case(conn, _CASE_ID)
@@ -529,7 +627,14 @@ def test_audit_rollback_on_write_phase_failure(
 
     monkeypatch.setattr("saakshya.store.decisions.decisions_repo.insert_decision", _boom)
     with pytest.raises(RuntimeError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     case = cases.get_case(conn, _CASE_ID)
     assert case is not None
     assert case.status == CaseStatus.AWAITING_APPROVAL
@@ -565,6 +670,7 @@ def test_concurrent_approval_exactly_one_wins() -> None:
                     _request(idempotency_key=f"idem-key-worker-{worker}"),
                     actor_user_id="officer-1",
                     request_id=f"req-{worker}",
+                    required_rule_ids=SEEDED_RULES,
                 )
                 results.append(decision)
             except Exception as exc:
@@ -630,6 +736,7 @@ def test_round_one_rule_objection_superseded_in_round_two_does_not_block_approva
         _request(case_version=case.case_version),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -642,7 +749,14 @@ def test_t_dec_100_approve_with_no_policy_results_is_blocked_e_dec_006(
     _seed_ready_case(conn, clock)
     conn.execute("DELETE FROM policy_results WHERE case_id = ?", (_CASE_ID,))  # the run has none
     with pytest.raises(PolicyBlockedError, match="no policy results"):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     row = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -656,7 +770,12 @@ def test_t_dec_101_every_hard_result_passing_still_approves(
 ) -> None:
     _seed_ready_case(conn, clock)  # one passing HARD result
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -673,8 +792,50 @@ def test_t_dec_102_no_policy_results_does_not_block_reject_or_send_back(
         _request(kind=DecisionKind.REJECT, reason_text="not creditworthy"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.REJECT
+
+
+@pytest.mark.parametrize(
+    "rules",
+    [(*SEEDED_RULES, "RULE-NOBODY-CHECKED"), ()],
+    ids=["one-rule-has-no-result", "rule-list-unknown"],
+)
+def test_approve_needs_a_result_for_every_rule_of_the_policy(
+    conn: sqlite3.Connection, clock: FakeClock, rules: tuple[str, ...]
+) -> None:
+    _seed_ready_case(conn, clock)
+    with pytest.raises(PolicyBlockedError, match="a policy rule without a result"):
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=rules,
+        )
+    row = conn.execute("SELECT error_code FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()
+    assert row["error_code"] == "E-DEC-006"
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL
+    assert conn.execute("SELECT COUNT(*) FROM ledger_drafts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("kind", [DecisionKind.REJECT, DecisionKind.SEND_BACK])
+def test_a_missing_rule_does_not_stop_reject_or_send_back(
+    conn: sqlite3.Connection, clock: FakeClock, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=kind, reason_text="one rule was not checked"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=(*SEEDED_RULES, "RULE-NOBODY-CHECKED"),
+    )
+    assert decision.kind == kind
 
 
 # ---- E-DEC-006 for a proposal nobody can sanction (zero amount / sanctionable False) ----
@@ -733,6 +894,7 @@ def test_t_dec_110_approve_on_a_none_feasible_proposal_is_blocked_e_dec_006(
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-006"
     assert _nothing_decided(conn)
@@ -750,6 +912,7 @@ def test_t_dec_111_reject_and_send_back_on_a_none_feasible_proposal_still_work(
         _request(kind=kind, proposal_hash=_NONE_FEASIBLE_HASH, reason_text="nothing to sanction"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == kind
     ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
@@ -761,7 +924,12 @@ def test_t_dec_112_a_sanctionable_proposal_still_approves(
 ) -> None:
     _seed_ready_case(conn, clock)  # the seeded proposal is sanctionable with amount > 0
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
     ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
@@ -792,6 +960,7 @@ def test_t_dec_113_an_open_blocking_objection_on_a_none_feasible_proposal_is_e_d
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-002"
 
@@ -821,5 +990,6 @@ def test_t_dec_114_none_feasible_plus_a_failing_hard_rule_reports_the_proposal_m
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-006"
