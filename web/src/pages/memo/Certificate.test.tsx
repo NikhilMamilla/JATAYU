@@ -131,3 +131,21 @@ it("links to the certificate of a case", () => {
   render(<MemoryRouter><CertificateLink caseId="CASE 1" /></MemoryRouter>);
   expect(screen.getByRole("link", { name: "Decision certificate" }).getAttribute("href")).toBe("/cases/CASE%201/certificate");
 });
+
+it("says a case has no decision yet, in words, with nothing green and Print off", async () => {
+  show(async () => { throw new ApiError("E-API-008", 409, false, "req-1", { reason: "NO_DECISION" }); });
+  expect(await screen.findByText("This case has no decision yet. A certificate is made when an officer decides.")).toBeTruthy();
+  expect(screen.queryByText(/not possible in the case's current state/)).toBeNull();
+  expect(screen.queryByText(/Matches|All four checks/)).toBeNull();
+  expect(green()).toHaveLength(0);
+  expect(screen.getByRole("button", { name: "Print or save as PDF" })).toHaveProperty("disabled", true);
+});
+
+it("shows two identical not-checked items twice, without a React key warning", async () => {
+  const warn = vi.spyOn(console, "error").mockImplementation(() => {});
+  const same = { what: "POL-BNC-001", why: "NOT_CHECKED_RULE", text: "Returned cheques could not be counted over 6 months." } as const;
+  show(async () => cert({ not_checked: [same, { ...same }] }));
+  const box = await screen.findByRole("region", { name: "Not checked" });
+  expect(within(box).getAllByText(/Returned cheques could not be counted/)).toHaveLength(2);
+  expect(warn.mock.calls.filter((c) => String(c[0]).includes("same key"))).toHaveLength(0);
+});

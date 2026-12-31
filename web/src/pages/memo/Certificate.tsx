@@ -13,7 +13,7 @@ import { CaseError } from "../../components/common";
 import { type ApiError, toApiError } from "../../errors";
 import { formatWhen } from "../../lib/when";
 import { ruleValue, ruleWords } from "../../lib/words";
-import { Icon, Loader, Logo } from "../../ui";
+import { Icon, Loader, Logo, Message } from "../../ui";
 import { rupeesText } from "../case/MoneyCircle";
 import { rateText } from "../case/SummaryTab";
 
@@ -95,7 +95,7 @@ export function CertificatePaper({ cert: c }: { cert: CertificateView }) {
         <section className="cert-box" aria-label="Not checked">
           <h3>Not checked</h3>
           <p className="printout-small">These are not part of the four checks above. A match above says nothing about them.</p>
-          <ul>{c.not_checked.map((n) => <li key={`${n.why}-${n.what}`}><code className="gov-code">{n.what}</code>: {n.text}</li>)}</ul>
+          <ul>{c.not_checked.map((n, i) => <li key={`${n.why}-${n.what}-${i}`}><code className="gov-code">{n.what}</code>: {n.text}</li>)}</ul>
         </section>
       )}
 
@@ -137,6 +137,10 @@ export function CertificatePaper({ cert: c }: { cert: CertificateView }) {
   );
 }
 
+const NO_DECISION = "This case has no decision yet. A certificate is made when an officer decides.";
+/** The endpoint's 409 for a case nobody has decided: a plain note, not an error. Any other refusal stays an error. */
+const noDecision = (error: ApiError) => error.code === "E-API-008" && error.details.reason === "NO_DECISION";
+
 export function CertificateLink({ caseId }: { caseId: string }) {
   return <Link className="btn" to={`/cases/${encodeURIComponent(caseId)}/certificate`}>Decision certificate</Link>;
 }
@@ -170,7 +174,7 @@ export function Certificate({ caseId, client }: { caseId: string; client: Pick<A
         <button type="button" className="btn-main" disabled={cert === null} onClick={() => window.print()}><Icon name="file-text" /> Print or save as PDF</button>
       </div>
       {cert === null && error === null && <Loader>Checking the stored decision…</Loader>}
-      {error && <CaseError error={error} />}
+      {error && (noDecision(error) ? <Message tone="note">{NO_DECISION}</Message> : <CaseError error={error} />)}
       {cert && <CertificatePaper cert={cert} />}
     </section>
   );
