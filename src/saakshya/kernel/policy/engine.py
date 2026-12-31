@@ -163,6 +163,13 @@ def evaluate(
     return [evaluate_rule(r, facts, evidence) for r in sorted(rules, key=lambda r: r.rule_id)]
 
 
+def required_rule_ids(bundle: PolicyBundle, stage: PolicyStage | None = None) -> tuple[str, ...]:
+    """The rule ids a complete set of results must hold: every rule of the bundle, or only those
+    of `stage`. Sorted. A caller that checks completeness (the approval check) takes its ids from
+    here, so the list and `evaluate` can never disagree."""
+    return tuple(sorted(r.rule_id for r in bundle.rules if stage is None or r.stage is stage))
+
+
 def blocking(results: Sequence[PolicyResult]) -> list[PolicyResult]:
     """HARD results that block approval: outcome FAIL or UNKNOWN. The single definition."""
     return [r for r in results if r.kind is RuleKind.HARD and r.outcome is not Outcome.PASS]
