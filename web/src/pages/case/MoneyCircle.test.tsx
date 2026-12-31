@@ -154,4 +154,37 @@ describe("MoneyCircle", () => {
     expect(rupeesText(200_000_000)).toBe("₹20,00,000"); // whole rupees as on pages 15 and 16
     expect(rupeesText("200000050")).toBe("₹20,00,000.50"); // paise are never hidden
   });
+
+  // S3: other_sets_fit. True: other payments fit the same circle too, so say so. False: only one set fits. Null or not
+  // sent: it could not be checked. In both of those the screen says nothing about it, and never "only one".
+  const NOTE = "Other payments also fit this pattern. Ask for the bills.";
+  const drawFit = (other_sets_fit: boolean | null | undefined, list = parties(["account A", "account B", "account C"])) =>
+    render(<MoneyCircle parties={list} amount_paise={5_000_000} elapsed_days={40} trips={1} other_sets_fit={other_sets_fit} sentence={SENTENCE} />);
+
+  it("T-UI-194: other payments also fit: the circle says so and asks for the bills", () => {
+    drawFit(true);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    expect(screen.getByRole("img")).toBeTruthy(); // the drawing is still there
+  });
+
+  it("T-UI-195: only one set fits: nothing more is said", () => {
+    const { container } = drawFit(false);
+    expect(screen.queryByText(NOTE)).toBeNull();
+    expect(container.textContent).not.toMatch(/other payments|only one|bills/i);
+  });
+
+  it("T-UI-196: not checked (null or not sent): nothing is said, and never that only one set fits", () => {
+    for (const value of [null, undefined]) {
+      const { container, unmount } = drawFit(value);
+      expect(screen.queryByText(NOTE)).toBeNull();
+      expect(container.textContent).not.toMatch(/other payments|only one|bills/i);
+      unmount();
+    }
+  });
+
+  it("T-UI-197: a circle that cannot be drawn still says that other payments fit", () => {
+    drawFit(true, parties(["account A"]));
+    expect(screen.getByText(SENTENCE)).toBeTruthy(); // the finding's own sentence instead of the drawing
+    expect(screen.getByText(NOTE)).toBeTruthy();
+  });
 });
