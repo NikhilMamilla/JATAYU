@@ -153,3 +153,15 @@ it("all papers of another case are said in one line for each case", async () => 
     "The KYC record is the very same file as in Ganga.",
   ]);
 });
+
+it("says that a bank statement nearly matches one in another case, how near, and what to ask (H5)", () => {
+  const brief = { asks: [], papers: [], links: [], reuse: [
+    { other_case_id: "C6", other_name: "Kiran", doc_type: "BANK_STATEMENT", how: "NEARLY_SAME", detail: "13 of 14", same_business: false, statement_ev_id: null },
+    { other_case_id: "C3", other_name: "Hari", doc_type: "BANK_STATEMENT", how: "SAVED_AGAIN", detail: null, same_business: false, statement_ev_id: null },
+  ] };
+  render(<MemoryRouter><ToolsTab caseId="C1" packet={null} brief={brief as never} client={{ listCases: async () => ({ items: [] }) } as never} onEvidence={() => {}} /></MemoryRouter>);
+  const text = screen.getByRole("alert").textContent ?? "";
+  expect(text).toContain("The bank statement nearly matches the one in Kiran: same bank and last four digits, and 13 of 14 rows have the same date, direction and amount. Ask which one is the real one.");
+  expect(text).toContain("The bank statement matches the one in Hari: same bank, last four digits, period, and first and last rows, saved as another file.");
+  expect(text).toContain("blocks nothing");
+});

@@ -897,3 +897,12 @@ already-delegated authority (`WEEK01_PLAN.md` §8).
     - Only an officer or an admin can open it, because it shows the state of the whole audit trail.
     - Every report also says what it does not prove.
     - PLANNED: the report itself is not signed. Somebody can change a printed or saved copy; the codes on it have to be compared with the system.
+
+121. **31 December 2026: an edited copy of a bank statement of another case gives a warning too.** Owner: Nikhil. Built by Hansika.
+    - Decision 101 found a statement saved again only when the period and the first and last five rows with their balances were equal. An edited copy that still adds up was missed: one amount changed with every balance after it moved, a row left out, a number changed in the first or last rows, or another period.
+    - New match `NEARLY_SAME` (`api/reuse_view.py`): the same bank and last four digits, at least ten rows in each statement, and at least 90% of the rows of the longer one have the same date, direction and amount in the other. Each row is paired once. Narrations, balances and the period are not compared. The warning says how many rows are the same, as "13 of 14".
+    - A warning only, as in decision 101: no grade, finding, objection or decision changes, and it blocks nothing. The same business with a second case stays one calm line.
+    - The same file and the same statement saved again still come first, so an exact copy is said as before. For the same bank statement `NEARLY_SAME` comes before `SAME_ACCOUNT`, because one paper is said once, the strongest first.
+    - Checked: 50 different made-up statements are not nearly the same, even with the bank and the last four digits left out.
+    - Not found: a copy with more than a tenth of its rows changed, or with another bank or last four digits (`docs/results/known_misses.md`).
+    No change under `contracts/` or `config/`.
