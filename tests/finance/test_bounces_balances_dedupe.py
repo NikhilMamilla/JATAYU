@@ -468,6 +468,31 @@ def test_t_dedup_04_document_order_decides_which_copy_is_kept() -> None:
         dedupe_overlapping([statements[0]], rows)
 
 
+@pytest.mark.parametrize(
+    "copies",
+    [(1, 1, 1), (1,) * 4, (1,) * 5, (1,) * 6, (2, 3, 1)],
+    ids=lambda copies: "-".join(map(str, copies)),
+)
+def test_t_dedup_05_many_overlapping_statements_keep_the_largest_count(
+    copies: tuple[int, ...],
+) -> None:
+    """T-DEDUP-05: the max rule holds for any number of statements, not only for two."""
+    names = [f"S{i}" for i in range(len(copies))]
+    statements = [
+        meta(name, date(2026, 6, 1), date(2026, 6, 30), doc_label=str(i))
+        for i, name in enumerate(names)
+    ]
+    rows = [
+        tx(date(2026, 6, 5), "DR", 300, "UPI TEA", stmt=name)
+        for name, count in zip(names, copies, strict=True)
+        for _ in range(count)
+    ]
+    result = dedupe_overlapping(statements, rows)
+    assert len(result.kept) == max(copies)
+    assert len(result.dropped) == sum(copies) - max(copies)
+    assert set(result.dropped.values()) <= {t.ev_id for t in result.kept}
+
+
 @settings(max_examples=150, deadline=None, database=None)
 @given(
     st.lists(
