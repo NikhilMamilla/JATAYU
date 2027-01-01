@@ -12,6 +12,7 @@ import pytest
 
 from saakshya.api.insight_view import policy_numbers
 from saakshya.assistant.brief import build_brief
+from saakshya.assistant.cards import MANDATORY
 from saakshya.assistant.letters import draft
 from saakshya.assistant.way import FINDINGS, GENERAL, OBJECTIONS, RULES, Way, way_to_yes
 from saakshya.contracts.codes import OBJECTION_CODES, RULE_CODES
@@ -158,3 +159,31 @@ def test_nothing_of_it_is_in_the_letter_to_the_customer(name: str) -> None:
     way = _way(case)
     for text in (way.headline, way.then or "", *way.moved, *(s.text for s in way.steps)):
         assert not text or text not in letter
+
+
+def test_a_paper_that_was_sent_but_not_read_is_asked_for_again() -> None:
+    """An unread bank statement is not a paper that is here: starting again would only fail the same way."""
+    waiting = {
+        **TEN["palmora"],
+        "case": {**TEN["palmora"]["case"], "status": "NEEDS_DOCS"},
+        "review": None,
+    }
+    papers = list(MANDATORY)
+    way = way_to_yes(
+        waiting["case"],
+        papers,
+        None,
+        waiting["risk"],
+        CARD,
+        policy_numbers(),
+        unread={"BANK_STATEMENT"},
+    )
+    (step,) = way.steps
+    assert (step.kind, step.text, step.todo, step.who) == (
+        "PAPER",
+        "The bank statement was sent but could not be read.",
+        "Ask for a copy that can be read, the PDF from the bank, and upload it.",
+        "customer",
+    )
+    everything = way_to_yes(waiting["case"], papers, None, waiting["risk"], CARD, policy_numbers())
+    assert [s.text for s in everything.steps] == ["All papers are here."]

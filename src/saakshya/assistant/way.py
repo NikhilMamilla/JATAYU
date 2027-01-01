@@ -387,14 +387,19 @@ _HEADLINES: Final[Mapping[Verdict, str]] = {
 }
 
 
-def _before(status: str, papers: Collection[str]) -> Way:
-    """No finished analysis yet."""
+SOURCE: Final[Mapping[str, str]] = {"BANK_STATEMENT": "the PDF from the bank"}
+"""Where a copy that can be read comes from, when the paper is a bank statement."""
+
+
+def _before(status: str, papers: Collection[str], unread: Collection[str] = ()) -> Way:
+    """No finished analysis yet. `unread`: kinds of papers that were sent but none of which could be read."""
     if status in ("QUEUED", "RUNNING"):
         return Way("WAIT", _HEADLINES["WAIT"], (), None, ())
     if status in ("AGENT_FAILED", "INTERRUPTED"):
         steps = [Step("PAPER", "The analysis stopped before it was finished.", "Start it again.", "you")]  # fmt: skip
     else:
         steps = [Step("PAPER", f"The {DOCS[d]} is missing.", "Ask for it and upload it.", "customer") for d in MANDATORY if d not in papers]  # fmt: skip
+        steps += [Step("PAPER", f"The {DOCS[d]} was sent but could not be read.", f"Ask for a copy that can be read, {SOURCE.get(d, 'the original PDF')}, and upload it.", "customer") for d in MANDATORY if d in papers and d in unread]  # fmt: skip
         steps = steps or [Step("PAPER", "All papers are here.", "Start the analysis.", "you")]
     return Way("PAPERS", _HEADLINES["PAPERS"], tuple(steps), "Then the analysis can start.", ())
 
@@ -402,10 +407,13 @@ def _before(status: str, papers: Collection[str]) -> Way:
 def way_to_yes(
     case: Mapping[str, Any], papers: Collection[str], review: Mapping[str, Any] | None,
     risk: Mapping[str, Any] | None, card: LoadedScorecard, numbers: Mapping[str, Any],
+    unread: Collection[str] = (),
 ) -> Way:  # fmt: skip
-    """`papers`: the kinds of documents the case holds. `numbers`: the limits of the policy (`policy_numbers`)."""
+    """`papers`: the kinds of documents the case holds. `numbers`: the limits of the policy (`policy_numbers`).
+    `unread`: the kinds of which every paper sent could not be read; before a finished analysis each is asked for
+    again, never counted as here."""
     if review is None:
-        return _before(case["status"], papers)
+        return _before(case["status"], papers, unread)
     steps = in_the_way(review)
     if doubled := review.get("two_papers"):  # no paper can help this case, so no step asks for one
         start = Step("STUCK", doubled, "Start a new case.", "you")
