@@ -114,6 +114,7 @@ function reuseWords({ how, doc_type, detail }: Reuse): [before: string, after: s
   if (how === "SAME_FILE") return [`The ${paper} is the very same file as in `, "."];
   if (how === "SAME_PAN") return [`The PAN ${detail} on the ${paper} also belongs to the applicant of `, ". Two businesses, one PAN."];
   if (how === "SAME_ACCOUNT") return ["The same account may be used here and in ", `: same bank, same branch, last four digits ${detail}. The full number is not stored, so check it.`];
+  if (how === "NEARLY_SAME") return ["The bank statement nearly matches the one in ", `: same bank and last four digits, and ${detail} rows have the same date, direction and amount. Ask which one is the real one.`];
   if (doc_type === "BANK_STATEMENT") return ["The bank statement matches the one in ", ": same bank, last four digits, period, and first and last rows, saved as another file."];
   if (doc_type === "UDYAM") return ["The Udyam certificate has the same number as the one in ", "."];
   if (doc_type === "FINANCIAL_STATEMENTS") return ["The financial statements show the same company, year and figures as those in ", "."];

@@ -94,15 +94,16 @@ The taxes are different: this layout prints them twice, so a tax changed in one 
 
 The Tools tab warns when another case already holds the same bank statement. It is a read: a warning that names the other case, no grade changes and nothing blocks. The existing `DOC_DUPLICATE` code (severity INFO) is untouched, because `contracts/` is closed.
 
-Checked: the same file hash in another case, and a statement saved again as another file (last four digits, bank, period and the first and last five rows all equal). 50 different made-up statements from `synthetic/lab/make.py`, each in a case of its own, gave no warning; the same made-up statement saved twice was found.
+Checked: the same file hash in another case, and a statement saved again as another file (last four digits, bank, period and the first and last five rows all equal). Since H5 (decision 121) also an edited copy: the same bank and last four digits, at least ten rows in each, and at least 90% of the rows of the longer one the same in date, direction and amount (`NEARLY_SAME`). 50 different made-up statements from `synthetic/lab/make.py`, each in a case of its own, gave no warning, and no two of them are nearly the same even when the bank and the last four digits are not looked at; the same made-up statement saved twice was found.
 
 What it does not find:
 
 | Case | Why |
 |---|---|
-| A repeat with one number changed in the first or last five rows | the rows are compared, so the copy looks like a new statement. A change in the middle is still found, because only ten rows are compared |
-| A repeat with another bank name, another period, or other last four digits | all of them must be equal; an honest customer of the same bank in the same year differs in the rows, but a forger who edits the header is not found |
-| A statement with fewer than six rows | too thin to tell from another; only the same file hash is found |
+| A copy with more than a tenth of its rows changed, added or left out | below 90% the rows are not nearly the same. One changed number, one row left out or a changed period is found as `NEARLY_SAME` |
+| A repeat with another bank name or other last four digits | both must be equal; an honest customer of the same bank in the same year differs in the rows, but a forger who edits the bank or the account number is not found |
+| A copy with a changed date on most rows | the date is part of each row that is compared |
+| A statement with fewer than six rows | too thin to tell from another; only the same file hash is found. `NEARLY_SAME` needs ten rows in each statement |
 | A statement of a case that was removed | left out on purpose: a removed case is not shown anywhere |
 | A paper removed from a case | the store has no such state; only a whole case can be removed |
 

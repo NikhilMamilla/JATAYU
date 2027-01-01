@@ -23,6 +23,7 @@ from tests.orchestrator.test_hard_rule_not_overridable import (
     _approve,
     _scenario_b_ready_for_a_decision,
 )
+from tests.store.policy_seed import ACTIVE_RULES, SEEDED_RULES
 from tests.store.test_decisions import _CAM_HASH, _CASE_ID, _PROPOSAL_HASH, _seed_ready_case
 
 from saakshya.agents.cam_writer.verifier import ReasonCode, check_sentence
@@ -120,7 +121,12 @@ def test_t_llm_hard_04_a_model_objection_does_not_unblock_scenario_b(
     )
     with pytest.raises(PolicyBlockedError):
         lifecycle.submit_decision(
-            conn, clock, _approve(conn, case_id, "idem-hard-key-0003"), OFFICER, request_id="req-10"
+            conn,
+            clock,
+            _approve(conn, case_id, "idem-hard-key-0003"),
+            OFFICER,
+            request_id="req-10",
+            required_rule_ids=ACTIVE_RULES,
         )
     after = {
         r.rule_id: (r.outcome, r.input_ev_ids)
@@ -150,7 +156,9 @@ def test_t_llm_hard_05_an_open_model_objection_alone_does_not_block_a_clean_case
         cam_hash=_CAM_HASH,
         idempotency_key="idem-hard-key-0005",
     )
-    decision = lifecycle.submit_decision(conn, clock, request, "officer-1", request_id="req-11")
+    decision = lifecycle.submit_decision(
+        conn, clock, request, "officer-1", request_id="req-11", required_rule_ids=SEEDED_RULES
+    )
     assert decision.kind == DecisionKind.APPROVE
 
 

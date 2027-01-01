@@ -6,6 +6,8 @@
 // than 5 parties, or more than one party marked as the applicant). With no party marked as the applicant the circle
 // is still drawn, as Party A, B, C in the order sent. Colours and fonts come from token names in styles/summary.css,
 // never from a colour here. Party labels come from documents and stay plain text (React text nodes).
+// `other_sets_fit` (S3): true means other payments fit the same circle too, so the circle says so and asks for the
+// bills. False (only one set fits) and null or not sent (it could not be checked) say nothing: never "only one".
 import { useId } from "react";
 
 import { formatInr } from "../../lib/formatInr";
@@ -21,6 +23,7 @@ export interface MoneyCircleData {
   amount_paise: number | string;
   elapsed_days: number;
   trips?: number | null;
+  other_sets_fit?: boolean | null;
 }
 
 export interface MoneyCircleProps extends MoneyCircleData {
@@ -116,7 +119,19 @@ function boxWords(box: CircleBox, boxW: number): [string, string] {
     : [box.name, shorten(box.label, boxW)];
 }
 
-export function MoneyCircle({ parties, amount_paise, elapsed_days, trips, sentence }: MoneyCircleProps) {
+export const OTHER_SETS_FIT = "Other payments also fit this pattern. Ask for the bills.";
+
+export function MoneyCircle({ other_sets_fit, ...circle }: MoneyCircleProps) {
+  const note = other_sets_fit === true ? <p className="money-circle-sentence">{OTHER_SETS_FIT}</p> : null;
+  return (
+    <>
+      <CircleDrawing {...circle} />
+      {note}
+    </>
+  );
+}
+
+function CircleDrawing({ parties, amount_paise, elapsed_days, trips, sentence }: MoneyCircleProps) {
   const rawId = useId();
   const boxes = circleBoxes(parties);
   if (boxes === null) return <p className="money-circle-sentence">{sentence}</p>;

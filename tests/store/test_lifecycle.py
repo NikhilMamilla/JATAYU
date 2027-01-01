@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
+from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.audit import ActorKind, AuditAction
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -416,40 +417,44 @@ def test_submit_decision_calls_finalize_decision(
         )
         proposals.insert_proposal(
             conn,
-            LoanProposal(
-                proposal_id="PROP-LC1",
-                case_id=case.case_id,
-                run_no=1,
-                amount_paise=5_00_000,
-                tenure_months=6,
-                emi_paise=90_000,
-                rate_bps=1100,
-                binding_constraint="REQUESTED",
-                risk_grade=RiskGrade.A,
-                sanctionable=True,
-                rounding_unit_paise=1_00_000,
-                proposal_hash="d" * 64,
+            sealed(
+                LoanProposal(
+                    proposal_id="PROP-LC1",
+                    case_id=case.case_id,
+                    run_no=1,
+                    amount_paise=5_00_000,
+                    tenure_months=6,
+                    emi_paise=90_000,
+                    rate_bps=1100,
+                    binding_constraint="REQUESTED",
+                    risk_grade=RiskGrade.A,
+                    sanctionable=True,
+                    rounding_unit_paise=1_00_000,
+                    proposal_hash="d" * 64,
+                )
             ),
             at=clock.now(),
         )
         cam_versions.insert_cam_version(
             conn,
-            CamVersion(
-                cam_id="CAM-LC1",
-                case_id=case.case_id,
-                run_no=1,
-                version_no=1,
-                sentences=(
-                    CamSentence(
-                        sentence_id="SENT-LC1",
-                        section="summary",
-                        claim_ids=("CLAIM-1",),
-                        template="x",
-                        rendered_text="x",
+            sealed(
+                CamVersion(
+                    cam_id="CAM-LC1",
+                    case_id=case.case_id,
+                    run_no=1,
+                    version_no=1,
+                    sentences=(
+                        CamSentence(
+                            sentence_id="SENT-LC1",
+                            section="summary",
+                            claim_ids=("CLAIM-1",),
+                            template="x",
+                            rendered_text="x",
+                        ),
                     ),
-                ),
-                deleted_count=0,
-                cam_hash="e" * 64,
+                    deleted_count=0,
+                    cam_hash="e" * 64,
+                )
             ),
             at=clock.now(),
         )
@@ -467,11 +472,12 @@ def test_submit_decision_calls_finalize_decision(
         kind="APPROVE",
         case_version=2,
         run_no=1,
-        proposal_hash="d" * 64,
-        cam_hash="e" * 64,
+        **stored_hashes(conn, case.case_id),
         idempotency_key="idem-key-submit-001",
     )
-    decision = lifecycle.submit_decision(conn, clock, request, "officer-lc1", request_id="req-2")
+    decision = lifecycle.submit_decision(
+        conn, clock, request, "officer-lc1", request_id="req-2", required_rule_ids=SEEDED_RULES
+    )
     assert decision.kind.value == "APPROVE"
     updated = lifecycle.get_status(conn, case.case_id)
     assert updated is not None

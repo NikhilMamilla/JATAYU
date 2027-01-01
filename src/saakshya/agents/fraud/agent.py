@@ -118,6 +118,7 @@ from saakshya.kernel.recon.cycles import (
     circular_trading_params,
     cycle_severity,
     multihop_params,
+    other_sets_params,
     search_cycles,
     truncation_params,
 )
@@ -539,7 +540,7 @@ def _cycle_findings(
             f"Money went round {len(cycle.party_keys)} parties and back within "
             f"{cycle.elapsed_days} days ({cycle.repeats} trip(s))."
             + (" Each party kept a part of it." if cycle.shrinks else ""),
-            dict(params),
+            {**params, **other_sets_params(cycle)},
             cycle.ev_ids(FINDING_EV_IDS_CAP),
         )
     truncated = truncation_params(result)

@@ -47,6 +47,9 @@ with scenarios, the CAM sentences with evidence ids and status, objections with 
 findings with evidence ids, and a `blocking` summary (`blocked`, `open_hard`, `open_critical`, `reasons`) **computed by the
 services layer**, never by the API or the UI.
 
+A `CIRCULAR_TRADING` finding in the packet has a `money_circle`. Its `other_sets_fit` is `true` when other payments also fit the
+circle, `false` when all were counted and none does, and `null` when that is not known. Say something only when it is `true`.
+
 The **decision body** has no user field: the decider is the authenticated caller. `extra="forbid"` turns an attempt to send
 `decided_by` into a 422.
 

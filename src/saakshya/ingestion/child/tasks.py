@@ -18,11 +18,13 @@ from saakshya.ingestion.child.results import (
     ClassifyReport,
     FileCheckReport,
     IssueReport,
+    PageSequenceReport,
     RowReport,
     StatementReport,
 )
 from saakshya.ingestion.page_image import draw_page
 from saakshya.ingestion.parsers.application.parse import parse_application
+from saakshya.ingestion.parsers.bank.extract import ExtractionError, has_picture_page
 from saakshya.ingestion.parsers.bank.parse import ParsedBankStatement, parse_bank_statement
 from saakshya.ingestion.parsers.bureau.parse import parse_bureau_report
 from saakshya.ingestion.parsers.financials.report import financials_parse_report
@@ -144,6 +146,13 @@ def _statement_report(parsed: ParsedBankStatement) -> StatementReport:
         ),
         info_rows=parsed.info_rows,
         ignored_lines=parsed.ignored_lines,
+        page_sequence=PageSequenceReport(
+            issue=parsed.page_sequence.issue,
+            printed_numbers=parsed.page_sequence.printed_numbers,
+            pages=parsed.page_sequence.pages,
+        )
+        if parsed.page_sequence
+        else None,
     )
 
 
@@ -187,16 +196,23 @@ def ingest_bank(data: bytes, params: Mapping[str, Any]) -> bytes:
 
 def classify_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:
     """The file and structure check, then the visible text of the first pages (hidden text left out) if the file
-    passed: the input of the classifier. A page the reader cannot open gives no pages, not a crash."""
+    passed: the input of the classifier. A page the reader cannot open gives no pages, not a crash. When the first
+    pages show no text, whether one of them is a picture (a scan or a photo), so the refusal can say so."""
     limits = IngestLimits(**params["limits"])
     check = FileCheckReport.model_validate_json(validate_pdf(data, params))
     pages: tuple[str, ...] | None = None
+    pictures = False
     if check.ok:
         try:
             pages = visible_pages(data, max_pages=limits.max_pages)
         except ScanError:
             pages = ()
-    return ClassifyReport(check=check, pages=pages).model_dump_json().encode()
+        if not any(text.strip() for text in pages):  # nothing to read: is it a scan or a photo?
+            try:
+                pictures = has_picture_page(data, first=3)
+            except ExtractionError:
+                pictures = False
+    return ClassifyReport(check=check, pages=pages, pictures=pictures).model_dump_json().encode()
 
 
 def parse_kyc_pdf(data: bytes, params: Mapping[str, Any]) -> bytes:

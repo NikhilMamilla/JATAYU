@@ -19,6 +19,7 @@ from synthetic.generator.cli import _BUILDERS
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.orchestrator.scripted import scripted
 from tests.policy.test_policy_agent import _bundle
+from tests.store.policy_seed import ACTIVE_RULES
 from tests.store.test_decisions import _proposal
 
 from saakshya.agents.challenger.agent import run as challenger_stub_run
@@ -112,7 +113,7 @@ def _approve(conn: sqlite3.Connection, case_id: str, key: str) -> DecisionReques
         kind=DecisionKind.APPROVE,
         case_version=case_version,
         run_no=1,
-        proposal_hash="a" * 64,
+        proposal_hash=_proposal(case_id=case_id).proposal_hash,
         cam_hash=_real_cam_hash(conn, case_id),
         idempotency_key=key,
         reason_text="Officer overrides the critical finding.",
@@ -137,7 +138,12 @@ def test_t_llm_hard_01_answering_the_objection_does_not_make_b_approvable(
     # While the objection is open, the open objection stops APPROVE first.
     with pytest.raises(OpenCriticalObjectionError):
         lifecycle.submit_decision(
-            conn, clock, _approve(conn, case_id, "idem-hard-key-0001"), OFFICER, request_id="req-2"
+            conn,
+            clock,
+            _approve(conn, case_id, "idem-hard-key-0001"),
+            OFFICER,
+            request_id="req-2",
+            required_rule_ids=ACTIVE_RULES,
         )
 
     # Answer it. The class stays OVERRIDABLE (it is not changed), and it is now CLEARED.
@@ -155,7 +161,12 @@ def test_t_llm_hard_01_answering_the_objection_does_not_make_b_approvable(
     # Still refused: now through the HARD policy result (E-DEC-006), reason text or not.
     with pytest.raises(PolicyBlockedError):
         lifecycle.submit_decision(
-            conn, clock, _approve(conn, case_id, "idem-hard-key-0002"), OFFICER, request_id="req-4"
+            conn,
+            clock,
+            _approve(conn, case_id, "idem-hard-key-0002"),
+            OFFICER,
+            request_id="req-4",
+            required_rule_ids=ACTIVE_RULES,
         )
     after = lifecycle.get_status(conn, case_id)
     assert after is not None and after.status == CaseStatus.AWAITING_APPROVAL

@@ -154,6 +154,9 @@ it is idempotent on `(case_id, sha256)`).
    statement under an existing `(case_id, statement_id)` leaves the first in place. *Limit:* a parser fix does not update an
    existing case's evidence or statements; a corrected parse needs a new run only for the tables keyed by run (profiles,
    scan signals, checkpoints, parsed rows), and a new case for evidence and statements.
+   *Changed on 31 December 2026:* evidence that differs from the saved row with the same id (any field except
+   `created_run_no`) is no longer ignored. `insert_evidence` raises `ConflictingWriteError` and the call writes nothing.
+   *Limit:* after a parser change, a new run of an older case can end in `AGENT_FAILED`; the way out is a new case.
    *Changed on 26 December 2026 (migration 0011, decision 108):* the key of a statement is `(case_id, run_no, statement_id)`.
    Before, a second run could not store a statement that the first run had read, and it asked for papers.
 3. **Upload chunks are BLOBs in SQLite.** Pinned by tests (with the upload adapter in the wiring PR): chunks are deleted when

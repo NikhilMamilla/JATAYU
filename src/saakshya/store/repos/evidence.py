@@ -1,6 +1,6 @@
 """The `evidence` repository, and the `EvidenceResolver` port implementation.
 
-Owner: Nikhil. Allowed imports: contracts, stdlib only.
+Owner: Nikhil. Allowed imports: contracts, `store.write_errors`, stdlib only.
 """
 
 from __future__ import annotations
@@ -10,12 +10,20 @@ import sqlite3
 from saakshya.contracts.enums import ExtractionSource
 from saakshya.contracts.evidence import Evidence, EvidenceKind
 from saakshya.contracts.ids import CaseId, EvidenceId
+from saakshya.store.write_errors import ConflictingWriteError
+
+_MAY_DIFFER = {
+    "created_run_no",
+    "schema_version",
+}  # a re-run has its own number; the version is not saved
 
 
 def insert_evidence(conn: sqlite3.Connection, evidence: Evidence) -> bool:
     """`INSERT OR IGNORE` semantics (master.md 8.2): idempotent on `(case_id, ev_id)`, so the
     same content-hash-derived `ev_id` in two different cases is not dropped. Returns `True` if
-    a new row was inserted. Must run inside the caller's transaction."""
+    a new row was inserted, `False` if the same row is already there (a re-run: only `created_run_no`
+    differs, and the first one stays). Raises `ConflictingWriteError` if the saved row says something
+    else. Must run inside the caller's transaction."""
     cursor = conn.execute(
         "INSERT OR IGNORE INTO evidence "
         "(ev_id, case_id, doc_id, page, row, kind, extraction_source, confidence_pct, "
@@ -33,7 +41,20 @@ def insert_evidence(conn: sqlite3.Connection, evidence: Evidence) -> bool:
             evidence.created_run_no,
         ),
     )
-    return cursor.rowcount > 0
+    if cursor.rowcount > 0:
+        return True
+    saved = get_evidence(conn, evidence.ev_id, evidence.case_id)
+    if saved is None or saved.model_dump(exclude=_MAY_DIFFER) != evidence.model_dump(
+        exclude=_MAY_DIFFER
+    ):
+        raise ConflictingWriteError(
+            "evidence with this id is already saved with other content",
+            case_id=evidence.case_id,
+            run_no=evidence.created_run_no,
+            table="evidence",
+            key=evidence.ev_id,
+        )
+    return False
 
 
 def get_evidence(conn: sqlite3.Connection, ev_id: EvidenceId, case_id: CaseId) -> Evidence | None:

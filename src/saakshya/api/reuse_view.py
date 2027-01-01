@@ -1,6 +1,6 @@
 """A paper, a PAN or an account that was already used in another case.
 
-Four ways to find it, all reads:
+Five ways to find it, all reads:
 
 1. `SAME_FILE`: the same bytes (`documents.sha256`), filed as the same kind of paper in another case.
 2. `SAVED_AGAIN`: the same paper saved again as a different file, so the hash is new.
@@ -9,8 +9,13 @@ Four ways to find it, all reads:
    - Udyam certificate: the same number. Financial statements: the same company, year, sales and profit.
    - GST return: the same months and the same company name. Where the return prints no name, the GSTIN of the loan
      application or the KYC record stands in for it.
-3. `SAME_PAN`: a paper of this case has the PAN of the other case's applicant.
-4. `SAME_ACCOUNT`: an account of this applicant has the same branch (IFSC) and last four digits as one of the other
+3. `NEARLY_SAME`: a bank statement that is nearly the one of another case, as an edited copy would be: the same bank
+   and last four digits, at least ten rows in each, and at least 90% of the rows of the longer one have the same date,
+   direction and amount in the other. Narrations, balances and the period are left out, so a number changed with every
+   balance after it moved, a row left out or a change in the first or last rows is still found. `detail` says how many
+   rows are the same, out of how many.
+4. `SAME_PAN`: a paper of this case has the PAN of the other case's applicant.
+5. `SAME_ACCOUNT`: an account of this applicant has the same branch (IFSC) and last four digits as one of the other
    applicant. The full number is not stored, so this is only a maybe.
 
 `account_no_hash` and `gstin_hash` hold the case number, so the same number has another hash in every case. They can
@@ -26,7 +31,7 @@ from __future__ import annotations
 
 import re
 import sqlite3
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final, Literal, NamedTuple
@@ -51,8 +56,16 @@ MAX_REUSE: Final = 40
 EDGE_ROWS: Final = 5
 MIN_ROWS: Final = 6
 """Fewer rows than this and 'the first and last five' say too little: two thin statements would look alike."""
-How = Literal["SAME_FILE", "SAVED_AGAIN", "SAME_PAN", "SAME_ACCOUNT"]
-STRONGEST: Final[tuple[How, ...]] = ("SAME_FILE", "SAVED_AGAIN", "SAME_PAN", "SAME_ACCOUNT")
+MIN_NEAR_ROWS: Final = 10
+"""Fewer rows than this in either statement and one row is more than a tenth: `NEARLY_SAME` is not tried."""
+How = Literal["SAME_FILE", "SAVED_AGAIN", "NEARLY_SAME", "SAME_PAN", "SAME_ACCOUNT"]
+STRONGEST: Final[tuple[How, ...]] = (
+    "SAME_FILE",
+    "SAVED_AGAIN",
+    "NEARLY_SAME",
+    "SAME_PAN",
+    "SAME_ACCOUNT",
+)
 
 
 class ReuseView(ApiModel):
@@ -60,11 +73,13 @@ class ReuseView(ApiModel):
     other_name: UntrustedText
     doc_type: DocType = Field(description="The paper of this case that matches")
     how: How = Field(
-        description="SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. SAME_PAN: the paper "
-        "has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known"
+        description="SAME_FILE: the very same file. SAVED_AGAIN: the same paper as another file. NEARLY_SAME: a bank "
+        "statement with at least 90% of its rows the same, as in an edited copy. SAME_PAN: the paper has the PAN of the other applicant. SAME_ACCOUNT: maybe the same account, only the end of the number is known"
     )
     detail: str | None = Field(
-        default=None, description="The masked PAN, or the last four digits of the account"
+        default=None,
+        description="The masked PAN, the last four digits of the account, or for NEARLY_SAME how many rows "
+        "are the same, as '13 of 14'",
     )
     same_business: bool = Field(
         default=False, description="The same name and PAN: the business applies again. No warning"
@@ -88,6 +103,20 @@ def _last4(masked: str | None) -> str | None:
 
 def _bank(name: str | None) -> str | None:
     return " ".join(name.upper().split()) if name else None
+
+
+Row = tuple[str, str, int]
+"""(date, direction, amount) of one row of a bank statement."""
+
+
+def nearly_same(mine: Sequence[Row], other: Sequence[Row]) -> tuple[int, int] | None:
+    """(rows that are the same, rows of the longer statement) when at least 90% are the same, else None. Each row of
+    one statement is paired with at most one equal row of the other."""
+    longer = max(len(mine), len(other))
+    if min(len(mine), len(other)) < MIN_NEAR_ROWS:
+        return None
+    equal = (Counter(mine) & Counter(other)).total()
+    return (equal, longer) if 10 * equal >= 9 * longer else None
 
 
 def fingerprint(statement: BankStatement) -> _Print | None:
@@ -117,6 +146,8 @@ class _Case:
     pans: dict[str, DocType] = field(default_factory=dict)
     """Every PAN on a paper -> the first paper that has it"""
     accounts: dict[tuple[str, str], str | None] = field(default_factory=dict)
+    statements: list[tuple[tuple[str, str], tuple[Row, ...], str]] = field(default_factory=list)
+    """(bank, last four digits), the rows and the evidence id of each bank statement, for `NEARLY_SAME`"""
     applicant_pan: str | None = None
 
 
@@ -196,6 +227,9 @@ def _read_all(conn: sqlite3.Connection, case_id: str) -> dict[str, _Case]:
         s = BankStatement.model_validate_json(payload)
         if (print_ := fingerprint(s)) is not None:
             out[cid].papers.setdefault((DocType.BANK_STATEMENT, print_), s.doc_ev_id)
+        if (bank := _bank(s.bank_name)) and (end := _last4(s.account_no_masked)):
+            lines = tuple((t.txn_date.isoformat(), t.direction, t.amount_paise) for t in s.transactions)  # fmt: skip
+            out[cid].statements.append(((bank, end), lines, s.doc_ev_id))
         ifsc, digits = branch.get((cid, parse_ev_id(s.doc_ev_id).doc_short)), _last4(s.account_no_masked)  # fmt: skip
         if s.holder_role == "APPLICANT" and ifsc and digits:
             out[cid].accounts.setdefault((ifsc, digits), s.doc_ev_id)
@@ -218,6 +252,10 @@ def _hits(mine: _Case, other: _Case) -> list[tuple[How, DocType, str | None, str
     for (paper, key), ev in mine.papers.items():
         if (paper, key) in other.papers:
             add("SAVED_AGAIN", paper, ev=ev)
+    for account, rows, ev in mine.statements:
+        for other_account, other_rows, _ in other.statements:
+            if account == other_account and (near := nearly_same(rows, other_rows)):
+                add("NEARLY_SAME", DocType.BANK_STATEMENT, detail=f"{near[0]} of {near[1]}", ev=ev)
     pan = other.applicant_pan
     if pan in mine.pans and mine.pans[pan] not in seen:
         add("SAME_PAN", mine.pans[pan], detail=f"XXXXXX{pan[-4:]}")

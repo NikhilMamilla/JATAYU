@@ -17,7 +17,8 @@ import sqlite3
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
+from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.api.lifecycle_services import _blocking_view
 from saakshya.contracts.cam import CamSentence, CamVersion
@@ -34,8 +35,6 @@ from saakshya.store.repos import objections as objections_repo
 pytestmark = pytest.mark.unit
 
 _CASE_ID = "CASE-BLK01"
-_PROPOSAL_HASH = "a" * 64
-_CAM_HASH = "b" * 64
 
 
 def _seed_ready_case(conn: sqlite3.Connection, clock: FakeClock) -> None:
@@ -57,40 +56,44 @@ def _seed_ready_case(conn: sqlite3.Connection, clock: FakeClock) -> None:
         )
         proposals.insert_proposal(
             conn,
-            LoanProposal(
-                proposal_id="PROP-BLK1",
-                case_id=_CASE_ID,
-                run_no=1,
-                amount_paise=10_00_000,
-                tenure_months=12,
-                emi_paise=90_000,
-                rate_bps=1200,
-                binding_constraint="REQUESTED",
-                risk_grade=RiskGrade.B,
-                sanctionable=True,
-                rounding_unit_paise=1_00_000,
-                proposal_hash=_PROPOSAL_HASH,
+            sealed(
+                LoanProposal(
+                    proposal_id="PROP-BLK1",
+                    case_id=_CASE_ID,
+                    run_no=1,
+                    amount_paise=10_00_000,
+                    tenure_months=12,
+                    emi_paise=90_000,
+                    rate_bps=1200,
+                    binding_constraint="REQUESTED",
+                    risk_grade=RiskGrade.B,
+                    sanctionable=True,
+                    rounding_unit_paise=1_00_000,
+                    proposal_hash="0" * 64,
+                )
             ),
             at=clock.now(),
         )
         cam_versions.insert_cam_version(
             conn,
-            CamVersion(
-                cam_id="CAM-BLK1",
-                case_id=_CASE_ID,
-                run_no=1,
-                version_no=1,
-                sentences=(
-                    CamSentence(
-                        sentence_id="SENT-BLK1",
-                        section="summary",
-                        claim_ids=("CLAIM-1",),
-                        template="x",
-                        rendered_text="x",
+            sealed(
+                CamVersion(
+                    cam_id="CAM-BLK1",
+                    case_id=_CASE_ID,
+                    run_no=1,
+                    version_no=1,
+                    sentences=(
+                        CamSentence(
+                            sentence_id="SENT-BLK1",
+                            section="summary",
+                            claim_ids=("CLAIM-1",),
+                            template="x",
+                            rendered_text="x",
+                        ),
                     ),
-                ),
-                deleted_count=0,
-                cam_hash=_CAM_HASH,
+                    deleted_count=0,
+                    cam_hash="0" * 64,
+                )
             ),
             at=clock.now(),
         )
@@ -220,18 +223,31 @@ def test_three_real_sites_agree_on_blocking(
             "kind": DecisionKind.APPROVE,
             "case_version": 2,
             "run_no": 1,
-            "proposal_hash": _PROPOSAL_HASH,
-            "cam_hash": _CAM_HASH,
+            **stored_hashes(conn, _CASE_ID),
             "idempotency_key": f"idem-blocking-test-{index:04d}",
             "reason_text": "test: any cleared OVERRIDABLE objection is answered",
         }
     )
     if expected_blocked:
         with pytest.raises(OpenCriticalObjectionError):
-            finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="r1")
+            finalize_decision(
+                conn,
+                clock,
+                request,
+                actor_user_id="officer-1",
+                request_id="r1",
+                required_rule_ids=SEEDED_RULES,
+            )
         site1_blocked = True
     else:
-        finalize_decision(conn, clock, request, actor_user_id="officer-1", request_id="r1")
+        finalize_decision(
+            conn,
+            clock,
+            request,
+            actor_user_id="officer-1",
+            request_id="r1",
+            required_rule_ids=SEEDED_RULES,
+        )
         site1_blocked = False
 
     # Site 2: store.lifecycle.get_review_packet.

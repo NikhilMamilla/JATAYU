@@ -113,6 +113,13 @@ test("Look at this: a carry-forward break, hidden text and a statement used in a
   expect(got.seen.why).toBe("Also used in Ganga.");
 });
 
+test("Look at this: a statement nearly the same as one in another case, and calm for the same business (H5)", () => {
+  const near = { how: "NEARLY_SAME", detail: "13 of 14" };
+  const got = checksFor(bank(), facts({ reuse: [reused(BANK_PAGE, near)] }));
+  expect([got.seen.word, got.seen.why]).toEqual(["Look at this", "Also used in Ganga."]);
+  expect(checksFor(bank(), facts({ reuse: [reused(BANK_PAGE, { ...near, same_business: true })] })).seen.word).toBe("Passed");
+});
+
 test("Could not tell: a gap before the statement, no opening balance, or a reused statement that can't be placed", () => {
   expect(checksFor(bank(), facts({ findings: [finding("PERIOD_GAP", [BANK_PAGE], "MEDIUM")] })).balance.word).toBe("Could not tell");
   expect(checksFor(bank(), facts({ findings: [finding("EXTRACTION_FAILED", [BANK_PAGE], "LOW")] })).balance.word).toBe("Could not tell");

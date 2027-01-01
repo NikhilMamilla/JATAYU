@@ -250,14 +250,14 @@ def _many_t_ids(conn: sqlite3.Connection, case_id: str, bundle: Any, n: int) -> 
     ids: list[str] = []
     with db.transaction(conn):
         for k in range(n):
-            ev_id = make_ev_id(doc.sha256, "T", 1 + k // 999, 1 + k % 999)
+            ev_id = make_ev_id(doc.sha256, "T", 101 + k // 999, 1 + k % 999)
             evidence_repo.insert_evidence(
                 conn,
                 Evidence(
                     ev_id=ev_id,
                     case_id=case_id,
                     doc_id=doc.doc_id,
-                    page=1 + k // 999,
+                    page=101 + k // 999,  # past the seeded pages: an id is saved once
                     row=1 + k % 999,
                     kind="T",
                     extraction_source=ExtractionSource.PDF_TEXT,

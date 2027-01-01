@@ -21,6 +21,7 @@ from synthetic.generator.cli import _BUILDERS
 from tests.orchestrator.conftest import FakeClock, seed_case_from_bundle
 from tests.orchestrator.scripted import scripted
 from tests.policy.test_policy_agent import _bundle
+from tests.store.policy_seed import ACTIVE_RULES
 from tests.store.test_decisions import _proposal
 
 from saakshya.contracts.decision import DecisionRequest
@@ -138,13 +139,15 @@ def test_t_llm_hard_08_answering_every_overridable_objection_still_cannot_approv
         kind=DecisionKind.APPROVE,
         case_version=case.case_version,
         run_no=1,
-        proposal_hash="a" * 64,
+        proposal_hash=_proposal(case_id=case_id).proposal_hash,
         cam_hash=cam.cam_hash,
         idempotency_key="idem-real-chk-key-01",
         reason_text="Officer overrides the critical finding.",
     )
     with pytest.raises(OpenCriticalObjectionError):  # E-DEC-002, before the policy check
-        lifecycle.submit_decision(conn, clock, request, OFFICER, request_id="req-final")
+        lifecycle.submit_decision(
+            conn, clock, request, OFFICER, request_id="req-final", required_rule_ids=ACTIVE_RULES
+        )
     frd = next(
         r
         for r in policy_results.list_policy_results(conn, case_id, 1)

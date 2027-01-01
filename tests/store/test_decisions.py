@@ -9,7 +9,8 @@ from pathlib import Path
 
 import pytest
 from tests.store.conftest import FakeClock
-from tests.store.policy_seed import seed_passing_hard_result
+from tests.store.policy_seed import SEEDED_RULES, seed_passing_hard_result
+from tests.store.sealed import sealed, stored_hashes
 
 from saakshya.contracts.cam import CamSentence, CamVersion
 from saakshya.contracts.decision import Decision, DecisionRequest
@@ -46,32 +47,30 @@ from saakshya.store.repos.evidence import StoreEvidenceResolver
 pytestmark = pytest.mark.unit
 
 _CASE_ID = "CASE-DEC01"
-_PROPOSAL_HASH = "a" * 64
-_CAM_HASH = "b" * 64
 _SHA = "c" * 64
 _EV_ID = make_ev_id(_SHA, "T", 1, 1)
 
 
-def _proposal(
-    case_id: str = _CASE_ID, run_no: int = 1, proposal_hash: str = _PROPOSAL_HASH
-) -> LoanProposal:
-    return LoanProposal(
-        proposal_id="PROP-DEC1",
-        case_id=case_id,
-        run_no=run_no,
-        amount_paise=10_00_000,
-        tenure_months=12,
-        emi_paise=90_000,
-        rate_bps=1200,
-        binding_constraint="REQUESTED",
-        risk_grade=RiskGrade.B,
-        sanctionable=True,
-        rounding_unit_paise=1_00_000,
-        proposal_hash=proposal_hash,
+def _proposal(case_id: str = _CASE_ID, run_no: int = 1) -> LoanProposal:
+    return sealed(
+        LoanProposal(
+            proposal_id="PROP-DEC1",
+            case_id=case_id,
+            run_no=run_no,
+            amount_paise=10_00_000,
+            tenure_months=12,
+            emi_paise=90_000,
+            rate_bps=1200,
+            binding_constraint="REQUESTED",
+            risk_grade=RiskGrade.B,
+            sanctionable=True,
+            rounding_unit_paise=1_00_000,
+            proposal_hash="0" * 64,
+        )
     )
 
 
-def _cam_version(case_id: str = _CASE_ID, run_no: int = 1, cam_hash: str = _CAM_HASH) -> CamVersion:
+def _cam_version(case_id: str = _CASE_ID, run_no: int = 1) -> CamVersion:
     sentence = CamSentence(
         sentence_id="SENT-DEC1",
         section="summary",
@@ -79,15 +78,21 @@ def _cam_version(case_id: str = _CASE_ID, run_no: int = 1, cam_hash: str = _CAM_
         template="x",
         rendered_text="x",
     )
-    return CamVersion(
-        cam_id="CAM-DEC1",
-        case_id=case_id,
-        run_no=run_no,
-        version_no=1,
-        sentences=(sentence,),
-        deleted_count=0,
-        cam_hash=cam_hash,
+    return sealed(
+        CamVersion(
+            cam_id="CAM-DEC1",
+            case_id=case_id,
+            run_no=run_no,
+            version_no=1,
+            sentences=(sentence,),
+            deleted_count=0,
+            cam_hash="0" * 64,
+        )
     )
+
+
+_PROPOSAL_HASH = _proposal().proposal_hash
+_CAM_HASH = _cam_version().cam_hash
 
 
 def _seed_ready_case(
@@ -146,7 +151,12 @@ def test_success_path_approves_and_sanctions_the_ledger(
 ) -> None:
     _seed_ready_case(conn, clock)
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
     case = cases.get_case(conn, _CASE_ID)
@@ -161,7 +171,14 @@ def test_success_path_approves_and_sanctions_the_ledger(
 def test_wrong_role_is_rejected(conn: sqlite3.Connection, clock: FakeClock) -> None:
     _seed_ready_case(conn, clock, officer_id="analyst-1", role=Role.ANALYST)
     with pytest.raises(RoleNotAllowedError):
-        finalize_decision(conn, clock, _request(), actor_user_id="analyst-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="analyst-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -181,6 +198,7 @@ def test_a_disabled_officer_is_refused_and_nothing_is_stored(
             _request(kind=kind, reason_text="SYNTHETIC reason"),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     case = cases.get_case(conn, _CASE_ID)
     assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL
@@ -194,10 +212,24 @@ def test_an_officer_disabled_after_the_decision_gets_no_replay(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     _seed_ready_case(conn, clock)
-    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    finalize_decision(
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
     conn.execute("UPDATE users SET active = 0 WHERE user_id = 'officer-1'")
     with pytest.raises(RoleNotAllowedError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-2")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
+        )
     assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 1
 
 
@@ -205,7 +237,12 @@ def test_stale_case_version_is_rejected(conn: sqlite3.Connection, clock: FakeClo
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(case_version=99), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(case_version=99),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -218,6 +255,7 @@ def test_stale_proposal_hash_is_rejected(conn: sqlite3.Connection, clock: FakeCl
             _request(proposal_hash="f" * 64),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -225,7 +263,12 @@ def test_stale_cam_hash_is_rejected(conn: sqlite3.Connection, clock: FakeClock) 
     _seed_ready_case(conn, clock)
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(cam_hash="f" * 64), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(cam_hash="f" * 64),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -237,7 +280,12 @@ def test_wrong_status_is_rejected(conn: sqlite3.Connection, clock: FakeClock) ->
         )
     with pytest.raises(StaleApprovalError):
         finalize_decision(
-            conn, clock, _request(case_version=3), actor_user_id="officer-1", request_id="req-1"
+            conn,
+            clock,
+            _request(case_version=3),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -258,7 +306,14 @@ def test_open_critical_objection_blocks_approval(
     with db.transaction(conn):
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -303,7 +358,12 @@ def test_case_with_only_llm_origin_open_objection_approves(
             conn, _CASE_ID, 1, _llm_objection("OBJ-LLM1"), at=clock.now()
         )
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -317,7 +377,14 @@ def test_case_with_rule_origin_hard_objection_is_refused(
             conn, _CASE_ID, 1, _rule_objection("OBJ-RULE1"), at=clock.now()
         )
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
 
 
 def test_case_with_both_llm_and_rule_objections_is_refused(
@@ -332,7 +399,14 @@ def test_case_with_both_llm_and_rule_objections_is_refused(
             conn, _CASE_ID, 1, _rule_objection("OBJ-RULE2"), at=clock.now()
         )
     with pytest.raises(OpenCriticalObjectionError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
 
 
 def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeClock) -> None:
@@ -350,7 +424,14 @@ def test_hard_policy_fail_blocks_approval(conn: sqlite3.Connection, clock: FakeC
     with db.transaction(conn):
         policy_results.insert_policy_result(conn, _CASE_ID, 1, result, at=clock.now())
     with pytest.raises(PolicyBlockedError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -382,6 +463,7 @@ def test_overridable_answered_objection_allows_approval_with_reason(
         _request(reason_text="reviewed and accepted"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -406,7 +488,14 @@ def test_overridable_answered_objection_without_reason_is_rejected(
     with db.transaction(conn):
         objections_repo.insert_objection(conn, _CASE_ID, 1, objection, at=clock.now())
     with pytest.raises(ReasonTextRequiredError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     events = conn.execute(
         "SELECT action, error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1",
         (_CASE_ID,),
@@ -420,11 +509,21 @@ def test_duplicate_idempotency_key_same_payload_returns_cached_result_no_second_
 ) -> None:
     _seed_ready_case(conn, clock)
     first = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     count_before = conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()["n"]
     second = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-2"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-2",
+        required_rule_ids=SEEDED_RULES,
     )
     count_after = conn.execute("SELECT COUNT(*) AS n FROM audit_log").fetchone()["n"]
     assert first.decision_id == second.decision_id
@@ -435,7 +534,14 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
     conn: sqlite3.Connection, clock: FakeClock
 ) -> None:
     _seed_ready_case(conn, clock)
-    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    finalize_decision(
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
     with pytest.raises(IdempotencyConflictError):
         finalize_decision(
             conn,
@@ -443,6 +549,7 @@ def test_duplicate_idempotency_key_different_payload_is_rejected(
             _request(kind=DecisionKind.REJECT, reason_text="changed my mind"),
             actor_user_id="officer-1",
             request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
         )
 
 
@@ -460,17 +567,34 @@ def test_the_same_key_from_another_officer_is_a_conflict(
             at=clock.now(),
         )
     first = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     with pytest.raises(IdempotencyConflictError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-2", request_id="req-2")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-2",
+            request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
+        )
     refused = conn.execute(
         "SELECT action, error_code, actor_user_id FROM audit_log ORDER BY seq DESC LIMIT 1"
     ).fetchone()
     assert tuple(refused) == ("DECISION_REFUSED", "E-DEC-004", "officer-2")
 
     again = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-3"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-3",
+        required_rule_ids=SEEDED_RULES,
     )
     assert again == first
     assert conn.execute("SELECT COUNT(*) FROM decisions").fetchone()[0] == 1
@@ -485,7 +609,14 @@ def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_stat
     different idempotency key, and — simulating a late worker's resurrection — the case moved
     back to AWAITING_APPROVAL with a bumped case_version matching the new request)."""
     _seed_ready_case(conn, clock)
-    finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+    finalize_decision(
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
     with db.transaction(conn):
         cases.update_case_status(
             conn,
@@ -508,6 +639,7 @@ def test_second_decision_same_run_different_key_is_rejected_even_with_fresh_stat
             ),
             actor_user_id="officer-1",
             request_id="req-2",
+            required_rule_ids=SEEDED_RULES,
         )
     assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 1
 
@@ -522,6 +654,7 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         _request(kind=DecisionKind.SEND_BACK, reason_text="needs more docs"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert first.kind == DecisionKind.SEND_BACK
     case = cases.get_case(conn, _CASE_ID)
@@ -536,16 +669,12 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         )
         proposals.insert_proposal(
             conn,
-            _proposal(run_no=2, proposal_hash=_PROPOSAL_HASH).model_copy(
-                update={"proposal_id": "PROP-DEC-RUN2"}
-            ),
+            sealed(_proposal(run_no=2).model_copy(update={"proposal_id": "PROP-DEC-RUN2"})),
             at=clock.now(),
         )
         cam_versions.insert_cam_version(
             conn,
-            _cam_version(run_no=2, cam_hash=_CAM_HASH).model_copy(
-                update={"cam_id": "CAM-DEC-RUN2"}
-            ),
+            sealed(_cam_version(run_no=2).model_copy(update={"cam_id": "CAM-DEC-RUN2"})),
             at=clock.now(),
         )
         seed_passing_hard_result(conn, _CASE_ID, 2, clock.now())  # run 2 has its own results
@@ -555,10 +684,14 @@ def test_decision_on_run_2_after_send_back_of_run_1_is_allowed(
         conn,
         clock,
         _request(
-            run_no=2, case_version=ready.case_version, idempotency_key="idem-key-run-2-decision"
+            run_no=2,
+            case_version=ready.case_version,
+            idempotency_key="idem-key-run-2-decision",
+            **stored_hashes(conn, _CASE_ID, 2),
         ),
         actor_user_id="officer-1",
         request_id="req-2",
+        required_rule_ids=SEEDED_RULES,
     )
     assert second.kind == DecisionKind.APPROVE
     assert conn.execute("SELECT COUNT(*) AS n FROM decisions").fetchone()["n"] == 2
@@ -572,6 +705,7 @@ def test_reject_leaves_ledger_as_draft(conn: sqlite3.Connection, clock: FakeCloc
         _request(kind=DecisionKind.REJECT, reason_text="not eligible"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.REJECT
     case = cases.get_case(conn, _CASE_ID)
@@ -593,7 +727,14 @@ def test_audit_rollback_on_write_phase_failure(
 
     monkeypatch.setattr("saakshya.store.decisions.decisions_repo.insert_decision", _boom)
     with pytest.raises(RuntimeError):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     case = cases.get_case(conn, _CASE_ID)
     assert case is not None
     assert case.status == CaseStatus.AWAITING_APPROVAL
@@ -629,6 +770,7 @@ def test_concurrent_approval_exactly_one_wins() -> None:
                     _request(idempotency_key=f"idem-key-worker-{worker}"),
                     actor_user_id="officer-1",
                     request_id=f"req-{worker}",
+                    required_rule_ids=SEEDED_RULES,
                 )
                 results.append(decision)
             except Exception as exc:
@@ -694,6 +836,7 @@ def test_round_one_rule_objection_superseded_in_round_two_does_not_block_approva
         _request(case_version=case.case_version),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -706,7 +849,14 @@ def test_t_dec_100_approve_with_no_policy_results_is_blocked_e_dec_006(
     _seed_ready_case(conn, clock)
     conn.execute("DELETE FROM policy_results WHERE case_id = ?", (_CASE_ID,))  # the run has none
     with pytest.raises(PolicyBlockedError, match="no policy results"):
-        finalize_decision(conn, clock, _request(), actor_user_id="officer-1", request_id="req-1")
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
     row = conn.execute(
         "SELECT error_code FROM audit_log WHERE case_id = ? ORDER BY seq DESC LIMIT 1", (_CASE_ID,)
     ).fetchone()
@@ -720,7 +870,12 @@ def test_t_dec_101_every_hard_result_passing_still_approves(
 ) -> None:
     _seed_ready_case(conn, clock)  # one passing HARD result
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
 
@@ -737,18 +892,55 @@ def test_t_dec_102_no_policy_results_does_not_block_reject_or_send_back(
         _request(kind=DecisionKind.REJECT, reason_text="not creditworthy"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.REJECT
 
 
+@pytest.mark.parametrize(
+    "rules",
+    [(*SEEDED_RULES, "RULE-NOBODY-CHECKED"), ()],
+    ids=["one-rule-has-no-result", "rule-list-unknown"],
+)
+def test_approve_needs_a_result_for_every_rule_of_the_policy(
+    conn: sqlite3.Connection, clock: FakeClock, rules: tuple[str, ...]
+) -> None:
+    _seed_ready_case(conn, clock)
+    with pytest.raises(PolicyBlockedError, match="a policy rule without a result"):
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=rules,
+        )
+    row = conn.execute("SELECT error_code FROM audit_log ORDER BY seq DESC LIMIT 1").fetchone()
+    assert row["error_code"] == "E-DEC-006"
+    case = cases.get_case(conn, _CASE_ID)
+    assert case is not None and case.status == CaseStatus.AWAITING_APPROVAL
+    assert conn.execute("SELECT COUNT(*) FROM ledger_drafts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize("kind", [DecisionKind.REJECT, DecisionKind.SEND_BACK])
+def test_a_missing_rule_does_not_stop_reject_or_send_back(
+    conn: sqlite3.Connection, clock: FakeClock, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=kind, reason_text="one rule was not checked"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=(*SEEDED_RULES, "RULE-NOBODY-CHECKED"),
+    )
+    assert decision.kind == kind
+
+
 # ---- E-DEC-006 for a proposal nobody can sanction (zero amount / sanctionable False) ----
-_NONE_FEASIBLE_HASH = "d" * 64
-
-
-def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) -> None:
-    """Replace the seeded proposal of the run by a NONE_FEASIBLE one (amount 0, not sanctionable)."""
-    conn.execute("DELETE FROM proposals WHERE case_id = ?", (_CASE_ID,))
-    proposal = LoanProposal(
+_NONE_FEASIBLE = sealed(
+    LoanProposal(
         proposal_id="PROP-DEC-NF",
         case_id=_CASE_ID,
         run_no=1,
@@ -760,10 +952,17 @@ def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) 
         risk_grade=RiskGrade.B,
         sanctionable=False,
         rounding_unit_paise=1_00_000,
-        proposal_hash=_NONE_FEASIBLE_HASH,
+        proposal_hash="0" * 64,
     )
+)
+_NONE_FEASIBLE_HASH = _NONE_FEASIBLE.proposal_hash
+
+
+def _swap_to_none_feasible_proposal(conn: sqlite3.Connection, clock: FakeClock) -> None:
+    """Replace the seeded proposal of the run by a NONE_FEASIBLE one (amount 0, not sanctionable)."""
+    conn.execute("DELETE FROM proposals WHERE case_id = ?", (_CASE_ID,))
     with db.transaction(conn):
-        proposals.insert_proposal(conn, proposal, at=clock.now())
+        proposals.insert_proposal(conn, _NONE_FEASIBLE, at=clock.now())
 
 
 def _last_refusal_code(conn: sqlite3.Connection) -> str:
@@ -797,6 +996,7 @@ def test_t_dec_110_approve_on_a_none_feasible_proposal_is_blocked_e_dec_006(
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-006"
     assert _nothing_decided(conn)
@@ -814,6 +1014,7 @@ def test_t_dec_111_reject_and_send_back_on_a_none_feasible_proposal_still_work(
         _request(kind=kind, proposal_hash=_NONE_FEASIBLE_HASH, reason_text="nothing to sanction"),
         actor_user_id="officer-1",
         request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == kind
     ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
@@ -825,7 +1026,12 @@ def test_t_dec_112_a_sanctionable_proposal_still_approves(
 ) -> None:
     _seed_ready_case(conn, clock)  # the seeded proposal is sanctionable with amount > 0
     decision = finalize_decision(
-        conn, clock, _request(), actor_user_id="officer-1", request_id="req-1"
+        conn,
+        clock,
+        _request(),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
     )
     assert decision.kind == DecisionKind.APPROVE
     ledger_row = conn.execute("SELECT status FROM ledger_drafts").fetchone()
@@ -856,6 +1062,7 @@ def test_t_dec_113_an_open_blocking_objection_on_a_none_feasible_proposal_is_e_d
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-002"
 
@@ -885,5 +1092,58 @@ def test_t_dec_114_none_feasible_plus_a_failing_hard_rule_reports_the_proposal_m
             _request(proposal_hash=_NONE_FEASIBLE_HASH),
             actor_user_id="officer-1",
             request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
         )
     assert _last_refusal_code(conn) == "E-DEC-006"
+
+
+# ---- the approved amount and the approved memo are the ones their fingerprints were made from ----
+def _edit_in_the_database(conn: sqlite3.Connection, table: str) -> None:
+    """Somebody with the database file changes what is shown and leaves the stored fingerprint."""
+    old, new = {
+        "proposals": ('"amount_paise":1000000', '"amount_paise":9900000'),
+        "cam_versions": ('"rendered_text":"x"', '"rendered_text":"No risk at all."'),
+    }[table]
+    changed = conn.execute(
+        f"UPDATE {table} SET payload_json = replace(payload_json, ?, ?) "
+        "WHERE case_id = ? AND instr(payload_json, ?) > 0",
+        (old, new, _CASE_ID, old),
+    )
+    assert changed.rowcount == 1
+
+
+@pytest.mark.parametrize("table", ["proposals", "cam_versions"])
+def test_approve_is_refused_when_the_stored_record_was_edited(
+    conn: sqlite3.Connection, clock: FakeClock, table: str
+) -> None:
+    _seed_ready_case(conn, clock)
+    _edit_in_the_database(conn, table)
+    with pytest.raises(StaleApprovalError, match="fingerprint"):
+        finalize_decision(
+            conn,
+            clock,
+            _request(),
+            actor_user_id="officer-1",
+            request_id="req-1",
+            required_rule_ids=SEEDED_RULES,
+        )
+    assert _last_refusal_code(conn) == "E-DEC-001"
+    assert _nothing_decided(conn)
+
+
+@pytest.mark.parametrize("table", ["proposals", "cam_versions"])
+@pytest.mark.parametrize("kind", [DecisionKind.REJECT, DecisionKind.SEND_BACK])
+def test_an_edited_record_can_still_be_turned_down(
+    conn: sqlite3.Connection, clock: FakeClock, table: str, kind: DecisionKind
+) -> None:
+    _seed_ready_case(conn, clock)
+    _edit_in_the_database(conn, table)
+    decision = finalize_decision(
+        conn,
+        clock,
+        _request(kind=kind, reason_text="the record was changed"),
+        actor_user_id="officer-1",
+        request_id="req-1",
+        required_rule_ids=SEEDED_RULES,
+    )
+    assert decision.kind == kind
