@@ -1,7 +1,7 @@
 """The store-backed `IngestionWriter` (contracts.ports, CCR-001 item 11), bound to one `(case_id, run_no)`.
 
 Every method is one transaction (`db.transaction`), all-or-nothing, and an idempotent upsert: the first write
-wins (`INSERT OR IGNORE`), so replaying a document, or a worker killed between a document's rows and its
+wins, so replaying a document, or a worker killed between a document's rows and its
 checkpoint and then re-run, leaves every table exactly as an uninterrupted run would. Ingestion writes no
 audit event (only registering a document does, and that is idempotent).
 
@@ -12,8 +12,11 @@ Nothing is logged: no document text, name, amount or hash appears in any message
 Order a caller must follow, as `IngestionService` does: evidence, then the statement or parsed rows, then the
 profile, then scan signals, and the checkpoint (`mark_document_done`) LAST.
 
-Known limit (decision 2, Tue 15 Dec): first write wins, so a parser fix does not update an existing case's
-evidence, and a corrected parse of it needs a new case. A statement is stored once for each run (migration 0011).
+Evidence with an id that is already saved must say the same (only the run number may differ): anything else raises
+`ConflictingWriteError` and the call writes nothing.
+
+Known limit (decision 2, Tue 15 Dec): a parser fix does not update an existing case's evidence. If the fix changes a
+line that is already saved, a new run of that case fails, and a corrected parse of it needs a new case. A statement is stored once for each run (migration 0011).
 For `parsed_docs` a changed re-parse adds a second row and the reader returns both (it never hides a row, because
 a case can hold several returns of one type).
 
