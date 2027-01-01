@@ -44,14 +44,13 @@ def way_view(services: Services, case_id: str) -> WayView | None:
     if case is None or work is None:
         return None
     packet = services.get_review_packet(case_id)
-    kinds = {d.doc_type for d in work.documents if d.doc_type is not None}
-    read = {
-        d.doc_type
+    papers = {
+        (d.doc_type, d.read_status)
         for d in work.documents
-        if d.doc_type is not None
-        and d.read_status not in UNREAD
-        and _counts(d.doc_type, d.holder_role)
+        if d.doc_type is not None and _counts(d.doc_type, d.holder_role)
     }
+    kinds = {kind for kind, _ in papers}
+    read = {kind for kind, status in papers if status not in UNREAD}
     way = way_to_yes(
         case.model_dump(mode="json"),
         kinds,
