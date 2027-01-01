@@ -52,11 +52,16 @@ def _worker(
     database: Path, worker_id: str, extra_path: Path | None = None
 ) -> subprocess.Popen[str]:
     path = os.pathsep.join(p for p in ([str(extra_path)] if extra_path else []) + sys.path if p)
+    settings = database.with_suffix(
+        ".yaml"
+    )  # the shipped 10 s is not smaller than the 2 s used here
+    settings.write_text("worker: {heartbeat_s: 1}\n", encoding="utf-8")
     env = {
         **os.environ,
         "PYTHONPATH": path,
         "SAAKSHYA_DB_PATH": str(database),
         "SAAKSHYA_WORKER_ID": worker_id,
+        "SAAKSHYA_APP_CONFIG_PATH": str(settings),
         "SAAKSHYA_ABANDONED_AFTER_S": "2",
         "SAAKSHYA_SWEEP_EVERY_S": "1",
     }
