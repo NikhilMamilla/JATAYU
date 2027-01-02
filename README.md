@@ -41,7 +41,7 @@ We don't think a chatbot that summarises the papers solves this. In our view an 
 
 <p align="center"><img src="docs/assets/readme/pipeline.svg" alt="Animated flow of the eight agents and the person who decides" width="100%"></p>
 
-We wrote all eight as plain code with fixed rules. None of them uses a language model, and none of them needs internet, so the same papers give the same answer.
+We wrote all eight as plain code with fixed rules. In the running app, none of these eight agents uses a language model or needs internet, so the same papers give the same answer. This is about the eight agents only: Sarathi, the guide, can use an online model when somebody sets it up ([With and without internet](#with-and-without-internet)).
 
 | Agent | The question it answers | What it hands on |
 |---|---|---|
@@ -174,7 +174,10 @@ Our eight agents, all checks, the rules, Hetu and the pages work without interne
 |---|---|
 | 280 cases from our own generator, 28 December 2026 | **240 of 240** tricks caught, **40 of 40** honest businesses left alone |
 | 14 cases drawn by separate code that we also wrote | **12 of 14** right |
-| Automated tests, 30 December 2026 | **9,051**: 8,227 Python and 824 web |
+| Automated tests, GitHub check of `main` on 1 January 2027 | **9,311** passed: 8,445 Python and 866 web |
+| [33 made-up files, good and bad](docs/results/reading_table.md) | which ones the app reads, which it refuses, and what it says |
+| [Time for one demo case](docs/results/case_timing.md), 1 January 2027 | 65 to 100 seconds in nine runs, on one laptop. It is not the demo laptop |
+| [Approval safety script](spikes/nikhil/approval_safety.py) | **8 of 8** as expected: one clean approval goes through, six bad ones are refused, a double click counts once |
 
 > [!NOTE]
 > We measured these on made-up cases, not on real ones. They are not real-world accuracy. See [final runs](docs/results/final_runs.md) and [every miss we measured](docs/results/known_misses.md).
@@ -217,6 +220,8 @@ We always run them in the container, never with the Python of our own computer. 
 - We can store the income tax return and GSTR-1, but we don't read them yet.
 - We have only tried the e-mail and the online model with stand-ins on our own computer, never with a real mail account or a real key.
 - Sarathi keeps a question on this computer when it holds a common Indian name, or an unknown word after "my customer". A rare name that stands alone, or an unusual spelling, can still be missed. Such a question can then go to the online model.
+- If somebody edits the stored loan or memo together with its fingerprint, our app does not notice.
+- The chat and the case list can say that all papers are here when the applicant's bank statement could not be read.
 - We run it on one computer with one database file.
 
 ## Where things are
