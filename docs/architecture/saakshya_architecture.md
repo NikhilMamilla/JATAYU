@@ -1,7 +1,7 @@
-# Saakshya: System Architecture (v0.4, as built on 25 Dec 2026)
-Team Abhyudaya, BVRIT. Virtusa Jatayu Season 6, Use Case 1 (MSME Loan Underwriting Desk). Deadline 31 Dec 2026.
+# Saakshya: System Architecture (v0.4, compared with the code on 25 Dec 2026)
+Team Abhyudaya, BVRIT. Virtusa Jatayu Season 6, Use Case 1 (MSME Loan Underwriting Desk). Final review 7 Jan 2027.
 Status: decisions D1-D17, the ownership in section 11 and the toolchain in section 15 were approved by Nikhil (architecture lead) on 30 Nov 2026 and still hold. Changes go through the Contract Change Request process (section 8) or are made by Nikhil only. Later decisions are in `docs/architecture/DECISIONS_LOG.md`.
-How to read it: sections 1, 2 and 5 to 9 describe what the code does today. **PLANNED** marks what is not built. Sections 3, 4 and 12 are the plan of 30 Nov, kept as a record.
+How to read it: sections 1, 2 and 5 to 9 describe what the code does today. **PLANNED** marks what is not built. Sections 3, 4 and 12 are the plan of 30 Nov, kept as a record. Changes made after 25 Dec are on `main`, in the README and in the decisions log.
 Changelog: v0.1 discovery draft -> v0.2 ownership reassigned -> v0.3 approved on 30 Nov, toolchain section 15 and decisions log section 14 added -> v0.4 sections 2, 5 to 9 and 15 compared with the code and corrected.
 Legend: [VERIFIED] checked against a source on 30 Nov; [UNVERIFIED] needed a Week-1 spike; [DECISION] approved decision; [ESTIMATE] judgement, not data; PLANNED not built yet.
 
@@ -9,7 +9,7 @@ Legend: [VERIFIED] checked against a source on 30 Nov; [UNVERIFIED] needed a Wee
 Saakshya is decision support, not a decision maker: ingest an MSME loan file, extract evidence-tagged facts, compute every number in deterministic code, detect cross-document fraud signals, enforce lending policy in code, structure a proposal, have a Challenger attack it, write a CAM (Credit Appraisal Memo) in which every claim resolves to evidence, and stop at a human officer. Hard rules from Virtusa UC1: no auto-disbursal, fraud flags traceable to transaction IDs, policy limits in code, human approval mandatory.
 
 ## 2. Repository status
-The app is built and runs end to end on made-up data: upload, eight agents, the officer's decision, the audit trail. `integration` holds the current version.
+The app is built and runs end to end on made-up data: upload, eight agents, the officer's decision, the audit trail. `main` holds the current version.
 
 Not built, or built and not used:
 - Reading scans and photos (OCR): PLANNED. `ingestion/ocr/` is an empty package, and a page without text is reported as not read.
@@ -277,7 +277,7 @@ Week-1 exit gate: skeleton green in CI; every agent replaceable via its port; fa
 Cut order if behind: backups/UPS -> upload resume -> signed audit export -> LLM critique in Challenger (keep checklist) -> scenario count (keep A, B, C) -> UI polish.
 
 ## 13. Git workflow
-`main` is protected (Nikhil only). Work goes to a branch from `integration`, named as in `CONTRIBUTING.md`, and comes back by a pull request into `integration`, which Nikhil reviews and merges. CODEOWNERS says who owns which folder. Nobody force-pushes, rebases shared branches, deletes branches, or edits another owner's folders. No secrets, personal data, model weights or generated files in commits. Cross-module needs go through a CCR.
+`main` is protected (Nikhil only). Work goes to a branch from `integration`, named as in `CONTRIBUTING.md`, and comes back by a pull request into `integration`, which Nikhil reviews and merges. The last pull requests of the project went into `main`. CODEOWNERS says who owns which folder. Nobody force-pushes, rebases shared branches, deletes branches, or edits another owner's folders. No secrets, personal data, model weights or generated files in commits. Cross-module needs go through a CCR.
 
 ## 14. Decisions log
 - 30 Nov 2026, Nikhil approved D1-D14 as recommended, the section 11 ownership, and the instruction that every member uses identical tool versions (D15). All members have Docker installed.
